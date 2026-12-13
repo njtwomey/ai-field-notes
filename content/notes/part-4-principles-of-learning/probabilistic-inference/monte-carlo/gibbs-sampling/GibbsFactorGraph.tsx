@@ -21,9 +21,7 @@ function spec(target: Target): DiagramSpec {
       variable('x2', 4, 1.8, '$x_2$', { filled: target === 'x1' }),
     ],
     edges: [link('phi1', 'x1', false), link('phi2', 'x2', false), link('x1', 'psi', false), link('psi', 'x2', false)],
-    groups: [
-      { id: 'conditional', around: mine, pad: 0.6, dashed: true, tone: 2, label: 'factors in the full conditional' },
-    ],
+    groups: [{ id: 'conditional', around: mine, pad: 0.6, dashed: true, tone: 2, label: 'full conditional' }],
   }
 }
 

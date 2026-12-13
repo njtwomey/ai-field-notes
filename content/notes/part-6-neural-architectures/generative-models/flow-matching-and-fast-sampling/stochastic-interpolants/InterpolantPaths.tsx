@@ -172,12 +172,13 @@ export function InterpolantPaths() {
         { label: '$\\gamma_t$', value: formatNumber(now.gamma) },
         { label: 'noise variance $\\alpha_t^2 + \\gamma_t^2$', value: formatNumber(now.alpha ** 2 + now.gamma ** 2) },
       ]}
-      caption="An interpolant joins a standard Gaussian draw $x_0$ ($t = 0$) to a draw $x_1$ from a two-mode mixture ($t = 1$) by $x_t = \alpha_t x_0 + \beta_t x_1 + \gamma_t z$, with $z$ a second standard Gaussian draw and $\gamma_t = \sqrt{a t (1 - t)}$. Left: the exact density $p_t(x)$ of $x_t$ over time and $x$ (darker is denser), with twelve paths for fixed draws of $x_0$, $x_1$ and $z$; drag the vertical line to choose $t$. Middle: the coefficients of the chosen path. Right: the density at the chosen $t$ between the noise and the data. With $a = 0$ every path is deterministic given its endpoints; $a > 0$ adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient $\beta_t$ small until late in time, so its density changes fastest near $t = 1$."
+      caption="An interpolant joins a standard Gaussian draw $x_0$ ($t = 0$) to a draw $x_1$ from a two-mode mixture ($t = 1$) by $x_t = \alpha_t x_0 + \beta_t x_1 + \gamma_t z$, with $z$ a second standard Gaussian draw and $\gamma_t = \sqrt{a t (1 - t)}$. Top: the exact density $p_t(x)$ of $x_t$ over time and $x$ (darker is denser), with twelve paths for fixed draws of $x_0$, $x_1$ and $z$; drag the vertical line to choose $t$. Bottom left: the coefficients of the chosen path. Bottom right: the density at the chosen $t$ between the noise and the data. With $a = 0$ every path is deterministic given its endpoints; $a > 0$ adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient $\beta_t$ small until late in time, so its density changes fastest near $t = 1$."
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {/* The density over time spans the width: a third of it left the colour bar most of the panel. */}
+      <div className="flex flex-col gap-4">
         <ResponsiveChart
-          className="min-w-0"
-          aspect={1}
+          aspect={720 / 280}
+          narrowAspect={1.2}
           build={buildField}
           overlay={
             <DraggableLine
@@ -191,8 +192,10 @@ export function InterpolantPaths() {
             />
           }
         />
-        <ResponsiveChart className="min-w-0" aspect={1} build={buildCoefficients} />
-        <ResponsiveChart className="min-w-0" aspect={1} build={buildDensity} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" aspect={1.2} build={buildCoefficients} />
+          <ResponsiveChart className="min-w-0" aspect={1.2} build={buildDensity} />
+        </div>
       </div>
     </FigureFrame>
   )

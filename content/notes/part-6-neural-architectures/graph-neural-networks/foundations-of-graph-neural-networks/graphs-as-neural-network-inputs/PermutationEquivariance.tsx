@@ -47,6 +47,8 @@ const POSITIONS: [number, number][] = [
   [3.6, 1],
   [3.6, -1],
 ]
+// Where each node's label goes: above the two nodes on the 3–4 edge, to the right elsewhere, so no label sits on an edge.
+const SIDES = ['right', 'right', 'top', 'top', 'right', 'right'] as const
 const INDEX = Array.from({ length: N }, (_, i) => i + 1)
 
 // One sum-aggregation graph convolution, (A + I) X W, with a fixed W that subtracts the second feature from the first
@@ -118,7 +120,14 @@ export function PermutationEquivariance() {
         fig,
         [
           lines([{ name: 'edges', ...EDGE_CURVE, colour: t.muted, width: 2 }]),
-          points(colouredNodes(POSITIONS, colours, { name: 'node', size: 18, labels, labelColour: t.fg })),
+          points(
+            colouredNodes(POSITIONS, colours, { name: 'node', size: 18, labels, labelColour: t.fg }).map(
+              (set, node) => ({
+                ...set,
+                labelPosition: SIDES[node],
+              }),
+            ),
+          ),
         ],
         GRAPH_RANGE,
         { title: 'graph (colour: GCN output)' },

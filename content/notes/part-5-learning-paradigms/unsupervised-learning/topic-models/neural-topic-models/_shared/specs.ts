@@ -62,7 +62,12 @@ export function ntmSpec(decoder: NtmDecoder, input: NtmInput = 'bow'): DiagramSp
     nodes.push({ id: 'sbert', x: 0, y: input === 'combined' ? 4.2 : 3, w: 1.4, h: 0.9, label: 'SBERT', tone: 3 })
     edges.push({ from: 'sbert', to: 'enc' })
   }
-  return merge({ nodes, edges }, reparam('rp', 4.8, 3, 'enc'))
+  const spec = merge({ nodes, edges }, reparam('rp', 4.8, 3, 'enc'))
+  // The KL edge leaves μ upwards, so the block's label goes top right, clear of it.
+  return {
+    ...spec,
+    groups: spec.groups?.map((g) => (g.id === 'rpgroup' ? { ...g, labelAt: 'top-right' as const } : g)),
+  }
 }
 
 /** BERTopic: embed, reduce, cluster, then describe each cluster with class-based TF-IDF. */

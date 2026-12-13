@@ -26,7 +26,6 @@ const hill = (dx: number, dy: number) => Math.exp(-(dx * dx + dy * dy) / (2 * WI
 
 const FUNCTIONS: Record<'hills' | 'ridge', Fn> = {
   // Two narrow bumps on a flat plain: the slices cut through clearly shaped peaks.
-  // Two narrow bumps on a flat plain: the slices cut through clearly shaped peaks.
   hills: {
     f: (x, y) => hill(x - 1, y) + 0.8 * hill(x + 1, y - 1),
     fx: (x, y) => (-(x - 1) * hill(x - 1, y) - 0.8 * (x + 1) * hill(x + 1, y - 1)) / WIDTH ** 2,
@@ -52,14 +51,12 @@ export function Slices() {
   const [px, py] = point
 
   // The surface is painted once per function, not on every drag.
-  const surface = useMemo(
-    () =>
-      heatmap(
-        AXIS.map((y) => AXIS.map((x) => fn.f(x, y))),
-        { x: AXIS, y: AXIS, ramp: palette.sequential, label: 'f' },
-      ),
-    [fn],
-  )
+  // The colour range starts at 0: the plain's smallest value is round-off (about 1e-13), not a level to label.
+  const surface = useMemo(() => {
+    const grid = AXIS.map((y) => AXIS.map((x) => fn.f(x, y)))
+    const top = Math.max(...grid.map((row) => Math.max(...row)))
+    return heatmap(grid, { x: AXIS, y: AXIS, ramp: palette.sequential, label: 'f', range: [0, top] })
+  }, [fn])
   const fx = fn.fx(px, py)
   const fy = fn.fy(px, py)
   const f0 = fn.f(px, py)
@@ -154,7 +151,7 @@ export function Slices() {
         { label: '∂f/∂y', value: formatNumber(fy) },
       ]}
     >
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ResponsiveChart
           aspect={1.1}
           build={buildSurface}
@@ -170,9 +167,9 @@ export function Slices() {
             />
           }
         />
-        <div className="space-y-2">
-          <ResponsiveChart aspect={1.5} narrowAspect={1.8} build={buildX} />
-          <ResponsiveChart aspect={1.5} narrowAspect={1.8} build={buildY} />
+        <div className="min-w-0 space-y-2">
+          <ResponsiveChart aspect={1.5} build={buildX} />
+          <ResponsiveChart aspect={1.5} build={buildY} />
         </div>
       </div>
     </FigureFrame>

@@ -106,6 +106,8 @@ export function HoldOutSize() {
         {
           figure: fig,
           title: 'estimate and truth',
+          // The caption gives the key: four legend rows under the title took a third of the plot's height.
+          legend: false,
           x: { label: 'fraction of the data held out', limits: [0.05, 0.95] },
           y: { label: 'mean squared error', limits: [0, errorTop] },
         },
@@ -187,7 +189,7 @@ export function HoldOutSize() {
         { label: 'true error, model on all n', value: fmt(v.fullMean) },
         { label: 'RMS error about the final model’s error', value: fmt(v.rmse[j]) },
       ]}
-      caption={`A polynomial with a small ridge penalty (0.1, which keeps fits to a few points stable) is fitted to n points of y = sin(πx) + σε, x uniform on [−1, 1], and scored on a held-out fraction of them. The experiment is repeated on ${replicates} independent datasets. Left: the mean hold-out estimate (with a band of ±1 standard deviation over datasets), the true error of the model it scores, fitted on the remaining points, and the true error of the model refitted on all n points (dashed), each true error measured on 1,000 fresh points. The estimate's mean lies on the error of the model it scores: it is unbiased for that model. That model is fitted on fewer points than the final one, so the estimate is pessimistic, more so as the held-out fraction grows; its spread grows as the fraction shrinks. Right: the root-mean-square difference between the estimate and the final model's true error, which combines the two. Drag the vertical line to read the numbers at one fraction; raise the degree to steepen the learning curve.`}
+      caption={`A polynomial with a small ridge penalty (0.1, which keeps fits to a few points stable) is fitted to n points of y = sin(πx) + σε, x uniform on [−1, 1], and scored on a held-out fraction of them. The experiment is repeated on ${replicates} independent datasets. Left: the mean hold-out estimate (blue, with a band of ±1 standard deviation over datasets), the true error of the model it scores (orange), fitted on the remaining points, and the true error of the model refitted on all n points (dashed), each true error measured on 1,000 fresh points. The estimate's mean lies on the error of the model it scores: it is unbiased for that model. That model is fitted on fewer points than the final one, so the estimate is pessimistic, more so as the held-out fraction grows; its spread grows as the fraction shrinks. Right: the root-mean-square difference between the estimate and the final model's true error, which combines the two. Drag the vertical line to read the numbers at one fraction; raise the degree to steepen the learning curve.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

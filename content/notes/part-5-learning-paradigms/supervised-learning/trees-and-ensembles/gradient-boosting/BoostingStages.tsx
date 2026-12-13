@@ -28,7 +28,7 @@ type Depth = (typeof DEPTHS)[number]['value']
 /** Gradient boosting with squared loss: each stage fits a small tree to the residuals and adds a shrunken copy. */
 export function BoostingStages() {
   const t = useTokens()
-  const { values, set } = useParams({ stage: 20, rate: 0.1, depth: '1' as Depth })
+  const { values, set } = useParams({ stage: 20, rate: 0.1, depth: '2' as Depth })
   const { stage, rate, depth } = values
 
   const train = useMemo(() => sample(N_TRAIN, 11), [])

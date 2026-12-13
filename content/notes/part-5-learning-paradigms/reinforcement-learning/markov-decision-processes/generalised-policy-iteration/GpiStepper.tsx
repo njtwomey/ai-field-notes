@@ -60,15 +60,30 @@ export function GpiStepper() {
   const buildGrid = useCallback(
     (fg: Figure) =>
       cartesian(
-        gridLayers(t, {
-          width: task.width,
-          height: task.height,
-          kinds: task.kinds,
-          values: V,
-          range: RANGE,
-          label: 'V',
-          policy: f.policy,
-        }),
+        [
+          // The start cell has a policy arrow, so its S goes in the cell's top-left corner rather than over the arrow.
+          ...gridLayers(t, {
+            width: task.width,
+            height: task.height,
+            kinds: task.kinds.map((kind) => (kind === 'start' ? ('open' as const) : kind)),
+            values: V,
+            range: RANGE,
+            label: 'V',
+            policy: f.policy,
+          }),
+          points([
+            {
+              x: [(START % WIDTH) - 0.3],
+              y: [Math.floor(START / WIDTH) + 0.27],
+              labels: ['S'],
+              labelPosition: 'inside',
+              labelColour: t.fg,
+              labelWeight: 'bold',
+              labelSize: 10,
+              symbol: 'none',
+            },
+          ]),
+        ],
         { figure: fg, ...gridAxes(task.width, task.height) },
       ),
     [task, V, f, t],

@@ -48,9 +48,10 @@ export interface SteeringResult {
 }
 
 const PROMPTS = 120
-const GRID = 41
+/** Scales swept from 0 to the largest α: steps of 0.05 at the default largest α of 3, so the field's values are on it. */
+export const GRID = 61
 
-/** Read the steering vector and sweep its scale (about 0.4 s). */
+/** Read the steering vector and sweep its scale (about 0.6 s). */
 export function steeringStudy(input: SteeringInput, progress: (fraction: number) => void = () => {}): SteeringResult {
   const { model } = plantedInduction()
   const depth = input.site === 'layer0.out' ? 1 : 2

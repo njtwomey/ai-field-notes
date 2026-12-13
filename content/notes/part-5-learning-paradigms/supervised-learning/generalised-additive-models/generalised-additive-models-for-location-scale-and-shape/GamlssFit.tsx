@@ -164,9 +164,9 @@ export function GamlssFit() {
   )
   const parameterBuilds = useMemo(() => Array.from({ length: K }, (_, k) => buildParameter(k)), [K, buildParameter])
   const lastCycle = cycles[cycles.length - 1] ?? 1
-  // From 50 below the lowest deviance to 300 above the first cycle's: the start (cycle 0) is far above.
+  // Every cycle in view, cycle 0 (the opening step, far above the rest) included.
   const devianceLimits = useMemo(
-    (): [number, number] => [Math.min(...deviance) - 50, (deviance[1] ?? deviance[0]) + 300],
+    (): [number, number] => [Math.min(...deviance) - 50, Math.max(...deviance) + 100],
     [deviance],
   )
   const buildDeviance = useCallback(
@@ -275,7 +275,7 @@ export function GamlssFit() {
             <ResponsiveChart key={k} className="min-w-0" aspect={(K === 3 ? 240 : 360) / 170} build={b} />
           ))}
         </div>
-        <ResponsiveChart aspect={720 / 150} narrowAspect={2.4} build={buildDeviance} />
+        <ResponsiveChart aspect={720 / 180} narrowAspect={2} build={buildDeviance} />
       </div>
     </FigureFrame>
   )

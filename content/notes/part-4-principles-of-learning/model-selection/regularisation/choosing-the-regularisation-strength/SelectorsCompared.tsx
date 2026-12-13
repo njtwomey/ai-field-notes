@@ -212,8 +212,32 @@ export function SelectorsCompared() {
     [r],
   )
 
-  // Zoom on the trough: from just below the best error to two and a half times it.
+  // Rules that land on the same spot share one label: within 0.15 decades of λ and about 2% of the error.
+  const marks = useMemo(() => {
+    const groups: number[][] = []
+    for (const i of [...shown].sort((a, b) => r.chosen[a] - r.chosen[b])) {
+      const last = groups.at(-1)
+      const j = last?.[0]
+      if (
+        j !== undefined &&
+        Math.abs(Math.log10(r.chosen[i] / r.chosen[j])) < 0.15 &&
+        Math.abs(Math.log10(r.scores[i].prediction / r.scores[j].prediction)) < 0.01
+      )
+        last?.push(i)
+      else groups.push([i])
+    }
+    return groups.map((g) => ({
+      x: r.chosen[g[0]],
+      y: r.scores[g[0]].prediction,
+      label: g.map((i) => RULES[i]).join(', '),
+      // Labels of choices below the best penalty go to the left, the rest to the right, so the two sides do not crowd.
+      side: r.chosen[g[0]] < LAMBDAS[best.prediction] ? ('left' as const) : ('right' as const),
+    }))
+  }, [r, shown, best])
+
+  // Zoom on the trough: from just below the lowest curve to two and a half times the best true error.
   const floor = r.prediction[best.prediction]
+  const lowest = Math.min(floor, ...r.cv, ...r.gcv)
   const t = useTokens()
   const opacity = stale ? 0.4 : 1
   const buildErrors = useCallback(
@@ -225,28 +249,32 @@ export function SelectorsCompared() {
             { name: 'GCV', x: LAMBDAS, y: r.gcv, colour: t.tab1, width: 2, dash: 'dashed', opacity },
             { name: 'true prediction error', x: LAMBDAS, y: r.prediction, colour: t.fg, width: 2, opacity },
           ]),
-          ...(shown.length > 0
-            ? [
-                points([
-                  {
-                    name: 'chosen λ',
-                    x: shown.map((i) => r.chosen[i]),
-                    y: shown.map((i) => r.scores[i].prediction),
-                    labels: shown.map((i) => RULES[i]),
-                    colour: t.tab2,
-                    opacity,
-                  },
-                ]),
-              ]
-            : []),
+          ...(['left', 'right'] as const).flatMap((side) => {
+            const these = marks.filter((m) => m.side === side)
+            return these.length === 0
+              ? []
+              : [
+                  points([
+                    {
+                      name: 'chosen λ',
+                      x: these.map((m) => m.x),
+                      y: these.map((m) => m.y),
+                      labels: these.map((m) => m.label),
+                      labelPosition: side,
+                      colour: t.tab2,
+                      opacity,
+                    },
+                  ]),
+                ]
+          }),
         ],
         {
           figure: fig,
           x: { label: 'λ', scale: 'log' },
-          y: { label: 'prediction error', scale: 'log', limits: [0.95 * floor, 2.5 * floor] },
+          y: { label: 'prediction error', scale: 'log', limits: [0.95 * lowest, 2.5 * floor] },
         },
       ),
-    [r, shown, floor, opacity, t],
+    [r, marks, floor, lowest, opacity, t],
   )
   const buildLCurve = useCallback(
     (fig: Figure) =>

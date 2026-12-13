@@ -94,7 +94,8 @@ export function InitTraining() {
         {
           figure: fig,
           x: { label: 'step', limits: [0, values.steps] },
-          y: { label: 'training cross-entropy', limits: [0, Math.max(1, ...all)] },
+          // 5% above the highest loss, so a spike's peak shows as a peak rather than meeting the frame.
+          y: { label: 'training cross-entropy', limits: [0, 1.05 * Math.max(1, ...all)] },
         },
       )
     },

@@ -117,6 +117,8 @@ export function VarImpulse() {
         ],
         {
           figure: fig,
+          // No legend: two rows of it beside a narrow square left a plot of about 100 px; the caption names the marks.
+          legend: false,
           aspect: 'equal',
           x: { label: 'real part', limits: [-2.5, 2.5] },
           y: { label: 'imaginary part', limits: [-2.5, 2.5] },
@@ -142,7 +144,7 @@ export function VarImpulse() {
       width="fill"
       height="auto"
       title="Impulse responses of a two-variable VAR(1)"
-      caption="The sliders set the coefficient matrix $A$ of $y_t = A y_{t-1} + u_t$ and the correlation $\rho$ between the two errors (each with variance 1). The left panel shows how $y_1$ and $y_2$ respond over $h$ steps to a one-standard-deviation shock in the chosen equation. The orthogonalised response uses the Cholesky factor of the error covariance, with $y_1$ ordered first, so a shock to $y_1$ also moves $y_2$ at $h = 0$ by $\rho$. The right panel shows the eigenvalues of $A$. Inside the unit circle the responses die out; complex eigenvalues make them oscillate; an eigenvalue outside the circle makes them explode."
+      caption="The sliders set the coefficient matrix $A$ of $y_t = A y_{t-1} + u_t$ and the correlation $\rho$ between the two errors (each with variance 1). The left panel shows how $y_1$ and $y_2$ respond over $h$ steps to a one-standard-deviation shock in the chosen equation. The orthogonalised response uses the Cholesky factor of the error covariance, with $y_1$ ordered first, so a shock to $y_1$ also moves $y_2$ at $h = 0$ by $\rho$. The right panel shows the eigenvalues of $A$ (dots) and the unit circle. Inside the unit circle the responses die out; complex eigenvalues make them oscillate; an eigenvalue outside the circle makes them explode."
       controls={
         <>
           {coef('$a_{11}$', state.a11, (v) => set({ a11: v }), -1, 1.2)}
@@ -168,7 +170,7 @@ export function VarImpulse() {
         { label: 'VAR', value: stable ? 'stable' : 'not stable' },
       ]}
     >
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr] md:items-center">
+      <div className="grid gap-4 md:grid-cols-[3fr_2fr] md:items-center">
         <ResponsiveChart className="min-w-0" aspect={480 / 280} narrowAspect={1.4} build={buildIrf} />
         <ResponsiveChart className="min-w-0" square build={buildPlane} />
       </div>

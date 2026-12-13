@@ -264,7 +264,7 @@ export function ServingCostExplorer() {
         { label: 'bottleneck regime', value: fourBit.speed.bound },
         { label: 'ridge batch (compute limit)', value: fmt(fourBit.speed.ridgeBatch) },
       ]}
-      caption="Left: Memory breakdown for weights (blue) and KV cache (orange) across weight bit widths (16-bit down to 2-bit); the dashed horizontal rule marks device VRAM. Right: Roofline decoding speed (tokens per second) bounded by memory bandwidth at low batch and arithmetic compute at high batch. Notice how 4-bit quantisation allows models that exceed device VRAM in FP16 to fit cleanly on a single GPU."
+      caption="Left: Memory breakdown for weights (blue) and KV cache (orange) across weight bit widths (16-bit down to 2-bit); the dashed horizontal rule marks device VRAM. Right: Roofline decoding speed (tokens per second) bounded by memory bandwidth at low batch and arithmetic compute at high batch. At the opening 7 billion parameters every bit width fits in the 24 GB device (14.5 GB with the cache at 16 bits). From 12 billion parameters the 16-bit weights and cache exceed it, while 4-bit weights fit up to 46 billion."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={350 / 280} build={buildMemory} />

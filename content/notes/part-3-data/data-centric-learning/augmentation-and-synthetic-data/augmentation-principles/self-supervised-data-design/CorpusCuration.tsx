@@ -156,7 +156,7 @@ export function CorpusCuration() {
                   {
                     bins: conceptIds.flatMap((k) => [k - 0.4, k]),
                     weights: expected,
-                    name: 'pool share × budget',
+                    name: 'random (expected)',
                     colour: t.muted,
                   },
                 ),
@@ -165,7 +165,7 @@ export function CorpusCuration() {
                   {
                     bins: conceptIds.flatMap((k) => [k, k + 0.4]),
                     weights: run.scores.share,
-                    name: 'curated subset (mean)',
+                    name: 'curated (mean)',
                     colour: t.tab0,
                     opacity,
                   },
@@ -186,6 +186,7 @@ export function CorpusCuration() {
         {
           figure: fig,
           title: 'rows per concept in the subset',
+          legend: false,
           x: {
             label: `concept (0 to ${HEAD - 1} head, ${HEAD} to ${CONCEPTS - 1} tail)`,
             limits: [-0.6, CONCEPTS - 0.4],
@@ -207,7 +208,7 @@ export function CorpusCuration() {
       width="fill"
       height="auto"
       title="Curating the pretraining corpus"
-      caption={`An unlabelled pool of ${CONCEPTS} concepts on a ring, each a Gaussian blob of standard deviation 1, with concept $k$ holding $\\mathrm{round}(600 (k + 1)^{-\\alpha})$ rows. A curation rule picks a pretraining subset of the given budget. A prototype layer (k-means with the given number of prototypes, the uniform-cluster objective of SwAV and DINO) is pretrained on the subset. Each prototype then takes the majority concept of ${LABELS_PER_CONCEPT} labelled rows per concept, and the probe classifies a balanced test set by nearest prototype. Left: the pool in grey, the first run's subset in colour and its prototypes as ink diamonds. Scores are means over the repeats; the right panel compares the subset's rows per concept with what a random subset takes in expectation. At $\\alpha = 1.5$ a random subset of 200 rows spends half its budget on concept 0, the prototypes crowd the head, and neighbouring tail concepts share prototypes. Hierarchical k-means, which needs no labels, brings the subset close to an even split and lifts the tail recall. The duplicate burst adds ${BURST_ROWS} near-copies of one point to concept 7: a random subset then spends a fifth of its budget on them, while the cluster-based rules cap them.`}
+      caption={`An unlabelled pool of ${CONCEPTS} concepts on a ring, each a Gaussian blob of standard deviation 1, with concept $k$ holding $\\mathrm{round}(600 (k + 1)^{-\\alpha})$ rows. A curation rule picks a pretraining subset of the given budget. A prototype layer (k-means with the given number of prototypes, the uniform-cluster objective of SwAV and DINO) is pretrained on the subset. Each prototype then takes the majority concept of ${LABELS_PER_CONCEPT} labelled rows per concept, and the probe classifies a balanced test set by nearest prototype. Left: the pool in grey, the first run's subset in colour and its prototypes as ink diamonds. Scores are means over the repeats; the right panel compares the subset's rows per concept (blue, mean over the repeats) with what a random subset takes in expectation (grey) and with an even split (dashed). At $\\alpha = 1.5$ a random subset of 200 rows spends half its budget on concept 0, the prototypes crowd the head, and neighbouring tail concepts share prototypes. Hierarchical k-means, which needs no labels, brings the subset close to an even split and lifts the tail recall. The duplicate burst adds ${BURST_ROWS} near-copies of one point to concept 7: a random subset then spends a fifth of its budget on them, while the cluster-based rules cap them.`}
       controls={
         <>
           <Select label="curation rule" value={method} options={RULES} onChange={(v) => set({ method: v })} />
@@ -263,7 +264,7 @@ export function CorpusCuration() {
     >
       <div className="grid gap-3 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildPool} />
-        <ResponsiveChart className="min-w-0" aspect={1.1} build={buildShares} />
+        <ResponsiveChart className="min-w-0" square build={buildShares} />
       </div>
     </FigureFrame>
   )

@@ -165,12 +165,16 @@ export function PlsaEm() {
         { label: 'held-out log-likelihood per word', value: formatNumber(run.held[step]) },
         { label: 'best held-out at iteration', value: String(run.best) },
       ]}
-      caption={`A corpus of ${DOCS} documents over twelve words was drawn from three true topics (left), each putting 85% of its mass on a block of four words; each document mixes them with weights from a Dirichlet(0.5). EM fits pLSA to ${LENGTH} words per document and is scored on ${HELD_OUT} further words per document drawn from the same mixtures. Play through the iterations: the learned topics (middle, matched to the true ones for display) sharpen into the blocks, and both log-likelihoods rise (right). The dashed curve is the engine's KL-divergence NMF from the same start, read as a pLSA fit; it climbs a little faster and levels off at the same value. The dotted line is the held-out log-likelihood of the true model. Raise K to 6: the training curve keeps rising while the held-out curve peaks within about 20 iterations and then falls, which is pLSA overfitting. Lower τ to 0.8 (tempered EM) and the held-out curve stops falling.`}
+      caption={`A corpus of ${DOCS} documents over twelve words was drawn from three true topics (top left), each putting 85% of its mass on a block of four words; each document mixes them with weights from a Dirichlet(0.5). EM fits pLSA to ${LENGTH} words per document and is scored on ${HELD_OUT} further words per document drawn from the same mixtures. Play through the iterations: the learned topics (top right, matched to the true ones for display) sharpen into the blocks, and both log-likelihoods rise (bottom). The dashed curve is the engine's KL-divergence NMF from the same start, read as a pLSA fit; it climbs a little faster and levels off at the same value. The dotted line is the held-out log-likelihood of the true model. Raise K to 6: the training curve keeps rising while the held-out curve peaks within about 20 iterations and then falls, which is pLSA overfitting. Lower τ to 0.8 (tempered EM) and the held-out curve stops falling.`}
     >
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ResponsiveChart className="min-w-0" aspect={720 / 360} narrowAspect={240 / 200} build={buildTrue} />
-        <ResponsiveChart className="min-w-0" aspect={720 / 360} narrowAspect={240 / 200} build={buildLearned} />
-        <ResponsiveChart className="min-w-0" aspect={720 / 360} narrowAspect={240 / 200} build={buildCurves} />
+      {/* The topic matrices side by side, the curves full width below: in a third of the row the four-row legend left a
+          50 px plot. */}
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" aspect={360 / 260} narrowAspect={240 / 200} build={buildTrue} />
+          <ResponsiveChart className="min-w-0" aspect={360 / 260} narrowAspect={240 / 200} build={buildLearned} />
+        </div>
+        <ResponsiveChart aspect={720 / 280} narrowAspect={1.1} build={buildCurves} />
       </div>
     </FigureFrame>
   )

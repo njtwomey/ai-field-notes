@@ -16,7 +16,7 @@ import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { useLastResult } from '../_shared/figure'
 import { TOKEN_NAMES, TOKENS } from '../_shared/circuits'
-import type { SteeringInput, SteeringResult, SteeringSite } from '../_shared/steering'
+import { GRID, type SteeringInput, type SteeringResult, type SteeringSite } from '../_shared/steering'
 
 type Direction = 'mean-difference' | 'random'
 type Where = 'last' | 'all'
@@ -170,7 +170,7 @@ export function SteeringSweep() {
             onChange={(v) => set({ scale: Math.min(maxScale, Math.max(0, v)) })}
             min={0}
             max={maxScale}
-            step={0.05}
+            step={maxScale / (GRID - 1)}
           />
           <NumberField
             label="largest α"
@@ -219,7 +219,7 @@ export function SteeringSweep() {
               onChange={(v) => set({ scale: v })}
               min={0}
               max={maxScale}
-              step={maxScale / 40}
+              step={maxScale / (GRID - 1)}
               label="α"
             />
           }

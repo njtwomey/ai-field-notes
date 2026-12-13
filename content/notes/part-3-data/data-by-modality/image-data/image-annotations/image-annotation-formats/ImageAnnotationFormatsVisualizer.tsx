@@ -44,7 +44,7 @@ export function ImageAnnotationFormatsVisualizer() {
         warning:
           'Converting between COCO and YOLO requires dividing by image width/height; omitting normalization breaks YOLO loss scales',
         axisXLabel: 'Object Scale Preset (1=Small, 2=Medium, 3=Large, 4=Wide, 5=Tall)',
-        axisYLabel: 'Bounding Box Dimension (Pixels / Normalized %)',
+        axisYLabel: 'Box Dimension (px / %)',
         xRange: [0.5, 5.5] as [number, number],
         yRange: [0, Math.max(...vocAbsoluteSizes) * 1.15] as [number, number],
       }
@@ -72,7 +72,7 @@ export function ImageAnnotationFormatsVisualizer() {
         warning:
           'Dense bitmaps waste megabytes per image; COCO polygons compress simple shapes, while RLE encodes complex amorphous masks efficiently',
         axisXLabel: 'Segmentation Polygon Vertex Complexity (Points K)',
-        axisYLabel: 'Annotation Memory Footprint (KB per Instance)',
+        axisYLabel: 'Memory (KB per Instance)',
         xRange: [4, 125] as [number, number],
         yRange: [0, Math.max(...rleKb) * 1.25] as [number, number],
       }
@@ -93,7 +93,7 @@ export function ImageAnnotationFormatsVisualizer() {
         warning:
           'Failing to mask out unannotated keypoints (v=0) penalizes models for predicting genuine anatomical joints, corrupting training',
         axisXLabel: 'Keypoint Visibility Code (0=Invisible, 1=Occluded, 2=Visible)',
-        axisYLabel: 'Loss Weight / Confidence Benchmark (%)',
+        axisYLabel: 'Loss Weight (%)',
         xRange: [-0.5, 2.5] as [number, number],
         yRange: [0, 105] as [number, number],
       }

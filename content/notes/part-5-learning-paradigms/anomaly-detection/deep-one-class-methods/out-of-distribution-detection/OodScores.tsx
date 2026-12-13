@@ -128,7 +128,7 @@ export function OodScores() {
         y: MAP_AXIS,
         ramp: palette.sequential,
         range: [0, 1],
-        label: 'percentile among in-distribution scores',
+        label: 'percentile',
         opacity: stale ? 0.35 : 0.85,
       }),
       contours(z, { x: MAP_AXIS, y: MAP_AXIS, levels: [0.95], colour: t.fg, labels: false }),

@@ -80,12 +80,15 @@ export function SetPoolingRun() {
             })),
             { x: [TRAIN_MAX, TRAIN_MAX], y: errorRange, colour: t.fg, dash: 'dashed' as const, width: 1 },
           ]),
+          // Bottom left of the dashed line: the drag handle and its label sit at the top.
           points([
             {
               x: [TRAIN_MAX],
-              y: [errorRange[1]],
+              y: [errorRange[0]],
               symbol: 'none',
               labels: ['largest training set'],
+              labelPosition: 'left',
+              labelOffset: [0, -9],
               labelColour: t.fg,
             },
           ]),

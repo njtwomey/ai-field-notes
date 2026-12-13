@@ -129,7 +129,7 @@ export function AdjointGradients() {
       caption="The Van der Pol oscillator ẋ = v, v̇ = μ(1 − x²)v − x starts at (x, v) = (2, 0) and the loss is L = x(T). The table differentiates L with respect to μ in five ways, each against a reference from forward sensitivities at tolerance 10⁻¹², with its count of field and vector–Jacobian evaluations and the floats it keeps between the passes. The dashed curve is the state solved backwards from the computed x(T), as the backsolve adjoint does. At μ = 2 and T = 8 that curve ends at x(0) = 0.56 instead of 2, and the backsolve gradient is 0.154 against 0.376; the other four agree to four digits. At μ = 0 the oscillator conserves energy and every method agrees. A dash means the comparison stopped on a failed solve and the method ran alone."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
-      <div className="max-h-64 overflow-auto">
+      <div className="overflow-x-auto">
         <Table className="text-xs">
           <TableHeader>
             <TableRow>

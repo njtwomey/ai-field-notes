@@ -175,7 +175,8 @@ export function KernelRegressionExplorer() {
         </>
       }
       readouts={[
-        { label: 'f(x₀)', value: formatNumber(truth(p.x0)) },
+        // sin(2π) is −2.4e-16 in floating point: round-off below 1e-9 shows as 0.
+        { label: 'f(x₀)', value: formatNumber(Math.abs(truth(p.x0)) < 1e-9 ? 0 : truth(p.x0)) },
         { label: 'Nadaraya–Watson at x₀', value: formatNumber(weights.nwAt) },
         { label: 'local linear at x₀', value: formatNumber(weights.llAt) },
         { label: 'Σ lⱼ (xⱼ − x₀), Nadaraya–Watson', value: formatNumber(weights.nwOffset) },

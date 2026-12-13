@@ -8,7 +8,9 @@ import { gcnConv } from 'omai-engine/nn'
 import { toFlat } from 'omai-engine/tensor'
 import { bareChart, cellEdges, columnAxis, matrixAxis, segmentsCurve, slotColour } from '../../_shared/graph-drawing'
 
-type Small = { name: string; edges: [number, number][]; positions: [number, number][] }
+type Side = 'top' | 'bottom' | 'right'
+/** `sides`: where each node's number goes, off its edges. */
+type Small = { name: string; edges: [number, number][]; positions: [number, number][]; sides: Side[] }
 
 // Three small graphs, each drawn in a unit box and placed side by side.
 const GRAPHS: Small[] = [
@@ -24,6 +26,7 @@ const GRAPHS: Small[] = [
       [1, 0],
       [0.5, 0.87],
     ],
+    sides: ['bottom', 'bottom', 'top'],
   },
   {
     name: 'path',
@@ -38,6 +41,7 @@ const GRAPHS: Small[] = [
       [0.67, 0],
       [1, 0.6],
     ],
+    sides: ['bottom', 'top', 'bottom', 'top'],
   },
   {
     name: 'star',
@@ -52,6 +56,7 @@ const GRAPHS: Small[] = [
       [1, 0],
       [0.5, 1],
     ],
+    sides: ['right', 'bottom', 'bottom', 'top'],
   },
 ]
 const SPACING = 1.6
@@ -69,8 +74,9 @@ function batch(count: number) {
   const membership = parts.flatMap((p, b) => p.positions.map(() => b))
   const xs = parts.flatMap((p, b) => p.positions.map(([x]) => x + b * SPACING))
   const ys = parts.flatMap((p) => p.positions.map(([, y]) => y))
+  const sides = parts.flatMap((p) => p.sides)
   const segments = edges.map(([i, j]) => ({ from: [xs[i], ys[i]] as const, to: [xs[j], ys[j]] as const }))
-  return { parts, offsets, total, edges, membership, xs, ys, segments }
+  return { parts, offsets, total, edges, membership, xs, ys, sides, segments }
 }
 
 /** A graph convolution with symmetric normalisation on one scalar feature (the node's degree). */
@@ -112,14 +118,34 @@ export function BlockDiagonalBatch() {
           x: nodes.map((v) => b.xs[v]),
           y: nodes.map((v) => b.ys[v]),
           colour: slotColour(t, k),
-          labels: nodes.map((v) => String(v + 1)),
-          labelColour: t.fg,
           size: 14,
         }
       })
+      // Node numbers on the side of each node that no edge leaves from (a number to the right sat on the edges).
+      const labelSets: PointSet[] = (['bottom', 'top', 'right'] as const).flatMap((side) => {
+        const nodes = b.xs.flatMap((_, v) => (b.sides[v] === side ? [v] : []))
+        return nodes.length === 0
+          ? []
+          : [
+              {
+                name: `__numbers-${side}`,
+                x: nodes.map((v) => b.xs[v]),
+                y: nodes.map((v) => b.ys[v]),
+                labels: nodes.map((v) => String(v + 1)),
+                labelPosition: side,
+                labelOffset: (side === 'bottom' ? [0, 10] : side === 'top' ? [0, -10] : [8, 0]) as [number, number],
+                labelColour: t.fg,
+                symbol: 'none' as const,
+              },
+            ]
+      })
       return bareChart(
         fig,
-        [lines([{ name: 'edges', ...segmentsCurve(b.segments), colour: t.muted, width: 2 }]), points(sets)],
+        [
+          lines([{ name: 'edges', ...segmentsCurve(b.segments), colour: t.muted, width: 2 }]),
+          points(sets),
+          points(labelSets),
+        ],
         GRAPH_RANGE,
         { title: 'the graphs, numbered as one batch', legend: true },
       )
@@ -166,7 +192,8 @@ export function BlockDiagonalBatch() {
           figure: fig,
           title: 'batch adjacency matrix',
           aspect: 'equal',
-          x: columnAxis(n, 'column j', 1),
+          // 9 px column numbers: at 10 px the two-digit ones overlap their neighbours and one is hidden.
+          x: { ...columnAxis(n, 'column j', 1), ticks: { interval: 1, fontSize: 9 } },
           y: matrixAxis(n, 'row i', 1),
         },
       )

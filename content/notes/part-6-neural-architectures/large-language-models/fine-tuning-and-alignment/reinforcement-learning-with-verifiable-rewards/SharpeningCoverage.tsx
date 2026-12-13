@@ -336,6 +336,7 @@ export function SharpeningCoverage() {
             <ResponsiveChart
               aspect={360 / (TOP + BOTTOM + 12)}
               narrowAspect={1.1}
+              narrowBelow={300}
               build={buildPassAt}
               overlay={
                 <DraggableLine
@@ -350,13 +351,14 @@ export function SharpeningCoverage() {
               }
             />
             <div className="flex flex-col gap-3">
-              <ResponsiveChart aspect={360 / TOP} narrowAspect={1.4} build={buildReward} />
-              <ResponsiveChart aspect={360 / BOTTOM} narrowAspect={1.8} build={buildNats} />
+              <ResponsiveChart aspect={360 / TOP} narrowAspect={1.4} narrowBelow={300} build={buildReward} />
+              <ResponsiveChart aspect={360 / BOTTOM} narrowAspect={1.8} narrowBelow={300} build={buildNats} />
             </div>
           </div>
+          {/* The narrow shapes are for a phone only: side by side the two keep the 2 : 3 aspects, so their heights match. */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-[2fr_3fr]">
-            <ResponsiveChart aspect={288 / BOTTOM} narrowAspect={1.6} build={buildStrategies} />
-            <ResponsiveChart aspect={432 / BOTTOM} narrowAspect={1.6} build={buildPrompts} />
+            <ResponsiveChart aspect={288 / BOTTOM} narrowAspect={1.6} narrowBelow={240} build={buildStrategies} />
+            <ResponsiveChart aspect={432 / BOTTOM} narrowAspect={1.6} narrowBelow={360} build={buildPrompts} />
           </div>
         </div>
       )}

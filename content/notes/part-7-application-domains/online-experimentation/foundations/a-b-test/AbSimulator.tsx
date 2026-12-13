@@ -54,7 +54,9 @@ export function AbSimulator() {
     // The power: the true-lift density over the rejection region, NaN elsewhere so the band fills only the tails.
     const tails = grid.map((d, i) => (d >= crit || d <= -crit ? h1[i] : NaN))
     const tick = density(crit, 0, s0) * 6
-    return { x, h0, h1, tails, crit, tick }
+    // The experiment and its interval sit a tenth of the way up, clear of the axis and the curves' tails.
+    const lift = 0.1 * Math.max(...h0, ...h1)
+    return { x, h0, h1, tails, crit, tick, lift }
   }, [n, p0, p1, alpha])
 
   const xRange = useHeldRange(fitRange([...chart.x, 100 * r.one.ci[0], 100 * r.one.ci[1]], [0, 1], 0.04))
@@ -62,6 +64,8 @@ export function AbSimulator() {
   const build = useCallback(
     (fig: Figure) => {
       const c = 100 * chart.crit
+      const [lo, hi] = [100 * r.one.ci[0], 100 * r.one.ci[1]]
+      const cap = 0.25 * chart.lift
       return cartesian(
         [
           band([
@@ -77,15 +81,23 @@ export function AbSimulator() {
           lines([
             { name: '$H_0$: no difference', x: chart.x, y: chart.h0, colour: t.tab0, width: 2 },
             { name: 'true lift', x: chart.x, y: chart.h1, colour: t.tab1, width: 2 },
+            { x: [c, c, NaN, -c, -c], y: [0, chart.tick, NaN, 0, chart.tick], colour: t.muted, width: 1 },
             {
-              x: [100 * r.one.ci[0], 100 * r.one.ci[1], NaN, c, c, NaN, -c, -c],
-              y: [0, 0, NaN, 0, chart.tick, NaN, 0, chart.tick],
-              colour: t.muted,
-              width: 1,
+              x: [lo, lo, lo, hi, hi, hi],
+              y: [chart.lift - cap, chart.lift + cap, chart.lift, chart.lift, chart.lift - cap, chart.lift + cap],
+              colour: t.fg,
+              width: 2,
             },
           ]),
           points([
-            { name: 'one experiment', x: [100 * r.one.diff], y: [0], colour: t.fg, symbol: 'diamond', size: 10 },
+            {
+              name: 'one experiment',
+              x: [100 * r.one.diff],
+              y: [chart.lift],
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
+            },
           ]),
         ],
         {

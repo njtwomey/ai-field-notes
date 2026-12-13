@@ -129,10 +129,17 @@ export function SemiseparableMask() {
     (fig: Figure) =>
       cartesian([surface, ...(grid.length > 0 ? [segments(grid, { colour: tk.fg, width: 1.5 })] : [])], {
         figure: fig,
+        // Square cells by shrinking the box, not by widening the ranges (which padded the rows to −1…29).
         aspect: 'equal',
+        adjustable: 'box',
         legend: false,
-        x: { label: 'source position $i$', limits: [0, T] },
-        y: { label: 'output position $j$', limits: [0, T], format: (v: number) => formatNumber(T - v) },
+        x: { label: 'source position $i$', limits: [0, T], ticks: { interval: 4 } },
+        y: {
+          label: 'output position $j$',
+          limits: [0, T],
+          ticks: { interval: 4 },
+          format: (v: number) => formatNumber(T - v),
+        },
       }),
     [surface, grid, tk],
   )

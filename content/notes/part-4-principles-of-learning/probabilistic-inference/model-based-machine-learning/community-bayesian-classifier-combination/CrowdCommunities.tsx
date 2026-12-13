@@ -145,7 +145,7 @@ export function CrowdCommunities() {
       width="fill"
       height="auto"
       title="Recovering worker communities from crowd labels"
-      caption="240 tweets with three true classes, each labelled by four workers drawn from a crowd with three kinds of worker: reliable, neutral-leaning (says neutral about half the time) and random. The crowd grows from 12 to 96 workers, so each worker gives fewer labels. Left: accuracy against labels per worker. Majority vote ignores who labelled what. BCC learns a confusion matrix per worker and degrades as each worker's data thins. The community model shares one matrix per community and stays close to the accuracy achievable with the true matrices. Right: a true community confusion matrix and the one the community model recovered, rows the true class."
+      caption="240 tweets with three true classes, each labelled by four workers drawn from a crowd with three kinds of worker: reliable, neutral-leaning (says neutral about half the time) and random. The crowd grows from 12 to 96 workers, so each worker gives fewer labels. Top: accuracy against labels per worker. Majority vote ignores who labelled what. BCC learns a confusion matrix per worker and degrades as each worker's data thins. The community model shares one matrix per community and stays close to the accuracy achievable with the true matrices. Below: a true community confusion matrix and the one the community model recovered, rows the true class."
       controls={
         <>
           <Select label="crowd size" value={values.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />
@@ -165,10 +165,12 @@ export function CrowdCommunities() {
         { label: `workers assigned to ${COMMUNITIES[m]}`, value: formatNumber(r.sizes[m]) },
       ]}
     >
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={260 / 300} build={buildAccuracy} />
-        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={260 / 300} build={buildTrue} />
-        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={260 / 300} build={buildRecovered} />
+      <div className="flex flex-col gap-4">
+        <ResponsiveChart aspect={720 / 280} narrowAspect={1.1} build={buildAccuracy} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" square build={buildTrue} />
+          <ResponsiveChart className="min-w-0" square build={buildRecovered} />
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">
         Classes on both axes: {CLASSES.map((c, i) => `${i} ${c}`).join(', ')}.
