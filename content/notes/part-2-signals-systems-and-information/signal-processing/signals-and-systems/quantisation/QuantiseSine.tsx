@@ -49,11 +49,11 @@ export function QuantiseSine() {
       cartesian(
         [
           lines([
-            { name: 'x[n]', x: INDEX, y: X_SHOWN, colour: tk.tab0 },
+            { name: '$x[n]$', x: INDEX, y: X_SHOWN, colour: tk.tab0 },
             { name: 'quantised', x: INDEX, y: r.out.slice(0, SHOWN), colour: tk.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'n', limits: [0, SHOWN - 1] }, y: { label: 'amplitude', limits: [-1.1, 1.1] } },
+        { figure: fig, x: { label: '$n$', limits: [0, SHOWN - 1] }, y: { label: 'amplitude', limits: [-1.1, 1.1] } },
       ),
     [r, tk],
   )
@@ -61,7 +61,7 @@ export function QuantiseSine() {
     (fig: Figure) =>
       cartesian([lines([{ name: 'error', x: INDEX, y: r.err.slice(0, SHOWN), colour: tk.tab2 }])], {
         figure: fig,
-        x: { label: 'n', limits: [0, SHOWN - 1] },
+        x: { label: '$n$', limits: [0, SHOWN - 1] },
         y: { label: 'error', limits: [-bound, bound] },
       }),
     [r, bound, tk],
@@ -72,11 +72,11 @@ export function QuantiseSine() {
       width="fill"
       height="auto"
       title="Quantising a sine"
-      caption="A full-scale sine is rounded to one of 2^b levels. The error stays within ±Δ/2 and, for enough bits, behaves like white noise of power Δ²/12, which gives an SNR of about 6.02b + 1.76 dB. At few bits the error is visibly correlated with the signal. Dither adds a little random noise before quantising: it decorrelates the error from the signal at the cost of about 4.8 dB."
+      caption="A full-scale sine is rounded to one of $2^b$ levels. The error stays within $\pm\Delta/2$ and, for enough bits, behaves like white noise of power $\Delta^2/12$, which gives an SNR of about $6.02b + 1.76$ dB. At few bits the error is visibly correlated with the signal. Dither adds a little random noise before quantising: it decorrelates the error from the signal at the cost of about 4.8 dB."
       controls={
         <>
           <NumberField
-            label="bits b"
+            label="bits $b$"
             value={bits}
             onChange={(v) => set({ bits: v })}
             min={1}
@@ -90,7 +90,7 @@ export function QuantiseSine() {
       }
       readouts={[
         { label: 'levels', value: 2 ** bits },
-        { label: 'step Δ', value: formatNumber(r.step) },
+        { label: 'step $\\Delta$', value: formatNumber(r.step) },
         { label: 'measured SNR', value: `${formatNumber(r.snr)} dB` },
         { label: 'theory', value: `${formatNumber(theory)} dB` },
       ]}

@@ -90,14 +90,14 @@ export function ConvectionFailure() {
           figure: fig,
           title,
           legend: false,
-          x: { label: 'x', limits: [0, TWO_PI] },
-          y: { label: 't', limits: [0, 1] },
+          x: { label: '$x$', limits: [0, TWO_PI] },
+          y: { label: '$t$', limits: [0, 1] },
         },
       ),
     [view, t],
   )
-  const exactMap = useMemo(() => map('exact u(x, t)', view?.exact, 'u'), [map, view])
-  const networkMap = useMemo(() => map('network u_θ(x, t)', view?.prediction, 'u_θ'), [map, view])
+  const exactMap = useMemo(() => map('exact $u(x, t)$', view?.exact, '$u$'), [map, view])
+  const networkMap = useMemo(() => map('network $u_\\theta(x, t)$', view?.prediction, '$u_\\theta$'), [map, view])
   const errorChart = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -118,7 +118,7 @@ export function ConvectionFailure() {
         figure: fig,
         title: 'residual by time',
         legend: false,
-        x: { label: 't', limits: [0, 1] },
+        x: { label: '$t$', limits: [0, 1] },
         y: { label: 'mean squared residual', scale: 'log', limits: decades(view?.byTime ?? []) },
       }),
     [view, t],
@@ -131,12 +131,12 @@ export function ConvectionFailure() {
       height="auto"
       title="Convection breaks a physics-informed network"
       playback={playback}
-      caption={`The convection equation u_t + βu_x = 0 on [0, 2π] × [0, 1] from u(x, 0) = sin x, with the exact end values, whose solution sin(x − βt) is the initial wave moved at speed β. A network with two hidden layers of 16 tanh units (32 with the wide switch) is trained on the collocation points by Adam, then L-BFGS; the defaults take about four seconds, and the longer settings quoted in the text (wide, 256 points, 1000 Adam and 300 L-BFGS steps) about twenty-five seconds. Move β to see the network fail as the wave crosses the domain more often. The switches add 16 random Fourier features of scale 2 to the inputs, causal weights exp(−10 · residual loss of the earlier time bins) over 16 bins, or a curriculum that raises β from 1 over the first 70% of the Adam steps. Top: the exact solution and the network, on one colour scale. Bottom left: the relative L2 error against the step. Bottom right: the network's mean squared residual at each time on the grid.`}
+      caption={`The convection equation $u_t + \\beta u_x = 0$ on $[0, 2\\pi] \\times [0, 1]$ from $u(x, 0) = \\sin x$, with the exact end values, whose solution $\\sin(x - \\beta t)$ is the initial wave moved at speed $\\beta$. A network with two hidden layers of 16 tanh units (32 with the wide switch) is trained on the collocation points by Adam, then L-BFGS; the defaults take about four seconds, and the longer settings quoted in the text (wide, 256 points, 1000 Adam and 300 L-BFGS steps) about twenty-five seconds. Move $\\beta$ to see the network fail as the wave crosses the domain more often. The switches add 16 random Fourier features of scale 2 to the inputs, causal weights $\\exp(-10 \\cdot \\text{residual loss of the earlier time bins})$ over 16 bins, or a curriculum that raises $\\beta$ from 1 over the first 70% of the Adam steps. Top: the exact solution and the network, on one colour scale. Bottom left: the relative $L_2$ error against the step. Bottom right: the network's mean squared residual at each time on the grid.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="speed β"
+              label="speed $\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={1}
@@ -146,7 +146,7 @@ export function ConvectionFailure() {
             />
             <Toggle label="Fourier-feature inputs" value={fourier} onChange={(v) => set({ fourier: v })} />
             <Toggle label="causal weights in time" value={causal} onChange={(v) => set({ causal: v })} />
-            <Toggle label="curriculum in β" value={curriculum} onChange={(v) => set({ curriculum: v })} />
+            <Toggle label="curriculum in $\beta$" value={curriculum} onChange={(v) => set({ curriculum: v })} />
             <Toggle label="wide network (32 units)" value={wide} onChange={(v) => set({ wide: v })} />
             <NumberField
               label="collocation points"

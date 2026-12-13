@@ -83,9 +83,9 @@ export function LmsConvergence() {
         [
           lines([
             { name: 'mean-squared error (dB)', x: T, y: r.mse, colour: tokens.tab0 },
-            { name: 'weight error ‖w − w°‖² (dB)', x: T, y: r.devSq, colour: tokens.tab1 },
+            { name: 'weight error $\\|w - w^\\circ\\|^2$ (dB)', x: T, y: r.devSq, colour: tokens.tab1 },
             {
-              name: 'noise floor σ_v²',
+              name: 'noise floor $\\sigma_v^2$',
               x: [0, STEPS],
               y: [clampDb(NOISE), clampDb(NOISE)],
               colour: tokens.tab2,
@@ -93,7 +93,7 @@ export function LmsConvergence() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'iteration n', limits: [0, STEPS] }, y: { label: 'dB', limits: [-60, 10] } },
+        { figure: fig, x: { label: 'iteration $n$', limits: [0, STEPS] }, y: { label: 'dB', limits: [-60, 10] } },
       ),
     [r, tokens],
   )
@@ -103,12 +103,12 @@ export function LmsConvergence() {
       width="fill"
       height="auto"
       title="LMS system identification"
-      caption="An 8-tap LMS filter learns an unknown 8-tap system from white or correlated input, averaged over 20 runs. The error falls towards the noise floor σ_v² = −20 dB; the gap that remains is the excess error from gradient noise, about μ tr R / 2 of the floor. Raise μ and convergence speeds up while the floor rises; past about 2/tr R the filter diverges. Correlated input spreads the eigenvalues of R, and the slowest mode, set by λ_min, dominates the tail."
+      caption="An 8-tap LMS filter learns an unknown 8-tap system from white or correlated input, averaged over 20 runs. The error falls towards the noise floor $\sigma_v^2 = -20$ dB; the gap that remains is the excess error from gradient noise, about $\mu \operatorname{tr} R / 2$ of the floor. Raise $\mu$ and convergence speeds up while the floor rises; past about $2/\operatorname{tr} R$ the filter diverges. Correlated input spreads the eigenvalues of $R$, and the slowest mode, set by $\lambda_{\min}$, dominates the tail."
       exportFormats={r.diverged ? [] : undefined}
       controls={
         <Controls>
           <NumberField
-            label="log₁₀ step size μ"
+            label="$\log_{10}$ step size $\mu$"
             value={values.logMu}
             onChange={(v) => set({ logMu: v })}
             min={-3.5}
@@ -116,7 +116,7 @@ export function LmsConvergence() {
             step={0.05}
           />
           <NumberField
-            label="input correlation a"
+            label="input correlation $a$"
             value={values.corr}
             onChange={(v) => set({ corr: v })}
             min={0}
@@ -127,11 +127,14 @@ export function LmsConvergence() {
         </Controls>
       }
       readouts={[
-        { label: 'μ', value: formatNumber(mu) },
-        { label: 'λ_max, λ_min', value: `${formatNumber(r.max)}, ${formatNumber(r.min)}` },
-        { label: 'mean bound 2/λ_max', value: formatNumber(r.bound) },
-        { label: 'practical bound 2/tr R', value: formatNumber(r.trBound) },
-        { label: 'misadjustment μ tr R / 2', value: r.diverged ? 'diverged' : formatNumber(r.misadjustment) },
+        { label: '$\\mu$', value: formatNumber(mu) },
+        { label: '$\\lambda_{\\max}$, $\\lambda_{\\min}$', value: `${formatNumber(r.max)}, ${formatNumber(r.min)}` },
+        { label: 'mean bound $2/\\lambda_{\\max}$', value: formatNumber(r.bound) },
+        { label: 'practical bound $2/\\operatorname{tr} R$', value: formatNumber(r.trBound) },
+        {
+          label: 'misadjustment $\\mu \\operatorname{tr} R / 2$',
+          value: r.diverged ? 'diverged' : formatNumber(r.misadjustment),
+        },
       ]}
     >
       {r.diverged ? (

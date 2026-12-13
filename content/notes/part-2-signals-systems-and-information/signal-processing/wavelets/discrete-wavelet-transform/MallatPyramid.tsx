@@ -64,7 +64,7 @@ export function MallatPyramid() {
       height="auto"
       exportFormats={[]}
       title="Mallat's pyramid, three levels"
-      caption="Each level filters the current approximation with the lowpass filter h and the highpass filter g and keeps every second sample. The highpass output is kept as the detail coefficients d_j; the lowpass output a_j is split again. A signal of N samples gives N/2 + N/4 + N/8 detail coefficients and N/8 approximation coefficients: N in total."
+      caption="Each level filters the current approximation with the lowpass filter $h$ and the highpass filter $g$ and keeps every second sample. The highpass output is kept as the detail coefficients $d_j$; the lowpass output $a_j$ is split again. A signal of $N$ samples gives $N/2 + N/4 + N/8$ detail coefficients and $N/8$ approximation coefficients: $N$ in total."
     >
       <Diagram
         spec={spec}

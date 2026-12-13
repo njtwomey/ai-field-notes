@@ -12,7 +12,7 @@ const TASKS = [
   [0.3, 0.6, -0.5, 0.1],
   [-0.2, 0.5, 0.2, -0.7],
 ]
-const NAMES = ['τ_A', 'τ_B', 'τ_C']
+const NAMES = ['$\\tau_A$', '$\\tau_B$', '$\\tau_C$']
 const D = BASE.length
 /** The plain rules, which do not depend on the trim: the average and the sum (task arithmetic with λ = 1). */
 const MEAN = averageMerge(TASKS)
@@ -97,8 +97,8 @@ export function TiesSteps() {
   const buildMerged = useCallback(
     (fig: Figure) => {
       const series = [
-        { name: 'average of the τ', values: MEAN, colour: t.tab3 },
-        { name: 'sum of the τ', values: SUM, colour: t.tab4 },
+        { name: 'average of the $\\tau$', values: MEAN, colour: t.tab3 },
+        { name: 'sum of the $\\tau$', values: SUM, colour: t.tab4 },
         { name: 'TIES', values: trace.merged, colour: t.fg },
       ]
       const shapes = series.flatMap((s, k) =>
@@ -118,7 +118,7 @@ export function TiesSteps() {
       width="fill"
       height="auto"
       title="TIES merging step by step"
-      caption={`The worked example's task vectors τ_A, τ_B and τ_C over four parameters. Left: each task vector (dashed outline) and the part of it that survives the trim (filled): its ${kept} largest-magnitude ${kept === 1 ? 'entry' : 'entries'}. The label above each parameter is the elected sign, the sign of the sum of the surviving entries. Right: the merged task vector by three rules. The average of the task vectors shrinks a change made by one task to a third of its size. The sum keeps such a change at full size, but opposing changes cancel in it. TIES averages only the surviving entries that agree with the elected sign, so each kept change enters at full size and opposing ones are dropped. Set how many entries each task vector keeps; at 4 nothing is trimmed and only the sign election acts.`}
+      caption={`The worked example's task vectors $\\tau_A$, $\\tau_B$ and $\\tau_C$ over four parameters. Left: each task vector (dashed outline) and the part of it that survives the trim (filled): its ${kept} largest-magnitude ${kept === 1 ? 'entry' : 'entries'}. The label above each parameter is the elected sign, the sign of the sum of the surviving entries. Right: the merged task vector by three rules. The average of the task vectors shrinks a change made by one task to a third of its size. The sum keeps such a change at full size, but opposing changes cancel in it. TIES averages only the surviving entries that agree with the elected sign, so each kept change enters at full size and opposing ones are dropped. Set how many entries each task vector keeps; at 4 nothing is trimmed and only the sign election acts.`}
       controls={
         <NumberField
           label="entries kept per task vector"

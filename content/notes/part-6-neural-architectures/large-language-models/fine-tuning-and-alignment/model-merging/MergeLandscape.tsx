@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, lines, points, vectorField, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   DraggablePoints,
   FigureFrame,
@@ -13,6 +12,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -47,8 +47,8 @@ const keepIn = inBox([-BOX, BOX], [-BOX, BOX])
 
 type Path = 'interpolate' | 'arithmetic'
 const PATHS: { value: Path; label: string }[] = [
-  { value: 'interpolate', label: 'interpolate θ_A to θ_B' },
-  { value: 'arithmetic', label: 'task arithmetic θ₀ + λ(τ_A + τ_B)' },
+  { value: 'interpolate', label: 'interpolate $\\theta_A$ to $\\theta_B$' },
+  { value: 'arithmetic', label: 'task arithmetic $\\theta_0 + \\lambda(\\tau_A + \\tau_B)$' },
 ]
 /** The coefficient's range on each path: s in [0, 1]; λ in [0, 1.5]. */
 const SPAN: Record<Path, readonly [number, number]> = { interpolate: [0, 1], arithmetic: [0, 1.5] }
@@ -134,13 +134,13 @@ export function MergeLandscape() {
       const layers: Layer[] = [
         heatmap(
           grids.total.map((row) => row.map((v) => Math.min(v, CEILING))),
-          { x: AXIS, y: AXIS, ramp: palette.sequential, range: [0, CEILING], label: 'L_A + L_B', opacity: 0.55 },
+          { x: AXIS, y: AXIS, ramp: palette.sequential, range: [0, CEILING], label: '$L_A + L_B$', opacity: 0.55 },
         ),
         contours(grids.perTask[0] ?? [], { x: AXIS, y: AXIS, levels: [0.25, 1], colour: t.tab0, labels: false }),
         contours(grids.perTask[1] ?? [], { x: AXIS, y: AXIS, levels: [0.25, 1], colour: t.tab1, labels: false }),
         lines([
           {
-            name: 'θ₁ = θ₂ (swap symmetry)',
+            name: '$\\theta_1 = \\theta_2$ (swap symmetry)',
             x: [-BOX, BOX],
             y: [-BOX, BOX],
             colour: t.muted,
@@ -148,7 +148,10 @@ export function MergeLandscape() {
             width: 1,
           },
           {
-            name: path === 'interpolate' ? 'path θ_A to θ_B' : 'path θ₀ + λ(τ_A + τ_B)',
+            name:
+              path === 'interpolate'
+                ? 'path $\\theta_A$ to $\\theta_B$'
+                : 'path $\\theta_0 + \\lambda(\\tau_A + \\tau_B)$',
             x: along.points.map((p) => p[0]),
             y: along.points.map((p) => p[1]),
             colour: t.fg,
@@ -163,8 +166,8 @@ export function MergeLandscape() {
           {
             name:
               path === 'interpolate'
-                ? `merge at s = ${formatNumber(coefficient)}`
-                : `merge at λ = ${formatNumber(coefficient)}`,
+                ? `merge at $s$ = ${formatNumber(coefficient)}`
+                : `merge at $\\lambda$ = ${formatNumber(coefficient)}`,
             x: [merged[0]],
             y: [merged[1]],
             colour: t.fg,
@@ -174,7 +177,7 @@ export function MergeLandscape() {
           {
             x: [base[0], tunedA[0], tunedB[0]],
             y: [base[1], tunedA[1], tunedB[1]],
-            labels: ['θ₀', 'θ_A', swapped ? 'θ_B (swapped)' : 'θ_B'],
+            labels: ['$\\theta_0$', '$\\theta_A$', swapped ? '$\\theta_B$ (swapped)' : '$\\theta_B$'],
             labelOffset: [10, -12],
             symbol: 'none',
           },
@@ -183,8 +186,8 @@ export function MergeLandscape() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'θ₁', limits: [-BOX, BOX] },
-        y: { label: 'θ₂', limits: [-BOX, BOX] },
+        x: { label: '$\\theta_1$', limits: [-BOX, BOX] },
+        y: { label: '$\\theta_2$', limits: [-BOX, BOX] },
       })
     },
     [grids, along, base, tunedA, tunedB, swapped, fisher, merged, path, coefficient, t],
@@ -198,9 +201,9 @@ export function MergeLandscape() {
       return cartesian(
         [
           lines([
-            { name: 'task A loss L_A', x: xs, y: along.perTask[0] ?? [], colour: t.tab0, width: 2 },
-            { name: 'task B loss L_B', x: xs, y: along.perTask[1] ?? [], colour: t.tab1, width: 2 },
-            { name: 'sum L_A + L_B', x: xs, y: total, colour: t.fg, width: 1.5, dash: 'dashed' },
+            { name: 'task A loss $L_A$', x: xs, y: along.perTask[0] ?? [], colour: t.tab0, width: 2 },
+            { name: 'task B loss $L_B$', x: xs, y: along.perTask[1] ?? [], colour: t.tab1, width: 2 },
+            { name: 'sum $L_A + L_B$', x: xs, y: total, colour: t.fg, width: 1.5, dash: 'dashed' },
           ]),
           points([
             {
@@ -214,7 +217,7 @@ export function MergeLandscape() {
         ],
         {
           figure: fig,
-          x: { label: path === 'interpolate' ? 'interpolation weight s' : 'scale λ', limits: SPAN[path] },
+          x: { label: path === 'interpolate' ? 'interpolation weight $s$' : 'scale $\\lambda$', limits: SPAN[path] },
           y: { label: 'loss', limits: [0, top] },
         },
       )
@@ -234,12 +237,12 @@ export function MergeLandscape() {
       width="fill"
       height="auto"
       title="Merging two fine-tuned models on a two-parameter landscape"
-      caption={`Left: two tasks' losses over a model with two weights, θ₁ and θ₂, after fine-tuning from the pretrained point θ₀. Each task's loss is a bowl around its fine-tuned solution (contours at 0.25 and 1: task A blue, task B orange), and the shading is their sum, saturating at ${CEILING}. The model gives the same function when its two hidden units are swapped, so every bowl has a mirror image across the dashed line θ₁ = θ₂. The arrows are the task vectors τ_A and τ_B; the ink diamond is the merged model on the chosen path, and the green dot minimises the sum of the two bowls (the curvature-weighted merge). Drag θ₀, θ_A and θ_B. Right: each task's loss along the path; drag the vertical line to move the merge. With the default bowls each task is flat along the other's task vector, so the sum (λ = 1) keeps both losses below 0.2, while the average (λ = ½) costs task A 1.06 and task B 0.82. With round bowls the average is best, at 0.43 on each task, and the sum overshoots, to 1.3 and 1.7. Swapping B's hidden units moves its solution to the mirror basin without changing its loss on either task. Every merge then lands on high ground: from θ_A to θ_B the summed loss rises about 16 above the straight line between its end values.`}
+      caption={`Left: two tasks' losses over a model with two weights, $\\theta_1$ and $\\theta_2$, after fine-tuning from the pretrained point $\\theta_0$. Each task's loss is a bowl around its fine-tuned solution (contours at 0.25 and 1: task A blue, task B orange), and the shading is their sum, saturating at ${CEILING}. The model gives the same function when its two hidden units are swapped, so every bowl has a mirror image across the dashed line $\\theta_1 = \\theta_2$. The arrows are the task vectors $\\tau_A$ and $\\tau_B$; the ink diamond is the merged model on the chosen path, and the green dot minimises the sum of the two bowls (the curvature-weighted merge). Drag $\\theta_0$, $\\theta_A$ and $\\theta_B$. Right: each task's loss along the path; drag the vertical line to move the merge. With the default bowls each task is flat along the other's task vector, so the sum ($\\lambda = 1$) keeps both losses below 0.2, while the average ($\\lambda = \\tfrac{1}{2}$) costs task A 1.06 and task B 0.82. With round bowls the average is best, at 0.43 on each task, and the sum overshoots, to 1.3 and 1.7. Swapping B's hidden units moves its solution to the mirror basin without changing its loss on either task. Every merge then lands on high ground: from $\\theta_A$ to $\\theta_B$ the summed loss rises about 16 above the straight line between its end values.`}
       controls={
         <div className="flex w-full flex-wrap gap-3">
           <Choice label="path" value={path} options={PATHS} onChange={(v) => set({ path: v })} />
           <NumberField
-            label={path === 'interpolate' ? 'weight s' : 'scale λ'}
+            label={path === 'interpolate' ? 'weight $s$' : 'scale $\\lambda$'}
             value={coefficient}
             onChange={setCoefficient}
             min={SPAN[path][0]}
@@ -252,10 +255,16 @@ export function MergeLandscape() {
         </div>
       }
       readouts={[
-        { label: 'merged model: L_A, L_B', value: `${formatNumber(mergedA)}, ${formatNumber(mergedB)}` },
-        { label: 'curvature-weighted: L_A, L_B', value: `${formatNumber(fisherA)}, ${formatNumber(fisherB)}` },
-        { label: 'θ_A on task B; θ_B on task A', value: `${formatNumber(endB)}; ${formatNumber(endA)}` },
-        { label: 'barrier of L_A + L_B from θ_A to θ_B', value: formatNumber(barrier(interpolation)) },
+        { label: 'merged model: $L_A, L_B$', value: `${formatNumber(mergedA)}, ${formatNumber(mergedB)}` },
+        { label: 'curvature-weighted: $L_A, L_B$', value: `${formatNumber(fisherA)}, ${formatNumber(fisherB)}` },
+        {
+          label: '$\\theta_A$ on task B; $\\theta_B$ on task A',
+          value: `${formatNumber(endB)}; ${formatNumber(endA)}`,
+        },
+        {
+          label: 'barrier of $L_A + L_B$ from $\\theta_A$ to $\\theta_B$',
+          value: formatNumber(barrier(interpolation)),
+        },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -310,8 +319,8 @@ export function MergeLandscape() {
               step={0.01}
               label={
                 path === 'interpolate'
-                  ? `weight s = ${formatNumber(coefficient)}`
-                  : `scale λ = ${formatNumber(coefficient)}`
+                  ? `weight $s$ = ${formatNumber(coefficient)}`
+                  : `scale $\\lambda$ = ${formatNumber(coefficient)}`
               }
             />
           }

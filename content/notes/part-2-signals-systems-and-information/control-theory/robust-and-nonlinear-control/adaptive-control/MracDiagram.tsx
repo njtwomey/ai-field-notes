@@ -62,7 +62,7 @@ export function MracDiagram() {
       height="auto"
       exportFormats={[]}
       title="Model reference adaptive control"
-      caption="The inner loop is ordinary feedback: the controller with parameters θ drives the plant. The reference model states the response the closed loop should have to the command r. The outer loop compares the plant output y with the model output y_m and the adaptation law adjusts θ from the error e, by the MIT rule or a Lyapunov design."
+      caption="The inner loop is ordinary feedback: the controller with parameters $\theta$ drives the plant. The reference model states the response the closed loop should have to the command $r$. The outer loop compares the plant output $y$ with the model output $y_m$ and the adaptation law adjusts $\theta$ from the error $e$, by the MIT rule or a Lyapunov design."
     >
       <Diagram
         spec={spec}

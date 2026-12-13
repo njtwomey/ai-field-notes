@@ -91,8 +91,8 @@ export function SpringInstability() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'radial x / δ', limits: [-extent, extent] },
-          y: { label: 'azimuthal y / δ', limits: [-extent, extent] },
+          x: { label: 'radial $x / \\delta$', limits: [-extent, extent] },
+          y: { label: 'azimuthal $y / \\delta$', limits: [-extent, extent] },
         },
       ),
     [trails, now, extent, tk],
@@ -102,7 +102,7 @@ export function SpringInstability() {
       const curves: Curve[] = [{ name: 'separation', x: run.time, y: run.sep, colour: tk.tab2 }]
       if (reference) {
         curves.push({
-          name: 'e^{st}, dispersion relation',
+          name: '$e^{st}$, dispersion relation',
           x: reference.x,
           y: reference.y,
           colour: tk.muted,
@@ -111,8 +111,8 @@ export function SpringInstability() {
       }
       return cartesian([lines(curves), points([{ name: 'now', x: [run.time[at]], y: [run.sep[at]], colour: tk.fg }])], {
         figure: fig,
-        x: { label: 'time Ωt', limits: [0, run.tEnd] },
-        y: { label: 'separation / δ', scale: 'log' },
+        x: { label: 'time $\\Omega t$', limits: [0, run.tEnd] },
+        y: { label: 'separation $/ \\delta$', scale: 'log' },
       })
     },
     [run, reference, at, tk],
@@ -123,7 +123,7 @@ export function SpringInstability() {
         [
           lines([
             { name: 'dispersion relation', x: K_GRID, y: RATE_CURVE, colour: tk.tab2 },
-            { name: 'k = 3Ω², edge of instability', x: [3, 3], y: [0, 0.8], colour: tk.muted, dash: 'dashed' },
+            { name: '$k = 3\\Omega^2$, edge of instability', x: [3, 3], y: [0, 0.8], colour: tk.muted, dash: 'dashed' },
           ]),
           points([
             { name: 'maximum', x: [MAX_GROWTH.k], y: [MAX_GROWTH.rate], colour: tk.muted },
@@ -132,8 +132,8 @@ export function SpringInstability() {
         ],
         {
           figure: fig,
-          x: { label: 'spring constant k / Ω²', limits: [0, K_MAX] },
-          y: { label: 'growth rate s / Ω', limits: [0, 0.8] },
+          x: { label: 'spring constant $k / \\Omega^2$', limits: [0, K_MAX] },
+          y: { label: 'growth rate $s / \\Omega$', limits: [0, 0.8] },
         },
       ),
     [k, run.rate, tk],
@@ -142,17 +142,17 @@ export function SpringInstability() {
   return (
     <FigureFrame
       readouts={[
-        { label: 'dispersion relation s / Ω', value: theory.toFixed(4), group: 'growth rate' },
+        { label: 'dispersion relation $s / \\Omega$', value: theory.toFixed(4), group: 'growth rate' },
         { label: 'measured from the run', value: run.rate.toFixed(4), group: 'growth rate' },
         {
-          label: 'growth factor per orbit, e^{2πs/Ω}',
+          label: 'growth factor per orbit, $e^{2\\pi s/\\Omega}$',
           value: Math.exp(2 * Math.PI * theory).toPrecision(3),
           group: 'growth rate',
         },
-        { label: 'Ωt', value: run.time[at].toFixed(2), group: 'now' },
-        { label: 'separation / δ', value: run.sep[at].toPrecision(3), group: 'now' },
-        { label: 'δℓ inner mass / (R₀Ωδ)', value: inner.toPrecision(3), group: 'now' },
-        { label: 'δℓ outer mass / (R₀Ωδ)', value: outer.toPrecision(3), group: 'now' },
+        { label: '$\\Omega t$', value: run.time[at].toFixed(2), group: 'now' },
+        { label: 'separation $/ \\delta$', value: run.sep[at].toPrecision(3), group: 'now' },
+        { label: '$\\delta\\ell$ inner mass $/ (R_0\\Omega\\delta)$', value: inner.toPrecision(3), group: 'now' },
+        { label: '$\\delta\\ell$ outer mass $/ (R_0\\Omega\\delta)$', value: outer.toPrecision(3), group: 'now' },
       ]}
       title="Two masses on a spring in orbit"
       purpose="In a Keplerian disc a weak spring between two masses on neighbouring orbits drives them apart exponentially: the spring moves angular momentum from the inner mass to the outer one."
@@ -170,28 +170,26 @@ export function SpringInstability() {
               max={12}
               integer
               ladder={[2, 4, 6, 8]}
-              slider={false}
             />
             <NumberField
-              label="RK4 step Ωh"
+              label="RK4 step $\Omega h$"
               value={stepSize}
               onChange={(v) => set({ stepSize: v })}
               min={0.002}
               max={0.2}
               ladder={[0.005, 0.01, 0.02, 0.05]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">time</span>
             <Player
               controller={playback}
-              stamp={(i) => `Ωt = ${run.time[Math.round((i / FRAMES) * last)].toFixed(2)}`}
+              stamp={(i) => `$\\Omega t$ = ${run.time[Math.round((i / FRAMES) * last)].toFixed(2)}`}
             />
           </div>
         </div>
       }
-      caption="Left: the two masses in the frame rotating at Ω, x outward and y along the orbit, with their paths so far and the spring between them; the axes rescale to follow the masses. Top right: the separation on a log axis, with the dispersion relation's e^{st} dashed through the final point; a straight line means exponential growth. Bottom right: the growth rate from the dispersion relation against k, with the rate measured from the run as a point and the maximum (3/4)Ω at k = (15/16)Ω² marked. Drag the vertical k line to change the spring. The inner mass loses angular momentum and the outer mass gains the same amount."
+      caption="Left: the two masses in the frame rotating at $\Omega$, $x$ outward and $y$ along the orbit, with their paths so far and the spring between them; the axes rescale to follow the masses. Top right: the separation on a log axis, with the dispersion relation's $e^{st}$ dashed through the final point; a straight line means exponential growth. Bottom right: the growth rate from the dispersion relation against $k$, with the rate measured from the run as a point and the maximum $(3/4)\Omega$ at $k = (15/16)\Omega^2$ marked. Drag the vertical $k$ line to change the spring. The inner mass loses angular momentum and the outer mass gains the same amount."
     >
       <div className="flex flex-col gap-3">
         <div className="grid items-start gap-3 md:grid-cols-2">
@@ -209,7 +207,7 @@ export function SpringInstability() {
                   min={0}
                   max={K_MAX}
                   step={0.01}
-                  label="k"
+                  label="$k$"
                 />
               }
             />

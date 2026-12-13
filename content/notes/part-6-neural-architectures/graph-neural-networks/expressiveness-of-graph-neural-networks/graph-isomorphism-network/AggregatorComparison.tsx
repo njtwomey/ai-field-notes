@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, Player, ResponsiveChart, Select, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, useParams, usePlayback, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { graph, weisfeilerLehman } from 'omai-engine/graph'
 import { ginConv, globalPool, messagePassing, mlp, Tanh } from 'omai-engine/nn'
@@ -202,7 +202,7 @@ export function AggregatorComparison() {
       const layers = graphLayers(g, t, {
         classes: ids[k],
         classNames: Array.from({ length: count }, (_, j) => `vector ${j + 1}`),
-        labels: ids[k].map((id, v) => (layer === 0 ? `x = ${g.features[v]}` : String(id + 1))),
+        labels: ids[k].map((id, v) => (layer === 0 ? `$x$ = ${g.features[v]}` : String(id + 1))),
         marked: [g.focus],
       })
       return graphChart(fig, layers, range, g.name)
@@ -238,7 +238,7 @@ export function AggregatorComparison() {
         ...all.map(({ a, r }) => ({ label: `marked nodes first differ: ${a}`, value: firstSplit(r) })),
         { label: 'marked nodes first differ: 1-WL colours', value: wlFocus < 0 ? 'never' : `round ${wlFocus}` },
       ]}
-      caption={`${c.note} Each layer computes MLP(h_v + aggregate of the neighbours' h_u) with ε = 0 and fixed random tanh MLPs (width ${WIDTH}), the same weights for both graphs. Nodes with equal vectors share a colour and a number in both panels; the ringed nodes are the ones compared. Step through the layers, and switch the aggregator: sum separates whatever 1-WL separates, mean only multisets with different proportions, max only multisets with different sets of values. The graph readout sums each layer's node vectors and concatenates the layers.`}
+      caption={`${c.note} Each layer computes MLP($h_v$ + aggregate of the neighbours' $h_u$) with $\\varepsilon = 0$ and fixed random tanh MLPs (width ${WIDTH}), the same weights for both graphs. Nodes with equal vectors share a colour and a number in both panels; the ringed nodes are the ones compared. Step through the layers, and switch the aggregator: sum separates whatever 1-WL separates, mean only multisets with different proportions, max only multisets with different sets of values. The graph readout sums each layer's node vectors and concatenates the layers.`}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildLeft} />

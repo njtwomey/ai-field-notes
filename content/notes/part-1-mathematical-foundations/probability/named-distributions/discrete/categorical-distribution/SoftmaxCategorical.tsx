@@ -34,11 +34,11 @@ export function SoftmaxCategorical() {
           histogram(BAR_CENTRES, {
             bins: BAR_EDGES,
             weights: pi.flatMap((p) => [p, 0]).slice(0, -1),
-            name: 'π_k',
+            name: '$\\pi_k$',
             colour: tk.tab0,
           }),
         ],
-        { figure: fig, x: { label: 'category k', limits: X_RANGE }, y: { label: 'π_k', limits: Y_RANGE } },
+        { figure: fig, x: { label: 'category $k$', limits: X_RANGE }, y: { label: '$\\pi_k$', limits: Y_RANGE } },
       ),
     [pi, tk],
   )
@@ -52,15 +52,15 @@ export function SoftmaxCategorical() {
       width="fill"
       height="auto"
       title="Softmax to a categorical distribution"
-      caption="Each category k has a logit z_k. The softmax π_k = exp(z_k / T) / Σ_j exp(z_j / T) turns the logits into probabilities. Adding the same constant to every logit changes nothing. Low temperature T concentrates the mass on the largest logit; high temperature flattens it towards uniform, where the entropy reaches log K."
+      caption="Each category $k$ has a logit $z_k$. The softmax $\pi_k = \exp(z_k / T) / \sum_j \exp(z_j / T)$ turns the logits into probabilities. Adding the same constant to every logit changes nothing. Low temperature $T$ concentrates the mass on the largest logit; high temperature flattens it towards uniform, where the entropy reaches $\log K$."
       controls={
         <>
-          {logit('logit z₁', state.z1, (z1) => set({ z1 }))}
-          {logit('logit z₂', state.z2, (z2) => set({ z2 }))}
-          {logit('logit z₃', state.z3, (z3) => set({ z3 }))}
-          {logit('logit z₄', state.z4, (z4) => set({ z4 }))}
+          {logit('logit $z_1$', state.z1, (z1) => set({ z1 }))}
+          {logit('logit $z_2$', state.z2, (z2) => set({ z2 }))}
+          {logit('logit $z_3$', state.z3, (z3) => set({ z3 }))}
+          {logit('logit $z_4$', state.z4, (z4) => set({ z4 }))}
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={state.temperature}
             onChange={(temperature) => set({ temperature })}
             min={0.1}
@@ -72,7 +72,7 @@ export function SoftmaxCategorical() {
       readouts={[
         { label: 'most likely category', value: mode },
         { label: 'entropy (nats)', value: formatNumber(entropy) },
-        { label: 'maximum, log K', value: formatNumber(Math.log(K)) },
+        { label: 'maximum, $\\log K$', value: formatNumber(Math.log(K)) },
       ]}
     >
       <ResponsiveChart aspect={720 / 260} narrowAspect={1.6} build={build} />

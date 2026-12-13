@@ -7,9 +7,9 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { multivariateNormal } from 'omai-engine/dists'
@@ -91,11 +91,11 @@ export function ForwardNoisingExplorer() {
 
   const buildPoints = useCallback(
     (fig: Figure) =>
-      cartesian([points([{ name: 'x_t', x: xt.x, y: xt.y, colour: tokens.tab0 }])], {
+      cartesian([points([{ name: '$x_t$', x: xt.x, y: xt.y, colour: tokens.tab0 }])], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: RANGE },
-        y: { label: 'x₂', limits: RANGE },
+        x: { label: '$x_1$', limits: RANGE },
+        y: { label: '$x_2$', limits: RANGE },
       }),
     [xt, tokens],
   )
@@ -106,9 +106,9 @@ export function ForwardNoisingExplorer() {
         [
           lines(
             SCALES.flatMap((c, slot) => [
-              { name: `√ᾱ (${c.name})`, x: TICKS, y: c.signal, colour: slotColour(tokens, slot) },
+              { name: `$\\sqrt{\\bar{\\alpha}}$ (${c.name})`, x: TICKS, y: c.signal, colour: slotColour(tokens, slot) },
               {
-                name: `√(1 − ᾱ) (${c.name})`,
+                name: `$\\sqrt{1 - \\bar{\\alpha}}$ (${c.name})`,
                 x: TICKS,
                 y: c.noise,
                 colour: slotColour(tokens, slot),
@@ -138,7 +138,7 @@ export function ForwardNoisingExplorer() {
           <div className="flex flex-wrap gap-3">
             <Select label="Schedule" options={SCHEDULE_OPTIONS} value={scheduleId} onChange={setScheduleId} />
             <NumberField
-              label="Step t"
+              label="Step $t$"
               value={t}
               onChange={seekStep}
               min={0}
@@ -148,17 +148,17 @@ export function ForwardNoisingExplorer() {
               ladder={[0, 100, 250, 500, 750, 1000]}
             />
           </div>
-          <Player controller={playback} stamp={(i) => `t = ${TICKS[i]}`} />
+          <Player controller={playback} stamp={(i) => `$t$ = ${TICKS[i]}`} />
         </div>
       }
       readouts={[
         { label: 't', value: String(t) },
-        { label: 'ᾱ_t', value: fmt(ab) },
-        { label: '√ᾱ_t (signal)', value: fmt(Math.sqrt(ab)) },
-        { label: '√(1 − ᾱ_t) (noise)', value: fmt(Math.sqrt(1 - ab)) },
+        { label: '$\\bar{\\alpha}_t$', value: fmt(ab) },
+        { label: '$\\sqrt{\\bar{\\alpha}_t}$ (signal)', value: fmt(Math.sqrt(ab)) },
+        { label: '$\\sqrt{1 - \\bar{\\alpha}_t}$ (noise)', value: fmt(Math.sqrt(1 - ab)) },
         { label: 'SNR', value: fmt(snr) },
       ]}
-      caption="600 samples from a 2-D Gaussian mixture noised under x_t = √ᾱ_t x₀ + √(1 − ᾱ_t) ε. Right: signal (solid) and noise (dashed) amplitudes for linear and cosine schedules across 1,000 diffusion steps."
+      caption="600 samples from a 2-D Gaussian mixture noised under $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \varepsilon$. Right: signal (solid) and noise (dashed) amplitudes for linear and cosine schedules across 1,000 diffusion steps."
     >
       <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
         <ResponsiveChart className="min-w-0" aspect={1.17} narrowAspect={1.17} build={buildPoints} />
@@ -167,7 +167,7 @@ export function ForwardNoisingExplorer() {
           aspect={1.4}
           narrowAspect={1.4}
           build={buildScales}
-          overlay={<DraggableLine axis="x" value={t} onChange={seekStep} min={0} max={1000} step={10} label="t" />}
+          overlay={<DraggableLine axis="x" value={t} onChange={seekStep} min={0} max={1000} step={10} label="$t$" />}
         />
       </div>
     </FigureFrame>

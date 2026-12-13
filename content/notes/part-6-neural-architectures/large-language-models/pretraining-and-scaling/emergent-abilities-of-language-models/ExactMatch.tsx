@@ -61,8 +61,8 @@ export function ExactMatch() {
       cartesian(
         [
           lines([
-            { name: 'per-token accuracy p', x: curves.n, y: curves.p, colour: t.tab0, width: 2 },
-            { name: `exact match p^${length}`, x: curves.n, y: curves.exact, colour: t.tab1, width: 2 },
+            { name: 'per-token accuracy $p$', x: curves.n, y: curves.p, colour: t.tab0, width: 2 },
+            { name: `exact match $p^{${length}}$`, x: curves.n, y: curves.exact, colour: t.tab1, width: 2 },
           ]),
           points([
             {
@@ -76,7 +76,7 @@ export function ExactMatch() {
         ],
         {
           figure: fig,
-          x: { label: 'parameters N (log scale)', scale: 'log', limits: [1e7, 1e12] },
+          x: { label: 'parameters $N$ (log scale)', scale: 'log', limits: [1e7, 1e12] },
           y: { label: 'accuracy', limits: [0, 1] },
         },
       ),
@@ -88,11 +88,11 @@ export function ExactMatch() {
       width="fill"
       height="auto"
       title="Emergence from a nonlinear metric"
-      caption={`The per-token cross-entropy falls as a power law in N, so the probability p that the model predicts each answer token correctly rises smoothly. Exact match requires all L tokens of the answer to be right, so its expected value is p^L: near zero while p is moderate, then a steep rise. The points score each model size on a finite benchmark; with few items, the smaller models score exactly zero, which reads as no ability at all. Drag the vertical line to read the two accuracies at one size.`}
+      caption={`The per-token cross-entropy falls as a power law in $N$, so the probability $p$ that the model predicts each answer token correctly rises smoothly. Exact match requires all $L$ tokens of the answer to be right, so its expected value is $p^L$: near zero while $p$ is moderate, then a steep rise. The points score each model size on a finite benchmark; with few items, the smaller models score exactly zero, which reads as no ability at all. Drag the vertical line to read the two accuracies at one size.`}
       controls={
         <>
           <NumberField
-            label="answer length L (tokens)"
+            label="answer length $L$ (tokens)"
             value={length}
             onChange={(v) => set({ length: v })}
             min={1}
@@ -100,10 +100,9 @@ export function ExactMatch() {
             step={1}
             integer
             ladder={[1, 5, 10, 30]}
-            slider={false}
           />
           <NumberField
-            label="loss exponent α"
+            label="loss exponent $\alpha$"
             value={values.alpha}
             onChange={(v) => set({ alpha: Math.min(1, Math.max(0.05, v)) })}
             min={0.05}
@@ -119,7 +118,6 @@ export function ExactMatch() {
             step={1}
             integer
             ladder={[10, 100, 1000, 10000]}
-            slider={false}
           />
           <NumberField
             label="seed"
@@ -129,15 +127,14 @@ export function ExactMatch() {
             max={999}
             step={1}
             integer
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: `per-token accuracy at N = ${powerOfTen(n)}`, value: formatNumber(p) },
+        { label: `per-token accuracy at $N$ = ${powerOfTen(n)}`, value: formatNumber(p) },
         { label: 'exact match there', value: formatNumber(p ** length) },
-        { label: 'N where p = 0.5', value: powerOfTen(halfToken) },
-        { label: 'N where exact match = 0.5', value: powerOfTen(halfExact) },
+        { label: '$N$ where $p = 0.5$', value: powerOfTen(halfToken) },
+        { label: '$N$ where exact match = 0.5', value: powerOfTen(halfExact) },
       ]}
     >
       <ResponsiveChart
@@ -151,7 +148,7 @@ export function ExactMatch() {
             onChange={(v) => set({ logN: Number(Math.log10(v).toFixed(2)) })}
             min={1e7}
             max={1e12}
-            label="N"
+            label="$N$"
           />
         }
       />

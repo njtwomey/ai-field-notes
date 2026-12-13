@@ -6,11 +6,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -33,7 +33,7 @@ const T = Array.from({ length: N }, (_, i) => (i + 0.5) / N)
 const LOG_LAMBDAS = Array.from({ length: 41 }, (_, i) => -8 + i * 0.25)
 const LAMBDAS = LOG_LAMBDAS.map((l) => 10 ** l)
 const PENALTIES = [
-  { value: '0', label: 'size, L = I' },
+  { value: '0', label: 'size, $L = I$' },
   { value: '1', label: 'slope, first differences' },
   { value: '2', label: 'curvature, second differences' },
 ] as const
@@ -132,7 +132,7 @@ export function Deblurring() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'blurred, noisy data b', x: T, y: problem.b, colour: t.muted, size: 4 }]),
+          points([{ name: 'blurred, noisy data $b$', x: T, y: problem.b, colour: t.muted, size: 4 }]),
           lines([
             { name: 'true signal', x: T, y: X_TRUE, colour: t.fg, width: 2, dash: 'dashed' },
             { name: 'Tikhonov solution', x: T, y: v.solutions[j], colour: t.tab0, width: 2, opacity },
@@ -152,15 +152,32 @@ export function Deblurring() {
       cartesian(
         [
           lines([
-            { name: 'error ‖x_λ − x_true‖', x: LOG_LAMBDAS, y: v.error, colour: t.tab0, width: 2, opacity },
-            { name: 'residual ‖Ax_λ − b‖', x: LOG_LAMBDAS, y: v.residual, colour: t.tab1, width: 2, opacity },
+            {
+              name: 'error $\\|x_\\lambda - x_{\\mathrm{true}}\\|$',
+              x: LOG_LAMBDAS,
+              y: v.error,
+              colour: t.tab0,
+              width: 2,
+              opacity,
+            },
+            {
+              name: 'residual $\\|Ax_\\lambda - b\\|$',
+              x: LOG_LAMBDAS,
+              y: v.residual,
+              colour: t.tab1,
+              width: 2,
+              opacity,
+            },
           ]),
-          referenceLines({ y: [{ value: noise * Math.sqrt(N), label: 'σ√n' }] }, { colour: t.fg, dash: 'dashed' }),
+          referenceLines(
+            { y: [{ value: noise * Math.sqrt(N), label: '$\\sigma\\sqrt{n}$' }] },
+            { colour: t.fg, dash: 'dashed' },
+          ),
         ],
         {
           figure: fig,
           title: 'error and residual',
-          x: { label: 'log₁₀ λ', limits: [-8, 2] },
+          x: { label: '$\\log_{10} \\lambda$', limits: [-8, 2] },
           y: { label: 'norm (log scale)', scale: 'log', limits: normRange },
         },
       ),
@@ -171,11 +188,14 @@ export function Deblurring() {
       cartesian(
         [
           points([
-            { name: 'singular value sᵢ', x: index, y: sFloor, colour: t.tab2, opacity },
-            { name: 'data coefficient |uᵢᵀb|', x: index, y: betaFloor, colour: t.tab1, opacity },
+            { name: 'singular value $s_i$', x: index, y: sFloor, colour: t.tab2, opacity },
+            { name: 'data coefficient $|u_i^\\top b|$', x: index, y: betaFloor, colour: t.tab1, opacity },
           ]),
-          referenceLines({ y: [{ value: Math.sqrt(LAMBDAS[j]), label: '√λ' }] }, { colour: t.fg, dash: 'dashed' }),
-          referenceLines({ y: [{ value: noise, label: 'σ' }] }, { colour: t.fg, dash: 'solid' }),
+          referenceLines(
+            { y: [{ value: Math.sqrt(LAMBDAS[j]), label: '$\\sqrt{\\lambda}$' }] },
+            { colour: t.fg, dash: 'dashed' },
+          ),
+          referenceLines({ y: [{ value: noise, label: '$\\sigma$' }] }, { colour: t.fg, dash: 'solid' }),
         ],
         {
           figure: fig,
@@ -193,7 +213,7 @@ export function Deblurring() {
       width="fill"
       height="auto"
       title="Deblurring a signal by Tikhonov regularisation"
-      caption={`A signal on ${N} samples (a bump and a plateau) blurred by a Gaussian kernel and observed with white noise of standard deviation σ. Left: the true signal (dashed), the data, and the Tikhonov solution at the chosen λ. Middle: along the path, the error ‖x_λ − x_true‖ and the residual ‖Ax_λ − b‖, with the noise level σ√n that the discrepancy principle matches (horizontal line). Right: the Picard plot. The singular values sᵢ of the blur matrix fall steadily; the data coefficients |uᵢᵀb| follow them down until they reach the noise floor σ and then level off, so components beyond that index carry only noise. The line √λ is Tikhonov's soft cutoff: components with sᵢ above it pass, those below are damped. Wider blur makes the singular values fall faster, so fewer components can be recovered at a given noise level. A size penalty pulls the plateau and the bump towards zero; difference penalties leave constants or lines free and smooth the plateau's edges into ramps. Least squares (λ = 0) is off the scale. Drag the vertical line in the middle panel to move λ.`}
+      caption={`A signal on ${N} samples (a bump and a plateau) blurred by a Gaussian kernel and observed with white noise of standard deviation $\\sigma$. Left: the true signal (dashed), the data, and the Tikhonov solution at the chosen $\\lambda$. Middle: along the path, the error $\\|x_\\lambda - x_{\\mathrm{true}}\\|$ and the residual $\\|Ax_\\lambda - b\\|$, with the noise level $\\sigma\\sqrt{n}$ that the discrepancy principle matches (horizontal line). Right: the Picard plot. The singular values $s_i$ of the blur matrix fall steadily; the data coefficients $|u_i^\\top b|$ follow them down until they reach the noise floor $\\sigma$ and then level off, so components beyond that index carry only noise. The line $\\sqrt{\\lambda}$ is Tikhonov's soft cutoff: components with $s_i$ above it pass, those below are damped. Wider blur makes the singular values fall faster, so fewer components can be recovered at a given noise level. A size penalty pulls the plateau and the bump towards zero; difference penalties leave constants or lines free and smooth the plateau's edges into ramps. Least squares ($\\lambda = 0$) is off the scale. Drag the vertical line in the middle panel to move $\\lambda$.`}
       controls={
         <>
           <NumberField
@@ -205,14 +225,19 @@ export function Deblurring() {
             step={0.25}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(x) => set({ noise: x })}
             min={0.001}
             max={0.1}
             step={0.001}
           />
-          <Select label="penalty ‖Lx‖²" value={state.order} options={PENALTIES} onChange={(x) => set({ order: x })} />
+          <Select
+            label="penalty $\|Lx\|^2$"
+            value={state.order}
+            options={PENALTIES}
+            onChange={(x) => set({ order: x })}
+          />
           <NumberField
             label="noise draw"
             value={state.seed}
@@ -220,10 +245,9 @@ export function Deblurring() {
             min={1}
             max={999}
             integer
-            slider={false}
           />
           <NumberField
-            label="log₁₀ λ"
+            label="$\log_{10} \lambda$"
             value={state.logLambda}
             onChange={(x) => set({ logLambda: x })}
             min={-8}
@@ -233,12 +257,18 @@ export function Deblurring() {
         </>
       }
       readouts={[
-        { label: 'λ / cutoff √λ', value: `${fmt(LAMBDAS[j])} / ${fmt(Math.sqrt(LAMBDAS[j]))}` },
-        { label: 'error at this λ / smallest on the path', value: `${fmt(v.error[j])} / ${fmt(v.error[best])}` },
-        { label: 'λ with the smallest error', value: fmt(LAMBDAS[best]) },
-        { label: 'least-squares error (λ = 0)', value: fmt(v.naiveError) },
         {
-          label: 'discrepancy principle λ (size penalty)',
+          label: '$\\lambda$ / cutoff $\\sqrt{\\lambda}$',
+          value: `${fmt(LAMBDAS[j])} / ${fmt(Math.sqrt(LAMBDAS[j]))}`,
+        },
+        {
+          label: 'error at this $\\lambda$ / smallest on the path',
+          value: `${fmt(v.error[j])} / ${fmt(v.error[best])}`,
+        },
+        { label: '$\\lambda$ with the smallest error', value: fmt(LAMBDAS[best]) },
+        { label: 'least-squares error ($\\lambda = 0$)', value: fmt(v.naiveError) },
+        {
+          label: 'discrepancy principle $\\lambda$ (size penalty)',
           value: v.morozov.attained ? fmt(v.morozov.lambda) : 'not attained',
         },
       ]}
@@ -257,7 +287,7 @@ export function Deblurring() {
               min={-8}
               max={2}
               step={0.25}
-              label="λ"
+              label="$\lambda$"
             />
           }
         />

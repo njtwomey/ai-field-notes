@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Choice, FigureFrame, Player, useParams, usePlayback } from 'omai-render/react'
+import { FigureFrame, Player, useParams, usePlayback, Choice } from 'omai-render/react'
 import { MathText } from '@/components/content/MathText'
 import { link, variable } from '@/components/diagram/components'
 import { Diagram } from '@/components/diagram/Diagram'
@@ -127,9 +127,7 @@ export function EliminationSteps() {
       height="auto"
       exportFormats={[]}
       title="Elimination order and fill edges"
-      caption={
-        <MathText text="Each step eliminates the coloured variable. Its current neighbours become a clique; the dashed coloured edges are fill edges added by earlier steps. Eliminated variables stay in place, dashed and grey. In the star, eliminating the leaves first adds nothing, while eliminating the centre first joins every pair of leaves." />
-      }
+      caption="Each step eliminates the coloured variable. Its current neighbours become a clique; the dashed coloured edges are fill edges added by earlier steps. Eliminated variables stay in place, dashed and grey. In the star, eliminating the leaves first adds nothing, while eliminating the centre first joins every pair of leaves."
       controls={
         <>
           <Choice label="graph and order" value={fs.key} options={KEY_OPTIONS} onChange={(v) => setFs({ key: v })} />

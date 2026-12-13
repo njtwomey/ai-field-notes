@@ -120,11 +120,11 @@ export function SpecAugmentDemo() {
       width="fill"
       height="auto"
       title="SpecAugment"
-      caption="A normalised 80-band log-mel spectrogram (25 ms windows, 10 ms hop) before (top) and after (bottom) augmentation. Time warping moves a random centre point by up to W frames and stretches both sides; each frequency mask zeroes f ~ U[0, F] consecutive bands, and each time mask t ~ U[0, T] consecutive frames, at uniformly random positions. Zero is the mean after normalisation, so masked regions carry no information. Step the seed to draw new augmentations."
+      caption="A normalised 80-band log-mel spectrogram (25 ms windows, 10 ms hop) before (top) and after (bottom) augmentation. Time warping moves a random centre point by up to $W$ frames and stretches both sides; each frequency mask zeroes $f \sim U[0, F]$ consecutive bands, and each time mask $t \sim U[0, T]$ consecutive frames, at uniformly random positions. Zero is the mean after normalisation, so masked regions carry no information. Step the seed to draw new augmentations."
       controls={
         <>
           <NumberField
-            label="time warp W (frames)"
+            label="time warp $W$ (frames)"
             value={values.W}
             onChange={(v) => set({ W: v })}
             min={0}
@@ -133,7 +133,7 @@ export function SpecAugmentDemo() {
             integer
           />
           <NumberField
-            label="frequency mask F (bands)"
+            label="frequency mask $F$ (bands)"
             value={values.F}
             onChange={(v) => set({ F: v })}
             min={0}
@@ -142,7 +142,7 @@ export function SpecAugmentDemo() {
             integer
           />
           <NumberField
-            label="frequency masks m_F"
+            label="frequency masks $m_F$"
             value={values.mF}
             onChange={(v) => set({ mF: v })}
             min={0}
@@ -151,7 +151,7 @@ export function SpecAugmentDemo() {
             integer
           />
           <NumberField
-            label="time mask T (frames)"
+            label="time mask $T$ (frames)"
             value={values.T}
             onChange={(v) => set({ T: v })}
             min={0}
@@ -160,7 +160,7 @@ export function SpecAugmentDemo() {
             integer
           />
           <NumberField
-            label="time masks m_T"
+            label="time masks $m_T$"
             value={values.mT}
             onChange={(v) => set({ mT: v })}
             min={0}

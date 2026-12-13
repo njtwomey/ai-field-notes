@@ -58,12 +58,12 @@ export function BoundVersusK() {
       cartesian(
         [
           lines([
-            { name: 'true posterior p(z | x)', x: Z, y: densities.posterior, colour: t.fg },
-            { name: 'encoder q(z | x)', x: Z, y: densities.encoder, colour: t.tab0 },
+            { name: 'true posterior $p(z \\mid x)$', x: Z, y: densities.posterior, colour: t.fg },
+            { name: 'encoder $q(z \\mid x)$', x: Z, y: densities.encoder, colour: t.tab0 },
           ]),
           points([
             {
-              name: `${SHOWN} draws from q, area ∝ normalised weight`,
+              name: `${SHOWN} draws from $q$, area $\\propto$ normalised weight`,
               x: shown.z,
               y: shown.z.map(() => 0.05),
               sizes: shown.weights,
@@ -75,7 +75,7 @@ export function BoundVersusK() {
         {
           figure: fig,
           title: 'posterior, encoder and weighted draws',
-          x: { label: 'latent z', limits: [-1.5, 2] },
+          x: { label: 'latent $z$', limits: [-1.5, 2] },
           y: { label: 'density', limits: [0, 1.9] },
         },
       ),
@@ -92,7 +92,7 @@ export function BoundVersusK() {
         [
           band([
             {
-              name: 'one estimate ± its standard deviation',
+              name: 'one estimate $\\pm$ its standard deviation',
               x: ks,
               lower: b.map((v, i) => v - (sp[i] ?? 0)),
               upper: b.map((v, i) => v + (sp[i] ?? 0)),
@@ -101,9 +101,9 @@ export function BoundVersusK() {
             },
           ]),
           lines([
-            { name: 'bound L_K (mean over 400 sets of draws)', x: ks, y: b, colour: t.tab0 },
+            { name: 'bound $L_K$ (mean over 400 sets of draws)', x: ks, y: b, colour: t.tab0 },
             {
-              name: 'log p(x)',
+              name: '$\\log p(x)$',
               x: [1, Math.max(2, kMax)],
               y: [study.logEvidence, study.logEvidence],
               colour: t.fg,
@@ -111,7 +111,7 @@ export function BoundVersusK() {
               width: 1,
             },
             {
-              name: 'ELBO = L_1',
+              name: 'ELBO = $L_1$',
               x: [1, Math.max(2, kMax)],
               y: [study.elbo, study.elbo],
               colour: t.muted,
@@ -123,7 +123,7 @@ export function BoundVersusK() {
         {
           figure: fig,
           title: 'bound against the number of samples',
-          x: { label: 'samples K', scale: 'log', limits: [1, Math.max(2, kMax)] },
+          x: { label: 'samples $K$', scale: 'log', limits: [1, Math.max(2, kMax)] },
           y: { label: 'nats', limits: [Math.max(lo, study.logEvidence - 4) - 0.1, study.logEvidence + 0.6] },
         },
       )
@@ -137,11 +137,11 @@ export function BoundVersusK() {
       width="fill"
       height="auto"
       title="The importance-weighted bound tightens with K"
-      caption={`A model with prior p(z) = N(0, 1) and decoder p(x | z) = N(2z, 0.5²) observes x = 1, so log p(x) = log N(1; 0, 4.25) = ${formatNumber(study.logEvidence, { digits: 4 })} and the posterior is N(0.471, 0.243²) (black). The encoder q(z | x) (blue) is set by the two fields. Left: ten draws z_k from q, each drawn with area proportional to its normalised weight w_k / Σ w, where w_k = p(x, z_k) / q(z_k | x); draws where q puts too much mass relative to the posterior get small weights. Right: L_K = E[log (1/K) Σ_k w_k], estimated from ${REPEATS} independent sets of K draws, with the band showing the spread of a single estimate. L_1 is the ELBO; L_K rises with K towards log p(x), and the spread of one estimate shrinks. Setting q to the posterior makes every weight equal to p(x), and then L_K = log p(x) for every K.`}
+      caption={`A model with prior $p(z) = \\mathcal{N}(0, 1)$ and decoder $p(x \\mid z) = \\mathcal{N}(2z, 0.5^2)$ observes $x = 1$, so $\\log p(x) = \\log \\mathcal{N}(1; 0, 4.25)$ = ${formatNumber(study.logEvidence, { digits: 4 })} and the posterior is $\\mathcal{N}(0.471, 0.243^2)$ (black). The encoder $q(z \\mid x)$ (blue) is set by the two fields. Left: ten draws $z_k$ from $q$, each drawn with area proportional to its normalised weight $w_k / \\sum w$, where $w_k = p(x, z_k) / q(z_k \\mid x)$; draws where $q$ puts too much mass relative to the posterior get small weights. Right: $L_K = \\mathbb{E}[\\log (1/K) \\sum_k w_k]$, estimated from ${REPEATS} independent sets of $K$ draws, with the band showing the spread of a single estimate. $L_1$ is the ELBO; $L_K$ rises with $K$ towards $\\log p(x)$, and the spread of one estimate shrinks. Setting $q$ to the posterior makes every weight equal to $p(x)$, and then $L_K = \\log p(x)$ for every $K$.`}
       controls={
         <>
           <NumberField
-            label="encoder mean m"
+            label="encoder mean $m$"
             value={mean}
             onChange={(v) => set({ mean: Math.min(1.5, Math.max(-1, v)) })}
             min={-1}
@@ -159,7 +159,7 @@ export function BoundVersusK() {
             ladder={[0.1, 0.243, 0.4, 1]}
           />
           <NumberField
-            label="largest K"
+            label="largest $K$"
             value={kMax}
             onChange={(v) => set({ kMax: Math.min(1000, Math.max(10, Math.round(v))) })}
             min={10}
@@ -180,11 +180,11 @@ export function BoundVersusK() {
         </>
       }
       readouts={[
-        { label: 'log p(x)', value: formatNumber(study.logEvidence, { digits: 4 }) },
-        { label: 'ELBO = L_1', value: formatNumber(study.elbo, { digits: 4 }) },
-        { label: `L_${ks[last] ?? kMax}`, value: formatNumber(study.bound[last] ?? NaN, { digits: 4 }) },
+        { label: '$\\log p(x)$', value: formatNumber(study.logEvidence, { digits: 4 }) },
+        { label: 'ELBO = $L_1$', value: formatNumber(study.elbo, { digits: 4 }) },
+        { label: `$L_{${ks[last] ?? kMax}}$`, value: formatNumber(study.bound[last] ?? NaN, { digits: 4 }) },
         {
-          label: 'gap log p(x) − L_K',
+          label: 'gap $\\log p(x) - L_K$',
           value: formatNumber(study.logEvidence - (study.bound[last] ?? NaN), { digits: 3 }),
         },
       ]}

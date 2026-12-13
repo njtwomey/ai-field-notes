@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { deformableConvolutionAt, type Vec2 } from '../_shared/deformable-sampling'
@@ -200,7 +200,7 @@ export function DeformableSampling() {
           surface,
           points([
             {
-              name: 'regular grid p0 + p_n',
+              name: 'regular grid $p_0 + p_n$',
               x: deformed.taps.map((q) => q.regular[1]),
               y: deformed.taps.map((q) => rowY(q.regular[0], n)),
               size: 7,
@@ -240,7 +240,7 @@ export function DeformableSampling() {
             : []),
           points([
             {
-              name: 'sampled positions p0 + p_n + Δp_n',
+              name: 'sampled positions $p_0 + p_n + \\Delta p_n$',
               x: deformed.taps.map((q) => q.position[1]),
               y: deformed.taps.map((q) => rowY(q.position[0], n)),
               size: 9,
@@ -336,20 +336,20 @@ export function DeformableSampling() {
         </>
       }
       readouts={[
-        { label: 'regular output y(p0)', value: formatNumber(regular.value) },
-        { label: 'deformable output y(p0)', value: formatNumber(deformed.value) },
+        { label: 'regular output $y(p_0)$', value: formatNumber(regular.value) },
+        { label: 'deformable output $y(p_0)$', value: formatNumber(deformed.value) },
         { label: 'effective dilation', value: formatNumber(dilation) },
         {
-          label: `tap ${selected + 1}: offset Δp`,
+          label: `tap ${selected + 1}: offset $\\Delta p$`,
           value: `(${formatNumber(offsets[selected]?.[0] ?? 0)}, ${formatNumber(offsets[selected]?.[1] ?? 0)})`,
         },
         {
-          label: `tap ${selected + 1}: x at (${formatNumber(tap.position[0])}, ${formatNumber(tap.position[1])})`,
+          label: `tap ${selected + 1}: $x$ at (${formatNumber(tap.position[0])}, ${formatNumber(tap.position[1])})`,
           value: formatNumber(tap.value),
         },
         { label: 'bilinear weights', value: tap.neighbours.map((q) => formatNumber(q.weight)).join(', ') },
         {
-          label: '∂y / ∂Δp (row, column)',
+          label: '$\\partial y / \\partial \\Delta p$ (row, column)',
           value: `(${formatNumber(deformed.offsetGradient[selected]?.[0] ?? 0)}, ${formatNumber(deformed.offsetGradient[selected]?.[1] ?? 0)})`,
         },
       ]}

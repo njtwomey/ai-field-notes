@@ -66,7 +66,7 @@ export function AbSimulator() {
         [
           band([
             {
-              name: 'reject H₀ (power)',
+              name: 'reject $H_0$ (power)',
               x: chart.x,
               lower: chart.x.map(() => 0),
               upper: chart.tails,
@@ -75,7 +75,7 @@ export function AbSimulator() {
             },
           ]),
           lines([
-            { name: 'H₀: no difference', x: chart.x, y: chart.h0, colour: t.tab0, width: 2 },
+            { name: '$H_0$: no difference', x: chart.x, y: chart.h0, colour: t.tab0, width: 2 },
             { name: 'true lift', x: chart.x, y: chart.h1, colour: t.tab1, width: 2 },
             {
               x: [100 * r.one.ci[0], 100 * r.one.ci[1], NaN, c, c, NaN, -c, -c],
@@ -107,11 +107,11 @@ export function AbSimulator() {
       width="fill"
       height="auto"
       title="One A/B test, and the thousands it could have been"
-      caption="Curves: the sampling distribution of the observed difference B − A when there is no effect, and when the true lift is as set. The test rejects H₀ when the observed difference lands beyond the short vertical lines; the shaded area under the true-lift curve is the power. The diamond is one simulated experiment, and the horizontal bar through it is its 95% confidence interval. Rerun to draw another experiment; power is also checked by simulating 400 of them."
+      caption="Curves: the sampling distribution of the observed difference B − A when there is no effect, and when the true lift is as set. The test rejects $H_0$ when the observed difference lands beyond the short vertical lines; the shaded area under the true-lift curve is the power. The diamond is one simulated experiment, and the horizontal bar through it is its 95% confidence interval. Rerun to draw another experiment; power is also checked by simulating 400 of them."
       controls={
         <>
           <NumberField
-            label="baseline rate p_A"
+            label="baseline rate $p_A$"
             value={baseline}
             onChange={(v) => set({ baseline: v })}
             min={0.01}
@@ -127,7 +127,7 @@ export function AbSimulator() {
             step={0.05}
           />
           <NumberField
-            label="users per arm n"
+            label="users per arm $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={1000}
@@ -136,7 +136,7 @@ export function AbSimulator() {
             integer
           />
           <NumberField
-            label="significance level α"
+            label="significance level $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}

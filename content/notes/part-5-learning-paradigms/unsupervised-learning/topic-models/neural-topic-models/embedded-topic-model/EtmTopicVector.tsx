@@ -13,7 +13,6 @@ import {
 import { formatNumber } from 'omai-render/theme'
 import { entropy } from 'omai-engine/information'
 import { item, softmax, toFlat } from 'omai-engine/tensor'
-import { MathText } from '@/components/content/MathText'
 
 type Word = { w: string; x: number; y: number; g: number }
 
@@ -111,13 +110,11 @@ export function EtmTopicVector() {
       title="A topic is a vector in word-embedding space"
       controls={
         <>
-          <NumberField label="α₁" value={ax} onChange={(v) => set({ ax: v })} min={-4} max={4} step={STEP} />
-          <NumberField label="α₂" value={ay} onChange={(v) => set({ ay: v })} min={-4} max={4} step={STEP} />
+          <NumberField label="$\alpha_1$" value={ax} onChange={(v) => set({ ax: v })} min={-4} max={4} step={STEP} />
+          <NumberField label="$\alpha_2$" value={ay} onChange={(v) => set({ ay: v })} min={-4} max={4} step={STEP} />
         </>
       }
-      caption={
-        <MathText text="Each point is a word embedding $\rhovec_v$; the arrow is a topic embedding $\alphavec_k$. Topic $k$ gives word $v$ probability $\beta_{kv} \propto \exp(\rhovec_v^\top\alphavec_k)$, so the top words (ink diamonds) are those furthest along the arrow's direction. Drag the arrow's tip. A longer arrow makes the topic sharper; a short one spreads it over the whole vocabulary. Function words sit near the origin, so their inner product with any topic vector is near zero and they rarely top a topic." />
-      }
+      caption="Each point is a word embedding $\boldsymbol{\rho}_v$; the arrow is a topic embedding $\boldsymbol{\alpha}_k$. Topic $k$ gives word $v$ probability $\beta_{kv} \propto \exp(\boldsymbol{\rho}_v^\top\boldsymbol{\alpha}_k)$, so the top words (ink diamonds) are those furthest along the arrow's direction. Drag the arrow's tip. A longer arrow makes the topic sharper; a short one spreads it over the whole vocabulary. Function words sit near the origin, so their inner product with any topic vector is near zero and they rarely top a topic."
       readouts={[
         {
           label: 'top words',

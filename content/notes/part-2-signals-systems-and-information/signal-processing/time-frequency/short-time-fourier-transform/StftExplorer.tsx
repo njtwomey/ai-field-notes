@@ -82,7 +82,7 @@ export function StftExplorer() {
       }
       readouts={[
         { label: 'window duration', value: `${formatNumber((1000 * size) / FS)} ms` },
-        { label: 'bin spacing f_s/L', value: `${formatNumber(FS / size)} Hz` },
+        { label: 'bin spacing $f_s/L$', value: `${formatNumber(FS / size)} Hz` },
         { label: 'Hann main lobe, null to null', value: `${formatNumber((4 * FS) / size)} Hz` },
         { label: 'frames', value: r.times.length },
       ]}

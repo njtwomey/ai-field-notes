@@ -98,7 +98,7 @@ export function InterfaceComparison() {
       min={0.2}
       max={0.8}
       step={0.01}
-      label="interface s"
+      label="interface $s$"
     />
   )
 
@@ -113,7 +113,7 @@ export function InterfaceComparison() {
           ]),
           points([{ name: 'finite elements', x: fem.nodes, y: fem.u, colour: t.fg, symbol: 'diamond', size: 7 }]),
         ],
-        { figure: fig, title: 'solution u(x)', x: { label: 'x', limits: [0, 1] }, y: { label: 'u' } },
+        { figure: fig, title: 'solution $u(x)$', x: { label: '$x$', limits: [0, 1] }, y: { label: '$u$' } },
       ),
     [exact, fem, runs, colour, t],
   )
@@ -126,7 +126,7 @@ export function InterfaceComparison() {
             { name: 'exact', x: GRID, y: exact.flux, colour: t.fg, dash: 'dashed', width: 2 },
           ]),
         ],
-        { figure: fig, title: 'flux k u′(x)', x: { label: 'x', limits: [0, 1] }, y: { label: 'k u′' } },
+        { figure: fig, title: "flux $k u'(x)$", x: { label: '$x$', limits: [0, 1] }, y: { label: "$k u'$" } },
       ),
     [exact, runs, colour, t],
   )
@@ -148,7 +148,7 @@ export function InterfaceComparison() {
           : [],
         {
           figure: fig,
-          title: 'relative L2 error during training',
+          title: 'relative $L_2$ error during training',
           x: { label: 'step', limits: [0, total] },
           y: {
             label: 'error',
@@ -179,8 +179,8 @@ export function InterfaceComparison() {
           : [],
         {
           figure: fig,
-          title: 'pointwise error |u_θ − u|',
-          x: { label: 'x', limits: [0, 1] },
+          title: 'pointwise error $|u_\\theta - u|$',
+          x: { label: '$x$', limits: [0, 1] },
           y: { label: 'error', scale: 'log', limits: decades(pointwise.flat(), [FLOOR, 1]) },
         },
       ),
@@ -197,11 +197,11 @@ export function InterfaceComparison() {
       width="fill"
       height="auto"
       title="Strong, energy, weak and decomposed losses at a material interface"
-      caption={`The diffusion equation −(k u′)′ = 1 on [0, 1] with u(0) = u(1) = 0, where k is 1 left of the interface s and k₂ right of it. The exact solution (dashed ink) has a kink at s: the flux k u′ is continuous there and the slope u′ is not. Four networks with two hidden layers of 16 tanh units start from the same weights, with the end values built in, and train for the same Adam and L-BFGS steps. The strong-form network (red) fits k u″ + 1 = 0 at Gauss points on both sides; being smooth, it keeps u′ continuous and converges towards the dotted curve, which solves the equation with the wrong interface condition. The deep Ritz network (blue) minimises the energy ∫(½k u′² − u)dx and the weak-form network (green) matches ∫k u′v′dx = ∫v dx for the chosen number of sine test functions v; both receive the flux condition from the integral form and round the kink. The decomposed model (purple) uses one network per material, each in strong form, with penalties on the jumps of u and of k u′ at s. Ink diamonds are linear finite elements with s as a node. Drag the vertical line to move the interface. Top: solution and flux. Bottom: relative L2 error against the step and pointwise error at the end, both on log scales.${stale ? ' The curves shown belong to the previous settings until the new runs finish.' : ''}`}
+      caption={`The diffusion equation $-(k u')' = 1$ on $[0, 1]$ with $u(0) = u(1) = 0$, where $k$ is 1 left of the interface $s$ and $k_2$ right of it. The exact solution (dashed ink) has a kink at $s$: the flux $k u'$ is continuous there and the slope $u'$ is not. Four networks with two hidden layers of 16 tanh units start from the same weights, with the end values built in, and train for the same Adam and L-BFGS steps. The strong-form network (red) fits $k u'' + 1 = 0$ at Gauss points on both sides; being smooth, it keeps $u'$ continuous and converges towards the dotted curve, which solves the equation with the wrong interface condition. The deep Ritz network (blue) minimises the energy $\\int (\\tfrac{1}{2} k u'^2 - u)\\, dx$ and the weak-form network (green) matches $\\int k u' v'\\, dx = \\int v\\, dx$ for the chosen number of sine test functions $v$; both receive the flux condition from the integral form and round the kink. The decomposed model (purple) uses one network per material, each in strong form, with penalties on the jumps of $u$ and of $k u'$ at $s$. Ink diamonds are linear finite elements with $s$ as a node. Drag the vertical line to move the interface. Top: solution and flux. Bottom: relative $L_2$ error against the step and pointwise error at the end, both on log scales.${stale ? ' The curves shown belong to the previous settings until the new runs finish.' : ''}`}
       controls={
         <div className="flex flex-wrap gap-3">
           <NumberField
-            label="contrast k₂ / k₁"
+            label="contrast $k_2 / k_1$"
             value={contrast}
             onChange={(v) => set({ contrast: v })}
             min={1}

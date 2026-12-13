@@ -72,14 +72,14 @@ export function SignedRankSimplex() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'difference z_i', x: z, y: z.map((_, i) => i + 1), colour: tk.tab0, size: 5 }]),
+          points([{ name: 'difference $z_i$', x: z, y: z.map((_, i) => i + 1), colour: tk.tab0, size: 5 }]),
           referenceLines({ x: [-rope] }, { colour: tk.muted, dash: 'dashed' }),
           referenceLines({ x: [0] }, { colour: tk.muted, dash: 'solid' }),
         ],
         {
           figure: fig,
           title: 'differences over data sets',
-          x: { label: 'accuracy difference z_i, A minus B', limits: zRange },
+          x: { label: 'accuracy difference $z_i$, A minus B', limits: zRange },
           y: { label: 'data set i', limits: [0, q + 1], format: (v) => (Number.isInteger(v) ? String(v) : '') },
         },
       ),
@@ -101,7 +101,7 @@ export function SignedRankSimplex() {
               dash: 'dashed',
             },
           ]),
-          points([{ name: 'true θ', x: [truePoint[0]], y: [truePoint[1]], colour: tk.fg, size: 9 }]),
+          points([{ name: 'true $\\theta$', x: [truePoint[0]], y: [truePoint[1]], colour: tk.fg, size: 9 }]),
           points(
             CORNERS.map((c) => ({
               x: [c.at[0]],
@@ -128,47 +128,43 @@ export function SignedRankSimplex() {
       width="fill"
       height="auto"
       title="The Bayesian signed-rank test on the simplex"
-      caption={`Left: the difference in accuracy between learners A and B on each of q data sets, drawn from a normal distribution with mean δ and standard deviation τ, with the rope [−r, r] between the dashed lines; drag the right line to resize the rope. Right: ${SHOWN} of ${SAMPLES} posterior draws of (θ_left, θ_rope, θ_right) on the triangle, where θ_left is the probability that the mean of two differences falls below −r, θ_rope that it falls inside the rope and θ_right that it falls above r. A corner is certainty about one outcome; the three lines from the centre split the triangle by which θ is largest, and the posterior probability of each outcome is the share of draws in its region. The large point is the true θ of the normal distribution the differences come from. The defaults are a small consistent advantage for A: the frequentist signed-rank test rejects equality, while the Bayesian test finds the two practically equivalent.`}
+      caption={`Left: the difference in accuracy between learners A and B on each of $q$ data sets, drawn from a normal distribution with mean $\\delta$ and standard deviation $\\tau$, with the rope $[-r, r]$ between the dashed lines; drag the right line to resize the rope. Right: ${SHOWN} of ${SAMPLES} posterior draws of $(\\theta_{\\mathrm{left}}, \\theta_{\\mathrm{rope}}, \\theta_{\\mathrm{right}})$ on the triangle, where $\\theta_{\\mathrm{left}}$ is the probability that the mean of two differences falls below $-r$, $\\theta_{\\mathrm{rope}}$ that it falls inside the rope and $\\theta_{\\mathrm{right}}$ that it falls above $r$. A corner is certainty about one outcome; the three lines from the centre split the triangle by which $\\theta$ is largest, and the posterior probability of each outcome is the share of draws in its region. The large point is the true $\\theta$ of the normal distribution the differences come from. The defaults are a small consistent advantage for A: the frequentist signed-rank test rejects equality, while the Bayesian test finds the two practically equivalent.`}
       controls={
         <>
           <NumberField
-            label="data sets q"
+            label="data sets $q$"
             value={q}
             onChange={setQ}
             min={5}
             max={100}
             integer
             ladder={[10, 30, 54]}
-            slider={false}
           />
           <NumberField
-            label="mean difference δ, A minus B"
+            label="mean difference $\delta$, A minus B"
             value={delta}
             onChange={setDelta}
             min={-0.03}
             max={0.03}
             step={0.001}
-            slider={false}
           />
           <NumberField
-            label="spread τ over data sets"
+            label="spread $\tau$ over data sets"
             value={tau}
             onChange={setTau}
             min={0.002}
             max={0.05}
             step={0.001}
-            slider={false}
           />
           <NumberField
-            label="rope half-width r"
+            label="rope half-width $r$"
             value={rope}
             onChange={setRope}
             min={0}
             max={MAX_ROPE}
             ladder={[0, 0.01, 0.02]}
-            slider={false}
           />
-          <NumberField label="draw" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="draw" value={seed} onChange={setSeed} min={1} max={999} integer />
         </>
       }
       readouts={[
@@ -176,10 +172,10 @@ export function SignedRankSimplex() {
         { label: 'posterior: practically equivalent', value: fmt(r.pRope) },
         { label: 'posterior: A practically better', value: fmt(r.pRight) },
         {
-          label: 'true θ (left, rope, right) from N(δ, τ²)',
+          label: 'true $\\theta$ (left, rope, right) from $\\mathcal{N}(\\delta, \\tau^2)$',
           value: `${fmt(truth.left)}, ${fmt(truth.rope)}, ${fmt(truth.right)}`,
         },
-        { label: 'frequentist signed-rank test: p', value: fmt(frequentist) },
+        { label: 'frequentist signed-rank test: $p$', value: fmt(frequentist) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

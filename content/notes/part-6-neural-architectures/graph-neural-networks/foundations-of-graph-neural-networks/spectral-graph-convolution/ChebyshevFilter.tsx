@@ -7,9 +7,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { chebyshevFilter, floydWarshall, spectralFilter } from 'omai-engine/graph'
@@ -28,9 +28,9 @@ const EDGE_CURVE = edgeCurve(POSITIONS, EDGES)
 
 type Target = 'low-pass' | 'heat' | 'band-pass'
 const TARGET_OPTIONS: { value: Target; label: string }[] = [
-  { value: 'low-pass', label: 'ideal low-pass 1[λ ≤ λc]' },
-  { value: 'heat', label: 'heat kernel exp(−λ/λc)' },
-  { value: 'band-pass', label: 'band-pass around λc' },
+  { value: 'low-pass', label: 'ideal low-pass $\\mathbb{1}[\\lambda \\leq \\lambda_c]$' },
+  { value: 'heat', label: 'heat kernel $\\exp(-\\lambda/\\lambda_c)$' },
+  { value: 'band-pass', label: 'band-pass around $\\lambda_c$' },
 ]
 const TARGETS: Record<Target, (cut: number) => (lambda: number) => number> = {
   'low-pass': (cut) => (l) => (l <= cut ? 1 : 0),
@@ -79,15 +79,15 @@ export function ChebyshevFilter() {
       cartesian(
         [
           lines([
-            { name: 'target g(λ)', x: GRID, y: exactCurve, colour: t.fg, dash: 'dashed' },
-            { name: `Chebyshev, K = ${order}`, x: GRID, y: approx, colour: t.tab0 },
+            { name: 'target $g(\\lambda)$', x: GRID, y: exactCurve, colour: t.fg, dash: 'dashed' },
+            { name: `Chebyshev, $K$ = ${order}`, x: GRID, y: approx, colour: t.tab0 },
           ]),
           rug(EIGENVALUES, { colour: t.muted }),
         ],
         {
           figure: fig,
           title: 'frequency response',
-          x: { label: 'eigenvalue λ', limits: [0, LAMBDA_MAX] },
+          x: { label: 'eigenvalue $\\lambda$', limits: [0, LAMBDA_MAX] },
           y: { label: 'gain', limits: [-0.4, 1.4] },
         },
       ),
@@ -154,13 +154,13 @@ export function ChebyshevFilter() {
       controls={
         <>
           <Select
-            label="target response g(λ)"
+            label="target response $g(\lambda)$"
             value={target}
             options={TARGET_OPTIONS}
             onChange={(v) => set({ target: v })}
           />
           <NumberField
-            label="λc"
+            label="$\lambda_c$"
             value={cutoff}
             onChange={(v) => set({ cutoff: snapCutoff(v) })}
             min={0.1}
@@ -168,7 +168,7 @@ export function ChebyshevFilter() {
             step={0.05}
           />
           <NumberField
-            label="polynomial degree K"
+            label="polynomial degree $K$"
             value={order}
             onChange={(v) => set({ order: v })}
             min={0}
@@ -188,11 +188,14 @@ export function ChebyshevFilter() {
           />
         </>
       }
-      caption={`Top: a target frequency response g(λ) on the spectrum of the ${N}-node graph (dashed), its degree-K Chebyshev approximation (coloured), and the graph's eigenvalues (ticks). Drag the vertical line to move λc. Bottom: both filters applied to an impulse at one node; drag the marker to another node. The exact filter U g(Λ) Uᵀ needs every eigenvector and spreads over the whole graph. The Chebyshev filter needs only K products with the rescaled Laplacian, and its response is exactly zero (hollow grey) at every node more than K hops from the impulse. Raising K fits the target more closely and widens the neighbourhood; a sharp cut-off needs a high degree and rings near the jump.`}
+      caption={`Top: a target frequency response $g(\\lambda)$ on the spectrum of the ${N}-node graph (dashed), its degree-$K$ Chebyshev approximation (coloured), and the graph's eigenvalues (ticks). Drag the vertical line to move $\\lambda_c$. Bottom: both filters applied to an impulse at one node; drag the marker to another node. The exact filter $U g(\\Lambda) U^\\top$ needs every eigenvector and spreads over the whole graph. The Chebyshev filter needs only $K$ products with the rescaled Laplacian, and its response is exactly zero (hollow grey) at every node more than $K$ hops from the impulse. Raising $K$ fits the target more closely and widens the neighbourhood; a sharp cut-off needs a high degree and rings near the jump.`}
       readouts={[
         { label: 'nodes within K hops', value: `${within} of ${N}` },
         { label: 'non-zero nodes: Chebyshev / exact', value: `${nonZero(cheb)} / ${nonZero(exact)}` },
-        { label: 'max |g_K(λₖ) − g(λₖ)| on the spectrum', value: formatNumber(Number(worst.toPrecision(3))) },
+        {
+          label: '$\\max |g_K(\\lambda_k) - g(\\lambda_k)|$ on the spectrum',
+          value: formatNumber(Number(worst.toPrecision(3))),
+        },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -209,7 +212,7 @@ export function ChebyshevFilter() {
                 min={0.1}
                 max={7.2}
                 step={0.05}
-                label="λc"
+                label="$\lambda_c$"
               />
             }
           />

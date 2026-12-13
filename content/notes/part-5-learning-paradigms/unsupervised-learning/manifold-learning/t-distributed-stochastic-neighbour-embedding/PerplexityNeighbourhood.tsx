@@ -55,13 +55,18 @@ export function PerplexityNeighbourhood() {
       return cartesian(
         [
           lines([
-            { name: 'σ', ...ring(view.sigma), colour: tk.fg, width: 1 },
-            { name: '2σ', ...ring(2 * view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
+            { name: '$\\sigma$', ...ring(view.sigma), colour: tk.fg, width: 1 },
+            { name: '$2\\sigma$', ...ring(2 * view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
           ]),
           points(sets),
-          points([{ name: 'point i', x: [query[0]], y: [query[1]], colour: tk.fg, symbol: 'diamond', size: 12 }]),
+          points([{ name: 'point $i$', x: [query[0]], y: [query[1]], colour: tk.fg, symbol: 'diamond', size: 12 }]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [data, view, query, tk],
@@ -76,13 +81,13 @@ export function PerplexityNeighbourhood() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'exp(−d²/2σ²) / Z', x: curve.d, y: curve.p, colour: tk.muted }]),
-          points([{ name: 'p(j | i)', x: view.distances, y: view.p, colour: tk.tab0, size: 6 }]),
+          lines([{ name: '$\\exp(-d^2/2\\sigma^2) / Z$', x: curve.d, y: curve.p, colour: tk.muted }]),
+          points([{ name: '$p(j \\mid i)$', x: view.distances, y: view.p, colour: tk.tab0, size: 6 }]),
         ],
         {
           figure: fig,
-          x: { label: 'distance from point i', limits: [0, curve.top] },
-          y: { label: 'p(j | i)', limits: [0, Math.max(0.05, ...view.p) * 1.1] },
+          x: { label: 'distance from point $i$', limits: [0, curve.top] },
+          y: { label: '$p(j \\mid i)$', limits: [0, Math.max(0.05, ...view.p) * 1.1] },
         },
       ),
     [curve, view, tk],
@@ -105,12 +110,12 @@ export function PerplexityNeighbourhood() {
           ladder={[2, 5, 10, 20, 30]}
         />
       }
-      caption="Drag the diamond, point i. Left: 30 points in a dense group (standard deviation 0.3) and 30 in a sparse one (1.2); each marker's area shows p(j | i), and the circles have radii σᵢ and 2σᵢ, from the engine's perplexity calibration. Right: p(j | i) against distance, with the Gaussian it comes from. The entropy is always log₂ of the perplexity, so about the same number of points share the probability wherever i sits: at perplexity 10, σᵢ is about 0.11 inside the dense group and 0.5 inside the sparse one."
+      caption="Drag the diamond, point $i$. Left: 30 points in a dense group (standard deviation 0.3) and 30 in a sparse one (1.2); each marker's area shows $p(j \mid i)$, and the circles have radii $\sigma_i$ and $2\sigma_i$, from the engine's perplexity calibration. Right: $p(j \mid i)$ against distance, with the Gaussian it comes from. The entropy is always $\log_2$ of the perplexity, so about the same number of points share the probability wherever $i$ sits: at perplexity 10, $\sigma_i$ is about 0.11 inside the dense group and 0.5 inside the sparse one."
       readouts={[
-        { label: 'σᵢ', value: formatNumber(view.sigma) },
+        { label: '$\\sigma_i$', value: formatNumber(view.sigma) },
         { label: 'entropy (bits)', value: formatNumber(view.entropy) },
-        { label: '2^entropy', value: formatNumber(2 ** view.entropy) },
-        { label: 'points holding 90% of p', value: String(holding) },
+        { label: '$2^{\\text{entropy}}$', value: formatNumber(2 ** view.entropy) },
+        { label: 'points holding 90% of $p$', value: String(holding) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

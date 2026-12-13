@@ -77,12 +77,18 @@ export function SolverRace() {
         { name: 'Jacobi', x: STEPS.slice(0, result.jac.length), y: result.jac, colour: tk.tab0 },
         { name: 'Gauss–Seidel', x: STEPS.slice(0, result.gs.length), y: result.gs, colour: tk.tab1 },
         { name: 'conjugate gradient', x: STEPS.slice(0, result.cg.length), y: result.cg, colour: tk.tab2 },
-        { name: 'CG bound 2((√κ−1)/(√κ+1))ᵏ', x: STEPS, y: result.bound, colour: tk.tab2, dash: 'dashed' },
+        {
+          name: 'CG bound $2((\\sqrt{\\kappa} - 1)/(\\sqrt{\\kappa} + 1))^k$',
+          x: STEPS,
+          y: result.bound,
+          colour: tk.tab2,
+          dash: 'dashed',
+        },
       ]
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'iteration k', limits: [0, ITERS] },
-        y: { label: '‖x − xₖ‖_A / ‖x‖_A', scale: 'log', limits: [FLOOR, 2] },
+        x: { label: 'iteration $k$', limits: [0, ITERS] },
+        y: { label: '$\\|x - x_k\\|_A / \\|x\\|_A$', scale: 'log', limits: [FLOOR, 2] },
       })
     },
     [result, tk],
@@ -95,7 +101,7 @@ export function SolverRace() {
       title="Stationary iterations against conjugate gradient"
       controls={
         <NumberField
-          label="grid side m"
+          label="grid side $m$"
           value={state.m}
           onChange={(m) => set({ m })}
           min={6}
@@ -104,11 +110,11 @@ export function SolverRace() {
           integer
         />
       }
-      caption="The 2-D Poisson equation on an m × m grid (n = m² unknowns), solved from x = 0. The curves show the relative error in the energy norm. Jacobi and Gauss–Seidel shrink the error by a factor near 1 − c/κ per step and stall as the grid grows; conjugate gradient shrinks it at the √κ rate of its bound, and faster in practice."
+      caption="The 2-D Poisson equation on an $m \times m$ grid ($n = m^2$ unknowns), solved from $x = 0$. The curves show the relative error in the energy norm. Jacobi and Gauss–Seidel shrink the error by a factor near $1 - c/\kappa$ per step and stall as the grid grows; conjugate gradient shrinks it at the $\sqrt{\kappa}$ rate of its bound, and faster in practice."
       readouts={[
-        { label: 'unknowns n', value: formatNumber(result.n) },
-        { label: 'κ(A)', value: formatNumber(result.kappa) },
-        { label: 'CG steps to 10⁻⁶', value: result.cgIters < 0 ? `> ${ITERS}` : String(result.cgIters) },
+        { label: 'unknowns $n$', value: formatNumber(result.n) },
+        { label: '$\\kappa(A)$', value: formatNumber(result.kappa) },
+        { label: 'CG steps to $10^{-6}$', value: result.cgIters < 0 ? `> ${ITERS}` : String(result.cgIters) },
       ]}
     >
       <ResponsiveChart aspect={2.2} narrowAspect={1.3} build={build} />

@@ -6,11 +6,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -26,13 +26,13 @@ const Y_RANGE = [-12, 20] as const
 
 type Strategy = 'none' | 'local-penalisation' | BatchStrategy
 const STRATEGIES: { value: Strategy; label: string }[] = [
-  { value: 'none', label: 'none (EI q times)' },
-  { value: 'kriging-believer', label: 'kriging believer (lie μₜ)' },
-  { value: 'constant-liar-min', label: 'constant liar, L = min y' },
-  { value: 'constant-liar-mean', label: 'constant liar, L = mean y' },
-  { value: 'constant-liar-max', label: 'constant liar, L = max y' },
+  { value: 'none', label: 'none (EI $q$ times)' },
+  { value: 'kriging-believer', label: 'kriging believer (lie $\\mu_t$)' },
+  { value: 'constant-liar-min', label: 'constant liar, $L = \\min y$' },
+  { value: 'constant-liar-mean', label: 'constant liar, $L = \\text{mean}\\, y$' },
+  { value: 'constant-liar-max', label: 'constant liar, $L = \\max y$' },
   { value: 'local-penalisation', label: 'local penalisation' },
-  { value: 'thompson', label: 'Thompson sampling, q draws' },
+  { value: 'thompson', label: 'Thompson sampling, $q$ draws' },
 ]
 const SCORE_LABEL: Record<Strategy, string> = {
   none: 'EI',
@@ -135,11 +135,18 @@ export function BatchStrategies() {
       cartesian(
         [
           band([
-            { name: 'μ ± 2σ', x: batch.grid, lower: batch.lower, upper: batch.upper, colour: t.tab0, opacity: 0.18 },
+            {
+              name: '$\\mu \\pm 2\\sigma$',
+              x: batch.grid,
+              lower: batch.lower,
+              upper: batch.upper,
+              colour: t.tab0,
+              opacity: 0.18,
+            },
           ]),
           lines([
             {
-              name: 'objective f',
+              name: 'objective $f$',
               x: batch.grid,
               y: batch.truth,
               colour: t.muted,
@@ -147,7 +154,7 @@ export function BatchStrategies() {
               opacity: 0.7,
               dash: 'dashed',
             },
-            { name: 'posterior mean μ', x: batch.grid, y: batch.mean, colour: t.tab0, width: 2 },
+            { name: 'posterior mean $\\mu$', x: batch.grid, y: batch.mean, colour: t.tab0, width: 2 },
             ...(draw ? [{ name: 'posterior draw', x: batch.grid, y: draw, colour: t.tab2, width: 1.5 }] : []),
             {
               name: 'next point of the batch',
@@ -176,8 +183,8 @@ export function BatchStrategies() {
         {
           figure: fig,
           title: 'posterior and pending points',
-          x: { label: 'hyperparameter λ', limits: [0, 1] },
-          y: { label: 'f(λ)', limits: Y_RANGE },
+          x: { label: 'hyperparameter $\\lambda$', limits: [0, 1] },
+          y: { label: '$f(\\lambda)$', limits: Y_RANGE },
         },
       ),
     [batch, draw, next, pending, strategy, step, t],
@@ -216,7 +223,7 @@ export function BatchStrategies() {
         {
           figure: fig,
           title: label,
-          x: { label: 'hyperparameter λ', limits: [0, 1] },
+          x: { label: 'hyperparameter $\\lambda$', limits: [0, 1] },
           y: { label, limits: aRange },
         },
       ),
@@ -229,7 +236,7 @@ export function BatchStrategies() {
       height="auto"
       playback={pb}
       title="Filling a batch: lies, penalties and draws"
-      caption="Top: the Forrester objective (dashed), the evaluations so far (orange), the Gaussian-process posterior fitted to them with its ±2 sd band, and the points already in the batch (green), drawn at the value a liar pretends they returned or, without a lie, at the posterior mean. Bottom: the score that chooses the next point, after the points before it, with the first point's score (grey) for comparison; its maximum (ink) joins the batch. Step through the batch with the player. With no strategy all q points coincide. A constant liar with L = min y keeps the batch near the incumbent; L = max y pushes it into unexplored regions. Local penalisation multiplies EI by a factor that is near 0 next to each pending point and leaves the posterior alone. Thompson sampling minimises a fresh posterior draw (green curve) for each point."
+      caption="Top: the Forrester objective (dashed), the evaluations so far (orange), the Gaussian-process posterior fitted to them with its ±2 sd band, and the points already in the batch (green), drawn at the value a liar pretends they returned or, without a lie, at the posterior mean. Bottom: the score that chooses the next point, after the points before it, with the first point's score (grey) for comparison; its maximum (ink) joins the batch. Step through the batch with the player. With no strategy all $q$ points coincide. A constant liar with $L = \min y$ keeps the batch near the incumbent; $L = \max y$ pushes it into unexplored regions. Local penalisation multiplies EI by a factor that is near 0 next to each pending point and leaves the posterior alone. Thompson sampling minimises a fresh posterior draw (green curve) for each point."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -240,13 +247,12 @@ export function BatchStrategies() {
               onChange={(v) => set({ strategy: v })}
             />
             <NumberField
-              label="batch size q"
+              label="batch size $q$"
               value={q}
               onChange={(v) => set({ q: v })}
               min={1}
               max={8}
               integer
-              slider={false}
               ladder={[2, 4, 6, 8]}
             />
             <NumberField
@@ -256,7 +262,6 @@ export function BatchStrategies() {
               min={3}
               max={12}
               integer
-              slider={false}
               ladder={[4, 5, 8]}
             />
             <NumberField
@@ -266,7 +271,6 @@ export function BatchStrategies() {
               min={0}
               max={99}
               integer
-              slider={false}
               ladder={[3, 4, 5, 7]}
             />
           </div>
@@ -275,7 +279,7 @@ export function BatchStrategies() {
       }
       readouts={[
         { label: 'incumbent', value: formatNumber(batch.best) },
-        { label: `point ${step + 1} at λ`, value: formatNumber(next) },
+        { label: `point ${step + 1} at $\\lambda$`, value: formatNumber(next) },
         { label: `its ${label}`, value: formatNumber(score[index]) },
         ...(isLiar(strategy)
           ? [

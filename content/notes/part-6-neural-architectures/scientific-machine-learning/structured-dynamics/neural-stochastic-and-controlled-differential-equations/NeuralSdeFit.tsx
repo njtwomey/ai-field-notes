@@ -108,7 +108,7 @@ export function NeuralSdeFit() {
         [
           band([
             {
-              name: 'true ±2 sd from x₀',
+              name: 'true $\\pm 2$ sd from $x_0$',
               x: MEAN_TIMES,
               lower: truth.lower,
               upper: truth.upper,
@@ -119,14 +119,14 @@ export function NeuralSdeFit() {
           lines([
             { name: 'observed paths', x: observed.x, y: observed.y, colour: t.muted, width: 0.8 },
             { name: 'fitted SDE samples', x: sampled.x, y: sampled.y, colour: t.tab0, width: 0.8, opacity: fade },
-            { name: 'true mean from x₀', x: MEAN_TIMES, y: truth.mean, colour: t.fg, dash: 'dashed', width: 1.5 },
+            { name: 'true mean from $x_0$', x: MEAN_TIMES, y: truth.mean, colour: t.fg, dash: 'dashed', width: 1.5 },
           ]),
         ],
         {
           figure: fig,
           title: 'paths',
-          x: { label: 'time t', limits: [0, HORIZON] },
-          y: { label: 'state X', limits: [-2, 4] },
+          x: { label: 'time $t$', limits: [0, HORIZON] },
+          y: { label: 'state $X$', limits: [-2, 4] },
         },
       ),
     [observed, sampled, truth, fade, t],
@@ -138,20 +138,20 @@ export function NeuralSdeFit() {
         [
           lines([
             {
-              name: 'true θ(μ − x)',
+              name: 'true $\\theta(\\mu - x)$',
               x: GRID,
               y: GRID.map((x) => OU_THETA * (OU_MU - x)),
               colour: t.fg,
               dash: 'dashed',
             },
-            ...(models ? [{ name: 'learned f(x)', x: GRID, y: models.driftCurve, colour: t.tab0 }] : []),
+            ...(models ? [{ name: 'learned $f(x)$', x: GRID, y: models.driftCurve, colour: t.tab0 }] : []),
           ]),
         ],
         {
           figure: fig,
           title: 'drift',
-          x: { label: 'state x', limits: [-1.5, 3.5] },
-          y: { label: 'f(x)', limits: [-6, 6] },
+          x: { label: 'state $x$', limits: [-1.5, 3.5] },
+          y: { label: '$f(x)$', limits: [-6, 6] },
         },
       ),
     [models, t],
@@ -162,15 +162,15 @@ export function NeuralSdeFit() {
       cartesian(
         [
           lines([
-            { name: 'true σ', x: GRID, y: GRID.map(() => sigma), colour: t.fg, dash: 'dashed' },
-            ...(models ? [{ name: 'learned g(x)', x: GRID, y: models.diffusionCurve, colour: t.tab0 }] : []),
+            { name: 'true $\\sigma$', x: GRID, y: GRID.map(() => sigma), colour: t.fg, dash: 'dashed' },
+            ...(models ? [{ name: 'learned $g(x)$', x: GRID, y: models.diffusionCurve, colour: t.tab0 }] : []),
           ]),
         ],
         {
           figure: fig,
           title: 'diffusion',
-          x: { label: 'state x', limits: [-1.5, 3.5] },
-          y: { label: 'g(x)', limits: [0, Math.max(1, 2 * sigma)] },
+          x: { label: 'state $x$', limits: [-1.5, 3.5] },
+          y: { label: '$g(x)$', limits: [0, Math.max(1, 2 * sigma)] },
         },
       ),
     [models, sigma, t],
@@ -191,12 +191,12 @@ export function NeuralSdeFit() {
       width="fill"
       height="auto"
       title="A neural SDE fitted to Ornstein–Uhlenbeck paths"
-      caption={`The data (grey) are Ornstein–Uhlenbeck paths dX = θ(μ − X) dt + σ dW with θ = 2 and μ = 1, simulated exactly over [0, 2] from starts spread evenly over [−1, 3] and observed every Δt. A drift network f (tanh, two hidden layers of 16) and a diffusion network g (one hidden layer of 16, softplus output) are fitted by Adam to the Euler–Maruyama likelihood, under which each step X_{k+1} − X_k is Gaussian with mean f(X_k)Δt and variance g(X_k)²Δt. Top: paths drawn from the fitted SDE with Euler–Maruyama against the true mean and a band of two standard deviations of the process from the same start. Drag the start point at t = 0. Bottom: the learned drift and diffusion against the truth. A coarse Δt biases both down, because the Euler–Maruyama step is not the exact transition.`}
+      caption={`The data (grey) are Ornstein–Uhlenbeck paths $dX = \\theta(\\mu - X)\\, dt + \\sigma\\, dW$ with $\\theta = 2$ and $\\mu = 1$, simulated exactly over $[0, 2]$ from starts spread evenly over $[-1, 3]$ and observed every $\\Delta t$. A drift network $f$ (tanh, two hidden layers of 16) and a diffusion network $g$ (one hidden layer of 16, softplus output) are fitted by Adam to the Euler–Maruyama likelihood, under which each step $X_{k+1} - X_k$ is Gaussian with mean $f(X_k)\\Delta t$ and variance $g(X_k)^2 \\Delta t$. Top: paths drawn from the fitted SDE with Euler–Maruyama against the true mean and a band of two standard deviations of the process from the same start. Drag the start point at $t = 0$. Bottom: the learned drift and diffusion against the truth. A coarse $\\Delta t$ biases both down, because the Euler–Maruyama step is not the exact transition.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="true diffusion σ"
+              label="true diffusion $\sigma$"
               value={sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.05}
@@ -214,7 +214,7 @@ export function NeuralSdeFit() {
               ladder={[4, 16, 32]}
             />
             <NumberField
-              label="observation interval Δt"
+              label="observation interval $\Delta t$"
               value={interval}
               onChange={(v) => set({ interval: v })}
               min={0.01}
@@ -258,10 +258,10 @@ export function NeuralSdeFit() {
       }
       readouts={[
         { label: 'status', value: status },
-        { label: 'θ from the learned drift (true 2)', value: models ? formatNumber(models.thetaHat) : '…' },
-        { label: 'Euler–Maruyama limit (1 − e^{−θΔt})/Δt', value: formatNumber(biased) },
+        { label: '$\\theta$ from the learned drift (true 2)', value: models ? formatNumber(models.thetaHat) : '…' },
+        { label: 'Euler–Maruyama limit $(1 - e^{-\\theta \\Delta t})/\\Delta t$', value: formatNumber(biased) },
         {
-          label: 'mean learned g (true σ)',
+          label: 'mean learned $g$ (true $\\sigma$)',
           value: models
             ? formatNumber(models.diffusionCurve.reduce((s, g) => s + g, 0) / models.diffusionCurve.length)
             : '…',

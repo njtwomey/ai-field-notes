@@ -95,11 +95,11 @@ export function HullIsoCost() {
       width="fill"
       height="auto"
       title="Iso-cost lines touch the ROC convex hull"
-      caption="The stepped line is the empirical ROC curve of 25 positives and 25 negatives; the dashed polygon is its convex hull. Every point on a straight line of slope m = (1 − π)·c_FP / (π·c_FN) has the same expected cost. Drag the handle to slide your iso-cost line; costs fall towards the top left. The lowest-cost line that still touches an achievable point meets the hull at a vertex (ringed). Change the prevalence π or the cost ratio and the slope, and the optimal vertex, change."
+      caption="The stepped line is the empirical ROC curve of 25 positives and 25 negatives; the dashed polygon is its convex hull. Every point on a straight line of slope $m = (1 - \pi) c_{\mathrm{FP}} / (\pi c_{\mathrm{FN}})$ has the same expected cost. Drag the handle to slide your iso-cost line; costs fall towards the top left. The lowest-cost line that still touches an achievable point meets the hull at a vertex (ringed). Change the prevalence $\pi$ or the cost ratio and the slope, and the optimal vertex, change."
       controls={
         <>
           <NumberField
-            label="prevalence π"
+            label="prevalence $\pi$"
             value={state.pi}
             onChange={(v) => set({ pi: v })}
             min={0.05}
@@ -107,18 +107,17 @@ export function HullIsoCost() {
             step={0.01}
           />
           <NumberField
-            label="log₂(c_FN / c_FP)"
+            label="$\log_2(c_{\mathrm{FN}} / c_{\mathrm{FP}})$"
             value={state.logRatio}
             onChange={(v) => set({ logRatio: v })}
             min={-4}
             max={4}
             step={0.1}
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: 'slope m', value: formatNumber(m) },
+        { label: 'slope $m$', value: formatNumber(m) },
         { label: 'cost on your line', value: formatNumber(expectedCost(point, state.pi, cfp, cfn)) },
         { label: 'optimal vertex (FPR, TPR)', value: `(${formatNumber(best[0])}, ${formatNumber(best[1])})` },
         { label: 'least cost', value: formatNumber(expectedCost(best, state.pi, cfp, cfn)) },

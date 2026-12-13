@@ -66,14 +66,14 @@ export function SolutionFamily() {
             {
               x: [0, H],
               y: [x0, slopeEnd],
-              labels: ['x(0)', 'x′(0)'],
+              labels: ['$x(0)$', "$x'(0)$"],
               symbol: 'none',
               labelOffset: [10, -12],
               labelColour: t.fg,
             },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, 1] }, y: { label: 'x', limits: [-1.6, 1.6] } },
+        { figure: fig, x: { label: '$t$', limits: [0, 1] }, y: { label: '$x$', limits: [-1.6, 1.6] } },
       ),
     [view, x0, slopeEnd, t],
   )
@@ -83,26 +83,26 @@ export function SolutionFamily() {
       width="fill"
       height="auto"
       title="The equation fixes the shape, the conditions fix the member"
-      caption={`Grey: solutions of x″ + 2ζω₀x′ + ω₀²x = 0 with ω₀ = ${OMEGA}, from twelve different starting positions and velocities. All of them have zero residual. Coloured: the member through the chosen starting position and velocity. Drag the dot at t = 0 to set x(0) and the second dot to set the slope x′(0). The damping ratio sets how fast every member decays and how often it swings, the same for all of them; the two conditions set the amplitude and phase. The zero function is a member too, which is why a network trained on the residual alone collapses to x = 0.`}
+      caption={`Grey: solutions of $x'' + 2\\zeta\\omega_0 x' + \\omega_0^2 x = 0$ with $\\omega_0$ = ${OMEGA}, from twelve different starting positions and velocities. All of them have zero residual. Coloured: the member through the chosen starting position and velocity. Drag the dot at $t = 0$ to set $x(0)$ and the second dot to set the slope $x'(0)$. The damping ratio sets how fast every member decays and how often it swings, the same for all of them; the two conditions set the amplitude and phase. The zero function is a member too, which is why a network trained on the residual alone collapses to $x = 0$.`}
       controls={
         <>
           <NumberField
-            label="damping ratio ζ"
+            label="damping ratio $\zeta$"
             value={zeta}
             onChange={(v) => set({ zeta: v })}
             min={0.02}
             max={0.6}
             step={0.02}
           />
-          <NumberField label="x(0)" value={x0} onChange={(v) => set({ x0: v })} min={-1.2} max={1.2} step={0.01} />
-          <NumberField label="x′(0)" value={v0} onChange={(v) => set({ v0: v })} min={-20} max={20} step={0.1} />
+          <NumberField label="$x(0)$" value={x0} onChange={(v) => set({ x0: v })} min={-1.2} max={1.2} step={0.01} />
+          <NumberField label="$x'(0)$" value={v0} onChange={(v) => set({ v0: v })} min={-20} max={20} step={0.1} />
         </>
       }
       readouts={[
-        { label: 'x(0), x′(0)', value: `${formatNumber(x0)}, ${formatNumber(v0)}` },
-        { label: 'amplitude A', value: formatNumber(view.amplitude) },
-        { label: 'phase φ', value: `${formatNumber(view.phase)} rad` },
-        { label: 'damped frequency ω_d', value: formatNumber(view.wd) },
+        { label: "$x(0), x'(0)$", value: `${formatNumber(x0)}, ${formatNumber(v0)}` },
+        { label: 'amplitude $A$', value: formatNumber(view.amplitude) },
+        { label: 'phase $\\varphi$', value: `${formatNumber(view.phase)} rad` },
+        { label: 'damped frequency $\\omega_d$', value: formatNumber(view.wd) },
       ]}
     >
       <ResponsiveChart

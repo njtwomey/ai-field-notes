@@ -46,7 +46,7 @@ export function BatchStatistics() {
       return cartesian(
         [
           lines([
-            { name: 'mean ± sd/√m', x: grid, y: spread(1), colour: t.muted, dash: 'dashed' },
+            { name: 'mean $\\pm$ sd$/\\sqrt{m}$', x: grid, y: spread(1), colour: t.muted, dash: 'dashed' },
             { x: grid, y: spread(-1), colour: t.muted, dash: 'dashed' },
             {
               name: 'running mean',
@@ -56,11 +56,11 @@ export function BatchStatistics() {
               width: 2,
             },
           ]),
-          ...(xs.length > 0 ? [points([{ name: 'batch mean μ_B', x: xs, y: ys, colour: t.tab0, size: 4 }])] : []),
+          ...(xs.length > 0 ? [points([{ name: 'batch mean $\\mu_B$', x: xs, y: ys, colour: t.tab0, size: 4 }])] : []),
         ],
         {
           figure: fig,
-          x: { label: 'batch size m', scale: 'log', limits: SIZE_RANGE },
+          x: { label: 'batch size $m$', scale: 'log', limits: SIZE_RANGE },
           y: { label: 'feature mean' },
         },
       )
@@ -113,11 +113,11 @@ export function BatchStatistics() {
       width="fill"
       height="auto"
       title="Batch statistics and running statistics"
-      caption={`A network with two hidden layers of ${WIDTH} units, each followed by batch normalisation and ReLU, trained by Adam on ${N_TRAIN} points of two spirals in minibatches of size m. Left: after training, the ${N_TEST} test points are split into random batches of each size; each dot is one batch's mean μ_B of the first unit before its normalisation. The dashed curves are the test-set mean ± its standard deviation over √m, and the ink line is the running mean the layer kept during training. Right: test accuracy when the network normalises each test batch by its own statistics (training mode), and when it uses the running statistics (evaluation mode). A batch of one has zero variance, so every input is normalised to the same value and the prediction is a constant. Small training batches make the statistics noisy during training too; with m = 2 the network barely learns.`}
+      caption={`A network with two hidden layers of ${WIDTH} units, each followed by batch normalisation and ReLU, trained by Adam on ${N_TRAIN} points of two spirals in minibatches of size $m$. Left: after training, the ${N_TEST} test points are split into random batches of each size; each dot is one batch's mean $\\mu_B$ of the first unit before its normalisation. The dashed curves are the test-set mean $\\pm$ its standard deviation over $\\sqrt{m}$, and the ink line is the running mean the layer kept during training. Right: test accuracy when the network normalises each test batch by its own statistics (training mode), and when it uses the running statistics (evaluation mode). A batch of one has zero variance, so every input is normalised to the same value and the prediction is a constant. Small training batches make the statistics noisy during training too; with $m = 2$ the network barely learns.`}
       controls={
         <>
           <NumberField
-            label="training batch size m"
+            label="training batch size $m$"
             value={values.batchSize}
             onChange={(v) => set({ batchSize: v })}
             min={2}
@@ -144,7 +144,7 @@ export function BatchStatistics() {
             ladder={[0.001, 0.003, 0.01, 0.03]}
           />
           <NumberField
-            label="running-average weight ρ"
+            label="running-average weight $\rho$"
             value={values.momentum}
             onChange={(v) => set({ momentum: v })}
             min={0.001}
@@ -158,7 +158,7 @@ export function BatchStatistics() {
       readouts={[
         { label: 'test accuracy, evaluation mode', value: result ? formatNumber(result.evalAccuracy) : '…' },
         {
-          label: 'test accuracy, training mode at batch size m',
+          label: 'test accuracy, training mode at batch size $m$',
           value: atTraining === undefined ? 'm not in 1, 2, 4, …, 256' : formatNumber(atTraining),
         },
         {

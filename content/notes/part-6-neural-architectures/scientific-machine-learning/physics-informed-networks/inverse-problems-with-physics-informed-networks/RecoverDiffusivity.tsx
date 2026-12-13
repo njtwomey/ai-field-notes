@@ -138,8 +138,8 @@ export function RecoverDiffusivity() {
           figure: fig,
           title: 'exact solution and observations',
           legend: false,
-          x: { label: 'x', limits: [-1, 1] },
-          y: { label: 't', limits: [0, 1] },
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$t$', limits: [0, 1] },
         },
       ),
     [view, data, t],
@@ -149,7 +149,7 @@ export function RecoverDiffusivity() {
       cartesian(
         [
           lines([
-            { name: 'true κ', x: [0, total], y: [KAPPA, KAPPA], colour: t.muted, dash: 'dashed' },
+            { name: 'true $\\kappa$', x: [0, total], y: [KAPPA, KAPPA], colour: t.muted, dash: 'dashed' },
             ...(view && view.kappa.length > 0
               ? [{ name: 'estimate', x: view.steps, y: view.kappa, colour: t.tab0, width: 2.5 }]
               : []),
@@ -157,9 +157,9 @@ export function RecoverDiffusivity() {
         ],
         {
           figure: fig,
-          title: 'estimate of κ',
+          title: 'estimate of $\\kappa$',
           x: { label: 'step', limits: [0, total] },
-          y: { label: 'κ', scale: 'log', limits: [0.01, 10] },
+          y: { label: '$\\kappa$', scale: 'log', limits: [0.01, 10] },
         },
       ),
     [view, total, t],
@@ -188,9 +188,9 @@ export function RecoverDiffusivity() {
           : [],
         {
           figure: fig,
-          title: 'at t = 1',
-          x: { label: 'x', limits: [-1, 1] },
-          y: { label: 'u(x, 1)', limits: [-0.6, 0.6] },
+          title: 'at $t = 1$',
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$u(x, 1)$', limits: [-0.6, 0.6] },
         },
       ),
     [view, t],
@@ -203,7 +203,7 @@ export function RecoverDiffusivity() {
       height="auto"
       title="Fitting a coefficient with the solution"
       playback={playback}
-      caption={`The heat equation u_t = κu_xx on [−1, 1] × [0, 1] with u(x, 0) = sin πx and zero ends, true κ = ${KAPPA}. The observations are the exact solution plus Gaussian noise of standard deviation σ at uniform random points with t up to the data window. A network with two hidden layers of 12 tanh units and the coefficient κ = exp(s), with s trainable, minimise the mean squared residual at 64 collocation points plus the misfits to the conditions and to the observations, by Adam, then L-BFGS. Drag the horizontal line top left to shorten or lengthen the data window. Switch off the initial profile to make the observations carry it. Top right: the estimate of κ against the step, on a log scale, with the true value dashed. Bottom left: the network's relative L2 error against the exact solution. Bottom right: the solution and the network at t = 1, where a wrong κ shows as a wrong amplitude.`}
+      caption={`The heat equation $u_t = \\kappa u_{xx}$ on $[-1, 1] \\times [0, 1]$ with $u(x, 0) = \\sin \\pi x$ and zero ends, true $\\kappa$ = ${KAPPA}. The observations are the exact solution plus Gaussian noise of standard deviation $\\sigma$ at uniform random points with $t$ up to the data window. A network with two hidden layers of 12 tanh units and the coefficient $\\kappa = \\exp(s)$, with $s$ trainable, minimise the mean squared residual at 64 collocation points plus the misfits to the conditions and to the observations, by Adam, then L-BFGS. Drag the horizontal line top left to shorten or lengthen the data window. Switch off the initial profile to make the observations carry it. Top right: the estimate of $\\kappa$ against the step, on a log scale, with the true value dashed. Bottom left: the network's relative $L_2$ error against the exact solution. Bottom right: the solution and the network at $t = 1$, where a wrong $\\kappa$ shows as a wrong amplitude.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -218,7 +218,7 @@ export function RecoverDiffusivity() {
               ladder={[10, 50, 200]}
             />
             <NumberField
-              label="noise σ"
+              label="noise $\sigma$"
               value={noise}
               onChange={(v) => set({ noise: v })}
               min={0}
@@ -226,7 +226,7 @@ export function RecoverDiffusivity() {
               ladder={[0, 0.01, 0.1, 0.3]}
             />
             <NumberField
-              label="data up to t"
+              label="data up to $t$"
               value={dataWindow}
               onChange={(v) => set({ window: v })}
               min={0.01}
@@ -234,7 +234,7 @@ export function RecoverDiffusivity() {
               ladder={[0.05, 0.3, 1]}
             />
             <NumberField
-              label="starting κ"
+              label="starting $\kappa$"
               value={guess}
               onChange={(v) => set({ guess: v })}
               min={0.001}
@@ -285,9 +285,9 @@ export function RecoverDiffusivity() {
       }
       readouts={[
         { label: 'step', value: s ? `${s.done}${done ? '' : ', training…'}` : '…' },
-        { label: 'estimated κ', value: estimate === undefined ? '…' : estimate.toFixed(4) },
+        { label: 'estimated $\\kappa$', value: estimate === undefined ? '…' : estimate.toFixed(4) },
         {
-          label: 'relative error of κ',
+          label: 'relative error of $\\kappa$',
           value: estimate === undefined ? '…' : `${((100 * Math.abs(estimate - KAPPA)) / KAPPA).toFixed(1)}%`,
         },
         {

@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -25,8 +25,8 @@ const DEPTH = 64
 const LAYERS = Array.from({ length: DEPTH + 1 }, (_, k) => k)
 type Variant = 'plain' | 'pairnorm'
 const VARIANTS: { value: Variant; label: string }[] = [
-  { value: 'plain', label: 'plain: Â H' },
-  { value: 'pairnorm', label: 'PairNorm after each Â H' },
+  { value: 'plain', label: 'plain: $\\hat{A} H$' },
+  { value: 'pairnorm', label: 'PairNorm after each $\\hat{A} H$' },
 ]
 const COMMUNITIES = ['community 1', 'community 2']
 const MARKER = ['circle', 'rect']
@@ -102,7 +102,7 @@ export function SmoothingDepth() {
           lines([
             { name: 'plain', x: LAYERS, y: positive(run.energy.plain), colour: t.tab0 },
             { name: 'PairNorm', x: LAYERS, y: positive(run.energy.pairnorm), colour: t.tab1 },
-            { name: 'bound E₀λ^(2k)', x: LAYERS, y: positive(run.bound), colour: t.muted, dash: 'dashed' },
+            { name: 'bound $E_0 \\lambda^{2k}$', x: LAYERS, y: positive(run.bound), colour: t.muted, dash: 'dashed' },
             { x: [k, k], y: [lo, hi], colour: t.fg, dash: 'dashed', width: 1 },
           ]),
         ],
@@ -169,14 +169,14 @@ export function SmoothingDepth() {
         </>
       }
       readouts={[
-        { label: 'μ₂ of Â', value: formatNumber(run.mu2) },
-        { label: 'λ = max(|μ₂|, |μ_N|)', value: formatNumber(run.contraction) },
+        { label: '$\\mu_2$ of $\\hat{A}$', value: formatNumber(run.mu2) },
+        { label: '$\\lambda = \\max(|\\mu_2|, |\\mu_N|)$', value: formatNumber(run.contraction) },
         { label: 'edges inside communities', value: formatNumber(run.data.homophily) },
         { label: `energy at layer ${k} (plain)`, value: formatNumber(run.energy.plain[k]) },
         { label: `accuracy at layer ${k} (plain)`, value: formatNumber(run.accuracy.plain[k]) },
         { label: `accuracy at layer ${k} (PairNorm)`, value: formatNumber(run.accuracy.pairnorm[k]) },
       ]}
-      caption="Forty nodes in two communities of 20 (edge probability 0.25 inside a community), each with a 2-D feature whose mean depends on its community. Every layer multiplies the features by the GCN matrix Â, with no weights. Left: the features at the layer chosen with the player (axes refit at every layer; ringed nodes are the 8 labelled ones). Middle: the Dirichlet energy on a log scale, with the bound E₀λ^(2k) dashed. Right: accuracy on the 32 unlabelled nodes of a ridge readout fitted to the labelled ones (penalty 0.05, the analogue of weight decay). A few layers average away the noise inside each community and accuracy rises; the energy then falls geometrically, the features collapse onto one line through the origin and plain accuracy drops towards chance. PairNorm keeps the energy fixed, but its features also end on one line, here the community direction. Raise the cross-community edge probability to bring μ₂ down and the collapse forward."
+      caption="Forty nodes in two communities of 20 (edge probability 0.25 inside a community), each with a 2-D feature whose mean depends on its community. Every layer multiplies the features by the GCN matrix $\hat{A}$, with no weights. Left: the features at the layer chosen with the player (axes refit at every layer; ringed nodes are the 8 labelled ones). Middle: the Dirichlet energy on a log scale, with the bound $E_0 \lambda^{2k}$ dashed. Right: accuracy on the 32 unlabelled nodes of a ridge readout fitted to the labelled ones (penalty 0.05, the analogue of weight decay). A few layers average away the noise inside each community and accuracy rises; the energy then falls geometrically, the features collapse onto one line through the origin and plain accuracy drops towards chance. PairNorm keeps the energy fixed, but its features also end on one line, here the community direction. Raise the cross-community edge probability to bring $\mu_2$ down and the collapse forward."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart className="min-w-0" aspect={300 / 320} build={buildFeatures} />

@@ -7,9 +7,9 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   Toggle,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { geodesic, mobiusAdd, poincareDistance } from 'omai-engine/numerics/geometry'
@@ -143,7 +143,7 @@ export function PoincareDiskExplorer() {
       return cartesian(
         [
           lines([
-            { name: 'boundary at infinity (||u|| = 1)', x: BOUNDARY.xs, y: BOUNDARY.ys, colour: tk.fg },
+            { name: 'boundary at infinity ($\\|u\\| = 1$)', x: BOUNDARY.xs, y: BOUNDARY.ys, colour: tk.fg },
             ...edges.map((e): Curve => ({ name: 'geodesic edge', x: e.xs, y: e.ys, colour: tk.muted, width: 1 })),
           ]),
           points(
@@ -164,8 +164,8 @@ export function PoincareDiskExplorer() {
           figure: fig,
           title: 'Poincaré disk model: tree hierarchy and geodesics',
           aspect: 'equal',
-          x: { label: 'Poincaré u₁', limits: DISK },
-          y: { label: 'Poincaré u₂', limits: DISK },
+          x: { label: 'Poincaré $u_1$', limits: DISK },
+          y: { label: 'Poincaré $u_2$', limits: DISK },
         },
       )
     },
@@ -178,9 +178,9 @@ export function PoincareDiskExplorer() {
       items: [
         { label: 'tree depth', value: String(focal.depth) },
         { label: 'hyperbolic distance to center', value: `${fmt(distToOriginHyp, 3)} units` },
-        { label: 'Euclidean radius ||u||', value: fmt(normEuclid, 4) },
+        { label: 'Euclidean radius $\\|u\\|$', value: fmt(normEuclid, 4) },
         {
-          label: 'metric expansion factor 2/(1−||u||²)',
+          label: 'metric expansion factor $2/(1 - \\|u\\|^2)$',
           value: `${fmt(2 / Math.max(1e-4, 1 - normEuclid ** 2), 2)}×`,
         },
       ],
@@ -201,7 +201,7 @@ export function PoincareDiskExplorer() {
   return (
     <FigureFrame
       title="Hyperbolic geometry: Poincaré disk model and tree embeddings"
-      purpose="Visualizes how the Poincaré disk model MH² equips continuous space with negative curvature, providing exponentially expanding capacity that embeds branching taxonomies and graph trees with negligible distortion compared to flat Euclidean space."
+      purpose="Visualizes how the Poincaré disk model $\mathbb{H}^2$ equips continuous space with negative curvature, providing exponentially expanding capacity that embeds branching taxonomies and graph trees with negligible distortion compared to flat Euclidean space."
       width="fill"
       height="auto"
       controls={
@@ -231,7 +231,7 @@ export function PoincareDiskExplorer() {
           <Toggle label="Circular arc geodesics" value={showGeodesics} onChange={setShowGeodesics} />
         </>
       }
-      caption="The Poincaré disk model D² = {u ∈ R² : ||u|| < 1}. The outer boundary ||u|| = 1 represents infinity; as points approach the perimeter, the metric tensor g_u = 4/(1−||u||²)² I diverges, giving the disk infinite volume. Tree hierarchy nodes (organisms → classes → families) are connected by circular arc geodesics that meet the boundary at right angles. Notice how leaf nodes appear crowded in Euclidean terms near the edge but remain far apart in intrinsic hyperbolic distance. Pan the translation sliders to apply Möbius isometries u ⊕ v: nodes moving toward the center dilate, while nodes near the edge contract, preserving all hyperbolic distances identically."
+      caption="The Poincaré disk model $\mathbb{D}^2 = \{u \in \mathbb{R}^2 : \|u\| < 1\}$. The outer boundary $\|u\| = 1$ represents infinity; as points approach the perimeter, the metric tensor $g_u = 4/(1 - \|u\|^2)^2 I$ diverges, giving the disk infinite volume. Tree hierarchy nodes (organisms → classes → families) are connected by circular arc geodesics that meet the boundary at right angles. Notice how leaf nodes appear crowded in Euclidean terms near the edge but remain far apart in intrinsic hyperbolic distance. Pan the translation sliders to apply Möbius isometries $u \oplus v$: nodes moving toward the center dilate, while nodes near the edge contract, preserving all hyperbolic distances identically."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart

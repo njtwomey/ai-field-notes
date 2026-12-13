@@ -57,7 +57,7 @@ export function AttentionMilDiagram() {
       height="auto"
       exportFormats={[]}
       title="Attention-based MIL pooling"
-      caption="Every instance in the bag passes through the same embedding network f. The attention block scores each embedding, normalises the scores over the bag with a softmax and returns the weighted average z. The classifier g maps z to the bag-label probability. The weights a_k show which instances drove the prediction, and reordering the instances changes nothing."
+      caption="Every instance in the bag passes through the same embedding network $f$. The attention block scores each embedding, normalises the scores over the bag with a softmax and returns the weighted average $\mathbf{z}$. The classifier $g$ maps $\mathbf{z}$ to the bag-label probability. The weights $a_k$ show which instances drove the prediction, and reordering the instances changes nothing."
     >
       <Diagram
         spec={spec}

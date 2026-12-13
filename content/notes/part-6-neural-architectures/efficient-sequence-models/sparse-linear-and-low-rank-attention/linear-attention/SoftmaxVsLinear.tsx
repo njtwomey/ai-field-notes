@@ -10,10 +10,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -29,7 +29,7 @@ const DV = 2
 
 type MapKind = 'elu' | 'favor'
 const MAPS: { value: MapKind; label: string }[] = [
-  { value: 'elu', label: 'elu(x) + 1' },
+  { value: 'elu', label: '$\\mathrm{elu}(x) + 1$' },
   { value: 'favor', label: 'positive random features (Performer)' },
 ]
 
@@ -101,14 +101,14 @@ export function SoftmaxVsLinear() {
       cartesian(
         [
           heatmap(z, { x: POS, y: POS, smooth: 'cells', ramp: palette.sequential, range: [0, 1], label: 'weight' }),
-          lines([{ name: 'position t', ...rowBox(t), colour: tk.fg, width: 2 }]),
+          lines([{ name: 'position $t$', ...rowBox(t), colour: tk.fg, width: 2 }]),
         ],
         {
           figure: fig,
           title,
           legend: false,
-          x: { label: 'key position j', limits: [-0.5, N - 0.5] },
-          y: { label: 'query position i', limits: [-0.5, N - 0.5], format: ROW_LABEL },
+          x: { label: 'key position $j$', limits: [-0.5, N - 0.5] },
+          y: { label: 'query position $i$', limits: [-0.5, N - 0.5], format: ROW_LABEL },
         },
       ),
     [t, tk],
@@ -132,7 +132,7 @@ export function SoftmaxVsLinear() {
         ],
         {
           figure: fig,
-          title: `state S after t = ${t + 1}`,
+          title: `state $S$ after $t$ = ${t + 1}`,
           x: { label: 'feature index', limits: [0.5, r.features + 0.5] },
           y: { label: 'value channel', limits: [0.5, DV + 0.5], ticks: { interval: 1 } },
         },
@@ -161,7 +161,7 @@ export function SoftmaxVsLinear() {
         {
           figure: fig,
           title: 'outputs',
-          x: { label: 'position t', limits: [1, N] },
+          x: { label: 'position $t$', limits: [1, N] },
           y: { label: 'output, channel 1' },
         },
       )
@@ -178,10 +178,10 @@ export function SoftmaxVsLinear() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
-            <Select label="feature map φ" value={map} options={MAPS} onChange={(v) => set({ map: v })} />
+            <Select label="feature map $\phi$" value={map} options={MAPS} onChange={(v) => set({ map: v })} />
             {map === 'favor' && (
               <NumberField
-                label="random features m"
+                label="random features $m$"
                 value={m}
                 onChange={(v) => set({ m: v })}
                 min={1}
@@ -191,15 +191,15 @@ export function SoftmaxVsLinear() {
               />
             )}
           </div>
-          <Player controller={pb} stamp={(i) => `t = ${i + 1} of ${N}`} />
+          <Player controller={pb} stamp={(i) => `$t$ = ${i + 1} of ${N}`} />
         </div>
       }
-      caption="Sixteen tokens with random queries, keys and values (width 4, causal). Top: the attention weights of softmax attention and of linear attention with the chosen feature map; row i is a query, the box marks the current position t. Bottom left: linear attention's state Sₜ = Σ_{s≤t} φ(kₛ)vₛᵀ after position t, one row per value channel and one column per feature; it has the same size at every t, while a softmax layer's cache holds t keys and values. Bottom right: the first output channel of softmax attention, of linear attention in its parallel form (lines) and of the recurrence run up to t (points), which agree. With elu + 1 the weights are flatter than softmax's. With positive random features the weights estimate softmax's, closer as m grows. Step through t with the player; set the feature map and the number of random features."
+      caption="Sixteen tokens with random queries, keys and values (width 4, causal). Top: the attention weights of softmax attention and of linear attention with the chosen feature map; row $i$ is a query, the box marks the current position $t$. Bottom left: linear attention's state $S_t = \sum_{s \le t} \phi(k_s) v_s^\top$ after position $t$, one row per value channel and one column per feature; it has the same size at every $t$, while a softmax layer's cache holds $t$ keys and values. Bottom right: the first output channel of softmax attention, of linear attention in its parallel form (lines) and of the recurrence run up to $t$ (points), which agree. With elu + 1 the weights are flatter than softmax's. With positive random features the weights estimate softmax's, closer as $m$ grows. Step through $t$ with the player; set the feature map and the number of random features."
       readouts={[
-        { label: 'row t: weight misplaced vs softmax', value: formatNumber(r.tv[t]) },
+        { label: 'row $t$: weight misplaced vs softmax', value: formatNumber(r.tv[t]) },
         { label: 'mean over rows', value: formatNumber(meanTv) },
         { label: 'linear state', value: `${r.features} × ${DV} + ${r.features} numbers` },
-        { label: 'softmax cache at t', value: `${t + 1} × (${D} + ${DV}) numbers` },
+        { label: 'softmax cache at $t$', value: `${t + 1} × (${D} + ${DV}) numbers` },
         { label: 'largest |parallel − recurrent|', value: formatNumber(r.gap) },
       ]}
     >

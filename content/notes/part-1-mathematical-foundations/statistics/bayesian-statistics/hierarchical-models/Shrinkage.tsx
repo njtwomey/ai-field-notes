@@ -51,7 +51,13 @@ export function Shrinkage() {
         y: PATHS.map((p) => p.theta[j]),
         colour: slotColour(tk, j),
       })),
-      { name: 'grand mean μ̂(τ)', x: TAUS, y: PATHS.map((p) => p.mu), colour: tk.fg, dash: 'dashed' as const },
+      {
+        name: 'grand mean $\\hat{\\mu}(\\tau)$',
+        x: TAUS,
+        y: PATHS.map((p) => p.mu),
+        colour: tk.fg,
+        dash: 'dashed' as const,
+      },
     ],
     [tk],
   )
@@ -59,8 +65,8 @@ export function Shrinkage() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'between-school standard deviation τ', limits: [0, TAU_MAX] },
-        y: { label: 'E[θ_j | τ, y]', limits: [-5, 30] },
+        x: { label: 'between-school standard deviation $\\tau$', limits: [0, TAU_MAX] },
+        y: { label: '$\\mathbb{E}[\\theta_j \\mid \\tau, y]$', limits: [-5, 30] },
       }),
     [curves],
   )
@@ -69,10 +75,10 @@ export function Shrinkage() {
       width="fill"
       height="auto"
       title="Partial pooling in the eight schools"
-      caption="Each line is one school's conditional posterior mean effect as a function of the between-school standard deviation τ. At τ = 0 the model pools completely and every school gets the precision-weighted mean 7.7. As τ grows the shrinkage factor B_j = σ_j²/(σ_j² + τ²) falls and each estimate returns to the school's own result. Schools with large standard errors (A, C, H) are pulled hardest. Drag the τ line or use the field."
+      caption="Each line is one school's conditional posterior mean effect as a function of the between-school standard deviation $\tau$. At $\tau = 0$ the model pools completely and every school gets the precision-weighted mean 7.7. As $\tau$ grows the shrinkage factor $B_j = \sigma_j^2/(\sigma_j^2 + \tau^2)$ falls and each estimate returns to the school's own result. Schools with large standard errors (A, C, H) are pulled hardest. Drag the $\tau$ line or use the field."
       controls={
         <NumberField
-          label="between-school sd τ"
+          label="between-school sd $\tau$"
           value={state.tau}
           onChange={(v) => set({ tau: v })}
           min={0}
@@ -81,10 +87,10 @@ export function Shrinkage() {
         />
       }
       readouts={[
-        { label: 'grand mean μ̂(τ)', value: formatNumber(now.mu) },
-        { label: 'school A: y = 28 →', value: formatNumber(now.theta[0]) },
-        { label: 'shrinkage B_A', value: formatNumber(now.shrink[0]) },
-        { label: 'p(τ | y) relative to its maximum', value: formatNumber(Math.exp(now.logPost - LOG_MAX)) },
+        { label: 'grand mean $\\hat{\\mu}(\\tau)$', value: formatNumber(now.mu) },
+        { label: 'school A: $y = 28 \\to$', value: formatNumber(now.theta[0]) },
+        { label: 'shrinkage $B_A$', value: formatNumber(now.shrink[0]) },
+        { label: '$p(\\tau \\mid y)$ relative to its maximum', value: formatNumber(Math.exp(now.logPost - LOG_MAX)) },
       ]}
     >
       <ResponsiveChart
@@ -99,7 +105,7 @@ export function Shrinkage() {
             min={0}
             max={TAU_MAX}
             step={0.5}
-            label="τ"
+            label="$\tau$"
           />
         }
       />

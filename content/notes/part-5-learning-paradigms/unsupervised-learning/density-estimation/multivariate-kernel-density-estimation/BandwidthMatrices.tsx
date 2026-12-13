@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -11,6 +10,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -37,7 +37,7 @@ const TARGETS = [
   { value: 'banana', label: 'banana' },
 ] as const satisfies readonly { value: Target; label: string }[]
 const MODES = [
-  { value: 'scalar', label: 'scalar h²I' },
+  { value: 'scalar', label: 'scalar $h^2 I$' },
   { value: 'diagonal', label: 'diagonal' },
   { value: 'full', label: 'full' },
   { value: 'drawn', label: 'drawn' },
@@ -140,7 +140,7 @@ export function BandwidthMatrices() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: box.x }, y: { label: 'x₂', limits: box.y } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: box.x }, y: { label: '$x_2$', limits: box.y } },
       )
     },
     [axes, centre, field, gx, gy, handles, samples, t, box],
@@ -153,13 +153,13 @@ export function BandwidthMatrices() {
       width="fill"
       height="auto"
       title="Scalar, diagonal and full bandwidth matrices"
-      caption="A Gaussian kernel density estimate (shading) of a sample (dots) under four bandwidth matrices. The scalar class uses one width in every direction, the diagonal class one width per axis, and the full class the sample covariance scaled by Scott's factor n^(−1/6), so its kernels lean with the data. The ellipse is the kernel's two-standard-deviation contour; drag either handle to draw your own H, which switches the class to drawn. The readout compares the estimate's mean log density on 1000 held-out points with the true density's. On the correlated Gaussian the full matrix scores best of the three rules; on the banana no single ellipse follows the curve, so at the defaults (300 points, seed 5) all three score within 0.02 of each other."
+      caption="A Gaussian kernel density estimate (shading) of a sample (dots) under four bandwidth matrices. The scalar class uses one width in every direction, the diagonal class one width per axis, and the full class the sample covariance scaled by Scott's factor $n^{-1/6}$, so its kernels lean with the data. The ellipse is the kernel's two-standard-deviation contour; drag either handle to draw your own $H$, which switches the class to drawn. The readout compares the estimate's mean log density on 1000 held-out points with the true density's. On the correlated Gaussian the full matrix scores best of the three rules; on the banana no single ellipse follows the curve, so at the defaults (300 points, seed 5) all three score within 0.02 of each other."
       controls={
         <>
           <Choice label="target" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <Choice label="bandwidth matrix" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField
-            label="sample size n"
+            label="sample size $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -180,7 +180,7 @@ export function BandwidthMatrices() {
         </>
       }
       readouts={[
-        { label: 'H₁₁, H₂₂', value: `${formatNumber(H[0][0])}, ${formatNumber(H[1][1])}` },
+        { label: '$H_{11}$, $H_{22}$', value: `${formatNumber(H[0][0])}, ${formatNumber(H[1][1])}` },
         { label: 'correlation of the kernel', value: formatNumber(correlation) },
         { label: 'held-out log density, estimate', value: formatNumber(score.estimate) },
         { label: 'held-out log density, truth', value: formatNumber(score.truth) },

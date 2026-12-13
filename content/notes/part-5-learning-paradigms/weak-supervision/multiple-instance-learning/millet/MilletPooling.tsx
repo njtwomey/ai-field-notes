@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MOTIF, milletRun, type Pooling, T } from '../_shared/millet'
@@ -80,7 +80,7 @@ export function MilletPooling() {
         {
           figure: fig,
           x: { label: 'time point', limits: X_RANGE },
-          y: { label: pooling === 'attention' ? 'attention a_t' : 'interpretation' },
+          y: { label: pooling === 'attention' ? 'attention $a_t$' : 'interpretation' },
         },
       )
     },
@@ -104,7 +104,7 @@ export function MilletPooling() {
             step={0.1}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}

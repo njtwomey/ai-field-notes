@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { MathText } from '@/components/content/MathText'
 import { OmaiError } from 'omai-engine/base'
 import { parseProgram, type Clause } from 'omai-engine/logic'
 import { circularLayout } from 'omai-render/layout'
-import { FigureFrame, Player, Select, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, Player, usePlayback, useTokens, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramSpec, Tone } from '@/components/diagram/types'
 import { Button } from '@/components/ui/button'
@@ -244,14 +245,14 @@ export function LeastModelGrowth() {
               controller={playback}
               stamp={(k) => {
                 const r = Math.min(k, last)
-                return r === 0 ? 'round: T_P ↑ 0 = ∅' : `round: T_P ↑ ${r}`
+                return r === 0 ? 'round: $T_P \\uparrow 0 = \\emptyset$' : `round: $T_P \\uparrow$ ${r}`
               }}
             />
           </div>
         </>
       }
       readouts={[
-        { label: 'facts in T_P ↑ round', value: visible.length },
+        { label: 'facts in $T_P \\uparrow$ round', value: visible.length },
         { label: 'new this round', value: t === 0 ? 0 : newNow },
         { label: 'Herbrand base', value: model.ok ? model.base : '—' },
         {
@@ -286,10 +287,15 @@ export function LeastModelGrowth() {
           </div>
         </div>
         <div className="flex max-h-80 flex-col gap-2 overflow-y-auto text-xs">
-          {t === 0 && <div className="text-muted-foreground">Round 0: no facts yet. Step forward to apply T_P.</div>}
+          {t === 0 && (
+            <div className="text-muted-foreground">
+              Round 0: no facts yet. Step forward to apply <MathText text="$T_P$" />.
+            </div>
+          )}
           {model.ok && model.fixpoint && t > model.rounds && (
             <div className="font-semibold">
-              Round {t}: T_P adds nothing new, so T_P ↑ {model.rounds} is a fixpoint: the least Herbrand model.
+              Round {t}: <MathText text="$T_P$" /> adds nothing new, so{' '}
+              <MathText text={`$T_P \\uparrow ${model.rounds}$`} /> is a fixpoint: the least Herbrand model.
             </div>
           )}
           {[...byRound.entries()].map(([r, list]) => (

@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -62,7 +62,7 @@ type Sampler = 'ode' | 'sde' | 'ddim'
 const SAMPLERS: { value: Sampler; label: string }[] = [
   { value: 'ode', label: 'probability flow ODE (RK4)' },
   { value: 'sde', label: 'reverse VP SDE (Euler–Maruyama)' },
-  { value: 'ddim', label: 'DDIM (η = 0)' },
+  { value: 'ddim', label: 'DDIM ($\\eta = 0$)' },
 ]
 
 export function ScoreBasedExplorer() {
@@ -125,7 +125,7 @@ export function ScoreBasedExplorer() {
   const densityLayer = useMemo(() => {
     const p = toFlat(exp(MIXTURE.logDensity(GRID_ROWS, VP, currentT)))
     const z = GX.map((_, i) => p.slice(i * G, (i + 1) * G))
-    return heatmap(z, { x: GX, y: GX, ramp: palette.sequential, label: 'p_t(x)' })
+    return heatmap(z, { x: GX, y: GX, ramp: palette.sequential, label: '$p_t(x)$' })
   }, [currentT])
 
   // Particle path history for trace lines, as one curve broken by NaN
@@ -157,8 +157,8 @@ export function ScoreBasedExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'x₁', limits: [-3, 3] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-3, 3] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       )
     },
@@ -171,7 +171,7 @@ export function ScoreBasedExplorer() {
       height="auto"
       title="Reverse-time sampling with the exact score: SDE, probability flow ODE and DDIM"
       purpose="All three samplers carry the same Gaussian noise to the three-component mixture by following its score; the SDE adds fresh noise at every step, the ODE and DDIM do not."
-      caption={`Particles drawn once from N(0, I) at t = 1 are carried to t ≈ 0 by the chosen sampler in ${STEPS} steps, using the exact score of a three-component Gaussian mixture under the variance-preserving SDE (β from 0.1 to 20), so no network is trained. Background: the noised density p_t at the played time. The probability flow ODE (classical RK4, four score evaluations a step) and DDIM (η = 0, on a 100-step discrete schedule) are deterministic and travel smooth paths; the reverse SDE (Euler–Maruyama) injects fresh noise at every step, so its paths jitter. Paths are drawn for up to 15 particles.`}
+      caption={`Particles drawn once from $\\mathcal{N}(0, I)$ at $t = 1$ are carried to $t \\approx 0$ by the chosen sampler in ${STEPS} steps, using the exact score of a three-component Gaussian mixture under the variance-preserving SDE ($\\beta$ from 0.1 to 20), so no network is trained. Background: the noised density $p_t$ at the played time. The probability flow ODE (classical RK4, four score evaluations a step) and DDIM ($\\eta = 0$, on a 100-step discrete schedule) are deterministic and travel smooth paths; the reverse SDE (Euler–Maruyama) injects fresh noise at every step, so its paths jitter. Paths are drawn for up to 15 particles.`}
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -193,8 +193,8 @@ export function ScoreBasedExplorer() {
       }
       readouts={[
         { label: 'time t', value: formatNumber(Number(currentT.toFixed(2))) },
-        { label: 'noise scale σ(t)', value: formatNumber(Number(VP.sigma(currentT).toFixed(3))) },
-        { label: 'signal scale α(t)', value: formatNumber(Number(VP.alpha(currentT).toFixed(3))) },
+        { label: 'noise scale $\\sigma(t)$', value: formatNumber(Number(VP.sigma(currentT).toFixed(3))) },
+        { label: 'signal scale $\\alpha(t)$', value: formatNumber(Number(VP.alpha(currentT).toFixed(3))) },
         { label: 'step', value: `${currentStep} / ${Math.max(1, numSteps - 1)}` },
       ]}
     >

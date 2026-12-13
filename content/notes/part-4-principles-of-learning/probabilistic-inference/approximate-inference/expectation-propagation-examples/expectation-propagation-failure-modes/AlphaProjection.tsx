@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { trapezoid } from 'omai-engine/numerics/quadrature'
 import { nelderMead } from 'omai-engine/optim'
@@ -87,8 +87,8 @@ export function AlphaProjection() {
       cartesian(
         [
           lines([
-            { name: 'target p', x: XS, y: TARGET, colour: t.fg },
-            { name: 'closest Gaussian q', x: XS, y: r.q, colour: t.tab0 },
+            { name: 'target $p$', x: XS, y: TARGET, colour: t.fg },
+            { name: 'closest Gaussian $q$', x: XS, y: r.q, colour: t.tab0 },
           ]),
         ],
         { figure: fig, x: { label: 'θ', limits: X_RANGE }, y: { label: 'density', limits: Y_LIMITS } },
@@ -111,7 +111,14 @@ export function AlphaProjection() {
       title="Mass-covering to mode-seeking: the α-divergence"
       controls={
         <>
-          <NumberField label="α" value={state.alpha} onChange={(v) => set({ alpha: v })} min={0} max={1} step={0.05} />
+          <NumberField
+            label="$\alpha$"
+            value={state.alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
           <Choice
             label="search starts at"
             value={state.start}
@@ -120,11 +127,11 @@ export function AlphaProjection() {
           />
         </>
       }
-      caption="A two-mode target p and the Gaussian q that minimises D_α(p ‖ q), found by local search from the chosen start. At α = 1 (EP's divergence, KL(p ‖ q)) q matches the mean and variance of p and covers both modes, with much of its mass in the valley. As α falls, q narrows. Started wide, the search locks onto a mode below about α = 0.3; started at a mode, it stays there for α up to about 0.5. Which mode depends on the start. α = 0 is KL(q ‖ p), the divergence that variational Bayes minimises."
+      caption="A two-mode target $p$ and the Gaussian $q$ that minimises $D_\alpha(p \,\|\, q)$, found by local search from the chosen start. At $\alpha = 1$ (EP's divergence, $\mathrm{KL}(p \,\|\, q)$) $q$ matches the mean and variance of $p$ and covers both modes, with much of its mass in the valley. As $\alpha$ falls, $q$ narrows. Started wide, the search locks onto a mode below about $\alpha = 0.3$; started at a mode, it stays there for $\alpha$ up to about 0.5. Which mode depends on the start. $\alpha = 0$ is $\mathrm{KL}(q \,\|\, p)$, the divergence that variational Bayes minimises."
       readouts={[
         { label: 'divergence', value: label },
-        { label: 'q mean, variance', value: `${formatNumber(r.m)}, ${formatNumber(r.v)}` },
-        { label: 'D_α at the optimum', value: formatNumber(r.d) },
+        { label: '$q$ mean, variance', value: `${formatNumber(r.m)}, ${formatNumber(r.v)}` },
+        { label: '$D_\\alpha$ at the optimum', value: formatNumber(r.d) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} build={build} />

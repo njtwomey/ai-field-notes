@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points, referenceLines, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNeighboursRegressor, requireVerb, type Estimator } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -79,12 +79,14 @@ export function NaiveIntervals() {
       cartesian(
         [
           ...(view.hit.length > 0
-            ? [segments(view.hit, { name: 'interval covers Err_D', colour: t.tab0, width: 2 })]
+            ? [segments(view.hit, { name: 'interval covers $\\mathrm{Err}_D$', colour: t.tab0, width: 2 })]
             : []),
           ...(view.miss.length > 0
-            ? [segments(view.miss, { name: 'interval misses Err_D', colour: t.tab1, width: 2 })]
+            ? [segments(view.miss, { name: 'interval misses $\\mathrm{Err}_D$', colour: t.tab1, width: 2 })]
             : []),
-          points([{ name: 'Err_D', x: view.index, y: view.err, colour: t.fg, size: 4, opacity: stale ? 0.4 : 1 }]),
+          points([
+            { name: '$\\mathrm{Err}_D$', x: view.index, y: view.err, colour: t.fg, size: 4, opacity: stale ? 0.4 : 1 },
+          ]),
           referenceLines({ y: [{ value: view.average, label: 'Err' }] }, { colour: t.fg, dash: 'dashed' }),
         ],
         {
@@ -101,10 +103,10 @@ export function NaiveIntervals() {
   return (
     <FigureFrame
       readouts={[
-        { label: 'covers Err_D', value: formatNumber(view.coverConditional), group: 'coverage' },
-        { label: 'covers Err', value: formatNumber(view.coverExpected), group: 'coverage' },
+        { label: 'covers $\\mathrm{Err}_D$', value: formatNumber(view.coverConditional), group: 'coverage' },
+        { label: 'covers $\\mathrm{Err}$', value: formatNumber(view.coverExpected), group: 'coverage' },
         { label: 'nominal', value: '0.9', group: 'coverage' },
-        { label: 'naive s/√K (mean)', value: formatNumber(view.meanSe), group: 'standard error of CV' },
+        { label: 'naive $s/\\sqrt{K}$ (mean)', value: formatNumber(view.meanSe), group: 'standard error of CV' },
         { label: 'actual spread over data sets', value: formatNumber(view.spread), group: 'standard error of CV' },
       ]}
       width="fill"
@@ -114,34 +116,31 @@ export function NaiveIntervals() {
         <>
           <Select label="learner" value={learner} options={LEARNER_OPTIONS} onChange={(l) => set({ learner: l })} />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(x) => set({ n: x })}
             min={30}
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="inputs p"
+            label="inputs $p$"
             value={p}
             onChange={(x) => set({ p: x })}
             min={5}
             max={60}
             integer
             ladder={[5, 20, 40]}
-            slider={false}
           />
           <NumberField
-            label="folds K"
+            label="folds $K$"
             value={folds}
             onChange={(x) => set({ folds: x })}
             min={2}
             max={20}
             integer
             ladder={[2, 5, 10, 20]}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -151,11 +150,10 @@ export function NaiveIntervals() {
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
         </>
       }
-      caption={`Each column is one training set of n rows (y is the sum of five of p standard-normal inputs plus unit noise). The bar is the naive 90% interval CV ± 1.645·s/√K, with s the standard deviation of the K fold errors; the dot is the conditional error Err_D of the model fitted to all n rows, measured on ${TEST} fresh rows. Bars that miss their dot take the second colour of the legend. The dashed line is the average of Err_D over the replicates, an estimate of Err. A valid 90% interval misses about one replicate in ten. The naive bars miss more often, because the fold errors are positively correlated and s/√K understates the spread of CV across data sets.`}
+      caption={`Each column is one training set of $n$ rows ($y$ is the sum of five of $p$ standard-normal inputs plus unit noise). The bar is the naive 90% interval $\\mathrm{CV} \\pm 1.645\\, s/\\sqrt{K}$, with $s$ the standard deviation of the $K$ fold errors; the dot is the conditional error $\\mathrm{Err}_D$ of the model fitted to all $n$ rows, measured on ${TEST} fresh rows. Bars that miss their dot take the second colour of the legend. The dashed line is the average of $\\mathrm{Err}_D$ over the replicates, an estimate of $\\mathrm{Err}$. A valid 90% interval misses about one replicate in ten. The naive bars miss more often, because the fold errors are positively correlated and $s/\\sqrt{K}$ understates the spread of CV across data sets.`}
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />

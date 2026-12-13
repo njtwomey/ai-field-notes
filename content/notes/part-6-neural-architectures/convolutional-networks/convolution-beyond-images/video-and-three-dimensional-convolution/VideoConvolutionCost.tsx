@@ -77,7 +77,7 @@ export function VideoConvolutionCost() {
       controls={
         <>
           <NumberField
-            label="frames T"
+            label="frames $T$"
             value={frames}
             onChange={(v) => set({ frames: v })}
             min={1}
@@ -86,7 +86,7 @@ export function VideoConvolutionCost() {
             ladder={[8, 16, 32, 64]}
           />
           <NumberField
-            label="frame size S (pixels)"
+            label="frame size $S$ (pixels)"
             value={size}
             onChange={(v) => set({ size: v })}
             min={7}
@@ -95,7 +95,7 @@ export function VideoConvolutionCost() {
             ladder={[28, 56, 112, 224]}
           />
           <NumberField
-            label="spatial kernel k"
+            label="spatial kernel $k$"
             value={k}
             onChange={(v) => set({ kernel: v })}
             min={1}
@@ -104,7 +104,7 @@ export function VideoConvolutionCost() {
             ladder={[1, 3, 5, 7]}
           />
           <NumberField
-            label="temporal kernel k_t"
+            label="temporal kernel $k_t$"
             value={kt}
             onChange={(v) => set({ temporal: v })}
             min={1}
@@ -113,7 +113,7 @@ export function VideoConvolutionCost() {
             ladder={[1, 3, 5]}
           />
           <NumberField
-            label="input channels C"
+            label="input channels $C$"
             value={cin}
             onChange={(v) => set({ cin: v })}
             min={1}
@@ -122,7 +122,7 @@ export function VideoConvolutionCost() {
             ladder={[3, 64, 128, 256]}
           />
           <NumberField
-            label="output channels C'"
+            label="output channels $C'$"
             value={cout}
             onChange={(v) => set({ cout: v })}
             min={1}
@@ -132,10 +132,10 @@ export function VideoConvolutionCost() {
           />
         </>
       }
-      caption="Parameters and multiply-accumulates per clip of one convolution layer from C to C' channels on T frames of S × S pixels, with same padding, counted from each layer's geometry. 2-D, each frame: a 1 × k × k kernel applied to every frame. 3-D: a k_t × k × k kernel. (2+1)-D: a 1 × k × k convolution to M channels, then a k_t × 1 × 1 convolution, with M chosen so the pair has about as many parameters as the 3-D layer. Channel-separated: a depthwise k_t × k × k convolution, one kernel per channel, then a 1 × 1 × 1 convolution that mixes channels. At the defaults (a C3D-sized layer from 64 to 128 channels on 16 frames of 56 × 56) the 3-D layer costs k_t = 3 times the per-frame layer; the channel-separated layer costs about a seventh of the per-frame layer. Every cost except the parameter counts grows in proportion to T S²."
+      caption="Parameters and multiply-accumulates per clip of one convolution layer from $C$ to $C'$ channels on $T$ frames of $S \times S$ pixels, with same padding, counted from each layer's geometry. 2-D, each frame: a $1 \times k \times k$ kernel applied to every frame. 3-D: a $k_t \times k \times k$ kernel. (2+1)-D: a $1 \times k \times k$ convolution to $M$ channels, then a $k_t \times 1 \times 1$ convolution, with $M$ chosen so the pair has about as many parameters as the 3-D layer. Channel-separated: a depthwise $k_t \times k \times k$ convolution, one kernel per channel, then a 1 × 1 × 1 convolution that mixes channels. At the defaults (a C3D-sized layer from 64 to 128 channels on 16 frames of 56 × 56) the 3-D layer costs $k_t = 3$ times the per-frame layer; the channel-separated layer costs about a seventh of the per-frame layer. Every cost except the parameter counts grows in proportion to $T S^2$."
       readouts={[
         { label: '3-D ÷ 2-D per frame', value: `${formatNumber(full.macs / perFrame.macs)} × the compute` },
-        { label: 'intermediate channels M', value: String(costs.M) },
+        { label: 'intermediate channels $M$', value: String(costs.M) },
         {
           label: '(2+1)-D',
           value: `${formatNumber(factored.params / 1e3)} k parameters, ${formatNumber(factored.macs / 1e9)} G multiply-accumulates`,

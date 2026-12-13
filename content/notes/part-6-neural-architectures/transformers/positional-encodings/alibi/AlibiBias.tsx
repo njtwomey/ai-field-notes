@@ -38,9 +38,9 @@ export function AlibiBias() {
       cartesian([heatmap(grid, { x: POS, y: POS, smooth: 'cells', ramp: palette.sequential, label: 'bias' })], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'key position j', limits: [-0.5, BIAS_T - 0.5] },
+        x: { label: 'key position $j$', limits: [-0.5, BIAS_T - 0.5] },
         y: {
-          label: 'query position i (top: 0)',
+          label: 'query position $i$ (top: 0)',
           limits: [-0.5, BIAS_T - 0.5],
           format: (v) => String(BIAS_T - 1 - v),
         },
@@ -60,7 +60,7 @@ export function AlibiBias() {
       return cartesian([lines([...curves, ...active])], {
         figure: fig,
         x: { label: 'relative offset (key − query)', limits: [-60, 0] },
-        y: { label: 'bias −m_h · (i − j)', limits: [-40, 0] },
+        y: { label: 'bias $-m_h \\cdot (i - j)$', limits: [-40, 0] },
       })
     },
     [slopes, h, tk],
@@ -71,11 +71,11 @@ export function AlibiBias() {
       width="fill"
       height="auto"
       title="ALiBi geometric head biases"
-      purpose="ALiBi penalises distance linearly with geometric slope m_h = 2^(-8h/H). Some heads have steep slopes (acting locally), while others have gentle slopes (attending across long context horizons)."
+      purpose="ALiBi penalises distance linearly with geometric slope $m_h = 2^{-8h/H}$. Some heads have steep slopes (acting locally), while others have gentle slopes (attending across long context horizons)."
       controls={
         <ControlPanel title="Heads" columns={2} collapsible={false}>
           <NumberField
-            label="total heads H"
+            label="total heads $H$"
             value={heads}
             onChange={(v) => set({ heads: v })}
             min={1}
@@ -84,7 +84,7 @@ export function AlibiBias() {
             integer
           />
           <NumberField
-            label="active head h"
+            label="active head $h$"
             value={head}
             onChange={(v) => set({ head: v })}
             min={1}
@@ -95,13 +95,13 @@ export function AlibiBias() {
         </ControlPanel>
       }
       readouts={[
-        { label: `head ${h + 1} slope m_${h + 1}`, value: formatNumber(currentSlope) },
+        { label: `head ${h + 1} slope $m_{${h + 1}}$`, value: formatNumber(currentSlope) },
         { label: 'attention half-life', value: `${formatNumber(halfLife)} tokens` },
         { label: `penalty at offset −${BIAS_T - 1}`, value: formatNumber(maxPenalty) },
-        { label: 'steepest head (h=1)', value: formatNumber(slopes[0]) },
-        { label: `gentlest head (h=${heads})`, value: formatNumber(slopes[heads - 1]) },
+        { label: 'steepest head ($h = 1$)', value: formatNumber(slopes[0]) },
+        { label: `gentlest head ($h$ = ${heads})`, value: formatNumber(slopes[heads - 1]) },
       ]}
-      caption="Left: The causal bias matrix for head h over sequence length 24. Future tokens (upper triangle) are masked out; past tokens are penalised linearly in distance. Right: The linear bias curves for all heads. Head 1 (steepest, shortest half-life) focuses on immediate neighbors, while head H attends across long distances."
+      caption="Left: The causal bias matrix for head $h$ over sequence length 24. Future tokens (upper triangle) are masked out; past tokens are penalised linearly in distance. Right: The linear bias curves for all heads. Head 1 (steepest, shortest half-life) focuses on immediate neighbors, while head $H$ attends across long distances."
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={matrix} />

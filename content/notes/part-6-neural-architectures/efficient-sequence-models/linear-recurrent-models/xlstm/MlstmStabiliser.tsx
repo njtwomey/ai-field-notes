@@ -3,7 +3,7 @@ import { Generator } from 'omai-engine/random'
 import { add, mul, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { type MlstmForget, mlstmParallel, mlstmRecurrent } from '../../_shared/mlstm'
 
@@ -66,12 +66,16 @@ export function MlstmStabiliser() {
       return cartesian(
         [
           lines([
-            { name: 'log₁₀ e^mₜ', x: t, y: r.log10m, colour: tk.tab0 },
+            { name: '$\\log_{10} e^{m_t}$', x: t, y: r.log10m, colour: tk.tab0 },
             limit('float32 limit', LN_MAX.float32 / Math.LN10),
             limit('float16 limit', LN_MAX.float16 / Math.LN10),
           ]),
         ],
-        { figure: fig, x: { label: 'token t', limits: [1, T] }, y: { label: 'log₁₀ largest weight e^mₜ' } },
+        {
+          figure: fig,
+          x: { label: 'token $t$', limits: [1, T] },
+          y: { label: '$\\log_{10}$ largest weight $e^{m_t}$' },
+        },
       )
     },
     [t, r, T, tk],
@@ -83,7 +87,7 @@ export function MlstmStabiliser() {
           lines([{ name: 'stabilised recurrence', x: t, y: r.rec, colour: tk.tab0 }]),
           points([{ name: 'parallel form', x: t, y: r.par, colour: tk.tab1, size: 4 }]),
         ],
-        { figure: fig, x: { label: 'token t', limits: [1, T] }, y: { label: 'output h̃ₜ, channel 1' } },
+        { figure: fig, x: { label: 'token $t$', limits: [1, T] }, y: { label: 'output $\\tilde{h}_t$, channel 1' } },
       ),
     [t, r, T, tk],
   )
@@ -97,7 +101,7 @@ export function MlstmStabiliser() {
         <>
           <Select label="forget gate" value={forget} options={FORGETS} onChange={(v) => set({ forget: v })} />
           <NumberField
-            label="input-gate pre-activation ĩ (mean)"
+            label="input-gate pre-activation $\tilde{i}$ (mean)"
             value={iBias}
             onChange={(v) => set({ iBias: v })}
             min={-5}
@@ -105,7 +109,7 @@ export function MlstmStabiliser() {
             step={1}
           />
           <NumberField
-            label="forget-gate pre-activation f̃ (mean)"
+            label="forget-gate pre-activation $\tilde{f}$ (mean)"
             value={fBias}
             onChange={(v) => set({ fBias: v })}
             min={-3}
@@ -113,7 +117,7 @@ export function MlstmStabiliser() {
             step={0.25}
           />
           <NumberField
-            label="length T"
+            label="length $T$"
             value={T}
             onChange={(v) => set({ T: v })}
             min={8}
@@ -123,7 +127,7 @@ export function MlstmStabiliser() {
           />
         </>
       }
-      caption="Top: the stabiliser mₜ, as log₁₀ of the largest weight iₛ fₛ₊₁⋯fₜ in the memory's sums. Without the stabiliser the memory Cₜ and normaliser nₜ hold numbers of this size; the dashed lines are the largest values float16 and float32 can hold. A large input-gate pre-activation, or an exponential forget gate with a positive pre-activation, pushes the weights past both. The stabilised memory divides every weight by e^mₜ, so its largest weight is 1 at every step. Bottom: the first output channel from the stabilised recurrence (line) and from the parallel, attention-like form (points). The two agree to rounding however large the weights grow."
+      caption="Top: the stabiliser $m_t$, as $\log_{10}$ of the largest weight $i_s f_{s+1} \cdots f_t$ in the memory's sums. Without the stabiliser the memory $C_t$ and normaliser $n_t$ hold numbers of this size; the dashed lines are the largest values float16 and float32 can hold. A large input-gate pre-activation, or an exponential forget gate with a positive pre-activation, pushes the weights past both. The stabilised memory divides every weight by $e^{m_t}$, so its largest weight is 1 at every step. Bottom: the first output channel from the stabilised recurrence (line) and from the parallel, attention-like form (points). The two agree to rounding however large the weights grow."
       readouts={[
         { label: 'float16 overflows from', value: f16 === null ? 'never' : `t = ${f16}` },
         { label: 'float32 overflows from', value: f32 === null ? 'never' : `t = ${f32}` },

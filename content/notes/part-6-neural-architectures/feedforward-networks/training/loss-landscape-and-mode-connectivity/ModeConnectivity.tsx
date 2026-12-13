@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { contentStage } from '@/workers/stage'
@@ -50,14 +50,14 @@ export function ModeConnectivity() {
       const z = run.losses.map((row) => row.map((v) => Math.log10(Math.max(v, 1e-4))))
       const marks = plane
         ? [
-            { x: run.a[0], y: run.a[1], label: 'θ_A' },
-            { x: run.b?.[0] ?? 1, y: run.b?.[1] ?? 0, label: 'θ_B' },
-            { x: run.c?.[0] ?? 0, y: run.c?.[1] ?? 1, label: 'θ_C' },
+            { x: run.a[0], y: run.a[1], label: '$\\theta_A$' },
+            { x: run.b?.[0] ?? 1, y: run.b?.[1] ?? 0, label: '$\\theta_B$' },
+            { x: run.c?.[0] ?? 0, y: run.c?.[1] ?? 1, label: '$\\theta_C$' },
           ]
-        : [{ x: 0, y: 0, label: 'θ_A' }]
+        : [{ x: 0, y: 0, label: '$\\theta_A$' }]
       return cartesian(
         [
-          heatmap(z, { x: run.alphas, y: run.betas, ramp: palette.sequential, label: 'log₁₀ training loss' }),
+          heatmap(z, { x: run.alphas, y: run.betas, ramp: palette.sequential, label: '$\\log_{10}$ training loss' }),
           ...(plane
             ? [
                 lines([
@@ -82,11 +82,11 @@ export function ModeConnectivity() {
         {
           figure: fig,
           x: {
-            label: plane ? 'α (θ_A at 0, θ_B at 1)' : 'α along random direction 1',
+            label: plane ? '$\\alpha$ ($\\theta_A$ at 0, $\\theta_B$ at 1)' : '$\\alpha$ along random direction 1',
             limits: [run.alphas[0] ?? 0, run.alphas[run.alphas.length - 1] ?? 1],
           },
           y: {
-            label: plane ? 'β (towards θ_C)' : 'β along random direction 2',
+            label: plane ? '$\\beta$ (towards $\\theta_C$)' : '$\\beta$ along random direction 2',
             limits: [run.betas[0] ?? 0, run.betas[run.betas.length - 1] ?? 1],
           },
         },
@@ -108,7 +108,7 @@ export function ModeConnectivity() {
           : [],
         {
           figure: fig,
-          x: { label: 'position t along the path', limits: [0, 1] },
+          x: { label: 'position $t$ along the path', limits: [0, 1] },
           y: { label: 'training loss', limits: [0, run ? 1.05 * Math.max(...run.linear, ...run.curve, 1e-3) : 1] },
         },
       ),
@@ -120,7 +120,7 @@ export function ModeConnectivity() {
       width="fill"
       height="auto"
       title="Mode connectivity on two moons"
-      caption="Two copies of a small network (two hidden layers of 16 units) trained on the same 200 points with minibatch Adam, from two random initialisations or from one run split into two after a number of epochs. Left, plane view: the logarithm of the training loss over the plane through the two solutions θ_A and θ_B and the control point θ_C of a quadratic Bézier curve, which is trained to keep the loss low along the whole curve; the dashed line is the straight path and the solid curve the trained one. Random view: the loss around θ_A along two random directions scaled filter by filter. Right: the loss along each path; the barrier is the largest rise above the straight line joining the two end losses."
+      caption="Two copies of a small network (two hidden layers of 16 units) trained on the same 200 points with minibatch Adam, from two random initialisations or from one run split into two after a number of epochs. Left, plane view: the logarithm of the training loss over the plane through the two solutions $\theta_A$ and $\theta_B$ and the control point $\theta_C$ of a quadratic Bézier curve, which is trained to keep the loss low along the whole curve; the dashed line is the straight path and the solid curve the trained one. Random view: the loss around $\theta_A$ along two random directions scaled filter by filter. Right: the loss along each path; the barrier is the largest rise above the straight line joining the two end losses."
       controls={
         <>
           <Choice
@@ -163,8 +163,8 @@ export function ModeConnectivity() {
             label="surface"
             value={values.view}
             options={[
-              { value: 'plane', label: 'plane through θ_A, θ_B, θ_C' },
-              { value: 'random', label: 'random directions around θ_A' },
+              { value: 'plane', label: 'plane through $\\theta_A, \\theta_B, \\theta_C$' },
+              { value: 'random', label: 'random directions around $\\theta_A$' },
             ]}
             onChange={(v) => set({ view: v as View })}
           />
@@ -174,8 +174,11 @@ export function ModeConnectivity() {
       readouts={[
         { label: 'barrier, straight path', value: run ? formatNumber(run.linearBarrier) : '…' },
         { label: 'barrier, trained curve', value: run ? formatNumber(run.curveBarrier) : '…' },
-        { label: 'loss at θ_A / θ_B', value: run ? `${formatNumber(run.lossA)} / ${formatNumber(run.lossB)}` : '…' },
-        { label: 'distance ‖θ_B − θ_A‖', value: run ? formatNumber(run.distance) : '…' },
+        {
+          label: 'loss at $\\theta_A$ / $\\theta_B$',
+          value: run ? `${formatNumber(run.lossA)} / ${formatNumber(run.lossB)}` : '…',
+        },
+        { label: 'distance $\\|\\theta_B - \\theta_A\\|$', value: run ? formatNumber(run.distance) : '…' },
         { label: 'status', value: status },
       ]}
     >

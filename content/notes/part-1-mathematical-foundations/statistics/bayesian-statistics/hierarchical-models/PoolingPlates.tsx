@@ -71,7 +71,7 @@ export function PoolingPlates() {
       height="auto"
       exportFormats={[]}
       title="No pooling, complete pooling and partial pooling"
-      caption="Each group j has an observed estimate y_j (shaded) with known standard error σ_j. No pooling gives every group its own unrelated θ_j. Complete pooling uses one θ for all groups, outside the plate. Partial pooling, the hierarchical model, draws each θ_j from a population with mean μ and spread τ, which are themselves estimated from all J groups."
+      caption="Each group $j$ has an observed estimate $y_j$ (shaded) with known standard error $\sigma_j$. No pooling gives every group its own unrelated $\theta_j$. Complete pooling uses one $\theta$ for all groups, outside the plate. Partial pooling, the hierarchical model, draws each $\theta_j$ from a population with mean $\mu$ and spread $\tau$, which are themselves estimated from all $J$ groups."
     >
       <Diagram
         spec={spec}

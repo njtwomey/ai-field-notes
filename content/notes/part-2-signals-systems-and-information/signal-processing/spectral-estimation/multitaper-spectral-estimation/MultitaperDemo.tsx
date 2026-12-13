@@ -60,7 +60,11 @@ export function MultitaperDemo() {
             { name: 'true spectrum', x: OMEGA_PI, y: TRUE_DB, colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'power (dB)', limits: [-30, 50] } },
+        {
+          figure: fig,
+          x: { label: '$\\omega / \\pi$', limits: [0, 1] },
+          y: { label: 'power (dB)', limits: [-30, 50] },
+        },
       ),
     [r, tk],
   )
@@ -79,8 +83,8 @@ export function MultitaperDemo() {
         ],
         {
           figure: fig,
-          x: { label: 'n', limits: [0, N - 1] },
-          y: { label: 'taper v_k[n]', limits: taperRange },
+          x: { label: '$n$', limits: [0, N - 1] },
+          y: { label: 'taper $v_k[n]$', limits: taperRange },
         },
       ),
     [r, slots, taperRange, tk],
@@ -91,11 +95,11 @@ export function MultitaperDemo() {
       width="fill"
       height="auto"
       title="Averaging over orthogonal tapers"
-      caption="An AR(4) process of N = 128 samples with a sharp peak and a weaker broad one. The multitaper estimate averages the eigenspectra of K Slepian tapers with time-bandwidth product NW, whose bandwidth W = NW/N sets the resolution. Up to 2NW − 1 tapers keep their energy concentrated in the band; the slider stops there. More tapers lower the variance, a wider bandwidth smooths the peaks, and the low sidelobes of the tapers keep the weak parts of the spectrum clear of leakage, unlike the raw periodogram (grey)."
+      caption="An AR(4) process of $N = 128$ samples with a sharp peak and a weaker broad one. The multitaper estimate averages the eigenspectra of $K$ Slepian tapers with time-bandwidth product $NW$, whose bandwidth $W = NW/N$ sets the resolution. Up to $2NW - 1$ tapers keep their energy concentrated in the band; the slider stops there. More tapers lower the variance, a wider bandwidth smooths the peaks, and the low sidelobes of the tapers keep the weak parts of the spectrum clear of leakage, unlike the raw periodogram (grey)."
       controls={
         <>
           <NumberField
-            label="time-bandwidth product NW"
+            label="time-bandwidth product $NW$"
             value={nw}
             onChange={(v) => set({ nw: v })}
             min={1}
@@ -103,7 +107,7 @@ export function MultitaperDemo() {
             step={0.5}
           />
           <NumberField
-            label="tapers K (capped at 2NW − 1)"
+            label="tapers $K$ (capped at $2NW - 1$)"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -126,8 +130,8 @@ export function MultitaperDemo() {
       }
       readouts={[
         { label: 'tapers used', value: tapers },
-        { label: 'half-bandwidth 2πW (rad/sample, ×π)', value: ((2 * nw) / N).toFixed(4) },
-        { label: 'degrees of freedom ≈ 2K', value: 2 * tapers },
+        { label: 'half-bandwidth $2\\pi W$ (rad/sample, $\\times\\pi$)', value: ((2 * nw) / N).toFixed(4) },
+        { label: 'degrees of freedom $\\approx 2K$', value: 2 * tapers },
       ]}
     >
       <div className="space-y-4">

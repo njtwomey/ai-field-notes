@@ -55,16 +55,16 @@ export function RateDistortionExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'Analytical R(D) = H(p) − H(D)', x: closed.x, y: closed.y, colour: tokens.tab1 }]),
+          lines([{ name: 'Analytical $R(D) = H(p) - H(D)$', x: closed.x, y: closed.y, colour: tokens.tab1 }]),
           points([
             { name: 'Blahut–Arimoto numerical points', x: scatter.x, y: scatter.y, colour: tokens.tab0, size: 5 },
           ]),
         ],
         {
           figure: fig,
-          title: 'Rate-distortion trade-off R(D)',
-          x: { label: 'distortion budget D', limits: [0, Math.min(p, 1 - p) * 1.05] },
-          y: { label: 'minimum rate R(D) (bits)', limits: [0, entropyH * 1.05] },
+          title: 'Rate-distortion trade-off $R(D)$',
+          x: { label: 'distortion budget $D$', limits: [0, Math.min(p, 1 - p) * 1.05] },
+          y: { label: 'minimum rate $R(D)$ (bits)', limits: [0, entropyH * 1.05] },
         },
       ),
     [closed, scatter, p, entropyH, tokens],
@@ -76,10 +76,10 @@ export function RateDistortionExplorer() {
       height="auto"
       title="Rate–distortion curve of a binary source under Hamming distortion"
       purpose="Explore the fundamental trade-off between lossy compression rate R and fidelity distortion D using the Blahut–Arimoto algorithm."
-      caption="Each scatter point is computed by the Blahut–Arimoto rate-distortion algorithm at Lagrange multiplier slope -β. The curve matches Shannon's analytical solution R(D) = H_2(p) - H_2(D) for binary memoryless sources up to D_max = min(p, 1 - p). At zero distortion D = 0, lossy compression recovers the lossless entropy rate R = H(p)."
+      caption="Each scatter point is computed by the Blahut–Arimoto rate-distortion algorithm at Lagrange multiplier slope $-\beta$. The curve matches Shannon's analytical solution $R(D) = H_2(p) - H_2(D)$ for binary memoryless sources up to $D_{\max} = \min(p, 1 - p)$. At zero distortion $D = 0$, lossy compression recovers the lossless entropy rate $R = H(p)$."
       controls={
         <NumberField
-          label="Bernoulli source parameter p = P(X = 1)"
+          label="Bernoulli source parameter $p = P(X = 1)$"
           value={p}
           onChange={(v) => set({ p: v })}
           min={0.02}
@@ -88,8 +88,8 @@ export function RateDistortionExplorer() {
         />
       }
       readouts={[
-        { label: 'lossless rate R(0) = H(p)', value: `${formatNumber(entropyH)} bits` },
-        { label: 'max distortion D_max', value: formatNumber(Math.min(p, 1 - p)) },
+        { label: 'lossless rate $R(0) = H(p)$', value: `${formatNumber(entropyH)} bits` },
+        { label: 'max distortion $D_{\\max}$', value: formatNumber(Math.min(p, 1 - p)) },
         { label: 'evaluated points', value: scatter.x.length },
         { label: 'converged', value: String(curve.converged) },
       ]}

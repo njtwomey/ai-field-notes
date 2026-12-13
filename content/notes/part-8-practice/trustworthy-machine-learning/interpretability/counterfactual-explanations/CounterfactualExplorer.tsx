@@ -15,11 +15,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useOverlay,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import {
   diceSet,
@@ -48,9 +48,9 @@ const fmt = (v: number | null | undefined, digits = 3) =>
 
 type GraphType = FaceGraphKind
 const GRAPH_OPTIONS: { value: GraphType; label: string }[] = [
-  { value: 'kde', label: 'ε-graph with KDE density weights' },
-  { value: 'knn', label: 'k-NN graph with local density weights' },
-  { value: 'epsilon', label: 'ε-graph with Euclidean lengths' },
+  { value: 'kde', label: '$\\varepsilon$-graph with KDE density weights' },
+  { value: 'knn', label: '$k$-NN graph with local density weights' },
+  { value: 'epsilon', label: '$\\varepsilon$-graph with Euclidean lengths' },
 ]
 
 /** A click on the chart, in data coordinates. */
@@ -77,8 +77,8 @@ const circles = (centre: readonly number[], radii: readonly number[]) => ({
 
 const AXES = {
   aspect: 'equal' as const,
-  x: { label: 'x₁', limits: XR },
-  y: { label: 'x₂', limits: YR },
+  x: { label: '$x_1$', limits: XR },
+  y: { label: '$x_2$', limits: YR },
 }
 
 export function CounterfactualExplorer() {
@@ -277,7 +277,14 @@ export function CounterfactualExplorer() {
     () => [
       ...(field
         ? [
-            heatmap(field, { x: GX, y: GY, ramp: palette.sequential, range: [0, 1], label: 'P(y = 1)', opacity: 0.35 }),
+            heatmap(field, {
+              x: GX,
+              y: GY,
+              ramp: palette.sequential,
+              range: [0, 1],
+              label: '$P(y = 1)$',
+              opacity: 0.35,
+            }),
             contours(field, { x: GX, y: GY, levels: [0.5], colour: tk.fg, labels: false }),
           ]
         : []),
@@ -423,7 +430,7 @@ export function CounterfactualExplorer() {
               ]
             : []),
           points([
-            { name: 'Query x', x: [query[0]], y: [query[1]], colour: tk.fg, size: 12 },
+            { name: 'Query $x$', x: [query[0]], y: [query[1]], colour: tk.fg, size: 12 },
             ...(isFinalGsStep && gsResult.enemy
               ? [
                   {
@@ -462,12 +469,12 @@ export function CounterfactualExplorer() {
       <FigureFrame
         readouts={[
           {
-            label: 'Coordinates (x₁, x₂)',
+            label: 'Coordinates $(x_1, x_2)$',
             value: `(${fmt(query[0], 3)}, ${fmt(query[1], 3)})`,
             group: 'Query Point x (drag handle or click data point)',
           },
           {
-            label: 'P(y = 1) at x',
+            label: '$P(y = 1)$ at $x$',
             value: fmt(queryProb, 3),
             group: 'Query Point x (drag handle or click data point)',
           },
@@ -500,7 +507,7 @@ export function CounterfactualExplorer() {
           <div className="flex w-full flex-col gap-3">
             <ControlPanel title="1 · Data and Architecture" columns={2}>
               <NumberField
-                label="Sample Count n"
+                label="Sample Count $n$"
                 value={pointCount}
                 onChange={setPointCount}
                 min={100}
@@ -544,7 +551,7 @@ export function CounterfactualExplorer() {
             <ControlPanel title="2 · FACE Feasibility Graph" columns={2}>
               <Select label="Graph Type" value={graphType} onChange={setGraphType} options={GRAPH_OPTIONS} />
               <NumberField
-                label="Max Edge Length ε"
+                label="Max Edge Length $\varepsilon$"
                 value={epsilon}
                 onChange={setEpsilon}
                 min={0.1}
@@ -553,7 +560,7 @@ export function CounterfactualExplorer() {
                 ladder={[0.3, 0.45, 0.7]}
               />
               <NumberField
-                label="Min Density Threshold t_d"
+                label="Min Density Threshold $t_d$"
                 value={densityThreshold}
                 onChange={setDensityThreshold}
                 min={0.01}
@@ -562,7 +569,7 @@ export function CounterfactualExplorer() {
                 ladder={[0.1, 0.25, 0.5]}
               />
               <NumberField
-                label="Target Probability t_p"
+                label="Target Probability $t_p$"
                 value={targetProbability}
                 onChange={setTargetProbability}
                 min={0.5}
@@ -573,9 +580,9 @@ export function CounterfactualExplorer() {
             </ControlPanel>
 
             <ControlPanel title="3 · Actionability Constraints" columns={2}>
-              <Toggle label="x₁ Immutable" value={fixX1} onChange={setFixX1} />
-              <Toggle label="x₂ Immutable" value={fixX2} onChange={setFixX2} />
-              <Toggle label="x₂ May Only Rise (Recourse)" value={upX2} onChange={setUpX2} />
+              <Toggle label="$x_1$ Immutable" value={fixX1} onChange={setFixX1} />
+              <Toggle label="$x_2$ Immutable" value={fixX2} onChange={setFixX2} />
+              <Toggle label="$x_2$ May Only Rise (Recourse)" value={upX2} onChange={setUpX2} />
             </ControlPanel>
 
             <ControlPanel title="4 · Visible Methods & Overlays" columns={2}>
@@ -586,7 +593,7 @@ export function CounterfactualExplorer() {
             </ControlPanel>
           </div>
         }
-        caption="Feasibility dataset: class 0 (left blob) and class 1 (right blob) joined by a high-density data corridor along the lower arc; the central gap is completely empty (off-manifold). Background: fitted MLP probability P(y = 1) with decision boundary at 0.5. Thin contour: relative KDE density threshold t_d. Drag the circular query handle or click any point to set x. Wachter minimises prediction error plus L1 distance, cutting directly across the empty gap. DiCE discovers 3 diverse alternatives, also in the empty space. FACE (Poyiadzi et al., 2020) navigates exclusively through observed data along high-density graph paths via Dijkstra's algorithm. Turn on 'x₂ may only rise' to forbid moving through the downward corridor."
+        caption="Feasibility dataset: class 0 (left blob) and class 1 (right blob) joined by a high-density data corridor along the lower arc; the central gap is completely empty (off-manifold). Background: fitted MLP probability $P(y = 1)$ with decision boundary at 0.5. Thin contour: relative KDE density threshold $t_d$. Drag the circular query handle or click any point to set $x$. Wachter minimises prediction error plus L1 distance, cutting directly across the empty gap. DiCE discovers 3 diverse alternatives, also in the empty space. FACE (Poyiadzi et al., 2020) navigates exclusively through observed data along high-density graph paths via Dijkstra's algorithm. Turn on '$x_2$ may only rise' to forbid moving through the downward corridor."
       >
         <ResponsiveChart
           aspect={1.3}
@@ -643,7 +650,7 @@ export function CounterfactualExplorer() {
           <div className="flex w-full flex-col gap-3">
             <ControlPanel title="1 · Spherical Search" columns={2}>
               <NumberField
-                label="Initial Radius η"
+                label="Initial Radius $\eta$"
                 value={gsRadius}
                 onChange={setGsRadius}
                 min={0.1}
@@ -652,7 +659,7 @@ export function CounterfactualExplorer() {
                 ladder={[0.2, 0.4, 0.8]}
               />
               <NumberField
-                label="Samples Per Shell m"
+                label="Samples Per Shell $m$"
                 value={gsSamples}
                 onChange={setGsSamples}
                 min={50}
@@ -667,7 +674,7 @@ export function CounterfactualExplorer() {
             </ControlPanel>
           </div>
         }
-        caption="Growing Spheres evaluates concentric shells of thickness η growing outward from x. When enemies are found inside the initial radius, it halves η; otherwise it increments shell radiuses until opposite-class instances are found. At the final shell, the nearest enemy is projected onto coordinate axes to test whether individual feature changes can be dropped (sparse enemy)."
+        caption="Growing Spheres evaluates concentric shells of thickness $\eta$ growing outward from $x$. When enemies are found inside the initial radius, it halves $\eta$; otherwise it increments shell radiuses until opposite-class instances are found. At the final shell, the nearest enemy is projected onto coordinate axes to test whether individual feature changes can be dropped (sparse enemy)."
       >
         <ResponsiveChart aspect={1.3} build={buildSpheres} />
       </FigureFrame>

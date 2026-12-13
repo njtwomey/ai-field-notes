@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { CRITERIA_DATASETS, criteriaAgainstK, K_MAX, type CriteriaDataset } from '../_shared/criteria-against-k'
@@ -46,7 +46,7 @@ export function CriteriaAgainstK() {
       const lo = Math.min(0, ...gap.map((g, i) => g - se[i]))
       const hi = Math.max(1, ...gap.map((g, i) => g + se[i]))
       const chosen: PointSet = {
-        name: 'chosen k',
+        name: 'chosen $k$',
         x: [study.bestSilhouette, study.bestGap],
         y: [silhouette[study.bestSilhouette - 1], gap[study.bestGap - 1]],
         colour: t.fg,
@@ -68,7 +68,7 @@ export function CriteriaAgainstK() {
         ],
         {
           figure: fig,
-          x: { label: 'number of clusters k', limits: [0.5, K_MAX + 0.5], ticks: { interval: 1 } },
+          x: { label: 'number of clusters $k$', limits: [0.5, K_MAX + 0.5], ticks: { interval: 1 } },
           y: { label: 'criterion', limits: [lo - 0.05, hi * 1.08] },
         },
       )
@@ -93,8 +93,8 @@ export function CriteriaAgainstK() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x₁' },
-        y: { label: 'x₂' },
+        x: { label: '$x_1$' },
+        y: { label: '$x_2$' },
       })
     },
     [study, k, t],
@@ -105,7 +105,7 @@ export function CriteriaAgainstK() {
       width="fill"
       height="auto"
       title="Silhouette and gap statistic against k"
-      caption="k-means with k = 1 to 8 on 200 points, scored by the mean silhouette (blue; undefined at k = 1) and the gap statistic (orange, with bars of one standard error s_k over the uniform reference sets). Ink diamonds mark the k each criterion picks: the largest silhouette, and the smallest k with Gap(k) ≥ Gap(k + 1) − s_{k+1}. Drag the vertical line to see the clustering at any k. On the four blobs the silhouette merges the two close blobs and picks 3; the gap statistic picks 4 or 3 depending on the seed. On uniform noise the gap picks k = 1, while the silhouette, which cannot return 1, still picks a k with a mean silhouette near 0.4. On the two moons both criteria fail: k-means cannot separate the moons, and the gap rises steadily with k because the moons fill the box less than uniform data do."
+      caption="$k$-means with $k = 1$ to 8 on 200 points, scored by the mean silhouette (blue; undefined at $k = 1$) and the gap statistic (orange, with bars of one standard error $s_k$ over the uniform reference sets). Ink diamonds mark the $k$ each criterion picks: the largest silhouette, and the smallest $k$ with $\mathrm{Gap}(k) \ge \mathrm{Gap}(k + 1) - s_{k+1}$. Drag the vertical line to see the clustering at any $k$. On the four blobs the silhouette merges the two close blobs and picks 3; the gap statistic picks 4 or 3 depending on the seed. On uniform noise the gap picks $k = 1$, while the silhouette, which cannot return 1, still picks a $k$ with a mean silhouette near 0.4. On the two moons both criteria fail: k-means cannot separate the moons, and the gap rises steadily with $k$ because the moons fill the box less than uniform data do."
       controls={
         <>
           <Select
@@ -114,9 +114,9 @@ export function CriteriaAgainstK() {
             options={CRITERIA_DATASETS}
             onChange={(v) => set({ dataset: v })}
           />
-          <NumberField label="k shown" value={k} onChange={(v) => set({ k: v })} min={1} max={K_MAX} integer />
+          <NumberField label="$k$ shown" value={k} onChange={(v) => set({ k: v })} min={1} max={K_MAX} integer />
           <NumberField
-            label="reference sets B"
+            label="reference sets $B$"
             value={values.references}
             onChange={(v) => set({ references: v })}
             min={2}
@@ -130,8 +130,8 @@ export function CriteriaAgainstK() {
       readouts={[
         { label: 'silhouette picks', value: `k = ${study.bestSilhouette}` },
         { label: 'gap picks', value: `k = ${study.bestGap}` },
-        { label: `silhouette at k = ${k}`, value: k === 1 ? 'undefined' : formatNumber(study.silhouette[k - 1]) },
-        { label: `gap at k = ${k}`, value: `${formatNumber(study.gap[k - 1])} ± ${formatNumber(study.se[k - 1])}` },
+        { label: `silhouette at $k$ = ${k}`, value: k === 1 ? 'undefined' : formatNumber(study.silhouette[k - 1]) },
+        { label: `gap at $k$ = ${k}`, value: `${formatNumber(study.gap[k - 1])} ± ${formatNumber(study.se[k - 1])}` },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
@@ -146,7 +146,7 @@ export function CriteriaAgainstK() {
               min={1}
               max={K_MAX}
               step={1}
-              label={`k = ${k}`}
+              label={`$k$ = ${k}`}
               onChange={(v) => set({ k: Math.round(v) })}
             />
           }

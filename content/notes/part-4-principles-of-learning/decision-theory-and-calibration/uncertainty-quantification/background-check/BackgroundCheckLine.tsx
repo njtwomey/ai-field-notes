@@ -108,7 +108,7 @@ export function BackgroundCheckLine() {
             ? 'constant background'
             : b.mu0 > b.mu1
               ? 'outliers and ambiguity'
-              : 'ambiguity and outliers, background rising with q_f'
+              : 'ambiguity and outliers, background rising with foreground density'
 
   const t = useTokens()
   const zeros = useMemo(() => X.map(() => 0), [])
@@ -118,11 +118,11 @@ export function BackgroundCheckLine() {
         [
           band([{ name: 'background wins', x: X, lower: zeros, upper: curves.bgWins, colour: t.tab2, opacity: 0.12 }]),
           lines([
-            { name: 'q_f(x)', x: X, y: curves.qf, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-            { name: 'q_b(x)', x: X, y: curves.qb, colour: t.tab2, width: 1, dash: 'dashed' },
-            { name: 'p(class 1, f | x)', x: X, y: curves.p1, colour: t.tab0, width: 2 },
-            { name: 'p(class 2, f | x)', x: X, y: curves.p2, colour: t.tab1, width: 2 },
-            { name: 'p(b | x)', x: X, y: curves.pb, colour: t.tab2, width: 3 },
+            { name: '$q_f(x)$', x: X, y: curves.qf, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: '$q_b(x)$', x: X, y: curves.qb, colour: t.tab2, width: 1, dash: 'dashed' },
+            { name: '$p(\\text{class 1}, f \\mid x)$', x: X, y: curves.p1, colour: t.tab0, width: 2 },
+            { name: '$p(\\text{class 2}, f \\mid x)$', x: X, y: curves.p2, colour: t.tab1, width: 2 },
+            { name: '$p(b \\mid x)$', x: X, y: curves.pb, colour: t.tab2, width: 3 },
           ]),
           points([
             {
@@ -144,8 +144,8 @@ export function BackgroundCheckLine() {
       cartesian(
         [
           lines([
-            { name: 'r = 1', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-            { name: 'μ(z)', x: Z, y: muCurve, colour: t.tab2, width: 2 },
+            { name: '$r = 1$', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: '$\\mu(z)$', x: Z, y: muCurve, colour: t.tab2, width: 2 },
           ]),
           points([{ name: 'test point', x: [qfProbe], y: [qbProbe], colour: t.fg }]),
           points([
@@ -153,7 +153,7 @@ export function BackgroundCheckLine() {
               x: [0, 1],
               y: [b.mu0, b.mu1],
               symbol: 'none',
-              labels: ['μ(0)', 'μ(1)'],
+              labels: ['$\\mu(0)$', '$\\mu(1)$'],
               labelOffset: [6, -12],
               labelColour: t.fg,
             },
@@ -162,8 +162,8 @@ export function BackgroundCheckLine() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'q_f, relative foreground density', limits: [0, 1] },
-          y: { label: 'q_b = μ(q_f)', limits: [0, 1] },
+          x: { label: '$q_f$, relative foreground density', limits: [0, 1] },
+          y: { label: '$q_b = \\mu(q_f)$', limits: [0, 1] },
         },
       ),
     [muCurve, qfProbe, qbProbe, b, t],
@@ -174,7 +174,7 @@ export function BackgroundCheckLine() {
       width="fill"
       height="auto"
       title="Background Check on a line"
-      caption="Left: two Gaussian foreground classes and the three probabilities Background Check gives them: p(class, f | x) for each class and p(b | x) for the background. The shading marks where the background is the most probable label. Drag the class markers to move the classes and the vertical line to move the test point. Right: the background bias μ, which maps the relative foreground density q_f to a relative background density q_b. Drag its two ends, μ(0) and μ(1). Above the dashed diagonal the background is denser than the foreground. μ(0) = 0 gives cautious classification (Chow's rule), μ(1) = 0 outlier detection, and μ(0) = μ(1) a constant background."
+      caption="Left: two Gaussian foreground classes and the three probabilities Background Check gives them: $p(\text{class}, f \mid x)$ for each class and $p(b \mid x)$ for the background. The shading marks where the background is the most probable label. Drag the class markers to move the classes and the vertical line to move the test point. Right: the background bias $\mu$, which maps the relative foreground density $q_f$ to a relative background density $q_b$. Drag its two ends, $\mu(0)$ and $\mu(1)$. Above the dashed diagonal the background is denser than the foreground. $\mu(0) = 0$ gives cautious classification (Chow's rule), $\mu(1) = 0$ outlier detection, and $\mu(0) = \mu(1)$ a constant background."
       controls={
         <>
           <NumberField
@@ -184,45 +184,41 @@ export function BackgroundCheckLine() {
             min={0.3}
             max={2.5}
             step={0.05}
-            slider={false}
           />
           <NumberField
-            label="μ(0): background far from the foreground"
+            label="$\mu(0)$: background far from the foreground"
             value={state.mu0}
             onChange={(v) => set({ mu0: v })}
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
           <NumberField
-            label="μ(1): background at the foreground peak"
+            label="$\mu(1)$: background at the foreground peak"
             value={state.mu1}
             onChange={(v) => set({ mu1: v })}
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
           <NumberField
-            label="bias shape γ (1 = affine)"
+            label="bias shape $\gamma$ (1 = affine)"
             value={state.gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.2}
             max={5}
             step={0.05}
-            slider={false}
           />
         </>
       }
       readouts={[
         { label: 'regime', value: regime },
-        { label: 'q_f(x)', value: formatNumber(qfProbe) },
-        { label: 'q_b(x)', value: formatNumber(qbProbe) },
+        { label: '$q_f(x)$', value: formatNumber(qfProbe) },
+        { label: '$q_b(x)$', value: formatNumber(qbProbe) },
         { label: 'familiarity r', value: probe.logR === Infinity ? '∞' : formatNumber(Math.exp(probe.logR)) },
-        { label: 'p(class 1 | x)', value: formatNumber(probe.probs[0]) },
-        { label: 'p(class 2 | x)', value: formatNumber(probe.probs[1]) },
-        { label: 'p(b | x)', value: formatNumber(probe.probs[2]) },
+        { label: '$p(\\text{class 1} \\mid x)$', value: formatNumber(probe.probs[0]) },
+        { label: '$p(\\text{class 2} \\mid x)$', value: formatNumber(probe.probs[1]) },
+        { label: '$p(b \\mid x)$', value: formatNumber(probe.probs[2]) },
         { label: 'decision', value: LABELS[decide(probe.probs)] },
       ]}
     >

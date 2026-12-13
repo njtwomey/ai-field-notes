@@ -40,13 +40,13 @@ export function PassAtK() {
         [
           lines([
             { name: 'unbiased estimate', x: ks, y: estimates.unbiased, colour: t.tab0, width: 2 },
-            { name: 'plug-in 1 − (1 − c/n)^k', x: ks, y: estimates.plugIn, colour: t.tab1, width: 2, dash: 'dashed' },
+            { name: 'plug-in $1 - (1 - c/n)^k$', x: ks, y: estimates.plugIn, colour: t.tab1, width: 2, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'budget k', limits: [1, Math.max(2, n)] },
-          y: { label: 'estimated pass@k', limits: [0, 1.02] },
+          x: { label: 'budget $k$', limits: [1, Math.max(2, n)] },
+          y: { label: 'estimated pass@$k$', limits: [0, 1.02] },
         },
       ),
     [ks, estimates, n, t],
@@ -58,7 +58,7 @@ export function PassAtK() {
         [
           band([
             {
-              name: 'direct estimate from k samples, ±1 sd',
+              name: 'direct estimate from $k$ samples, $\\pm 1$ sd',
               x: ks,
               lower: study.directLower,
               upper: study.directUpper,
@@ -66,7 +66,7 @@ export function PassAtK() {
               opacity: 0.15,
             },
             {
-              name: 'unbiased estimate from n samples, ±1 sd',
+              name: 'unbiased estimate from $n$ samples, $\\pm 1$ sd',
               x: ks,
               lower: study.lower,
               upper: study.upper,
@@ -75,15 +75,15 @@ export function PassAtK() {
             },
           ]),
           lines([
-            { name: 'true pass@k = mean of the unbiased estimate', x: ks, y: study.truth, colour: t.fg, width: 2 },
+            { name: 'true pass@$k$ = mean of the unbiased estimate', x: ks, y: study.truth, colour: t.fg, width: 2 },
             { name: 'mean of the plug-in estimate', x: ks, y: study.plugIn, colour: t.tab1, width: 2, dash: 'dashed' },
           ]),
-          referenceLines({ x: [{ value: k, label: `k = ${k}` }] }, { colour: t.muted, dash: 'dotted' }),
+          referenceLines({ x: [{ value: k, label: `$k$ = ${k}` }] }, { colour: t.muted, dash: 'dotted' }),
         ],
         {
           figure: fig,
-          x: { label: 'budget k', limits: [1, Math.max(2, n)] },
-          y: { label: 'pass@k over repeated draws', limits: [0, 1.02] },
+          x: { label: 'budget $k$', limits: [1, Math.max(2, n)] },
+          y: { label: 'pass@$k$ over repeated draws', limits: [0, 1.02] },
         },
       ),
     [ks, study, k, n, t],
@@ -93,12 +93,12 @@ export function PassAtK() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Estimating pass@k"
-      caption="Top: one problem with n samples of which c pass. The unbiased estimator 1 − C(n − c, k)/C(n, k) is the chance that k samples drawn without replacement from the n include a passing one; the plug-in estimate treats c/n as the true pass rate and lies below it. Drag the vertical line to choose k. Bottom: if each sample passes with probability p, the count c is binomial, and each estimator varies from one set of n samples to the next. The unbiased estimator averages exactly to the true pass@k (black), the plug-in falls short of it, and both are far less variable than checking whether any of exactly k samples passed (grey band)."
+      title="Estimating pass@$k$"
+      caption="Top: one problem with $n$ samples of which $c$ pass. The unbiased estimator $1 - \binom{n - c}{k} / \binom{n}{k}$ is the chance that $k$ samples drawn without replacement from the $n$ include a passing one; the plug-in estimate treats $c/n$ as the true pass rate and lies below it. Drag the vertical line to choose $k$. Bottom: if each sample passes with probability $p$, the count $c$ is binomial, and each estimator varies from one set of $n$ samples to the next. The unbiased estimator averages exactly to the true pass@$k$ (black), the plug-in falls short of it, and both are far less variable than checking whether any of exactly $k$ samples passed (grey band)."
       controls={
         <>
           <NumberField
-            label="samples n"
+            label="samples $n$"
             value={n}
             onChange={(v) => set({ n: v, c: Math.min(values.c, v), k: Math.min(values.k, v) })}
             min={1}
@@ -106,34 +106,31 @@ export function PassAtK() {
             step={1}
             integer
             ladder={[10, 20, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="passing samples c"
+            label="passing samples $c$"
             value={c}
             onChange={(v) => set({ c: v })}
             min={0}
             max={n}
             step={1}
             integer
-            slider={false}
           />
           <NumberField
-            label="pass probability p of one sample"
+            label="pass probability $p$ of one sample"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0}
             max={1}
             step={0.01}
             ladder={[0.05, 0.1, 0.3, 0.6]}
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: `unbiased pass@${k} from c = ${c}`, value: formatNumber(passAtK(n, c, k)) },
+        { label: `unbiased pass@${k} from $c$ = ${c}`, value: formatNumber(passAtK(n, c, k)) },
         { label: 'plug-in estimate', value: formatNumber(passAtKPlugIn(n, c, k)) },
-        { label: `true pass@${k} at p = ${formatNumber(p)}`, value: formatNumber(passAtKExact(p, k)) },
+        { label: `true pass@${k} at $p$ = ${formatNumber(p)}`, value: formatNumber(passAtKExact(p, k)) },
         { label: 'mean of the plug-in', value: formatNumber(study.at.plugIn.mean) },
         {
           label: 'sd: unbiased / direct',
@@ -153,7 +150,7 @@ export function PassAtK() {
             min={1}
             max={n}
             step={1}
-            label="budget k"
+            label="budget $k$"
           />
         }
       />

@@ -7,10 +7,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -74,7 +74,7 @@ export function CoRanking() {
               y: result.centres,
               smooth: 'cells',
               ramp: palette.sequential,
-              label: 'log₁₀(1 + pairs)',
+              label: '$\\log_{10}(1 + \\text{pairs})$',
             }),
           ]
         : [],
@@ -98,10 +98,10 @@ export function CoRanking() {
               lines([
                 { name: 'trustworthiness', x: KS, y: curves.map((c) => c.trustworthiness), colour: tk.tab0, width: 2 },
                 { name: 'continuity', x: KS, y: curves.map((c) => c.continuity), colour: tk.tab1, width: 2 },
-                { name: 'Q_NX (neighbours kept)', x: KS, y: curves.map((c) => c.kept), colour: tk.tab2, width: 2 },
+                { name: 'neighbours kept', x: KS, y: curves.map((c) => c.kept), colour: tk.tab2, width: 2 },
               ]),
             ],
-        { figure: fig, x: { label: 'K', limits: [1, K_MAX] }, y: { label: 'quality', limits: [0, 1] } },
+        { figure: fig, x: { label: '$K$', limits: [1, K_MAX] }, y: { label: 'quality', limits: [0, 1] } },
       ),
     [curves, tk],
   )
@@ -116,7 +116,7 @@ export function CoRanking() {
           <Select label="data" value={state.dataset} options={DATASETS} onChange={(dataset) => set({ dataset })} />
           <Select label="method" value={state.method} options={METHODS} onChange={(method) => set({ method })} />
           <NumberField
-            label="K (neighbourhood size)"
+            label="$K$ (neighbourhood size)"
             value={state.k}
             onChange={(k) => set({ k })}
             min={1}
@@ -126,13 +126,13 @@ export function CoRanking() {
           />
         </>
       }
-      caption={`Left: the co-ranking matrix of 240 points, binned in blocks of 10 ranks and coloured by log₁₀(1 + count). Row: rank of a neighbour in the data; column: its rank in the embedding. A perfect embedding puts every pair on the diagonal. Mass below the diagonal in the left columns is intruders (close in the embedding, far in the data); mass to the right in the top rows is extrusions. Right: trustworthiness, continuity and the fraction of K nearest neighbours kept, against K. Drag the vertical line to change K. Every method is the omai-engine one: Isomap and Laplacian eigenmaps on 6 neighbours, UMAP on 10, t-SNE at perplexity 30. On the Swiss roll, Isomap, t-SNE and UMAP beat PCA for small K and lose to it for large K: a large neighbourhood in the data includes points on the next layer of the roll, which a correct unrolling moves far away. On the blobs, t-SNE and UMAP keep small neighbourhoods best, and Isomap has no embedding: the 6-nearest-neighbour graph falls into two pieces, the far blob and the other two, and no geodesic distance joins them.${
+      caption={`Left: the co-ranking matrix of 240 points, binned in blocks of 10 ranks and coloured by $\\log_{10}(1 + \\text{count})$. Row: rank of a neighbour in the data; column: its rank in the embedding. A perfect embedding puts every pair on the diagonal. Mass below the diagonal in the left columns is intruders (close in the embedding, far in the data); mass to the right in the top rows is extrusions. Right: trustworthiness, continuity and the fraction of $K$ nearest neighbours kept, against $K$. Drag the vertical line to change $K$. Every method is the omai-engine one: Isomap and Laplacian eigenmaps on 6 neighbours, UMAP on 10, t-SNE at perplexity 30. On the Swiss roll, Isomap, t-SNE and UMAP beat PCA for small $K$ and lose to it for large $K$: a large neighbourhood in the data includes points on the next layer of the roll, which a correct unrolling moves far away. On the blobs, t-SNE and UMAP keep small neighbourhoods best, and Isomap has no embedding: the 6-nearest-neighbour graph falls into two pieces, the far blob and the other two, and no geodesic distance joins them.${
         result?.error ? ` (${METHODS.find((m) => m.value === result.input.method)?.label}: ${result.error}.)` : ''
       }`}
       readouts={[
-        { label: 'trustworthiness T(K)', value: now ? formatNumber(now.trustworthiness) : '–' },
-        { label: 'continuity C(K)', value: now ? formatNumber(now.continuity) : '–' },
-        { label: 'neighbours kept Q_NX(K)', value: now ? formatNumber(now.kept) : '–' },
+        { label: 'trustworthiness $T(K)$', value: now ? formatNumber(now.trustworthiness) : '–' },
+        { label: 'continuity $C(K)$', value: now ? formatNumber(now.continuity) : '–' },
+        { label: 'neighbours kept $Q_{NX}(K)$', value: now ? formatNumber(now.kept) : '–' },
       ]}
     >
       <div className={stale ? 'grid gap-4 opacity-60 transition-opacity md:grid-cols-2' : 'grid gap-4 md:grid-cols-2'}>
@@ -150,7 +150,7 @@ export function CoRanking() {
               min={1}
               max={K_MAX}
               step={1}
-              label="K"
+              label="$K$"
             />
           }
         />

@@ -4,7 +4,6 @@ import type { Figure, Range } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -13,6 +12,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -46,7 +46,7 @@ function simulate(mode: KernelMode, alpha: number, omega: number, delta: number,
 }
 
 const MODES: { value: KernelMode; label: string }[] = [
-  { value: 'real', label: 'real λ' },
+  { value: 'real', label: 'real $\\lambda$' },
   { value: 'complex', label: 'complex pair' },
 ]
 const DISCS: { value: Disc; label: string }[] = [
@@ -90,33 +90,37 @@ export function SsmKernel() {
         [
           points([
             {
-              name: 'eigenvalue λ',
+              name: 'eigenvalue $\\lambda$',
               x: mode === 'complex' ? [-alpha, -alpha] : [-alpha],
               y: mode === 'complex' ? [omega, -omega] : [0],
               colour: tk.tab0,
             },
           ]),
-          points([{ x: [lambda[0]], y: [lambda[1]], symbol: 'none', labels: ['λ'], labelOffset: [8, -12] }]),
+          points([{ x: [lambda[0]], y: [lambda[1]], symbol: 'none', labels: ['$\\lambda$'], labelOffset: [8, -12] }]),
         ],
-        { figure: fig, x: { label: 'Re λ', limits: [-2.2, 0.2] }, y: { label: 'Im λ', limits: [-4.4, 4.4] } },
+        {
+          figure: fig,
+          x: { label: '$\\mathrm{Re}\\,\\lambda$', limits: [-2.2, 0.2] },
+          y: { label: '$\\mathrm{Im}\\,\\lambda$', limits: [-4.4, 4.4] },
+        },
       ),
     [mode, alpha, omega, lambda, tk],
   )
   const buildKernel = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'kernel K_k', x: STEPS, y: sim.kernel, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: 'kernel $K_k$', x: STEPS, y: sim.kernel, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'lag k', limits: [0, L - 1] },
-        y: { label: 'K_k', limits: kRange },
+        x: { label: 'lag $k$', limits: [0, L - 1] },
+        y: { label: '$K_k$', limits: kRange },
       }),
     [sim.kernel, kRange, tk],
   )
   const buildResponse = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|H|', x: THETA, y: sim.response, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|H|$', x: THETA, y: sim.response, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'frequency θ (radians per step)', limits: [0, Math.PI] },
-        y: { label: '|H(e^{iθ})|', scale: 'log', limits: hRange },
+        x: { label: 'frequency $\\theta$ (radians per step)', limits: [0, Math.PI] },
+        y: { label: '$|H(e^{i\\theta})|$', scale: 'log', limits: hRange },
       }),
     [sim.response, hRange, tk],
   )
@@ -125,12 +129,12 @@ export function SsmKernel() {
       cartesian(
         [
           lines([
-            { name: 'input u', x: STEPS, y: U, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'input $u$', x: STEPS, y: U, colour: tk.muted, width: 1, opacity: 0.7 },
             { name: 'recurrence', x: STEPS, y: sim.recurrent, colour: tk.tab0 },
           ]),
           points([{ name: 'convolution', x: STEPS, y: sim.conv, colour: tk.tab1, size: 5 }]),
         ],
-        { figure: fig, x: { label: 'step k', limits: [0, L - 1] }, y: { label: 'y_k', limits: yRange } },
+        { figure: fig, x: { label: 'step $k$', limits: [0, L - 1] }, y: { label: '$y_k$', limits: yRange } },
       ),
     [sim.recurrent, sim.conv, yRange, tk],
   )
@@ -140,13 +144,13 @@ export function SsmKernel() {
       width="fill"
       height="auto"
       title="The SSM convolution kernel"
-      caption="A diagonal state-space layer with one real eigenvalue λ = −α, or a conjugate pair λ = −α ± iω, discretised with step Δ. Drag λ in the complex plane or use the sliders. The kernel K_k = C Ā^k B̄ decays at the rate |Ā| per step and oscillates at ωΔ radians per step. A larger Δ shortens the memory and moves the resonance to a higher frequency. The output computed by the recurrence (line) and by convolution with K (dots) agree to rounding error."
+      caption="A diagonal state-space layer with one real eigenvalue $\lambda = -\alpha$, or a conjugate pair $\lambda = -\alpha \pm i\omega$, discretised with step $\Delta$. Drag $\lambda$ in the complex plane or use the sliders. The kernel $K_k = C \bar{A}^k \bar{B}$ decays at the rate $|\bar{A}|$ per step and oscillates at $\omega\Delta$ radians per step. A larger $\Delta$ shortens the memory and moves the resonance to a higher frequency. The output computed by the recurrence (line) and by convolution with $K$ (dots) agree to rounding error."
       controls={
         <>
           <Choice label="eigenvalues" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <Choice label="discretisation" value={disc} options={DISCS} onChange={(v) => set({ disc: v })} />
           <NumberField
-            label="decay α"
+            label="decay $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}
@@ -155,7 +159,7 @@ export function SsmKernel() {
           />
           {mode === 'complex' && (
             <NumberField
-              label="frequency ω"
+              label="frequency $\omega$"
               value={omega}
               onChange={(v) => set({ omega: v })}
               min={0}
@@ -164,7 +168,7 @@ export function SsmKernel() {
             />
           )}
           <NumberField
-            label="step Δ"
+            label="step $\Delta$"
             value={delta}
             onChange={(v) => set({ logDelta: Math.min(0.5, Math.max(-2, Math.log10(v))) })}
             min={0.01}
@@ -175,8 +179,11 @@ export function SsmKernel() {
         </>
       }
       readouts={[
-        { label: '|Ā| (pole radius)', value: formatNumber(radius) },
-        { label: 'memory −1 / ln|Ā|', value: Number.isFinite(memory) ? `${formatNumber(memory)} steps` : '∞' },
+        { label: '$|\\bar{A}|$ (pole radius)', value: formatNumber(radius) },
+        {
+          label: 'memory $-1 / \\ln|\\bar{A}|$',
+          value: Number.isFinite(memory) ? `${formatNumber(memory)} steps` : '∞',
+        },
         { label: 'max |recurrent − conv|', value: sim.error.toExponential(1) },
       ]}
     >

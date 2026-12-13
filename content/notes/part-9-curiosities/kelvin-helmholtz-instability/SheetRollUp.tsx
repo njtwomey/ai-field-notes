@@ -79,8 +79,8 @@ export function SheetRollUp() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [0, 1] },
-          y: { label: 'y', limits: [-0.32, 0.32] },
+          x: { label: '$x$', limits: [0, 1] },
+          y: { label: '$y$', limits: [-0.32, 0.32] },
         },
       ),
     [sheet, blobs, tk],
@@ -96,13 +96,25 @@ export function SheetRollUp() {
               y: run.amps.slice(0, at + 1),
               colour: tk.tab0,
             },
-            { name: 'ε e^{σt}, δ-sheet', x: run.times, y: growth.blob, colour: tk.tab1, dash: 'dashed' },
-            { name: 'ε e^{πt}, sharp sheet', x: run.times, y: growth.sheet, colour: tk.muted, dash: 'dashed' },
+            {
+              name: '$\\varepsilon e^{\\sigma t}$, $\\delta$-sheet',
+              x: run.times,
+              y: growth.blob,
+              colour: tk.tab1,
+              dash: 'dashed',
+            },
+            {
+              name: '$\\varepsilon e^{\\pi t}$, sharp sheet',
+              x: run.times,
+              y: growth.sheet,
+              colour: tk.muted,
+              dash: 'dashed',
+            },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 't', limits: [0, duration] },
+          x: { label: '$t$', limits: [0, duration] },
           y: { label: 'amplitude', scale: 'log', limits: [eps / 2, 1] },
         },
       ),
@@ -112,12 +124,20 @@ export function SheetRollUp() {
   return (
     <FigureFrame
       readouts={[
-        { label: 't', value: fmt(run.times[at]), group: 'now' },
+        { label: '$t$', value: fmt(run.times[at]), group: 'now' },
         { label: 'amplitude', value: fmt(run.amps[at]), group: 'now' },
-        { label: 'σ, wavelength 1 (δ-sheet)', value: fmt(sigma), group: 'linear growth rates' },
-        { label: 'σ, wavelength 1 (sharp sheet)', value: fmt(Math.PI), group: 'linear growth rates' },
-        { label: `σ, wavelength 1/${shortest} (δ-sheet)`, value: fmt(sigmaShort), group: 'linear growth rates' },
-        { label: `σ, wavelength 1/${shortest} (δ = 0)`, value: fmt(sigmaShortBare), group: 'linear growth rates' },
+        { label: '$\\sigma$, wavelength 1 ($\\delta$-sheet)', value: fmt(sigma), group: 'linear growth rates' },
+        { label: '$\\sigma$, wavelength 1 (sharp sheet)', value: fmt(Math.PI), group: 'linear growth rates' },
+        {
+          label: `$\\sigma$, wavelength 1/${shortest} ($\\delta$-sheet)`,
+          value: fmt(sigmaShort),
+          group: 'linear growth rates',
+        },
+        {
+          label: `$\\sigma$, wavelength 1/${shortest} ($\\delta = 0$)`,
+          value: fmt(sigmaShortBare),
+          group: 'linear growth rates',
+        },
       ]}
       title="Vortex-sheet roll-up"
       width="fill"
@@ -127,59 +147,54 @@ export function SheetRollUp() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="blobs N"
+              label="blobs $N$"
               value={blobs}
               onChange={(v) => set({ blobs: v })}
               min={16}
               max={400}
               integer
               ladder={[64, 100, 150, 200, 300]}
-              slider={false}
             />
             <NumberField
-              label="smoothing δ"
+              label="smoothing $\delta$"
               value={delta}
               onChange={(v) => set({ delta: v })}
               min={0}
               max={1}
               ladder={[0, 0.05, 0.1, 0.2, 0.3, 0.5]}
-              slider={false}
             />
             <NumberField
-              label="amplitude ε"
+              label="amplitude $\varepsilon$"
               value={eps}
               onChange={(v) => set({ eps: v })}
               min={0.0001}
               max={0.1}
               ladder={[0.001, 0.005, 0.01, 0.03]}
-              slider={false}
             />
             <NumberField
-              label="duration t"
+              label="duration $t$"
               value={duration}
               onChange={(v) => set({ duration: v })}
               min={0.01}
               max={8}
               ladder={[1, 2, 3, 4]}
-              slider={false}
             />
             <NumberField
-              label="RK4 step Δt"
+              label="RK4 step $\Delta t$"
               value={dt}
               onChange={(v) => set({ dt: v })}
               min={0.0005}
               max={0.05}
               ladder={[0.005, 0.01, 0.02]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">time</span>
-            <Player controller={playback} stamp={(v) => `t = ${formatNumber(run.times[Math.min(v, count - 1)])}`} />
+            <Player controller={playback} stamp={(v) => `$t$ = ${formatNumber(run.times[Math.min(v, count - 1)])}`} />
           </div>
         </div>
       }
-      caption="One period of a vortex sheet carrying unit circulation, discretised by N blobs (dots) and started on the growing mode with amplitude ε. The flow above the sheet moves left at ½ and the flow below moves right at ½. Play the time: the wave grows, steepens and rolls up into a spiral around x = ½. The lower chart compares the measured amplitude (half the height of the sheet) with the linear law ε e^{σt}. Set δ to 0 for Rosenhead's point vortices: the shortest waves then grow fastest, they amplify rounding errors, and the sheet turns ragged by about t = 0.3. Larger δ slows the roll-up and gives fewer, fatter turns."
+      caption="One period of a vortex sheet carrying unit circulation, discretised by $N$ blobs (dots) and started on the growing mode with amplitude $\varepsilon$. The flow above the sheet moves left at ½ and the flow below moves right at ½. Play the time: the wave grows, steepens and rolls up into a spiral around $x = 1/2$. The lower chart compares the measured amplitude (half the height of the sheet) with the linear law $\varepsilon e^{\sigma t}$. Set $\delta$ to 0 for Rosenhead's point vortices: the shortest waves then grow fastest, they amplify rounding errors, and the sheet turns ragged by about $t = 0.3$. Larger $\delta$ slows the roll-up and gives fewer, fatter turns."
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={buildSheet} />

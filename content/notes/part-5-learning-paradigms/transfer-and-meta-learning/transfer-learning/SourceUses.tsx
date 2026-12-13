@@ -125,8 +125,8 @@ export function SourceUses() {
           aspect: 'equal',
           legend: false,
           title: 'source (faint) and target (solid)',
-          x: { label: 'x₁', limits: [-R, R] },
-          y: { label: 'x₂', limits: [-R, R] },
+          x: { label: '$x_1$', limits: [-R, R] },
+          y: { label: '$x_2$', limits: [-R, R] },
         },
       )
     },
@@ -170,7 +170,7 @@ export function SourceUses() {
         {
           figure: fig,
           title: 'target error against target labels',
-          x: { label: 'labelled target examples n_t', scale: 'log', limits: X_LIMITS },
+          x: { label: 'labelled target examples $n_t$', scale: 'log', limits: X_LIMITS },
           y: { label: 'exact target error', limits: [0, top] },
         },
       )
@@ -189,7 +189,7 @@ export function SourceUses() {
       width="fill"
       height="auto"
       title="Three ways to use a labelled source"
-      caption={`Source and target are two unit-variance Gaussian classes whose means lie ${formatNumber(separation)} apart; the target is the source turned through ${angle}°. Left: one source sample (faint) and a target sample (solid), with the source logistic fit's boundary (dashed) and the best target boundary (black). Drag the black diamond, the target's class-1 mean, round its circle to change the angle. Right: exact target error of four logistic regressions, averaged over ${repeats} draws, against the number of target labels: target labels only, source labels only, the two pooled, and target labels with a penalty (λ/2n_t)·‖θ − θ_S‖² that pulls the weights and intercept θ towards the source fit θ_S (computed in the background). Pooling helps while the target sample is small and hurts once the target labels alone do better; the pulled fit starts at the source and moves to the target as its labels grow. At 0° every transfer matches the Bayes error; at 90° the source is useless.`}
+      caption={`Source and target are two unit-variance Gaussian classes whose means lie ${formatNumber(separation)} apart; the target is the source turned through ${angle}°. Left: one source sample (faint) and a target sample (solid), with the source logistic fit's boundary (dashed) and the best target boundary (black). Drag the black diamond, the target's class-1 mean, round its circle to change the angle. Right: exact target error of four logistic regressions, averaged over ${repeats} draws, against the number of target labels: target labels only, source labels only, the two pooled, and target labels with a penalty $(\\lambda/2n_t) \\|\\theta - \\theta_S\\|^2$ that pulls the weights and intercept $\\theta$ towards the source fit $\\theta_S$ (computed in the background). Pooling helps while the target sample is small and hurts once the target labels alone do better; the pulled fit starts at the source and moves to the target as its labels grow. At 0° every transfer matches the Bayes error; at 90° the source is useless.`}
       controls={
         <>
           <NumberField
@@ -201,7 +201,7 @@ export function SourceUses() {
             step={1}
           />
           <NumberField
-            label="distance between class means Δ"
+            label="distance between class means $\Delta$"
             value={separation}
             onChange={(v) => set({ separation: v })}
             min={0.5}
@@ -209,7 +209,7 @@ export function SourceUses() {
             step={0.1}
           />
           <NumberField
-            label="source labels n_s"
+            label="source labels $n_s$"
             value={sourceSize}
             onChange={(v) => set({ sourceSize: v })}
             min={20}
@@ -219,7 +219,7 @@ export function SourceUses() {
             ladder={[100, 500, 2000]}
           />
           <NumberField
-            label="pull towards the source λ"
+            label="pull towards the source $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -252,15 +252,15 @@ export function SourceUses() {
         { label: 'source labels only', value: study ? formatNumber(study.sourceOnly) : '…' },
         { label: 'Bayes error', value: study ? formatNumber(study.bayes) : '…' },
         {
-          label: 'n_t = 8: target · pooled · pulled',
+          label: '$n_t = 8$: target · pooled · pulled',
           value: `${at(study?.targetOnly, 8)} · ${at(study?.pooled, 8)} · ${at(study?.towards, 8)}`,
         },
         {
-          label: 'n_t = 256: target · pooled · pulled',
+          label: '$n_t = 256$: target · pooled · pulled',
           value: `${at(study?.targetOnly, 256)} · ${at(study?.pooled, 256)} · ${at(study?.towards, 256)}`,
         },
         {
-          label: 'pooling first hurts at n_t',
+          label: 'pooling first hurts at $n_t$',
           value: study ? (crossover === undefined ? 'never' : String(crossover)) : '…',
         },
       ]}

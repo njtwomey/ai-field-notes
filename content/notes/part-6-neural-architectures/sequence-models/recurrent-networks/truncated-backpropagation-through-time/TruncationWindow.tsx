@@ -79,8 +79,8 @@ export function TruncationWindow() {
         ],
         {
           figure: fig,
-          x: { label: 'lag ℓ = t − k (steps back from the loss)', limits: [0, T - 1] },
-          y: { label: 'mean ‖∂Lₜ/∂hₜ₋ℓ‖', scale: 'log', limits: yRange },
+          x: { label: 'lag $\\ell = t - k$ (steps back from the loss)', limits: [0, T - 1] },
+          y: { label: 'mean $\\|\\partial L_t / \\partial \\mathbf{h}_{t-\\ell}\\|$', scale: 'log', limits: yRange },
         },
       ),
     [profile, k1, k2, yRange, t],
@@ -115,15 +115,15 @@ export function TruncationWindow() {
             smooth: 'cells',
             ramp: palette.sequential,
             range: [FLOOR, 0],
-            label: 'log₁₀ ‖∂Lₜ/∂hₖ‖',
+            label: '$\\log_{10} \\|\\partial L_t / \\partial \\mathbf{h}_k\\|$',
             cellText: (v, row, col) => `loss at step ${row + 1}, state ${col + 1}: 10^${formatNumber(v)}`,
           }),
         ],
         {
           figure: fig,
           legend: false,
-          x: { label: 'state step k', limits: [0.5, T + 0.5] },
-          y: { label: 'loss step t', limits: [0.5, T + 0.5] },
+          x: { label: 'state step $k$', limits: [0.5, T + 0.5] },
+          y: { label: 'loss step $t$', limits: [0.5, T + 0.5] },
         },
       ),
     [grids],
@@ -139,11 +139,11 @@ export function TruncationWindow() {
       width="fill"
       height="auto"
       title="What truncation cuts from the gradient"
-      caption={`A 16-unit tanh recurrent network with random weights at spectral radius ρ reads 60 random inputs. Each loss Lₜ = r·hₜ, read through a fixed unit readout r, sends a signal ‖∂Lₜ/∂hₖ‖ back to every earlier state k. The heat map shows it for every pair: full BPTT uses the whole lower triangle, faint here, and truncated BPTT(k₁, k₂) keeps only the bright cells. Every k₁ steps it backpropagates the losses since its last update through the last k₂ states, so the kept cells form one triangle per update when k₁ = k₂, and a band of width k₂ when k₁ = 1. The top chart averages each diagonal: the mean signal at each lag ℓ. Truncation sets every lag of k₂ or more to zero, and thins the lags just below k₂. Drag the vertical line to a delay d: in a delayed-recall task, where the target at step t is the input at step t − d, the lag-d terms are the only ones that can teach the dependency.`}
+      caption={`A 16-unit tanh recurrent network with random weights at spectral radius $\\rho$ reads 60 random inputs. Each loss $L_t = \\mathbf{r} \\cdot \\mathbf{h}_t$, read through a fixed unit readout $\\mathbf{r}$, sends a signal $\\|\\partial L_t / \\partial \\mathbf{h}_k\\|$ back to every earlier state $k$. The heat map shows it for every pair: full BPTT uses the whole lower triangle, faint here, and truncated BPTT($k_1$, $k_2$) keeps only the bright cells. Every $k_1$ steps it backpropagates the losses since its last update through the last $k_2$ states, so the kept cells form one triangle per update when $k_1 = k_2$, and a band of width $k_2$ when $k_1 = 1$. The top chart averages each diagonal: the mean signal at each lag $\\ell$. Truncation sets every lag of $k_2$ or more to zero, and thins the lags just below $k_2$. Drag the vertical line to a delay $d$: in a delayed-recall task, where the target at step $t$ is the input at step $t - d$, the lag-$d$ terms are the only ones that can teach the dependency.`}
       controls={
         <>
           <NumberField
-            label="k₁ (steps between updates)"
+            label="$k_1$ (steps between updates)"
             value={k1}
             onChange={(v) => set({ k1: v })}
             min={1}
@@ -152,7 +152,7 @@ export function TruncationWindow() {
             integer
           />
           <NumberField
-            label="k₂ (steps backpropagated)"
+            label="$k_2$ (steps backpropagated)"
             value={k2}
             onChange={(v) => set({ k2: v })}
             min={1}
@@ -161,7 +161,7 @@ export function TruncationWindow() {
             integer
           />
           <NumberField
-            label="spectral radius ρ"
+            label="spectral radius $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0.5}
@@ -192,7 +192,7 @@ export function TruncationWindow() {
               min={1}
               max={T - 1}
               step={1}
-              label={`delay d = ${delay}`}
+              label={`delay $d = ${delay}$`}
               colour={t.fg}
               onChange={(v) => set({ delay: Math.round(v) })}
             />

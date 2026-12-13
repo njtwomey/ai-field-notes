@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, matrix } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { contentStage } from '@/workers/stage'
@@ -10,8 +10,8 @@ import type { HeadTrainingInput, HeadTrainingResult } from '../_shared/head-trai
 
 type View = 'weights' | 'norms'
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'weights', label: 'weights αᵢⱼ' },
-  { value: 'norms', label: 'αᵢⱼ |vⱼW_O|, row-normalised' },
+  { value: 'weights', label: 'weights $\\alpha_{ij}$' },
+  { value: 'norms', label: '$\\alpha_{ij} |v_j W_O|$, row-normalised' },
 ]
 const SYMBOL_NAMES = ['a', 'b', 'c', 'd', 'e', 'f']
 
@@ -112,7 +112,7 @@ export function HeadPatterns() {
       width="fill"
       height="auto"
       title="What the two heads of a trained model attend to"
-      caption={`A one-layer transformer with two heads (width 16, rotary positions, untied output layer) is trained in the worker with Adam on random sequences of ten symbols from six; the target at each position from the third on is the pair (previous symbol, symbol before it), one of 36 classes. Top: each head's attention on a held-out sequence, rows the query position and columns the key position. One head learns to attend one position back and the other two positions back, with no label telling either what to do; which head takes which offset depends on the seed. At the first two positions there is nothing to copy and both heads rest on the first token. The second view weights each attention weight by the length of what the head writes from that key, |vⱼW_O|, and rescales each row to sum to one. Below: the training loss. The readouts give the held-out loss with each head replaced by zeros: either knock-out raises it from near 0 to about 3 nats, more than the ln 6 = 1.79 nats of guessing the missing symbol, because the output layer was trained to expect both heads.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A one-layer transformer with two heads (width 16, rotary positions, untied output layer) is trained in the worker with Adam on random sequences of ten symbols from six; the target at each position from the third on is the pair (previous symbol, symbol before it), one of 36 classes. Top: each head's attention on a held-out sequence, rows the query position and columns the key position. One head learns to attend one position back and the other two positions back, with no label telling either what to do; which head takes which offset depends on the seed. At the first two positions there is nothing to copy and both heads rest on the first token. The second view weights each attention weight by the length of what the head writes from that key, $|v_j W_O|$, and rescales each row to sum to one. Below: the training loss. The readouts give the held-out loss with each head replaced by zeros: either knock-out raises it from near 0 to about 3 nats, more than the ln 6 = 1.79 nats of guessing the missing symbol, because the output layer was trained to expect both heads.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice label="show" value={view} options={VIEWS} onChange={(v) => set({ view: v })} width="auto" />
@@ -165,7 +165,7 @@ export function HeadPatterns() {
           label: 'head 1 knocked out',
           value: result ? formatNumber(result.ablated[1] ?? Number.NaN, { digits: 2 }) : '…',
         },
-        { label: 'guessing one symbol, ln 6', value: formatNumber(Math.log(6), { digits: 2 }) },
+        { label: 'guessing one symbol, $\\ln 6$', value: formatNumber(Math.log(6), { digits: 2 }) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

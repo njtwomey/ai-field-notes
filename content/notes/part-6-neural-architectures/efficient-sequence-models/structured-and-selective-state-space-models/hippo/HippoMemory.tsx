@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -90,20 +90,20 @@ export function HippoMemory() {
       cartesian(
         [
           lines([
-            { name: 'input u', x: TIMES, y: u, colour: tk.muted, width: 1, opacity: 0.7 },
-            { name: 'decoded from h(t)', x: view.xs, y: view.recon, colour: tk.tab0 },
+            { name: 'input $u$', x: TIMES, y: u, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'decoded from $h(t)$', x: view.xs, y: view.recon, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'time s', limits: [0, 1] }, y: { label: 'u(s)', limits: yRange } },
+        { figure: fig, x: { label: 'time $s$', limits: [0, 1] }, y: { label: '$u(s)$', limits: yRange } },
       ),
     [u, view, yRange, tk],
   )
   const buildBottom = useCallback(
     (fig: Figure) =>
-      cartesian([columns([{ x: index, height: h, width: 0.8, name: 'state h_n(t)', colour: tk.tab1, opacity: 1 }])], {
+      cartesian([columns([{ x: index, height: h, width: 0.8, name: 'state $h_n(t)$', colour: tk.tab1, opacity: 1 }])], {
         figure: fig,
-        x: { label: 'coefficient n', limits: [-0.5, 63.5] },
-        y: { label: 'h_n(t)', limits: cRange },
+        x: { label: 'coefficient $n$', limits: [-0.5, 63.5] },
+        y: { label: '$h_n(t)$', limits: cRange },
       }),
     [index, h, cRange, tk],
   )
@@ -113,13 +113,13 @@ export function HippoMemory() {
       width="fill"
       height="auto"
       title="Reading the history back from a HiPPO state"
-      caption="The input is fed one sample at a time (1000 samples on [0, 1]) to the HiPPO system of order N, discretised by the bilinear rule. Drag the line labelled t to choose when to stop. The top panel decodes the N numbers of the state at t into the polynomial Σ h_n g_n(s) over the history the state summarises: all of [0, t] for LegS, the last θ for LegT. The bottom panel shows the N coefficients. More coefficients resolve finer detail; with LegS the same N must cover a longer history as t grows, so detail far in the past blurs."
+      caption="The input is fed one sample at a time (1000 samples on [0, 1]) to the HiPPO system of order $N$, discretised by the bilinear rule. Drag the line labelled $t$ to choose when to stop. The top panel decodes the $N$ numbers of the state at $t$ into the polynomial $\sum_n h_n g_n(s)$ over the history the state summarises: all of $[0, t]$ for LegS, the last $\theta$ for LegT. The bottom panel shows the $N$ coefficients. More coefficients resolve finer detail; with LegS the same $N$ must cover a longer history as $t$ grows, so detail far in the past blurs."
       controls={
         <>
           <Select label="input" value={signal} options={SIGNAL_OPTIONS} onChange={(v) => set({ signal: v })} />
           <Select label="measure" value={measure} options={MEASURES} onChange={(v) => set({ measure: v })} />
           <NumberField
-            label="state size N"
+            label="state size $N$"
             value={order}
             onChange={(v) => set({ order: v })}
             min={1}
@@ -127,11 +127,10 @@ export function HippoMemory() {
             step={1}
             integer
             ladder={[4, 8, 16, 32, 64]}
-            slider={false}
           />
           {measure === 'legt' && (
             <NumberField
-              label="window θ"
+              label="window $\theta$"
               value={theta}
               onChange={(v) => set({ theta: v })}
               min={0.05}
@@ -160,7 +159,7 @@ export function HippoMemory() {
               min={0.05}
               max={1}
               step={0.001}
-              label="t"
+              label="$t$"
             />
           }
         />

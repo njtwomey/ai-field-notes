@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { StumpsInput, StumpsRun } from '../../_shared/boosting.stage'
@@ -63,12 +63,12 @@ export function WeakToStrong() {
     (fig: Figure) =>
       cartesian(
         [
-          referenceLines({ y: [{ value: 0.5, label: '½: chance' }] }, { colour: t.muted, dash: 'dashed' }),
+          referenceLines({ y: [{ value: 0.5, label: '$1/2$: chance' }] }, { colour: t.muted, dash: 'dashed' }),
           ...(roundNumbers.length > 0
             ? [
                 points([
                   {
-                    name: 'εₜ',
+                    name: '$\\varepsilon_t$',
                     x: roundNumbers,
                     y: r.weighted,
                     colour: t.tab0,
@@ -82,8 +82,8 @@ export function WeakToStrong() {
         {
           figure: fig,
           title: 'each weak learner',
-          x: { label: 'round t', limits: [1, top], scale: 'log' },
-          y: { label: 'weighted error εₜ of stump t', limits: [0, 0.55] },
+          x: { label: 'round $t$', limits: [1, top], scale: 'log' },
+          y: { label: 'weighted error $\\varepsilon_t$ of stump $t$', limits: [0, 0.55] },
         },
       ),
     [roundNumbers, r, top, opacity, t],
@@ -99,8 +99,8 @@ export function WeakToStrong() {
         ],
         {
           figure: fig,
-          title: 'the vote of T learners',
-          x: { label: 'rounds T', limits: [1, top], scale: 'log' },
+          title: 'the vote of $T$ learners',
+          x: { label: 'rounds $T$', limits: [1, top], scale: 'log' },
           y: { label: 'error of the vote', limits: [0, 0.5] },
         },
       ),
@@ -111,7 +111,7 @@ export function WeakToStrong() {
       width="fill"
       height="auto"
       title="Weak stumps, strong vote"
-      purpose="Every stump AdaBoost adds beats a coin on its own reweighted sample, by an edge γₜ = ½ − εₜ that shrinks as the rounds go on. The weighted vote of T stumps drives the training error to zero, as the boosting theorem promises when the edges stay away from zero."
+      purpose="Every stump AdaBoost adds beats a coin on its own reweighted sample, by an edge $\gamma_t = 1/2 - \varepsilon_t$ that shrinks as the rounds go on. The weighted vote of $T$ stumps drives the training error to zero, as the boosting theorem promises when the edges stay away from zero."
       controls={
         <>
           <Select label="data" value={data} options={DATA} onChange={(v) => set({ data: v })} />
@@ -124,24 +124,15 @@ export function WeakToStrong() {
             step={0.01}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={10}
             max={1000}
             integer
             ladder={[50, 100, 300, 1000]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={9999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
         </>
       }
       readouts={[
@@ -149,12 +140,12 @@ export function WeakToStrong() {
           label: 'stumps kept',
           value: r === NONE ? '—' : `${r.learned}${r.stopped ? ` (stopped: ${r.stopped})` : ''}`,
         },
-        { label: 'first edge γ₁', value: fmt(firstEdge) },
+        { label: 'first edge $\\gamma_1$', value: fmt(firstEdge) },
         { label: 'last edge', value: fmt(lastEdge) },
         { label: 'training error', value: fmt(lastTrain) },
         { label: 'test error', value: fmt(lastTest) },
       ]}
-      caption="AdaBoost with decision stumps on 200 training points, tested on 2,000 fresh points from the same distribution. Left: the weighted training error εₜ of each round's stump, on the weights of that round; every value lies below ½ (dashed), so every stump is a weak learner, but the edges shrink as the weights concentrate on hard points. Right: the training error (ink) and test error of the weighted vote after T rounds, on a log scale of rounds. At the opening values the training error reaches zero within a dozen rounds and the test error settles near 0.03. Raise the input noise to 0.3 so that the moons overlap: no stump sequence is consistent any more, the edges shrink faster, the training error stays above zero after 300 rounds, and the test error creeps up as the vote fits noise (0.108 after 50 rounds, 0.117 after 300)."
+      caption="AdaBoost with decision stumps on 200 training points, tested on 2,000 fresh points from the same distribution. Left: the weighted training error $\varepsilon_t$ of each round's stump, on the weights of that round; every value lies below $1/2$ (dashed), so every stump is a weak learner, but the edges shrink as the weights concentrate on hard points. Right: the training error (ink) and test error of the weighted vote after $T$ rounds, on a log scale of rounds. At the opening values the training error reaches zero within a dozen rounds and the test error settles near 0.03. Raise the input noise to 0.3 so that the moons overlap: no stump sequence is consistent any more, the edges shrink faster, the training error stays above zero after 300 rounds, and the test error creeps up as the vote fits noise (0.108 after 50 rounds, 0.117 after 300)."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildStumps} />

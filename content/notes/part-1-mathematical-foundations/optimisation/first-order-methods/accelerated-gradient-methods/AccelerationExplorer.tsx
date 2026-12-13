@@ -4,13 +4,13 @@ import { linspace, toFlat } from 'omai-engine/tensor'
 import { cartesian, type Curve, heatmap, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -32,7 +32,7 @@ const METHODS = [
 ] as const
 
 const VARIANTS: { value: Variant; label: string }[] = [
-  { value: 'strong', label: 'knows μ' },
+  { value: 'strong', label: 'knows $\\mu$' },
   { value: 'convex', label: 'convex schedule' },
 ]
 
@@ -106,7 +106,7 @@ export function AccelerationExplorer() {
     const x = toFlat(linspace(RANGE[0], RANGE[1], GRID))
     const y = toFlat(linspace(RANGE[0], RANGE[1], GRID))
     const z = y.map((yv) => x.map((xv) => Math.log10(0.5 * (mu * xv * xv + L * yv * yv) + 1e-4)))
-    return heatmap(z, { x, y, ramp: palette.sequential, label: 'log₁₀ f' })
+    return heatmap(z, { x, y, ramp: palette.sequential, label: '$\\log_{10} f$' })
   }, [mu])
 
   const runs = useMemo(
@@ -131,8 +131,8 @@ export function AccelerationExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'x (flat, curvature μ)', limits: RANGE },
-          y: { label: 'y (steep, curvature L)', limits: RANGE },
+          x: { label: '$x$ (flat, curvature $\\mu$)', limits: RANGE },
+          y: { label: '$y$ (steep, curvature $L$)', limits: RANGE },
         },
       ),
     [surface, runs, tokens],
@@ -168,8 +168,8 @@ export function AccelerationExplorer() {
     (fig: Figure) =>
       cartesian([lines(curves.list)], {
         figure: fig,
-        x: { label: 'iteration k', limits: kRange },
-        y: { label: 'f − f*', scale: 'log', limits: [FLOOR, top[1]] },
+        x: { label: 'iteration $k$', limits: kRange },
+        y: { label: '$f - f^*$', scale: 'log', limits: [FLOOR, top[1]] },
       }),
     [curves, kRange, top],
   )
@@ -184,11 +184,11 @@ export function AccelerationExplorer() {
       width="fill"
       height="auto"
       title="Acceleration on an ill-conditioned quadratic"
-      caption="Left: log₁₀ f for f = ½(μx² + y²), with each method's path from the same start; drag the start point to move it. Right: f − f* per iteration on a log scale, with the guaranteed bounds dashed. Gradient descent uses step 1/L; heavy ball uses Polyak's tuned step and momentum; Nesterov uses step 1/L with momentum (√κ − 1)/(√κ + 1) when μ is known, or the (t_k − 1)/t_{k+1} schedule when it is not. Raise κ and compare the slopes."
+      caption="Left: $\log_{10} f$ for $f = \frac{1}{2}(\mu x^2 + y^2)$, with each method's path from the same start; drag the start point to move it. Right: $f - f^*$ per iteration on a log scale, with the guaranteed bounds dashed. Gradient descent uses step $1/L$; heavy ball uses Polyak's tuned step and momentum; Nesterov uses step $1/L$ with momentum $(\sqrt{\kappa} - 1)/(\sqrt{\kappa} + 1)$ when $\mu$ is known, or the $(t_k - 1)/t_{k+1}$ schedule when it is not. Raise $\kappa$ and compare the slopes."
       controls={
         <>
           <NumberField
-            label="condition number κ = L/μ"
+            label="condition number $\kappa = L/\mu$"
             value={kappa}
             onChange={(v) => set({ logKappa: Math.round(Math.log10(v) * 20) / 20 })}
             min={10 ** 0.5}
@@ -213,9 +213,9 @@ export function AccelerationExplorer() {
         </>
       }
       readouts={[
-        { label: 'κ', value: formatNumber(kappa) },
-        { label: '√κ', value: formatNumber(Math.sqrt(kappa)) },
-        ...METHODS.map((m, i) => ({ label: `${m.label}: steps to 10⁻⁶ f₀`, value: stepsTo(runs[i].values) })),
+        { label: '$\\kappa$', value: formatNumber(kappa) },
+        { label: '$\\sqrt{\\kappa}$', value: formatNumber(Math.sqrt(kappa)) },
+        ...METHODS.map((m, i) => ({ label: `${m.label}: steps to $10^{-6} f_0$`, value: stepsTo(runs[i].values) })),
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

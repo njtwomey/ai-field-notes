@@ -52,11 +52,11 @@ export function EffectiveParameters() {
       return cartesian(
         [
           lines([
-            { name: 'p_D', x: LOG_ALPHAS, y: rows.map((row) => row.pD), colour: tk.tab0, opacity },
-            { name: 'p_V', x: LOG_ALPHAS, y: rows.map((row) => row.pV), colour: tk.tab1, opacity },
-            { name: 'p_WAIC', x: LOG_ALPHAS, y: rows.map((row) => row.pWaic), colour: tk.tab2, opacity },
+            { name: '$p_D$', x: LOG_ALPHAS, y: rows.map((row) => row.pD), colour: tk.tab0, opacity },
+            { name: '$p_V$', x: LOG_ALPHAS, y: rows.map((row) => row.pV), colour: tk.tab1, opacity },
+            { name: '$p_{\\mathrm{WAIC}}$', x: LOG_ALPHAS, y: rows.map((row) => row.pWaic), colour: tk.tab2, opacity },
             {
-              name: 'γ (exact)',
+              name: '$\\gamma$ (exact)',
               x: LOG_ALPHAS,
               y: rows.map((row) => row.gamma),
               colour: tk.fg,
@@ -64,7 +64,7 @@ export function EffectiveParameters() {
               opacity,
             },
             {
-              name: 'coefficients d + 1',
+              name: 'coefficients $d + 1$',
               x: [-3, 3],
               y: [settled.degree + 1, settled.degree + 1],
               colour: tk.fg,
@@ -74,7 +74,7 @@ export function EffectiveParameters() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ prior precision α', limits: [-3, 3] },
+          x: { label: '$\\log_{10}$ prior precision $\\alpha$', limits: [-3, 3] },
           y: { label: 'effective number of parameters', limits: yRange },
         },
       )
@@ -86,7 +86,7 @@ export function EffectiveParameters() {
       width="fill"
       height="auto"
       title="Effective parameters as the prior tightens"
-      caption="A Bayesian polynomial regression of fixed degree on n points of y = sin(πx) + σε, with a N(0, 1/α) prior on each of its d + 1 coefficients. Against the prior precision α: DIC's p_D (posterior mean deviance minus the deviance at the posterior mean) and p_V (half the posterior variance of the deviance), WAIC's p_WAIC, all from S posterior draws, and the exact effective number γ of the linear-Gaussian model. A vague prior (left) leaves every coefficient to the data and the counts approach d + 1; a tight prior (right) fixes the coefficients and the counts fall towards zero. p_D tracks γ closely here, because the posterior is Gaussian and the posterior mean is a good summary; p_V does not, because the prior pulls the posterior mean away from the best fit. Drag the vertical line to read one value of α."
+      caption="A Bayesian polynomial regression of fixed degree on $n$ points of $y = \sin(\pi x) + \sigma\varepsilon$, with a $\mathcal{N}(0, 1/\alpha)$ prior on each of its $d + 1$ coefficients. Against the prior precision $\alpha$: DIC's $p_D$ (posterior mean deviance minus the deviance at the posterior mean) and $p_V$ (half the posterior variance of the deviance), WAIC's $p_{\mathrm{WAIC}}$, all from $S$ posterior draws, and the exact effective number $\gamma$ of the linear-Gaussian model. A vague prior (left) leaves every coefficient to the data and the counts approach $d + 1$; a tight prior (right) fixes the coefficients and the counts fall towards zero. $p_D$ tracks $\gamma$ closely here, because the posterior is Gaussian and the posterior mean is a good summary; $p_V$ does not, because the prior pulls the posterior mean away from the best fit. Drag the vertical line to read one value of $\alpha$."
       controls={
         <>
           <NumberField
@@ -97,52 +97,50 @@ export function EffectiveParameters() {
             max={12}
             integer
             ladder={[3, 7, 10]}
-            slider={false}
           />
           <NumberField
-            label="data points n"
+            label="data points $n$"
             value={n}
             onChange={setN}
             min={10}
             max={200}
             integer
             ladder={[15, 30, 100]}
-            slider={false}
           />
           <NumberField
-            label="noise σ (known to the model)"
+            label="noise $\sigma$ (known to the model)"
             value={noise}
             onChange={setNoise}
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
-            label="posterior draws S"
+            label="posterior draws $S$"
             value={draws}
             onChange={setDraws}
             min={100}
             max={4000}
             integer
             ladder={[500, 1000, 4000]}
-            slider={false}
           />
-          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer />
           <NumberField
-            label="log₁₀ α shown"
+            label="$\log_{10} \alpha$ shown"
             value={logAlpha}
             onChange={setLogAlpha}
             min={-3}
             max={3}
             step={0.25}
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: 'log₁₀ α', value: `${LOG_ALPHAS[j]}` },
-        { label: 'p_D / p_V / p_WAIC / γ', value: `${fmt(r.pD)} / ${fmt(r.pV)} / ${fmt(r.pWaic)} / ${fmt(r.gamma)}` },
+        { label: '$\\log_{10} \\alpha$', value: `${LOG_ALPHAS[j]}` },
+        {
+          label: '$p_D$ / $p_V$ / $p_{\\mathrm{WAIC}}$ / $\\gamma$',
+          value: `${fmt(r.pD)} / ${fmt(r.pV)} / ${fmt(r.pWaic)} / ${fmt(r.gamma)}`,
+        },
         { label: 'DIC', value: fmt(r.dic, 4) },
       ]}
     >
@@ -158,7 +156,7 @@ export function EffectiveParameters() {
             min={-3}
             max={3}
             step={0.25}
-            label="α"
+            label="$\alpha$"
           />
         }
       />

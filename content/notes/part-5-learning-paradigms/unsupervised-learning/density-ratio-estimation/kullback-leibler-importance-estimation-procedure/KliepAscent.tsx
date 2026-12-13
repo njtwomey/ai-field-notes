@@ -80,9 +80,9 @@ export function KliepAscent() {
       cartesian(
         [
           lines([
-            { name: 'α_l K(x, c_l)', x: bumps.x, y: bumps.y, colour: t.tab2, width: 1, opacity: 0.45 },
-            { name: 'r(x)', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
-            { name: 'r̂(x)', x: X, y: fit, colour: t.tab2, width: 3 },
+            { name: '$\\alpha_l K(x, c_l)$', x: bumps.x, y: bumps.y, colour: t.tab2, width: 1, opacity: 0.45 },
+            { name: '$r(x)$', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: '$\\hat{r}(x)$', x: X, y: fit, colour: t.tab2, width: 3 },
           ]),
           rug(run.centres, { name: 'kernel centres', colour: t.muted }),
           ...(activeCentres.length > 0
@@ -101,8 +101,8 @@ export function KliepAscent() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [LO, HI] },
-          y: { label: 'r(x)', limits: { kind: 'auto', includeZero: true } },
+          x: { label: '$x$', limits: [LO, HI] },
+          y: { label: '$r(x)$', limits: { kind: 'auto', includeZero: true } },
         },
       ),
     [bumps, truth, fit, run, activeCentres, t],
@@ -117,7 +117,7 @@ export function KliepAscent() {
             { name: 'now', x: [run.tr.index[k]], y: [run.tr.objective[k]], colour: t.fg, symbol: 'diamond', size: 16 },
           ]),
         ],
-        { figure: fig, legend: false, x: { label: 'step' }, y: { label: 'mean log r̂ over the p sample' } },
+        { figure: fig, legend: false, x: { label: 'step' }, y: { label: 'mean $\\log \\hat{r}$ over the $p$ sample' } },
       ),
     [run, k, t],
   )
@@ -127,13 +127,13 @@ export function KliepAscent() {
       width="fill"
       height="auto"
       title="KLIEP by projected gradient ascent"
-      caption="Left: the KLIEP model r̂ = Σ α_l K(x, c_l), with each of its Gaussian bumps α_l K(x, c_l) drawn thin, against the true ratio (dashed). Ticks mark the kernel centres, members of the p sample; filled dots mark those still in use. Right: the objective, the mean of log r̂ over the p sample, which every step raises. Play to watch the ascent. The model starts flat and moves weight towards the centres where p is dense relative to q; the constraint keeps the mean of r̂ over the q sample at exactly 1, so weight added in one place is taken from another. The simplex projection sets many weights to exactly zero."
+      caption="Left: the KLIEP model $\hat{r} = \sum_l \alpha_l K(x, c_l)$, with each of its Gaussian bumps $\alpha_l K(x, c_l)$ drawn thin, against the true ratio (dashed). Ticks mark the kernel centres, members of the $p$ sample; filled dots mark those still in use. Right: the objective, the mean of $\log \hat{r}$ over the $p$ sample, which every step raises. Play to watch the ascent. The model starts flat and moves weight towards the centres where $p$ is dense relative to $q$; the constraint keeps the mean of $\hat{r}$ over the $q$ sample at exactly 1, so weight added in one place is taken from another. The simplex projection sets many weights to exactly zero."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="kernel width σ"
+              label="kernel width $\sigma$"
               value={sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.1}
@@ -141,7 +141,7 @@ export function KliepAscent() {
               step={0.05}
             />
             <NumberField
-              label="kernel centres b"
+              label="kernel centres $b$"
               value={centresB}
               onChange={(v) => set({ b: v })}
               min={3}
@@ -150,7 +150,7 @@ export function KliepAscent() {
               ladder={[10, 40, 100]}
             />
             <NumberField
-              label="mean of p"
+              label="mean of $p$"
               value={mean}
               onChange={(v) => set({ mean: v })}
               min={-2}
@@ -158,7 +158,7 @@ export function KliepAscent() {
               step={0.05}
             />
             <NumberField
-              label="standard deviation of p"
+              label="standard deviation of $p$"
               value={sd}
               onChange={(v) => set({ sd: v })}
               min={0.3}
@@ -183,22 +183,14 @@ export function KliepAscent() {
               integer
               ladder={[50, 200, 1000]}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={0}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           </div>
           <Player controller={pb} stamp={(f) => `step ${run.tr.index[Math.min(f, run.tr.index.length - 1)]}`} />
         </div>
       }
       readouts={[
         { label: 'step', value: String(run.tr.index[k]) },
-        { label: 'mean log r̂ over p sample', value: formatNumber(run.tr.objective[k]) },
+        { label: 'mean $\\log \\hat{r}$ over $p$ sample', value: formatNumber(run.tr.objective[k]) },
         { label: 'centres in use', value: `${active} of ${run.centres.length}` },
         { label: 'KL error', value: formatNumber(errors.kl) },
         { label: 'squared error', value: formatNumber(errors.squared) },

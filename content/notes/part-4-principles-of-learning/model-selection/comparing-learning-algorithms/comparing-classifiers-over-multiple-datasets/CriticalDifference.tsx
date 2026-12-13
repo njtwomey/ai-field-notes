@@ -32,7 +32,7 @@ export function CriticalDifference() {
   const [seed, setSeed] = useState(2)
   const view = useMemo(() => {
     const root = `comparing/critical-difference/${seed}`
-    // Each data set has its own difficulty; algorithm j adds a fixed offset; each score has its own noise.
+    // Each data set has its own difficulty; algorithm $j$ adds a fixed offset; each score has its own noise.
     const base = toFlat(uniform(keyFromPath(0, root, 'base'), [N], { low: 0.6, high: 0.95 }))
     const eps = toFlat(normal(keyFromPath(0, root, 'noise'), [N, k]))
     const offsets = NAMES.slice(0, k).map((_, j) => (k === 1 ? 0 : (spread * j) / (k - 1)))
@@ -100,29 +100,19 @@ export function CriticalDifference() {
       width="fill"
       height="auto"
       title="Average ranks and the critical difference"
-      caption={`Simulated accuracies of k algorithms on N data sets. Each data set has its own base accuracy, drawn between 0.60 and 0.95; algorithm j adds a fixed true offset, spread evenly from 0 to the chosen spread, and every score gets independent Gaussian noise. Within each data set the algorithms are ranked, 1 for the highest accuracy, and the dots are the average ranks. Each bar has half the Nemenyi critical difference on either side, so two algorithms differ significantly exactly when their bars do not overlap. Bars in the second colour differ from the best-ranked algorithm. Each label gives the algorithm's true offset in points of accuracy, the ground truth the ranks try to recover.`}
+      caption={`Simulated accuracies of $k$ algorithms on $N$ data sets. Each data set has its own base accuracy, drawn between 0.60 and 0.95; algorithm $j$ adds a fixed true offset, spread evenly from 0 to the chosen spread, and every score gets independent Gaussian noise. Within each data set the algorithms are ranked, 1 for the highest accuracy, and the dots are the average ranks. Each bar has half the Nemenyi critical difference on either side, so two algorithms differ significantly exactly when their bars do not overlap. Bars in the second colour differ from the best-ranked algorithm. Each label gives the algorithm's true offset in points of accuracy, the ground truth the ranks try to recover.`}
       controls={
         <>
           <NumberField
-            label="data sets N"
+            label="data sets $N$"
             value={N}
             onChange={setN}
             min={3}
             max={100}
             integer
             ladder={[10, 20, 50]}
-            slider={false}
           />
-          <NumberField
-            label="algorithms k"
-            value={k}
-            onChange={setK}
-            min={2}
-            max={8}
-            integer
-            ladder={[3, 5, 8]}
-            slider={false}
-          />
+          <NumberField label="algorithms $k$" value={k} onChange={setK} min={2} max={8} integer ladder={[3, 5, 8]} />
           <NumberField
             label="true spread of accuracy"
             value={spread}
@@ -130,7 +120,6 @@ export function CriticalDifference() {
             min={0}
             max={0.2}
             ladder={[0, 0.03, 0.08]}
-            slider={false}
           />
           <NumberField
             label="noise per score"
@@ -139,27 +128,25 @@ export function CriticalDifference() {
             min={0.001}
             max={0.2}
             ladder={[0.01, 0.03, 0.06]}
-            slider={false}
           />
           <NumberField
-            label="level α"
+            label="level $\alpha$"
             value={alpha}
             onChange={setAlpha}
             min={0.01}
             max={0.2}
             ladder={[0.05, 0.1]}
-            slider={false}
           />
-          <NumberField label="draw" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="draw" value={seed} onChange={setSeed} min={1} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'Friedman χ²_F', value: fmt(view.friedman.statistic) },
-        { label: 'Friedman p', value: fmt(view.friedman.pValue) },
-        { label: 'Iman–Davenport F_F', value: fmt(view.friedman.imanDavenport.statistic) },
-        { label: 'Iman–Davenport p', value: fmt(view.friedman.imanDavenport.pValue) },
+        { label: 'Friedman $\\chi^2_F$', value: fmt(view.friedman.statistic) },
+        { label: 'Friedman $p$', value: fmt(view.friedman.pValue) },
+        { label: 'Iman–Davenport $F_F$', value: fmt(view.friedman.imanDavenport.statistic) },
+        { label: 'Iman–Davenport $p$', value: fmt(view.friedman.imanDavenport.pValue) },
         { label: 'Nemenyi critical difference', value: fmt(view.cd) },
-        { label: `Wilcoxon, ${view.pair}: p`, value: fmt(view.wilcoxon.pValue) },
+        { label: `Wilcoxon, ${view.pair}: $p$`, value: fmt(view.wilcoxon.pValue) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />

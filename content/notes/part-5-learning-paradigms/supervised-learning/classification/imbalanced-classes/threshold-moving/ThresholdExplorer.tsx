@@ -83,7 +83,7 @@ export function ThresholdExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'score s', limits: [-4, 7] },
+          x: { label: 'score $s$', limits: [-4, 7] },
           y: { label: state.joint ? 'prior × density' : 'density', limits: [0, top] },
         },
       )
@@ -101,11 +101,11 @@ export function ThresholdExplorer() {
       width="fill"
       height="auto"
       title="Moving the threshold"
-      caption="Scores are N(0, 1) for negatives and N(d, 1) for positives. With the switch on, each density is scaled by its class prior, so the areas are the joint probabilities that the metrics count. Drag the threshold. The dashed coloured line is the cost-optimal threshold for a false negative costing c times a false positive; the grey dashed line is where the posterior is 0.5. Lower the prevalence and watch the positive hump shrink and the posterior-0.5 line run off to the right."
+      caption="Scores are $\mathcal{N}(0, 1)$ for negatives and $\mathcal{N}(d, 1)$ for positives. With the switch on, each density is scaled by its class prior, so the areas are the joint probabilities that the metrics count. Drag the threshold. The dashed coloured line is the cost-optimal threshold for a false negative costing $c$ times a false positive; the grey dashed line is where the posterior is 0.5. Lower the prevalence and watch the positive hump shrink and the posterior-0.5 line run off to the right."
       controls={
         <>
           <NumberField
-            label="prevalence π"
+            label="prevalence $\pi$"
             value={state.pi}
             onChange={(v) => set({ pi: v })}
             min={0.005}
@@ -113,16 +113,15 @@ export function ThresholdExplorer() {
             step={0.005}
           />
           <NumberField
-            label="separation d"
+            label="separation $d$"
             value={state.d}
             onChange={(v) => set({ d: v })}
             min={0.5}
             max={4}
             step={0.1}
-            slider={false}
           />
           <NumberField
-            label="cost ratio c = c_FN / c_FP"
+            label="cost ratio $c = c_{FN} / c_{FP}$"
             value={state.costRatio}
             onChange={(v) => set({ costRatio: v })}
             min={1}
@@ -149,9 +148,9 @@ export function ThresholdExplorer() {
         { label: 'optimal posterior threshold', value: formatNumber(pStar) },
         { label: 'precision', value: formatNumber(m.precision) },
         { label: 'recall', value: formatNumber(m.recall) },
-        { label: 'F₁', value: formatNumber(m.f1) },
+        { label: '$F_1$', value: formatNumber(m.f1) },
         { label: 'balanced accuracy', value: formatNumber(m.balancedAccuracy) },
-        { label: 'expected cost (c_FP = 1)', value: formatNumber(cost) },
+        { label: 'expected cost ($c_{FP} = 1$)', value: formatNumber(cost) },
         { label: 'minimum expected cost', value: formatNumber(bestCost) },
       ]}
     >

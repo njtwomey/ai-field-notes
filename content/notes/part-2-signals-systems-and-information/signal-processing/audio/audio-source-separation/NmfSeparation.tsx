@@ -167,11 +167,11 @@ export function NmfSeparation() {
       width="fill"
       height="auto"
       title="Separating two notes with NMF"
-      caption="A repeated low note (196 Hz, every half second) and a sustained higher note (523 Hz) mixed together. NMF factorises the mixture's magnitude spectrogram into spectral templates W and activations H with the KL multiplicative updates. With rank 2, each component learns one note's harmonic template and its activations say when it sounds (middle). Masking the mixture with one component's share W_k H_k / W H recovers that note alone (bottom). Rank 1 cannot separate them; higher ranks split one note over several components."
+      caption="A repeated low note (196 Hz, every half second) and a sustained higher note (523 Hz) mixed together. NMF factorises the mixture's magnitude spectrogram into spectral templates $W$ and activations $H$ with the KL multiplicative updates. With rank 2, each component learns one note's harmonic template and its activations say when it sounds (middle). Masking the mixture with one component's share $W_k H_k / W H$ recovers that note alone (bottom). Rank 1 cannot separate them; higher ranks split one note over several components."
       controls={
         <>
           <NumberField
-            label="rank K"
+            label="rank $K$"
             value={values.rank}
             onChange={(v) => set({ rank: v })}
             min={1}
@@ -190,7 +190,7 @@ export function NmfSeparation() {
           />
         </>
       }
-      readouts={[{ label: 'generalised KL D(V ‖ WH)', value: formatNumber(r.kl) }]}
+      readouts={[{ label: 'generalised KL $D(V \\,\\|\\, WH)$', value: formatNumber(r.kl) }]}
     >
       <div className="flex flex-col gap-4">
         <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={top} />

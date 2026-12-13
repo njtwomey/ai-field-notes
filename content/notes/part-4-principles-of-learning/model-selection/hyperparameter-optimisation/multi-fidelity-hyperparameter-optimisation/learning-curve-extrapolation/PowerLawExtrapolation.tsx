@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -98,7 +98,7 @@ export function PowerLawExtrapolation() {
         ],
         {
           figure: fig,
-          x: { label: 'epoch t', scale: 'log', limits: [1, R] },
+          x: { label: 'epoch $t$', scale: 'log', limits: [1, R] },
           y: { label: 'validation loss', limits: [0, 1.05] },
         },
       ),
@@ -120,14 +120,14 @@ export function PowerLawExtrapolation() {
             },
           ]),
           points([
-            { name: 'loss at t₀', x: family.final, y: current, colour: tk.tab0, size: 5, opacity: 0.45 },
+            { name: 'loss at $t_0$', x: family.final, y: current, colour: tk.tab0, size: 5, opacity: 0.45 },
             { name: 'power-law prediction', x: family.final, y: predicted, colour: tk.tab1 },
             { name: 'curve shown', x: [family.final[curve]], y: [predicted[curve]], colour: tk.fg, size: 9 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'true final loss at R = 81', limits: [0, 0.6] },
+          x: { label: 'true final loss at $R = 81$', limits: [0, 0.6] },
           y: { label: 'predicted final loss', limits: [-0.1, 0.8] },
         },
       ),
@@ -139,12 +139,12 @@ export function PowerLawExtrapolation() {
       width="fill"
       height="auto"
       title="Extrapolating learning curves with a power law"
-      caption="Left: one learning curve of a seeded family whose true form is known. The dots are the losses seen in the first t₀ epochs; the dashed line is the power law a + b·t^(−c) fitted to them by least squares and extrapolated to 81 epochs; the thin grey line is the true curve. Drag the vertical line to change t₀. Right: every curve's predicted final loss against its true final loss. Orange: the power-law extrapolation. Blue: the naive prediction, the loss already reached at t₀. Points on the diagonal are perfect. With few epochs the noise dominates the fit; with power-law curves the extrapolation then becomes accurate quickly. With exponential curves the model is wrong: individual predictions can be far off, although the fits may still rank the curves better than the naive prediction."
+      caption="Left: one learning curve of a seeded family whose true form is known. The dots are the losses seen in the first $t_0$ epochs; the dashed line is the power law $a + b\, t^{-c}$ fitted to them by least squares and extrapolated to 81 epochs; the thin grey line is the true curve. Drag the vertical line to change $t_0$. Right: every curve's predicted final loss against its true final loss. Orange: the power-law extrapolation. Blue: the naive prediction, the loss already reached at $t_0$. Points on the diagonal are perfect. With few epochs the noise dominates the fit; with power-law curves the extrapolation then becomes accurate quickly. With exponential curves the model is wrong: individual predictions can be far off, although the fits may still rank the curves better than the naive prediction."
       controls={
         <>
           <Select label="true curves" value={shape} options={SHAPES} onChange={(v) => set({ shape: v })} />
           <NumberField
-            label="crossing κ"
+            label="crossing $\kappa$"
             value={crossing}
             onChange={(v) => set({ crossing: v })}
             min={0}
@@ -158,7 +158,6 @@ export function PowerLawExtrapolation() {
             min={0}
             max={0.05}
             ladder={[0, 0.01, 0.02]}
-            slider={false}
           />
           <NumberField
             label="curve shown"
@@ -167,31 +166,22 @@ export function PowerLawExtrapolation() {
             min={0}
             max={N - 1}
             integer
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'fit: a, b, c', value: `${formatNumber(fit.a)}, ${formatNumber(fit.b)}, ${formatNumber(fit.c)}` },
+        { label: 'fit: $a, b, c$', value: `${formatNumber(fit.a)}, ${formatNumber(fit.b)}, ${formatNumber(fit.c)}` },
         {
-          label: 'this curve at R: predicted / true',
+          label: 'this curve at $R$: predicted / true',
           value: `${formatNumber(predicted[curve])} / ${formatNumber(family.final[curve])}`,
         },
         {
-          label: 'mean |error|: power law / loss at t₀',
+          label: 'mean |error|: power law / loss at $t_0$',
           value: `${formatNumber(mae(predicted))} / ${formatNumber(mae(current))}`,
         },
         {
-          label: 'Kendall τ with the truth: power law / loss at t₀',
+          label: 'Kendall $\\tau$ with the truth: power law / loss at $t_0$',
           value: `${formatNumber(kendallTau(predicted, family.final).statistic)} / ${formatNumber(kendallTau(current, family.final).statistic)}`,
         },
         {
@@ -213,7 +203,7 @@ export function PowerLawExtrapolation() {
               min={3}
               max={R}
               step={1}
-              label="t₀"
+              label="$t_0$"
             />
           }
         />

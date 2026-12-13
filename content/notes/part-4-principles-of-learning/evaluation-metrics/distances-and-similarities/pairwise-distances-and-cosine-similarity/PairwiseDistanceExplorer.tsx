@@ -10,20 +10,20 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
 const P_OPTIONS = [
-  { value: '0.5', label: 'p = 0.5 (non-convex, sparse astroid)' },
-  { value: '1.0', label: 'p = 1.0 (Manhattan / L1 diamond)' },
-  { value: '1.5', label: 'p = 1.5 (intermediate superellipse)' },
-  { value: '2.0', label: 'p = 2.0 (Euclidean / L2 circle)' },
-  { value: '4.0', label: 'p = 4.0 (squircle)' },
-  { value: '100', label: 'p = ∞ (Chebyshev / L∞ box)' },
+  { value: '0.5', label: '$p = 0.5$ (non-convex, sparse astroid)' },
+  { value: '1.0', label: '$p = 1.0$ (Manhattan / $L_1$ diamond)' },
+  { value: '1.5', label: '$p = 1.5$ (intermediate superellipse)' },
+  { value: '2.0', label: '$p = 2.0$ (Euclidean / $L_2$ circle)' },
+  { value: '4.0', label: '$p = 4.0$ (squircle)' },
+  { value: '100', label: '$p = \\infty$ (Chebyshev / $L_\\infty$ box)' },
 ]
 /** The option whose value names p (a select of strings, as the original). */
 const optionOf = (p: number) => P_OPTIONS.find((o) => Number(o.value) === p)?.value ?? '2.0'
@@ -84,7 +84,7 @@ export function PairwiseDistanceExplorer() {
   const [pVal, setPVal] = useState(2.0)
   const [query, setQuery] = useState<[number, number]>([0.2, 0.3])
   const [contourDist, setContourDist] = useState(1.2)
-  const pName = pVal >= 90 ? '∞' : String(pVal)
+  const pName = pVal >= 90 ? '\\infty' : String(pVal)
 
   const unitBall = useMemo(() => ballBoundary(pVal, [0, 0], 1), [pVal])
   const queryContour = useMemo(() => ballBoundary(pVal, query, contourDist), [pVal, query, contourDist])
@@ -117,8 +117,8 @@ export function PairwiseDistanceExplorer() {
       cartesian(
         [
           lines([
-            { name: 'x axis', x: [-2.2, 2.5], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
-            { name: 'y axis', x: [0, 0], y: [-2.2, 2.5], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: '$x$ axis', x: [-2.2, 2.5], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: '$y$ axis', x: [0, 0], y: [-2.2, 2.5], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
             {
               name: 'query direction ray',
               x: [0, query[0] * 2],
@@ -127,14 +127,14 @@ export function PairwiseDistanceExplorer() {
               width: 1,
               opacity: 0.7,
             },
-            { name: `L_${pName} level contour`, x: queryContour.x, y: queryContour.y, colour: tk.fg, width: 2 },
+            { name: `$L_{${pName}}$ level contour`, x: queryContour.x, y: queryContour.y, colour: tk.fg, width: 2 },
           ]),
           points([
             { name: 'candidate points', x: CAND_X, y: CAND_Y, colour: tk.tab0, size: 8 },
             {
               x: [query[0]],
               y: [query[1]],
-              labels: [`query q: (${fmt(query[0], 2)}, ${fmt(query[1], 2)})`],
+              labels: [`query $q$: (${fmt(query[0], 2)}, ${fmt(query[1], 2)})`],
               symbol: 'none',
               labelOffset: [6, -12],
               labelColour: tk.fg,
@@ -143,10 +143,10 @@ export function PairwiseDistanceExplorer() {
         ],
         {
           figure: fig,
-          title: `nearest neighbour search under L_${pName}`,
+          title: `nearest neighbour search under $L_{${pName}}$`,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-2.2, 2.5] },
-          y: { label: 'x₂', limits: [-2.2, 2.5] },
+          x: { label: '$x_1$', limits: [-2.2, 2.5] },
+          y: { label: '$x_2$', limits: [-2.2, 2.5] },
         },
       ),
     [query, queryContour, pName, tk],
@@ -157,10 +157,10 @@ export function PairwiseDistanceExplorer() {
       cartesian(
         [
           lines([
-            { name: 'u₁ axis', x: [-1.4, 1.4], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
-            { name: 'u₂ axis', x: [0, 0], y: [-1.4, 1.4], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: '$u_1$ axis', x: [-1.4, 1.4], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: '$u_2$ axis', x: [0, 0], y: [-1.4, 1.4], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
             {
-              name: 'L2 unit circle (reference)',
+              name: '$L_2$ unit circle (reference)',
               x: CIRCLE_X,
               y: CIRCLE_Y,
               colour: tk.muted,
@@ -168,15 +168,15 @@ export function PairwiseDistanceExplorer() {
               width: 1,
               opacity: 0.7,
             },
-            { name: `unit ball (p = ${pName})`, x: unitBall.x, y: unitBall.y, colour: tk.fg, width: 2 },
+            { name: `unit ball ($p = ${pName}$)`, x: unitBall.x, y: unitBall.y, colour: tk.fg, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          title: `Minkowski unit ball ||u||_${pName} ≤ 1`,
+          title: `Minkowski unit ball $\\|u\\|_{${pName}} \\leq 1$`,
           aspect: 'equal',
-          x: { label: 'u₁', limits: [-1.4, 1.4] },
-          y: { label: 'u₂', limits: [-1.4, 1.4] },
+          x: { label: '$u_1$', limits: [-1.4, 1.4] },
+          y: { label: '$u_2$', limits: [-1.4, 1.4] },
         },
       ),
     [unitBall, pName, tk],
@@ -187,7 +187,7 @@ export function PairwiseDistanceExplorer() {
       title: 'nearest neighbour rankings',
       items: [
         {
-          label: `nearest under L_${pName}`,
+          label: `nearest under $L_{${pName}}$`,
           value: `${distances[nearestIdx].name} (${fmt(distances[nearestIdx].lp)})`,
         },
         {
@@ -199,17 +199,17 @@ export function PairwiseDistanceExplorer() {
     {
       title: 'distances from query to candidate B',
       items: [
-        { label: 'Manhattan distance L₁', value: fmt(distances[1].l1) },
-        { label: 'Euclidean distance L₂', value: fmt(distances[1].l2) },
-        { label: 'Chebyshev distance L_∞', value: fmt(distances[1].lInf) },
-        { label: 'cosine distance (1 − cosθ)', value: fmt(distances[1].cosD) },
+        { label: 'Manhattan distance $L_1$', value: fmt(distances[1].l1) },
+        { label: 'Euclidean distance $L_2$', value: fmt(distances[1].l2) },
+        { label: 'Chebyshev distance $L_\\infty$', value: fmt(distances[1].lInf) },
+        { label: 'cosine distance ($1 - \\cos\\theta$)', value: fmt(distances[1].cosD) },
       ],
     },
     {
       title: 'metric axiom: triangle inequality',
       items: [
         {
-          label: 'cosine distance d(0°, 90°)',
+          label: 'cosine distance $d(0^\\circ, 90^\\circ)$',
           value: `${fmt(TRIANGLE.dUW)} > ${fmt(TRIANGLE.sumIntermediate)} (violates!)`,
         },
         { label: 'verdict', value: 'cosine distance is a semi-metric, not a true metric' },
@@ -227,7 +227,7 @@ export function PairwiseDistanceExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="Distance metric" columns={2}>
             <Select
-              label="Minkowski norm p"
+              label="Minkowski norm $p$"
               value={optionOf(pVal)}
               onChange={(v) => setPVal(Number(v))}
               options={P_OPTIONS}
@@ -243,7 +243,7 @@ export function PairwiseDistanceExplorer() {
           </ControlPanel>
           <ControlPanel title="Query manipulation" columns={2}>
             <NumberField
-              label="Query x₁"
+              label="Query $x_1$"
               value={query[0]}
               onChange={(x) => setQuery([x, query[1]])}
               min={-1.5}
@@ -251,7 +251,7 @@ export function PairwiseDistanceExplorer() {
               step={0.05}
             />
             <NumberField
-              label="Query x₂"
+              label="Query $x_2$"
               value={query[1]}
               onChange={(y) => setQuery([query[0], y])}
               min={-1.5}
@@ -261,7 +261,7 @@ export function PairwiseDistanceExplorer() {
           </ControlPanel>
         </div>
       }
-      caption="Geometry of distance functions in R². Left: Candidate points A, B, C, D alongside draggable query point q. The red contour is the Lp level set centered at q; as it expands, whichever candidate it touches first is the nearest neighbour. Drag q or change p to observe nearest-neighbour inversions: L1 favours axis-aligned movements (penalising diagonals), L2 treats all rotations symmetrically, and L∞ measures only the single worst coordinate. Right: The Minkowski unit ball {u : ||u||_p ≤ 1}, showing how increasing p swells the geometry from the sharp L1 diamond (encouraging sparse coordinate selection) to the isotropic L2 sphere and the L∞ square."
+      caption="Geometry of distance functions in $\mathbb{R}^2$. Left: Candidate points A, B, C, D alongside draggable query point $q$. The red contour is the $L_p$ level set centered at $q$; as it expands, whichever candidate it touches first is the nearest neighbour. Drag $q$ or change $p$ to observe nearest-neighbour inversions: $L_1$ favours axis-aligned movements (penalising diagonals), $L_2$ treats all rotations symmetrically, and $L_\infty$ measures only the single worst coordinate. Right: The Minkowski unit ball $\{u : \|u\|_p \leq 1\}$, showing how increasing $p$ swells the geometry from the sharp $L_1$ diamond (encouraging sparse coordinate selection) to the isotropic $L_2$ sphere and the $L_\infty$ square."
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-2">

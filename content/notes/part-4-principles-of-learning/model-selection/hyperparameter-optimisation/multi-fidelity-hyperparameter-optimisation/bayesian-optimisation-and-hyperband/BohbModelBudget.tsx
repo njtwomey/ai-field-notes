@@ -50,38 +50,35 @@ export function BohbModelBudget() {
       height="auto"
       exportFormats={[]}
       title="Which budget BOHB models"
-      caption="BOHB runs Hyperband's brackets in order. Before each run of successive halving draws its configurations, BOHB fits its density model to the results at one budget: the largest budget with at least N_min + 2 results, where N_min = d + 1. Each row is one run of successive halving; the columns n@r count the results available at budget r when the run starts (runs 1 to s_max + 1 are the first Hyperband pass), and the highlighted cell is the budget whose results the model uses (none: the configurations are drawn at random). Raise the number of hyperparameters d: the model needs more results, so it starts later and stays longer on cheap, less reliable budgets."
+      caption="BOHB runs Hyperband's brackets in order. Before each run of successive halving draws its configurations, BOHB fits its density model to the results at one budget: the largest budget with at least $N_{\min} + 2$ results, where $N_{\min} = d + 1$. Each row is one run of successive halving; the columns $n@r$ count the results available at budget $r$ when the run starts (runs 1 to $s_{\max} + 1$ are the first Hyperband pass), and the highlighted cell is the budget whose results the model uses (none: the configurations are drawn at random). Raise the number of hyperparameters $d$: the model needs more results, so it starts later and stays longer on cheap, less reliable budgets."
       controls={
         <>
           <NumberField
-            label="maximum budget R"
+            label="maximum budget $R$"
             value={maxBudget}
             onChange={(v) => set({ maxBudget: v })}
             min={3}
             max={243}
             integer
             ladder={[9, 27, 81]}
-            slider={false}
           />
           <NumberField
-            label="reduction factor η"
+            label="reduction factor $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={2}
             max={4}
             integer
             ladder={[2, 3, 4]}
-            slider={false}
           />
           <NumberField
-            label="hyperparameters d"
+            label="hyperparameters $d$"
             value={d}
             onChange={(v) => set({ d: v })}
             min={1}
             max={30}
             integer
             ladder={[2, 6, 10]}
-            slider={false}
           />
           <NumberField
             label="Hyperband passes"
@@ -90,14 +87,13 @@ export function BohbModelBudget() {
             min={1}
             max={3}
             integer
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: 'results needed at a budget, N_min + 2', value: String(table.need) },
+        { label: 'results needed at a budget, $N_{\\min} + 2$', value: String(table.need) },
         { label: 'first run with a model', value: firstModel < 0 ? 'none' : `run ${firstModel + 1}` },
-        { label: 'first run modelling budget R', value: firstFull < 0 ? 'none' : `run ${firstFull + 1}` },
+        { label: 'first run modelling budget $R$', value: firstFull < 0 ? 'none' : `run ${firstFull + 1}` },
       ]}
     >
       <Table>

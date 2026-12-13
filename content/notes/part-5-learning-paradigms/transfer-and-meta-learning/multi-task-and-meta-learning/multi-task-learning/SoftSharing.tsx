@@ -57,7 +57,7 @@ export function SoftSharing() {
               width: 1,
             })),
             {
-              name: 'pooled slope (λ₁ → ∞)',
+              name: 'pooled slope ($\\lambda_1 \\to \\infty$)',
               x: [0.5, TASKS + 0.5],
               y: [study.pooled, study.pooled],
               colour: t.muted,
@@ -68,7 +68,7 @@ export function SoftSharing() {
           points([
             { name: 'true slope', x: TASK_INDEX, y: data.w, colour: t.fg, symbol: 'diamond', size: 10 },
             { name: 'each task alone', x: TASK_INDEX, y: study.independent, colour: t.tab1, size: 8 },
-            { name: 'soft sharing at λ₁', x: TASK_INDEX, y: shared, colour: t.tab0, size: 8 },
+            { name: 'soft sharing at $\\lambda_1$', x: TASK_INDEX, y: shared, colour: t.tab0, size: 8 },
           ]),
         ],
         {
@@ -96,7 +96,7 @@ export function SoftSharing() {
               dash: 'dashed' as const,
             },
             {
-              name: 'empirical-Bayes λ₁ (REML)',
+              name: 'empirical-Bayes $\\lambda_1$ (REML)',
               x: [Math.min(1000, study.reml.lambda), Math.min(1000, study.reml.lambda)],
               y: [0, top],
               colour: t.fg,
@@ -107,7 +107,7 @@ export function SoftSharing() {
         ],
         {
           figure: fig,
-          x: { label: 'sharing strength λ₁', scale: 'log', limits: [0.01, 1000] },
+          x: { label: 'sharing strength $\\lambda_1$', scale: 'log', limits: [0.01, 1000] },
           y: { label: 'mean excess risk over tasks', limits: [0, top] },
         },
       ),
@@ -119,11 +119,11 @@ export function SoftSharing() {
       width="fill"
       height="auto"
       title="Soft sharing shrinks each task towards the shared slope"
-      caption="Eight regression tasks y = w_t x + noise (noise standard deviation 1), with true slopes w_t drawn around 1 with standard deviation 0.5 (ink diamonds) and n examples each. Left: each task fitted alone (by least squares) and with the soft-sharing penalty λ₁ Σ_t (w_t − w₀)²; the grey segments show how far each estimate is pulled towards the shared slope. Right: the average excess risk (ŵ_t − w_t)² over the tasks against λ₁. Small λ₁ leaves the tasks independent, large λ₁ forces one pooled slope, and the risk is lowest in between. The dashed ink line is λ₁ = σ̂²/ψ̂ estimated by a mixed model (restricted maximum likelihood), the empirical-Bayes choice; the hierarchical prior would set it to σ²/τ² = 4. Drag the line to set λ₁."
+      caption="Eight regression tasks $y = w_t x$ + noise (noise standard deviation 1), with true slopes $w_t$ drawn around 1 with standard deviation 0.5 (ink diamonds) and $n$ examples each. Left: each task fitted alone (by least squares) and with the soft-sharing penalty $\lambda_1 \sum_t (w_t - w_0)^2$; the grey segments show how far each estimate is pulled towards the shared slope. Right: the average excess risk $(\hat{w}_t - w_t)^2$ over the tasks against $\lambda_1$. Small $\lambda_1$ leaves the tasks independent, large $\lambda_1$ forces one pooled slope, and the risk is lowest in between. The dashed ink line is $\lambda_1 = \hat{\sigma}^2/\hat{\psi}$ estimated by a mixed model (restricted maximum likelihood), the empirical-Bayes choice; the hierarchical prior would set it to $\sigma^2/\tau^2 = 4$. Drag the line to set $\lambda_1$."
       controls={
         <>
           <NumberField
-            label="examples per task n"
+            label="examples per task $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -133,7 +133,7 @@ export function SoftSharing() {
             ladder={[3, 5, 20]}
           />
           <NumberField
-            label="sharing strength λ₁"
+            label="sharing strength $\lambda_1$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.01}
@@ -153,11 +153,11 @@ export function SoftSharing() {
         </>
       }
       readouts={[
-        { label: 'excess risk at λ₁', value: formatNumber(risk) },
+        { label: 'excess risk at $\\lambda_1$', value: formatNumber(risk) },
         { label: 'excess risk, each task alone', value: formatNumber(study.independentRisk) },
         { label: 'excess risk, one pooled slope', value: formatNumber(study.pooledRisk) },
         {
-          label: 'REML λ₁ and its excess risk',
+          label: 'REML $\\lambda_1$ and its excess risk',
           value: `${formatNumber(study.reml.lambda)}, ${formatNumber(study.remlRisk)}`,
         },
       ]}
@@ -176,7 +176,7 @@ export function SoftSharing() {
               onChange={(v) => set({ lambda: Number(Math.min(1000, Math.max(0.01, v)).toPrecision(3)) })}
               min={0.01}
               max={1000}
-              label="λ₁"
+              label="$\lambda_1$"
             />
           }
         />

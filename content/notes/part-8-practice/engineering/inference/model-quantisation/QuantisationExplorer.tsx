@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, columns, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
@@ -90,7 +90,7 @@ export function QuantisationExplorer() {
       height="auto"
       title="Quantising 5,000 unit-variance weights"
       purpose="Change the bit width and drag the clipping range to trade clipping error against rounding error."
-      caption="Grey ticks are the representable values of a symmetric b-bit quantiser with clipping range [−c, c]. Drag either dashed line to move c. A wide range keeps outliers but spaces the levels far apart; a narrow range packs the levels together but clips the tails. The best c shrinks as the bit width falls."
+      caption="Grey ticks are the representable values of a symmetric $b$-bit quantiser with clipping range $[-c, c]$. Drag either dashed line to move $c$. A wide range keeps outliers but spaces the levels far apart; a narrow range packs the levels together but clips the tails. The best $c$ shrinks as the bit width falls."
       controls={
         <>
           <Choice
@@ -100,7 +100,7 @@ export function QuantisationExplorer() {
             onChange={(v) => set({ shape: v })}
           />
           <NumberField
-            label="bits b"
+            label="bits $b$"
             value={values.bits}
             onChange={(v) => set({ bits: v })}
             min={2}
@@ -109,7 +109,7 @@ export function QuantisationExplorer() {
             integer
           />
           <NumberField
-            label="clipping range c (standard deviations)"
+            label="clipping range $c$ (standard deviations)"
             value={values.clip}
             onChange={(v) => set({ clip: v })}
             min={CLIP.min}
@@ -122,9 +122,9 @@ export function QuantisationExplorer() {
         </>
       }
       readouts={[
-        { label: 's = c / (2^(b−1) − 1)', value: formatNumber(res.s) },
-        { label: 'rounding MSE inside [−c, c]', value: formatNumber(res.rounding) },
-        { label: 's²/12 prediction', value: formatNumber((res.s * res.s) / 12) },
+        { label: '$s = c / (2^{b-1} - 1)$', value: formatNumber(res.s) },
+        { label: 'rounding MSE inside $[-c, c]$', value: formatNumber(res.rounding) },
+        { label: '$s^2/12$ prediction', value: formatNumber((res.s * res.s) / 12) },
         { label: 'clipping MSE per weight', value: formatNumber(res.clipping) },
         { label: 'total MSE', value: formatNumber(mse) },
         { label: 'SQNR', value: `${formatNumber(res.sqnr)} dB` },
@@ -136,8 +136,8 @@ export function QuantisationExplorer() {
         build={build}
         overlay={
           <>
-            <DraggableLine axis="x" value={values.clip} onChange={setClip} min={0} max={RANGE} label="+c" />
-            <DraggableLine axis="x" value={-values.clip} onChange={setClip} min={-RANGE} max={0} label="−c" />
+            <DraggableLine axis="x" value={values.clip} onChange={setClip} min={0} max={RANGE} label="$+c$" />
+            <DraggableLine axis="x" value={-values.clip} onChange={setClip} min={-RANGE} max={0} label="$-c$" />
           </>
         }
       />

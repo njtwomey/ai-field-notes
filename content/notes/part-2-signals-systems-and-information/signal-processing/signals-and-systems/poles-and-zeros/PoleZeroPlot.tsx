@@ -67,17 +67,17 @@ export function PoleZeroPlot() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'Re z', limits: [-1.4, 1.4] },
-          y: { label: 'Im z', limits: [-1.4, 1.4] },
+          x: { label: '$\\mathrm{Re}\\, z$', limits: [-1.4, 1.4] },
+          y: { label: '$\\mathrm{Im}\\, z$', limits: [-1.4, 1.4] },
         },
       ),
     [pole, zero, tk],
   )
   const buildResponse = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|H(e^{iω})| (dB, peak = 0)', x: r.omega, y: r.dbs, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|H(e^{i\\omega})|$ (dB, peak = 0)', x: r.omega, y: r.dbs, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [0, 1] },
+        x: { label: '$\\omega / \\pi$', limits: [0, 1] },
         y: { label: 'dB', limits: [-80, 5] },
       }),
     [r, tk],
@@ -90,15 +90,15 @@ export function PoleZeroPlot() {
           histogram(TAPS, {
             bins: TAPS.flatMap((n) => [n - 0.4, n + 0.4]),
             weights: r.impulse,
-            name: 'h[n]',
+            name: '$h[n]$',
             colour: tk.tab0,
             opacity: 0.85,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'n', limits: [-0.5, TAPS.length - 0.5] },
-          y: { label: 'h[n]', limits: impulseRange },
+          x: { label: '$n$', limits: [-0.5, TAPS.length - 0.5] },
+          y: { label: '$h[n]$', limits: impulseRange },
         },
       ),
     [r, impulseRange, tk],
@@ -109,12 +109,12 @@ export function PoleZeroPlot() {
       width="fill"
       height="auto"
       title="Poles and zeros in the z-plane"
-      caption="Drag the pole (and its mirrored conjugate) or the zero. The magnitude response at frequency ω is the product of distances from e^{iω} on the unit circle to the zeros, divided by the product of distances to the poles: a pole near the circle raises a sharp peak near its angle, a zero on the circle forces a null. Pull the pole outside the unit circle and the impulse response grows without bound."
+      caption="Drag the pole (and its mirrored conjugate) or the zero. The magnitude response at frequency $\omega$ is the product of distances from $e^{i\omega}$ on the unit circle to the zeros, divided by the product of distances to the poles: a pole near the circle raises a sharp peak near its angle, a zero on the circle forces a null. Pull the pole outside the unit circle and the impulse response grows without bound."
       readouts={[
-        { label: 'pole radius r', value: formatNumber(radius) },
-        { label: 'pole angle θ/π', value: formatNumber(angle / Math.PI) },
+        { label: 'pole radius $r$', value: formatNumber(radius) },
+        { label: 'pole angle $\\theta/\\pi$', value: formatNumber(angle / Math.PI) },
         { label: 'zero radius', value: formatNumber(Math.hypot(...zero)) },
-        { label: '3 dB bandwidth ≈ 2(1 − r)', value: stable ? `${formatNumber(2 * (1 - radius))} rad` : '—' },
+        { label: '3 dB bandwidth $\\approx 2(1 - r)$', value: stable ? `${formatNumber(2 * (1 - radius))} rad` : '—' },
         { label: 'causal system', value: stable ? 'stable' : 'unstable' },
       ]}
     >

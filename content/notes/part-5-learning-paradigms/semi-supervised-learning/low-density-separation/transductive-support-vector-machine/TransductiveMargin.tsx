@@ -8,10 +8,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -165,7 +165,7 @@ export function TransductiveMargin() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
         centre: 0,
         range: [-CLIP, CLIP],
-        label: 'f(x)',
+        label: '$f(x)$',
         opacity: 0.5,
       }),
       contours(field, { x: grid.gx, y: grid.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -177,7 +177,7 @@ export function TransductiveMargin() {
         labels: false,
         dash: 'dashed',
         width: 1,
-        name: 'margin f = ±1',
+        name: 'margin $f = \\pm 1$',
       }),
       contours(result.supervisedField, {
         x: grid.gx,
@@ -229,7 +229,7 @@ export function TransductiveMargin() {
               .filter((s) => s.x.length > 0),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: setup.x }, y: { label: 'x₂', limits: setup.y } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: setup.x }, y: { label: '$x_2$', limits: setup.y } },
       ),
     [surface, byClass, split, data, setup, slots],
   )
@@ -239,7 +239,7 @@ export function TransductiveMargin() {
         [
           lines([
             { name: 'symmetric hinge', x: T, y: HINGE, colour: t.muted, width: 1, opacity: 0.7 },
-            { name: 'exp(−3f²)', x: T, y: SIGMOID, colour: t.fg, width: 2 },
+            { name: '$e^{-3f^2}$', x: T, y: SIGMOID, colour: t.fg, width: 2 },
           ]),
           points(
             byClass
@@ -256,7 +256,7 @@ export function TransductiveMargin() {
         ],
         {
           figure: f,
-          x: { label: 'output f(x) of an unlabelled point', limits: [-2.5, 2.5] },
+          x: { label: 'output $f(x)$ of an unlabelled point', limits: [-2.5, 2.5] },
           y: { label: 'loss', limits: [0, 1.05] },
         },
       ),
@@ -268,7 +268,7 @@ export function TransductiveMargin() {
       width="fill"
       height="auto"
       title="The transductive SVM pushes the margin off the unlabelled points"
-      caption="Left: two hundred points, two per class labelled (large markers; drag any of them, and it snaps to the nearest point of its class). The shading is the decision value f(x), clipped to ±1.5, with the boundary f = 0 in ink and the margins f = ±1 dashed; the grey dashed line is the boundary of the supervised SVM (squared hinge, free bias) on the four labels alone. The player steps through the continuation of ∇TSVM: stage k minimises the objective with C* multiplied by 2^(k − 10), starting from stage k − 1. The balancing constraint fixes the mean output on the unlabelled points to the mean labelled label, 0 here. Right: the symmetric hinge max(0, 1 − |f|) (grey) and the smooth loss exp(−3f²) that ∇TSVM minimises (ink), with every unlabelled point placed at its output f. As C* grows the points leave the bump: the margin empties and the boundary turns into the gap between the clusters."
+      caption="Left: two hundred points, two per class labelled (large markers; drag any of them, and it snaps to the nearest point of its class). The shading is the decision value $f(x)$, clipped to $\pm 1.5$, with the boundary $f = 0$ in ink and the margins $f = \pm 1$ dashed; the grey dashed line is the boundary of the supervised SVM (squared hinge, free bias) on the four labels alone. The player steps through the continuation of ∇TSVM: stage $k$ minimises the objective with $C^*$ multiplied by $2^{k-10}$, starting from stage $k - 1$. The balancing constraint fixes the mean output on the unlabelled points to the mean labelled label, 0 here. Right: the symmetric hinge $\max(0, 1 - |f|)$ (grey) and the smooth loss $e^{-3f^2}$ that ∇TSVM minimises (ink), with every unlabelled point placed at its output $f$. As $C^*$ grows the points leave the bump: the margin empties and the boundary turns into the gap between the clusters."
       controls={
         <>
           <Select label="data set" value={key} options={DATA} onChange={(v) => set({ data: v })} />
@@ -294,7 +294,7 @@ export function TransductiveMargin() {
             />
           )}
           <NumberField
-            label="labelled cost C"
+            label="labelled cost $C$"
             value={C}
             onChange={(v) => set({ C: v })}
             min={1e-3}
@@ -303,7 +303,7 @@ export function TransductiveMargin() {
             ladder={[1, 10, 100]}
           />
           <NumberField
-            label="final unlabelled cost C*"
+            label="final unlabelled cost $C^*$"
             value={Cstar}
             onChange={(v) => set({ Cstar: v })}
             min={0}
@@ -320,17 +320,20 @@ export function TransductiveMargin() {
             integer
           />
           <div className="w-full">
-            <Player controller={walk} stamp={(k) => `stage ${k}: C* = ${formatNumber(Cstar * 2 ** (k - DOUBLINGS))}`} />
+            <Player
+              controller={walk}
+              stamp={(k) => `stage ${k}: $C^*$ = ${formatNumber(Cstar * 2 ** (k - DOUBLINGS))}`}
+            />
           </div>
         </>
       }
       readouts={[
-        { label: 'C* at this stage', value: formatNumber(stage.Cstar) },
+        { label: '$C^*$ at this stage', value: formatNumber(stage.Cstar) },
         {
           label: 'unlabelled accuracy (supervised SVM)',
           value: `${formatNumber(result.accuracy[at])} (${formatNumber(result.supervisedAccuracy)})`,
         },
-        { label: 'unlabelled points with |f| < 1', value: `${result.inMargin[at]} of ${split.unlabelled.length}` },
+        { label: 'unlabelled points with $|f| < 1$', value: `${result.inMargin[at]} of ${split.unlabelled.length}` },
         { label: 'objective', value: formatNumber(stage.objective) },
       ]}
     >

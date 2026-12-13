@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { directionData, HIDDEN, learnDirections, worstAngle } from './directions'
@@ -24,8 +24,8 @@ const UPDATES: { value: Update; label: string }[] = [
   { value: 'mod', label: 'method of optimal directions' },
 ]
 const INITS: { value: Init; label: string }[] = [
-  { value: 'signals', label: 'k training signals' },
-  { value: 'directions', label: 'k random directions' },
+  { value: 'signals', label: '$k$ training signals' },
+  { value: 'directions', label: '$k$ random directions' },
 ]
 
 /** The palette slot of atom j. */
@@ -104,7 +104,7 @@ export function LearningDirections() {
           {
             x: [to[0]],
             y: [to[1]],
-            labels: [`d${j + 1}`],
+            labels: [`$d_{${j + 1}}$`],
             symbol: 'none',
             labelOffset: [4, -8],
             labelColour: slot(tk, j),
@@ -119,7 +119,7 @@ export function LearningDirections() {
         [
           lines([
             { name: 'hidden directions', ...HIDDEN_LINES, colour: tk.muted, width: 1, dash: 'dashed' },
-            { name: 'error y − x d', ...view.fit, colour: tk.muted, width: 0.75 },
+            { name: 'error $y - x d$', ...view.fit, colour: tk.muted, width: 0.75 },
             ...view.atomLines.map((line, j) => ({ name: NAMES[j], ...joined([line]), colour: slot(tk, j), width: 1 })),
           ]),
           ...signals,
@@ -128,8 +128,8 @@ export function LearningDirections() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'y₁', limits: [-1.5, 1.5] },
-          y: { label: 'y₂', limits: [-1.5, 1.5] },
+          x: { label: '$y_1$', limits: [-1.5, 1.5] },
+          y: { label: '$y_2$', limits: [-1.5, 1.5] },
         },
       )
     },
@@ -145,7 +145,7 @@ export function LearningDirections() {
         {
           figure: fig,
           x: { label: 'round', limits: [0, Math.max(rounds.length - 1, 1)] },
-          y: { label: '½‖Y − DX‖²', scale: 'log' },
+          y: { label: '$\\frac{1}{2}\\|Y - DX\\|^2$', scale: 'log' },
         },
       ),
     [curve, step, rounds, tk],
@@ -156,13 +156,19 @@ export function LearningDirections() {
       width="fill"
       height="auto"
       title="Learning three directions from points"
-      caption="Each point is a multiple of one of three hidden unit vectors (dashed) plus noise, so one atom per signal (s = 1) can represent it. Round 0 codes the points over the initial dictionary; each later round recodes every point by its best atom (the colour) and then moves the atoms. The thin grey segments join each point to its approximation x d_j; the objective is half the sum of their squared lengths. Like k-means, the fit alternates assignment and update, but an atom is a line through the origin, not a centre, and a point can sit on either side. Some starts end in a local minimum: with K-SVD, start seed 8 leaves two atoms on one line and one line without an atom; the method of optimal directions escapes it from the same start. With k = 2 one atom must serve two lines; with k = 4 or 5 the spare atoms split a line's points between them."
+      caption="Each point is a multiple of one of three hidden unit vectors (dashed) plus noise, so one atom per signal ($s = 1$) can represent it. Round 0 codes the points over the initial dictionary; each later round recodes every point by its best atom (the colour) and then moves the atoms. The thin grey segments join each point to its approximation $x d_j$; the objective is half the sum of their squared lengths. Like k-means, the fit alternates assignment and update, but an atom is a line through the origin, not a centre, and a point can sit on either side. Some starts end in a local minimum: with K-SVD, start seed 8 leaves two atoms on one line and one line without an atom; the method of optimal directions escapes it from the same start. With $k = 2$ one atom must serve two lines; with $k = 4$ or 5 the spare atoms split a line's points between them."
       playback={playback}
       controls={
         <>
-          <Select label="dictionary update" value={update} onChange={(v) => set({ update: v })} options={UPDATES} />
-          <Select label="start from" value={init} onChange={(v) => set({ init: v })} options={INITS} />
-          <NumberField label="atoms k" value={k} onChange={(v) => set({ k: v })} min={2} max={5} integer />
+          <Select
+            width="auto"
+            label="dictionary update"
+            value={update}
+            onChange={(v) => set({ update: v })}
+            options={UPDATES}
+          />
+          <Select width="auto" label="start from" value={init} onChange={(v) => set({ init: v })} options={INITS} />
+          <NumberField label="atoms $k$" value={k} onChange={(v) => set({ k: v })} min={2} max={5} integer />
           <NumberField
             label="noise"
             value={noise}
@@ -189,7 +195,7 @@ export function LearningDirections() {
         </>
       }
       readouts={[
-        { label: 'objective ½‖Y − DX‖²', value: formatNumber(round.objective) },
+        { label: 'objective $\\frac{1}{2}\\|Y - DX\\|^2$', value: formatNumber(round.objective) },
         { label: 'largest angle to a hidden direction', value: `${worstAngle(round.D).toFixed(1)}°` },
         { label: 'atoms replaced this round', value: String(round.replaced) },
       ]}

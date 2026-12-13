@@ -66,21 +66,26 @@ export function GpcEp() {
         [
           lines([
             { name: 'EP mean', x: XS, y: ep.mean, colour: t.tab0 },
-            { name: 'EP ± 2 sd', x: XS, y: band(ep.mean, ep.variance, 1), colour: t.tab0, dash: 'dashed' },
-            { name: 'EP ± 2 sd', x: XS, y: band(ep.mean, ep.variance, -1), colour: t.tab0, dash: 'dashed' },
+            { name: 'EP $\\pm$ 2 sd', x: XS, y: band(ep.mean, ep.variance, 1), colour: t.tab0, dash: 'dashed' },
+            { name: 'EP $\\pm$ 2 sd', x: XS, y: band(ep.mean, ep.variance, -1), colour: t.tab0, dash: 'dashed' },
             { name: 'Laplace mean', x: XS, y: la.mean, colour: t.tab1 },
-            { name: 'Laplace ± 2 sd', x: XS, y: band(la.mean, la.variance, 1), colour: t.tab1, dash: 'dashed' },
-            { name: 'Laplace ± 2 sd', x: XS, y: band(la.mean, la.variance, -1), colour: t.tab1, dash: 'dashed' },
+            { name: 'Laplace $\\pm$ 2 sd', x: XS, y: band(la.mean, la.variance, 1), colour: t.tab1, dash: 'dashed' },
+            { name: 'Laplace $\\pm$ 2 sd', x: XS, y: band(la.mean, la.variance, -1), colour: t.tab1, dash: 'dashed' },
           ]),
           ...(pseudo.length
             ? [
                 points([
-                  { name: 'site means ν̃/τ̃', x: pseudo.map((p) => p.x), y: pseudo.map((p) => p.y), colour: t.tab2 },
+                  {
+                    name: 'site means $\\tilde{\\nu}/\\tilde{\\tau}$',
+                    x: pseudo.map((p) => p.x),
+                    y: pseudo.map((p) => p.y),
+                    colour: t.tab2,
+                  },
                 ]),
               ]
             : []),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'latent f', limits: F_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'latent $f$', limits: F_RANGE } },
       ),
     [ep, la, pseudo, t],
   )
@@ -93,7 +98,7 @@ export function GpcEp() {
             { name: 'Laplace', x: XS, y: la.prob, colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'p(y = +1)', limits: P_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$p(y = +1)$', limits: P_RANGE } },
       ),
     [ep, la, t],
   )
@@ -103,11 +108,11 @@ export function GpcEp() {
       width="fill"
       height="auto"
       title="EP for Gaussian process classification, sweep by sweep"
-      caption="Top: the latent function f with ±2 sd bands under EP after the chosen number of sweeps, and under the Laplace approximation. The dots are the sites' means ν̃/τ̃: EP's posterior is exactly GP regression on these pseudo-targets with noise variances 1/τ̃. Bottom: the predictive probability of class +1. The labelled points sit at 0 and 1; drag them sideways. EP's latent function is larger in magnitude than Laplace's, and its probabilities more confident."
+      caption="Top: the latent function $f$ with $\pm 2$ sd bands under EP after the chosen number of sweeps, and under the Laplace approximation. The dots are the sites' means $\tilde{\nu}/\tilde{\tau}$: EP's posterior is exactly GP regression on these pseudo-targets with noise variances $1/\tilde{\tau}$. Bottom: the predictive probability of class +1. The labelled points sit at 0 and 1; drag them sideways. EP's latent function is larger in magnitude than Laplace's, and its probabilities more confident."
       controls={
         <>
           <NumberField
-            label="length-scale ℓ"
+            label="length-scale $\ell$"
             value={state.ell}
             onChange={(v) => set({ ell: v })}
             min={0.3}
@@ -115,7 +120,7 @@ export function GpcEp() {
             step={0.05}
           />
           <NumberField
-            label="signal sd σ_f"
+            label="signal sd $\sigma_f$"
             value={state.sf}
             onChange={(v) => set({ sf: v })}
             min={0.5}
@@ -132,7 +137,7 @@ export function GpcEp() {
       }
       readouts={[
         {
-          label: 'f(0): EP mean, sd',
+          label: '$f(0)$: EP mean, sd',
           value: `${formatNumber(ep.mean[at0])}, ${formatNumber(Math.sqrt(ep.variance[at0]))}`,
         },
         {
@@ -140,7 +145,7 @@ export function GpcEp() {
           value: `${formatNumber(la.mean[at0])}, ${formatNumber(Math.sqrt(la.variance[at0]))}`,
         },
         {
-          label: 'p(y = +1 | x = 0): EP, Laplace',
+          label: '$p(y = +1 \\mid x = 0)$: EP, Laplace',
           value: `${formatNumber(ep.prob[at0])}, ${formatNumber(la.prob[at0])}`,
         },
       ]}

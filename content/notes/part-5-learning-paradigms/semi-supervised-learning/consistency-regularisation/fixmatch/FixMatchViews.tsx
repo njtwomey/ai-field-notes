@@ -98,7 +98,13 @@ export function FixMatchViews() {
       ...(view && cp && cp.step > 0
         ? [
             points([
-              { name: 'below τ', ...byClass(problem.unlabelled, view.left, 0), colour: t.muted, size: 4, opacity: 0.7 },
+              {
+                name: 'below $\\tau$',
+                ...byClass(problem.unlabelled, view.left, 0),
+                colour: t.muted,
+                size: 4,
+                opacity: 0.7,
+              },
               ...[0, 1].map((c) => ({
                 name: `pseudo-label: ${MOON_NAMES[c]}`,
                 ...byClass(problem.unlabelled, view.kept, c),
@@ -124,7 +130,7 @@ export function FixMatchViews() {
         {
           figure: fig,
           title: 'confidence on unlabelled points',
-          x: { label: 'confidence max_k p_k(x)', limits: [0.5, 1] },
+          x: { label: 'confidence $\\max_k p_k(x)$', limits: [0.5, 1] },
           y: { label: 'unlabelled points', limits: [0, 1.05 * top] },
         },
       ),
@@ -136,7 +142,7 @@ export function FixMatchViews() {
       width="fill"
       height="auto"
       title="FixMatch: a confident weak view labels a strong view"
-      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; the network has two hidden layers of 32 tanh units and trains full batch with Adam, with unsupervised weight λ_u = 1. At every step each unlabelled point gets a weak copy (Gaussian jitter of the weak sd) and a strong copy (jitter of the strong sd). Where the network's confidence on the weak copy reaches τ, its arg max becomes a pseudo-label, and the network is trained to predict that label on the strong copy. Left: the decision boundary (black), the points used in the last step coloured by their pseudo-label, and the points below the threshold in grey. The two dashed circles around the probe mark (drag it) have the weak and strong sd as radii. Right: the confidences on the unperturbed unlabelled points; drag the vertical line to set τ. A strong sd equal to the weak sd turns FixMatch into pseudo-labelling of jittered copies: on the default seed the accuracy after 400 steps is then 86.5%, against 94.8% with a strong sd of 0.3 and 84.4% for the labelled points alone.`}
+      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; the network has two hidden layers of 32 tanh units and trains full batch with Adam, with unsupervised weight $\\lambda_u = 1$. At every step each unlabelled point gets a weak copy (Gaussian jitter of the weak sd) and a strong copy (jitter of the strong sd). Where the network's confidence on the weak copy reaches $\\tau$, its arg max becomes a pseudo-label, and the network is trained to predict that label on the strong copy. Left: the decision boundary (black), the points used in the last step coloured by their pseudo-label, and the points below the threshold in grey. The two dashed circles around the probe mark (drag it) have the weak and strong sd as radii. Right: the confidences on the unperturbed unlabelled points; drag the vertical line to set $\\tau$. A strong sd equal to the weak sd turns FixMatch into pseudo-labelling of jittered copies: on the default seed the accuracy after 400 steps is then 86.5%, against 94.8% with a strong sd of 0.3 and 84.4% for the labelled points alone.`}
       playback={playback}
       controls={
         <>
@@ -147,7 +153,6 @@ export function FixMatchViews() {
             min={0}
             max={0.5}
             ladder={[0, 0.05, 0.1]}
-            slider={false}
           />
           <NumberField
             label="strong jitter sd"
@@ -156,7 +161,6 @@ export function FixMatchViews() {
             min={0}
             max={0.8}
             ladder={[0.05, 0.3, 0.5]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -166,7 +170,6 @@ export function FixMatchViews() {
             max={2000}
             integer
             ladder={[100, 400, 800]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -175,7 +178,6 @@ export function FixMatchViews() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">
@@ -186,7 +188,7 @@ export function FixMatchViews() {
       readouts={[
         { label: 'step', value: cp ? `${cp.step}${run.done ? '' : ', training…'}` : '…' },
         { label: 'accuracy on unlabelled points', value: percent(cp?.accuracy) },
-        { label: 'points above τ (last step)', value: percent(cp?.state.maskRate) },
+        { label: 'points above $\\tau$ (last step)', value: percent(cp?.state.maskRate) },
         { label: 'their pseudo-labels correct', value: percent(cp?.state.pseudoAccuracy) },
         {
           label: 'probe confidence',
@@ -229,7 +231,7 @@ export function FixMatchViews() {
               min={0.5}
               max={0.999}
               step={0.001}
-              label="τ"
+              label="$\tau$"
               colour={t.fg}
             />
           }

@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { applyFilter, db, response as freqz } from '../_shared/design'
@@ -78,7 +78,7 @@ export function NotchDemo() {
 
   const freq = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|H| (dB)', x: out.hz, y: out.magDb, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|H|$ (dB)', x: out.hz, y: out.magDb, colour: tk.tab0 }])], {
         figure: fig,
         x: { label: 'frequency (Hz)', limits: [0, 500] },
         y: { label: 'magnitude (dB)', limits: [-80, 5] },
@@ -97,18 +97,18 @@ export function NotchDemo() {
         ],
         {
           figure: fig,
-          x: { label: 'sample n', limits: [N - SHOW, N - 1] },
+          x: { label: 'sample $n$', limits: [N - SHOW, N - 1] },
           y: { label: 'amplitude', limits: [-2.5, 2.5] },
         },
       ),
     [out, tk],
   )
 
-  const readouts: ReadoutItem[] = [{ label: 'ω₀ (×π)', value: formatNumber((2 * values.f0) / FS) }]
+  const readouts: ReadoutItem[] = [{ label: '$\\omega_0$ ($\\times\\pi$)', value: formatNumber((2 * values.f0) / FS) }]
   if (values.mode === 'notch')
     readouts.push(
       { label: '−3 dB bandwidth', value: `${formatNumber(out.bw)} Hz` },
-      { label: 'approximation (1 − r)·f_s/π', value: `${formatNumber(((1 - values.r) * FS) / Math.PI)} Hz` },
+      { label: 'approximation $(1 - r) f_s/\\pi$', value: `${formatNumber(((1 - values.r) * FS) / Math.PI)} Hz` },
     )
 
   return (
@@ -116,12 +116,12 @@ export function NotchDemo() {
       width="fill"
       height="auto"
       title="Notching out mains hum"
-      caption="Sampled at 1 kHz, a 7 Hz signal is contaminated by 50 Hz mains hum and its third harmonic at 150 Hz. A notch filter puts a pair of zeros on the unit circle at f₀ and a pair of poles just inside at radius r; the closer r is to 1, the narrower the notch. Drag f₀ to 50 Hz to remove the fundamental; the 150 Hz harmonic remains. The comb filter notches every multiple of f₀ at once, including 0 Hz, which also removes any constant offset."
+      caption="Sampled at 1 kHz, a 7 Hz signal is contaminated by 50 Hz mains hum and its third harmonic at 150 Hz. A notch filter puts a pair of zeros on the unit circle at $f_0$ and a pair of poles just inside at radius $r$; the closer $r$ is to 1, the narrower the notch. Drag $f_0$ to 50 Hz to remove the fundamental; the 150 Hz harmonic remains. The comb filter notches every multiple of $f_0$ at once, including 0 Hz, which also removes any constant offset."
       controls={
         <>
           <Choice label="filter" value={values.mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField
-            label="notch frequency f₀ (Hz)"
+            label="notch frequency $f_0$ (Hz)"
             value={values.f0}
             onChange={(v) => set({ f0: v })}
             min={10}
@@ -131,7 +131,7 @@ export function NotchDemo() {
             format={(v) => `${v} Hz`}
           />
           <NumberField
-            label="pole radius r"
+            label="pole radius $r$"
             value={values.r}
             onChange={(v) => set({ r: v })}
             min={0.8}
@@ -156,7 +156,7 @@ export function NotchDemo() {
               min={10}
               max={400}
               step={1}
-              label="f₀"
+              label="$f_0$"
             />
           }
         />

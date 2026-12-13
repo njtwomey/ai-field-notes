@@ -60,10 +60,10 @@ export function BiasVariance() {
   const curves = useMemo((): Curve[] => {
     const ds = fits.map((r) => r.d)
     return [
-      { name: 'bias²', x: ds, y: fits.map((r) => Math.max(r.bias2, 1e-5)), colour: t.tab0, width: 2 },
+      { name: 'bias$^2$', x: ds, y: fits.map((r) => Math.max(r.bias2, 1e-5)), colour: t.tab0, width: 2 },
       { name: 'variance', x: ds, y: fits.map((r) => s2 * r.spread), colour: t.tab1, width: 2 },
       {
-        name: 'bias² + variance',
+        name: 'bias$^2$ + variance',
         x: ds,
         y: fits.map((r) => Math.max(r.bias2, 1e-5) + s2 * r.spread),
         colour: t.tab2,
@@ -109,8 +109,8 @@ export function BiasVariance() {
     (fig: Figure) =>
       cartesian([lines(panel)], {
         figure: fig,
-        x: { label: 'x', limits: [-1, 1] },
-        y: { label: 'y', limits: [-3, 3] },
+        x: { label: '$x$', limits: [-1, 1] },
+        y: { label: '$y$', limits: [-3, 3] },
       }),
     [panel],
   )
@@ -128,7 +128,7 @@ export function BiasVariance() {
       width="fill"
       height="auto"
       title="Bias and variance of polynomial fits"
-      caption="The true function is e^(−x) sin 5x on n equally spaced inputs, with Gaussian noise of standard deviation σ. Left: least-squares fits of the chosen degree to independent noisy datasets (light lines; the training sets slider sets how many), the exact average fit over all datasets (solid) and the truth (dashed). Right: bias² and variance averaged over x, computed exactly, against degree (log scale). Low degrees miss the shape in the same way every time; high degrees follow the noise and differ from dataset to dataset. Drag the degree line on the right or use the slider."
+      caption="The true function is $e^{-x} \sin 5x$ on $n$ equally spaced inputs, with Gaussian noise of standard deviation $\sigma$. Left: least-squares fits of the chosen degree to independent noisy datasets (light lines; the training sets slider sets how many), the exact average fit over all datasets (solid) and the truth (dashed). Right: bias$^2$ and variance averaged over $x$, computed exactly, against degree (log scale). Low degrees miss the shape in the same way every time; high degrees follow the noise and differ from dataset to dataset. Drag the degree line on the right or use the slider."
       controls={
         <>
           <NumberField
@@ -141,7 +141,7 @@ export function BiasVariance() {
             integer
           />
           <NumberField
-            label="training points n"
+            label="training points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={16}
@@ -150,7 +150,7 @@ export function BiasVariance() {
             integer
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.05}
@@ -169,9 +169,9 @@ export function BiasVariance() {
         </>
       }
       readouts={[
-        { label: 'bias²', value: formatNumber(bias2) },
+        { label: 'bias$^2$', value: formatNumber(bias2) },
         { label: 'variance', value: formatNumber(variance) },
-        { label: 'expected test error (+ σ²)', value: formatNumber(bias2 + variance + s2) },
+        { label: 'expected test error ($+\\sigma^2$)', value: formatNumber(bias2 + variance + s2) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

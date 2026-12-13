@@ -6,12 +6,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -109,7 +109,7 @@ export function CostAwareRun() {
           : [
               band([
                 {
-                  name: 'full fidelity ± 2 sd',
+                  name: 'full fidelity $\\pm$ 2 sd',
                   x: run.grid,
                   lower: view.lower,
                   upper: view.upper,
@@ -118,9 +118,16 @@ export function CostAwareRun() {
                 },
               ]),
               lines([
-                { name: 'cheap version f_lo', x: run.grid, y: run.truthLow, colour: t.muted, width: 1, opacity: 0.45 },
                 {
-                  name: 'full fidelity f',
+                  name: 'cheap version $f_{\\mathrm{lo}}$',
+                  x: run.grid,
+                  y: run.truthLow,
+                  colour: t.muted,
+                  width: 1,
+                  opacity: 0.45,
+                },
+                {
+                  name: 'full fidelity $f$',
                   x: run.grid,
                   y: run.truthHigh,
                   colour: t.fg,
@@ -151,7 +158,7 @@ export function CostAwareRun() {
         {
           figure: fig,
           title: 'model at both fidelities',
-          x: { label: 'hyperparameter x', limits: [0, 1] },
+          x: { label: 'hyperparameter $x$', limits: [0, 1] },
           y: { label: 'loss', limits: Y_RANGE },
         },
       ),
@@ -180,7 +187,7 @@ export function CostAwareRun() {
         {
           figure: fig,
           title: 'acquisition',
-          x: { label: 'hyperparameter x', limits: [0, 1] },
+          x: { label: 'hyperparameter $x$', limits: [0, 1] },
           y: { label: 'acquisition', limits: acqRange },
         },
       ),
@@ -196,7 +203,7 @@ export function CostAwareRun() {
           : [
               lines([
                 {
-                  name: 'minimum of f',
+                  name: 'minimum of $f$',
                   x: [first, last],
                   y: [F_MIN, F_MIN],
                   colour: t.muted,
@@ -232,7 +239,7 @@ export function CostAwareRun() {
         { label: 'evaluations, cheap / full', value: `${counts[0]} / ${counts[1]}`, group: 'run' },
         { label: 'best full-fidelity loss', value: s ? formatNumber(s.best) : '—', group: 'run' },
         { label: 'at x', value: s ? formatNumber(s.bestX) : '—', group: 'run' },
-        { label: 'fitted ρ (truth 2)', value: s ? formatNumber(s.rho) : '—', group: 'run' },
+        { label: 'fitted $\\rho$ (truth 2)', value: s ? formatNumber(s.rho) : '—', group: 'run' },
         { label: 'x', value: s ? formatNumber(s.next) : '—', group: 'next' },
         { label: 'fidelity', value: s ? (s.nextFidelity === 0 ? 'cheap' : 'full') : '—', group: 'next' },
         { label: 'minimum of f', value: `${formatNumber(F_MIN)} at x = 0.757`, group: 'truth' },
@@ -240,7 +247,7 @@ export function CostAwareRun() {
       width="fill"
       height="auto"
       title="Choosing the point and the fidelity"
-      caption="Multi-fidelity Bayesian optimisation of the Forrester function f (ink, dashed), with its tilted cheap version (muted) available at a cost of 1 against the full evaluation's cost. The run starts from 8 cheap and 4 full evaluations and fits the two-fidelity model f = ρ·f_lo + δ with fixed kernels. Top: the model's mean and two-standard-deviation band at full fidelity (blue), its mean for the cheap version (orange, thin), the cheap evaluations (orange points) and the full ones (ink), and the next point (dashed line). Middle: the acquisition of a cheap (orange) and a full (blue) evaluation at each x; the run evaluates the pair with the highest score. Bottom: the lowest full-fidelity loss observed against the cost spent. Step through the run with the player. Max-value entropy search per unit cost spends most steps on cheap evaluations near the minimum and pays for a full evaluation once the cheap ones have located it; MF-GP-UCB moves to the full fidelity wherever the cheap one is already known to within its threshold, and pays for it; expected improvement per unit cost can spend every step cheaply and never confirm the minimum at full fidelity."
+      caption="Multi-fidelity Bayesian optimisation of the Forrester function $f$ (ink, dashed), with its tilted cheap version (muted) available at a cost of 1 against the full evaluation's cost. The run starts from 8 cheap and 4 full evaluations and fits the two-fidelity model $f = \rho f_{\mathrm{lo}} + \delta$ with fixed kernels. Top: the model's mean and two-standard-deviation band at full fidelity (blue), its mean for the cheap version (orange, thin), the cheap evaluations (orange points) and the full ones (ink), and the next point (dashed line). Middle: the acquisition of a cheap (orange) and a full (blue) evaluation at each $x$; the run evaluates the pair with the highest score. Bottom: the lowest full-fidelity loss observed against the cost spent. Step through the run with the player. Max-value entropy search per unit cost spends most steps on cheap evaluations near the minimum and pays for a full evaluation once the cheap ones have located it; MF-GP-UCB moves to the full fidelity wherever the cheap one is already known to within its threshold, and pays for it; expected improvement per unit cost can spend every step cheaply and never confirm the minimum at full fidelity."
       playback={playback}
       controls={
         <>
@@ -257,7 +264,6 @@ export function CostAwareRun() {
             min={1}
             max={100}
             ladder={[2, 5, 10, 20]}
-            slider={false}
           />
           <NumberField
             label="evaluations after the design"
@@ -267,17 +273,8 @@ export function CostAwareRun() {
             max={40}
             integer
             ladder={[6, 12, 20, 30]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">
             <Player controller={playback} stamp={(v) => `${v} evaluations after the design`} />
           </div>

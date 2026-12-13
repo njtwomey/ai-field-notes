@@ -5,7 +5,7 @@ import { keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { onesUntilZero, parityAccuracyByLength, parityStates, type ParityReadout } from '../../_shared/parity'
 
@@ -53,8 +53,14 @@ export function ParityTracking() {
       cartesian(
         [
           lines([
-            { name: `h_t, λ = ${formatNumber(lambda)}`, x: example.t, y: hChosen, colour: tk.tab0, markers: true },
-            { name: 'h_t, λ = −1', x: example.t, y: hFlip, colour: tk.tab1, dash: 'dashed' },
+            {
+              name: `$h_t$, $\\lambda$ = ${formatNumber(lambda)}`,
+              x: example.t,
+              y: hChosen,
+              colour: tk.tab0,
+              markers: true,
+            },
+            { name: '$h_t$, $\\lambda = -1$', x: example.t, y: hFlip, colour: tk.tab1, dash: 'dashed' },
           ]),
           points([
             { name: 'one bits', x: example.ones, y: example.ones.map((t) => hChosen[t]), colour: tk.fg, size: 7 },
@@ -62,8 +68,8 @@ export function ParityTracking() {
         ],
         {
           figure: fig,
-          x: { label: 'position t in the example string', limits: [0, SHOWN] },
-          y: { label: 'state h_t', limits: [-1.05, 1.05] },
+          x: { label: 'position $t$ in the example string', limits: [0, SHOWN] },
+          y: { label: 'state $h_t$', limits: [-1.05, 1.05] },
         },
       ),
     [example, hChosen, hFlip, lambda, tk],
@@ -73,15 +79,15 @@ export function ParityTracking() {
       cartesian(
         [
           lines([
-            { name: `λ = ${formatNumber(lambda)}`, x: lengths, y: curves.chosen, colour: tk.tab0 },
-            { name: `λ = ${formatNumber(-lambda)}`, x: lengths, y: curves.opposite, colour: tk.tab2 },
-            { name: 'λ = −1', x: lengths, y: curves.flip, colour: tk.tab1, dash: 'dashed' },
+            { name: `$\\lambda$ = ${formatNumber(lambda)}`, x: lengths, y: curves.chosen, colour: tk.tab0 },
+            { name: `$\\lambda$ = ${formatNumber(-lambda)}`, x: lengths, y: curves.opposite, colour: tk.tab2 },
+            { name: '$\\lambda = -1$', x: lengths, y: curves.flip, colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'string length T', limits: [1, maxLength] },
-          y: { label: 'parity accuracy, all strings of length T', limits: [0.45, 1.02] },
+          x: { label: 'string length $T$', limits: [1, maxLength] },
+          y: { label: 'parity accuracy, all strings of length $T$', limits: [0.45, 1.02] },
         },
       ),
     [lengths, curves, lambda, maxLength, tk],
@@ -95,7 +101,7 @@ export function ParityTracking() {
       controls={
         <>
           <NumberField
-            label="transition λ for a one bit"
+            label="transition $\lambda$ for a one bit"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={-1}
@@ -104,7 +110,7 @@ export function ParityTracking() {
           />
           <Select label="readout" value={readout} options={READOUTS} onChange={(v) => set({ readout: v })} />
           <NumberField
-            label="binary digits kept b"
+            label="binary digits kept $b$"
             value={precision}
             onChange={(v) => set({ precision: v })}
             min={2}
@@ -113,7 +119,7 @@ export function ParityTracking() {
             ladder={[4, 8, 16]}
           />
           <NumberField
-            label="longest string T"
+            label="longest string $T$"
             value={maxLength}
             onChange={(v) => set({ maxLength: v })}
             min={8}
@@ -132,11 +138,11 @@ export function ParityTracking() {
           />
         </>
       }
-      caption="The state starts at 1 and is multiplied by λ at every one bit; zero bits leave it alone. After the rounding to b binary digits (toward zero), the state depends only on the number of ones. Top: the state over an example string, with the one bits marked, for the chosen λ and for λ = −1. Bottom: the best parity accuracy over all strings of each length, for the chosen λ, for −λ and for λ = −1, read by one threshold on the final state (what a linear output layer can do with one number) or by any function of it. With λ = −1 the sign is the parity at every length. A positive λ never changes the sign, so one threshold falls towards chance as T grows (0.60 at T = 16 for λ = 0.9); any function of the state helps only until λ^c falls below the last digit and every longer count collapses to 0. A negative λ with |λ| < 1 carries the parity in its sign, but loses it at the same count. Slide λ and raise b or T."
+      caption="The state starts at 1 and is multiplied by $\lambda$ at every one bit; zero bits leave it alone. After the rounding to $b$ binary digits (toward zero), the state depends only on the number of ones. Top: the state over an example string, with the one bits marked, for the chosen $\lambda$ and for $\lambda = -1$. Bottom: the best parity accuracy over all strings of each length, for the chosen $\lambda$, for $-\lambda$ and for $\lambda = -1$, read by one threshold on the final state (what a linear output layer can do with one number) or by any function of it. With $\lambda = -1$ the sign is the parity at every length. A positive $\lambda$ never changes the sign, so one threshold falls towards chance as $T$ grows (0.60 at $T = 16$ for $\lambda = 0.9$); any function of the state helps only until $\lambda^c$ falls below the last digit and every longer count collapses to 0. A negative $\lambda$ with $|\lambda| < 1$ carries the parity in its sign, but loses it at the same count. Slide $\lambda$ and raise $b$ or $T$."
       readouts={[
-        { label: 'accuracy at T = 16', value: formatNumber(at(16)) },
-        { label: 'accuracy at T = 64', value: formatNumber(at(64)) },
-        { label: `accuracy at T = ${maxLength}`, value: formatNumber(at(maxLength)) },
+        { label: 'accuracy at $T = 16$', value: formatNumber(at(16)) },
+        { label: 'accuracy at $T = 64$', value: formatNumber(at(64)) },
+        { label: `accuracy at $T$ = ${maxLength}`, value: formatNumber(at(maxLength)) },
         {
           label: 'ones before the state reaches 0',
           value: Math.abs(lambda) >= 1 ? 'never' : String(onesUntilZero(lambda, precision)),

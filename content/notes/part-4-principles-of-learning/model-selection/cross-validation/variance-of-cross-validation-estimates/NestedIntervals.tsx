@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points, referenceLines, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import { fmt, useLastResult } from '../_shared/figure'
 import type { NestedInput, NestedRow } from './nested-intervals.stage'
@@ -78,14 +78,28 @@ export function NestedIntervals() {
       cartesian(
         [
           ...(view[which].hit.length > 0
-            ? [segments(view[which].hit, { name: 'interval covers Err_D', colour: t.tab0, width: 2, opacity })]
+            ? [
+                segments(view[which].hit, {
+                  name: 'interval covers $\\mathrm{Err}_D$',
+                  colour: t.tab0,
+                  width: 2,
+                  opacity,
+                }),
+              ]
             : []),
           ...(view[which].miss.length > 0
-            ? [segments(view[which].miss, { name: 'interval misses Err_D', colour: t.tab1, width: 2, opacity })]
+            ? [
+                segments(view[which].miss, {
+                  name: 'interval misses $\\mathrm{Err}_D$',
+                  colour: t.tab1,
+                  width: 2,
+                  opacity,
+                }),
+              ]
             : []),
           ...(view.index.length > 0
             ? [
-                points([{ name: 'Err_D', x: view.index, y: view.err, colour: t.fg, size: 4, opacity }]),
+                points([{ name: '$\\mathrm{Err}_D$', x: view.index, y: view.err, colour: t.fg, size: 4, opacity }]),
                 referenceLines({ y: [{ value: view.average, label: 'Err' }] }, { colour: t.fg, dash: 'dashed' }),
               ]
             : []),
@@ -94,7 +108,7 @@ export function NestedIntervals() {
           figure: fig,
           title,
           x: {
-            label: 'replicate data set, sorted by Err_D',
+            label: 'replicate data set, sorted by $\\mathrm{Err}_D$',
             format: (x) => (Number.isInteger(x) ? String(x) : ''),
           },
           y: { label: 'mean squared error', limits: view.range },
@@ -108,11 +122,11 @@ export function NestedIntervals() {
   return (
     <FigureFrame
       readouts={[
-        { label: 'naive', value: fmt(view.naive.conditional), group: `covers Err_D${status}` },
-        { label: 'nested', value: fmt(view.nested.conditional), group: `covers Err_D${status}` },
-        { label: 'nominal', value: String(LEVEL), group: `covers Err_D${status}` },
-        { label: 'naive', value: fmt(view.naive.expected), group: 'covers Err' },
-        { label: 'nested', value: fmt(view.nested.expected), group: 'covers Err' },
+        { label: 'naive', value: fmt(view.naive.conditional), group: `covers $\\mathrm{Err}_D$${status}` },
+        { label: 'nested', value: fmt(view.nested.conditional), group: `covers $\\mathrm{Err}_D$${status}` },
+        { label: 'nominal', value: String(LEVEL), group: `covers $\\mathrm{Err}_D$${status}` },
+        { label: 'naive', value: fmt(view.naive.expected), group: 'covers $\\mathrm{Err}$' },
+        { label: 'nested', value: fmt(view.nested.expected), group: 'covers $\\mathrm{Err}$' },
         { label: 'naive', value: fmt(view.naive.width), group: 'mean interval width' },
         { label: 'nested', value: fmt(view.nested.width), group: 'mean interval width' },
         { label: 'standard error inflation', value: fmt(view.inflation), group: 'mean interval width' },
@@ -125,44 +139,40 @@ export function NestedIntervals() {
         <>
           <Select label="learner" value={learner} options={LEARNER_OPTIONS} onChange={(l) => set({ learner: l })} />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(x) => set({ n: x })}
             min={30}
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="inputs p"
+            label="inputs $p$"
             value={p}
             onChange={(x) => set({ p: x })}
             min={5}
             max={60}
             integer
             ladder={[5, 20, 40]}
-            slider={false}
           />
           <NumberField
-            label="folds K"
+            label="folds $K$"
             value={folds}
             onChange={(x) => set({ folds: x })}
             min={3}
             max={10}
             integer
             ladder={[3, 5, 10]}
-            slider={false}
           />
           <NumberField
-            label="repetitions R"
+            label="repetitions $R$"
             value={repetitions}
             onChange={(x) => set({ repetitions: x })}
             min={1}
             max={50}
             integer
             ladder={[3, 5, 10, 20]}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -172,11 +182,10 @@ export function NestedIntervals() {
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
         </>
       }
-      caption={`The data sets of the figure above (the same n, p and seeds), with ${LEVEL * 100}% intervals from R repetitions of K-fold cross-validation. Left: the naive interval, the cross-validation estimate ± 1.645 σ/√n, with σ the standard deviation of the n held-out losses. Right: Bates, Hastie and Tibshirani's nested cross-validation interval, centred on the bias-corrected estimate, with half-width 1.645 times the square root of the estimated mean squared error of cross-validation, which is clamped between 1 and √K times the naive standard error. Each column is one data set, sorted by the conditional error Err_D of the model fitted to all n rows, measured on ${TEST} fresh rows (dots). Intervals that miss their dot take the second colour; the dashed line is the average of Err_D, an estimate of Err. Each repetition fits K(K + 1)/2 models, so large K, R or replicate counts take several seconds; the study runs in the background.`}
+      caption={`The data sets of the figure above (the same $n$, $p$ and seeds), with ${LEVEL * 100}% intervals from $R$ repetitions of $K$-fold cross-validation. Left: the naive interval, the cross-validation estimate $\\pm 1.645\\, \\sigma/\\sqrt{n}$, with $\\sigma$ the standard deviation of the $n$ held-out losses. Right: Bates, Hastie and Tibshirani's nested cross-validation interval, centred on the bias-corrected estimate, with half-width 1.645 times the square root of the estimated mean squared error of cross-validation, which is clamped between 1 and $\\sqrt{K}$ times the naive standard error. Each column is one data set, sorted by the conditional error $\\mathrm{Err}_D$ of the model fitted to all $n$ rows, measured on ${TEST} fresh rows (dots). Intervals that miss their dot take the second colour; the dashed line is the average of $\\mathrm{Err}_D$, an estimate of $\\mathrm{Err}$. Each repetition fits $K(K + 1)/2$ models, so large $K$, $R$ or replicate counts take several seconds; the study runs in the background.`}
     >
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

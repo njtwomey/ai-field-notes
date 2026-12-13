@@ -42,11 +42,11 @@ export function FocalLossCurves() {
       cartesian(
         [
           lines([
-            { name: 'cross-entropy (γ = 0)', x: PT, y: CROSS_ENTROPY.loss, colour: t.tab0 },
+            { name: 'cross-entropy ($\\gamma = 0$)', x: PT, y: CROSS_ENTROPY.loss, colour: t.tab0 },
             { name: 'focal loss', x: PT, y: curves.loss, colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'p_t', limits: [0, 1] }, y: { label: 'loss', limits: [0, 5] } },
+        { figure: fig, x: { label: '$p_t$', limits: [0, 1] }, y: { label: 'loss', limits: [0, 5] } },
       ),
     [curves, t],
   )
@@ -55,11 +55,15 @@ export function FocalLossCurves() {
       cartesian(
         [
           lines([
-            { name: 'cross-entropy (γ = 0)', x: PT, y: CROSS_ENTROPY.gradient, colour: t.tab0 },
+            { name: 'cross-entropy ($\\gamma = 0$)', x: PT, y: CROSS_ENTROPY.gradient, colour: t.tab0 },
             { name: 'focal loss', x: PT, y: curves.gradient, colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'p_t', limits: [0, 1] }, y: { label: '|∂ loss / ∂ logit|', limits: [0, 1.2] } },
+        {
+          figure: fig,
+          x: { label: '$p_t$', limits: [0, 1] },
+          y: { label: '$|\\partial \\text{loss} / \\partial \\text{logit}|$', limits: [0, 1.2] },
+        },
       ),
     [curves, t],
   )
@@ -70,7 +74,7 @@ export function FocalLossCurves() {
       min={0.01}
       max={0.99}
       step={PT_STEP}
-      label="p_t"
+      label="$p_t$"
       onChange={(v) => set({ pt: snapPt(v) })}
     />
   )
@@ -80,20 +84,19 @@ export function FocalLossCurves() {
       width="fill"
       height="auto"
       title="Focal loss down-weights easy examples"
-      caption="Left: loss against p_t, the probability the model gives the true class. Right: the size of the gradient with respect to the logit. Drag the vertical line to an example's p_t; the readout gives the factor by which focal loss scales its loss and its gradient relative to cross-entropy. Well-classified examples (p_t near 1) are suppressed by roughly (1 − p_t)^γ; badly classified ones keep most of their gradient."
+      caption="Left: loss against $p_t$, the probability the model gives the true class. Right: the size of the gradient with respect to the logit. Drag the vertical line to an example's $p_t$; the readout gives the factor by which focal loss scales its loss and its gradient relative to cross-entropy. Well-classified examples ($p_t$ near 1) are suppressed by roughly $(1 - p_t)^\gamma$; badly classified ones keep most of their gradient."
       controls={
         <>
           <NumberField
-            label="focusing parameter γ"
+            label="focusing parameter $\gamma$"
             value={values.gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}
             max={5}
             step={0.1}
-            slider={false}
           />
           <NumberField
-            label="true-class probability p_t"
+            label="true-class probability $p_t$"
             value={values.pt}
             onChange={(v) => set({ pt: v })}
             min={0.01}
@@ -103,7 +106,7 @@ export function FocalLossCurves() {
         </>
       }
       readouts={[
-        { label: 'loss factor (1 − p_t)^γ', value: formatNumber(lossRatio) },
+        { label: 'loss factor $(1 - p_t)^\\gamma$', value: formatNumber(lossRatio) },
         { label: 'loss reduced by', value: `${formatNumber(1 / lossRatio)}×` },
         { label: 'gradient factor', value: formatNumber(gradRatio) },
         { label: 'gradient reduced by', value: `${formatNumber(1 / gradRatio)}×` },

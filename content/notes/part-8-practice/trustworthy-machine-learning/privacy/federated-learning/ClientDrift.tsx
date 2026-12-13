@@ -47,7 +47,7 @@ export function ClientDrift() {
         {
           figure: fig,
           x: { label: 'communication round', limits: [0, ROUNDS] },
-          y: { label: 'server parameter w', limits: [-1, 1] },
+          y: { label: 'server parameter $w$', limits: [-1, 1] },
         },
       ),
     [optimum, rounds, path, t],
@@ -59,11 +59,11 @@ export function ClientDrift() {
       height="auto"
       title="Client drift in federated averaging"
       purpose="Change the number of local steps and the second client's curvature to see federated averaging settle away from the global optimum."
-      caption="Two clients with equal weight hold quadratic losses with optima at 0 and 1 and curvatures 1 and a₂. Each round, both run s local gradient steps with step size 0.1 from the server model, and the server averages. With one local step FedAvg is gradient descent on the global loss and converges to the dashed global optimum. With more local steps it converges faster but to the wrong point, pulled towards 0.5, the plain average of the clients' optima."
+      caption="Two clients with equal weight hold quadratic losses with optima at 0 and 1 and curvatures 1 and $a_2$. Each round, both run $s$ local gradient steps with step size 0.1 from the server model, and the server averages. With one local step FedAvg is gradient descent on the global loss and converges to the dashed global optimum. With more local steps it converges faster but to the wrong point, pulled towards 0.5, the plain average of the clients' optima."
       controls={
         <>
           <NumberField
-            label="local steps s"
+            label="local steps $s$"
             value={steps}
             onChange={(v) => set({ steps: v })}
             min={1}
@@ -72,7 +72,7 @@ export function ClientDrift() {
             integer
           />
           <NumberField
-            label="curvature of client 2, a₂"
+            label="curvature of client 2, $a_2$"
             value={a2}
             onChange={(v) => set({ a2: v })}
             min={0.5}

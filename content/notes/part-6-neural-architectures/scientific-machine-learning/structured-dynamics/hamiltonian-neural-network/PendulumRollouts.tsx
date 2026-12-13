@@ -8,11 +8,11 @@ import {
   NumberField,
   ResponsiveChart,
   SeedInput,
-  Select,
   useJob,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -142,8 +142,8 @@ export function PendulumRollouts() {
         {
           figure: fig,
           title: 'phase portrait',
-          x: { label: 'angle q', limits: [-3.2, 3.2] },
-          y: { label: 'momentum p', limits: [-2.6, 2.6] },
+          x: { label: 'angle $q$', limits: [-3.2, 3.2] },
+          y: { label: 'momentum $p$', limits: [-2.6, 2.6] },
         },
       ),
     [models, rollout, q0, p0, fade, t],
@@ -166,7 +166,7 @@ export function PendulumRollouts() {
                 { name: 'neural ODE', x: rollout.times, y: rollout.baseline.energy, colour: t.tab1, opacity: fade },
                 { name: 'Hamiltonian network', x: rollout.times, y: rollout.hnn.energy, colour: t.tab0, opacity: fade },
                 {
-                  name: 'learned energy H_θ (shifted)',
+                  name: 'learned energy $H_\\theta$ (shifted)',
                   x: rollout.times,
                   y: rollout.learnedEnergy,
                   colour: t.tab0,
@@ -178,8 +178,8 @@ export function PendulumRollouts() {
           : [],
         {
           figure: fig,
-          title: 'true energy H(q, p) along each trajectory',
-          x: { label: 'time t', limits: [0, horizon] },
+          title: 'true energy $H(q, p)$ along each trajectory',
+          x: { label: 'time $t$', limits: [0, horizon] },
           y: { label: 'energy', limits: [0, 3.5] },
         },
       ),
@@ -204,12 +204,12 @@ export function PendulumRollouts() {
       width="fill"
       height="auto"
       title="Energy drift: a neural ODE against a Hamiltonian network"
-      caption={`Both models are trained with Adam on the same 200 noisy observations of the pendulum H(q, p) = p²/2 + 1 − cos q (grey dots): 20 swings started at the bottom with energies between 0.2 and 1.4, each seen 10 times 0.6 apart, with Gaussian noise of standard deviation σ on every state and time derivative. The neural ODE is a tanh network with two hidden layers of 32 units mapping (q, p) to (dq/dt, dp/dt); the Hamiltonian network is the same network with one output, H_θ(q, p), whose field is (∂H_θ/∂p, −∂H_θ/∂q). Each is rolled out from the start point with the chosen fixed-step solver and step h; the true pendulum (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the network's own energy H_θ along its rollout (dotted, shifted to agree at t = 0). Drag the start point in the phase portrait; a start outside the band of training energies asks both models to extrapolate.`}
+      caption={`Both models are trained with Adam on the same 200 noisy observations of the pendulum $H(q, p) = p^2/2 + 1 - \\cos q$ (grey dots): 20 swings started at the bottom with energies between 0.2 and 1.4, each seen 10 times 0.6 apart, with Gaussian noise of standard deviation $\\sigma$ on every state and time derivative. The neural ODE is a tanh network with two hidden layers of 32 units mapping $(q, p)$ to $(dq/dt, dp/dt)$; the Hamiltonian network is the same network with one output, $H_\\theta(q, p)$, whose field is $(\\partial H_\\theta/\\partial p, -\\partial H_\\theta/\\partial q)$. Each is rolled out from the start point with the chosen fixed-step solver and step $h$; the true pendulum (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the network's own energy $H_\\theta$ along its rollout (dotted, shifted to agree at $t = 0$). Drag the start point in the phase portrait; a start outside the band of training energies asks both models to extrapolate.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="observation noise σ"
+              label="observation noise $\sigma$"
               value={noise}
               onChange={(v) => set({ noise: v })}
               min={0}
@@ -239,7 +239,7 @@ export function PendulumRollouts() {
           <div className="flex flex-wrap items-end gap-3">
             <Select label="solver" value={solver} options={SOLVERS} onChange={(v) => set({ solver: v })} />
             <NumberField
-              label="step h"
+              label="step $h$"
               value={dt}
               onChange={(v) => set({ dt: v })}
               min={0.02}
@@ -248,7 +248,7 @@ export function PendulumRollouts() {
               ladder={[0.05, 0.1, 0.2]}
             />
             <NumberField
-              label="horizon T"
+              label="horizon $T$"
               value={horizon}
               onChange={(v) => set({ horizon: v })}
               min={5}
@@ -261,9 +261,9 @@ export function PendulumRollouts() {
       }
       readouts={[
         { label: 'status', value: status },
-        { label: 'start energy H(q₀, p₀)', value: formatNumber(pendulumEnergy(q0, p0)) },
-        { label: 'neural ODE energy at T', value: stale ? '…' : last(rollout?.baseline.energy) },
-        { label: 'Hamiltonian network energy at T', value: stale ? '…' : last(rollout?.hnn.energy) },
+        { label: 'start energy $H(q_0, p_0)$', value: formatNumber(pendulumEnergy(q0, p0)) },
+        { label: 'neural ODE energy at $T$', value: stale ? '…' : last(rollout?.baseline.energy) },
+        { label: 'Hamiltonian network energy at $T$', value: stale ? '…' : last(rollout?.hnn.energy) },
         {
           label: 'training MSE (ODE / HNN)',
           value: models ? `${formatNumber(models.baselineLoss)} / ${formatNumber(models.hnnLoss)}` : '…',

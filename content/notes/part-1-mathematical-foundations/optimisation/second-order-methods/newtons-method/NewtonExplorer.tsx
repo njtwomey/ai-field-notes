@@ -9,10 +9,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -31,7 +31,7 @@ type Problem = {
 
 const PROBLEMS: Record<FunctionId, Problem> = {
   logcosh: {
-    label: 'log cosh x',
+    label: '$\\log \\cosh x$',
     f: (x) => Math.log(Math.cosh(x)),
     d1: (x) => Math.tanh(x),
     d2: (x) => 1 / Math.cosh(x) ** 2,
@@ -40,7 +40,7 @@ const PROBLEMS: Record<FunctionId, Problem> = {
     minimiser: 0,
   },
   well: {
-    label: 'x⁴/4 − x²/2 + x/10',
+    label: '$x^4/4 - x^2/2 + x/10$',
     f: (x) => x ** 4 / 4 - x ** 2 / 2 + x / 10,
     d1: (x) => x ** 3 - x + 0.1,
     d2: (x) => 3 * x ** 2 - 1,
@@ -49,7 +49,7 @@ const PROBLEMS: Record<FunctionId, Problem> = {
     minimiser: -1.0466805318046022,
   },
   cycle: {
-    label: 'x⁴/4 − x² + 2x',
+    label: '$x^4/4 - x^2 + 2x$',
     f: (x) => x ** 4 / 4 - x ** 2 + 2 * x,
     d1: (x) => x ** 3 - 2 * x + 2,
     d2: (x) => 3 * x ** 2 - 2,
@@ -156,7 +156,7 @@ export function NewtonExplorer() {
       return cartesian(
         [
           lines([
-            { name: 'f', x: grid, y: grid.map(p.f), colour: tokens.tab0 },
+            { name: '$f$', x: grid, y: grid.map(p.f), colour: tokens.tab0 },
             {
               name: 'quadratic model at start',
               x: grid,
@@ -168,7 +168,7 @@ export function NewtonExplorer() {
           ]),
           points([{ name: 'iterates', x: inRange, y: inRange.map(p.f), colour: tokens.tab1 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: p.range }, y: { label: 'f(x)', limits: [yMin, yMax] } },
+        { figure: fig, x: { label: '$x$', limits: p.range }, y: { label: '$f(x)$', limits: [yMin, yMax] } },
       )
     },
     [p, lo, hi, xs, start, grid, yMin, yMax, tokens],
@@ -182,10 +182,10 @@ export function NewtonExplorer() {
   const gRange = useHeld(decades(gradients))
   const buildGradients = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|f′(x_k)|', x: xs.map((_, k) => k), y: gradients, colour: tokens.tab1 }])], {
+      cartesian([lines([{ name: "$|f'(x_k)|$", x: xs.map((_, k) => k), y: gradients, colour: tokens.tab1 }])], {
         figure: fig,
-        x: { label: 'iteration k', limits: kRange },
-        y: { label: '|f′(x_k)|', scale: 'log', limits: gRange },
+        x: { label: 'iteration $k$', limits: kRange },
+        y: { label: "$|f'(x_k)|$", scale: 'log', limits: gRange },
       }),
     [xs, gradients, kRange, gRange, tokens],
   )
@@ -208,7 +208,7 @@ export function NewtonExplorer() {
       width="fill"
       height="auto"
       title="Newton's method in one dimension"
-      caption="Left: the function, the quadratic model at the start (dashed) and the Newton iterates joined in order. Drag the vertical line, or use the slider, to move the start. Each pure Newton step jumps to the stationary point of the current quadratic model. Right: |f′| per iteration on a log scale; quadratic convergence shows as a curve that bends sharply downward. Damped Newton halves the step until the function decreases enough, and steps along −f′ where the curvature is negative."
+      caption="Left: the function, the quadratic model at the start (dashed) and the Newton iterates joined in order. Drag the vertical line, or use the slider, to move the start. Each pure Newton step jumps to the stationary point of the current quadratic model. Right: $|f'|$ per iteration on a log scale; quadratic convergence shows as a curve that bends sharply downward. Damped Newton halves the step until the function decreases enough, and steps along $-f'$ where the curvature is negative."
       controls={
         <>
           <Select
@@ -217,12 +217,12 @@ export function NewtonExplorer() {
             options={FN_IDS.map((id) => ({ value: id, label: PROBLEMS[id].label }))}
             onChange={(fn) => set({ fn })}
           />
-          <NumberField label="start x₀" value={start} onChange={setStart} min={lo} max={hi} step={0.01} />
+          <NumberField label="start $x_0$" value={start} onChange={setStart} min={lo} max={hi} step={0.01} />
           <Toggle label="damped (backtracking)" value={damped} onChange={(on) => set({ damped: on })} />
         </>
       }
       readouts={[
-        { label: 'f″(x₀)', value: formatNumber(p.d2(start)) },
+        { label: "$f''(x_0)$", value: formatNumber(p.d2(start)) },
         { label: 'last iterate', value: diverged ? '∞' : formatNumber(last) },
         { label: 'outcome', value: status },
       ]}

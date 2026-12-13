@@ -95,12 +95,12 @@ export function WienerDenoising() {
       cartesian(
         [
           lines([
-            { name: 'noisy input x[n]', x: T, y: shown.x, colour: tokens.muted, width: 1, opacity: 0.7 },
-            { name: 'clean signal s[n]', x: T, y: shown.s, colour: tokens.tab0, dash: 'dashed' },
-            { name: 'Wiener output y[n]', x: T, y: shown.y, colour: tokens.tab1 },
+            { name: 'noisy input $x[n]$', x: T, y: shown.x, colour: tokens.muted, width: 1, opacity: 0.7 },
+            { name: 'clean signal $s[n]$', x: T, y: shown.s, colour: tokens.tab0, dash: 'dashed' },
+            { name: 'Wiener output $y[n]$', x: T, y: shown.y, colour: tokens.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'n', limits: nRange }, y: { label: 'amplitude', limits: ampRange } },
+        { figure: fig, x: { label: '$n$', limits: nRange }, y: { label: 'amplitude', limits: ampRange } },
       ),
     [shown, nRange, ampRange, tokens],
   )
@@ -126,7 +126,7 @@ export function WienerDenoising() {
         ],
         {
           figure: fig,
-          x: { label: 'ω (rad/sample)', limits: [0, Math.PI] },
+          x: { label: '$\\omega$ (rad/sample)', limits: [0, Math.PI] },
           y: { label: 'gain (dB)', limits: [-40, 5] },
         },
       ),
@@ -138,11 +138,11 @@ export function WienerDenoising() {
       width="fill"
       height="auto"
       title="Wiener filtering an AR(1) signal in white noise"
-      caption="The signal is s[n] = a s[n−1] + w[n] with unit-variance white w; the observation adds white noise at the chosen SNR. The FIR Wiener taps solve the Wiener–Hopf equations R w = p using the model's exact correlations. Left: a stretch of the clean, noisy and filtered signals. Right: the filter's magnitude response against the ideal noncausal gain S_s/(S_s + S_v), which passes frequencies where the signal dominates the noise. More taps, a stronger pole or a higher SNR all lower the error."
+      caption="The signal is $s[n] = a s[n-1] + w[n]$ with unit-variance white $w$; the observation adds white noise at the chosen SNR. The FIR Wiener taps solve the Wiener–Hopf equations $R \mathbf{w} = \mathbf{p}$ using the model's exact correlations. Left: a stretch of the clean, noisy and filtered signals. Right: the filter's magnitude response against the ideal noncausal gain $S_s/(S_s + S_v)$, which passes frequencies where the signal dominates the noise. More taps, a stronger pole or a higher SNR all lower the error."
       controls={
         <Controls>
           <NumberField
-            label="AR pole a"
+            label="AR pole $a$"
             value={values.pole}
             onChange={(v) => set({ pole: v })}
             min={0}
@@ -158,7 +158,7 @@ export function WienerDenoising() {
             integer
           />
           <NumberField
-            label="filter taps M"
+            label="filter taps $M$"
             value={values.taps}
             onChange={(v) => set({ taps: v })}
             min={1}
@@ -169,12 +169,12 @@ export function WienerDenoising() {
         </Controls>
       }
       readouts={[
-        { label: 'σ_s², σ_v²', value: `${formatNumber(r.varS)}, ${formatNumber(r.varV)}` },
+        { label: '$\\sigma_s^2$, $\\sigma_v^2$', value: `${formatNumber(r.varS)}, ${formatNumber(r.varV)}` },
         { label: 'theoretical MSE', value: formatNumber(r.mse) },
         { label: 'empirical MSE, filtered', value: formatNumber(r.empFiltered) },
         { label: 'empirical MSE, unfiltered', value: formatNumber(r.empNoisy) },
         {
-          label: 'w₀, w₁, w₂',
+          label: '$w_0, w_1, w_2$',
           value: r.w
             .slice(0, 3)
             .map((v) => formatNumber(v))

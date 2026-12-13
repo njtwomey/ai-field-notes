@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
@@ -19,7 +19,7 @@ import {
 const CITY_OPTIONS = CITIES.map((name, i) => ({ value: String(i), label: name }))
 const INTERVENTIONS: { value: Intervention; label: string }[] = [
   { value: 'none', label: 'none' },
-  { value: 'inhibit', label: 'inhibit the state feature (×−1)' },
+  { value: 'inhibit', label: 'inhibit the state feature ($\\times -1$)' },
   { value: 'swap', label: 'swap in the next state' },
 ]
 const GRID = Array.from({ length: 61 }, (_, i) => i / 100)
@@ -70,8 +70,8 @@ export function CircuitGraph() {
           n.layer === 0
             ? `token: ${n.label}`
             : n.layer === 3
-              ? `${n.label}  p = ${fmt(p)}`
-              : `${n.label}  a = ${fmt(n.value)}${n.clamped ? ' (set)' : ''}`,
+              ? `${n.label}  $p$ = ${fmt(p)}`
+              : `${n.label}  $a$ = ${fmt(n.value)}${n.clamped ? ' (set)' : ''}`,
         ...(n.layer === 3 ? { shade: p, highlight: p === top } : {}),
       }
     })
@@ -111,7 +111,7 @@ export function CircuitGraph() {
       width="fill"
       height="auto"
       title="An attribution graph and its pruning"
-      caption={`A two-layer replacement model built by hand reads one city and outputs the capital of its state. Its 24-dimensional residual stream holds 12 overlapping random directions, one per city, state and capital. Transcoder 1 (orange) has a feature per state that reads the state's two cities and writes the state's direction, and a Dallas feature that writes a little of Austin's direction directly. Transcoder 2 (green) has a "say capital" feature per state that reads the state and writes its capital while pushing the other capitals down. Each box is an active feature with its activation a, or an output with its probability. Each arrow is a direct linear effect a_s (d_s · e_t): blue raises the target, red lowers it, heavy arrows carry at least half of the target's input. An edge is kept when its share of the target's total absolute input reaches the threshold; drag the line on the chart to move it, and features left with no input or no output are dropped. Small edges and weakly active features come from the overlap of the directions and disappear first; the two-hop path city → state → say capital survives longest. For Dallas the shortcut feature adds a second, direct path to Austin. The interventions set the state feature to minus its activation, or move its activation to the next state's feature, and recompute the rest: for Houston the swap turns Austin into Sacramento, for Dallas the shortcut keeps Austin competitive.`}
+      caption={`A two-layer replacement model built by hand reads one city and outputs the capital of its state. Its 24-dimensional residual stream holds 12 overlapping random directions, one per city, state and capital. Transcoder 1 (orange) has a feature per state that reads the state's two cities and writes the state's direction, and a Dallas feature that writes a little of Austin's direction directly. Transcoder 2 (green) has a "say capital" feature per state that reads the state and writes its capital while pushing the other capitals down. Each box is an active feature with its activation $a$, or an output with its probability. Each arrow is a direct linear effect $a_s (d_s \\cdot e_t)$: blue raises the target, red lowers it, heavy arrows carry at least half of the target's input. An edge is kept when its share of the target's total absolute input reaches the threshold; drag the line on the chart to move it, and features left with no input or no output are dropped. Small edges and weakly active features come from the overlap of the directions and disappear first; the two-hop path city → state → say capital survives longest. For Dallas the shortcut feature adds a second, direct path to Austin. The interventions set the state feature to minus its activation, or move its activation to the next state's feature, and recompute the rest: for Houston the swap turns Austin into Sacramento, for Dallas the shortcut keeps Austin competitive.`}
       controls={
         <>
           <Choice label="city" value={city} options={CITY_OPTIONS} onChange={(v) => set({ city: v })} width="auto" />
@@ -126,7 +126,7 @@ export function CircuitGraph() {
       }
       readouts={[
         { label: 'threshold', value: fmt(threshold) },
-        ...CAPITALS.map((name, k) => ({ label: `p(${name})`, value: fmt(graph.probabilities[k] ?? 0) })),
+        ...CAPITALS.map((name, k) => ({ label: `$p$(${name})`, value: fmt(graph.probabilities[k] ?? 0) })),
         { label: 'state feature', value: STATES[state] ?? '' },
         {
           label: 'features, edges kept',

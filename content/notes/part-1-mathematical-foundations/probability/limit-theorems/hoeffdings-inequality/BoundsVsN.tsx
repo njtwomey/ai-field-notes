@@ -48,14 +48,14 @@ export function BoundsVsN() {
         [
           lines([
             { name: 'exact', x: NS, y: curves.exact, colour: tk.tab0 },
-            { name: 'Chebyshev p(1−p)/(nε²)', x: NS, y: curves.chebyshev, colour: tk.tab1 },
-            { name: 'Hoeffding 2e^(−2nε²)', x: NS, y: curves.hoeffding, colour: tk.tab2 },
+            { name: 'Chebyshev $p(1-p)/(n\\varepsilon^2)$', x: NS, y: curves.chebyshev, colour: tk.tab1 },
+            { name: 'Hoeffding $2e^{-2n\\varepsilon^2}$', x: NS, y: curves.hoeffding, colour: tk.tab2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'n', limits: [NS[0] ?? 10, NS[NS.length - 1] ?? 600] },
-          y: { label: 'P(|X̄ − p| ≥ ε)', scale: 'log', limits: [FLOOR, 1] },
+          x: { label: '$n$', limits: [NS[0] ?? 10, NS[NS.length - 1] ?? 600] },
+          y: { label: '$P(|\\bar{X} - p| \\ge \\varepsilon)$', scale: 'log', limits: [FLOOR, 1] },
         },
       ),
     [curves, tk],
@@ -66,11 +66,11 @@ export function BoundsVsN() {
       width="fill"
       height="auto"
       title="Chebyshev and Hoeffding against the exact tail"
-      caption="The probability that the mean of n Bernoulli(p) draws misses p by at least ε. The Chebyshev bound falls like 1/n, the Hoeffding bound and the exact tail fall exponentially. Hoeffding ignores the variance, so it is loosest when p is near 0 or 1, where Chebyshev can win for small n."
+      caption="The probability that the mean of $n$ Bernoulli($p$) draws misses $p$ by at least $\varepsilon$. The Chebyshev bound falls like $1/n$, the Hoeffding bound and the exact tail fall exponentially. Hoeffding ignores the variance, so it is loosest when $p$ is near 0 or 1, where Chebyshev can win for small $n$."
       controls={
         <>
           <NumberField
-            label="deviation ε"
+            label="deviation $\varepsilon$"
             value={state.eps}
             onChange={(eps) => set({ eps })}
             min={0.02}
@@ -78,7 +78,7 @@ export function BoundsVsN() {
             step={0.01}
           />
           <NumberField
-            label="success probability p"
+            label="success probability $p$"
             value={state.p}
             onChange={(p) => set({ p })}
             min={0.05}
@@ -88,8 +88,8 @@ export function BoundsVsN() {
         </>
       }
       readouts={[
-        { label: 'n for Chebyshev ≤ 0.05', value: formatNumber(nCheb) },
-        { label: 'n for Hoeffding ≤ 0.05', value: formatNumber(nHoeff) },
+        { label: '$n$ for Chebyshev $\\le 0.05$', value: formatNumber(nCheb) },
+        { label: '$n$ for Hoeffding $\\le 0.05$', value: formatNumber(nHoeff) },
       ]}
     >
       <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={build} />

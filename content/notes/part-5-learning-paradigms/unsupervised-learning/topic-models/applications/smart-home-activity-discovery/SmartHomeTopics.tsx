@@ -113,7 +113,7 @@ export function SmartHomeTopics() {
             integer
           />
           <NumberField
-            label="minimum document duration t_th (min)"
+            label="minimum document duration $t_{\mathrm{th}}$ (min)"
             value={state.threshold}
             onChange={(threshold) => set({ threshold })}
             min={0}
@@ -122,7 +122,7 @@ export function SmartHomeTopics() {
             integer
           />
           <NumberField
-            label="topics K"
+            label="topics $K$"
             value={state.K}
             onChange={(K) => set({ K })}
             min={3}

@@ -56,7 +56,7 @@ export function MultiHeadDiagram() {
       height="auto"
       exportFormats={[]}
       title="Multi-head attention"
-      caption="Read from the bottom. Each head projects the queries, keys and values into its own subspace with its own matrices and runs scaled dot-product attention there, so each head produces its own attention weights. The h head outputs are concatenated back to width h times d_v and mixed by the output projection."
+      caption="Read from the bottom. Each head projects the queries, keys and values into its own subspace with its own matrices and runs scaled dot-product attention there, so each head produces its own attention weights. The $h$ head outputs are concatenated back to width $h$ times $d_v$ and mixed by the output projection."
     >
       <Diagram
         spec={spec}

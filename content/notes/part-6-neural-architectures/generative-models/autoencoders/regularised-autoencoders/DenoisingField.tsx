@@ -64,7 +64,7 @@ export function DenoisingField() {
           vectorField(field, { colour: t.tab0, width: 1, head: 5 }),
           lines([
             {
-              name: 'circle of radius 0.2 around x̃',
+              name: 'circle of radius 0.2 around $\\tilde{x}$',
               x: ring.map(([u]) => probe[0] + u),
               y: ring.map(([, v]) => probe[1] + v),
               colour: t.fg,
@@ -81,10 +81,17 @@ export function DenoisingField() {
           ]),
           vectorField([{ from: probe, to: here.mean, magnitude: 1 }], { colour: t.fg, width: 2, head: 9 }),
           points([
-            { name: 'E[x | x̃]', x: [here.mean[0]], y: [here.mean[1]], colour: t.fg, symbol: 'diamond', size: 10 },
+            {
+              name: '$\\mathbb{E}[x \\mid \\tilde{x}]$',
+              x: [here.mean[0]],
+              y: [here.mean[1]],
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
+            },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: XR }, y: { label: 'x₂', limits: YR } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: XR }, y: { label: '$x_2$', limits: YR } },
       )
     },
     [field, here, probe, t],
@@ -98,10 +105,10 @@ export function DenoisingField() {
       width="fill"
       height="auto"
       title="The optimal denoising autoencoder of two moons"
-      caption={`The data are 200 points on two moons. A clean point x is corrupted to x̃ = x + σε with ε ~ N(0, I), and the best possible denoiser under squared error returns E[x | x̃], computed here exactly by treating each training point as a narrow Gaussian (standard deviation ${SPREAD}). Blue arrows run from grid points x̃ to E[x | x̃]; their length is σ² times the score ∇ log p_σ(x̃) of the noised data. Drag the dark corrupted point x̃: the black arrow is its reconstruction, the dashed circle is a ball of radius ${RADIUS} around it, and the orange ellipse is that ball's image under the denoiser's Jacobian Cov[x | x̃] / σ². The ellipse is flat across the moon and long along it: the reconstruction ignores perturbations off the data and follows those along the data, which is what a contractive autoencoder asks of its encoder. Between the moons, where x̃ could have come from either, the Jacobian is large: a small move switches the moon the reconstruction lands on. Small σ moves only points near the data and snaps them onto it; large σ pulls everything towards the overall mean.`}
+      caption={`The data are 200 points on two moons. A clean point $x$ is corrupted to $\\tilde{x} = x + \\sigma\\varepsilon$ with $\\varepsilon \\sim \\mathcal{N}(0, I)$, and the best possible denoiser under squared error returns $\\mathbb{E}[x \\mid \\tilde{x}]$, computed here exactly by treating each training point as a narrow Gaussian (standard deviation ${SPREAD}). Blue arrows run from grid points $\\tilde{x}$ to $\\mathbb{E}[x \\mid \\tilde{x}]$; their length is $\\sigma^2$ times the score $\\nabla \\log p_\\sigma(\\tilde{x})$ of the noised data. Drag the dark corrupted point $\\tilde{x}$: the black arrow is its reconstruction, the dashed circle is a ball of radius ${RADIUS} around it, and the orange ellipse is that ball's image under the denoiser's Jacobian $\\mathrm{Cov}[x \\mid \\tilde{x}] / \\sigma^2$. The ellipse is flat across the moon and long along it: the reconstruction ignores perturbations off the data and follows those along the data, which is what a contractive autoencoder asks of its encoder. Between the moons, where $\\tilde{x}$ could have come from either, the Jacobian is large: a small move switches the moon the reconstruction lands on. Small $\\sigma$ moves only points near the data and snaps them onto it; large $\\sigma$ pulls everything towards the overall mean.`}
       controls={
         <NumberField
-          label="noise σ"
+          label="noise $\sigma$"
           value={sigma}
           onChange={(v) => set({ sigma: Math.min(1, Math.max(0.05, v)) })}
           min={0.05}
@@ -111,16 +118,19 @@ export function DenoisingField() {
         />
       }
       readouts={[
-        { label: 'expected error of the identity map, 2σ²', value: formatNumber(2 * sigma * sigma, { digits: 3 }) },
         {
-          label: 'move ‖E[x | x̃] − x̃‖',
+          label: 'expected error of the identity map, $2\\sigma^2$',
+          value: formatNumber(2 * sigma * sigma, { digits: 3 }),
+        },
+        {
+          label: 'move $\\|\\mathbb{E}[x \\mid \\tilde{x}] - \\tilde{x}\\|$',
           value: formatNumber(Math.hypot(here.mean[0] - probe[0], here.mean[1] - probe[1]), { digits: 3 }),
         },
         {
           label: 'Jacobian eigenvalues (smallest, largest)',
           value: `${formatNumber(smallest, { digits: 2 })}, ${formatNumber(largest, { digits: 2 })}`,
         },
-        { label: 'squared Frobenius norm ‖J‖²_F', value: formatNumber(frob, { digits: 3 }) },
+        { label: 'squared Frobenius norm $\\|J\\|_F^2$', value: formatNumber(frob, { digits: 3 }) },
       ]}
     >
       <ResponsiveChart

@@ -5,10 +5,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import {
@@ -72,7 +72,7 @@ export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh'
         profile: propagate(d, { activation: values.activation, init: values.init, depth: values.depth }),
       },
       {
-        name: `residual, α = ${formatNumber(values.alpha)}`,
+        name: `residual, $\\alpha$ = ${formatNumber(values.alpha)}`,
         slot: 1,
         profile: propagate(d, {
           activation: values.activation,
@@ -104,20 +104,23 @@ export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh'
         ],
         {
           figure: fig,
-          x: { label: 'layer l', limits: layerRange },
+          x: { label: 'layer $l$', limits: layerRange },
           y: { label, scale: 'log', limits: range },
         },
       )
     },
     [profiles, values.depth, layerRange, tokens],
   )
-  const buildActivation = useMemo(() => panel('activation', 'RMS of hₗ', activationRange), [panel, activationRange])
-  const buildGradient = useMemo(() => panel('gradient', 'RMS of ∂ℓ/∂hₗ', gradientRange), [panel, gradientRange])
+  const buildActivation = useMemo(() => panel('activation', 'RMS of $h_l$', activationRange), [panel, activationRange])
+  const buildGradient = useMemo(
+    () => panel('gradient', 'RMS of $\\partial \\ell/\\partial h_l$', gradientRange),
+    [panel, gradientRange],
+  )
 
   const caption =
     variant === 'init'
-      ? `A ${values.depth}-layer network of width ${WIDTH}, evaluated on a batch of ${BATCH} standard-normal inputs, with weights drawn from each initialisation. Left: the root mean square of the activations hₗ at each layer. Right: the root mean square of the gradient ∂ℓ/∂hₗ, started from a standard-normal gradient at the top. The vertical axes are logarithmic. Xavier keeps a linear network at scale 1; He keeps a ReLU network near 1; the small fixed variance shrinks both signals by orders of magnitude.`
-      : `The same ${values.depth}-layer network of width ${WIDTH}, with plain layers hₗ = φ(Wₗhₗ₋₁) and with residual layers hₗ = hₗ₋₁ + α Wₗφ(hₗ₋₁). Left: activation RMS per layer. Right: gradient RMS per layer, started from a standard-normal gradient at the top; the vertical axes are logarithmic. With He initialisation and α = 1 the residual stack's mean square doubles at every layer. With α = 1/√L = ${formatNumber(1 / Math.sqrt(values.depth))} it grows by a factor of about e ≈ 2.7 over the whole stack. With a tiny branch initialisation the residual stack is close to the identity, while the plain stack's signals vanish.`
+      ? `A ${values.depth}-layer network of width ${WIDTH}, evaluated on a batch of ${BATCH} standard-normal inputs, with weights drawn from each initialisation. Left: the root mean square of the activations $h_l$ at each layer. Right: the root mean square of the gradient $\\partial \\ell/\\partial h_l$, started from a standard-normal gradient at the top. The vertical axes are logarithmic. Xavier keeps a linear network at scale 1; He keeps a ReLU network near 1; the small fixed variance shrinks both signals by orders of magnitude.`
+      : `The same ${values.depth}-layer network of width ${WIDTH}, with plain layers $h_l = \\varphi(W_l h_{l-1})$ and with residual layers $h_l = h_{l-1} + \\alpha W_l \\varphi(h_{l-1})$. Left: activation RMS per layer. Right: gradient RMS per layer, started from a standard-normal gradient at the top; the vertical axes are logarithmic. With He initialisation and $\\alpha = 1$ the residual stack's mean square doubles at every layer. With $\\alpha = 1/\\sqrt{L}$ = ${formatNumber(1 / Math.sqrt(values.depth))} it grows by a factor of about $e \\approx 2.7$ over the whole stack. With a tiny branch initialisation the residual stack is close to the identity, while the plain stack's signals vanish.`
 
   const ratio = (p: Profile) => ({
     act: p.activation[values.depth] / p.activation[0],
@@ -135,7 +138,7 @@ export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh'
       controls={
         <>
           <Select
-            label="activation φ"
+            label="activation $\varphi$"
             value={values.activation}
             options={ACTIVATIONS}
             onChange={(v) => set({ activation: v })}
@@ -149,7 +152,7 @@ export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh'
             />
           )}
           <NumberField
-            label="depth L"
+            label="depth $L$"
             value={values.depth}
             onChange={(v) => set({ depth: v })}
             min={2}
@@ -159,7 +162,7 @@ export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh'
           />
           {variant === 'residual' && (
             <NumberField
-              label="branch scale α"
+              label="branch scale $\alpha$"
               value={values.alpha}
               onChange={(v) => set({ alpha: v })}
               min={0.05}
@@ -173,7 +176,7 @@ export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh'
       readouts={profiles.map((line) => {
         const r = ratio(line.profile)
         return {
-          label: `${line.name}: RMS(h_L)/RMS(h_0), RMS(∂ℓ/∂h_0)/RMS(∂ℓ/∂h_L) =`,
+          label: `${line.name}: $\\mathrm{RMS}(h_L)/\\mathrm{RMS}(h_0)$, $\\mathrm{RMS}(\\partial \\ell/\\partial h_0)/\\mathrm{RMS}(\\partial \\ell/\\partial h_L)$ =`,
           value: `${formatNumber(r.act)}, ${formatNumber(r.grad)}`,
         }
       })}

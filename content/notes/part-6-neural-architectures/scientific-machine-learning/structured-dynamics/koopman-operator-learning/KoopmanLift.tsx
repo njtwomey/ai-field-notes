@@ -8,9 +8,9 @@ import {
   NumberField,
   ResponsiveChart,
   SeedInput,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { clamp, joinPaths, snap } from '../_shared/figure-helpers'
@@ -112,8 +112,8 @@ export function KoopmanLift() {
           figure: fig,
           title: 'phase plane',
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-2.5, 2.5] },
-          y: { label: 'x₂', limits: [-2.5, 4] },
+          x: { label: '$x_1$', limits: [-2.5, 2.5] },
+          y: { label: '$x_2$', limits: [-2.5, 4] },
         },
       ),
     [training, manifold, truth, plainPath, chosenPath, x0, y0, t],
@@ -142,12 +142,19 @@ export function KoopmanLift() {
               colour: t.tab0,
               size: 9,
             },
-            { name: 'true nμ + mλ', x: lattice, y: lattice.map(() => 2), colour: t.fg, symbol: 'diamond', size: 9 },
+            {
+              name: 'true $n\\mu + m\\lambda$',
+              x: lattice,
+              y: lattice.map(() => 2),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 9,
+            },
           ]),
         ],
         {
           figure: fig,
-          title: 'Koopman eigenvalues as rates log(ν)/Δt',
+          title: 'Koopman eigenvalues as rates $\\log(\\nu)/\\Delta t$',
           legend: false,
           x: { label: 'rate (per time unit)', limits: [low, 0.1] },
           y: {
@@ -168,19 +175,26 @@ export function KoopmanLift() {
       width="fill"
       height="auto"
       title="Lifting a nonlinear system to a linear one"
-      caption={`The system dx₁/dt = μx₁, dx₂/dt = λ(x₂ − x₁²) is sampled every Δt along ten trajectories (grey) from random starts in [−2, 2]², with Gaussian noise of standard deviation σ. Its slow manifold x₂ = λx₁²/(λ − 2μ) is dotted. Extended DMD fits a matrix K with ψ(x_{k+1}) ≈ ψ(x_k)K by least squares, for a dictionary ψ of observables; plain DMD is the dictionary (x₁, x₂). Left: each model's prediction from the start point, made by multiplying the lifted start by K once per step and reading x₁ and x₂ off the lifted state, against the exact solution. Drag the start point. Right: the eigenvalues ν of each K as continuous-time rates log(ν)/Δt, against the true Koopman eigenvalues nμ + mλ with n + m ≤ 3.`}
+      caption={`The system $dx_1/dt = \\mu x_1$, $dx_2/dt = \\lambda(x_2 - x_1^2)$ is sampled every $\\Delta t$ along ten trajectories (grey) from random starts in $[-2, 2]^2$, with Gaussian noise of standard deviation $\\sigma$. Its slow manifold $x_2 = \\lambda x_1^2/(\\lambda - 2\\mu)$ is dotted. Extended DMD fits a matrix $K$ with $\\psi(x_{k+1}) \\approx \\psi(x_k) K$ by least squares, for a dictionary $\\psi$ of observables; plain DMD is the dictionary $(x_1, x_2)$. Left: each model's prediction from the start point, made by multiplying the lifted start by $K$ once per step and reading $x_1$ and $x_2$ off the lifted state, against the exact solution. Drag the start point. Right: the eigenvalues $\\nu$ of each $K$ as continuous-time rates $\\log(\\nu)/\\Delta t$, against the true Koopman eigenvalues $n\\mu + m\\lambda$ with $n + m \\leq 3$.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <Select
-            label="dictionary ψ"
+            label="dictionary $\psi$"
             value={dictionary}
             options={DICTIONARIES.map((d) => ({ value: d.value, label: d.label }))}
             onChange={(v) => set({ dictionary: v })}
           />
-          <NumberField label="μ" value={mu} onChange={(v) => set({ mu: v })} min={-1} max={0.2} step={0.01} />
-          <NumberField label="λ" value={lambda} onChange={(v) => set({ lambda: v })} min={-5} max={-0.05} step={0.05} />
+          <NumberField label="$\mu$" value={mu} onChange={(v) => set({ mu: v })} min={-1} max={0.2} step={0.01} />
           <NumberField
-            label="sampling interval Δt"
+            label="$\lambda$"
+            value={lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={-5}
+            max={-0.05}
+            step={0.05}
+          />
+          <NumberField
+            label="sampling interval $\Delta t$"
             value={dt}
             onChange={(v) => set({ dt: v })}
             min={0.01}
@@ -188,7 +202,7 @@ export function KoopmanLift() {
             ladder={[0.05, 0.1, 0.2, 0.5]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}

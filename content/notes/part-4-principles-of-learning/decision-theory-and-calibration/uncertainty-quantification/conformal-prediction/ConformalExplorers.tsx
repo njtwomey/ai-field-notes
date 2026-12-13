@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { beta } from 'omai-engine/dists'
@@ -87,7 +87,7 @@ const coveredBy = (lower: number[], upper: number[], y: number[]) => y.map((v, i
 
 const BANDS = [
   { value: 'model', label: 'model raw interval' },
-  { value: 'split', label: 'split conformal (ŷ ± q̂)' },
+  { value: 'split', label: 'split conformal ($\\hat{y} \\pm \\hat{q}$)' },
   { value: 'cqr', label: 'conformalised quantile regression (CQR)' },
 ] as const
 type BandType = (typeof BANDS)[number]['value']
@@ -171,13 +171,13 @@ export function ConformalRegressionExplorer() {
       cartesian(
         [
           band([{ name: 'interval', x: r.tx, lower: shown.lower, upper: shown.upper, colour: t.tab0, opacity: 0.2 }]),
-          lines([{ name: 'prediction ŷ', x: r.tx, y: r.tf, colour: t.fg, width: 2 }]),
+          lines([{ name: 'prediction $\\hat{y}$', x: r.tx, y: r.tf, colour: t.fg, width: 2 }]),
           points([
             { name: 'covered', x: inX, y: inY, colour: t.muted, opacity: 0.7, size: 4 },
             { name: 'not covered', x: outX, y: outY, colour: t.tab7, size: 5 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: yRange } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: yRange } },
       ),
     [r, shown, inX, inY, outX, outY, yRange, t],
   )
@@ -189,8 +189,8 @@ export function ConformalRegressionExplorer() {
           label: b.label,
           value: `${fmt(r.coverage[b.value].coverage)} · width ${fmt(r.coverage[b.value].meanSize)}`,
         })).map((r) => ({ ...r, group: `coverage on ${nTest} test cases (target ${fmt(1 - alpha)})` })),
-        { label: 'Split q̂', value: fmt(r.qSplit), group: 'quantiles' },
-        { label: 'CQR q̂', value: fmt(r.qCqr), group: 'quantiles' },
+        { label: 'Split $\\hat{q}$', value: fmt(r.qSplit), group: 'quantiles' },
+        { label: 'CQR $\\hat{q}$', value: fmt(r.qCqr), group: 'quantiles' },
       ]}
       width="fill"
       height="auto"
@@ -201,19 +201,18 @@ export function ConformalRegressionExplorer() {
           <ControlPanel title="Method & guarantee" columns={2}>
             <Select label="Interval method" value={bandType} onChange={setBand} options={BANDS} />
             <NumberField
-              label="Miscoverage rate α"
+              label="Miscoverage rate $\alpha$"
               value={alpha}
               onChange={setAlpha}
               min={0.05}
               max={0.3}
               step={0.05}
               ladder={[0.05, 0.1, 0.2]}
-              slider={false}
             />
           </ControlPanel>
           <ControlPanel title="Data & calibration" columns={2}>
             <NumberField
-              label="Calibration size n"
+              label="Calibration size $n$"
               value={nCal}
               onChange={setNCal}
               min={20}
@@ -221,7 +220,6 @@ export function ConformalRegressionExplorer() {
               step={50}
               integer
               ladder={[50, 100, 200, 500]}
-              slider={false}
             />
             <NumberField
               label="Noise heteroscedasticity"
@@ -231,12 +229,11 @@ export function ConformalRegressionExplorer() {
               max={5}
               step={0.5}
               ladder={[0, 1.5, 3, 5]}
-              slider={false}
             />
           </ControlPanel>
         </div>
       }
-      caption="The noise grows to the right, and the model's uncalibrated interval is too narrow, so it under-covers. Split conformal on |y − ŷ| restores coverage with a constant width (too wide on the left, too narrow on the right, right on average). CQR shifts both quantiles by q̂ and preserves adaptivity, miss-distributing errors evenly along x. Red points fall outside the band."
+      caption="The noise grows to the right, and the model's uncalibrated interval is too narrow, so it under-covers. Split conformal on $|y - \hat{y}|$ restores coverage with a constant width (too wide on the left, too narrow on the right, right on average). CQR shifts both quantiles by $\hat{q}$ and preserves adaptivity, miss-distributing errors evenly along $x$. Red points fall outside the band."
     >
       <div className="flex flex-col gap-4">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
@@ -299,7 +296,7 @@ export function CoverageLawExplorer() {
             opacity: 0.45,
           }),
           ...(law ? [density(law, { range: [lo, 1], n: 300, name: `Beta(${n + 1 - l}, ${l})`, colour: t.fg })] : []),
-          referenceLines({ x: [{ value: 1 - alpha, label: '1 − α' }] }, { colour: t.fg, dash: 'dashed' }),
+          referenceLines({ x: [{ value: 1 - alpha, label: '$1 - \\alpha$' }] }, { colour: t.fg, dash: 'dashed' }),
         ],
         {
           figure: fig,
@@ -319,7 +316,7 @@ export function CoverageLawExplorer() {
       controls={
         <ControlPanel title="Calibration parameters" columns={2}>
           <NumberField
-            label="Calibration size n"
+            label="Calibration size $n$"
             value={n}
             onChange={setN}
             min={10}
@@ -327,27 +324,25 @@ export function CoverageLawExplorer() {
             step={25}
             integer
             ladder={[20, 50, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="Miscoverage α"
+            label="Miscoverage $\alpha$"
             value={alpha}
             onChange={setAlpha}
             min={0.05}
             max={0.25}
             step={0.05}
             ladder={[0.05, 0.1, 0.2]}
-            slider={false}
           />
         </ControlPanel>
       }
       readouts={[
         { label: 'Mean empirical coverage', value: fmt(meanCoverage) },
-        { label: 'Target 1 − α', value: fmt(1 - alpha) },
+        { label: 'Target $1 - \\alpha$', value: fmt(1 - alpha) },
         { label: 'Beta theoretical mean', value: law ? fmt((n + 1 - l) / (n + 1)) : 'every answer included' },
-        { label: 'Draws below 1 − α', value: fmt(sim.filter((c) => c < 1 - alpha).length / sim.length) },
+        { label: 'Draws below $1 - \\alpha$', value: fmt(sim.filter((c) => c < 1 - alpha).length / sim.length) },
       ]}
-      caption="Each draw calibrates split conformal on n fresh cases and measures empirical coverage on fresh test cases. The histogram follows the theoretical Beta law (solid line). With small n, a single calibration draw can under-cover or over-cover noticeably; the coverage guarantee holds on average across calibration sets."
+      caption="Each draw calibrates split conformal on $n$ fresh cases and measures empirical coverage on fresh test cases. The histogram follows the theoretical Beta law (solid line). With small $n$, a single calibration draw can under-cover or over-cover noticeably; the coverage guarantee holds on average across calibration sets."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>
@@ -357,7 +352,7 @@ export function CoverageLawExplorer() {
 // ── 3 · Classification sets explorer ─────────────────────────────────────────────────────────────────────────────
 
 const SCORES: { value: ClassificationScore; label: string }[] = [
-  { value: 'lac', label: 'LAC (1 − p_y)' },
+  { value: 'lac', label: 'LAC ($1 - p_y$)' },
   { value: 'aps', label: 'APS (adaptive)' },
   { value: 'raps', label: 'RAPS (regularized)' },
 ]
@@ -441,7 +436,7 @@ export function ConformalSetsExplorer() {
             items: [
               { label: 'Coverage', value: fmt(s.coverage) },
               { label: 'Mean size', value: fmt(s.meanSize) },
-              { label: 'Cutoff q̂', value: fmt(s.quantile) },
+              { label: 'Cutoff $\\hat{q}$', value: fmt(s.quantile) },
             ],
           }))
           .flatMap((g) => g.items.map((r) => ({ ...r, group: g.title }))),
@@ -453,7 +448,7 @@ export function ConformalSetsExplorer() {
       controls={
         <ControlPanel title="Conformal configuration" columns={3}>
           <NumberField
-            label="Classes K"
+            label="Classes $K$"
             value={K}
             onChange={setK}
             min={3}
@@ -461,31 +456,28 @@ export function ConformalSetsExplorer() {
             step={1}
             integer
             ladder={[3, 6, 10]}
-            slider={false}
           />
           <NumberField
-            label="Miscoverage α"
+            label="Miscoverage $\alpha$"
             value={alpha}
             onChange={setAlpha}
             min={0.05}
             max={0.25}
             step={0.05}
             ladder={[0.05, 0.1, 0.2]}
-            slider={false}
           />
           <NumberField
-            label="RAPS penalty λ"
+            label="RAPS penalty $\lambda$"
             value={lambda}
             onChange={setLambda}
             min={0}
             max={0.2}
             step={0.01}
             ladder={[0, 0.02, 0.05, 0.1]}
-            slider={false}
           />
         </ControlPanel>
       }
-      caption="Sets are calibrated on 1500 cases and judged on 1500 test cases. LAC keeps every class with estimated probability at least 1 − q̂. APS sorts classes by probability and accumulates until reaching q̂, adapting size to hard cases. RAPS adds penalty λ per extra class, preventing long tails of unlikely labels."
+      caption="Sets are calibrated on 1500 cases and judged on 1500 test cases. LAC keeps every class with estimated probability at least $1 - \hat{q}$. APS sorts classes by probability and accumulates until reaching $\hat{q}$, adapting size to hard cases. RAPS adds penalty $\lambda$ per extra class, preventing long tails of unlikely labels."
     >
       <div className="flex flex-col gap-4">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

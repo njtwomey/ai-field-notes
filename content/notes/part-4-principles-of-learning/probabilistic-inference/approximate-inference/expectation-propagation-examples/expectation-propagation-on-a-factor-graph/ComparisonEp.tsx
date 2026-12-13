@@ -66,13 +66,13 @@ export function ComparisonEp() {
     (fig: Figure) => {
       const series: Curve[] = [
         ...marginals.map((m, j) => ({
-          name: `EP s_${NAMES[j]}`,
+          name: `EP $s_${NAMES[j]}$`,
           x: XS,
           y: XS.map((x) => normalPdf(x, m.mean, m.variance)),
           colour: slotColour(t, j),
         })),
         ...r.exact.map((e, j) => ({
-          name: `exact s_${NAMES[j]}`,
+          name: `exact $s_${NAMES[j]}$`,
           x: G,
           y: e.density,
           colour: slotColour(t, j),
@@ -109,7 +109,7 @@ export function ComparisonEp() {
             integer
           />
           <NumberField
-            label="performance noise σ_n²"
+            label="performance noise $\sigma_n^2$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}
@@ -118,7 +118,7 @@ export function ComparisonEp() {
           />
         </>
       }
-      caption="Skill marginals after the chosen number of factor updates (solid) against the exact marginals from a grid over all three skills (dashed). Update 1 processes A's win over B with B's prior as its cavity. Update 2 processes B's win over C, with B already lowered by the first game. Update 3 revisits game 1 with the new cavity for B; after two sweeps nothing changes. Raise the performance noise σ_n² and the games say less."
+      caption="Skill marginals after the chosen number of factor updates (solid) against the exact marginals from a grid over all three skills (dashed). Update 1 processes A's win over B with B's prior as its cavity. Update 2 processes B's win over C, with B already lowered by the first game. Update 3 revisits game 1 with the new cavity for B; after two sweeps nothing changes. Raise the performance noise $\sigma_n^2$ and the games say less."
       readouts={[
         { label: 'position', value: where },
         ...(cur && msg && g
@@ -130,7 +130,7 @@ export function ComparisonEp() {
             ]
           : []),
         ...marginals.map((m, j) => ({
-          label: `s_${NAMES[j]} EP / exact`,
+          label: `$s_${NAMES[j]}$ EP / exact`,
           value: `${formatNumber(m.mean)} ± ${formatNumber(Math.sqrt(m.variance))} / ${formatNumber(r.exact[j].mean)} ± ${formatNumber(Math.sqrt(r.exact[j].variance))}`,
         })),
       ]}

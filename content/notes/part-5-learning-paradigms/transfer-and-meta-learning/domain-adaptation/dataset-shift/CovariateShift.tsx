@@ -100,7 +100,7 @@ export function CovariateShift() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-1.5, 2] }, y: { label: 'y', limits: [Y_FLOOR, 4] } },
+        { figure: fig, x: { label: '$x$', limits: [-1.5, 2] }, y: { label: '$y$', limits: [Y_FLOOR, 4] } },
       ),
     [result, t],
   )
@@ -111,7 +111,7 @@ export function CovariateShift() {
       height="auto"
       title="A linear model under covariate shift"
       purpose="Move the target input distribution and change the weight exponent to compare ordinary and importance-weighted least squares."
-      caption="The true function is cubic and the model is a line, so the best line depends on where the inputs fall. Ordinary least squares fits the training inputs; weighting each training point by p_t(x)/p_s(x) fits the target inputs, shown as the shaded density. The exponent λ trades the two: λ = 1 removes the bias but leaves few effective samples when the distributions differ a lot."
+      caption="The true function is cubic and the model is a line, so the best line depends on where the inputs fall. Ordinary least squares fits the training inputs; weighting each training point by $p_t(x)/p_s(x)$ fits the target inputs, shown as the shaded density. The exponent $\lambda$ trades the two: $\lambda = 1$ removes the bias but leaves few effective samples when the distributions differ a lot."
       controls={
         <>
           <NumberField
@@ -123,7 +123,7 @@ export function CovariateShift() {
             step={0.05}
           />
           <NumberField
-            label="weight exponent λ"
+            label="weight exponent $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}

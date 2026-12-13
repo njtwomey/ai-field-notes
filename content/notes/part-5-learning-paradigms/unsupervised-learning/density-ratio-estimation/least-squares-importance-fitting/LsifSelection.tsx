@@ -84,7 +84,7 @@ export function LsifSelection() {
             x: LOG_SIGMA,
             y: LOG_LAMBDA,
             ramp: palette.sequential,
-            label: 'log₁₀ excess',
+            label: '$\\log_{10}$ excess',
             opacity: stale ? 0.4 : 1,
           })
         : null,
@@ -111,7 +111,11 @@ export function LsifSelection() {
               ]
             : []),
         ],
-        { figure: fig, x: { label: 'log₁₀ σ', limits: [-1, 0.5] }, y: { label: 'log₁₀ λ', limits: [-3, 1] } },
+        {
+          figure: fig,
+          x: { label: '$\\log_{10} \\sigma$', limits: [-1, 0.5] },
+          y: { label: '$\\log_{10} \\lambda$', limits: [-3, 1] },
+        },
       ),
     [surface, cv, t],
   )
@@ -121,16 +125,16 @@ export function LsifSelection() {
       cartesian(
         [
           lines([
-            { name: 'r(x)', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
-            { name: 'uLSIF r̂(x)', x: X, y: fit.r, colour: t.tab3, width: 3 },
+            { name: '$r(x)$', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: 'uLSIF $\\hat{r}(x)$', x: X, y: fit.r, colour: t.tab3, width: 3 },
           ]),
-          rug(data.xq, { name: 'q sample', colour: t.tab0 }),
-          rug(data.xp, { name: 'p sample', colour: t.tab1 }),
+          rug(data.xq, { name: '$q$ sample', colour: t.tab0 }),
+          rug(data.xp, { name: '$p$ sample', colour: t.tab1 }),
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [LO, HI] },
-          y: { label: 'r(x)', limits: { kind: 'auto', includeZero: true } },
+          x: { label: '$x$', limits: [LO, HI] },
+          y: { label: '$r(x)$', limits: { kind: 'auto', includeZero: true } },
         },
       ),
     [truth, fit, data, t],
@@ -140,13 +144,20 @@ export function LsifSelection() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Choosing σ and λ by cross-validation"
-      caption="Left: the five-fold cross-validated score ½ mean over held-out q points of r̂² − mean over held-out p points of r̂, for every kernel width σ and penalty λ. Lower is better, and it differs from the squared error ½ E_q[(r̂ − r)²] by a constant, so its minimum (the square) estimates the best pair without the true ratio. The colour is log₁₀ of each score's excess over the lowest, since the scores span orders of magnitude. Drag the marker to choose a pair. Right: uLSIF's fit for that pair against the true ratio (dashed). A narrow kernel with a small penalty follows individual points; a wide kernel or a large penalty flattens the fit towards a constant."
+      title="Choosing $\sigma$ and $\lambda$ by cross-validation"
+      caption="Left: the five-fold cross-validated score $\frac{1}{2}$ mean over held-out $q$ points of $\hat{r}^2$ $-$ mean over held-out $p$ points of $\hat{r}$, for every kernel width $\sigma$ and penalty $\lambda$. Lower is better, and it differs from the squared error $\frac{1}{2} \mathbb{E}_q[(\hat{r} - r)^2]$ by a constant, so its minimum (the square) estimates the best pair without the true ratio. The colour is $\log_{10}$ of each score's excess over the lowest, since the scores span orders of magnitude. Drag the marker to choose a pair. Right: uLSIF's fit for that pair against the true ratio (dashed). A narrow kernel with a small penalty follows individual points; a wide kernel or a large penalty flattens the fit towards a constant."
       controls={
         <>
-          <NumberField label="mean of p" value={mean} onChange={(v) => set({ mean: v })} min={-2} max={3} step={0.05} />
           <NumberField
-            label="standard deviation of p"
+            label="mean of $p$"
+            value={mean}
+            onChange={(v) => set({ mean: v })}
+            min={-2}
+            max={3}
+            step={0.05}
+          />
+          <NumberField
+            label="standard deviation of $p$"
             value={sd}
             onChange={(v) => set({ sd: v })}
             min={0.3}
@@ -163,7 +174,7 @@ export function LsifSelection() {
             ladder={[50, 200, 1000]}
           />
           <NumberField
-            label="kernel centres b"
+            label="kernel centres $b$"
             value={b}
             onChange={(v) => set({ b: v })}
             min={5}
@@ -171,21 +182,16 @@ export function LsifSelection() {
             integer
             ladder={[10, 50, 100]}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'σ', value: formatNumber(sigma) },
-        { label: 'λ', value: formatNumber(lambda) },
-        { label: 'squared error ½ E_q[(r̂ − r)²]', value: formatNumber(errors.squared) },
+        { label: '$\\sigma$', value: formatNumber(sigma) },
+        { label: '$\\lambda$', value: formatNumber(lambda) },
+        {
+          label: 'squared error $\\frac{1}{2} \\mathbb{E}_q[(\\hat{r} - r)^2]$',
+          value: formatNumber(errors.squared),
+        },
         { label: 'coefficients clipped to 0', value: `${zeros} of ${fit.alpha.length}` },
         {
           label: "cross-validation's choice",

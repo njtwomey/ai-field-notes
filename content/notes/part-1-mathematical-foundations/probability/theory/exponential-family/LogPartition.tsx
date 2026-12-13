@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -101,9 +101,9 @@ export function LogPartition() {
       cartesian(
         [
           lines([
-            { name: 'A(η)', x: xs, y: ys, colour: tk.tab0 },
+            { name: '$A(\\eta)$', x: xs, y: ys, colour: tk.tab0 },
             {
-              name: 'tangent, slope E[T(X)]',
+              name: 'tangent, slope $\\mathbb{E}[T(X)]$',
               x: xs,
               y: xs.map((x) => f.A(e) + slope * (x - e)),
               dash: 'dashed',
@@ -111,7 +111,7 @@ export function LogPartition() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'η', limits: f.range }, y: { label: 'A(η)', limits: yRange } },
+        { figure: fig, x: { label: '$\\eta$', limits: f.range }, y: { label: '$A(\\eta)$', limits: yRange } },
       ),
     [f, xs, ys, yRange, e, slope, tk],
   )
@@ -120,17 +120,25 @@ export function LogPartition() {
       width="fill"
       height="auto"
       title="The log-partition function generates the moments"
-      caption="A(η) is convex. Its slope at η is the mean of the sufficient statistic, and its curvature is the variance. Drag the point along the curve, or use the field. For the Poisson, A = A′ = A″ = e^η, so the mean equals the variance."
+      caption="$A(\eta)$ is convex. Its slope at $\eta$ is the mean of the sufficient statistic, and its curvature is the variance. Drag the point along the curve, or use the field. For the Poisson, $A = A' = A'' = e^\eta$, so the mean equals the variance."
       controls={
         <>
           <Choice label="family" value={id} options={OPTIONS} onChange={(v) => set({ family: v })} />
-          <NumberField key={id} label="natural parameter η" value={e} onChange={setEta} min={lo} max={hi} step={0.05} />
+          <NumberField
+            key={id}
+            label="natural parameter $\eta$"
+            value={e}
+            onChange={setEta}
+            min={lo}
+            max={hi}
+            step={0.05}
+          />
         </>
       }
       readouts={[
         { label: 'usual parameter', value: f.usual(e) },
-        { label: 'A′(η) = E[T(X)]', value: formatNumber(slope) },
-        { label: 'A″(η) = var[T(X)]', value: formatNumber(f.variance(e)) },
+        { label: "$A'(\\eta) = \\mathbb{E}[T(X)]$", value: formatNumber(slope) },
+        { label: "$A''(\\eta) = \\operatorname{var}[T(X)]$", value: formatNumber(f.variance(e)) },
       ]}
     >
       <ResponsiveChart

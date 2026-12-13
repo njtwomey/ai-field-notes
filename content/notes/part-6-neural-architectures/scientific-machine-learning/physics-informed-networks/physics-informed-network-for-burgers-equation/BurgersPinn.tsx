@@ -112,13 +112,19 @@ export function BurgersPinn() {
               }),
             ]
           : [],
-        { figure: fig, title, legend: false, x: { label: 'x', limits: [-1, 1] }, y: { label: 't', limits: [0, 1] } },
+        {
+          figure: fig,
+          title,
+          legend: false,
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$t$', limits: [0, 1] },
+        },
       ),
     [view, t],
   )
-  const exactMap = useMemo(() => map('exact (Cole–Hopf)', view?.exact, 'field', 'u'), [map, view])
-  const networkMap = useMemo(() => map('network', view?.network, 'field', 'u_θ'), [map, view])
-  const errorMap = useMemo(() => map('pointwise error', view?.error, 'error', '|u_θ − u|'), [map, view])
+  const exactMap = useMemo(() => map('exact (Cole–Hopf)', view?.exact, 'field', '$u$'), [map, view])
+  const networkMap = useMemo(() => map('network', view?.network, 'field', '$u_\\theta$'), [map, view])
+  const errorMap = useMemo(() => map('pointwise error', view?.error, 'error', '$|u_\\theta - u|$'), [map, view])
   const sliceChart = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -132,9 +138,9 @@ export function BurgersPinn() {
           : [],
         {
           figure: fig,
-          title: `u(x, t) at t = ${slice.toFixed(2)}`,
-          x: { label: 'x', limits: [-1, 1] },
-          y: { label: 'u', limits: [-1.1, 1.1] },
+          title: `$u(x, t)$ at $t$ = ${slice.toFixed(2)}`,
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$u$', limits: [-1.1, 1.1] },
         },
       ),
     [view, slice, t],
@@ -150,7 +156,7 @@ export function BurgersPinn() {
                 { name: 'initial misfit', x: view.steps, y: view.initialLoss, colour: t.tab2 },
                 { name: 'boundary misfit', x: view.steps, y: view.boundaryLoss, colour: t.tab2, dash: 'dashed' },
                 {
-                  name: 'relative L2 error',
+                  name: 'relative $L_2$ error',
                   x: view.errorSteps,
                   y: view.error2,
                   colour: t.tab0,
@@ -188,12 +194,12 @@ export function BurgersPinn() {
       height="auto"
       title="Burgers' equation and its front"
       playback={playback}
-      caption={`Viscous Burgers' equation u_t + uu_x = νu_xx on [−1, 1] × [0, 1] from u(x, 0) = −sin πx with u(±1, t) = 0. A multilayer perceptron of tanh units is trained in the compute worker on the mean squared residual at a scrambled Sobol set of collocation points plus w times the misfits at 40 initial and 2 × 20 boundary points, by Adam, then L-BFGS. The defaults take about six seconds and leave a rough fit; the text quotes longer runs. The player scrubs the snapshots of the finished run.${running ? ` (Training: ${Math.round(100 * progress)}%.)` : ''} Top: the Cole–Hopf exact solution and the network. Middle left: the pointwise error |u_θ − u|, which concentrates at the front at x = 0. Drag the horizontal line on any map to move the time of the slice drawn middle right. Bottom: the mean squared residual, initial misfit and boundary misfit (dashed) against the step, and the relative L2 error at the snapshots (emphasised).`}
+      caption={`Viscous Burgers' equation $u_t + u u_x = \\nu u_{xx}$ on $[-1, 1] \\times [0, 1]$ from $u(x, 0) = -\\sin \\pi x$ with $u(\\pm 1, t) = 0$. A multilayer perceptron of tanh units is trained in the compute worker on the mean squared residual at a scrambled Sobol set of collocation points plus $w$ times the misfits at 40 initial and $2 \\times 20$ boundary points, by Adam, then L-BFGS. The defaults take about six seconds and leave a rough fit; the text quotes longer runs. The player scrubs the snapshots of the finished run.${running ? ` (Training: ${Math.round(100 * progress)}%.)` : ''} Top: the Cole–Hopf exact solution and the network. Middle left: the pointwise error $|u_\\theta - u|$, which concentrates at the front at $x = 0$. Drag the horizontal line on any map to move the time of the slice drawn middle right. Bottom: the mean squared residual, initial misfit and boundary misfit (dashed) against the step, and the relative $L_2$ error at the snapshots (emphasised).`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="viscosity ν"
+              label="viscosity $\nu$"
               value={nu}
               onChange={(v) => set({ nu: v })}
               min={0.001}
@@ -231,7 +237,7 @@ export function BurgersPinn() {
               ladder={[256, 1024, 4096]}
             />
             <NumberField
-              label="condition weight w"
+              label="condition weight $w$"
               value={weight}
               onChange={(v) => set({ weight: v })}
               min={0.01}

@@ -65,7 +65,7 @@ export function TwoTones() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'DTFT of the N samples', x: dtft.x, y: dtft.y, colour: tk.tab0 }]),
+          lines([{ name: 'DTFT of the $N$ samples', x: dtft.x, y: dtft.y, colour: tk.tab0 }]),
           points([{ name: 'DFT bins after padding', x: dft.x, y: dft.y, colour: tk.fg }]),
         ],
         { figure: fig, x: { label: 'frequency (Hz)', limits: [60, 160] }, y: { label: 'magnitude', limits: yRange } },
@@ -78,11 +78,11 @@ export function TwoTones() {
       width="fill"
       height="auto"
       title="Zero-padding is not resolution"
-      caption="Two cosines, at 100 Hz and 100 + Δf Hz, sampled at 1 kHz for N samples. The line is the DTFT of those N samples; the points are the DFT after padding with zeros. More padding puts more points on the same curve. Only a longer observation, larger N, narrows the peaks enough to separate the tones, roughly once Δf exceeds f_s/N."
+      caption="Two cosines, at 100 Hz and $100 + \Delta f$ Hz, sampled at 1 kHz for $N$ samples. The line is the DTFT of those $N$ samples; the points are the DFT after padding with zeros. More padding puts more points on the same curve. Only a longer observation, larger $N$, narrows the peaks enough to separate the tones, roughly once $\Delta f$ exceeds $f_s/N$."
       controls={
         <>
           <NumberField
-            label="samples N"
+            label="samples $N$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={40}
@@ -92,7 +92,7 @@ export function TwoTones() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="tone spacing Δf (Hz)"
+            label="tone spacing $\Delta f$ (Hz)"
             value={values.df}
             onChange={(v) => set({ df: v })}
             min={1}
@@ -112,9 +112,9 @@ export function TwoTones() {
         </>
       }
       readouts={[
-        { label: 'resolution f_s/N', value: `${formatNumber(resolution)} Hz` },
+        { label: 'resolution $f_s/N$', value: `${formatNumber(resolution)} Hz` },
         { label: 'bin spacing', value: `${formatNumber(r.binSpacing)} Hz` },
-        { label: 'Δf vs f_s/N', value: values.df >= resolution ? 'separable' : 'too close' },
+        { label: '$\\Delta f$ vs $f_s/N$', value: values.df >= resolution ? 'separable' : 'too close' },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

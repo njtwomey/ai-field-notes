@@ -90,7 +90,7 @@ export function SymbolicSearch() {
           figure: fig,
           title: 'complexity against error',
           x: { label: 'tree size (nodes)', limits: [0, 30] },
-          y: { label: 'mean squared error (years²)', scale: 'log', limits: [FLOOR, 1e5] },
+          y: { label: 'mean squared error (years$^2$)', scale: 'log', limits: [FLOOR, 1e5] },
         },
       ),
     [g, t],
@@ -101,7 +101,7 @@ export function SymbolicSearch() {
       cartesian(
         [
           lines([
-            { name: 'T = a^{3/2}', x: A_GRID, y: A_GRID.map((a) => a ** 1.5), colour: t.fg, dash: 'dashed' },
+            { name: '$T = a^{3/2}$', x: A_GRID, y: A_GRID.map((a) => a ** 1.5), colour: t.fg, dash: 'dashed' },
             ...(g
               ? [{ name: 'best tree', x: A_GRID, y: g.best.curve.map((v) => (v > 0 ? v : Number.NaN)), colour: t.tab0 }]
               : []),
@@ -121,8 +121,8 @@ export function SymbolicSearch() {
         {
           figure: fig,
           title: 'orbital period against distance',
-          x: { label: 'semi-major axis a (AU)', scale: 'log', limits: [0.3, 40] },
-          y: { label: 'period T (years)', scale: 'log', limits: [0.1, 300] },
+          x: { label: 'semi-major axis $a$ (AU)', scale: 'log', limits: [0.3, 40] },
+          y: { label: 'period $T$ (years)', scale: 'log', limits: [0.1, 300] },
         },
       ),
     [g, t],
@@ -135,7 +135,7 @@ export function SymbolicSearch() {
       width="fill"
       height="auto"
       title="Rediscovering Kepler's third law by genetic programming"
-      caption={`The data are the semi-major axis a (astronomical units) and orbital period T (years) of the eight planets. Genetic programming evolves a population of expression trees built from a, the constants 1 and 2, the operations +, −, ×, protected ÷ and, when included, √|·|. Each generation keeps trees by tournament on fitness = −(mean squared error) − parsimony × size and breeds them by subtree crossover and mutation. Left: every tree of the shown generation (grey) and the Pareto front of the smallest error at each size seen so far (diamonds). Right: the planets on log axes, Kepler's law T = a^{3/2} (dashed) and the tree with the best fitness in the generation. Scrub the generations with the player. Without the square root, no small tree fits.`}
+      caption={`The data are the semi-major axis $a$ (astronomical units) and orbital period $T$ (years) of the eight planets. Genetic programming evolves a population of expression trees built from $a$, the constants 1 and 2, the operations $+$, $-$, $\\times$, protected $\\div$ and, when included, $\\sqrt{|\\cdot|}$. Each generation keeps trees by tournament on fitness $= -$(mean squared error) $-$ parsimony $\\times$ size and breeds them by subtree crossover and mutation. Left: every tree of the shown generation (grey) and the Pareto front of the smallest error at each size seen so far (diamonds). Right: the planets on log axes, Kepler's law $T = a^{3/2}$ (dashed) and the tree with the best fitness in the generation. Scrub the generations with the player. Without the square root, no small tree fits.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -167,7 +167,7 @@ export function SymbolicSearch() {
               max={10}
               ladder={[0, 0.01, 0.1, 1]}
             />
-            <Toggle label="include √" value={withSqrt} onChange={(v) => set({ withSqrt: v })} />
+            <Toggle label="include $\sqrt{\cdot}$" value={withSqrt} onChange={(v) => set({ withSqrt: v })} />
             <SeedInput value={seed} onChange={(v) => set({ seed: v })} />
           </div>
           <Player controller={playback} stamp={(frame) => `generation ${frame}`} />

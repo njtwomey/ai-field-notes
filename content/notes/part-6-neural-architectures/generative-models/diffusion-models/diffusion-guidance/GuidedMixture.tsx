@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
   CLASS_MEANS,
@@ -18,8 +18,8 @@ const STEPS = 40
 const DATA = mixtureData(450, 0)
 const THRESHOLDS: { value: Thresholding; label: string }[] = [
   { value: 'none', label: 'none' },
-  { value: 'static', label: 'static: clip x̂₀ to [−1, 1]' },
-  { value: 'dynamic', label: 'dynamic: rescale x̂₀ by its largest |value|' },
+  { value: 'static', label: 'static: clip $\\hat{x}_0$ to $[-1, 1]$' },
+  { value: 'dynamic', label: 'dynamic: rescale $\\hat{x}_0$ by its largest |value|' },
 ]
 const CLASSES = CLASS_NAMES.map((name, k) => ({ value: String(k), label: name }))
 const BOX = { x: [-1, 1, 1, -1, -1], y: [-1, -1, 1, 1, -1] }
@@ -84,8 +84,8 @@ export function GuidedMixture() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-1.8, 1.8] },
-          y: { label: 'x₂', limits: [-1.8, 1.8] },
+          x: { label: '$x_1$', limits: [-1.8, 1.8] },
+          y: { label: '$x_2$', limits: [-1.8, 1.8] },
         },
       ),
     [run, target, t],
@@ -96,11 +96,17 @@ export function GuidedMixture() {
         [
           lines([
             { name: 'spread (sd per axis)', x: SWEEP, y: sweep.map((s) => s.spread), colour: t.tab0, markers: true },
-            { name: 'share outside [−1, 1]²', x: SWEEP, y: sweep.map((s) => s.outside), colour: t.tab1, markers: true },
+            {
+              name: 'share outside $[-1, 1]^2$',
+              x: SWEEP,
+              y: sweep.map((s) => s.outside),
+              colour: t.tab1,
+              markers: true,
+            },
           ]),
           points([
             {
-              name: 'current w',
+              name: 'current $w$',
               x: [values.w, values.w],
               y: [summary.spread, summary.outside],
               colour: t.fg,
@@ -111,7 +117,7 @@ export function GuidedMixture() {
         ],
         {
           figure: fig,
-          x: { label: 'guidance weight w', limits: [0, 12] },
+          x: { label: 'guidance weight $w$', limits: [0, 12] },
           y: { label: 'spread / share', limits: [0, 1] },
         },
       ),
@@ -123,11 +129,11 @@ export function GuidedMixture() {
       width="fill"
       height="auto"
       title="Guidance on a two-dimensional mixture: sharper classes, then samples out of range"
-      caption="Three equally likely classes, N(μ_k, 0.3² I), overlap inside the data range [−1, 1]² (dashed square; grey: data). The blue points are 300 DDIM samples of one class under classifier-free guidance with weight w, using the exact conditional and unconditional noise predictions of the mixture. As w grows the samples leave the region the other classes share, tighten and move outwards; from w ≈ 2 a growing share lands outside the data range, and by w = 6 most samples do: the two-dimensional picture of oversaturated pixels. Static thresholding clips the clean-data estimate x̂₀ to the range at every step; dynamic thresholding divides x̂₀ by its largest absolute coordinate when that exceeds 1, which keeps the direction of each estimate. Both keep every sample in range. Right: the spread of the unthresholded samples and the share outside the range against w (150 samples per point); the diamonds mark the current setting."
+      caption="Three equally likely classes, $\mathcal{N}(\mu_k, 0.3^2 I)$, overlap inside the data range $[-1, 1]^2$ (dashed square; grey: data). The blue points are 300 DDIM samples of one class under classifier-free guidance with weight $w$, using the exact conditional and unconditional noise predictions of the mixture. As $w$ grows the samples leave the region the other classes share, tighten and move outwards; from $w \approx 2$ a growing share lands outside the data range, and by $w = 6$ most samples do: the two-dimensional picture of oversaturated pixels. Static thresholding clips the clean-data estimate $\hat{x}_0$ to the range at every step; dynamic thresholding divides $\hat{x}_0$ by its largest absolute coordinate when that exceeds 1, which keeps the direction of each estimate. Both keep every sample in range. Right: the spread of the unthresholded samples and the share outside the range against $w$ (150 samples per point); the diamonds mark the current setting."
       controls={
         <>
           <NumberField
-            label="guidance weight w"
+            label="guidance weight $w$"
             value={values.w}
             onChange={(v) => set({ w: v })}
             min={0}
@@ -147,7 +153,7 @@ export function GuidedMixture() {
         { label: 'outside the data range', value: pct(summary.outside) },
         { label: 'on its boundary', value: pct(summary.boundary) },
         { label: 'sample mean', value: `(${f2(summary.mean[0])}, ${f2(summary.mean[1])})` },
-        { label: 'spread (sd per axis), w = 0 → now', value: `${f2(plain.spread)} → ${f2(summary.spread)}` },
+        { label: 'spread (sd per axis), $w = 0$ → now', value: `${f2(plain.spread)} → ${f2(summary.spread)}` },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

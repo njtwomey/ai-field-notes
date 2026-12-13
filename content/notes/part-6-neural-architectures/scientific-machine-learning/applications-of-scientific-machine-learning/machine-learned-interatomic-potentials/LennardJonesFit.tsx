@@ -60,8 +60,8 @@ export function LennardJonesFit() {
         ],
         {
           figure: fig,
-          x: { label: 'distance r / σ', limits: [R_MIN, CUTOFF] },
-          y: { label: 'E / ε', limits: [-1.3, 1] },
+          x: { label: 'distance $r / \\sigma$', limits: [R_MIN, CUTOFF] },
+          y: { label: '$E / \\varepsilon$', limits: [-1.3, 1] },
         },
       ),
     [fit, train, t],
@@ -73,14 +73,14 @@ export function LennardJonesFit() {
         [
           lines([
             { name: 'Lennard-Jones force', x: GRID, y: GRID.map(ljForce), colour: t.fg, dash: 'dashed', width: 2 },
-            { name: 'learned force −dE/dr', x: GRID, y: fit.force, colour: t.tab0 },
+            { name: 'learned force $-dE/dr$', x: GRID, y: fit.force, colour: t.tab0 },
           ]),
           ...(p.forces ? [points([{ name: 'training forces', x: train, y: train.map(ljForce), colour: t.tab1 }])] : []),
         ],
         {
           figure: fig,
-          x: { label: 'distance r / σ', limits: [R_MIN, CUTOFF] },
-          y: { label: 'F σ / ε', limits: [-4, 10] },
+          x: { label: 'distance $r / \\sigma$', limits: [R_MIN, CUTOFF] },
+          y: { label: '$F \\sigma / \\varepsilon$', limits: [-4, 10] },
         },
       ),
     [fit, train, p.forces, t],
@@ -91,11 +91,11 @@ export function LennardJonesFit() {
       width="fill"
       height="auto"
       title="Learning a pair potential from energies and forces"
-      caption={`The dashed curves are the Lennard-Jones dimer, E(r) = 4ε((σ/r)¹² − (σ/r)⁶), shifted to zero at the cut-off r_c = ${CUTOFF}σ, and its force −dE/dr. The learned pair energy is a weighted sum of ${N_BASIS} Gaussian basis functions of 1/r, each multiplied by a cosine cut-off; its force is minus the derivative of the same sum, so energy and force share one set of weights. The weights solve a ridge-regularised least-squares problem on the training energies, and also on the training forces when that switch is on: each configuration then gives two labels instead of one. Drag the orange training points along the curve; the field sets how many there are. With no training point below about 1.2σ the learned repulsive wall is far too weak, and two atoms in a simulation would come much closer than they should.`}
+      caption={`The dashed curves are the Lennard-Jones dimer, $E(r) = 4\\varepsilon((\\sigma/r)^{12} - (\\sigma/r)^6)$, shifted to zero at the cut-off $r_c$ = ${CUTOFF}$\\sigma$, and its force $-dE/dr$. The learned pair energy is a weighted sum of ${N_BASIS} Gaussian basis functions of $1/r$, each multiplied by a cosine cut-off; its force is minus the derivative of the same sum, so energy and force share one set of weights. The weights solve a ridge-regularised least-squares problem on the training energies, and also on the training forces when that switch is on: each configuration then gives two labels instead of one. Drag the orange training points along the curve; the field sets how many there are. With no training point below about $1.2\\sigma$ the learned repulsive wall is far too weak, and two atoms in a simulation would come much closer than they should.`}
       controls={
         <>
           <NumberField
-            label="training distances N"
+            label="training distances $N$"
             value={p.n}
             onChange={(n) => set({ n })}
             min={1}
@@ -110,8 +110,11 @@ export function LennardJonesFit() {
       readouts={[
         { label: 'labels', value: String(p.forces ? 2 * p.n : p.n) },
         { label: 'weights', value: String(N_BASIS) },
-        { label: 'energy RMSE on [1.05σ, 2.45σ] (ε)', value: fit.errors.energy.toFixed(3) },
-        { label: 'force RMSE on [1.05σ, 2.45σ] (ε/σ)', value: fit.errors.force.toFixed(3) },
+        { label: 'energy RMSE on $[1.05\\sigma, 2.45\\sigma]$ ($\\varepsilon$)', value: fit.errors.energy.toFixed(3) },
+        {
+          label: 'force RMSE on $[1.05\\sigma, 2.45\\sigma]$ ($\\varepsilon/\\sigma$)',
+          value: fit.errors.force.toFixed(3),
+        },
       ]}
     >
       <ResponsiveChart

@@ -31,10 +31,14 @@ export function PeriodogramNoise() {
         [
           lines([
             { name: 'periodogram', x: r.omega, y: r.psd, colour: tk.tab0 },
-            { name: 'true spectrum S(ω) = 1', x: [0, 1], y: [1, 1], colour: tk.tab1, dash: 'dashed' },
+            { name: 'true spectrum $S(\\omega) = 1$', x: [0, 1], y: [1, 1], colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'Ŝ(ω)', limits: [0, 8] } },
+        {
+          figure: fig,
+          x: { label: '$\\omega / \\pi$', limits: [0, 1] },
+          y: { label: '$\\hat{S}(\\omega)$', limits: [0, 8] },
+        },
       ),
     [r, tk],
   )
@@ -44,11 +48,11 @@ export function PeriodogramNoise() {
       width="fill"
       height="auto"
       title="More data, same scatter"
-      caption="The periodogram of N samples of unit-variance white noise, whose true spectrum is flat at 1. As N grows the frequency grid gets finer, but each value still scatters as an exponential variable with mean 1 and standard deviation 1. The periodogram is asymptotically unbiased but not consistent."
+      caption="The periodogram of $N$ samples of unit-variance white noise, whose true spectrum is flat at 1. As $N$ grows the frequency grid gets finer, but each value still scatters as an exponential variable with mean 1 and standard deviation 1. The periodogram is asymptotically unbiased but not consistent."
       controls={
         <>
           <NumberField
-            label="N = 2^k samples, k"
+            label="$N = 2^k$ samples, $k$"
             value={logN}
             onChange={(v) => set({ logN: v })}
             min={6}

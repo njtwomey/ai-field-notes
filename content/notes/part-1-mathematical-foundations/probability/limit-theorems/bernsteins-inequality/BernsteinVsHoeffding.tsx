@@ -98,8 +98,8 @@ export function BernsteinVsHoeffding() {
         ],
         {
           figure: fig,
-          x: { label: 'deviation t', limits: [0, 0.3] },
-          y: { label: 'P(|X̄ₙ − p| ≥ t)', scale: 'log', limits: [FLOOR, 1] },
+          x: { label: 'deviation $t$', limits: [0, 0.3] },
+          y: { label: '$P(|\\bar{X}_n - p| \\ge t)$', scale: 'log', limits: [FLOOR, 1] },
         },
       ),
     [study, stale, bounds, tk],
@@ -112,9 +112,16 @@ export function BernsteinVsHoeffding() {
       title="Bernstein against Hoeffding"
       controls={
         <>
-          <NumberField label="Bernoulli p" value={p} onChange={(v) => set({ p: v })} min={0.01} max={0.5} step={0.01} />
           <NumberField
-            label="n (variables per mean)"
+            label="Bernoulli $p$"
+            value={p}
+            onChange={(v) => set({ p: v })}
+            min={0.01}
+            max={0.5}
+            step={0.01}
+          />
+          <NumberField
+            label="$n$ (variables per mean)"
             value={n}
             onChange={(v) => set({ n: v })}
             min={10}
@@ -122,20 +129,27 @@ export function BernsteinVsHoeffding() {
             integer
             ladder={[50, 200, 1000, 5000]}
           />
-          <NumberField label="deviation t" value={t} onChange={(v) => set({ t: v })} min={STEP} max={0.3} step={STEP} />
+          <NumberField
+            label="deviation $t$"
+            value={t}
+            onChange={(v) => set({ t: v })}
+            min={STEP}
+            max={0.3}
+            step={STEP}
+          />
         </>
       }
       readouts={[
-        { label: 'variance p(1 − p)', value: fmt(bounds.variance) },
+        { label: 'variance $p(1 - p)$', value: fmt(bounds.variance) },
         {
-          label: `simulated at t = ${fmt(THRESHOLDS[at])}`,
+          label: `simulated at $t$ = ${fmt(THRESHOLDS[at])}`,
           value: empiricalAt === undefined ? '…' : empiricalAt > 0 ? fmt(empiricalAt) : `< ${fmt(1 / TRIALS)}`,
         },
         { label: 'Bernstein', value: fmt(bounds.bernstein[at]) },
         { label: 'Hoeffding', value: fmt(bounds.hoeffding[at]) },
         { label: 'Hoeffding ÷ Bernstein', value: fmt((bounds.hoeffding[at] ?? NaN) / (bounds.bernstein[at] ?? NaN)) },
       ]}
-      caption="The probability that the mean of n Bernoulli(p) draws misses p by at least t, on a log scale. The simulated tail (20,000 means) stops where no trial deviated that far. Hoeffding's bound 2e^(−2nt²) ignores the variance; Bernstein's 2e^(−nt²/(2p(1−p) + 2t/3)) uses it, and the Chernoff bound uses the whole law. Lower p to shrink the variance and watch Bernstein pull away from Hoeffding; raise p to 0.5 and Hoeffding is slightly tighter. Drag t on the chart. Bounds are floored at 10⁻⁶."
+      caption="The probability that the mean of $n$ Bernoulli($p$) draws misses $p$ by at least $t$, on a log scale. The simulated tail (20,000 means) stops where no trial deviated that far. Hoeffding's bound $2e^{-2nt^2}$ ignores the variance; Bernstein's $2e^{-nt^2/(2p(1-p) + 2t/3)}$ uses it, and the Chernoff bound uses the whole law. Lower $p$ to shrink the variance and watch Bernstein pull away from Hoeffding; raise $p$ to 0.5 and Hoeffding is slightly tighter. Drag $t$ on the chart. Bounds are floored at $10^{-6}$."
     >
       <ResponsiveChart
         aspect={720 / 320}
@@ -149,7 +163,7 @@ export function BernsteinVsHoeffding() {
             min={STEP}
             max={0.3}
             step={STEP}
-            label="t"
+            label="$t$"
           />
         }
       />

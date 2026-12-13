@@ -90,7 +90,7 @@ export function DareGraph() {
       height="auto"
       exportFormats={[]}
       title="Factor graph of the difficulty–ability–response model"
-      caption="Participant p's ability minus question q's difficulty, blurred by noise of precision τ_q, decides whether p knows the answer (c_pq). The two gates, selected by c_pq, say that a participant who knows gives the true answer y_q and one who does not answers uniformly at random. Responses are observed; the true answers need not be. The labelled edge carries the vote that each response casts for the true answer."
+      caption="Participant $p$'s ability minus question $q$'s difficulty, blurred by noise of precision $\tau_q$, decides whether $p$ knows the answer ($c_{pq}$). The two gates, selected by $c_{pq}$, say that a participant who knows gives the true answer $y_q$ and one who does not answers uniformly at random. Responses are observed; the true answers need not be. The labelled edge carries the vote that each response casts for the true answer."
     >
       <Diagram
         spec={SPEC}

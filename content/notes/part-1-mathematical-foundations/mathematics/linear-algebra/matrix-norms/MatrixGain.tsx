@@ -86,13 +86,18 @@ export function MatrixGain() {
         [
           lines([
             { name: 'unit circle', ...r.circle, colour: tk.tab0, dash: 'dashed' },
-            { name: 'image A x of the circle', ...r.image, colour: tk.tab1 },
+            { name: 'image $A x$ of the circle', ...r.image, colour: tk.tab1 },
           ]),
-          points([{ name: 'most-stretched input v₁', x: [r.v1[0]], y: [r.v1[1]], colour: tk.tab0 }]),
+          points([{ name: 'most-stretched input $v_1$', x: [r.v1[0]], y: [r.v1[1]], colour: tk.tab0 }]),
           vectorField([{ from: [0, 0], to: r.top, magnitude: 1 }], { colour: tk.fg, head: 10, width: 2 }),
-          points([{ x: [a, b], y: [c, d], labels: ['A e₁', 'A e₂'], symbol: 'none', labelOffset: [6, -10] }]),
+          points([{ x: [a, b], y: [c, d], labels: ['$A e_1$', '$A e_2$'], symbol: 'none', labelOffset: [6, -10] }]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-R, R] },
+          y: { label: '$x_2$', limits: [-R, R] },
+        },
       ),
     [r, a, b, c, d, tk],
   )
@@ -102,21 +107,21 @@ export function MatrixGain() {
       width="fill"
       height="auto"
       title="How far a matrix can stretch a vector"
-      caption="A = [[a, b], [c, d]] maps the dashed unit circle to the solid ellipse. The arrow is the longest semi-axis: its length is the spectral norm ‖A‖₂, reached at the input v₁ marked on the circle. The Frobenius norm is never smaller than the spectral norm, and equals it only when the ellipse is flat, a matrix of rank 1. The round handles are the columns of A; drag them or use the sliders."
+      caption="$A = [[a, b], [c, d]]$ maps the dashed unit circle to the solid ellipse. The arrow is the longest semi-axis: its length is the spectral norm $\|A\|_2$, reached at the input $v_1$ marked on the circle. The Frobenius norm is never smaller than the spectral norm, and equals it only when the ellipse is flat, a matrix of rank 1. The round handles are the columns of $A$; drag them or use the sliders."
       controls={
         <>
-          <NumberField label="a" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />
-          <NumberField label="b" value={b} onChange={(v) => set({ b: v })} {...ENTRY} />
-          <NumberField label="c" value={c} onChange={(v) => set({ c: v })} {...ENTRY} />
-          <NumberField label="d" value={d} onChange={(v) => set({ d: v })} {...ENTRY} />
+          <NumberField label="$a$" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />
+          <NumberField label="$b$" value={b} onChange={(v) => set({ b: v })} {...ENTRY} />
+          <NumberField label="$c$" value={c} onChange={(v) => set({ c: v })} {...ENTRY} />
+          <NumberField label="$d$" value={d} onChange={(v) => set({ d: v })} {...ENTRY} />
         </>
       }
       readouts={[
-        { label: 'spectral ‖A‖₂ = σ₁', value: formatNumber(r.spectral) },
-        { label: 'Frobenius ‖A‖_F', value: formatNumber(r.frobenius) },
-        { label: 'nuclear ‖A‖_* = σ₁ + σ₂', value: formatNumber(r.nuclear) },
-        { label: '‖A‖₁ (column sums)', value: formatNumber(r.one) },
-        { label: '‖A‖∞ (row sums)', value: formatNumber(r.inf) },
+        { label: 'spectral $\\|A\\|_2 = \\sigma_1$', value: formatNumber(r.spectral) },
+        { label: 'Frobenius $\\|A\\|_F$', value: formatNumber(r.frobenius) },
+        { label: 'nuclear $\\|A\\|_* = \\sigma_1 + \\sigma_2$', value: formatNumber(r.nuclear) },
+        { label: '$\\|A\\|_1$ (column sums)', value: formatNumber(r.one) },
+        { label: '$\\|A\\|_\\infty$ (row sums)', value: formatNumber(r.inf) },
       ]}
     >
       {/* Equal-aspect charts take their height from their width; keep square plots a readable size. */}

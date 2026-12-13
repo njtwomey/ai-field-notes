@@ -199,14 +199,14 @@ export function SubgroupSpace() {
       return cartesian(
         [
           lines([
-            { name: 'overall rate p₀', x: [0, N], y: [p0, p0], colour: tokens.muted, dash: 'dashed' },
+            { name: 'overall rate $p_0$', x: [0, N], y: [p0, p0], colour: tokens.muted, dash: 'dashed' },
             ...(iso.x.length > 0 ? [{ ...iso, colour: tokens.muted, width: 1 }] : []),
           ]),
           points(sets),
         ],
         {
           figure: fig,
-          x: { label: 'subgroup size n (rows)', limits: [0, N] },
+          x: { label: 'subgroup size $n$ (rows)', limits: [0, N] },
           y: { label: 'outcome rate in the subgroup', limits: [0, 1] },
         },
       )
@@ -229,7 +229,7 @@ export function SubgroupSpace() {
           group: 'planted and probe',
         },
         {
-          label: `probe n = ${Math.round(at[0])}, rate ${formatNumber(at[1])}`,
+          label: `probe $n$ = ${Math.round(at[0])}, rate ${formatNumber(at[1])}`,
           value: `q at a = 0, ½, 1: ${formatNumber(probeQ(0))}, ${formatNumber(probeQ(0.5))}, ${formatNumber(probeQ(1))}`,
           group: 'planted and probe',
         },
@@ -237,11 +237,11 @@ export function SubgroupSpace() {
       width="fill"
       height="auto"
       title="Subgroup discovery: size against unusualness"
-      caption={`A population of ${N} people with age, smoking, sex, region, exercise, BMI and income; the outcome rate is ${formatNumber(p0)} overall and was planted at 0.7 among smokers aged 50 or more. Each grey point is a description of up to ${depth} selectors (age and the numeric attributes cut into ${bins} equal-frequency intervals), placed by the rows it covers and the outcome rate among them. The quality is the Klösgen family (n/N)^a (p − p₀): a = 0 ranks by the rise in rate alone, a = 1/2 by the binomial test statistic, a = 1 by weighted relative accuracy. The curves are isometrics through the best qualities, and the coloured points are the top ${K} found by exhaustive search. Raising a moves the isometrics so that larger subgroups win; lowering it rewards small, pure ones. The dashed line is the overall rate. Drag the ink point to read the quality of any size and rate.`}
+      caption={`A population of ${N} people with age, smoking, sex, region, exercise, BMI and income; the outcome rate is ${formatNumber(p0)} overall and was planted at 0.7 among smokers aged 50 or more. Each grey point is a description of up to ${depth} selectors (age and the numeric attributes cut into ${bins} equal-frequency intervals), placed by the rows it covers and the outcome rate among them. The quality is the Klösgen family $(n/N)^a (p - p_0)$: $a = 0$ ranks by the rise in rate alone, $a = 1/2$ by the binomial test statistic, $a = 1$ by weighted relative accuracy. The curves are isometrics through the best qualities, and the coloured points are the top ${K} found by exhaustive search. Raising $a$ moves the isometrics so that larger subgroups win; lowering it rewards small, pure ones. The dashed line is the overall rate. Drag the ink point to read the quality of any size and rate.`}
       controls={
         <>
           <NumberField
-            label="size exponent a"
+            label="size exponent $a$"
             value={a}
             onChange={(v) => set({ a: v })}
             min={0}

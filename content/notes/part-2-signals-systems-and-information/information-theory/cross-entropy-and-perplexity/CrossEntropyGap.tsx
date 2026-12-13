@@ -34,11 +34,11 @@ export function CrossEntropyGap() {
           histogram(OUTCOMES, {
             bins: OUTCOMES.flatMap((o) => [o - 0.4, o + 0.4]),
             weights: q,
-            name: 'model q',
+            name: 'model $q$',
             colour: tokens.tab0,
             opacity: 1,
           }),
-          points([{ name: 'true p', x: OUTCOMES, y: P, colour: tokens.fg, symbol: 'diamond', size: 12 }]),
+          points([{ name: 'true $p$', x: OUTCOMES, y: P, colour: tokens.fg, symbol: 'diamond', size: 12 }]),
         ],
         {
           figure: fig,
@@ -54,12 +54,12 @@ export function CrossEntropyGap() {
       cartesian(
         [
           lines([
-            { name: 'cross-entropy H(p, q)', x: T_GRID, y: CURVE, colour: tokens.tab0 },
-            { name: 'entropy H(p)', x: [0.25, 4], y: [H_P, H_P], colour: tokens.tab1, dash: 'dashed' },
+            { name: 'cross-entropy $H(p, q)$', x: T_GRID, y: CURVE, colour: tokens.tab0 },
+            { name: 'entropy $H(p)$', x: [0.25, 4], y: [H_P, H_P], colour: tokens.tab1, dash: 'dashed' },
           ]),
           points([{ name: 'current model', x: [temperature], y: [hpq], colour: tokens.fg }]),
         ],
-        { figure: fig, x: { label: 'temperature T', limits: [0.25, 4] }, y: { label: 'bits', limits: [1.5, 3.2] } },
+        { figure: fig, x: { label: 'temperature $T$', limits: [0.25, 4] }, y: { label: 'bits', limits: [1.5, 3.2] } },
       ),
     [temperature, hpq, tokens],
   )
@@ -69,16 +69,16 @@ export function CrossEntropyGap() {
       width="fill"
       height="auto"
       title="Cross-entropy is entropy plus KL divergence"
-      caption="The true distribution p has probabilities 1/2, 1/4, 1/8, 1/8, so its entropy is 1.75 bits. The model q is p tempered by T, q ∝ p^(1/T): T = 1 is exact, larger T flattens q towards uniform and smaller T sharpens it. Left: p (diamonds) against q (bars). Right: the cross-entropy H(p, q) against T. It never falls below H(p), and the gap is KL(p ‖ q). Drag T or use the slider."
+      caption="The true distribution $p$ has probabilities 1/2, 1/4, 1/8, 1/8, so its entropy is 1.75 bits. The model $q$ is $p$ tempered by $T$, $q \propto p^{1/T}$: $T = 1$ is exact, larger $T$ flattens $q$ towards uniform and smaller $T$ sharpens it. Left: $p$ (diamonds) against $q$ (bars). Right: the cross-entropy $H(p, q)$ against $T$. It never falls below $H(p)$, and the gap is $\mathrm{KL}(p \,\|\, q)$. Drag $T$ or use the slider."
       controls={
-        <NumberField label="temperature T" value={temperature} onChange={setT} min={0.25} max={4} step={0.05} />
+        <NumberField label="temperature $T$" value={temperature} onChange={setT} min={0.25} max={4} step={0.05} />
       }
       readouts={[
-        { label: 'H(p)', value: `${formatNumber(H_P)} bits` },
-        { label: 'KL(p ‖ q)', value: `${formatNumber(hpq - H_P)} bits` },
-        { label: 'H(p, q)', value: `${formatNumber(hpq)} bits` },
-        { label: 'perplexity of q', value: formatNumber(2 ** hpq) },
-        { label: 'perplexity of p', value: formatNumber(2 ** H_P) },
+        { label: '$H(p)$', value: `${formatNumber(H_P)} bits` },
+        { label: '$\\mathrm{KL}(p \\,\\|\\, q)$', value: `${formatNumber(hpq - H_P)} bits` },
+        { label: '$H(p, q)$', value: `${formatNumber(hpq)} bits` },
+        { label: 'perplexity of $q$', value: formatNumber(2 ** hpq) },
+        { label: 'perplexity of $p$', value: formatNumber(2 ** H_P) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
@@ -88,7 +88,7 @@ export function CrossEntropyGap() {
           narrowAspect={1.5}
           build={buildCurve}
           overlay={
-            <DraggableLine axis="x" value={temperature} onChange={setT} min={0.25} max={4} step={0.05} label="T" />
+            <DraggableLine axis="x" value={temperature} onChange={setT} min={0.25} max={4} step={0.05} label="$T$" />
           }
         />
       </div>

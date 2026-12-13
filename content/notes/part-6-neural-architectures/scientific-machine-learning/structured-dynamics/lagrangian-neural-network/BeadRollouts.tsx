@@ -113,7 +113,7 @@ export function BeadRollouts() {
                     opacity: fade,
                   },
                   {
-                    name: 'Hamiltonian network on (x, v)',
+                    name: 'Hamiltonian network on $(x, v)$',
                     x: rollout.hnn.x,
                     y: rollout.hnn.v,
                     colour: t.tab1,
@@ -127,9 +127,9 @@ export function BeadRollouts() {
         ],
         {
           figure: fig,
-          title: 'state portrait (x, v)',
-          x: { label: 'position x', limits: [-2.5, 2.5] },
-          y: { label: 'velocity v', limits: [-2.5, 2.5] },
+          title: 'state portrait $(x, v)$',
+          x: { label: 'position $x$', limits: [-2.5, 2.5] },
+          y: { label: 'velocity $v$', limits: [-2.5, 2.5] },
         },
       ),
     [models, rollout, x0, v0, fade, t],
@@ -151,14 +151,14 @@ export function BeadRollouts() {
                 },
                 { name: 'Lagrangian network', x: rollout.times, y: rollout.lnn.energy, colour: t.tab0, opacity: fade },
                 {
-                  name: 'Hamiltonian network on (x, v)',
+                  name: 'Hamiltonian network on $(x, v)$',
                   x: rollout.times,
                   y: rollout.hnn.energy,
                   colour: t.tab1,
                   opacity: fade,
                 },
                 {
-                  name: 'learned energy E_θ (shifted)',
+                  name: 'learned energy $E_\\theta$ (shifted)',
                   x: rollout.times,
                   y: rollout.learnedEnergy,
                   colour: t.tab0,
@@ -170,8 +170,8 @@ export function BeadRollouts() {
           : [],
         {
           figure: fig,
-          title: 'true energy E(x, v) along each trajectory',
-          x: { label: 'time t', limits: [0, horizon] },
+          title: 'true energy $E(x, v)$ along each trajectory',
+          x: { label: 'time $t$', limits: [0, horizon] },
           y: { label: 'energy', limits: [0, 3] },
         },
       ),
@@ -196,12 +196,12 @@ export function BeadRollouts() {
       width="fill"
       height="auto"
       title="A bead on a curved wire: Lagrangian against Hamiltonian network"
-      caption={`A bead slides without friction on the wire y = x²/2 under unit gravity, with Lagrangian L(x, v) = ½(1 + x²)v² − x²/2 and energy E = ½(1 + x²)v² + x²/2. The training set (grey dots) is 128 noisy observations of the state (x, v) and the acceleration: 16 slides started at the bottom with energies between 0.1 and 1, each seen 8 times 0.7 apart, with Gaussian noise of standard deviation σ. The Lagrangian network is a softplus network with two hidden layers of 16 units for L_θ(x, v), whose Euler–Lagrange acceleration is fitted to the observed one. The Hamiltonian network (tanh, same size) takes v for the momentum and fits (dx/dt, dv/dt) = (v, a). Both are trained with Adam and then L-BFGS, and rolled out with RK4 at step h; the true bead (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the Lagrangian network's own energy E_θ = v ∂L_θ/∂v − L_θ (dotted, shifted to agree at t = 0). Drag the start point in the portrait.`}
+      caption={`A bead slides without friction on the wire $y = x^2/2$ under unit gravity, with Lagrangian $L(x, v) = \\tfrac{1}{2}(1 + x^2)v^2 - x^2/2$ and energy $E = \\tfrac{1}{2}(1 + x^2)v^2 + x^2/2$. The training set (grey dots) is 128 noisy observations of the state $(x, v)$ and the acceleration: 16 slides started at the bottom with energies between 0.1 and 1, each seen 8 times 0.7 apart, with Gaussian noise of standard deviation $\\sigma$. The Lagrangian network is a softplus network with two hidden layers of 16 units for $L_\\theta(x, v)$, whose Euler–Lagrange acceleration is fitted to the observed one. The Hamiltonian network (tanh, same size) takes $v$ for the momentum and fits $(dx/dt, dv/dt) = (v, a)$. Both are trained with Adam and then L-BFGS, and rolled out with RK4 at step $h$; the true bead (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the Lagrangian network's own energy $E_\\theta = v\\, \\partial L_\\theta/\\partial v - L_\\theta$ (dotted, shifted to agree at $t = 0$). Drag the start point in the portrait.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="observation noise σ"
+              label="observation noise $\sigma$"
               value={noise}
               onChange={(v) => set({ noise: v })}
               min={0}
@@ -240,7 +240,7 @@ export function BeadRollouts() {
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="RK4 step h"
+              label="RK4 step $h$"
               value={dt}
               onChange={(v) => set({ dt: v })}
               min={0.02}
@@ -249,7 +249,7 @@ export function BeadRollouts() {
               ladder={[0.05, 0.1, 0.2]}
             />
             <NumberField
-              label="horizon T"
+              label="horizon $T$"
               value={horizon}
               onChange={(v) => set({ horizon: v })}
               min={5}
@@ -262,9 +262,9 @@ export function BeadRollouts() {
       }
       readouts={[
         { label: 'status', value: status },
-        { label: 'start energy E(x₀, v₀)', value: formatNumber(beadEnergy(x0, v0)) },
-        { label: 'Lagrangian network energy at T', value: stale ? '…' : last(rollout?.lnn.energy) },
-        { label: 'Hamiltonian network energy at T', value: stale ? '…' : last(rollout?.hnn.energy) },
+        { label: 'start energy $E(x_0, v_0)$', value: formatNumber(beadEnergy(x0, v0)) },
+        { label: 'Lagrangian network energy at $T$', value: stale ? '…' : last(rollout?.lnn.energy) },
+        { label: 'Hamiltonian network energy at $T$', value: stale ? '…' : last(rollout?.hnn.energy) },
         {
           label: 'training MSE (LNN / HNN)',
           value: models ? `${formatNumber(models.lnnLoss)} / ${formatNumber(models.hnnLoss)}` : '…',

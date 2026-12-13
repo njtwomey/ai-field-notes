@@ -73,7 +73,7 @@ export function DiffPoolAssignment() {
               matrixLayer(cp.s, {
                 ramp: SEQUENTIAL,
                 range: [0, 1],
-                label: 'S_vj',
+                label: '$S_{vj}$',
                 cellText: (v, i, j) => `node ${i}, cluster ${j}: ${formatNumber(v)}`,
               }),
               lines([{ name: 'cells', ...cellEdges(N, clusters), colour: t.muted, width: 0.5 }]),
@@ -81,7 +81,7 @@ export function DiffPoolAssignment() {
           : [],
         {
           figure: fig,
-          title: 'assignment S',
+          title: 'assignment $S$',
           legend: false,
           x: columnAxis(clusters, 'cluster'),
           y: matrixAxis(N, 'node'),
@@ -97,7 +97,7 @@ export function DiffPoolAssignment() {
               matrixLayer(cp.coarse, {
                 ramp: SEQUENTIAL,
                 range: [0, 6],
-                label: 'A′_jk',
+                label: "$A'_{jk}$",
                 cellText: (v, j, k) => `clusters ${j}, ${k}: ${formatNumber(v)}`,
               }),
               lines([{ name: 'cells', ...cellEdges(clusters, clusters), colour: t.muted, width: 0.5 }]),
@@ -105,7 +105,7 @@ export function DiffPoolAssignment() {
           : [],
         {
           figure: fig,
-          title: 'coarsened adjacency SᵀAS',
+          title: 'coarsened adjacency $S^\\top A S$',
           legend: false,
           x: columnAxis(clusters, 'cluster'),
           y: matrixAxis(clusters, 'cluster'),
@@ -123,7 +123,7 @@ export function DiffPoolAssignment() {
       controls={
         <>
           <NumberField
-            label="clusters c"
+            label="clusters $c$"
             value={clusters}
             onChange={(v) => set({ clusters: v })}
             min={2}
@@ -150,7 +150,7 @@ export function DiffPoolAssignment() {
             ladder={[0.01, 0.05, 0.2]}
           />
           <NumberField
-            label="entropy weight λ"
+            label="entropy weight $\lambda$"
             value={entropyWeight}
             onChange={(v) => set({ entropyWeight: v })}
             min={0}
@@ -171,7 +171,7 @@ export function DiffPoolAssignment() {
           </div>
         </>
       }
-      caption={`A ring of three triangles (nodes 0–8, bridges 2–3, 5–6 and 8–0). One graph convolution maps each node's one-hot identity to c assignment logits; a row softmax gives the soft assignment S (middle, one row per node). Adam minimises DiffPool's link loss ‖A − SSᵀ‖²_F / n², which rewards putting linked nodes in the same cluster, plus λ times the mean entropy of the rows of S, which rewards confident assignments; there is no task loss. Left: each node coloured by its most probable cluster. Right: the coarsened adjacency SᵀAS, whose diagonal holds twice the edge weight inside each cluster and whose off-diagonal entries hold the weight between clusters. With c = 3 each triangle becomes a cluster and the bridge nodes keep part of their weight on the neighbouring cluster. With c = 4 the extra cluster stays empty or splits a triangle; with c = 2 one triangle is shared. Step through the checkpoints, one every ${EVERY} steps, with the player.`}
+      caption={`A ring of three triangles (nodes 0–8, bridges 2–3, 5–6 and 8–0). One graph convolution maps each node's one-hot identity to $c$ assignment logits; a row softmax gives the soft assignment $S$ (middle, one row per node). Adam minimises DiffPool's link loss $\\|A - SS^\\top\\|_F^2 / n^2$, which rewards putting linked nodes in the same cluster, plus $\\lambda$ times the mean entropy of the rows of $S$, which rewards confident assignments; there is no task loss. Left: each node coloured by its most probable cluster. Right: the coarsened adjacency $S^\\top A S$, whose diagonal holds twice the edge weight inside each cluster and whose off-diagonal entries hold the weight between clusters. With $c = 3$ each triangle becomes a cluster and the bridge nodes keep part of their weight on the neighbouring cluster. With $c = 4$ the extra cluster stays empty or splits a triangle; with $c = 2$ one triangle is shared. Step through the checkpoints, one every ${EVERY} steps, with the player.`}
       readouts={[
         { label: 'step', value: cp ? `${cp.step}${run.done ? '' : ', training…'}` : '…' },
         { label: 'link loss', value: cp ? formatNumber(cp.linkLoss) : '…' },

@@ -9,6 +9,7 @@ import { item } from 'omai-engine/tensor'
 
 export type EmProblem = {
   label: string
+  /** The parameter's symbol as TeX, without the `$` delimiters. */
   parameter: string
   range: [number, number]
   /** Height of the plot below the maximum of ℓ, in log-likelihood units. */
@@ -32,7 +33,7 @@ const split = (t: number) => t / 4 / (0.5 + t / 4)
 
 export const linkage: EmProblem = {
   label: 'genetic linkage',
-  parameter: 'θ',
+  parameter: '\\theta',
   range: [0.2, 0.95],
   span: 30,
   start: 0.25,
@@ -55,7 +56,7 @@ const resp = (m: number, x: number) => 1 / (1 + Math.exp(-2 * m * x))
 
 export const mixture: EmProblem = {
   label: 'symmetric mixture',
-  parameter: 'μ',
+  parameter: '\\mu',
   range: [-2.5, 2.5],
   span: 25,
   start: 0.3,

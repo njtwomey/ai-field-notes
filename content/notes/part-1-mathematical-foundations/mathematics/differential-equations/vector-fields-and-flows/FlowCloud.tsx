@@ -7,9 +7,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
@@ -122,7 +122,7 @@ export function FlowCloud() {
           points([{ name: 'start', x: [centre[0]], y: [centre[1]], colour: tk.fg }]),
           vectorField(arrows, { colour: tk.muted, head: 5, width: 1 }),
         ],
-        { figure: fig, x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE }, aspect: 'equal' },
+        { figure: fig, x: { label: '$x_1$', limits: RANGE }, y: { label: '$x_2$', limits: RANGE }, aspect: 'equal' },
       )
     },
     [moved, centre, arrows, tk],
@@ -143,7 +143,7 @@ export function FlowCloud() {
             onChange={(v) => set({ field: v })}
           />
           <NumberField
-            label="time t"
+            label="time $t$"
             value={values.time}
             onChange={(v) => set({ time: v })}
             min={0}
@@ -153,11 +153,11 @@ export function FlowCloud() {
         </>
       }
       readouts={[
-        { label: 'div f', value: formatNumber(div) },
+        { label: '$\\operatorname{div} f$', value: formatNumber(div) },
         { label: 'patch area', value: formatNumber(moved.area) },
-        { label: '0.64 · exp(t · div f)', value: formatNumber(predicted) },
+        { label: '$0.64 \\cdot \\exp(t \\cdot \\operatorname{div} f)$', value: formatNumber(predicted) },
       ]}
-      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow φₜ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the black point to move where the patch starts. The patch area always equals its starting area times exp(t · div f): it is preserved where the divergence is 0 and shrinks where it is negative."
+      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow $\phi_t$ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the black point to move where the patch starts. The patch area always equals its starting area times $\exp(t \cdot \operatorname{div} f)$: it is preserved where the divergence is 0 and shrinks where it is negative."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

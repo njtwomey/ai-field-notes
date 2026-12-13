@@ -126,7 +126,7 @@ export function LaplacianBoundary() {
   const surfaces = useMemo(
     () =>
       fits.map((f) => [
-        heatmap(f.z, { x: GX, y: GY, ramp, centre: 0, range: [-1, 1], label: 'f(x)', opacity: 0.55 }),
+        heatmap(f.z, { x: GX, y: GY, ramp, centre: 0, range: [-1, 1], label: '$f(x)$', opacity: 0.55 }),
         contours(f.z, { x: GX, y: GY, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
       ]),
     [fits, ramp, t.fg],
@@ -170,8 +170,8 @@ export function LaplacianBoundary() {
           figure: fig,
           title,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_RANGE },
-          y: { label: 'x₂', limits: Y_RANGE },
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
         },
       ),
     [surfaces, U, L, data, t, probe],
@@ -184,11 +184,11 @@ export function LaplacianBoundary() {
       width="fill"
       height="auto"
       title="The Laplacian term bends the boundary along the moons"
-      caption={`${N} points on two moons, ${perClass} labelled per class (large marks). Both panels fit f(x) = Σ αᵢ k(xᵢ, x) with a Gaussian kernel of lengthscale ℓ; the shading is f and the ink line its zero level, the decision boundary. Left: γ_I = 0, which is kernel ridge regression on the labelled points alone; its boundary is set by where the labels happen to lie. Right: the same model with the penalty (γ_I / n²) fᵀLf on a ${k}-nearest-neighbour graph over all ${N} points (Gaussian edge weights, σ = ${GRAPH_SIGMA}); the boundary moves into the gap between the moons. The test accuracy is on ${N_TEST} fresh points that were not in the graph, so the fitted function predicts new inputs. Drag the marker to read f at any new point.`}
+      caption={`${N} points on two moons, ${perClass} labelled per class (large marks). Both panels fit $f(x) = \\sum_i \\alpha_i k(x_i, x)$ with a Gaussian kernel of lengthscale $\\ell$; the shading is $f$ and the ink line its zero level, the decision boundary. Left: $\\gamma_I = 0$, which is kernel ridge regression on the labelled points alone; its boundary is set by where the labels happen to lie. Right: the same model with the penalty $(\\gamma_I / n^2) f^\\top L f$ on a ${k}-nearest-neighbour graph over all ${N} points (Gaussian edge weights, $\\sigma$ = ${GRAPH_SIGMA}); the boundary moves into the gap between the moons. The test accuracy is on ${N_TEST} fresh points that were not in the graph, so the fitted function predicts new inputs. Drag the marker to read $f$ at any new point.`}
       controls={
         <>
           <NumberField
-            label="intrinsic weight γ_I"
+            label="intrinsic weight $\gamma_I$"
             value={gammaI}
             onChange={(v) => set({ gammaI: v })}
             min={1e-3}
@@ -197,7 +197,7 @@ export function LaplacianBoundary() {
             ladder={[10, 100, 1000, 1e4]}
           />
           <NumberField
-            label="ambient weight γ_A"
+            label="ambient weight $\gamma_A$"
             value={gammaA}
             onChange={(v) => set({ gammaA: v })}
             min={1e-6}
@@ -206,7 +206,7 @@ export function LaplacianBoundary() {
             ladder={[1e-4, 1e-3, 1e-2, 0.1]}
           />
           <NumberField
-            label="kernel lengthscale ℓ"
+            label="kernel lengthscale $\ell$"
             value={lengthscale}
             onChange={(v) => set({ lengthscale: v })}
             min={0.05}
@@ -215,7 +215,7 @@ export function LaplacianBoundary() {
             ladder={[0.2, 0.3, 0.5, 1]}
           />
           <NumberField
-            label="graph neighbours k"
+            label="graph neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}
@@ -254,7 +254,7 @@ export function LaplacianBoundary() {
             items={[
               { label: 'accuracy, unlabelled', value: formatNumber(rls.unlabelled) },
               { label: 'accuracy, test', value: formatNumber(rls.test) },
-              { label: 'f(new point)', value: formatNumber(atProbe(rls.alpha)) },
+              { label: '$f$(new point)', value: formatNumber(atProbe(rls.alpha)) },
             ]}
           />
         </div>
@@ -279,7 +279,7 @@ export function LaplacianBoundary() {
             items={[
               { label: 'accuracy, unlabelled', value: formatNumber(lap.unlabelled) },
               { label: 'accuracy, test', value: formatNumber(lap.test) },
-              { label: 'f(new point)', value: formatNumber(atProbe(lap.alpha)) },
+              { label: '$f$(new point)', value: formatNumber(atProbe(lap.alpha)) },
             ]}
           />
         </div>

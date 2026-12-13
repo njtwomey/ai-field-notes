@@ -60,14 +60,24 @@ export function EntropicBias() {
       cartesian(
         [
           lines([
-            { name: 'exact W₂²', x: SCALES, y: exact, colour: tokens.tab2 },
-            { name: 'OT_ε(α, β)', x: SCALES, y: curves.ot, colour: tokens.tab0 },
-            { name: 'Sinkhorn divergence S_ε(α, β)', x: SCALES, y: curves.div, colour: tokens.tab1 },
+            { name: 'exact $W_2^2$', x: SCALES, y: exact, colour: tokens.tab2 },
+            {
+              name: 'entropic cost $\\mathrm{OT}_\\varepsilon(\\alpha, \\beta)$',
+              x: SCALES,
+              y: curves.ot,
+              colour: tokens.tab0,
+            },
+            {
+              name: 'Sinkhorn divergence $S_\\varepsilon(\\alpha, \\beta)$',
+              x: SCALES,
+              y: curves.div,
+              colour: tokens.tab1,
+            },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'scale s of β', limits: [SCALE.min, SCALE.max] },
+          x: { label: 'scale $s$ of $\\beta$', limits: [SCALE.min, SCALE.max] },
           y: { label: 'cost', limits: costRange },
         },
       ),
@@ -79,11 +89,16 @@ export function EntropicBias() {
       cartesian(
         [
           points([
-            { name: 'α', x: ALPHA, y: ALPHA.map(() => 1), colour: tokens.tab0 },
-            { name: 'β = s·α', x: ALPHA.map((x) => scale * x), y: ALPHA.map(() => 0), colour: tokens.tab1 },
+            { name: '$\\alpha$', x: ALPHA, y: ALPHA.map(() => 1), colour: tokens.tab0 },
+            {
+              name: '$\\beta = s \\alpha$',
+              x: ALPHA.map((x) => scale * x),
+              y: ALPHA.map(() => 0),
+              colour: tokens.tab1,
+            },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-4, 4] }, y: { limits: [-0.5, 1.5] } },
+        { figure: fig, x: { label: '$x$', limits: [-4, 4] }, y: { limits: [-0.5, 1.5] } },
       ),
     [scale, tokens],
   )
@@ -95,11 +110,11 @@ export function EntropicBias() {
       width="fill"
       height="auto"
       title="The entropic bias and its correction"
-      caption="β is the sample α scaled by s. Change ε, and drag the vertical line (or use the slider) to pick s. The entropic cost OT_ε is not zero at s = 1 and is minimised by a shrunken β, more so for larger ε. The Sinkhorn divergence is zero at s = 1 and minimised there for every ε, like the exact cost W₂²."
+      caption="$\beta$ is the sample $\alpha$ scaled by $s$. Change $\varepsilon$, and drag the vertical line (or use the slider) to pick $s$. The entropic cost $\mathrm{OT}_\varepsilon$ is not zero at $s = 1$ and is minimised by a shrunken $\beta$, more so for larger $\varepsilon$. The Sinkhorn divergence $S_\varepsilon$ is zero at $s = 1$ and minimised there for every $\varepsilon$, like the exact cost $W_2^2$."
       controls={
         <>
           <NumberField
-            label="ε"
+            label="$\varepsilon$"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0.1}
@@ -107,14 +122,14 @@ export function EntropicBias() {
             log
             ladder={[0.1, 0.3, 1, 3]}
           />
-          <NumberField label="scale s" value={scale} onChange={(v) => set({ scale: v })} {...SCALE} />
+          <NumberField label="scale $s$" value={scale} onChange={(v) => set({ scale: v })} {...SCALE} />
         </>
       }
       readouts={[
-        { label: 'OT_ε(α, α)', value: formatNumber(curves.selfA) },
-        { label: 'argmin of OT_ε', value: `s = ${formatNumber(curves.argOt)}` },
-        { label: 'argmin of S_ε', value: `s = ${formatNumber(curves.argDiv)}` },
-        { label: 'S_ε at this s', value: formatNumber(curves.div[i] ?? NaN) },
+        { label: '$\\mathrm{OT}_\\varepsilon(\\alpha, \\alpha)$', value: formatNumber(curves.selfA) },
+        { label: 'argmin of $\\mathrm{OT}_\\varepsilon$', value: `s = ${formatNumber(curves.argOt)}` },
+        { label: 'argmin of $S_\\varepsilon$', value: `s = ${formatNumber(curves.argDiv)}` },
+        { label: '$S_\\varepsilon$ at this $s$', value: formatNumber(curves.div[i] ?? NaN) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
@@ -129,7 +144,7 @@ export function EntropicBias() {
               min={SCALE.min}
               max={SCALE.max}
               step={SCALE.step}
-              label="s"
+              label="$s$"
             />
           }
         />

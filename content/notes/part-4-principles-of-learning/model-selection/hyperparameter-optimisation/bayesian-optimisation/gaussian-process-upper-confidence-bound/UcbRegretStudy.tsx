@@ -18,10 +18,10 @@ import type { UcbStudy, UcbStudyInput } from '../_shared/bo-study.stage'
 
 /** The arms: three fixed exploration weights and the Srinivas schedule with δ = 0.1. */
 const ARMS = [
-  { label: 'β = 0', beta: 0 },
-  { label: 'β = 1', beta: 1 },
-  { label: 'β = 4', beta: 4 },
-  { label: 'schedule βₜ', beta: 'srinivas' as const },
+  { label: '$\\beta = 0$', beta: 0 },
+  { label: '$\\beta = 1$', beta: 1 },
+  { label: '$\\beta = 4$', beta: 4 },
+  { label: 'schedule $\\beta_t$', beta: 'srinivas' as const },
 ]
 /** A run whose best value stays above this never found the global well (the local minimum is −0.986). */
 const STUCK = -1
@@ -112,17 +112,16 @@ export function UcbRegretStudy() {
       width="fill"
       height="auto"
       title="Cumulative regret of GP-UCB over seeds"
-      caption="The confidence bound on the Forrester function from seeds 1 to S, each run starting from a 3-point scrambled Sobol' design and making the given number of evaluations; the curves are the cumulative regret of those evaluations, Σ (f(λₜ) − min f), with each seed thin and the mean over seeds thick. With the 5 default seeds, β = 0 and β = 1 each leave one run in the shallow local minimum near λ = 0.14, whose regret grows by about 5 per evaluation and passes 100. β = 4 never gets stuck and has the lowest mean. The Srinivas schedule never gets stuck either, but its regret grows steadily because it keeps evaluating the ends of the interval. Computed in the background."
+      caption="The confidence bound on the Forrester function from seeds 1 to $S$, each run starting from a 3-point scrambled Sobol' design and making the given number of evaluations; the curves are the cumulative regret of those evaluations, $\sum (f(\lambda_t) - \min f)$, with each seed thin and the mean over seeds thick. With the 5 default seeds, $\beta = 0$ leaves two runs (their curves lie on top of each other) and $\beta = 1$ one run in the shallow local minimum near $\lambda = 0.14$, where regret grows by about 5 per evaluation and passes 100. $\beta = 4$ never gets stuck and has the lowest mean. The Srinivas schedule never gets stuck either, but its regret grows steadily because it keeps evaluating the ends of the interval. Computed in the background."
       controls={
         <>
           <NumberField
-            label="seeds (1 to S)"
+            label="seeds (1 to $S$)"
             value={seeds}
             onChange={(v) => set({ seeds: v })}
             min={1}
             max={30}
             integer
-            slider={false}
             ladder={[5, 10, 20]}
           />
           <NumberField
@@ -132,7 +131,6 @@ export function UcbRegretStudy() {
             min={2}
             max={60}
             integer
-            slider={false}
             ladder={[20, 40, 60]}
           />
           <Toggle label="show each seed" value={each} onChange={(v) => set({ each: v })} />

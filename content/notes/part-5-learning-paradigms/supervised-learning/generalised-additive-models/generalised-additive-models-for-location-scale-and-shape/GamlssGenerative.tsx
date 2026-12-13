@@ -7,10 +7,10 @@ import {
   DraggablePoints,
   FigureFrame,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { families } from 'omai-engine/dists'
@@ -28,7 +28,7 @@ const KNOTS = extendKnots(toFlat(linspace(0, 1, 4)).slice(1, -1), 0, 1, DEGREE)
 /** Six cubic B-splines on [0, 1]; each coefficient is a control point at its Greville abscissa. */
 const BASIS = bsplineBasis(GRID, KNOTS, DEGREE)
 const CONTROL_X = Array.from(toFlat(grevilleAbscissae(KNOTS, DEGREE)))
-const SYMBOL = { mu: 'μ', sigma: 'σ', nu: 'ν' } as const
+const SYMBOL = { mu: '$\\mu$', sigma: '$\\sigma$', nu: '$\\nu$' } as const
 const CENTILES = [0.03, 0.1, 0.25, 0.75, 0.9, 0.97]
 
 /** Each family's parameter curves in response space, from which the starting control points are taken. */
@@ -172,7 +172,7 @@ export function GamlssGenerative() {
               : []),
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: yRange } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: yRange } },
       ),
     [surface, lower, upper, curves, values.centiles, yRange, tk],
   )
@@ -182,7 +182,7 @@ export function GamlssGenerative() {
         [
           lines(
             family.parameters.map((p, k) => ({
-              name: `η for ${SYMBOL[p]} (${linkNames[k]} link)`,
+              name: `$\\eta$ for ${SYMBOL[p]} (${linkNames[k]} link)`,
               x: GRID,
               y: curves.eta[k],
               colour: slotColour(tk, k),
@@ -190,14 +190,14 @@ export function GamlssGenerative() {
           ),
           points(
             family.parameters.map((p, k) => ({
-              name: `η for ${SYMBOL[p]} (${linkNames[k]} link)`,
+              name: `$\\eta$ for ${SYMBOL[p]} (${linkNames[k]} link)`,
               x: CONTROL_X,
               y: control[k],
               colour: slotColour(tk, k),
             })),
           ),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'link scale η_k(x)', limits: etaRange } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: 'link scale $\\eta_k(x)$', limits: etaRange } },
       ),
     [family, linkNames, curves, control, etaRange, tk],
   )
@@ -213,19 +213,7 @@ export function GamlssGenerative() {
       width="fill"
       height="auto"
       title="GAMLSS as a generative model"
-      caption={
-        <>
-          Each distribution parameter is a cubic B-spline in x on the link scale, η_k(x) = Σⱼ c_kj Bⱼ(x). The lower
-          panel draws every η_k together, one colour per parameter; drag any control point c_kj up or down, and θ_k(x) =
-          g_k⁻¹(η_k(x)) follows. The top panel shows the conditional distribution of y: the mean ± 2 standard deviations
-          (band), the median (ink) and, as options, the 3rd to 97th centiles and the density. Dragging σ&apos;s points
-          widens or narrows the band without moving the mean. Moving ν (Student t: tail weight; BCCG: skewness) changes
-          the centiles&apos; spacing. With a log link σ stays positive however far η₂ is dragged down; with the identity
-          link the distribution is undefined wherever σ ≤ 0. The mean is not drawn where it does not exist (Student t
-          with ν ≤ 1; BCCG with −1 ≤ ν &lt; 0, whose upper tail is Pareto of index |ν|), nor the band where the variance
-          does not exist (ν ≤ 2; −2 ≤ ν &lt; 0).
-        </>
-      }
+      caption="Each distribution parameter is a cubic B-spline in $x$ on the link scale, $\eta_k(x) = \sum_j c_{kj} B_j(x)$. The lower panel draws every $\eta_k$ together, one colour per parameter; drag any control point $c_{kj}$ up or down, and $\theta_k(x) = g_k^{-1}(\eta_k(x))$ follows. The top panel shows the conditional distribution of $y$: the mean $\pm 2$ standard deviations (band), the median (ink) and, as options, the 3rd to 97th centiles and the density. Dragging $\sigma$'s points widens or narrows the band without moving the mean. Moving $\nu$ (Student t: tail weight; BCCG: skewness) changes the centiles' spacing. With a log link $\sigma$ stays positive however far $\eta_2$ is dragged down; with the identity link the distribution is undefined wherever $\sigma \le 0$. The mean is not drawn where it does not exist (Student t with $\nu \le 1$; BCCG with $-1 \le \nu < 0$, whose upper tail is Pareto of index $|\nu|$), nor the band where the variance does not exist ($\nu \le 2$; $-2 \le \nu < 0$)."
       controls={
         <>
           <Select label="family" value={name} options={FAMILY_OPTIONS} onChange={(v) => set({ family: v })} />
@@ -244,7 +232,7 @@ export function GamlssGenerative() {
       }
       readouts={[
         { label: 'family', value: family.abbreviation },
-        { label: 'share of x where θ is valid', value: `${Math.round(100 * (1 - invalid))}%` },
+        { label: 'share of $x$ where $\\theta$ is valid', value: `${Math.round(100 * (1 - invalid))}%` },
       ]}
     >
       <div className="flex flex-col gap-2">

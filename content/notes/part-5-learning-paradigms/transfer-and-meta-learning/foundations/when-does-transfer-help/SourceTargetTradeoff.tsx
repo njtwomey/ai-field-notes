@@ -36,13 +36,19 @@ export function SourceTargetTradeoff() {
           ]),
           points([
             { name: 'source only', x: [1], y: [r.rel(1)], colour: t.tab1, size: 9 },
-            { name: 'pooled, α = n_s/(n_s + n_t)', x: [r.pooled], y: [r.rel(r.pooled)], colour: t.tab2, size: 9 },
-            { name: 'optimum α*', x: [r.star], y: [r.rel(r.star)], colour: t.fg, symbol: 'diamond', size: 12 },
+            {
+              name: 'pooled, $\\alpha = n_s/(n_s + n_t)$',
+              x: [r.pooled],
+              y: [r.rel(r.pooled)],
+              colour: t.tab2,
+              size: 9,
+            },
+            { name: 'optimum $\\alpha^*$', x: [r.star], y: [r.rel(r.star)], colour: t.fg, symbol: 'diamond', size: 12 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'weight on source α', limits: [0, 1] },
+          x: { label: 'weight on source $\\alpha$', limits: [0, 1] },
           y: { label: 'MSE relative to target only', limits: [0, 3] },
         },
       ),
@@ -54,11 +60,11 @@ export function SourceTargetTradeoff() {
       width="fill"
       height="auto"
       title="Borrowing from a biased source"
-      caption="Mean squared error of α·(source mean) + (1 − α)·(target mean), relative to using the target alone, for unit noise variance. Drag the vertical line or use the α slider. Below the dashed line the source helps; above it the source hurts (the axis stops at 3). Every α between 0 and 2α* helps, and pooling the two samples hurts once the bias δ is large compared with the target's standard error."
+      caption="Mean squared error of $\alpha \cdot$ (source mean) $+ (1 - \alpha) \cdot$ (target mean), relative to using the target alone, for unit noise variance. Drag the vertical line or use the $\alpha$ slider. Below the dashed line the source helps; above it the source hurts (the axis stops at 3). Every $\alpha$ between 0 and $2\alpha^*$ helps, and pooling the two samples hurts once the bias $\delta$ is large compared with the target's standard error."
       controls={
         <>
           <NumberField
-            label="bias δ / σ"
+            label="bias $\delta / \sigma$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0}
@@ -66,7 +72,7 @@ export function SourceTargetTradeoff() {
             step={0.01}
           />
           <NumberField
-            label="target sample size n_t"
+            label="target sample size $n_t$"
             value={nt}
             onChange={(v) => set({ nt: v })}
             min={1}
@@ -75,7 +81,7 @@ export function SourceTargetTradeoff() {
             integer
           />
           <NumberField
-            label="source sample size n_s"
+            label="source sample size $n_s$"
             value={ns}
             onChange={(v) => set({ ns: v })}
             min={10}
@@ -84,7 +90,7 @@ export function SourceTargetTradeoff() {
             integer
           />
           <NumberField
-            label="weight on source α"
+            label="weight on source $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -94,9 +100,9 @@ export function SourceTargetTradeoff() {
         </>
       }
       readouts={[
-        { label: 'relative MSE at α', value: formatNumber(r.rel(alpha)) },
-        { label: 'optimal α*', value: formatNumber(r.star) },
-        { label: 'break-even 2α*', value: formatNumber(Math.min(2 * r.star, 1)) },
+        { label: 'relative MSE at $\\alpha$', value: formatNumber(r.rel(alpha)) },
+        { label: 'optimal $\\alpha^*$', value: formatNumber(r.star) },
+        { label: 'break-even $2\\alpha^*$', value: formatNumber(Math.min(2 * r.star, 1)) },
         { label: 'relative MSE, pooled', value: formatNumber(r.rel(r.pooled)) },
       ]}
     >
@@ -112,7 +118,7 @@ export function SourceTargetTradeoff() {
             min={0}
             max={1}
             step={0.005}
-            label="α"
+            label="$\alpha$"
           />
         }
       />

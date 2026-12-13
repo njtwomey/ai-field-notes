@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { causalMask, layerNorm, maskedSoftmax, sinusoidalPositions } from 'omai-engine/nn'
 import { add, div, matmul, mul, relu, softmax, tensor, toArray, transpose, type Value } from 'omai-engine/tensor'
@@ -144,7 +144,7 @@ export function LayerExplorer() {
         {
           figure: fig,
           x: { label: current.xLabel, limits: [-0.5, cols.length - 0.5], ticks: { interval: 1 } },
-          y: { label: 'position t', limits: [-0.5, ROWS.length - 0.5], ticks: { interval: 1 } },
+          y: { label: 'position $t$', limits: [-0.5, ROWS.length - 0.5], ticks: { interval: 1 } },
         },
       )
     },
@@ -155,7 +155,7 @@ export function LayerExplorer() {
       width="fill"
       height="auto"
       title="One encoder block, matrix by matrix"
-      caption="Four tokens at positions 0 to 3 pass through one post-norm encoder block with one head, d = 4 and the weights given in the text. Step through the stages to see each intermediate matrix; row t is the token at position t. Edit a token's embedding and watch the change spread: it alters that token's row until attention, then every row. The query–key scale multiplies W_Q and so sharpens or flattens the attention weights."
+      caption="Four tokens at positions 0 to 3 pass through one post-norm encoder block with one head, $d = 4$ and the weights given in the text. Step through the stages to see each intermediate matrix; row $t$ is the token at position $t$. Edit a token's embedding and watch the change spread: it alters that token's row until attention, then every row. The query–key scale multiplies $W_Q$ and so sharpens or flattens the attention weights."
       controls={
         <>
           <NumberField

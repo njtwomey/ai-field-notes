@@ -83,8 +83,8 @@ export function NoiseFloor() {
       return cartesian(
         [
           lines([
-            { name: 'constant step η', x: ks, y: curves.constant, colour: tokens.tab0 },
-            { name: 'decaying step η/(1 + μηk)', x: ks, y: curves.decaying, colour: tokens.tab1 },
+            { name: 'constant step $\\eta$', x: ks, y: curves.constant, colour: tokens.tab0 },
+            { name: 'decaying step $\\eta/(1 + \\mu\\eta k)$', x: ks, y: curves.decaying, colour: tokens.tab1 },
             { name: 'average of constant-step iterates', x: ks, y: curves.averaged, colour: tokens.tab2 },
             {
               name: 'predicted noise floor',
@@ -97,8 +97,8 @@ export function NoiseFloor() {
         ],
         {
           figure: fig,
-          x: { label: 'iteration k', limits: kRange },
-          y: { label: 'mean ‖x_k − x*‖²', scale: 'log', limits: yRange },
+          x: { label: 'iteration $k$', limits: kRange },
+          y: { label: 'mean $\\|x_k - x^*\\|^2$', scale: 'log', limits: yRange },
         },
       )
     },
@@ -113,11 +113,11 @@ export function NoiseFloor() {
       width="fill"
       height="auto"
       title="Constant steps stall at a noise floor"
-      caption={`Mean squared distance to the minimiser over ${RUNS} runs of SGD on f = ½(x₁² + 0.2x₂²), where each gradient carries Gaussian noise of standard deviation σ per coordinate. The constant step converges fast and then fluctuates around the dashed floor ησ²Σ 1/(λᵢ(2 − ηλᵢ)). The decaying step and the running average both keep improving, roughly like 1/k. Halve η and watch the floor halve.`}
+      caption={`Mean squared distance to the minimiser over ${RUNS} runs of SGD on $f = \\frac{1}{2}(x_1^2 + 0.2 x_2^2)$, where each gradient carries Gaussian noise of standard deviation $\\sigma$ per coordinate. The constant step converges fast and then fluctuates around the dashed floor $\\eta\\sigma^2 \\sum_i 1/(\\lambda_i(2 - \\eta\\lambda_i))$. The decaying step and the running average both keep improving, roughly like $1/k$. Halve $\\eta$ and watch the floor halve.`}
       controls={
         <>
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ logEta: Math.round(Math.log10(v) * 20) / 20 })}
             min={10 ** -2.5}
@@ -125,7 +125,7 @@ export function NoiseFloor() {
             log
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.sigma}
             onChange={(sigma) => set({ sigma })}
             min={0.1}

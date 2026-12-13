@@ -91,7 +91,7 @@ export function MusicDemo() {
         ],
         {
           figure: fig,
-          x: { label: 'ω / π', limits: [0.15, 0.45] },
+          x: { label: '$\\omega / \\pi$', limits: [0.15, 0.45] },
           y: { label: 'normalised level (dB)', limits: [-60, 5] },
         },
       ),
@@ -103,11 +103,11 @@ export function MusicDemo() {
       width="fill"
       height="auto"
       title="Resolving sinusoids below the Fourier limit"
-      caption="Two unit-amplitude sinusoids centred on 0.3π rad/sample, in white noise. The periodogram (grey) cannot separate them when they are closer than about 2π/N. MUSIC estimates the correlation matrix of 24-sample snapshots, splits its eigenvectors into a four-dimensional signal subspace and a noise subspace, and peaks where the steering vector (1, e^{iω}, …) is orthogonal to the noise subspace. Its resolution improves with SNR, not only with N."
+      caption="Two unit-amplitude sinusoids centred on $0.3\pi$ rad/sample, in white noise. The periodogram (grey) cannot separate them when they are closer than about $2\pi/N$. MUSIC estimates the correlation matrix of 24-sample snapshots, splits its eigenvectors into a four-dimensional signal subspace and a noise subspace, and peaks where the steering vector $(1, e^{i\omega}, \ldots)$ is orthogonal to the noise subspace. Its resolution improves with SNR, not only with $N$."
       controls={
         <>
           <NumberField
-            label="separation (×π rad/sample)"
+            label="separation ($\times\pi$ rad/sample)"
             value={sep}
             onChange={(v) => set({ sep: v })}
             min={0.005}
@@ -125,7 +125,7 @@ export function MusicDemo() {
             format={(v) => `${v} dB`}
           />
           <NumberField
-            label="samples N"
+            label="samples $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={32}
@@ -147,9 +147,9 @@ export function MusicDemo() {
         </>
       }
       readouts={[
-        { label: 'true (×π)', value: r.freqs.map((f) => f.toFixed(4)).join(', ') },
-        { label: 'MUSIC estimates (×π)', value: r.est.map((f) => f.toFixed(4)).join(', ') },
-        { label: 'Fourier limit 2/N (×π)', value: (2 / n).toFixed(4) },
+        { label: 'true ($\\times\\pi$)', value: r.freqs.map((f) => f.toFixed(4)).join(', ') },
+        { label: 'MUSIC estimates ($\\times\\pi$)', value: r.est.map((f) => f.toFixed(4)).join(', ') },
+        { label: 'Fourier limit $2/N$ ($\\times\\pi$)', value: (2 / n).toFixed(4) },
         { label: 'largest eigenvalues', value: r.eig.map((v) => v.toFixed(3)).join(', ') },
       ]}
     >

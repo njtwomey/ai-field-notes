@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { expit } from 'omai-engine/numerics/special'
@@ -33,8 +33,8 @@ const SIGMA = 0.6
 const CENTRES = 15
 
 const FEATURES: { value: Features; label: string }[] = [
-  { value: 'linear', label: 'linear: 1, x' },
-  { value: 'quadratic', label: 'quadratic: 1, x, x²' },
+  { value: 'linear', label: 'linear: 1, $x$' },
+  { value: 'quadratic', label: 'quadratic: 1, $x$, $x^2$' },
   { value: 'kernel', label: `${CENTRES} Gaussian bumps` },
 ]
 
@@ -69,7 +69,7 @@ export function ClassifierRatio() {
   }, [seed, np, nq, shift, features, lambda, steps])
 
   // The walk-through restarts at step 0 whenever the run changes.
-  const pb = usePlayback(run.tr.weights.length)
+  const pb = usePlayback(run.tr.weights.length, { fps: 60 })
   const { pause, seek } = pb
   useEffect(() => {
     pause()
@@ -94,7 +94,7 @@ export function ClassifierRatio() {
         [
           pointLayer([
             {
-              name: 'from q (label 0)',
+              name: 'from $q$ (label 0)',
               x: run.xq,
               y: run.xq.map((_, i) => jitter(i)),
               colour: t.tab0,
@@ -102,7 +102,7 @@ export function ClassifierRatio() {
               opacity: 0.6,
             },
             {
-              name: 'from p (label 1)',
+              name: 'from $p$ (label 1)',
               x: run.xp,
               y: run.xp.map((_, i) => 1 + jitter(i + 7)),
               colour: t.tab1,
@@ -117,8 +117,8 @@ export function ClassifierRatio() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [LO, HI] },
-          y: { label: 'P(from p | x)', limits: [-0.1, 1.1] },
+          x: { label: '$x$', limits: [LO, HI] },
+          y: { label: '$P(\\text{from } p \\mid x)$', limits: [-0.1, 1.1] },
         },
       ),
     [run, bayes, prob, t],
@@ -129,11 +129,11 @@ export function ClassifierRatio() {
       cartesian(
         [
           lines([
-            { name: 'log r(x)', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
-            { name: 'log r̂(x)', x: X, y: logR, colour: t.tab2, width: 3 },
+            { name: '$\\log r(x)$', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: '$\\log \\hat{r}(x)$', x: X, y: logR, colour: t.tab2, width: 3 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'log r(x)', limits: [-8, 4] } },
+        { figure: fig, x: { label: '$x$', limits: [LO, HI] }, y: { label: '$\\log r(x)$', limits: [-8, 4] } },
       ),
     [truth, logR, t],
   )
@@ -143,14 +143,20 @@ export function ClassifierRatio() {
       width="fill"
       height="auto"
       title="A classifier between the two samples"
-      caption="Left: the sample from p at label 1 and the sample from q at label 0, the trained classifier's probability that a point came from p, and the best possible one for these sample sizes (dashed). Right: the classifier's log odds plus log(n_q/n_p), which estimates log r(x), against the truth. Play to watch gradient descent fit it. Two Gaussians have a quadratic log ratio, so quadratic features can match it exactly; linear features can only draw a straight line, and Gaussian bumps fit it where the data are and flatten beyond them."
+      caption="Left: the sample from $p$ at label 1 and the sample from $q$ at label 0, the trained classifier's probability that a point came from $p$, and the best possible one for these sample sizes (dashed). Right: the classifier's log odds plus $\log(n_q/n_p)$, which estimates $\log r(x)$, against the truth. Play to watch gradient descent fit it. Two Gaussians have a quadratic log ratio, so quadratic features can match it exactly; linear features can only draw a straight line, and Gaussian bumps fit it where the data are and flatten beyond them."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Select label="features φ(x)" value={features} options={FEATURES} onChange={(v) => set({ features: v })} />
+            <Select
+              label="features $\phi(x)$"
+              width="auto"
+              value={features}
+              options={FEATURES}
+              onChange={(v) => set({ features: v })}
+            />
             <NumberField
-              label="mean of p"
+              label="mean of $p$"
               value={mean}
               onChange={(v) => set({ mean: v })}
               min={-2}
@@ -158,7 +164,7 @@ export function ClassifierRatio() {
               step={0.05}
             />
             <NumberField
-              label="standard deviation of p"
+              label="standard deviation of $p$"
               value={sd}
               onChange={(v) => set({ sd: v })}
               min={0.3}
@@ -166,7 +172,7 @@ export function ClassifierRatio() {
               step={0.05}
             />
             <NumberField
-              label="points from p"
+              label="points from $p$"
               value={np}
               onChange={(v) => set({ np: v })}
               min={10}
@@ -175,7 +181,7 @@ export function ClassifierRatio() {
               ladder={[30, 100, 1000]}
             />
             <NumberField
-              label="points from q"
+              label="points from $q$"
               value={nq}
               onChange={(v) => set({ nq: v })}
               min={10}
@@ -184,7 +190,7 @@ export function ClassifierRatio() {
               ladder={[30, 200, 1000]}
             />
             <NumberField
-              label="L2 penalty λ"
+              label="L2 penalty $\lambda$"
               value={lambda}
               onChange={(v) => set({ lambda: v })}
               min={0}
@@ -201,15 +207,7 @@ export function ClassifierRatio() {
               integer
               ladder={[50, 150, 1000]}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={0}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           </div>
           <Player controller={pb} stamp={(f) => `step ${run.tr.index[Math.min(f, run.tr.index.length - 1)]}`} />
         </div>
@@ -217,7 +215,10 @@ export function ClassifierRatio() {
       readouts={[
         { label: 'step', value: String(run.tr.index[k]) },
         { label: 'penalised log loss', value: formatNumber(run.tr.loss[k]) },
-        { label: 'squared error ½ E_q[(r̂ − r)²]', value: formatNumber(errors.squared) },
+        {
+          label: 'squared error $\\frac{1}{2} \\mathbb{E}_q[(\\hat{r} - r)^2]$',
+          value: formatNumber(errors.squared),
+        },
         { label: 'KL error', value: formatNumber(errors.kl) },
       ]}
     >

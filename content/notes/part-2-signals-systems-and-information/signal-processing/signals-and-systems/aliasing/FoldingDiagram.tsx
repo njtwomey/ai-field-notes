@@ -55,7 +55,7 @@ export function FoldingDiagram() {
           ]),
           points([{ name: 'samples', x: right.n, y: right.samples, colour: tk.fg }]),
         ],
-        { figure: fig, x: { label: 't (s)', limits: [0, 1] }, y: { label: 'x(t)', limits: [-1.4, 1.4] } },
+        { figure: fig, x: { label: '$t$ (s)', limits: [0, 1] }, y: { label: '$x(t)$', limits: [-1.4, 1.4] } },
       ),
     [f, apparent, right, tk],
   )
@@ -65,19 +65,19 @@ export function FoldingDiagram() {
       width="fill"
       height="auto"
       title="Frequencies fold back"
-      caption="Sampling at f_s = 10 Hz maps every frequency onto [0, f_s/2]: the map folds back and forth like a triangle wave. Drag the line on the left or use the slider. On the right, the true cosine and its alias at the folded frequency pass through exactly the same samples, so after sampling they cannot be told apart."
-      controls={<NumberField label="true frequency f (Hz)" value={f} onChange={(v) => set({ f: v })} {...F_FIELD} />}
+      caption="Sampling at $f_s = 10$ Hz maps every frequency onto $[0, f_s/2]$: the map folds back and forth like a triangle wave. Drag the line on the left or use the slider. On the right, the true cosine and its alias at the folded frequency pass through exactly the same samples, so after sampling they cannot be told apart."
+      controls={<NumberField label="true frequency $f$ (Hz)" value={f} onChange={(v) => set({ f: v })} {...F_FIELD} />}
       readouts={[
-        { label: 'true f', value: `${formatNumber(f)} Hz` },
+        { label: 'true $f$', value: `${formatNumber(f)} Hz` },
         { label: 'apparent', value: `${formatNumber(apparent)} Hz` },
-        { label: 'nearest multiple of f_s', value: `${FS * Math.round(f / FS)} Hz` },
+        { label: 'nearest multiple of $f_s$', value: `${FS * Math.round(f / FS)} Hz` },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart
           aspect={1.3}
           build={buildLeft}
-          overlay={<DraggableLine axis="x" value={f} onChange={(v) => set({ f: v })} label="f" {...F_FIELD} />}
+          overlay={<DraggableLine axis="x" value={f} onChange={(v) => set({ f: v })} label="$f$" {...F_FIELD} />}
         />
         <ResponsiveChart aspect={1.3} build={buildRight} />
       </div>

@@ -4,27 +4,27 @@ import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { madeConnectivity, type DegreeRule, type Ordering } from '../_shared/made'
 import { cellsOf, columnAxis, faintCell, rowAxis, SEQUENTIAL, topRowFirst } from '../_shared/grid-chart'
 
 const ORDERINGS: { value: Ordering; label: string }[] = [
-  { value: 'natural', label: 'natural: x1, x2, …' },
+  { value: 'natural', label: 'natural: $x_1, x_2, \\dots$' },
   { value: 'reversed', label: 'reversed' },
   { value: 'random', label: 'random (seeded)' },
 ]
 const DEGREES: { value: DegreeRule; label: string }[] = [
-  { value: 'cyclic', label: 'cyclic: 1, 2, …, d − 1, 1, …' },
+  { value: 'cyclic', label: 'cyclic: $1, 2, \\dots, d - 1, 1, \\dots$' },
   { value: 'random', label: 'random (seeded), as in MADE' },
 ]
 const DEPTHS: { value: 1 | 2; label: string }[] = [
@@ -156,8 +156,8 @@ export function MadeConnectivity() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: columnAxis('input j', d, { format: (v) => (Number.isInteger(v) ? `x${v + 1}` : '') }),
-          y: rowAxis('output i', d),
+          x: columnAxis('input $j$', d, { format: (v) => (Number.isInteger(v) ? `x${v + 1}` : '') }),
+          y: rowAxis('output $i$', d),
         },
       )
     },
@@ -190,10 +190,10 @@ export function MadeConnectivity() {
       width="fill"
       height="auto"
       title="MADE: masks that make an autoencoder autoregressive"
-      caption="Left: a MADE network with inputs at the bottom and outputs at the top. Each unit shows its degree: an input's position in the ordering, and for a hidden unit the largest input degree it may see. A weight is kept (grey line) when it runs from a unit of degree m to a hidden unit of degree at least m, or to an output of degree greater than m. Drag the orange output along the top row: the blue lines are its paths back to the inputs. Right: which inputs each output depends on (dark cells), with the selected output marked. With the natural ordering the matrix is strictly lower triangular, so output i is a valid conditional p(x_i | x_<i) and the product of the outputs is a normalised joint distribution. Another ordering permutes the triangle. Random hidden degrees can leave a hidden degree unused, which removes some allowed dependencies; the readout counts them."
+      caption="Left: a MADE network with inputs at the bottom and outputs at the top. Each unit shows its degree: an input's position in the ordering, and for a hidden unit the largest input degree it may see. A weight is kept (grey line) when it runs from a unit of degree $m$ to a hidden unit of degree at least $m$, or to an output of degree greater than $m$. Drag the orange output along the top row: the blue lines are its paths back to the inputs. Right: which inputs each output depends on (dark cells), with the selected output marked. With the natural ordering the matrix is strictly lower triangular, so output $i$ is a valid conditional $p(x_i \mid x_{<i})$ and the product of the outputs is a normalised joint distribution. Another ordering permutes the triangle. Random hidden degrees can leave a hidden degree unused, which removes some allowed dependencies; the readout counts them."
       controls={
         <>
-          <NumberField label="inputs d" value={d} onChange={(v) => set({ d: v })} min={3} max={6} step={1} integer />
+          <NumberField label="inputs $d$" value={d} onChange={(v) => set({ d: v })} min={3} max={6} step={1} integer />
           <NumberField
             label="hidden width"
             value={width}

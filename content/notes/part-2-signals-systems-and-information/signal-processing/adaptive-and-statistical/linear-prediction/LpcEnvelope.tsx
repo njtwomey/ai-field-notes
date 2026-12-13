@@ -80,7 +80,7 @@ export function LpcEnvelope() {
       cartesian(
         [
           lines([
-            { name: 'frame spectrum |X|', x: r.freqs, y: r.spectrum, colour: tokens.muted, width: 1, opacity: 0.7 },
+            { name: 'frame spectrum $|X|$', x: r.freqs, y: r.spectrum, colour: tokens.muted, width: 1, opacity: 0.7 },
             { name: 'true formant envelope', x: r.freqs, y: r.truth, colour: tokens.tab2, dash: 'dashed' },
             { name: `LPC envelope, order ${values.order}`, x: r.freqs, y: r.envelope, colour: tokens.tab1 },
           ]),
@@ -99,11 +99,11 @@ export function LpcEnvelope() {
       width="fill"
       height="auto"
       title="The LPC spectral envelope"
-      caption="A vowel-like frame: a pulse train at f₀ through resonances at 700, 1220 and 2600 Hz, Hamming-windowed. The order-p predictor from the Levinson–Durbin recursion defines an all-pole envelope √E/|A(e^{iω})| that traces the formants and ignores the harmonics. Three resonances need order 6; the prediction gain stops improving there. Very high orders start to fit individual harmonics, especially at high f₀."
+      caption="A vowel-like frame: a pulse train at $f_0$ through resonances at 700, 1220 and 2600 Hz, Hamming-windowed. The order-$p$ predictor from the Levinson–Durbin recursion defines an all-pole envelope $\sqrt{E}/|A(e^{i\omega})|$ that traces the formants and ignores the harmonics. Three resonances need order 6; the prediction gain stops improving there. Very high orders start to fit individual harmonics, especially at high $f_0$."
       controls={
         <Controls>
           <NumberField
-            label="predictor order p"
+            label="predictor order $p$"
             value={values.order}
             onChange={(v) => set({ order: v })}
             min={1}
@@ -111,7 +111,7 @@ export function LpcEnvelope() {
             integer
           />
           <NumberField
-            label="fundamental f₀ (Hz)"
+            label="fundamental $f_0$ (Hz)"
             value={values.f0}
             onChange={(v) => set({ f0: v })}
             min={80}
@@ -122,8 +122,8 @@ export function LpcEnvelope() {
         </Controls>
       }
       readouts={[
-        { label: 'prediction gain r[0]/E', value: `${formatNumber(r.gain)} dB` },
-        { label: 'all |kₘ| < 1 (stable)', value: r.stable ? 'yes' : 'no' },
+        { label: 'prediction gain $r[0]/E$', value: `${formatNumber(r.gain)} dB` },
+        { label: 'all $|k_m| < 1$ (stable)', value: r.stable ? 'yes' : 'no' },
       ]}
     >
       <ResponsiveChart aspect={2.1} narrowAspect={1.4} build={build} />

@@ -103,8 +103,8 @@ export function GuessAndSharpen() {
       cartesian(
         [
           lines([
-            { name: 'no sharpening (T = 1)', x: [0, 1], y: [0, 1], colour: t.muted, dash: 'dashed', width: 1 },
-            { name: `sharpening at T = ${temperature}`, x: Q, y: curve, colour: t.fg },
+            { name: 'no sharpening ($T = 1$)', x: [0, 1], y: [0, 1], colour: t.muted, dash: 'dashed', width: 1 },
+            { name: `sharpening at $T$ = ${temperature}`, x: Q, y: curve, colour: t.fg },
           ]),
           ...(view?.has
             ? [points([{ name: 'unlabelled points', x: view.average, y: view.target, colour: t.tab2, size: 5 }])]
@@ -114,7 +114,7 @@ export function GuessAndSharpen() {
           figure: fig,
           aspect: 'equal',
           title: 'sharpening',
-          x: { label: 'averaged guess q̄ (inner moon)', limits: [0, 1] },
+          x: { label: 'averaged guess $\\bar{q}$ (inner moon)', limits: [0, 1] },
           y: { label: 'sharpened target', limits: [0, 1] },
         },
       ),
@@ -126,12 +126,12 @@ export function GuessAndSharpen() {
       width="fill"
       height="auto"
       title="Guessing and sharpening labels in MixMatch"
-      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; two hidden layers of 32 tanh units, trained full batch with Adam. At every step each unlabelled point gets K′ copies with Gaussian jitter of sd 0.1; the network's predictions on the copies are averaged into a guess q̄ and sharpened with temperature T into the target. Labelled and unlabelled copies are then shuffled together and mixed pairwise with mixup weight λ′ = max(λ, 1 − λ), λ ~ Beta(α, α); the loss is the cross-entropy on the mixed labelled copies plus λ_U times the squared error on the mixed unlabelled ones. λ_U ramps up over the first third of training. Left: the boundary at the player's checkpoint and each unlabelled point coloured by the class of its target. Right: the sharpening map for the chosen T (curve), with the unlabelled points' guesses and targets at the checkpoint; T = 1 is the identity (dashed). On this two-dimensional problem the run with α = 0 and T = 1 does best; the note explains why.`}
+      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; two hidden layers of 32 tanh units, trained full batch with Adam. At every step each unlabelled point gets $K'$ copies with Gaussian jitter of sd 0.1; the network's predictions on the copies are averaged into a guess $\\bar{q}$ and sharpened with temperature $T$ into the target. Labelled and unlabelled copies are then shuffled together and mixed pairwise with mixup weight $\\lambda' = \\max(\\lambda, 1 - \\lambda)$, $\\lambda \\sim \\mathrm{Beta}(\\alpha, \\alpha)$; the loss is the cross-entropy on the mixed labelled copies plus the unlabelled weight times the squared error on the mixed unlabelled ones. That weight ramps up over the first third of training. Left: the boundary at the player's checkpoint and each unlabelled point coloured by the class of its target. Right: the sharpening map for the chosen $T$ (curve), with the unlabelled points' guesses and targets at the checkpoint; $T = 1$ is the identity (dashed). On this two-dimensional problem the run with $\\alpha = 0$ and $T = 1$ does best; the note explains why.`}
       playback={playback}
       controls={
         <>
           <NumberField
-            label="sharpening temperature T"
+            label="sharpening temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.05}
@@ -139,32 +139,29 @@ export function GuessAndSharpen() {
             step={0.05}
           />
           <NumberField
-            label="mixup α (0: no mixup)"
+            label="mixup $\alpha$ (0: no mixup)"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
             max={4}
             ladder={[0, 0.3, 0.75]}
-            slider={false}
           />
           <NumberField
-            label="augmentations per point K′"
+            label="augmentations per point $K'$"
             value={copies}
             onChange={(v) => set({ copies: v })}
             min={1}
             max={8}
             integer
             ladder={[1, 2, 4]}
-            slider={false}
           />
           <NumberField
-            label="unlabelled weight λ_U"
+            label="unlabelled weight $\lambda_U$"
             value={weight}
             onChange={(v) => set({ weight: v })}
             min={0}
             max={200}
             ladder={[10, 30, 75]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -174,7 +171,6 @@ export function GuessAndSharpen() {
             max={2000}
             integer
             ladder={[200, 600, 1200]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -183,7 +179,6 @@ export function GuessAndSharpen() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

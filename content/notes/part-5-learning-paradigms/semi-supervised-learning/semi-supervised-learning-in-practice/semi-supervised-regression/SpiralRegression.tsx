@@ -69,7 +69,7 @@ export function SpiralRegression() {
           ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
           range: [-1, 1],
           centre: 0,
-          label: 'f(x)',
+          label: '$f(x)$',
           opacity: 0.6,
         },
       ),
@@ -104,8 +104,8 @@ export function SpiralRegression() {
           figure: fig,
           title: 'LapRLS over the plane',
           aspect: 'equal',
-          x: { label: 'x₁', limits: RANGE },
-          y: { label: 'x₂', limits: RANGE },
+          x: { label: '$x_1$', limits: RANGE },
+          y: { label: '$x_2$', limits: RANGE },
         },
       ),
     [surface, data, labelled, t],
@@ -117,7 +117,7 @@ export function SpiralRegression() {
         [
           lines([
             { name: 'perfect fit', x: [-1, 1], y: [-1, 1], colour: t.muted, dash: 'dashed', width: 1, opacity: 0.7 },
-            { name: 'kernel ridge (γ_I = 0)', x: data.y, y: ridge.fitted, colour: t.tab0 },
+            { name: 'kernel ridge ($\\gamma_I = 0$)', x: data.y, y: ridge.fitted, colour: t.tab0 },
             { name: 'LapRLS', x: data.y, y: lap.fitted, colour: t.tab1 },
           ]),
           points([
@@ -152,8 +152,8 @@ export function SpiralRegression() {
         ],
         {
           figure: fig,
-          title: 'error against γ_I',
-          x: { label: 'intrinsic weight γ_I', scale: 'log', limits: [1, 1e6] },
+          title: 'error against $\\gamma_I$',
+          x: { label: 'intrinsic weight $\\gamma_I$', scale: 'log', limits: [1, 1e6] },
           y: { label: 'RMSE on unlabelled points', limits: [0, 0.6] },
         },
       ),
@@ -165,38 +165,35 @@ export function SpiralRegression() {
       width="fill"
       height="auto"
       title="Smooth along the curve, not across it"
-      caption={`${POINTS} points along a spiral; the target of each is its position along the curve, from −1 at the inner end to 1 at the outer end. A few points spread along the curve are labelled (ink). Left: Laplacian regularised least squares (LapRLS) on a k-nearest-neighbour graph of all points, shaded over the plane, with the points. Middle: predictions at every point against the true position, for kernel ridge regression on the labelled points alone (γ_I = 0) and for LapRLS; the diagonal is a perfect fit. Right: the error on the unlabelled points as the intrinsic weight grows; drag the vertical line to set γ_I. Kernel ridge regression measures distance in the plane, so it shrinks to zero between labels and lets neighbouring arms of the spiral share values. The graph penalty measures change along the curve, so LapRLS interpolates between labels in arc length. Too large a γ_I flattens the fit towards one constant, which fits the labels badly.`}
+      caption={`${POINTS} points along a spiral; the target of each is its position along the curve, from −1 at the inner end to 1 at the outer end. A few points spread along the curve are labelled (ink). Left: Laplacian regularised least squares (LapRLS) on a $k$-nearest-neighbour graph of all points, shaded over the plane, with the points. Middle: predictions at every point against the true position, for kernel ridge regression on the labelled points alone ($\\gamma_I = 0$) and for LapRLS; the diagonal is a perfect fit. Right: the error on the unlabelled points as the intrinsic weight $\\gamma_I$ grows; drag the vertical line to set it. Kernel ridge regression measures distance in the plane, so it shrinks to zero between labels and lets neighbouring arms of the spiral share values. The graph penalty measures change along the curve, so LapRLS interpolates between labels in arc length. Too large a $\\gamma_I$ flattens the fit towards one constant, which fits the labels badly.`}
       controls={
         <>
           <NumberField
-            label="ambient weight γ_A"
+            label="ambient weight $\gamma_A$"
             value={gammaA}
             onChange={(v) => set({ gammaA: v })}
             min={1e-6}
             max={10}
             log
             ladder={[1e-4, 1e-3, 1e-2]}
-            slider={false}
           />
           <NumberField
-            label="kernel lengthscale ℓ"
+            label="kernel lengthscale $\ell$"
             value={lengthscale}
             onChange={(v) => set({ lengthscale: v })}
             min={0.05}
             max={5}
             step={0.05}
             ladder={[0.3, 0.6, 1.2]}
-            slider={false}
           />
           <NumberField
-            label="graph neighbours k"
+            label="graph neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}
             max={30}
             integer
             ladder={[4, 6, 10]}
-            slider={false}
           />
           <NumberField
             label="labelled points"
@@ -206,23 +203,14 @@ export function SpiralRegression() {
             max={40}
             integer
             ladder={[3, 5, 10, 20]}
-            slider={false}
           />
-          <NumberField
-            label="data seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[
         { label: 'RMSE, kernel ridge', value: formatNumber(ridge.rmse) },
         { label: 'RMSE, LapRLS', value: formatNumber(lap.rmse) },
-        { label: 'γ_I / n²', value: formatNumber(gammaI / POINTS ** 2) },
+        { label: '$\\gamma_I / n^2$', value: formatNumber(gammaI / POINTS ** 2) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-3">
@@ -239,7 +227,7 @@ export function SpiralRegression() {
               value={Math.min(1e6, Math.max(1, gammaI))}
               min={1}
               max={1e6}
-              label="γ_I"
+              label="$\gamma_I$"
               onChange={(v) => set({ gammaI: Number(Math.min(1e6, Math.max(1, v)).toPrecision(2)) })}
             />
           }

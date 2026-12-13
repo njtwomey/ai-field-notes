@@ -10,10 +10,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rgLru, rgLruLambda } from '../../_shared/rg-lru'
@@ -33,7 +33,7 @@ function input(T: number, burst: number): number[] {
 
 const halfLife = (a: number) => Math.min(1e6, Math.log(2) / -Math.log(Math.min(a, 1 - 1e-15)))
 
-const CHANNELS = DECAYS.map((a, i) => ({ value: i, label: `aᶜ = ${a}` }))
+const CHANNELS = DECAYS.map((a, i) => ({ value: i, label: `$a^c$ = ${a}` }))
 const ROWS = DECAYS.map((_, i) => i)
 
 /** RG-LRU decays a_t = a^{c r_t} over a sequence, with the states they produce. */
@@ -97,13 +97,13 @@ export function GatedDecayExplorer() {
       cartesian(
         [
           lines([
-            { name: 'input xₜ', x: ts, y: r.xs, colour: t.muted },
-            { name: 'state hₜ, gated', x: ts, y: r.gated, colour: t.tab0 },
-            { name: 'state hₜ, fixed decay aᶜ', x: ts, y: r.fixed, colour: t.tab1, dash: 'dashed' },
-            ...(mamba ? [{ name: 'state hₜ, weight 1 − aₜ', x: ts, y: r.zoh, colour: t.tab2 }] : []),
+            { name: 'input $x_t$', x: ts, y: r.xs, colour: t.muted },
+            { name: 'state $h_t$, gated', x: ts, y: r.gated, colour: t.tab0 },
+            { name: 'state $h_t$, fixed decay $a^c$', x: ts, y: r.fixed, colour: t.tab1, dash: 'dashed' },
+            ...(mamba ? [{ name: 'state $h_t$, weight $1 - a_t$', x: ts, y: r.zoh, colour: t.tab2 }] : []),
           ]),
         ],
-        { figure: fig, x: { label: 'token t', limits: xLimits }, y: { label: 'value' } },
+        { figure: fig, x: { label: 'token $t$', limits: xLimits }, y: { label: 'value' } },
       ),
     [ts, r, mamba, t, T],
   )
@@ -117,15 +117,15 @@ export function GatedDecayExplorer() {
             smooth: 'cells',
             ramp: palette.sequential,
             range: colourRange,
-            label: 'log₁₀ half-life (tokens)',
+            label: '$\\log_{10}$ half-life (tokens)',
           }),
           lines([{ name: 'shown', x: [-0.5, T - 0.5], y: [channel, channel], colour: t.fg, dash: 'dashed', width: 1 }]),
         ],
         {
           figure: fig,
           legend: false,
-          x: { label: 'token t', limits: xLimits },
-          y: { label: 'channel (aᶜ from 0.9 up to 0.999)', limits: [-0.5, D - 0.5] },
+          x: { label: 'token $t$', limits: xLimits },
+          y: { label: 'channel ($a^c$ from 0.9 up to 0.999)', limits: [-0.5, D - 0.5] },
         },
       ),
     [ts, r, colourRange, channel, t, T],
@@ -139,17 +139,17 @@ export function GatedDecayExplorer() {
       controls={
         <>
           <NumberField
-            label="gate weight w (r = σ(w x + b))"
+            label="gate weight $w$ ($r = \sigma(w x + b)$)"
             value={w}
             onChange={(v) => set({ w: v })}
             min={0}
             max={8}
             step={0.5}
           />
-          <NumberField label="gate bias b" value={b} onChange={(v) => set({ b: v })} min={-6} max={2} step={0.5} />
+          <NumberField label="gate bias $b$" value={b} onChange={(v) => set({ b: v })} min={-6} max={2} step={0.5} />
           <Select label="channel shown" value={channel} options={CHANNELS} onChange={(v) => set({ channel: v })} />
           <NumberField
-            label="length T"
+            label="length $T$"
             value={T}
             onChange={(v) => set({ T: v })}
             min={16}
@@ -157,12 +157,12 @@ export function GatedDecayExplorer() {
             integer
             ladder={[32, 64, 128, 256]}
           />
-          <Toggle label="Mamba-style input weight 1 − aₜ" value={mamba} onChange={(v) => set({ mamba: v })} />
+          <Toggle label="Mamba-style input weight $1 - a_t$" value={mamba} onChange={(v) => set({ mamba: v })} />
         </>
       }
-      caption="Six RG-LRU channels read the same input: small noise, a burst of three tokens, and one later token. The recurrence gate r = σ(w x + b) is high on large tokens and low on noise, so each channel's decay aₜ = a^(c rₜ) drops at the burst (short memory, the state is overwritten) and stays near 1 elsewhere (long memory, the state is held). The bottom panel colours each channel's memory half-life, log₁₀ of ln 2 / (−ln aₜ) tokens. The top panel shows one channel: the gated state holds the burst through the noise, while the same channel with the gate held open (fixed decay aᶜ) forgets it at its fixed rate. Drag the burst along the sequence; set w to 0 to remove the input dependence. The Mamba-style weighting uses 1 − aₜ in place of √(1 − aₜ²) and keeps a smaller state when aₜ is near 1."
+      caption="Six RG-LRU channels read the same input: small noise, a burst of three tokens, and one later token. The recurrence gate $r = \sigma(w x + b)$ is high on large tokens and low on noise, so each channel's decay $a_t = a^{c r_t}$ drops at the burst (short memory, the state is overwritten) and stays near 1 elsewhere (long memory, the state is held). The bottom panel colours each channel's memory half-life, $\log_{10}$ of $\ln 2 / (-\ln a_t)$ tokens. The top panel shows one channel: the gated state holds the burst through the noise, while the same channel with the gate held open (fixed decay $a^c$) forgets it at its fixed rate. Drag the burst along the sequence; set $w$ to 0 to remove the input dependence. The Mamba-style weighting uses $1 - a_t$ in place of $\sqrt{1 - a_t^2}$ and keeps a smaller state when $a_t$ is near 1."
       readouts={[
-        { label: 'gate rₜ at the burst', value: formatNumber(r.gate[burst]) },
+        { label: 'gate $r_t$ at the burst', value: formatNumber(r.gate[burst]) },
         { label: 'half-life before the burst', value: `${formatNumber(r.restHalfLife)} tokens` },
         { label: 'half-life at the burst', value: `${formatNumber(r.burstHalfLife)} tokens` },
         { label: 'state at the end, gated', value: formatNumber(r.gated[T - 1]) },

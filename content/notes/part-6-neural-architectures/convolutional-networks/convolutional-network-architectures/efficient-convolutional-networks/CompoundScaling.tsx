@@ -114,12 +114,12 @@ export function CompoundScaling() {
       width="fill"
       height="auto"
       title="Compound scaling from EfficientNet-B0"
-      caption="Each curve starts at EfficientNet-B0 and scales it, network by network, from φ = 0 to 6: deeper only (repeats × 2^φ), wider only (channels × 2^(φ/2)), higher resolution only (input side × 2^(φ/2)), and the compound rule (α^φ, β^φ, γ^φ), every point counted layer by layer. The single-dimension paths double the multiply-adds per unit of φ and spend them differently: resolution adds no parameters, while depth and width add parameters about in proportion to the cost. The compound path sits between them, because part of its budget goes to resolution. Grey points are the published B0 to B7. Drag the ink point along the compound curve to set φ; change α, β and γ to move the curve, and watch α·β²·γ², the factor by which each unit of φ multiplies the cost."
+      caption="Each curve starts at EfficientNet-B0 and scales it, network by network, from $\phi = 0$ to 6: deeper only (repeats $\times 2^\phi$), wider only (channels $\times 2^{\phi/2}$), higher resolution only (input side $\times 2^{\phi/2}$), and the compound rule ($\alpha^\phi, \beta^\phi, \gamma^\phi$), every point counted layer by layer. The single-dimension paths double the multiply-adds per unit of $\phi$ and spend them differently: resolution adds no parameters, while depth and width add parameters about in proportion to the cost. The compound path sits between them, because part of its budget goes to resolution. Grey points are the published B0 to B7. Drag the ink point along the compound curve to set $\phi$; change $\alpha$, $\beta$ and $\gamma$ to move the curve, and watch $\alpha \beta^2 \gamma^2$, the factor by which each unit of $\phi$ multiplies the cost."
       controls={
         <>
-          {base('alpha', 'depth base α', 2)}
-          {base('beta', 'width base β', 1.6)}
-          {base('gamma', 'resolution base γ', 1.6)}
+          {base('alpha', 'depth base $\\alpha$', 2)}
+          {base('beta', 'width base $\\beta$', 1.6)}
+          {base('gamma', 'resolution base $\\gamma$', 1.6)}
         </>
       }
     >
@@ -144,8 +144,8 @@ export function CompoundScaling() {
           <div className="mb-1 text-xs font-medium text-muted-foreground">{`at φ = ${formatNumber(at.phi)}`}</div>
           <Readouts
             items={[
-              { label: 'depth × α^φ', value: formatNumber(at.depth) },
-              { label: 'width × β^φ', value: formatNumber(at.width) },
+              { label: 'depth $\\times \\alpha^\\phi$', value: formatNumber(at.depth) },
+              { label: 'width $\\times \\beta^\\phi$', value: formatNumber(at.width) },
               { label: 'input side', value: `${at.resolution} px` },
               { label: 'weight layers', value: at.layers },
               { label: 'parameters', value: `${formatNumber(at.params)} M` },
@@ -157,9 +157,9 @@ export function CompoundScaling() {
           <div className="mb-1 text-xs font-medium text-muted-foreground">rule</div>
           <Readouts
             items={[
-              { label: 'α·β²·γ²', value: formatNumber(product) },
+              { label: '$\\alpha \\beta^2 \\gamma^2$', value: formatNumber(product) },
               {
-                label: 'predicted cost, B0 × (α·β²·γ²)^φ',
+                label: 'predicted cost, B0 $\\times (\\alpha \\beta^2 \\gamma^2)^\\phi$',
                 value: `${formatNumber((compound[0]?.macs ?? 0) * product ** at.phi)} G`,
               },
             ]}

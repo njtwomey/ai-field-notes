@@ -65,10 +65,10 @@ export function CoherenceDemo() {
         [
           lines([
             { name: 'estimated coherence', x: r.omega, y: r.coherence, colour: tk.tab0 },
-            { name: 'theory 1/(1 + σ²)', x: [0, 1], y: [theory, theory], colour: tk.tab1, dash: 'dashed' },
+            { name: 'theory $1/(1 + \\sigma^2)$', x: [0, 1], y: [theory, theory], colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'coherence', limits: [0, 1.05] } },
+        { figure: fig, x: { label: '$\\omega / \\pi$', limits: [0, 1] }, y: { label: 'coherence', limits: [0, 1.05] } },
       ),
     [r, theory, tk],
   )
@@ -76,10 +76,10 @@ export function CoherenceDemo() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'estimated phase of S_xy', x: r.omega, y: r.phase, colour: tk.tab0 }]),
+          points([{ name: 'estimated phase of $S_{xy}$', x: r.omega, y: r.phase, colour: tk.tab0 }]),
           lines([
             {
-              name: 'theory −ωd (wrapped)',
+              name: 'theory $-\\omega d$ (wrapped)',
               x: r.omega,
               y: r.omega.map((w) => wrap(-w * Math.PI * delay)),
               colour: tk.tab1,
@@ -87,7 +87,11 @@ export function CoherenceDemo() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'phase (rad)', limits: [-3.3, 3.3] } },
+        {
+          figure: fig,
+          x: { label: '$\\omega / \\pi$', limits: [0, 1] },
+          y: { label: 'phase (rad)', limits: [-3.3, 3.3] },
+        },
       ),
     [r, delay, tk],
   )
@@ -97,11 +101,11 @@ export function CoherenceDemo() {
       width="fill"
       height="auto"
       title="Coherence and cross-phase"
-      caption="White noise x and y = x delayed by d samples plus independent noise of standard deviation σ. Welch-averaged cross-spectra give a coherence near 1/(1 + σ²) at every frequency, the fraction of y's power linearly explained by x, and a cross-spectrum phase that falls linearly with slope −d, the delay. Estimate from one segment and the coherence is exactly 1 everywhere, whatever the noise: coherence needs averaging."
+      caption="White noise $x$ and $y = x$ delayed by $d$ samples plus independent noise of standard deviation $\sigma$. Welch-averaged cross-spectra give a coherence near $1/(1 + \sigma^2)$ at every frequency, the fraction of $y$'s power linearly explained by $x$, and a cross-spectrum phase that falls linearly with slope $-d$, the delay. Estimate from one segment and the coherence is exactly 1 everywhere, whatever the noise: coherence needs averaging."
       controls={
         <>
           <NumberField
-            label="delay d (samples)"
+            label="delay $d$ (samples)"
             value={delay}
             onChange={(v) => set({ delay: v })}
             min={0}
@@ -111,7 +115,7 @@ export function CoherenceDemo() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="noise standard deviation σ"
+            label="noise standard deviation $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}

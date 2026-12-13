@@ -8,11 +8,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { toFlat, linspace } from 'omai-engine/tensor'
@@ -34,8 +34,8 @@ const PROMPTS: { value: PromptName; label: string }[] = [
 const promptIndex = (name: PromptName): Prompt =>
   name === 'none' ? -1 : ((CLASS_NAMES as readonly string[]).indexOf(name) as Prompt)
 const RENDERERS: { value: Renderer; label: string }[] = [
-  { value: 'bounded', label: 'bounded: x = tanh(θ)' },
-  { value: 'identity', label: 'identity: x = θ' },
+  { value: 'bounded', label: 'bounded: $x = \\tanh(\\theta)$' },
+  { value: 'identity', label: 'identity: $x = \\theta$' },
 ]
 
 const LIMIT = 1.6
@@ -266,7 +266,7 @@ export function ScoreDistillation() {
           <div className="flex flex-wrap gap-3">
             <Select label="prompt" value={values.prompt} options={PROMPTS} onChange={(v) => set({ prompt: v })} />
             <NumberField
-              label="guidance weight ω"
+              label="guidance weight $\omega$"
               value={values.guidance}
               onChange={(v) => set({ guidance: v })}
               min={0}
@@ -280,7 +280,7 @@ export function ScoreDistillation() {
               options={RENDERERS}
               onChange={(v) => set({ renderer: v })}
             />
-            <Toggle label="subtract ε" value={values.baseline} onChange={(v) => set({ baseline: v })} />
+            <Toggle label="subtract $\varepsilon$" value={values.baseline} onChange={(v) => set({ baseline: v })} />
           </div>
           <div className="flex flex-wrap gap-3">
             <NumberField
@@ -327,7 +327,7 @@ export function ScoreDistillation() {
         { label: 'mean image', value: `(${f2(meanImage[0] ?? 0)}, ${f2(meanImage[1] ?? 0)})` },
         { label: 'gradient rms (mean of 20 steps)', value: f2(curves.gradient[k] ?? Number.NaN) },
       ]}
-      caption={`The frozen model is the exact noise predictor of three equally likely classes N(μ_k, 0.3² I) (grey: data; diamonds: class means), guided towards the prompt's class with classifier-free guidance weight ω. The particles θᵢ start in a cloud of standard deviation ${SPREAD} (in parameter space) whose rendering is centred on the black handle, which can be dragged. Every step draws one noise level t ~ U(${T_MIN}, ${T_MAX}) and fresh noise ε for each particle, renders xᵢ = g(θᵢ), and moves θᵢ by plain gradient descent along σ_t² (ε̂(α_t xᵢ + σ_t ε, t) − ε) pulled back through the renderer. Blue: the rendered particles and the paths of twelve of them; orange: ancestral (DDPM, 100 steps) samples of the same guided model, with x̂₀ clipped to the pixel range [−1, 1]² (dashed). With ω = 0 every particle converges to the class mean: SDS finds the mode, and the rms distance falls far below the ancestral samples' 0.3 √2 ≈ 0.42. With no prompt the three classes blur into one mode near the origin and every particle goes there. Raising ω pushes the mode away from the other classes; the bounded renderer then pins the pixels to the edge of the range, the two-pixel picture of oversaturation, and the identity renderer lets them leave the chart. Turning off "subtract ε" leaves the expected update unchanged but keeps the gradient noise high, so the particles never settle. The arrows (revealed) show the expected image-space update, averaged over 16 noise levels and 8 draws each. Right: the rms distance of the particles to the class mean (the nearest class mean with no prompt) at each step, the same distance for the ancestral samples (dashed), and the root mean square of the parameter gradients averaged over 20 steps (black); the diamond marks the played step.`}
+      caption={`The frozen model is the exact noise predictor of three equally likely classes $\\mathcal{N}(\\mu_k, 0.3^2 I)$ (grey: data; diamonds: class means), guided towards the prompt's class with classifier-free guidance weight $\\omega$. The particles $\\theta_i$ start in a cloud of standard deviation ${SPREAD} (in parameter space) whose rendering is centred on the black handle, which can be dragged. Every step draws one noise level $t \\sim U(${T_MIN}, ${T_MAX})$ and fresh noise $\\varepsilon$ for each particle, renders $x_i = g(\\theta_i)$, and moves $\\theta_i$ by plain gradient descent along $\\sigma_t^2 (\\hat{\\varepsilon}(\\alpha_t x_i + \\sigma_t \\varepsilon, t) - \\varepsilon)$ pulled back through the renderer. Blue: the rendered particles and the paths of twelve of them; orange: ancestral (DDPM, 100 steps) samples of the same guided model, with $\\hat{x}_0$ clipped to the pixel range $[-1, 1]^2$ (dashed). With $\\omega = 0$ every particle converges to the class mean: SDS finds the mode, and the rms distance falls far below the ancestral samples' $0.3 \\sqrt{2} \\approx 0.42$. With no prompt the three classes blur into one mode near the origin and every particle goes there. Raising $\\omega$ pushes the mode away from the other classes; the bounded renderer then pins the pixels to the edge of the range, the two-pixel picture of oversaturation, and the identity renderer lets them leave the chart. Turning off "subtract $\\varepsilon$" leaves the expected update unchanged but keeps the gradient noise high, so the particles never settle. The arrows (revealed) show the expected image-space update, averaged over 16 noise levels and 8 draws each. Right: the rms distance of the particles to the class mean (the nearest class mean with no prompt) at each step, the same distance for the ancestral samples (dashed), and the root mean square of the parameter gradients averaged over 20 steps (black); the diamond marks the played step.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

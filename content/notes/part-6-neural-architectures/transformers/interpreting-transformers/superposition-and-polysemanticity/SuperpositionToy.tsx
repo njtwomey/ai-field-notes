@@ -75,7 +75,7 @@ export function SuperpositionToy() {
             ...(shown
               ? [
                   {
-                    name: 'feature directions (columns of W)',
+                    name: 'feature directions (columns of $W$)',
                     x: xs.flatMap((x) => [0, x, Number.NaN]),
                     y: ys.flatMap((y) => [0, y, Number.NaN]),
                     colour: t.tab0,
@@ -104,7 +104,7 @@ export function SuperpositionToy() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          title: 'columns of W in the hidden plane',
+          title: 'columns of $W$ in the hidden plane',
           x: { label: 'hidden dimension 1', limits: [-reach, reach] },
           y: { label: 'hidden dimension 2', limits: [-reach, reach] },
         },
@@ -129,7 +129,7 @@ export function SuperpositionToy() {
             colourBar: false,
           }),
         ],
-        { figure: fig, title: 'WᵀW: squared lengths and interference' },
+        { figure: fig, title: '$W^\\top W$: squared lengths and interference' },
       )
     },
     [result, mode],
@@ -150,11 +150,11 @@ export function SuperpositionToy() {
       width="fill"
       height="auto"
       title="Five features in two dimensions"
-      caption={`Five features, each zero with probability S (the sparsity) and otherwise uniform on [0, 1], feature i weighted by importance ${formatNumber(decay)}^(i − 1) in the loss. The model compresses a vector to h = Wx with W of size 2 × 5 and reconstructs it as ReLU(Wᵀh + b); it is trained with Adam for the given steps from ${RESTARTS} seeded starts, and the start with the lowest loss is shown. Left: each feature's column of W, an arrow in the hidden plane; a feature the model drops has a short arrow. Right: WᵀW, with the squared length of each arrow on the diagonal and the overlap of two arrows off it. With dense features (S = 0) the two most important features take one dimension each and the rest are dropped. As S grows the model stores more features than dimensions: first as opposite pairs, which never fire together, then near S = 0.95 as a pentagon, at 72° and 144° from each other. A run can stop in a worse arrangement; another seed then shows the usual one.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Five features, each zero with probability $S$ (the sparsity) and otherwise uniform on $[0, 1]$, feature $i$ weighted by importance $${formatNumber(decay)}^{i - 1}$ in the loss. The model compresses a vector to $h = Wx$ with $W$ of size $2 \\times 5$ and reconstructs it as $\\mathrm{ReLU}(W^\\top h + b)$; it is trained with Adam for the given steps from ${RESTARTS} seeded starts, and the start with the lowest loss is shown. Left: each feature's column of $W$, an arrow in the hidden plane; a feature the model drops has a short arrow. Right: $W^\\top W$, with the squared length of each arrow on the diagonal and the overlap of two arrows off it. With dense features ($S = 0$) the two most important features take one dimension each and the rest are dropped. As $S$ grows the model stores more features than dimensions: first as opposite pairs, which never fire together, then near $S = 0.95$ as a pentagon, at 72° and 144° from each other. A run can stop in a worse arrangement; another seed then shows the usual one.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
-            label="sparsity S"
+            label="sparsity $S$"
             value={sparsity}
             onChange={(v) => set({ sparsity: Math.min(0.99, Math.max(0, v)) })}
             min={0}
@@ -208,7 +208,7 @@ export function SuperpositionToy() {
             ? `${formatNumber(result.loss, { digits: 3 })} (${formatNumber(result.zeroLoss, { digits: 3 })})`
             : '…',
         },
-        { label: 'features stored (|Wᵢ| > 0.5)', value: stored === undefined ? '…' : `${stored} of ${FEATURES}` },
+        { label: 'features stored ($|W_i| > 0.5$)', value: stored === undefined ? '…' : `${stored} of ${FEATURES}` },
         {
           label: 'dimensions per feature',
           value: perFeature === undefined ? '…' : formatNumber(perFeature, { digits: 2 }),

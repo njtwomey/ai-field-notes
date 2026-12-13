@@ -37,7 +37,7 @@ export function ProductFactor() {
       cartesian(
         [
           lines([
-            { name: 'exact posterior of s', x: S, y: curves.exact, colour: t.tab0, width: 2, area: 0.2 },
+            { name: 'exact posterior of $s$', x: S, y: curves.exact, colour: t.tab0, width: 2, area: 0.2 },
             {
               name: 'moment-matched Gaussian (EP-style)',
               x: S,
@@ -46,8 +46,8 @@ export function ProductFactor() {
               width: 2,
               dash: 'dashed',
             },
-            { name: 'variational q(s) (VMP)', x: S, y: curves.vmp, colour: t.tab2, width: 2 },
-            { name: 'prior of s', x: S, y: curves.prior, colour: t.muted, width: 1, opacity: 0.7 },
+            { name: 'variational $q(s)$ (VMP)', x: S, y: curves.vmp, colour: t.tab2, width: 2 },
+            { name: 'prior of $s$', x: S, y: curves.prior, colour: t.muted, width: 1, opacity: 0.7 },
           ]),
         ],
         { figure: fig, x: { label: 'user trait s', limits: [-4, 4] }, y: { label: 'density', limits: yRange } },
@@ -60,11 +60,11 @@ export function ProductFactor() {
       width="fill"
       height="auto"
       title="One user trait times one item trait"
-      caption="A user trait s and an item trait t both start as N(0, 1) and N(m_t, 1); their product z = s·t is observed with Gaussian noise. The exact posterior of s is bimodal when the sign of t is uncertain: a positive z fits s and t both positive or both negative. The moment-matched Gaussian covers both modes and becomes wider than the prior. The variational solution picks one mode and is narrow. With m_t = 0 nothing prefers either sign, the variational solution is stuck at s = 0, and only a small asymmetry in the prior of t lets it choose."
+      caption="A user trait $s$ and an item trait $t$ both start as $\mathcal{N}(0, 1)$ and $\mathcal{N}(m_t, 1)$; their product $z = s \cdot t$ is observed with Gaussian noise. The exact posterior of $s$ is bimodal when the sign of $t$ is uncertain: a positive $z$ fits $s$ and $t$ both positive or both negative. The moment-matched Gaussian covers both modes and becomes wider than the prior. The variational solution picks one mode and is narrow. With $m_t = 0$ nothing prefers either sign, the variational solution is stuck at $s = 0$, and only a small asymmetry in the prior of $t$ lets it choose."
       controls={
         <>
           <NumberField
-            label="prior mean of t, mₜ"
+            label="prior mean of $t$, $m_t$"
             value={values.mt}
             onChange={(v) => set({ mt: v })}
             min={-1.5}
@@ -73,7 +73,7 @@ export function ProductFactor() {
             format={(v) => v.toFixed(2)}
           />
           <NumberField
-            label="observed product z"
+            label="observed product $z$"
             value={values.z}
             onChange={(v) => set({ z: v })}
             min={-3}

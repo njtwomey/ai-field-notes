@@ -3,18 +3,18 @@ import { cartesian, type Layer, lines, points, vectorField } from 'omai-render/c
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useOverlay,
   useParams,
   usePlayback,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -33,8 +33,11 @@ type Path = { x: number[]; y: number[] }
 
 /** Samples per closed curve: the DFT length, so there are N − 1 rotating terms. */
 const N = 4096
-/** Default time steps per cycle, independent of N, so a cycle plays in about 8.5 s at 60 frames per second. */
-const STEPS = 512
+/**
+ * Default time steps per cycle, independent of N. At 60 frames per second a cycle takes about 9 minutes, slow enough
+ * for the default 100× zoom on the pen to follow the small fast arrows.
+ */
+const STEPS = 32768
 /** The traced curve is evaluated on a grid four times finer than the frames, for a smooth line. */
 const FINE = 4 * N
 const MAX_CIRCLES = 80
@@ -149,16 +152,16 @@ function StrokeTool({ onPoint, onDone }: { onPoint: (p: readonly [number, number
 export function EpicycleDrawing() {
   const tk = useTokens()
   const { values, set } = useParams({
-    source: 'type' as Source,
+    source: 'curves' as Source,
     char: '&',
     font: 'cm-italic' as FontKey,
     icons: 'clef-treble',
     drawings: 'brontosaurus',
-    curves: 'trefoil',
+    curves: 'moore',
     keep: 'count' as 'count' | 'energy',
-    terms: 60,
+    terms: 244,
     energy: 99.5,
-    order: 'magnitude' as Order,
+    order: 'frequency' as Order,
     seed: 1,
     target: true as boolean,
     circles: true as boolean,
@@ -475,8 +478,8 @@ export function EpicycleDrawing() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'Re z', limits: RANGE },
-        y: { label: 'Im z', limits: RANGE },
+        x: { label: '$\\mathrm{Re}\\, z$', limits: RANGE },
+        y: { label: '$\\mathrm{Im}\\, z$', limits: RANGE },
       })
     },
     [path, values.target, values.circles, shown, drawing, zoomView, stroke, drawn, tk],
@@ -521,8 +524,8 @@ export function EpicycleDrawing() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'Re z − pen', limits: [-half, half] },
-        y: { label: 'Im z − pen', limits: [-half, half] },
+        x: { label: '$\\mathrm{Re}\\, z$ − pen', limits: [-half, half] },
+        y: { label: '$\\mathrm{Im}\\, z$ − pen', limits: [-half, half] },
       })
     },
     [zoomView, values.target, values.circles, half, tk],
@@ -540,8 +543,8 @@ export function EpicycleDrawing() {
       return cartesian(layers, {
         figure: fig,
         legend: false,
-        x: { label: 'frequency k (turns per cycle)', limits: [-kmax, kmax] },
-        y: { label: '|cₖ|', scale: 'log', limits: [floor, top] },
+        x: { label: 'frequency $k$ (turns per cycle)', limits: [-kmax, kmax] },
+        y: { label: '$|c_k|$', scale: 'log', limits: [floor, top] },
       })
     },
     [dots, kmax, floor, top, tk],
@@ -563,13 +566,25 @@ export function EpicycleDrawing() {
       controls={
         <>
           <div className="w-full">
-            <Player controller={pb} stamp={(p) => `t = ${(p / steps).toFixed(steps > 5000 ? 5 : 3)}`} />
+            <Player controller={pb} stamp={(p) => `$t$ = ${(p / steps).toFixed(steps > 5000 ? 5 : 3)}`} />
           </div>
-          <Select label="shape" value={values.source} options={SOURCES} onChange={(v) => set({ source: v })} />
+          <Select
+            width="auto"
+            label="shape"
+            value={values.source}
+            options={SOURCES}
+            onChange={(v) => set({ source: v })}
+          />
           {source === 'type' && (
             <>
               <Select label="character" value={values.char} options={CHARS} onChange={(v) => set({ char: v })} />
-              <Select label="font" value={values.font} options={FONTS} onChange={(v) => set({ font: v })} />
+              <Select
+                width="auto"
+                label="font"
+                value={values.font}
+                options={FONTS}
+                onChange={(v) => set({ font: v })}
+              />
             </>
           )}
           {source === 'icons' && (
@@ -599,7 +614,7 @@ export function EpicycleDrawing() {
           <Choice label="keep" value={values.keep} options={KEEPS} onChange={(v) => set({ keep: v })} />
           {values.keep === 'count' ? (
             <NumberField
-              label="terms K"
+              label="terms $K$"
               value={values.terms}
               onChange={(v) => set({ terms: v })}
               min={1}
@@ -615,10 +630,15 @@ export function EpicycleDrawing() {
               min={0.001}
               max={99.999}
               ladder={[50, 90, 99, 99.5, 99.9, 99.99]}
-              slider={false}
             />
           )}
-          <Select label="arrow order" value={values.order} options={ORDERS} onChange={(v) => set({ order: v })} />
+          <Select
+            width="auto"
+            label="arrow order"
+            value={values.order}
+            options={ORDERS}
+            onChange={(v) => set({ order: v })}
+          />
           {values.order === 'random' && (
             <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
           )}
@@ -650,28 +670,17 @@ export function EpicycleDrawing() {
         </>
       }
       readouts={[
-        { label: 'terms K', value: kept.length },
+        { label: 'terms $K$', value: kept.length },
         { label: 'energy kept', value: `${formatNumber(100 * energyKept)}%` },
         { label: 'RMS error / RMS radius', value: `${formatNumber(100 * Math.sqrt(Math.max(0, 1 - energyKept)))}%` },
         {
-          label: 'highest |k| kept',
+          label: 'highest $|k|$ kept',
           value: spec && kept.length ? Math.max(...kept.map((b) => Math.abs(spec.k[b]))) : '–',
         },
         { label: 'source', value: credit ?? '–' },
       ]}
       caption={
-        <>
-          Each kept coefficient cₖ is an arrow of length |cₖ| that turns k times per cycle, anticlockwise for k &gt; 0
-          and clockwise for k &lt; 0. The arrows are chained tip to tail from the centroid c₀, and the last tip draws
-          the partial sum (blue) over the target shape (grey); the thin blue circles are the paths the arrow tips ride
-          on. With “zoom on the pen”, the right plot follows the pen at the chosen magnification (10× to 1000×, typed or
-          stepped) and shows every circle that passes through its window, so the small fast arrows near the tip become
-          visible; the dashed box on the left marks the window. Play or scrub t; more time steps per cycle play the same
-          cycle more slowly, for high magnifications. Changing the arrow order changes the chain but not the curve,
-          because addition commutes. With “draw your own”, press and drag on the upper plot to draw one stroke; on
-          release it is closed with a straight segment, resampled by arc length, centred and redrawn. On the spectrum
-          below, drag the cut-off line to keep every coefficient above it. Icons are from Lucide (ISC licence).
-        </>
+        'Each kept coefficient $c_k$ is an arrow of length $|c_k|$ that turns $k$ times per cycle, anticlockwise for $k > 0$ and clockwise for $k < 0$. The arrows are chained tip to tail from the centroid $c_0$, and the last tip draws the partial sum (blue) over the target shape (grey); the thin blue circles are the paths the arrow tips ride on. With “zoom on the pen”, the right plot follows the pen at the chosen magnification (10× to 1000×, typed or stepped) and shows every circle that passes through its window, so the small fast arrows near the tip become visible; the dashed box on the left marks the window. Play or scrub $t$; more time steps per cycle play the same cycle more slowly, for high magnifications. Changing the arrow order changes the chain but not the curve, because addition commutes. With “draw your own”, press and drag on the upper plot to draw one stroke; on release it is closed with a straight segment, resampled by arc length, centred and redrawn. On the spectrum below, drag the cut-off line to keep every coefficient above it. Icons are from Lucide (ISC licence).'
       }
     >
       <div className="flex flex-col gap-2">

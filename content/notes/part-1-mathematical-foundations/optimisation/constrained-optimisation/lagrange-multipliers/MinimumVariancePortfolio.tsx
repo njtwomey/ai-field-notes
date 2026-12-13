@@ -43,10 +43,10 @@ export function MinimumVariancePortfolio() {
       tStep={0.005}
       controls={
         <>
-          <NumberField label="volatility σ₁" value={state.s1} onChange={(s1) => set({ s1 })} {...VOLATILITY} />
-          <NumberField label="volatility σ₂" value={state.s2} onChange={(s2) => set({ s2 })} {...VOLATILITY} />
+          <NumberField label="volatility $\sigma_1$" value={state.s1} onChange={(s1) => set({ s1 })} {...VOLATILITY} />
+          <NumberField label="volatility $\sigma_2$" value={state.s2} onChange={(s2) => set({ s2 })} {...VOLATILITY} />
           <NumberField
-            label="correlation ρ"
+            label="correlation $\rho$"
             value={state.rho}
             onChange={(rho) => set({ rho })}
             min={-0.95}
@@ -57,7 +57,7 @@ export function MinimumVariancePortfolio() {
       }
       problem={p}
       title="The minimum-variance portfolio of two assets"
-      caption="Left: contours of the portfolio variance wᵀΣw over the weights (grey), the budget line w₁ + w₂ = 1, and the arrow of ∇f = 2Σw against the line's normal (1, 1). Drag the point along the line; weights outside [0, 1] are short positions. Set the two volatilities and their correlation with the sliders. Right: the variance along the line against w₁."
+      caption="Left: contours of the portfolio variance $w^\top \Sigma w$ over the weights (grey), the budget line $w_1 + w_2 = 1$, and the arrow of $\nabla f = 2\Sigma w$ against the line's normal $(1, 1)$. Drag the point along the line; weights outside $[0, 1]$ are short positions. Set the two volatilities and their correlation with the sliders. Right: the variance along the line against $w_1$."
       xLabel="w₁"
       yLabel="w₂"
       tLabel="weight w₁ in asset 1"
@@ -65,9 +65,15 @@ export function MinimumVariancePortfolio() {
       fLabel="variance"
       readout={({ value }) => [
         { label: 'portfolio volatility', value: formatNumber(Math.sqrt(value)) },
-        { label: 'w* = Σ⁻¹1 / 1ᵀΣ⁻¹1', value: `(${formatNumber(sol.w1)}, ${formatNumber(sol.w2)})` },
-        { label: 'σ* = (1ᵀΣ⁻¹1)^(−1/2)', value: formatNumber(Math.sqrt(sol.variance)) },
-        { label: 'λ* = 2σ*²', value: formatNumber(2 * sol.variance) },
+        {
+          label: '$w^* = \\Sigma^{-1}\\mathbf{1} / \\mathbf{1}^\\top \\Sigma^{-1} \\mathbf{1}$',
+          value: `(${formatNumber(sol.w1)}, ${formatNumber(sol.w2)})`,
+        },
+        {
+          label: '$\\sigma^* = (\\mathbf{1}^\\top \\Sigma^{-1} \\mathbf{1})^{-1/2}$',
+          value: formatNumber(Math.sqrt(sol.variance)),
+        },
+        { label: '$\\lambda^* = 2\\sigma^{*2}$', value: formatNumber(2 * sol.variance) },
       ]}
     />
   )

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { decades } from '../_shared/heldAxes'
@@ -110,8 +110,8 @@ export function GradientFlow() {
           : [],
         {
           figure: fig,
-          x: { label: 'layer l (1 = input side)', limits: [1, values.depth + 1] },
-          y: { label: '‖∂L/∂Wₗ‖', scale: 'log', limits: range },
+          x: { label: 'layer $l$ (1 = input side)', limits: [1, values.depth + 1] },
+          y: { label: '$\\|\\partial L/\\partial W_l\\|$', scale: 'log', limits: range },
         },
       )
     },
@@ -125,14 +125,20 @@ export function GradientFlow() {
       return cartesian(
         [
           lines([
-            { name: 'chance, ln 2', x: [0, values.steps], y: [Math.LN2, Math.LN2], colour: t.muted, dash: 'dashed' },
+            {
+              name: 'chance, $\\ln 2$',
+              x: [0, values.steps],
+              y: [Math.LN2, Math.LN2],
+              colour: t.muted,
+              dash: 'dashed',
+            },
           ]),
           ...(losses.length > 0 ? [lines([{ name: 'training loss', x: steps, y: losses, colour: t.tab0 }])] : []),
         ],
         {
           figure: fig,
           x: { label: 'step', limits: [0, values.steps] },
-          y: { label: 'cross-entropy L', limits: [0, Math.max(1, ...losses.filter(Number.isFinite))] },
+          y: { label: 'cross-entropy $L$', limits: [0, Math.max(1, ...losses.filter(Number.isFinite))] },
         },
       )
     },
@@ -147,7 +153,7 @@ export function GradientFlow() {
       width="fill"
       height="auto"
       title="Gradient norm by layer during training"
-      caption={`A network with ${values.depth} hidden layers of width ${WIDTH}, trained on ${N_TRAIN} points of ${values.data === 'moons' ? 'two moons' : 'two spirals'} by full-batch gradient descent with momentum 0.9. Left: the Frobenius norm of the gradient of the training loss with respect to each layer's weight matrix, at the start, the middle and the end of training, on a log scale; layer 1 takes the input and the last layer produces the logits. Right: the training loss, with the loss of a constant prediction, ln 2, dashed. With sigmoid units the gradient shrinks by a factor of about 4 per layer, so the first layers receive updates millions of times smaller than the last, and the loss stalls near ln 2. ReLU with He initialisation keeps the norms within a factor of a few across depth.`}
+      caption={`A network with ${values.depth} hidden layers of width ${WIDTH}, trained on ${N_TRAIN} points of ${values.data === 'moons' ? 'two moons' : 'two spirals'} by full-batch gradient descent with momentum 0.9. Left: the Frobenius norm of the gradient of the training loss with respect to each layer's weight matrix, at the start, the middle and the end of training, on a log scale; layer 1 takes the input and the last layer produces the logits. Right: the training loss, with the loss of a constant prediction, $\\ln 2$, dashed. With sigmoid units the gradient shrinks by a factor of about 4 per layer, so the first layers receive updates millions of times smaller than the last, and the loss stalls near $\\ln 2$. ReLU with He initialisation keeps the norms within a factor of a few across depth.`}
       controls={
         <>
           <Select
@@ -189,7 +195,10 @@ export function GradientFlow() {
         </>
       }
       readouts={[
-        { label: '‖∂L/∂W₁‖ / ‖∂L/∂W_out‖ at step 0', value: ratio === undefined ? '…' : formatNumber(ratio) },
+        {
+          label: '$\\|\\partial L/\\partial W_1\\| / \\|\\partial L/\\partial W_{\\mathrm{out}}\\|$ at step 0',
+          value: ratio === undefined ? '…' : formatNumber(ratio),
+        },
         { label: 'final training loss', value: run ? formatNumber(run.losses[run.losses.length - 1] ?? NaN) : '…' },
         { label: 'test accuracy', value: run ? formatNumber(run.testAccuracy) : '…' },
         { label: 'status', value: status },

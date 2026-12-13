@@ -75,7 +75,7 @@ export function MeshHeatMessages() {
           ]),
           points([{ name: 'mesh nodes', x: mesh, y: mesh.map(() => MESH_Y), colour: tk.muted, size: 6 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'u(x, t)', limits: [-1.3, 1.5] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$u(x, t)$', limits: [-1.3, 1.5] } },
       ),
     [mesh, runs, frame, t, tk],
   )
@@ -86,10 +86,10 @@ export function MeshHeatMessages() {
       height="auto"
       title="Messages that know the edge lengths"
       playback={playback}
-      caption={`The heat equation u_t = ${D} u_xx on [0, 1] with both ends held at 0, from u(x, 0) = sin πx + ½ sin 3πx, on a mesh of ${START.length} nodes (the dots on the bottom line). Each interior node i adds Δt D Σⱼ wᵢⱼ (uⱼ − uᵢ) over its two neighbours at every step. Geometric weights wᵢⱼ = 2 / (hᵢⱼ (h₋ + h₊)) use the lengths h of the node's two edges; uniform weights 1/h̄² use the mean edge length for every edge, as a message function blind to relative positions would. The dashed curve is the exact solution. Drag the mesh nodes to move them; the player steps through time.`}
+      caption={`The heat equation $u_t = ${D} u_{xx}$ on $[0, 1]$ with both ends held at 0, from $u(x, 0) = \\sin \\pi x + \\tfrac{1}{2} \\sin 3\\pi x$, on a mesh of ${START.length} nodes (the dots on the bottom line). Each interior node $i$ adds $\\Delta t\\, D \\sum_j w_{ij} (u_j - u_i)$ over its two neighbours at every step. Geometric weights $w_{ij} = 2 / (h_{ij} (h_- + h_+))$ use the lengths $h$ of the node's two edges; uniform weights $1/\\bar{h}^2$ use the mean edge length for every edge, as a message function blind to relative positions would. The dashed curve is the exact solution. Drag the mesh nodes to move them; the player steps through time.`}
       controls={
         <div className="w-full">
-          <Player controller={playback} stamp={(f) => `t = ${runs.geometric.times[f].toFixed(2)}`} />
+          <Player controller={playback} stamp={(f) => `$t$ = ${runs.geometric.times[f].toFixed(2)}`} />
         </div>
       }
       readouts={[

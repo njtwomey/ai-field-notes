@@ -200,14 +200,18 @@ export function BalancingAndResampling() {
     (fig: Figure) =>
       cartesian(
         view && view.weight.length > 0
-          ? [lines([{ name: `λ_b, ${label}`, x: view.weightSteps, y: view.weight, colour: t.tab0, width: 2.5 }])]
+          ? [
+              lines([
+                { name: `$\\lambda_b$, ${label}`, x: view.weightSteps, y: view.weight, colour: t.tab0, width: 2.5 },
+              ]),
+            ]
           : [],
         {
           figure: fig,
           title: 'boundary weight',
           legend: false,
           x: { label: 'step', limits: [0, total] },
-          y: { label: 'boundary weight λ_b', scale: 'log', limits: decades(view?.weight ?? [], [0.1, 10]) },
+          y: { label: 'boundary weight $\\lambda_b$', scale: 'log', limits: decades(view?.weight ?? [], [0.1, 10]) },
         },
       ),
     [view, label, total, t],
@@ -221,12 +225,12 @@ export function BalancingAndResampling() {
       height="auto"
       title="Two fixes for one hard problem"
       playback={playback}
-      caption={`Poisson's equation −u″ = f on [0, 1] with exact solution u = tanh((x − ½)/ε), a layer of width about ε at the centre, and its two end values. Two networks with two hidden layers of 20 tanh units start from the same weights. The plain network (orange) keeps the residual weight 1, the boundary weight λ_b and a fixed scrambled Sobol set of collocation points. The other (blue, "${label}") sets every weight to (sum of the terms' gradient norms) / (its own gradient norm), averaged with factor 0.9, every 50 Adam steps, and every 100 steps redraws the collocation points from a pool ten times larger with probability proportional to |r|/mean|r| + 1. Training is Adam, then L-BFGS with the weights and points frozen. Top left: the solutions and each run's collocation points (ticks at the bottom). Top right: the relative L2 error. Bottom left: the gradient norms of the residual term (solid) and of the weighted boundary term (dashed). Bottom right: the balanced run's boundary weight.`}
+      caption={`Poisson's equation $-u'' = f$ on $[0, 1]$ with exact solution $u = \\tanh((x - \\tfrac{1}{2})/\\varepsilon)$, a layer of width about $\\varepsilon$ at the centre, and its two end values. Two networks with two hidden layers of 20 tanh units start from the same weights. The plain network (orange) keeps the residual weight 1, the boundary weight $\\lambda_b$ and a fixed scrambled Sobol set of collocation points. The other (blue, "${label}") sets every weight to (sum of the terms' gradient norms) / (its own gradient norm), averaged with factor 0.9, every 50 Adam steps, and every 100 steps redraws the collocation points from a pool ten times larger with probability proportional to $|r|/\\mathrm{mean}|r| + 1$. Training is Adam, then L-BFGS with the weights and points frozen. Top left: the solutions and each run's collocation points (ticks at the bottom). Top right: the relative $L_2$ error. Bottom left: the gradient norms of the residual term (solid) and of the weighted boundary term (dashed). Bottom right: the balanced run's boundary weight.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="layer width ε"
+              label="layer width $\varepsilon$"
               value={width}
               onChange={(v) => set({ width: v })}
               min={0.005}
@@ -244,7 +248,7 @@ export function BalancingAndResampling() {
               ladder={[16, 24, 64, 256]}
             />
             <NumberField
-              label="boundary weight λ_b"
+              label="boundary weight $\lambda_b$"
               value={boundaryWeight}
               onChange={(v) => set({ boundaryWeight: v })}
               min={0.01}
@@ -305,7 +309,7 @@ export function BalancingAndResampling() {
         { label: 'boundary misfit, plain', value: plain ? formatNumber(plain.conditionError) : '…' },
         { label: `boundary misfit, ${label}`, value: tuned ? formatNumber(tuned.conditionError) : '…' },
         {
-          label: 'points within 2ε of the layer',
+          label: 'points within $2\\varepsilon$ of the layer',
           value: view ? `${near(view.plainPoints)} and ${near(view.tunedPoints)}` : '…',
         },
       ]}

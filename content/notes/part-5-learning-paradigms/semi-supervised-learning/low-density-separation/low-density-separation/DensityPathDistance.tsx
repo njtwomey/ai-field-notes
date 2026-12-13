@@ -72,7 +72,7 @@ export function DensityPathDistance() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
         centre: 0,
         range: [-1, 1],
-        label: '(D₀ − D₁)/(D₀ + D₁)',
+        label: '$(D_0 - D_1)/(D_0 + D_1)$',
         opacity: 0.45,
       }),
       contours(field, { x: GRID.gx, y: GRID.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -116,7 +116,7 @@ export function DensityPathDistance() {
             })),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } },
       )
     },
     [surface, data, labelled, probePaths, slots],
@@ -128,10 +128,17 @@ export function DensityPathDistance() {
       width="fill"
       height="auto"
       title="A density-sensitive distance on two moons"
-      caption="Two hundred points with one labelled point per class (large markers). Every point is classified by its nearest labelled point under the ρ-path distance on the full graph of the points: an edge of length d costs e^(ρd) − 1 and the distance is ln(1 + cheapest path cost)/ρ. The shading is (D₀ − D₁)/(D₀ + D₁), with D₀ and D₁ the distances to the two labelled points, and the boundary in ink. Drag either labelled point (it snaps to the nearest point of its class) or the probe (the ink handle): the coloured polylines are the probe's cheapest paths to the two labelled points. At ρ = 0 the distance is Euclidean, the paths are straight lines, and the boundary is the perpendicular bisector of the labels. As ρ grows, long edges become expensive, the paths hop along each moon, and the boundary moves into the gap between the moons. With noise near 0.3 the moons touch, short edges cross between them, and no ρ separates them."
+      caption="Two hundred points with one labelled point per class (large markers). Every point is classified by its nearest labelled point under the $\rho$-path distance on the full graph of the points: an edge of length $d$ costs $e^{\rho d} - 1$ and the distance is $\ln(1 + \text{cheapest path cost})/\rho$. The shading is $(D_0 - D_1)/(D_0 + D_1)$, with $D_0$ and $D_1$ the distances to the two labelled points, and the boundary in ink. Drag either labelled point (it snaps to the nearest point of its class) or the probe (the ink handle): the coloured polylines are the probe's cheapest paths to the two labelled points. At $\rho = 0$ the distance is Euclidean, the paths are straight lines, and the boundary is the perpendicular bisector of the labels. As $\rho$ grows, long edges become expensive, the paths hop along each moon, and the boundary moves into the gap between the moons. With noise near 0.3 the moons touch, short edges cross between them, and no $\rho$ separates them."
       controls={
         <>
-          <NumberField label="softening ρ" value={rho} onChange={(v) => set({ rho: v })} min={0} max={20} step={0.5} />
+          <NumberField
+            label="softening $\rho$"
+            value={rho}
+            onChange={(v) => set({ rho: v })}
+            min={0}
+            max={20}
+            step={0.5}
+          />
           <NumberField
             label="noise sd"
             value={noise}
@@ -154,8 +161,8 @@ export function DensityPathDistance() {
       }
       readouts={[
         { label: 'unlabelled accuracy', value: formatNumber(accuracy) },
-        { label: 'probe: D to label 0', value: formatNumber(probePaths[0].distance) },
-        { label: 'probe: D to label 1', value: formatNumber(probePaths[1].distance) },
+        { label: 'probe: $D$ to label 0', value: formatNumber(probePaths[0].distance) },
+        { label: 'probe: $D$ to label 1', value: formatNumber(probePaths[1].distance) },
         { label: 'probe classified as', value: `class ${winner}` },
       ]}
     >

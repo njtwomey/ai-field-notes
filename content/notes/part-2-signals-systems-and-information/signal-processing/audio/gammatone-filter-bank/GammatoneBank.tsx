@@ -61,7 +61,7 @@ export function GammatoneBank() {
         .slice(1, -1)
         .map((y) => ({ name: 'other filters', x: r.freqs, y, colour: tk.muted, width: 1, opacity: 0.7 }))
       const ends: Curve[] = [0, last].map((i) => ({
-        name: `f_c = ${Math.round(r.centres[i])} Hz`,
+        name: `$f_c$ = ${Math.round(r.centres[i])} Hz`,
         x: r.freqs,
         y: r.responses[i],
         colour: i === 0 ? tk.tab0 : tk.tab1,
@@ -76,7 +76,7 @@ export function GammatoneBank() {
   )
   const impulseChart = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: `impulse response, f_c = ${values.probe} Hz`, x: t, y: r.ir, colour: tk.tab2 }])], {
+      cartesian([lines([{ name: `impulse response, $f_c$ = ${values.probe} Hz`, x: t, y: r.ir, colour: tk.tab2 }])], {
         figure: fig,
         x: { label: 'time (ms)', limits: [0, 30] },
         y: { label: 'normalised amplitude', limits: irRange },
@@ -89,7 +89,7 @@ export function GammatoneBank() {
       width="fill"
       height="auto"
       title="A gammatone filter bank"
-      caption="Fourth-order gammatone filters with bandwidth parameter b = 1.019 ERB(f_c), centred at frequencies equally spaced in ERB number between 100 Hz and 6 kHz, each normalised to 0 dB at its peak. The filters are narrow and densely packed at low frequencies, wide at high ones, like the cochlea's. Right: one filter's impulse response, a tone at f_c inside a gamma-distribution envelope that rises and then decays; low-frequency filters ring for longer."
+      caption="Fourth-order gammatone filters with bandwidth parameter $b = 1.019\, \mathrm{ERB}(f_c)$, centred at frequencies equally spaced in ERB number between 100 Hz and 6 kHz, each normalised to 0 dB at its peak. The filters are narrow and densely packed at low frequencies, wide at high ones, like the cochlea's. Right: one filter's impulse response, a tone at $f_c$ inside a gamma-distribution envelope that rises and then decays; low-frequency filters ring for longer."
       controls={
         <>
           <NumberField
@@ -102,7 +102,7 @@ export function GammatoneBank() {
             integer
           />
           <NumberField
-            label="impulse-response f_c (Hz)"
+            label="impulse-response $f_c$ (Hz)"
             value={values.probe}
             onChange={(v) => set({ probe: v })}
             min={100}
@@ -114,7 +114,7 @@ export function GammatoneBank() {
       }
       readouts={[
         { label: 'ERB at probe', value: `${formatNumber(erb(values.probe))} Hz` },
-        { label: 'b at probe', value: `${formatNumber(1.019 * erb(values.probe))} Hz` },
+        { label: '$b$ at probe', value: `${formatNumber(1.019 * erb(values.probe))} Hz` },
         {
           label: 'envelope peak at',
           value: `${formatNumber((1000 * (ORDER - 1)) / (2 * Math.PI * 1.019 * erb(values.probe)))} ms`,

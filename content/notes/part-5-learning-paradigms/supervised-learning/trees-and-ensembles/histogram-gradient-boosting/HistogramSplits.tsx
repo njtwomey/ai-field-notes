@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import {
@@ -15,7 +15,7 @@ import {
 
 const FEATURES = Array.from({ length: 10 }, (_, j) => ({
   value: String(j),
-  label: `x${j + 1}${j < 5 ? '' : ' (noise)'}`,
+  label: `$x_{${j + 1}}$${j < 5 ? '' : ' (noise)'}`,
 }))
 
 const argmax = (v: readonly number[]) => v.reduce((k, x, i) => (x > v[k] ? i : k), 0)
@@ -114,7 +114,7 @@ export function HistogramSplits() {
       width="fill"
       height="auto"
       title="Split search on histograms"
-      caption={`Friedman's first regression problem: 2000 rows, ten uniform features of which the first five enter the target, noise sd 1. Left: the gain of the first split of the first tree, ½(G_L²/H_L + G_R²/H_R − G²/H) for the squared loss at the mean, at every one of 1999 midpoints (line) and at the edges of a ${bins}-bin histogram from omai's binFeatures (points). The bins sit at quantiles, so they are dense where the rows are, and the best histogram split is within a few per cent of the best exact split on the informative features. Right: omai's histogram gradient boosting (${iterations} iterations, 31 leaves, learning rate 0.1) trained on 600 rows with each bin count and scored on 2000 fresh rows. Below about 16 bins the trees cannot place splits finely enough; above it the error is flat, while the cost of a split scan grows with the number of bins.${status}`}
+      caption={`Friedman's first regression problem: 2000 rows, ten uniform features of which the first five enter the target, noise sd 1. Left: the gain of the first split of the first tree, $\\tfrac12(G_L^2/H_L + G_R^2/H_R - G^2/H)$ for the squared loss at the mean, at every one of 1999 midpoints (line) and at the edges of a ${bins}-bin histogram from omai's binFeatures (points). The bins sit at quantiles, so they are dense where the rows are, and the best histogram split is within a few per cent of the best exact split on the informative features. Right: omai's histogram gradient boosting (${iterations} iterations, 31 leaves, learning rate 0.1) trained on 600 rows with each bin count and scored on 2000 fresh rows. Below about 16 bins the trees cannot place splits finely enough; above it the error is flat, while the cost of a split scan grows with the number of bins.${status}`}
       controls={
         <>
           <Select label="feature" value={feature} options={FEATURES} onChange={(v) => set({ feature: v })} />
@@ -137,7 +137,6 @@ export function HistogramSplits() {
             step={10}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
         </>
       }

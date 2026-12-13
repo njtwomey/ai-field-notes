@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -13,6 +12,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -45,8 +45,8 @@ type Loss = 'dpo' | 'ipo' | 'simpo'
 type Optimiser = 'adam' | 'sgd'
 const LOSSES: { value: Loss; label: string }[] = [
   { value: 'dpo', label: 'DPO' },
-  { value: 'ipo', label: 'IPO (β is τ)' },
-  { value: 'simpo', label: 'SimPO (γ = 0)' },
+  { value: 'ipo', label: 'IPO ($\\beta$ is $\\tau$)' },
+  { value: 'simpo', label: 'SimPO ($\\gamma = 0$)' },
 ]
 const OPTIMISERS: { value: Optimiser; label: string }[] = [
   { value: 'adam', label: 'Adam' },
@@ -168,8 +168,8 @@ export function LikelihoodDisplacement() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'feature φ₁', limits: [-SPAN, SPAN] },
-          y: { label: 'feature φ₂', limits: [-SPAN, SPAN] },
+          x: { label: 'feature $\\phi_1$', limits: [-SPAN, SPAN] },
+          y: { label: 'feature $\\phi_2$', limits: [-SPAN, SPAN] },
         },
       )
     },
@@ -180,9 +180,15 @@ export function LikelihoodDisplacement() {
     (fig: Figure) =>
       cartesian(
         [
-          columns([{ x: LEFT, height: reference, width: 0.38, name: 'π_ref', colour: t.muted, opacity: 1 }]),
+          columns([
+            { x: LEFT, height: reference, width: 0.38, name: '$\\pi_{\\mathrm{ref}}$', colour: t.muted, opacity: 1 },
+          ]),
           ...(now
-            ? [columns([{ x: RIGHT, height: now.probs, width: 0.38, name: 'π_θ', colour: t.tab2, opacity: fade }])]
+            ? [
+                columns([
+                  { x: RIGHT, height: now.probs, width: 0.38, name: '$\\pi_\\theta$', colour: t.tab2, opacity: fade },
+                ]),
+              ]
             : []),
         ],
         {
@@ -214,7 +220,7 @@ export function LikelihoodDisplacement() {
           referenceLines({ y: [LOG_REF] }, { colour: t.muted, dash: 'dashed' }),
           referenceLines({ x: [step] }, { colour: t.fg, dash: 'solid' }),
         ],
-        { figure: fig, x: { label: 'step', limits: [0, steps] }, y: { label: 'log π(y)' } },
+        { figure: fig, x: { label: 'step', limits: [0, steps] }, y: { label: '$\\log \\pi(y)$' } },
       ),
     [run, step, steps, fade, t],
   )
@@ -245,20 +251,19 @@ export function LikelihoodDisplacement() {
       height="auto"
       title="Likelihood displacement"
       playback={playback}
-      caption="A toy policy over eight responses, π_θ(k) ∝ exp(θᵀφ_k), with fixed two-dimensional features φ_k and a uniform reference (θ₀ = 0), trained on one preference pair: chosen (W) over rejected (L). Top left: the features; drag the chosen and rejected points. The black path is the policy's mean feature Σ_k π_θ(k) φ_k up to the current step (the dot). Top right: π_ref (grey) and π_θ (green) at the current step. Bottom: TRL's metrics, logps/chosen and logps/rejected (left; the dashed line is the reference log-probability, log 1/8), rewards/margins and rewards/accuracies (right). Play the steps. For this policy the gradient of log π(chosen) − log π(rejected) with respect to θ is φ_chosen − φ_rejected, so every loss here moves θ along that difference. At the defaults the two features are close and their difference points towards E, the response furthest along it. Accuracy is 1 from the first step and the margin grows, while log π(chosen) falls from −2.08 to about −6.5 by step 300 and E, which neither label mentions, takes 0.97 of the probability. Drag rejected to the origin, so that the difference points at chosen itself, and log π(chosen) rises instead, to about −0.2; drag it onto A, where the difference still points at E, and E still takes the mass. With an NLL weight of 0.1 or more, log π(chosen) rises to about −0.8 by step 300, chosen becomes the most probable response and E ends below 0.2. The rejected response, being similar, rises too, and the margin grows about six times more slowly."
+      caption="A toy policy over eight responses, $\pi_\theta(k) \propto \exp(\theta^\top \phi_k)$, with fixed two-dimensional features $\phi_k$ and a uniform reference ($\theta_0 = 0$), trained on one preference pair: chosen (W) over rejected (L). Top left: the features; drag the chosen and rejected points. The black path is the policy's mean feature $\sum_k \pi_\theta(k) \phi_k$ up to the current step (the dot). Top right: $\pi_{\mathrm{ref}}$ (grey) and $\pi_\theta$ (green) at the current step. Bottom: TRL's metrics, logps/chosen and logps/rejected (left; the dashed line is the reference log-probability, $\log 1/8$), rewards/margins and rewards/accuracies (right). Play the steps. For this policy the gradient of $\log \pi(\text{chosen}) - \log \pi(\text{rejected})$ with respect to $\theta$ is $\phi_{\text{chosen}} - \phi_{\text{rejected}}$, so every loss here moves $\theta$ along that difference. At the defaults the two features are close and their difference points towards E, the response furthest along it. Accuracy is 1 from the first step and the margin grows, while $\log \pi(\text{chosen})$ falls from −2.08 to about −6.5 by step 300 and E, which neither label mentions, takes 0.97 of the probability. Drag rejected to the origin, so that the difference points at chosen itself, and $\log \pi(\text{chosen})$ rises instead, to about −0.2; drag it onto A, where the difference still points at E, and E still takes the mass. With an NLL weight of 0.1 or more, $\log \pi(\text{chosen})$ rises to about −0.8 by step 300, chosen becomes the most probable response and E ends below 0.2. The rejected response, being similar, rises too, and the margin grows about six times more slowly."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <Choice label="loss" value={loss} options={LOSSES} onChange={(v) => set({ loss: v })} />
             <NumberField
-              label="β"
+              label="$\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0.001}
               max={10}
               log
               ladder={[0.01, 0.1, 0.5, 2]}
-              slider={false}
             />
             <NumberField
               label="NLL weight on the chosen response"
@@ -267,7 +272,6 @@ export function LikelihoodDisplacement() {
               min={0}
               max={5}
               ladder={[0, 0.1, 0.5, 1]}
-              slider={false}
             />
             <Choice label="optimiser" value={optimiser} options={OPTIMISERS} onChange={(v) => set({ optimiser: v })} />
             <NumberField
@@ -278,7 +282,6 @@ export function LikelihoodDisplacement() {
               max={10}
               log
               ladder={[0.003, 0.01, 0.03, 0.1, 1]}
-              slider={false}
             />
             <NumberField
               label="steps"
@@ -288,7 +291,6 @@ export function LikelihoodDisplacement() {
               max={2000}
               integer
               ladder={[100, 300, 1000]}
-              slider={false}
             />
           </div>
           <Player
@@ -311,7 +313,7 @@ export function LikelihoodDisplacement() {
               { label: 'logps/rejected', value: formatNumber(now.logpRejected) },
               { label: 'rewards/margins', value: formatNumber(now.margin) },
               { label: 'rewards/accuracies', value: formatNumber(now.accuracy) },
-              { label: 'KL(π_θ ‖ π_ref)', value: formatNumber(now.kl) },
+              { label: '$\\mathrm{KL}(\\pi_\\theta \\,\\|\\, \\pi_{\\mathrm{ref}})$', value: formatNumber(now.kl) },
               { label: 'most probable response', value: `${NAMES[top]} (${formatNumber(now.probs[top])})` },
             ]
           : [{ label: 'training', value: `${Math.round(job.progress * 100)}%` }]

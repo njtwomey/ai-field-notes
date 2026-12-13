@@ -37,14 +37,25 @@ export function Preconditioning() {
       cartesian(
         [
           lines([
-            { name: 'c_skip', x: GRID, y: curves.cSkip, colour: t.tab0 },
-            { name: 'c_out = x̂₀ error per unit error of F', x: GRID, y: curves.cOut, colour: t.tab1 },
-            { name: 'c_in', x: GRID, y: curves.cIn, colour: t.tab2 },
-            { name: 'x̂₀ error per unit error of ε̂ (= σ)', x: GRID, y: curves.epsilon, colour: t.muted, dash: 'dashed' },
+            { name: '$c_{\\mathrm{skip}}$', x: GRID, y: curves.cSkip, colour: t.tab0 },
+            {
+              name: '$c_{\\mathrm{out}}$ = $\\hat{x}_0$ error per unit error of $F$',
+              x: GRID,
+              y: curves.cOut,
+              colour: t.tab1,
+            },
+            { name: '$c_{\\mathrm{in}}$', x: GRID, y: curves.cIn, colour: t.tab2 },
+            {
+              name: '$\\hat{x}_0$ error per unit error of $\\hat{\\varepsilon}$ ($= \\sigma$)',
+              x: GRID,
+              y: curves.epsilon,
+              colour: t.muted,
+              dash: 'dashed',
+            },
           ]),
           points([
             {
-              name: 'at σ',
+              name: 'at $\\sigma$',
               x: [values.logSigma, values.logSigma, values.logSigma],
               y: [now.cSkip, now.cOut, now.cIn],
               colour: t.fg,
@@ -55,7 +66,7 @@ export function Preconditioning() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ σ', limits: [LOG_MIN, LOG_MAX] },
+          x: { label: '$\\log_{10} \\sigma$', limits: [LOG_MIN, LOG_MAX] },
           y: { label: 'coefficient', scale: 'log', limits: [1e-5, 100] },
         },
       ),
@@ -67,11 +78,11 @@ export function Preconditioning() {
       width="fill"
       height="auto"
       title="EDM preconditioning across noise levels"
-      caption="The denoiser D(x; σ) = c_skip x + c_out F(c_in x; c_noise) as Karras et al. define it, with σ_data the data's standard deviation. At small σ, c_skip ≈ 1 and c_out ≈ σ: the noisy input is already nearly clean, and the network only supplies a small correction whose errors are scaled down by σ. At large σ, c_skip ≈ 0 and c_out ≈ σ_data: the network predicts the clean data itself, and its errors are not amplified, whereas a noise predictor's errors would be multiplied by σ (dashed). c_in keeps the network's input at unit variance. Drag the vertical line to read the coefficients at one σ."
+      caption="The denoiser $D(x; \sigma) = c_{\mathrm{skip}} x + c_{\mathrm{out}} F(c_{\mathrm{in}} x; c_{\mathrm{noise}})$ as Karras et al. define it, with $\sigma_{\mathrm{data}}$ the data's standard deviation. At small $\sigma$, $c_{\mathrm{skip}} \approx 1$ and $c_{\mathrm{out}} \approx \sigma$: the noisy input is already nearly clean, and the network only supplies a small correction whose errors are scaled down by $\sigma$. At large $\sigma$, $c_{\mathrm{skip}} \approx 0$ and $c_{\mathrm{out}} \approx \sigma_{\mathrm{data}}$: the network predicts the clean data itself, and its errors are not amplified, whereas a noise predictor's errors would be multiplied by $\sigma$ (dashed). $c_{\mathrm{in}}$ keeps the network's input at unit variance. Drag the vertical line to read the coefficients at one $\sigma$."
       controls={
         <>
           <NumberField
-            label="log₁₀ σ"
+            label="$\log_{10} \sigma$"
             value={values.logSigma}
             onChange={(v) => set({ logSigma: v })}
             min={Number(LOG_MIN.toFixed(2))}
@@ -79,7 +90,7 @@ export function Preconditioning() {
             step={0.05}
           />
           <NumberField
-            label="σ_data"
+            label="$\sigma_{\mathrm{data}}$"
             value={values.sigmaData}
             onChange={(v) => set({ sigmaData: v })}
             min={0.1}
@@ -89,12 +100,12 @@ export function Preconditioning() {
         </>
       }
       readouts={[
-        { label: 'σ', value: f3(sigma) },
-        { label: 'c_skip', value: f3(now.cSkip) },
-        { label: 'c_out', value: f3(now.cOut) },
-        { label: 'c_in', value: f3(now.cIn) },
-        { label: 'c_noise = ln(σ)/4', value: f3(now.cNoise) },
-        { label: 'loss weight 1/c_out²', value: f3(1 / now.cOut ** 2) },
+        { label: '$\\sigma$', value: f3(sigma) },
+        { label: '$c_{\\mathrm{skip}}$', value: f3(now.cSkip) },
+        { label: '$c_{\\mathrm{out}}$', value: f3(now.cOut) },
+        { label: '$c_{\\mathrm{in}}$', value: f3(now.cIn) },
+        { label: '$c_{\\mathrm{noise}} = \\ln(\\sigma)/4$', value: f3(now.cNoise) },
+        { label: 'loss weight $1/c_{\\mathrm{out}}^2$', value: f3(1 / now.cOut ** 2) },
       ]}
     >
       <ResponsiveChart
@@ -109,7 +120,7 @@ export function Preconditioning() {
             min={LOG_MIN}
             max={LOG_MAX}
             step={0.05}
-            label="log₁₀ σ"
+            label="$\log_{10} \sigma$"
           />
         }
       />

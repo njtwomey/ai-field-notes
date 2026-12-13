@@ -8,9 +8,9 @@ import {
   inBox,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { gatConv } from 'omai-engine/nn'
@@ -56,8 +56,8 @@ const IDENTITY = [
 ]
 type Variant = 'gat' | 'v2'
 const VARIANTS: { value: Variant; label: string }[] = [
-  { value: 'gat', label: 'GAT: LeakyReLU(aᵀ(z_i + z_j))' },
-  { value: 'v2', label: 'GATv2: aᵀ LeakyReLU(z_i + z_j)' },
+  { value: 'gat', label: 'GAT: $\\mathrm{LeakyReLU}(a^\\top(z_i + z_j))$' },
+  { value: 'v2', label: 'GATv2: $a^\\top \\mathrm{LeakyReLU}(z_i + z_j)$' },
 ]
 const QUERIES = NAMES.map((n, i) => ({ value: i, label: n }))
 const GRAPH_RANGE = { x: [-2.4, 2.4] as [number, number], y: [-1.6, 2.6] as [number, number] }
@@ -171,7 +171,7 @@ export function AttentionOnGraph() {
         [
           points([
             {
-              name: 'features z_j',
+              name: 'features $z_j$',
               x: FEATURES.map((p) => p[0]),
               y: FEATURES.map((p) => p[1]),
               labels: NAMES,
@@ -201,12 +201,12 @@ export function AttentionOnGraph() {
       controls={
         <>
           <Select label="score" value={state.variant} options={VARIANTS} onChange={(v) => set({ variant: v })} />
-          <Select label="query node i" value={state.query} options={QUERIES} onChange={(q) => set({ query: q })} />
+          <Select label="query node $i$" value={state.query} options={QUERIES} onChange={(q) => set({ query: q })} />
         </>
       }
-      caption={`Left: a graph of six nodes; the arrows show the attention weights α_ij into the query node ${NAMES[i]} from its neighbours (its weight on itself is a readout), thicker for larger weights. Right: the node features z_j, with W the identity, and the attention vector a, whose tip can be dragged. With GAT the score is LeakyReLU(aᵀz_i + aᵀz_j), so every query ranks its neighbours by aᵀz_j, the projection onto a: rankings never contradict each other and the count of key pairs ranked oppositely stays 0 wherever a is dragged. With GATv2 the nonlinearity sits inside, aᵀ LeakyReLU(z_i + z_j), and the ranking of the same two keys can differ between queries (open the rankings readout).`}
+      caption={`Left: a graph of six nodes; the arrows show the attention weights $\\alpha_{ij}$ into the query node ${NAMES[i]} from its neighbours (its weight on itself is a readout), thicker for larger weights. Right: the node features $z_j$, with $W$ the identity, and the attention vector $a$, whose tip can be dragged. With GAT the score is $\\mathrm{LeakyReLU}(a^\\top z_i + a^\\top z_j)$, so every query ranks its neighbours by $a^\\top z_j$, the projection onto $a$: rankings never contradict each other and the count of key pairs ranked oppositely stays 0 wherever $a$ is dragged. With GATv2 the nonlinearity sits inside, $a^\\top \\mathrm{LeakyReLU}(z_i + z_j)$, and the ranking of the same two keys can differ between queries (open the rankings readout).`}
       readouts={[
-        { label: `α of ${NAMES[i]} on itself`, value: formatNumber(into.get(i) ?? 0) },
+        { label: `$\\alpha$ of ${NAMES[i]} on itself`, value: formatNumber(into.get(i) ?? 0) },
         { label: 'key pairs ranked oppositely by two queries', value: String(result.flips) },
         { label: 'ranking of each closed neighbourhood', value: result.rankings.join('; ') },
       ]}

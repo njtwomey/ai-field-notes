@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   Player,
@@ -11,6 +10,7 @@ import {
   usePlayback,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { iterate, linkage, mixture, rate, type EmProblem } from './problems'
@@ -82,10 +82,10 @@ export function EmBound() {
         width: 1,
         opacity: 0.7,
       })
-    out.push({ name: 'log-likelihood ℓ', x: grid, y: llGrid, colour: tk.tab0 })
+    out.push({ name: 'log-likelihood $\\ell$', x: grid, y: llGrid, colour: tk.tab0 })
     if (current !== undefined) {
       out.push({
-        name: 'current bound 𝓛(q, ·)',
+        name: 'current bound $\\mathcal{L}(q, \\cdot)$',
         x: grid,
         y: grid.map((g) => problem.ll(g) - problem.gap(current, g)),
         colour: tk.tab1,
@@ -100,7 +100,9 @@ export function EmBound() {
     const floor = 1e-16
     const err = history.map((v) => Math.log10(Math.max(Math.abs(v - limit), floor)))
     const e0 = Math.abs(history[0] - limit)
-    const ll: Curve[] = [{ name: `ℓ(${problem.parameter}ₜ)`, x: iters, y: history.map(problem.ll), colour: tk.tab0 }]
+    const ll: Curve[] = [
+      { name: `$\\ell(${problem.parameter}_t)$`, x: iters, y: history.map(problem.ll), colour: tk.tab0 },
+    ]
     const error: Curve[] = [
       { name: 'observed', x: iters, y: err, colour: tk.tab0 },
       ...(e0 > floor && convergenceRate > 0
@@ -135,11 +137,11 @@ export function EmBound() {
       cartesian(
         [
           lines(curves),
-          points([{ name: `current ${problem.parameter}`, x: [theta], y: [problem.ll(theta)], colour: tk.fg }]),
+          points([{ name: `current $${problem.parameter}$`, x: [theta], y: [problem.ll(theta)], colour: tk.fg }]),
         ],
         {
           figure: fig,
-          x: { label: problem.parameter, limits: problem.range },
+          x: { label: `$${problem.parameter}$`, limits: problem.range },
           y: { label: 'log-likelihood', limits: [top - problem.span, top + 2] },
         },
       ),
@@ -150,7 +152,7 @@ export function EmBound() {
       cartesian([lines(trace.ll)], {
         figure: fig,
         x: { label: 'iteration', limits: iterRange },
-        y: { label: 'ℓ', limits: llRange },
+        y: { label: '$\\ell$', limits: llRange },
       }),
     [trace, iterRange, llRange],
   )
@@ -159,7 +161,7 @@ export function EmBound() {
       cartesian([lines(trace.error)], {
         figure: fig,
         x: { label: 'iteration', limits: iterRange },
-        y: { label: 'log₁₀ error', limits: errRange },
+        y: { label: '$\\log_{10}$ error', limits: errRange },
       }),
     [trace, iterRange, errRange],
   )
@@ -170,7 +172,7 @@ export function EmBound() {
       height="auto"
       title="The bound and its limit"
       playback={playback}
-      caption="Step alternates the two halves of EM. The E-step draws the lower bound 𝓛(q, ·) that touches the log-likelihood at the current value; the M-step jumps to that bound's maximum, where the likelihood is at least as high. Faint lines are earlier bounds. Genetic linkage has one maximum. The symmetric mixture has two, at ±μ̂, and a stationary point at 0: drag the start to see the limit change sides, and to 0 to see EM stay put. The right-hand chart shows the error shrinking by a constant factor per step, the fraction of missing information."
+      caption="Step alternates the two halves of EM. The E-step draws the lower bound $\mathcal{L}(q, \cdot)$ that touches the log-likelihood at the current value; the M-step jumps to that bound's maximum, where the likelihood is at least as high. Faint lines are earlier bounds. Genetic linkage has one maximum. The symmetric mixture has two, at $\pm\hat{\mu}$, and a stationary point at 0: drag the start to see the limit change sides, and to 0 to see EM stay put. The right-hand chart shows the error shrinking by a constant factor per step, the fraction of missing information."
       controls={
         <>
           <Choice label="problem" value={name} options={PROBLEM_OPTIONS} onChange={(v) => set({ problem: v })} />
@@ -184,17 +186,17 @@ export function EmBound() {
       }
       readouts={[
         { label: 'stage', value: stage },
-        { label: 'iteration t', value: String(t) },
-        { label: `${problem.parameter}ₜ`, value: formatNumber(theta) },
-        { label: `ℓ(${problem.parameter}ₜ)`, value: formatNumber(problem.ll(theta)) },
+        { label: 'iteration $t$', value: String(t) },
+        { label: `$${problem.parameter}_t$`, value: formatNumber(theta) },
+        { label: `$\\ell(${problem.parameter}_t)$`, value: formatNumber(problem.ll(theta)) },
         ...(gap !== undefined
           ? [
               { label: 'bound at the current value', value: formatNumber(problem.ll(theta) - gap) },
-              { label: 'gap KL(q ‖ posterior)', value: formatNumber(gap) },
+              { label: 'gap $\\mathrm{KL}(q \\,\\|\\, \\text{posterior})$', value: formatNumber(gap) },
             ]
           : []),
-        { label: `limit ${problem.parameter}̂`, value: formatNumber(limit) },
-        { label: 'rate |M′|', value: formatNumber(convergenceRate) },
+        { label: `limit $\\hat{${problem.parameter}}$`, value: formatNumber(limit) },
+        { label: "rate $|M'|$", value: formatNumber(convergenceRate) },
       ]}
     >
       <div className="flex flex-col gap-4">
@@ -209,7 +211,7 @@ export function EmBound() {
               min={problem.range[0]}
               max={problem.range[1]}
               step={0.01}
-              label={`start ${problem.parameter}₀`}
+              label={`start $${problem.parameter}_0$`}
               onChange={(v) => {
                 const [lo, hi] = problem.range
                 setPicked({ name, start: Math.round(Math.min(hi, Math.max(lo, v)) * 100) / 100 })

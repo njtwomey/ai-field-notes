@@ -85,13 +85,13 @@ export function DecayMaskForms() {
             smooth: 'cells',
             ramp: palette.sequential,
             range: [0, 1],
-            label: 'weight Dₙₘ',
+            label: 'weight $D_{nm}$',
           }),
         ],
         {
           figure: fig,
-          x: { label: 'key position m', limits: [0.5, n + 0.5] },
-          y: { label: 'query position n', limits: [0.5, n + 0.5], format: (v) => formatNumber(n + 1 - v) },
+          x: { label: 'key position $m$', limits: [0.5, n + 0.5] },
+          y: { label: 'query position $n$', limits: [0.5, n + 0.5], format: (v) => formatNumber(n + 1 - v) },
         },
       ),
     [grid, pos, n],
@@ -103,7 +103,7 @@ export function DecayMaskForms() {
           lines([{ name: 'parallel form', x: pos, y: out1.parallel, colour: t.tab0 }]),
           points([{ name: 'recurrent form', x: pos, y: out1.recurrent, colour: t.tab1 }]),
         ],
-        { figure: fig, x: { label: 'position t', limits: [1, n] }, y: { label: 'output, channel 1' } },
+        { figure: fig, x: { label: 'position $t$', limits: [1, n] }, y: { label: 'output, channel 1' } },
       ),
     [out1, pos, n, t],
   )
@@ -116,7 +116,7 @@ export function DecayMaskForms() {
       controls={
         <>
           <NumberField
-            label="decay γ"
+            label="decay $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -124,7 +124,7 @@ export function DecayMaskForms() {
             step={0.01}
           />
           <NumberField
-            label="input dependence s (0 = RetNet)"
+            label="input dependence $s$ (0 = RetNet)"
             value={spread}
             onChange={(v) => set({ spread: v })}
             min={0}
@@ -132,7 +132,7 @@ export function DecayMaskForms() {
             step={0.05}
           />
           <NumberField
-            label="sequence length n"
+            label="sequence length $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={4}
@@ -142,10 +142,10 @@ export function DecayMaskForms() {
           />
         </>
       }
-      caption="Left: the decay mask D. Row n is a query, column m a key, and the cell is the weight a_{m+1}⋯a_n that the key's value still has when query n reads the state; the upper triangle is empty because the layer is causal. With s = 0 every step decays by γ, the mask is Toeplitz (constant along diagonals) and its weights fall as γ^(n−m): this is RetNet. Raising s makes the per-step decay depend on a token-level signal, as in RWKV-6 (Finch), Mamba-2 and gated linear attention, and the bands break up where a strong decay erases the past. Right: the first output channel computed by the parallel form ((QKᵀ) ∘ D)V (line) and by the recurrence Sₜ = aₜ Sₜ₋₁ + kₜvₜᵀ (points). They agree to rounding for every setting."
+      caption="Left: the decay mask $D$. Row $n$ is a query, column $m$ a key, and the cell is the weight $a_{m+1} \cdots a_n$ that the key's value still has when query $n$ reads the state; the upper triangle is empty because the layer is causal. With $s = 0$ every step decays by $\gamma$, the mask is Toeplitz (constant along diagonals) and its weights fall as $\gamma^{n-m}$: this is RetNet. Raising $s$ makes the per-step decay depend on a token-level signal, as in RWKV-6 (Finch), Mamba-2 and gated linear attention, and the bands break up where a strong decay erases the past. Right: the first output channel computed by the parallel form $((QK^\top) \circ D)V$ (line) and by the recurrence $S_t = a_t S_{t-1} + k_t v_t^\top$ (points). They agree to rounding for every setting."
       readouts={[
-        { label: 'per-step decay aₜ', value: `${formatNumber(minA)} to ${formatNumber(maxA)}` },
-        { label: 'memory 1 / (1 − γ)', value: `${formatNumber(1 / (1 - gamma))} tokens` },
+        { label: 'per-step decay $a_t$', value: `${formatNumber(minA)} to ${formatNumber(maxA)}` },
+        { label: 'memory $1 / (1 - \\gamma)$', value: `${formatNumber(1 / (1 - gamma))} tokens` },
         { label: 'largest |parallel − recurrent|', value: formatNumber(gap) },
         { label: 'state per head', value: `${DK} × ${DV} numbers` },
       ]}

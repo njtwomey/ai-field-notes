@@ -73,17 +73,17 @@ export function AnswerScoring() {
         {
           figure: fig,
           x: categoryAxis('next token', vocab),
-          y: { label: 'probability over the vocabulary (T = 1)', limits: [0, 1] },
+          y: { label: 'probability over the vocabulary ($T = 1$)', limits: [0, 1] },
         },
       ),
     [codeIdx, otherIdx, full, n, vocab, t],
   )
   const buildDecision = useCallback(
     (fig: Figure) =>
-      cartesian([columns([{ x: codeIdx, height: q, width: 0.7, name: 'decision q', colour: t.tab0, opacity: 1 }])], {
+      cartesian([columns([{ x: codeIdx, height: q, width: 0.7, name: 'decision $q$', colour: t.tab0, opacity: 1 }])], {
         figure: fig,
         x: categoryAxis('option code', codes),
-        y: { label: 'decision probability q', limits: [0, 1] },
+        y: { label: 'decision probability $q$', limits: [0, 1] },
       }),
     [codeIdx, q, codes, t],
   )
@@ -105,23 +105,22 @@ export function AnswerScoring() {
           <Toggle label={'add a "none" option D'} value={state.none} onChange={(none) => set({ none })} />
           {logitField('zD', 'logit of D')}
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={state.t}
             onChange={(v) => set({ t: v })}
             min={0.25}
             max={4}
             step={0.05}
             ladder={[0.5, 1, 2.179]}
-            slider={false}
           />
         </>
       }
-      caption="Left: the model's next-token distribution at the end of the prompt, where the answer would begin. Answer codes are coloured; other tokens are grey. Right: the decision, a softmax over the code logits alone, divided by T. The grey tokens enter only the left panel: however much probability they take, the decision on the right does not change. Adding a 'none' option takes probability from A, B and C because the decision always sums to 1 over the options offered."
+      caption="Left: the model's next-token distribution at the end of the prompt, where the answer would begin. Answer codes are coloured; other tokens are grey. Right: the decision, a softmax over the code logits alone, divided by $T$. The grey tokens enter only the left panel: however much probability they take, the decision on the right does not change. Adding a 'none' option takes probability from A, B and C because the decision always sums to 1 over the options offered."
       readouts={[
         { label: 'answer', value: codes[k] },
-        { label: 'mass on codes (T = 1)', value: formatNumber(mass) },
-        { label: '(p_max − 1/n)/(1 − 1/n)', value: formatNumber(typesafe) },
-        { label: '1 − H/ln n', value: formatNumber(entropyConf) },
+        { label: 'mass on codes ($T = 1$)', value: formatNumber(mass) },
+        { label: '$(p_{\\max} - 1/n)/(1 - 1/n)$', value: formatNumber(typesafe) },
+        { label: '$1 - H/\\ln n$', value: formatNumber(entropyConf) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">

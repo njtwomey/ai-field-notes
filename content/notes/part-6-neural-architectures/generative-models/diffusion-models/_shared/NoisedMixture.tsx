@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { normal } from 'omai-engine/dists'
 import { trapezoid } from 'omai-engine/numerics/quadrature'
@@ -60,17 +60,23 @@ export function NoisedMixture({ initialView = 'density' }: { initialView?: View 
       const density = values.view === 'density'
       const layer = density
         ? lines([
-            { name: 'data q(x₀)', x: X, y: START, colour: tokens.muted, width: 1, opacity: 0.7 },
-            { name: 'N(0, 1)', x: X, y: PRIOR, colour: tokens.fg, dash: 'dashed' },
-            { name: 'q(x_t)', x: X, y: data.now.p, colour: tokens.tab0, area: true },
+            { name: 'data $q(x_0)$', x: X, y: START, colour: tokens.muted, width: 1, opacity: 0.7 },
+            { name: '$\\mathcal{N}(0, 1)$', x: X, y: PRIOR, colour: tokens.fg, dash: 'dashed' },
+            { name: '$q(x_t)$', x: X, y: data.now.p, colour: tokens.tab0, area: true },
           ])
         : lines([
-            { name: 'score of N(0, 1): −x', x: X, y: X.map((x) => -x), colour: tokens.fg, dash: 'dashed' },
-            { name: '∇ log q(x_t)', x: X, y: data.now.score, colour: tokens.tab1 },
+            {
+              name: 'score of $\\mathcal{N}(0, 1)$: $-x$',
+              x: X,
+              y: X.map((x) => -x),
+              colour: tokens.fg,
+              dash: 'dashed',
+            },
+            { name: '$\\nabla \\log q(x_t)$', x: X, y: data.now.score, colour: tokens.tab1 },
           ])
       return cartesian([layer], {
         figure: fig,
-        x: { label: 'x', limits: [-4, 4] },
+        x: { label: '$x$', limits: [-4, 4] },
         y: { label: density ? 'density' : 'score', limits: density ? [0, 0.5] : [-12, 12] },
       })
     },
@@ -82,11 +88,11 @@ export function NoisedMixture({ initialView = 'density' }: { initialView?: View 
       width="fill"
       height="auto"
       title="The forward diffusion of a Gaussian mixture"
-      caption="Data from a three-component mixture are noised by x_t = √ᾱ_t x₀ + √(1 − ᾱ_t) ε with the linear schedule of Ho et al. (T = 1000). The marginal q(x_t) stays a Gaussian mixture: the components shrink towards 0 and widen until they merge into N(0, 1). The score view shows ∇ log q(x_t), the vector field a reverse-time sampler follows; it points towards the modes and approaches −x as t grows."
+      caption="Data from a three-component mixture are noised by $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \varepsilon$ with the linear schedule of Ho et al. ($T = 1000$). The marginal $q(x_t)$ stays a Gaussian mixture: the components shrink towards 0 and widen until they merge into $\mathcal{N}(0, 1)$. The score view shows $\nabla \log q(x_t)$, the vector field a reverse-time sampler follows; it points towards the modes and approaches $-x$ as $t$ grows."
       controls={
         <>
           <NumberField
-            label="step t"
+            label="step $t$"
             value={values.step}
             onChange={(v) => set({ step: v })}
             min={0}
@@ -98,10 +104,10 @@ export function NoisedMixture({ initialView = 'density' }: { initialView?: View 
         </>
       }
       readouts={[
-        { label: 'ᾱ_t', value: formatNumber(ab) },
-        { label: 'signal scale √ᾱ_t', value: formatNumber(Math.sqrt(ab)) },
-        { label: 'noise scale √(1 − ᾱ_t)', value: formatNumber(Math.sqrt(1 - ab)) },
-        { label: 'KL(q(x_t) ‖ N(0, 1))', value: formatNumber(data.kl) },
+        { label: '$\\bar{\\alpha}_t$', value: formatNumber(ab) },
+        { label: 'signal scale $\\sqrt{\\bar{\\alpha}_t}$', value: formatNumber(Math.sqrt(ab)) },
+        { label: 'noise scale $\\sqrt{1 - \\bar{\\alpha}_t}$', value: formatNumber(Math.sqrt(1 - ab)) },
+        { label: '$\\mathrm{KL}(q(x_t) \\,\\|\\, \\mathcal{N}(0, 1))$', value: formatNumber(data.kl) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

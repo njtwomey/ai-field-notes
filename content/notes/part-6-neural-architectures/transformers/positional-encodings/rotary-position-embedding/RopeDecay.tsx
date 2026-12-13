@@ -45,13 +45,13 @@ export function RopeDecay() {
       cartesian(
         [
           lines([
-            { name: 'decay bound (mean |S_j|, normalised)', x: DISTANCES, y: r.bound, colour: tk.tab0 },
-            { name: 'score of q with itself, divided by d/2', x: DISTANCES, y: r.self, colour: tk.tab1 },
+            { name: 'decay bound (mean $|S_j|$, normalised)', x: DISTANCES, y: r.bound, colour: tk.tab0 },
+            { name: 'score of $q$ with itself, divided by $d/2$', x: DISTANCES, y: r.self, colour: tk.tab1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'distance m − n', limits: xRange },
+          x: { label: 'distance $m - n$', limits: xRange },
           y: { label: 'relative size', limits: [-0.2, 1] },
         },
       ),
@@ -62,7 +62,7 @@ export function RopeDecay() {
       width="fill"
       height="auto"
       title="Long-term decay of rotary scores"
-      caption="The decay bound is the mean of |S_j| from Su et al.'s argument, normalised to 1 at distance 0; it bounds how large a rotary score can be at each distance. The second curve is the rotated score of a query with an identical key at distance r, when every pair contributes equally. Both fall with distance, with ripples. A larger base slows every rotation, so the fall is slower and reaches further."
+      caption="The decay bound is the mean of $|S_j|$ from Su et al.'s argument, normalised to 1 at distance 0; it bounds how large a rotary score can be at each distance. The second curve is the rotated score of a query with an identical key at distance $r$, when every pair contributes equally. Both fall with distance, with ripples. A larger base slows every rotation, so the fall is slower and reaches further."
       controls={
         <>
           <NumberField
@@ -75,7 +75,7 @@ export function RopeDecay() {
             format={(v) => Math.round(v).toLocaleString()}
           />
           <NumberField
-            label="head width d"
+            label="head width $d$"
             value={values.d}
             onChange={(v) => set({ d: v })}
             min={16}

@@ -5,11 +5,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNeighboursRegressor, requireVerb, type Estimator } from 'omai-engine/learn'
@@ -99,14 +99,23 @@ export function CvAgainstConditionalError() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'estimate = Err_D', x: view.diag, y: view.diag, colour: t.muted, dash: 'dashed', width: 1 }]),
+          lines([
+            {
+              name: 'estimate = $\\mathrm{Err}_D$',
+              x: view.diag,
+              y: view.diag,
+              colour: t.muted,
+              dash: 'dashed',
+              width: 1,
+            },
+          ]),
           referenceLines({ x: [{ value: view.average, label: 'Err' }] }, { colour: t.fg, dash: 'dashed' }),
           points([{ name: 'replicate data sets', x: err, y: cv, colour: t.tab0, opacity: stale ? 0.4 : 1 }]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'conditional error Err_D (fresh test set)' },
+          x: { label: 'conditional error $\\mathrm{Err}_D$ (fresh test set)' },
           y: { label: '10-fold CV estimate' },
         },
       ),
@@ -121,24 +130,22 @@ export function CvAgainstConditionalError() {
         <>
           <Select label="learner" value={learner} options={LEARNER_OPTIONS} onChange={(l) => set({ learner: l })} />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(x) => set({ n: x })}
             min={30}
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="inputs p"
+            label="inputs $p$"
             value={p}
             onChange={(x) => set({ p: x })}
             min={5}
             max={60}
             integer
             ladder={[5, 20, 40]}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -148,17 +155,16 @@ export function CvAgainstConditionalError() {
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <Toggle label="same inputs in every replicate" value={fixedX} onChange={(b) => set({ fixedX: b })} />
         </>
       }
       readouts={[
-        { label: 'correlation of CV with Err_D', value: formatNumber(view.r) },
-        { label: 'average Err_D', value: formatNumber(view.average) },
+        { label: 'correlation of CV with $\\mathrm{Err}_D$', value: formatNumber(view.r) },
+        { label: 'average $\\mathrm{Err}_D$', value: formatNumber(view.average) },
         { label: 'average CV', value: formatNumber(cv.reduce((a, b) => a + b, 0) / cv.length) },
       ]}
-      caption={`Each point is one training set of n rows from the same distribution: y is the sum of the first five of p standard-normal inputs plus unit noise. Horizontal: the conditional error Err_D of the model fitted to that training set, measured on ${TEST} fresh rows. Vertical: its 10-fold cross-validation estimate. The vertical line is the average of Err_D over the replicates, an estimate of the expected error Err. Points on the dashed diagonal would be exact. The cloud is taller than it is wide and does not lie along the diagonal: the estimate varies more than the error it is meant to track, and its correlation with that error is near zero. With "same inputs in every replicate" only the noise is redrawn; for least squares the correlation is then exactly zero in expectation.`}
+      caption={`Each point is one training set of $n$ rows from the same distribution: $y$ is the sum of the first five of $p$ standard-normal inputs plus unit noise. Horizontal: the conditional error $\\mathrm{Err}_D$ of the model fitted to that training set, measured on ${TEST} fresh rows. Vertical: its 10-fold cross-validation estimate. The vertical line is the average of $\\mathrm{Err}_D$ over the replicates, an estimate of the expected error $\\mathrm{Err}$. Points on the dashed diagonal would be exact. The cloud is taller than it is wide and does not lie along the diagonal: the estimate varies more than the error it is meant to track, and its correlation with that error is near zero. With "same inputs in every replicate" only the noise is redrawn; for least squares the correlation is then exactly zero in expectation.`}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
     </FigureFrame>

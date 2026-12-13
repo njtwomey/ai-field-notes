@@ -112,8 +112,8 @@ export function CausalLikelihood() {
         ],
         {
           figure: fig,
-          x: { label: 'position i', limits: [0.4, D + 0.6], ticks: { interval: 1 } },
-          y: { label: 'bits for x_i given x_<i', limits: [0, Y_MAX] },
+          x: { label: 'position $i$', limits: [0.4, D + 0.6], ticks: { interval: 1 } },
+          y: { label: 'bits for $x_i$ given $x_{<i}$', limits: [0, Y_MAX] },
         },
       ),
     [result, stale, truth, reach, t],
@@ -124,11 +124,11 @@ export function CausalLikelihood() {
       width="fill"
       height="auto"
       title="The chain rule, one conditional at a time"
-      caption={`Binary sequences of length 12: the first g elements are fair coin flips, and each later element copies the element g places back, flipped with probability ε. A causal convolutional network (kernel 2, tanh) reads the sequence shifted right by one, so its output at position i sees only earlier elements; trained by full-batch Adam on 512 sequences in your browser's worker, it gives all 12 conditionals in one pass. Blue bars are the held-out cost −log₂ p(x_i | x_<i) of each conditional on 1,024 fresh sequences; their sum is the exact negative log-likelihood of a sequence. Black diamonds are the exact conditional entropies: 1 bit for a coin flip and H(ε) after it. Drag the vertical line to move the lag g. The green window is the past that the last conditional reads. With the defaults (g = 4, two layers with dilations 1 and 2, seed 1) the conditionals read 4 elements back and the model costs 7.72 bits per sequence against the exact 7.75. Without dilation the same two layers read 3 elements back, every conditional costs 1 bit, and the total is 12.05 bits. Sampling runs the network 12 times, fixing one element per pass.${job.phase === 'error' ? ' (Training failed.)' : ''}`}
+      caption={`Binary sequences of length 12: the first $g$ elements are fair coin flips, and each later element copies the element $g$ places back, flipped with probability $\\varepsilon$. A causal convolutional network (kernel 2, tanh) reads the sequence shifted right by one, so its output at position $i$ sees only earlier elements; trained by full-batch Adam on 512 sequences in your browser's worker, it gives all 12 conditionals in one pass. Blue bars are the held-out cost $-\\log_2 p(x_i \\mid x_{<i})$ of each conditional on 1,024 fresh sequences; their sum is the exact negative log-likelihood of a sequence. Black diamonds are the exact conditional entropies: 1 bit for a coin flip and $H(\\varepsilon)$ after it. Drag the vertical line to move the lag $g$. The green window is the past that the last conditional reads. With the defaults ($g = 4$, two layers with dilations 1 and 2, seed 1) the conditionals read 4 elements back and the model costs 7.72 bits per sequence against the exact 7.75. Without dilation the same two layers read 3 elements back, every conditional costs 1 bit, and the total is 12.05 bits. Sampling runs the network 12 times, fixing one element per pass.${job.phase === 'error' ? ' (Training failed.)' : ''}`}
       controls={
         <>
           <NumberField
-            label="causal layers L"
+            label="causal layers $L$"
             value={layers}
             onChange={(v) => set({ layers: v })}
             min={1}
@@ -139,7 +139,7 @@ export function CausalLikelihood() {
           />
           <Toggle label="double the dilation per layer" value={doubling} onChange={(v) => set({ doubling: v })} />
           <NumberField
-            label="flip probability ε"
+            label="flip probability $\varepsilon$"
             value={flip}
             onChange={(v) => set({ flip: v })}
             min={0}
@@ -197,7 +197,7 @@ export function CausalLikelihood() {
           value: result ? formatNumber(sum(result.modelBits)) : 'training…',
         },
         {
-          label: 'sampled copies that match (exact 1 − ε)',
+          label: 'sampled copies that match (exact $1 - \\varepsilon$)',
           value: result ? formatNumber(result.sampleAgreement) : 'training…',
         },
       ]}
@@ -214,7 +214,7 @@ export function CausalLikelihood() {
             min={1.5}
             max={D - 0.5}
             step={1}
-            label="lag g: last coin flip and first copy"
+            label="lag $g$: last coin flip and first copy"
           />
         }
       />

@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -20,8 +20,8 @@ import { item, toFlat } from 'omai-engine/tensor'
 type Model = 'heat' | 'ou' | 'well'
 const DRIFTS: Record<Model, { f: (x: number) => number; label: string; potential: ((x: number) => number) | null }> = {
   heat: { f: () => 0, label: 'none', potential: null },
-  ou: { f: (x) => -x, label: 'spring −x', potential: (x) => (x * x) / 2 },
-  well: { f: (x) => x - x ** 3, label: 'double well x − x³', potential: (x) => x ** 4 / 4 - (x * x) / 2 },
+  ou: { f: (x) => -x, label: 'spring $-x$', potential: (x) => (x * x) / 2 },
+  well: { f: (x) => x - x ** 3, label: 'double well $x - x^3$', potential: (x) => x ** 4 / 4 - (x * x) / 2 },
 }
 
 const L = 4
@@ -136,7 +136,7 @@ export function ParticlesAndDensity() {
     () =>
       heatmap(
         MAP_ROWS.map((i) => pde.map((p) => p[i])),
-        { x: TIMES, y: MAP_Y, ramp: palette.sequential, range: DENSITY_RANGE, label: 'density p_t(x)' },
+        { x: TIMES, y: MAP_Y, ramp: palette.sequential, range: DENSITY_RANGE, label: 'density $p_t(x)$' },
       ),
     [pde],
   )
@@ -164,8 +164,8 @@ export function ParticlesAndDensity() {
     (fig: Figure) =>
       cartesian(densityLayers, {
         figure: fig,
-        x: { label: 'x', limits: [-L, L] },
-        y: { label: 'density p_t(x)', limits: [0, 1.2] },
+        x: { label: '$x$', limits: [-L, L] },
+        y: { label: 'density $p_t(x)$', limits: [0, 1.2] },
       }),
     [densityLayers],
   )
@@ -173,8 +173,8 @@ export function ParticlesAndDensity() {
     (fig: Figure) =>
       cartesian([densityMap, trajectories], {
         figure: fig,
-        x: { label: 't', limits: [0, T_MAX] },
-        y: { label: 'x', limits: [-L, L] },
+        x: { label: '$t$', limits: [0, T_MAX] },
+        y: { label: '$x$', limits: [-L, L] },
       }),
     [densityMap, trajectories],
   )
@@ -183,12 +183,12 @@ export function ParticlesAndDensity() {
       width="fill"
       height="auto"
       title="Particles and the density they follow"
-      caption="Bars: a histogram of 3,000 particles simulated from the SDE dX = f(X) dt + σ dW, all released near x₀. Line: the density obtained by solving the Fokker–Planck equation numerically from the same start, with no simulation at all. The two agree at every time. With no drift the density spreads as the heat equation dictates; the spring pulls it to a fixed Gaussian; the double well splits it between two wells, and the dashed stationary density exp(−2U/σ²) is reached slowly when σ is small. Below, the numerical density over time and x, with the trajectories of some of the particles drawn over it as light lines; the paths field sets how many. Each trajectory is rough, but together they fill the density. Drag the vertical line at x₀ to release the particles elsewhere, or the vertical line in the lower panel to move in time."
+      caption="Bars: a histogram of 3,000 particles simulated from the SDE $dX = f(X)\,dt + \sigma\,dW$, all released near $x_0$. Line: the density obtained by solving the Fokker–Planck equation numerically from the same start, with no simulation at all. The two agree at every time. With no drift the density spreads as the heat equation dictates; the spring pulls it to a fixed Gaussian; the double well splits it between two wells, and the dashed stationary density $\exp(-2U/\sigma^2)$ is reached slowly when $\sigma$ is small. Below, the numerical density over time and $x$, with the trajectories of some of the particles drawn over it as light lines; the paths field sets how many. Each trajectory is rough, but together they fill the density. Drag the vertical line at $x_0$ to release the particles elsewhere, or the vertical line in the lower panel to move in time."
       controls={
         <>
-          <Select label="drift f(x)" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
+          <Select label="drift $f(x)$" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
           <NumberField
-            label="time t"
+            label="time $t$"
             value={state.t}
             onChange={(v) => set({ t: snap(v, FRAME) })}
             min={0}
@@ -196,7 +196,7 @@ export function ParticlesAndDensity() {
             step={FRAME}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.4}
@@ -204,7 +204,7 @@ export function ParticlesAndDensity() {
             step={0.05}
           />
           <NumberField
-            label="start x₀"
+            label="start $x_0$"
             value={state.x0}
             onChange={(v) => set({ x0: v })}
             min={-3}
@@ -242,7 +242,7 @@ export function ParticlesAndDensity() {
               min={-3}
               max={3}
               step={0.05}
-              label="x₀"
+              label="$x_0$"
             />
           }
         />
@@ -258,7 +258,7 @@ export function ParticlesAndDensity() {
               min={0}
               max={T_MAX}
               step={FRAME}
-              label="t"
+              label="$t$"
             />
           }
         />

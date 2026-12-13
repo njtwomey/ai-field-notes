@@ -6,11 +6,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -29,8 +29,8 @@ const NONE: RaceFrame[] = []
 
 type Metric = 'squared' | 'kl'
 const METRICS: { value: Metric; label: string }[] = [
-  { value: 'squared', label: 'squared error ½ E_q[(r̂ − r)²]' },
-  { value: 'kl', label: 'KL error, from p to r̂ q' },
+  { value: 'squared', label: 'squared error $\\frac{1}{2} \\mathbb{E}_q[(\\hat{r} - r)^2]$' },
+  { value: 'kl', label: 'KL error, from $p$ to $\\hat{r} q$' },
 ]
 
 /** Palette slot k of the site's categorical palette. */
@@ -90,7 +90,7 @@ export function EstimatorRace() {
     (fig: Figure) => {
       const layers: Layer[] = [
         lines([
-          { name: 'log r(x)', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
+          { name: '$\\log r(x)$', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
           ...(frame
             ? METHODS.map((name, m) => ({
                 name,
@@ -104,13 +104,13 @@ export function EstimatorRace() {
         ]),
       ]
       if (frame) {
-        layers.push(rug(frame.xq, { name: 'q sample', colour: t.muted }))
-        layers.push(rug(frame.xp, { name: 'p sample', colour: t.fg }))
+        layers.push(rug(frame.xq, { name: '$q$ sample', colour: t.muted }))
+        layers.push(rug(frame.xp, { name: '$p$ sample', colour: t.fg }))
       }
       return cartesian(layers, {
         figure: fig,
-        x: { label: 'x', limits: [LO, HI] },
-        y: { label: 'log r(x)', limits: LOG_R_RANGE },
+        x: { label: '$x$', limits: [LO, HI] },
+        y: { label: '$\\log r(x)$', limits: LOG_R_RANGE },
       })
     },
     [truth, frame, stale, t],
@@ -156,14 +156,14 @@ export function EstimatorRace() {
       width="fill"
       height="auto"
       title="Four estimators as the samples grow"
-      caption="Left: each estimator's log r̂ at the current sample size against the true log ratio (dashed), with the two samples as rugs. Right: each estimator's error against the size of each sample, on log scales, with the current size marked; errors beyond the chart sit on its edge. Play to grow both samples from 10 to 1000 points; each larger sample contains the smaller ones. Dividing kernel density estimates fails in the tails while the samples are small. uLSIF, whose penalty is cross-validated, is steady from the start; KLIEP and logistic regression, unpenalised or barely penalised, overfit small samples. Switch the error between the squared error, which weights mistakes by q, and the Kullback–Leibler error, which weights the log ratio by p."
+      caption="Left: each estimator's $\log \hat{r}$ at the current sample size against the true log ratio (dashed), with the two samples as rugs. Right: each estimator's error against the size of each sample, on log scales, with the current size marked; errors beyond the chart sit on its edge. Play to grow both samples from 10 to 1000 points; each larger sample contains the smaller ones. Dividing kernel density estimates fails in the tails while the samples are small. uLSIF, whose penalty is cross-validated, is steady from the start; KLIEP and logistic regression, unpenalised or barely penalised, overfit small samples. Switch the error between the squared error, which weights mistakes by $q$, and the Kullback–Leibler error, which weights the log ratio by $p$."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <Select label="error" value={metric} options={METRICS} onChange={(v) => set({ metric: v })} />
             <NumberField
-              label="mean of p"
+              label="mean of $p$"
               value={mean}
               onChange={(v) => set({ mean: v })}
               min={-2}
@@ -171,7 +171,7 @@ export function EstimatorRace() {
               step={0.05}
             />
             <NumberField
-              label="standard deviation of p"
+              label="standard deviation of $p$"
               value={sd}
               onChange={(v) => set({ sd: v })}
               min={0.3}
@@ -179,22 +179,14 @@ export function EstimatorRace() {
               step={0.05}
             />
             <NumberField
-              label="kernel width σ (shared)"
+              label="kernel width $\sigma$ (shared)"
               value={sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.15}
               max={1.5}
               step={0.05}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={0}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           </div>
           <Player
             controller={pb}
@@ -205,7 +197,7 @@ export function EstimatorRace() {
       readouts={[
         { label: 'points in each sample', value: frame ? String(frame.n) : '—' },
         ...METHODS.map((name, m) => ({ label: name, value: frame ? formatNumber(frame.errors[m][metric]) : '—' })),
-        { label: "uLSIF's cross-validated λ", value: frame ? formatNumber(frame.lambda) : '—' },
+        { label: "uLSIF's cross-validated $\\lambda$", value: frame ? formatNumber(frame.lambda) : '—' },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

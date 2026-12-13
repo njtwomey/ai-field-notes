@@ -8,11 +8,11 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useColourMode,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -34,9 +34,9 @@ const KEYS: number[][] = [
   [-1.0, -1.1],
 ]
 const KINDS: { value: ScoreKind; label: string }[] = [
-  { value: 'dot', label: 'dot: hₜᵀ h̄ₛ' },
-  { value: 'general', label: 'general: hₜᵀ W h̄ₛ' },
-  { value: 'concat', label: 'concat: vᵀ tanh(W [hₜ; h̄ₛ])' },
+  { value: 'dot', label: 'dot: $\\mathbf{h}_t^\\top \\bar{\\mathbf{h}}_s$' },
+  { value: 'general', label: 'general: $\\mathbf{h}_t^\\top \\mathbf{W} \\bar{\\mathbf{h}}_s$' },
+  { value: 'concat', label: 'concat: $\\mathbf{v}^\\top \\tanh(\\mathbf{W} [\\mathbf{h}_t; \\bar{\\mathbf{h}}_s])$' },
 ]
 const BOX = 2.5
 const G = toFlat(linspace(-BOX, BOX, 41))
@@ -99,7 +99,7 @@ export function ScoreGeometry() {
           field,
           points([
             {
-              name: 'encoder states h̄ₛ',
+              name: 'encoder states $\\bar{\\mathbf{h}}_s$',
               x: values.keys.map((k) => k[0] ?? 0),
               y: values.keys.map((k) => k[1] ?? 0),
               labels: WORDS,
@@ -109,10 +109,10 @@ export function ScoreGeometry() {
               size: 9,
             },
             {
-              name: 'decoder state hₜ',
+              name: 'decoder state $\\mathbf{h}_t$',
               x: [q[0] ?? 0],
               y: [q[1] ?? 0],
-              labels: ['hₜ'],
+              labels: ['$\\mathbf{h}_t$'],
               labelOffset: [6, -10] as const,
               labelColour: t.fg,
               colour: t.fg,
@@ -122,10 +122,10 @@ export function ScoreGeometry() {
             ...(values.kind === 'general'
               ? [
                   {
-                    name: 'Wᵀhₜ',
+                    name: '$\\mathbf{W}^\\top \\mathbf{h}_t$',
                     x: [ghost[0]],
                     y: [ghost[1]],
-                    labels: ['Wᵀhₜ'],
+                    labels: ['$\\mathbf{W}^\\top \\mathbf{h}_t$'],
                     labelColour: t.muted,
                     colour: t.muted,
                     symbol: 'diamond',
@@ -156,7 +156,7 @@ export function ScoreGeometry() {
             { name: 'concat', values: weights.concat, colour: t.tab3 },
           ]),
         ],
-        { figure: fig, x: { label: 'source word s' }, y: { label: 'attention weight aₜ(s)', limits: [0, 1] } },
+        { figure: fig, x: { label: 'source word $s$' }, y: { label: 'attention weight $a_t(s)$', limits: [0, 1] } },
       ),
     [weights, t],
   )
@@ -170,12 +170,12 @@ export function ScoreGeometry() {
       width="fill"
       height="auto"
       title="Three ways to score a decoder state against the encoder states"
-      caption="Five encoder states of the source 'the black cat sleeps .' (blue) and the decoder state hₜ (diamond) as points in a plane. Drag any of them. The colour is the score a key would get at each point under the chosen function. Dot and general scores are linear in the key: their contours are straight lines, so the key furthest along hₜ (dot) or along Wᵀhₜ (general, grey diamond) wins, and a long key can beat a well-aimed short one. W here is a rotation by the angle times the scale, standing for a learned map between the decoder's and the encoder's coordinates. The concat score is a layer of eight tanh units with weights drawn at random from the seed, as at initialisation: its field is bounded and curved. Right: the attention weights of the five words under all three scores. The local-p window keeps positions within D of pₜ and multiplies their softmax weights by a Gaussian with σ = D/2, so the weights sum to less than 1."
+      caption="Five encoder states of the source 'the black cat sleeps .' (blue) and the decoder state $\mathbf{h}_t$ (diamond) as points in a plane. Drag any of them. The colour is the score a key would get at each point under the chosen function. Dot and general scores are linear in the key: their contours are straight lines, so the key furthest along $\mathbf{h}_t$ (dot) or along $\mathbf{W}^\top \mathbf{h}_t$ (general, grey diamond) wins, and a long key can beat a well-aimed short one. $\mathbf{W}$ here is a rotation by the angle times the scale, standing for a learned map between the decoder's and the encoder's coordinates. The concat score is a layer of eight tanh units with weights drawn at random from the seed, as at initialisation: its field is bounded and curved. Right: the attention weights of the five words under all three scores. The local-p window keeps positions within $D$ of $p_t$ and multiplies their softmax weights by a Gaussian with $\sigma = D/2$, so the weights sum to less than 1."
       controls={
         <>
           <Select label="heatmap" value={values.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
           <NumberField
-            label="W: rotation (degrees)"
+            label="$\mathbf{W}$: rotation (degrees)"
             value={values.angle}
             onChange={(v) => set({ angle: v })}
             min={-180}
@@ -183,7 +183,7 @@ export function ScoreGeometry() {
             step={5}
           />
           <NumberField
-            label="W: scale"
+            label="$\mathbf{W}$: scale"
             value={values.scale}
             onChange={(v) => set({ scale: v })}
             min={0.25}
@@ -201,7 +201,7 @@ export function ScoreGeometry() {
           />
           <Toggle label="local-p window" value={values.local} onChange={(v) => set({ local: v })} />
           <NumberField
-            label="window centre pₜ"
+            label="window centre $p_t$"
             value={values.centre}
             onChange={(v) => set({ centre: v })}
             min={1}
@@ -209,7 +209,7 @@ export function ScoreGeometry() {
             step={0.1}
           />
           <NumberField
-            label="half-width D"
+            label="half-width $D$"
             value={values.halfWidth}
             onChange={(v) => set({ halfWidth: v })}
             min={1}

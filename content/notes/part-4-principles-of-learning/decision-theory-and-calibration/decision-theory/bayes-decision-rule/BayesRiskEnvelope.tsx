@@ -47,16 +47,16 @@ export function BayesRiskEnvelope() {
       cartesian(
         [
           lines([
-            { name: 'predict negative: p·c_FN', x: P, y: r.neg, colour: t.tab0, width: 2 },
-            { name: 'predict positive: (1 − p)·c_FP', x: P, y: r.pos, colour: t.tab1, width: 2 },
-            ...(defer ? [{ name: 'defer: d', x: P, y: r.def, colour: t.tab2, width: 2 }] : []),
+            { name: 'predict negative: $p \\, c_{\\mathrm{FN}}$', x: P, y: r.neg, colour: t.tab0, width: 2 },
+            { name: 'predict positive: $(1 - p) \\, c_{\\mathrm{FP}}$', x: P, y: r.pos, colour: t.tab1, width: 2 },
+            ...(defer ? [{ name: 'defer: $d$', x: P, y: r.def, colour: t.tab2, width: 2 }] : []),
             { name: 'Bayes risk (lower envelope)', x: P, y: r.env, colour: t.fg, width: 2 },
           ]),
           points([{ name: 'this case', x: [p], y: [best[1]], colour: t.fg }]),
         ],
         {
           figure: fig,
-          x: { label: 'posterior p = P(y = 1 | x)', limits: [0, 1] },
+          x: { label: 'posterior $p = P(y = 1 \\mid x)$', limits: [0, 1] },
           y: { label: 'expected loss of the action', limits: [0, top] },
         },
       ),
@@ -68,35 +68,32 @@ export function BayesRiskEnvelope() {
       width="fill"
       height="auto"
       title="The Bayes rule takes the lowest expected loss"
-      caption="Each line is the expected loss of one action for a case whose posterior probability of being positive is p. The Bayes rule picks the lowest line, so the minimum expected loss (thick line) is the lower envelope of straight lines and therefore concave in p. Without the defer action, the two error lines cross at p* = c_FP / (c_FP + c_FN). Drag the vertical line to move the case's posterior; change the costs and watch the crossings move."
+      caption="Each line is the expected loss of one action for a case whose posterior probability of being positive is $p$. The Bayes rule picks the lowest line, so the minimum expected loss (thick line) is the lower envelope of straight lines and therefore concave in $p$. Without the defer action, the two error lines cross at $p^* = c_{\mathrm{FP}} / (c_{\mathrm{FP}} + c_{\mathrm{FN}})$. Drag the vertical line to move the case's posterior; change the costs and watch the crossings move."
       controls={
         <>
           <NumberField
-            label="false-positive cost c_FP"
+            label="false-positive cost $c_{\mathrm{FP}}$"
             value={cfp}
             onChange={(v) => set({ cfp: v })}
             min={0.1}
             max={5}
             step={0.1}
-            slider={false}
           />
           <NumberField
-            label="false-negative cost c_FN"
+            label="false-negative cost $c_{\mathrm{FN}}$"
             value={cfn}
             onChange={(v) => set({ cfn: v })}
             min={0.1}
             max={5}
             step={0.1}
-            slider={false}
           />
           <NumberField
-            label="cost of deferring d"
+            label="cost of deferring $d$"
             value={d}
             onChange={(v) => set({ d: v })}
             min={0.05}
             max={3}
             step={0.05}
-            slider={false}
           />
           <Toggle label="allow deferring" value={defer} onChange={(v) => set({ defer: v })} />
         </>
@@ -105,7 +102,7 @@ export function BayesRiskEnvelope() {
         { label: 'p', value: formatNumber(p) },
         { label: 'Bayes action', value: best[0] },
         { label: 'its expected loss', value: formatNumber(best[1]) },
-        { label: 'p* without deferring', value: formatNumber(threshold) },
+        { label: '$p^*$ without deferring', value: formatNumber(threshold) },
       ]}
     >
       <ResponsiveChart
@@ -120,7 +117,7 @@ export function BayesRiskEnvelope() {
             min={0}
             max={1}
             step={0.005}
-            label="posterior p"
+            label="posterior $p$"
           />
         }
       />

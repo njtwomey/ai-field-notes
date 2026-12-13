@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { periodogram, powerDb, welch, whiteNoise } from '../_shared/spectra'
 
@@ -50,11 +50,15 @@ export function WelchTradeoff() {
       cartesian(
         [
           lines([
-            { name: 'periodogram (all N samples)', x: r.raw.x, y: r.raw.y, colour: tk.muted, width: 1 },
+            { name: 'periodogram (all $N$ samples)', x: r.raw.x, y: r.raw.y, colour: tk.muted, width: 1 },
             { name: 'Welch estimate', x: r.welch.x, y: r.welch.y, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'power (dB)', limits: [-30, 40] } },
+        {
+          figure: fig,
+          x: { label: '$\\omega / \\pi$', limits: [0, 1] },
+          y: { label: 'power (dB)', limits: [-30, 40] },
+        },
       ),
     [r, tk],
   )
@@ -64,11 +68,11 @@ export function WelchTradeoff() {
       width="fill"
       height="auto"
       title="Resolution against variance"
-      caption="Two equal sinusoids at 0.30π and 0.32π rad/sample, a weak one at 0.60π, and white noise, N = 4,096. Welch's method splits the record into Hann-windowed segments of length L and averages their periodograms. Long segments resolve the close pair but average few periodograms, so the noise floor is jagged; short segments give a smooth floor that merges the pair into one peak. The grey line is the raw periodogram of the whole record."
+      caption="Two equal sinusoids at $0.30\pi$ and $0.32\pi$ rad/sample, a weak one at $0.60\pi$, and white noise, $N = 4096$. Welch's method splits the record into Hann-windowed segments of length $L$ and averages their periodograms. Long segments resolve the close pair but average few periodograms, so the noise floor is jagged; short segments give a smooth floor that merges the pair into one peak. The grey line is the raw periodogram of the whole record."
       controls={
         <>
           <NumberField
-            label="segment length L = 2^k, k"
+            label="segment length $L = 2^k$, $k$"
             value={logL}
             onChange={(v) => set({ logL: v })}
             min={5}
@@ -91,10 +95,10 @@ export function WelchTradeoff() {
         </>
       }
       readouts={[
-        { label: 'segments averaged K', value: r.segments },
-        { label: 'resolution ≈ 1.44·2π/L (×π)', value: formatNumber(resolution) },
-        { label: 'pair separation (×π)', value: '0.02' },
-        { label: 'degrees of freedom ≈ 2K', value: dof },
+        { label: 'segments averaged $K$', value: r.segments },
+        { label: 'resolution $\\approx 1.44 \\cdot 2\\pi/L$ ($\\times\\pi$)', value: formatNumber(resolution) },
+        { label: 'pair separation ($\\times\\pi$)', value: '0.02' },
+        { label: 'degrees of freedom $\\approx 2K$', value: dof },
       ]}
     >
       <ResponsiveChart aspect={2.25} narrowAspect={1.4} build={build} />

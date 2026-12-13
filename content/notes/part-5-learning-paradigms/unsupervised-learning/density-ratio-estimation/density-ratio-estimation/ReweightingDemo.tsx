@@ -7,9 +7,9 @@ import {
   NumberField,
   onGraph,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { normal } from 'omai-engine/dists'
@@ -25,9 +25,9 @@ const MIDS = EDGES.slice(1).map((e, i) => (e + EDGES[i]) / 2)
 
 /** The quantity whose average under p the weighted q sample estimates. */
 const TARGETS = {
-  x: { label: 'x', f: (x: number) => x },
-  square: { label: 'x²', f: (x: number) => x * x },
-  tail: { label: '1{x > 1.5}', f: (x: number) => (x > 1.5 ? 1 : 0) },
+  x: { label: '$x$', f: (x: number) => x },
+  square: { label: '$x^2$', f: (x: number) => x * x },
+  tail: { label: '$\\mathbb{1}\\{x > 1.5\\}$', f: (x: number) => (x > 1.5 ? 1 : 0) },
 } as const
 type Target = keyof typeof TARGETS
 const TARGET_OPTIONS = (Object.keys(TARGETS) as Target[]).map((value) => ({ value, label: TARGETS[value].label }))
@@ -94,22 +94,22 @@ export function ReweightingDemo() {
     (fig: Figure) =>
       cartesian(
         [
-          barsLayer(MIDS, { bins: EDGES, weights: bars.plain, name: 'q sample', colour: t.tab0, opacity: 0.25 }),
+          barsLayer(MIDS, { bins: EDGES, weights: bars.plain, name: '$q$ sample', colour: t.tab0, opacity: 0.25 }),
           barsLayer(MIDS, {
             bins: EDGES,
             weights: bars.weighted,
-            name: 'q sample weighted by r',
+            name: '$q$ sample weighted by $r$',
             colour: t.tab1,
             opacity: 0.35,
           }),
           lines([
-            { name: 'q(x)', x: X, y: curves.q, colour: t.tab0, width: 2 },
-            { name: 'p(x)', x: X, y: curves.p, colour: t.tab1, width: 2 },
+            { name: '$q(x)$', x: X, y: curves.q, colour: t.tab0, width: 2 },
+            { name: '$p(x)$', x: X, y: curves.p, colour: t.tab1, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [LO, HI] },
+          x: { label: '$x$', limits: [LO, HI] },
           y: { label: 'density', limits: { kind: 'auto', includeZero: true } },
         },
       ),
@@ -122,14 +122,14 @@ export function ReweightingDemo() {
         [
           lines([
             { name: 'weight of each point', x: stems.x, y: stems.y, colour: t.tab1, width: 1 },
-            { name: 'r(x)', x: X, y: curves.r, colour: t.fg, width: 2 },
+            { name: '$r(x)$', x: X, y: curves.r, colour: t.fg, width: 2 },
           ]),
-          rug(xq, { name: 'q sample', colour: t.tab0 }),
+          rug(xq, { name: '$q$ sample', colour: t.tab0 }),
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [LO, HI] },
-          y: { label: 'r(x) = p(x) / q(x)', limits: { kind: 'auto', includeZero: true } },
+          x: { label: '$x$', limits: [LO, HI] },
+          y: { label: '$r(x) = p(x) / q(x)$', limits: { kind: 'auto', includeZero: true } },
         },
       ),
     [stems, curves, xq, t],
@@ -140,11 +140,11 @@ export function ReweightingDemo() {
       width="fill"
       height="auto"
       title="Reweighting a sample from q into a sample from p"
-      caption="Left: the denominator q = N(0, 1), the numerator p, a histogram of the sample from q, and the same histogram with each point weighted by r(x). The weighted histogram follows p. Drag the peak of p to move it. Right: the ratio r(x) and the weight it gives each point of the sample, as a stem. When p is narrower than q the weights are bounded; when p is wider, or moved far from q, a few points in the tail of q carry most of the weight and the effective sample size collapses."
+      caption="Left: the denominator $q = \mathcal{N}(0, 1)$, the numerator $p$, a histogram of the sample from $q$, and the same histogram with each point weighted by $r(x)$. The weighted histogram follows $p$. Drag the peak of $p$ to move it. Right: the ratio $r(x)$ and the weight it gives each point of the sample, as a stem. When $p$ is narrower than $q$ the weights are bounded; when $p$ is wider, or moved far from $q$, a few points in the tail of $q$ carry most of the weight and the effective sample size collapses."
       controls={
         <>
           <NumberField
-            label="standard deviation of p"
+            label="standard deviation of $p$"
             value={sd}
             onChange={(v) => set({ sd: v })}
             min={0.3}
@@ -152,7 +152,7 @@ export function ReweightingDemo() {
             step={0.05}
           />
           <NumberField
-            label="points drawn from q"
+            label="points drawn from $q$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -161,22 +161,14 @@ export function ReweightingDemo() {
             ladder={[50, 300, 2000]}
           />
           <Select label="average of" value={target} options={TARGET_OPTIONS} onChange={(v) => set({ target: v })} />
-          <NumberField
-            label="seed"
-            value={values.seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[
-        { label: `E_p[${TARGETS[target].label}], exact`, value: formatNumber(expectation(target, shift)) },
-        { label: 'plain average over the q sample', value: formatNumber(plainMean) },
-        { label: 'weighted average (1/n) Σ r f', value: formatNumber(weightedMean) },
-        { label: 'self-normalised Σ r f / Σ r', value: formatNumber(selfNormalised) },
+        { label: `$\\mathbb{E}_p$[${TARGETS[target].label}], exact`, value: formatNumber(expectation(target, shift)) },
+        { label: 'plain average over the $q$ sample', value: formatNumber(plainMean) },
+        { label: 'weighted average $(1/n) \\sum r f$', value: formatNumber(weightedMean) },
+        { label: 'self-normalised $\\sum r f / \\sum r$', value: formatNumber(selfNormalised) },
         { label: 'effective sample size', value: `${formatNumber(ess)} of ${n}` },
         { label: 'largest weight', value: formatNumber(Math.max(...weights)) },
       ]}

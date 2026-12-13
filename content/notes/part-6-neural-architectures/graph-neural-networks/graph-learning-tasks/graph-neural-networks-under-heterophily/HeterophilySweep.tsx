@@ -88,7 +88,7 @@ export function HeterophilySweep() {
           points(classes.filter((s) => s.x.length > 0)),
           lines([
             {
-              name: 'GCN boundary u + d·m = 0',
+              name: 'GCN boundary $u + d\\,m = 0$',
               x: [-4, 4],
               y: [4 / degree, -4 / degree],
               colour: t.fg,
@@ -99,9 +99,9 @@ export function HeterophilySweep() {
         ],
         {
           figure: fig,
-          title: `nodes at h = ${formatNumber(homophily)}`,
-          x: { label: 'own feature u_v', limits: [-4, 4] },
-          y: { label: 'neighbour mean m_v', limits: [-3, 3] },
+          title: `nodes at $h$ = ${formatNumber(homophily)}`,
+          x: { label: 'own feature $u_v$', limits: [-4, 4] },
+          y: { label: 'neighbour mean $m_v$', limits: [-3, 3] },
         },
       )
     },
@@ -134,7 +134,7 @@ export function HeterophilySweep() {
         {
           figure: fig,
           title: 'accuracy against homophily',
-          x: { label: 'edge homophily h', limits: [0, 1] },
+          x: { label: 'edge homophily $h$', limits: [0, 1] },
           y: { label: 'test accuracy', limits: [0.4, 1] },
         },
       ),
@@ -149,7 +149,7 @@ export function HeterophilySweep() {
       controls={
         <>
           <NumberField
-            label="edge homophily h"
+            label="edge homophily $h$"
             value={homophily}
             onChange={(v) => set({ homophily: v })}
             min={0}
@@ -157,7 +157,7 @@ export function HeterophilySweep() {
             step={0.01}
           />
           <NumberField
-            label="expected degree d"
+            label="expected degree $d$"
             value={degree}
             onChange={(v) => set({ degree: v })}
             min={1}
@@ -186,7 +186,7 @@ export function HeterophilySweep() {
           />
         </>
       }
-      caption={`Two classes of ${BLOCK} nodes in a contextual stochastic block model: each node expects d neighbours, a share h of them in its own class, and carries two features whose class means differ by the feature signal. Three logistic regressions are fitted on the labelled nodes: on the node's own features (no edges), on the mean over the node and its neighbours (a linear GCN layer), and on the node's own features next to its neighbours' mean (H2GCN's separation of ego and neighbours). Left: every node at the chosen h, along the class-difference direction, its own value u against its neighbours' mean m, coloured by class; the dashed line u + d·m = 0 is the only boundary the GCN mean can draw. Right: test accuracy against h, averaged over three graphs (solid), and the accuracy the formula of the note predicts when every node has degree exactly d (dashed). The GCN mean is worst near h = (d − 1)/(2d), where a node's own value and its neighbours' cancel; the separated model never falls below the features-only model. Drag the vertical line or use the slider to set h.`}
+      caption={`Two classes of ${BLOCK} nodes in a contextual stochastic block model: each node expects $d$ neighbours, a share $h$ of them in its own class, and carries two features whose class means differ by the feature signal. Three logistic regressions are fitted on the labelled nodes: on the node's own features (no edges), on the mean over the node and its neighbours (a linear GCN layer), and on the node's own features next to its neighbours' mean (H2GCN's separation of ego and neighbours). Left: every node at the chosen $h$, along the class-difference direction, its own value $u$ against its neighbours' mean $m$, coloured by class; the dashed line $u + d\\,m = 0$ is the only boundary the GCN mean can draw. Right: test accuracy against $h$, averaged over three graphs (solid), and the accuracy the formula of the note predicts when every node has degree exactly $d$ (dashed). The GCN mean is worst near $h = (d - 1)/(2d)$, where a node's own value and its neighbours' cancel; the separated model never falls below the features-only model. Drag the vertical line or use the slider to set $h$.`}
       readouts={[
         { label: 'measured edge homophily', value: formatNumber(current.measured) },
         ...VIEWS.map((v) => ({ label: VIEW_NAMES[v], value: percent(current.accuracy[v]) })),
@@ -207,7 +207,7 @@ export function HeterophilySweep() {
               min={0}
               max={1}
               step={0.01}
-              label="h"
+              label="$h$"
             />
           }
         />

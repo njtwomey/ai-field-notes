@@ -110,7 +110,7 @@ export function ScalogramVsSpectrogram() {
   )
   const buildScalogram = useCallback(
     (fig: Figure) =>
-      cartesian([scalogram], { figure: fig, x: { label: 'time (s)' }, y: { label: 'log₂ frequency (Hz)' } }),
+      cartesian([scalogram], { figure: fig, x: { label: 'time (s)' }, y: { label: '$\\log_2$ frequency (Hz)' } }),
     [scalogram],
   )
   const buildSpectrogram = useCallback(
@@ -124,11 +124,11 @@ export function ScalogramVsSpectrogram() {
       width="fill"
       height="auto"
       title="Scalogram against spectrogram"
-      caption="A 20 Hz tone throughout, a 250 Hz burst 12 ms wide at 0.3 s, a click at 0.7 s, and a 90 Hz tone from 0.5 s, sampled at 1 kHz. Left: the Morlet scalogram on a logarithmic frequency axis. Right: a Hann spectrogram on a linear axis, up to 400 Hz. The wavelet's time window shrinks as frequency rises, so the burst and click stay sharp in time while the 20 Hz tone stays sharp in frequency. The spectrogram's single window must choose one. Raising ω₀ lengthens every wavelet and moves the scalogram toward sharper frequency and blurrier time."
+      caption="A 20 Hz tone throughout, a 250 Hz burst 12 ms wide at 0.3 s, a click at 0.7 s, and a 90 Hz tone from 0.5 s, sampled at 1 kHz. Left: the Morlet scalogram on a logarithmic frequency axis. Right: a Hann spectrogram on a linear axis, up to 400 Hz. The wavelet's time window shrinks as frequency rises, so the burst and click stay sharp in time while the 20 Hz tone stays sharp in frequency. The spectrogram's single window must choose one. Raising $\omega_0$ lengthens every wavelet and moves the scalogram toward sharper frequency and blurrier time."
       controls={
         <>
           <NumberField
-            label="Morlet ω₀"
+            label="Morlet $\omega_0$"
             value={values.omega0}
             onChange={(v) => set({ omega0: v })}
             min={4}
@@ -154,8 +154,8 @@ export function ScalogramVsSpectrogram() {
         </>
       }
       readouts={[
-        { label: 'wavelet σ_t at 100 Hz', value: `${formatNumber(sigmaT100)} ms` },
-        { label: 'wavelet σ_f at 100 Hz', value: `${formatNumber(sigmaF100)} Hz` },
+        { label: 'wavelet $\\sigma_t$ at 100 Hz', value: `${formatNumber(sigmaT100)} ms` },
+        { label: 'wavelet $\\sigma_f$ at 100 Hz', value: `${formatNumber(sigmaF100)} Hz` },
         { label: 'spectrogram window', value: `${formatNumber((1000 * size) / FS)} ms` },
       ]}
     >

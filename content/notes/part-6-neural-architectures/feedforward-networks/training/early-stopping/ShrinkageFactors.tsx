@@ -31,9 +31,15 @@ export function ShrinkageFactors() {
       cartesian(
         [
           lines([
-            { name: `gradient descent, τ = ${steps} steps`, x: stable, y: curves.early, colour: t.tab0, width: 2 },
             {
-              name: `ridge, α = 1/(τη) = ${formatNumber(alpha)}`,
+              name: `gradient descent, $\\tau$ = ${steps} steps`,
+              x: stable,
+              y: curves.early,
+              colour: t.tab0,
+              width: 2,
+            },
+            {
+              name: `ridge, $\\alpha = 1/(\\tau\\eta)$ = ${formatNumber(alpha)}`,
               x: stable,
               y: curves.ridge,
               colour: t.tab1,
@@ -43,8 +49,8 @@ export function ShrinkageFactors() {
         ],
         {
           figure: fig,
-          x: { label: 'curvature λₖ (eigenvalue of the Hessian)', scale: 'log', limits: LAMBDA_RANGE },
-          y: { label: 'fraction of θₖ* recovered', limits: [-0.05, 1.05] },
+          x: { label: 'curvature $\\lambda_k$ (eigenvalue of the Hessian)', scale: 'log', limits: LAMBDA_RANGE },
+          y: { label: 'fraction of $\\theta_k^*$ recovered', limits: [-0.05, 1.05] },
         },
       ),
     [stable, curves, steps, alpha, t],
@@ -55,11 +61,11 @@ export function ShrinkageFactors() {
       width="fill"
       height="auto"
       title="Early stopping and ridge shrink the same directions"
-      caption={`For a quadratic loss with Hessian eigenvalues λₖ, τ steps of gradient descent of size η from zero recover the fraction 1 − (1 − ηλₖ)^τ of the optimum in direction k (blue). Ridge regression with penalty α recovers λₖ/(λₖ + α) (orange). With α = 1/(τη) (the vertical line) the two agree where λₖ ≪ α, and early stopping recovers the high-curvature directions almost fully where ridge still shrinks them. Drag the line to change α, which sets τ = 1/(αη). Directions with ηλₖ ≥ 2 are omitted: gradient descent diverges there.`}
+      caption={`For a quadratic loss with Hessian eigenvalues $\\lambda_k$, $\\tau$ steps of gradient descent of size $\\eta$ from zero recover the fraction $1 - (1 - \\eta\\lambda_k)^\\tau$ of the optimum in direction $k$ (blue). Ridge regression with penalty $\\alpha$ recovers $\\lambda_k/(\\lambda_k + \\alpha)$ (orange). With $\\alpha = 1/(\\tau\\eta)$ (the vertical line) the two agree where $\\lambda_k \\ll \\alpha$, and early stopping recovers the high-curvature directions almost fully where ridge still shrinks them. Drag the line to change $\\alpha$, which sets $\\tau = 1/(\\alpha\\eta)$. Directions with $\\eta\\lambda_k \\geq 2$ are omitted: gradient descent diverges there.`}
       controls={
         <>
           <NumberField
-            label="steps τ"
+            label="steps $\tau$"
             value={steps}
             onChange={(v) => set({ steps: v })}
             min={1}
@@ -69,7 +75,7 @@ export function ShrinkageFactors() {
             ladder={[10, 100, 1000, 10000]}
           />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={1e-4}
@@ -80,9 +86,9 @@ export function ShrinkageFactors() {
         </>
       }
       readouts={[
-        { label: 'matching penalty α = 1/(τη)', value: formatNumber(alpha) },
-        { label: 'gradient descent at λ = α', value: formatNumber(1 - (1 - eta * alpha) ** steps) },
-        { label: 'ridge at λ = α', value: '0.5' },
+        { label: 'matching penalty $\\alpha = 1/(\\tau\\eta)$', value: formatNumber(alpha) },
+        { label: 'gradient descent at $\\lambda = \\alpha$', value: formatNumber(1 - (1 - eta * alpha) ** steps) },
+        { label: 'ridge at $\\lambda = \\alpha$', value: '0.5' },
       ]}
     >
       <ResponsiveChart
@@ -98,7 +104,7 @@ export function ShrinkageFactors() {
             }}
             min={LAMBDA_RANGE[0]}
             max={LAMBDA_RANGE[1]}
-            label="α"
+            label="$\alpha$"
             colour={t.fg}
           />
         }

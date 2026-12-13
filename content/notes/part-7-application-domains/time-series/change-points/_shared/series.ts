@@ -28,7 +28,7 @@ export const DATA_OPTIONS: { value: DataKey; label: string }[] = [
   { value: 'mean', label: 'mean shifts' },
   { value: 'variance', label: 'variance shifts' },
   { value: 'poisson', label: 'Poisson shifts (counts)' },
-  { value: 'ar', label: 'AR regimes (a = 0.9, −0.7)' },
+  { value: 'ar', label: 'AR regimes ($a$ = 0.9, −0.7)' },
   { value: 'coal', label: 'coal-mining disasters (1851–1962)' },
 ]
 export const COUNTS: readonly DataKey[] = ['poisson', 'coal']

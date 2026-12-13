@@ -83,22 +83,22 @@ export function EcdfBand() {
             },
           ]),
           lines([
-            { name: 'true cdf F', x: GRID, y: truth, colour: tk.fg, width: 1, opacity: 0.45, dash: 'dashed' },
+            { name: 'true cdf $F$', x: GRID, y: truth, colour: tk.fg, width: 1, opacity: 0.45, dash: 'dashed' },
             { name: 'empirical cdf', x: steps.x, y: steps.y, colour: tk.tab0, width: 2 },
             {
-              name: 'largest gap D',
+              name: 'largest gap $D$',
               x: [ks.location, ks.location],
               y: [cdf(ks.location), supEcdf],
               colour: tk.fg,
               width: 3,
             },
-            { name: 'gap at t', x: [t0, t0], y: [cdf(t0), atT0], colour: tk.tab1, width: 2 },
+            { name: 'gap at $t$', x: [t0, t0], y: [cdf(t0), atT0], colour: tk.tab1, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          title: `m = ${m}`,
-          x: { label: 'x', limits: [LO, HI] },
+          title: `$m$ = ${m}`,
+          x: { label: '$x$', limits: [LO, HI] },
           y: { label: 'cumulative probability', limits: [0, 1] },
         },
       ),
@@ -110,15 +110,15 @@ export function EcdfBand() {
         [
           lines([
             { name: 'exact', x: tails.t, y: tails.exact, colour: tk.tab0, width: 2 },
-            { name: 'DKW bound 2e^(−2mt²)', x: tails.t, y: tails.dkw, colour: tk.fg, width: 2, dash: 'dashed' },
+            { name: 'DKW bound $2e^{-2mt^2}$', x: tails.t, y: tails.dkw, colour: tk.fg, width: 2, dash: 'dashed' },
             { x: [0, tEnd], y: [delta, delta], colour: tk.muted, width: 1, opacity: 0.45, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
           title: 'tail of the largest gap',
-          x: { label: 'deviation t', limits: [0, tEnd] },
-          y: { label: 'P(sup gap ≥ t)', limits: [1e-4, 1], scale: 'log' },
+          x: { label: 'deviation $t$', limits: [0, tEnd] },
+          y: { label: '$P(\\sup$ gap $\\geq t)$', limits: [1e-4, 1], scale: 'log' },
         },
       ),
     [tails, tEnd, delta, tk],
@@ -131,43 +131,33 @@ export function EcdfBand() {
       controls={
         <>
           <NumberField
-            label="sample size m"
+            label="sample size $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={5}
             max={2000}
             integer
             ladder={[10, 50, 200, 1000]}
-            slider={false}
           />
           <NumberField
-            label="δ"
+            label="$\delta$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0.001}
             max={0.5}
             ladder={[0.01, 0.05, 0.1]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'largest gap D', value: fmt(ks.statistic) },
+        { label: 'largest gap $D$', value: fmt(ks.statistic) },
         { label: 'gap at the handle', value: fmt(Math.abs(atT0 - cdf(t0))) },
-        { label: 'exact 1 − δ half-width', value: fmt(half) },
-        { label: 'P(D ≥ observed), exact', value: fmt(pExact) },
+        { label: 'exact $1 - \\delta$ half-width', value: fmt(half) },
+        { label: '$P(D \\geq$ observed), exact', value: fmt(pExact) },
         { label: 'DKW bound on it', value: fmt(pDkw) },
       ]}
-      caption="Left: m draws from N(0, 1), their empirical cdf (slot 0), the true cdf and the band that contains the empirical cdf everywhere with probability 1 − δ, from the exact law of the largest gap (the engine's kolmogorovNull). The thick segment is the largest gap D, the uniform deviation over every half-line (−∞, t]; the thin one is the gap at the point t you drag. Right: the probability that the largest gap reaches t, exactly (kolmogorovSf) and as bounded by Dvoretzky, Kiefer, Wolfowitz and Massart, 2 exp(−2mt²) (the engine's tailBounds; the same expression as Hoeffding's bound for one fixed t). The two curves nearly coincide in the tail, so the uniform bound costs almost nothing over the pointwise one."
+      caption="Left: $m$ draws from $\mathcal{N}(0, 1)$, their empirical cdf (slot 0), the true cdf and the band that contains the empirical cdf everywhere with probability $1 - \delta$, from the exact law of the largest gap (the engine's kolmogorovNull). The thick segment is the largest gap $D$, the uniform deviation over every half-line $(-\infty, t]$; the thin one is the gap at the point $t$ you drag. Right: the probability that the largest gap reaches $t$, exactly (kolmogorovSf) and as bounded by Dvoretzky, Kiefer, Wolfowitz and Massart, $2\exp(-2mt^2)$ (the engine's tailBounds; the same expression as Hoeffding's bound for one fixed $t$). The two curves nearly coincide in the tail, so the uniform bound costs almost nothing over the pointwise one."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart
@@ -182,7 +172,7 @@ export function EcdfBand() {
               onChange={(v) => setT0(Math.max(LO, Math.min(HI, v)))}
               min={LO}
               max={HI}
-              label="t"
+              label="$t$"
             />
           }
         />

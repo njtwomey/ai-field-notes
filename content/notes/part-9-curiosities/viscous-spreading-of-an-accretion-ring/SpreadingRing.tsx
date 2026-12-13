@@ -66,15 +66,15 @@ export function SpreadingRing() {
       cartesian(
         [
           lines([
-            { name: 'Σ(r)', x: LINEAR, y: profile, colour: t.tab0 },
+            { name: '$\\Sigma(r)$', x: LINEAR, y: profile, colour: t.tab0 },
             { name: 'initial radius', x: [1, 1], y: [0, peak], colour: t.muted, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
           legend: false,
-          x: { label: 'radius r / R₀', limits: [0, 2.5] },
-          y: { label: 'surface density Σ / (m / πR₀²)', limits: [0, peak * 1.05] },
+          x: { label: 'radius $r / R_0$', limits: [0, 2.5] },
+          y: { label: 'surface density $\\Sigma / (m / \\pi R_0^2)$', limits: [0, peak * 1.05] },
         },
       ),
     [profile, peak, t],
@@ -84,14 +84,14 @@ export function SpreadingRing() {
       cartesian(
         [
           lines([
-            { name: 'mass, dM/d ln r', x: LOGARITHMIC, y: perLog.mass, colour: t.tab0 },
-            { name: 'angular momentum, dJ/d ln r', x: LOGARITHMIC, y: perLog.angular, colour: t.tab1 },
+            { name: 'mass, $dM/d \\ln r$', x: LOGARITHMIC, y: perLog.mass, colour: t.tab0 },
+            { name: 'angular momentum, $dJ/d \\ln r$', x: LOGARITHMIC, y: perLog.angular, colour: t.tab1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'radius r / R₀', scale: 'log', limits: [0.01, 1000] },
-          y: { label: 'per unit ln r (units m, m√(GMR₀))', limits: [0, perPeak * 1.05] },
+          x: { label: 'radius $r / R_0$', scale: 'log', limits: [0.01, 1000] },
+          y: { label: 'per unit $\\ln r$ (units $m$, $m\\sqrt{GMR_0}$)', limits: [0, perPeak * 1.05] },
         },
       ),
     [perLog, perPeak, t],
@@ -101,15 +101,19 @@ export function SpreadingRing() {
       cartesian(
         [
           lines([
-            { name: 'mass inside r_c', x: TAUS, y: history.inside, colour: t.tab0 },
-            { name: 'mass outside r_c', x: TAUS, y: history.outside, colour: t.tab0, dash: 'dashed' },
+            { name: 'mass inside $r_c$', x: TAUS, y: history.inside, colour: t.tab0 },
+            { name: 'mass outside $r_c$', x: TAUS, y: history.outside, colour: t.tab0, dash: 'dashed' },
             { name: 'mass onto the centre', x: TAUS, y: history.accreted, colour: t.tab2 },
-            { name: 'angular momentum outside r_c', x: TAUS, y: history.angularOutside, colour: t.tab1 },
+            { name: 'angular momentum outside $r_c$', x: TAUS, y: history.angularOutside, colour: t.tab1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'viscous time τ = 12νt / R₀²', scale: 'log', limits: [10 ** LOG_TAU_MIN, 10 ** LOG_TAU_MAX] },
+          x: {
+            label: 'viscous time $\\tau = 12\\nu t / R_0^2$',
+            scale: 'log',
+            limits: [10 ** LOG_TAU_MIN, 10 ** LOG_TAU_MAX],
+          },
           y: { label: 'fraction of the total', limits: [0, 1] },
         },
       ),
@@ -124,29 +128,33 @@ export function SpreadingRing() {
       min={0.2}
       max={3}
       step={0.01}
-      label="r_c"
+      label="$r_c$"
     />
   )
 
   return (
     <FigureFrame
       readouts={[
-        { label: 'τ = 12νt / R₀²', value: tau.toPrecision(3), group: 'time' },
-        { label: 't in viscous times R₀²/ν', value: (tau / 12).toPrecision(3), group: 'time' },
-        { label: 'in the disc, ∫2πRΣ dR', value: fix(disc), group: 'mass (units m)' },
-        { label: 'in the disc, closed form P(¼, 1/τ)', value: fix(now.discClosedForm), group: 'mass (units m)' },
-        { label: 'onto the centre, ∫Ṁ dt', value: fix(now.accreted), group: 'mass (units m)' },
-        { label: 'total', value: fix(disc + now.accreted, 6), group: 'mass (units m)' },
-        { label: 'share of the mass', value: pct(now.massOutside), group: `beyond r_c = ${split.toFixed(2)} R₀` },
+        { label: '$\\tau = 12\\nu t / R_0^2$', value: tau.toPrecision(3), group: 'time' },
+        { label: '$t$ in viscous times $R_0^2/\\nu$', value: (tau / 12).toPrecision(3), group: 'time' },
+        { label: 'in the disc, $\\int 2\\pi R\\Sigma \\, dR$', value: fix(disc), group: 'mass (units $m$)' },
+        {
+          label: 'in the disc, closed form $P(1/4, 1/\\tau)$',
+          value: fix(now.discClosedForm),
+          group: 'mass (units $m$)',
+        },
+        { label: 'onto the centre, $\\int \\dot{M} \\, dt$', value: fix(now.accreted), group: 'mass (units $m$)' },
+        { label: 'total', value: fix(disc + now.accreted, 6), group: 'mass (units $m$)' },
+        { label: 'share of the mass', value: pct(now.massOutside), group: `beyond $r_c$ = ${split.toFixed(2)} $R_0$` },
         {
           label: 'share of the angular momentum',
           value: pct(now.angularOutside),
-          group: `beyond r_c = ${split.toFixed(2)} R₀`,
+          group: `beyond $r_c$ = ${split.toFixed(2)} $R_0$`,
         },
         {
-          label: 'total angular momentum (units m√(GMR₀))',
+          label: 'total angular momentum (units $m\\sqrt{GMR_0}$)',
           value: fix(angular, 6),
-          group: `beyond r_c = ${split.toFixed(2)} R₀`,
+          group: `beyond $r_c$ = ${split.toFixed(2)} $R_0$`,
         },
       ]}
       title="A spreading ring"
@@ -157,10 +165,10 @@ export function SpreadingRing() {
       controls={
         <div className="flex w-full flex-col gap-1">
           <span className="text-xs text-muted-foreground">viscous time τ</span>
-          <Player controller={playback} stamp={(k) => `τ = ${tauAt(k).toPrecision(3)}`} />
+          <Player controller={playback} stamp={(k) => `$\\tau$ = ${tauAt(k).toPrecision(3)}`} />
         </div>
       }
-      caption="Top left: the surface density Σ(r) at the current τ, from the closed form. Top right: the mass and the angular momentum per unit ln r on a log radius axis; the area under each curve against ln r is the disc's total. Bottom: the history of the budget split at r_c, every value an integral of the closed form by adaptive Gauss–Kronrod quadrature. Drag the vertical r_c line in either radius chart to move the split, and drag the τ line on the bottom chart to scrub time. The total mass stays 1 and the total angular momentum stays 1 at every τ."
+      caption="Top left: the surface density $\Sigma(r)$ at the current $\tau$, from the closed form. Top right: the mass and the angular momentum per unit $\ln r$ on a log radius axis; the area under each curve against $\ln r$ is the disc's total. Bottom: the history of the budget split at $r_c$, every value an integral of the closed form by adaptive Gauss–Kronrod quadrature. Drag the vertical $r_c$ line in either radius chart to move the split, and drag the $\tau$ line on the bottom chart to scrub time. The total mass stays 1 and the total angular momentum stays 1 at every $\tau$."
     >
       <div className="flex flex-col gap-3">
         <div className="grid gap-3 md:grid-cols-2">
@@ -178,7 +186,7 @@ export function SpreadingRing() {
               onChange={(v) => seek(frameOf(v))}
               min={10 ** LOG_TAU_MIN}
               max={10 ** LOG_TAU_MAX}
-              label="τ"
+              label="$\tau$"
             />
           }
         />

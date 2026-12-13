@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { arProcess, arSpectrum, autocovariance, burg, levinsonDurbin, periodogram, powerDb } from '../_shared/spectra'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -67,7 +67,11 @@ export function ArSpectrumFit() {
             { name: 'true AR(4) spectrum', x: OMEGA_PI, y: TRUE_DB, colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'power (dB)', limits: [-30, 70] } },
+        {
+          figure: fig,
+          x: { label: '$\\omega / \\pi$', limits: [0, 1] },
+          y: { label: 'power (dB)', limits: [-30, 70] },
+        },
       ),
     [r, order, tk],
   )
@@ -77,11 +81,11 @@ export function ArSpectrumFit() {
       width="fill"
       height="auto"
       title="Fitting an AR model to estimate a spectrum"
-      caption="An AR(4) process with two sharp peaks 0.06π apart. The parametric estimate fits an AR(p) model to N samples and evaluates its spectrum σ̂² / |1 − Σ âₖ e^{−iωk}|². With short records it resolves the peaks that the periodogram (grey) smears together. Too low an order merges the peaks; too high an order adds spurious ones. Burg's method is usually better than Yule–Walker on short records."
+      caption="An AR(4) process with two sharp peaks $0.06\pi$ apart. The parametric estimate fits an AR($p$) model to $N$ samples and evaluates its spectrum $\hat{\sigma}^2 / |1 - \sum_k \hat{a}_k e^{-i\omega k}|^2$. With short records it resolves the peaks that the periodogram (grey) smears together. Too low an order merges the peaks; too high an order adds spurious ones. Burg's method is usually better than Yule–Walker on short records."
       controls={
         <>
           <NumberField
-            label="samples N"
+            label="samples $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={32}
@@ -91,7 +95,7 @@ export function ArSpectrumFit() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="model order p"
+            label="model order $p$"
             value={order}
             onChange={(v) => set({ order: v })}
             min={1}
@@ -115,8 +119,8 @@ export function ArSpectrumFit() {
       }
       readouts={[
         { label: 'order chosen by AIC', value: r.best },
-        { label: 'estimated driving variance σ̂²', value: formatNumber(r.sigma2) },
-        { label: 'true σ²', value: '1' },
+        { label: 'estimated driving variance $\\hat{\\sigma}^2$', value: formatNumber(r.sigma2) },
+        { label: 'true $\\sigma^2$', value: '1' },
       ]}
     >
       <ResponsiveChart aspect={2.25} narrowAspect={1.4} build={build} />

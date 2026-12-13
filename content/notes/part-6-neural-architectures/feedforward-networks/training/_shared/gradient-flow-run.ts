@@ -35,7 +35,7 @@ export type FlowData = 'moons' | 'spirals'
 export const FLOW_INITS: FlowInit[] = ['small', 'xavier', 'he']
 
 export const FLOW_INIT_LABEL: Record<FlowInit, string> = {
-  small: 'N(0, 0.01²)',
+  small: '$\\mathcal{N}(0, 0.01^2)$',
   xavier: 'Xavier',
   he: 'He',
 }

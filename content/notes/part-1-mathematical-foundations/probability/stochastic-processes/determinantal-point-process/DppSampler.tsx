@@ -8,11 +8,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -106,9 +106,9 @@ function sampleTrace(
   )
   const keep = toFlat(r.uniform([lambda.length]))
   const kept = lambda.map((l, n) => keep[n] < l / (l + 1))
-  const frames: Frame[] = [{ field: toGrid(marginal), picks: [], label: 'P(i ∈ Y)' }]
+  const frames: Frame[] = [{ field: toGrid(marginal), picks: [], label: '$P(i \\in Y)$' }]
   const picks: number[] = []
-  const label = 'P(next = i)'
+  const label = '$P(\\text{next} = i)$'
 
   if (phase2 === 'rows') {
     const cols = V.filter((_, n) => kept[n])
@@ -184,7 +184,7 @@ function sequentialTrace(k: Kernel, seed: number): { frames: Frame[]; visits: { 
   const A = toArray(marginalKernel(k.L)) as number[][]
   const picks: number[] = []
   const visits: { p: number; joined: boolean }[] = []
-  const label = 'P(i ∈ Y | so far)'
+  const label = '$P(i \\in Y \\mid \\text{so far})$'
   const field = (from: number) => Array.from({ length: N }, (_, i) => (i < from ? NaN : A[i][i]))
   const frames: Frame[] = [{ field: toGrid(field(0)), picks: [], label }]
   for (let j = 0; j < N; j++) {
@@ -213,7 +213,7 @@ function mapTrace(k: Kernel, budget: number): { frames: Frame[]; gains: number[]
   const c: number[][] = Array.from({ length: N }, () => [])
   const picks: number[] = []
   const gains: number[] = []
-  const frames: Frame[] = [{ field: toGrid(d2), picks: [], label: 'gain d_i²' }]
+  const frames: Frame[] = [{ field: toGrid(d2), picks: [], label: 'gain $d_i^2$' }]
   for (;;) {
     let j = -1
     for (let i = 0; i < N; i++) if (!picks.includes(i) && (j < 0 || d2[i] > d2[j])) j = i
@@ -231,7 +231,7 @@ function mapTrace(k: Kernel, budget: number): { frames: Frame[]; gains: number[]
     }
     c[j].push(dj)
     const shown = d2.map((v, i) => (picks.includes(i) ? NaN : v))
-    frames.push({ field: toGrid(shown), picks: [...picks], label: 'gain d_i²' })
+    frames.push({ field: toGrid(shown), picks: [...picks], label: 'gain $d_i^2$' })
   }
   return { frames, gains }
 }
@@ -338,8 +338,8 @@ export function DppSampler() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-0.05, 1.05] },
-          y: { label: 'x₂', limits: [-0.05, 1.05] },
+          x: { label: '$x_1$', limits: [-0.05, 1.05] },
+          y: { label: '$x_2$', limits: [-0.05, 1.05] },
         },
       ),
     [frame, fieldMax, last, tk],
@@ -353,8 +353,8 @@ export function DppSampler() {
           drop([barLayer(BAR_X, inclusion, 'λ/(λ + 1)', tk.muted), barLayer(keptX, keptY, 'kept', tk.tab0)]),
           {
             figure: fig,
-            x: { label: 'eigenvector n (largest λ first)', limits: [0, SHOWN + 1] },
-            y: { label: 'λₙ / (λₙ + 1)', limits: [0, 1] },
+            x: { label: 'eigenvector $n$ (largest $\\lambda$ first)', limits: [0, SHOWN + 1] },
+            y: { label: '$\\lambda_n / (\\lambda_n + 1)$', limits: [0, 1] },
           },
         )
       if (run.kind === 'sequential') {
@@ -394,7 +394,7 @@ export function DppSampler() {
         {
           figure: fig,
           x: { label: 'pick', limits: [0, Math.max(run.gains.length, 1) + 1] },
-          y: { label: 'log gain, log d²' },
+          y: { label: 'log gain, $\\log d^2$' },
         },
       )
     },
@@ -408,8 +408,8 @@ export function DppSampler() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-0.05, 1.05] },
-          y: { label: 'x₂', limits: [-0.05, 1.05] },
+          x: { label: '$x_1$', limits: [-0.05, 1.05] },
+          y: { label: '$x_2$', limits: [-0.05, 1.05] },
         },
       ),
     [indep, tk],
@@ -424,16 +424,22 @@ export function DppSampler() {
       playback={playback}
       caption={
         run.kind === 'sample'
-          ? `A DPP over a 12 × 12 grid with a Gaussian similarity kernel. Step 0 colours each point by its inclusion probability. Step 1 is phase 1: each eigenvector of L is kept independently with probability λ/(λ + 1) (right, kept bars coloured), which fixes the sample size. Each later step picks one point with probability proportional to the colour, then projects away from it: the colour drains around every pick, so the next pick lands elsewhere. ${mode === 'rows' ? 'This version orthonormalises the picked points’ rows of the eigenvector matrix instead of the kept vectors; switch between the two with the same seed and the samples are identical.' : 'The row Gram–Schmidt version computes the same probabilities more cheaply; with the same seed it gives the same sample.'} Lengthen σ to widen the repulsion, raise α for larger samples, and switch on the quality hill (drag its centre) to trade quality against spread. Compare shows independent points with the same inclusion probabilities, which clump and leave gaps.`
+          ? `A DPP over a 12 × 12 grid with a Gaussian similarity kernel. Step 0 colours each point by its inclusion probability. Step 1 is phase 1: each eigenvector of $L$ is kept independently with probability $\\lambda/(\\lambda + 1)$ (right, kept bars coloured), which fixes the sample size. Each later step picks one point with probability proportional to the colour, then projects away from it: the colour drains around every pick, so the next pick lands elsewhere. ${mode === 'rows' ? 'This version orthonormalises the picked points’ rows of the eigenvector matrix instead of the kept vectors; switch between the two with the same seed and the samples are identical.' : 'The row Gram–Schmidt version computes the same probabilities more cheaply; with the same seed it gives the same sample.'} Lengthen $\\sigma$ to widen the repulsion, raise $\\alpha$ for larger samples, and switch on the quality hill (drag its centre) to trade quality against spread. Compare shows independent points with the same inclusion probabilities, which clump and leave gaps.`
           : run.kind === 'sequential'
             ? 'The sequential sampler needs no eigendecomposition. It visits the points row by row; the colour is each unvisited point’s inclusion probability given what has been decided so far. The visited point joins with that probability (right: each visit’s probability, coloured if it joined). Joining lowers the probabilities of similar points; being left out raises them. One LU-style update conditions the rest of the kernel on each outcome.'
-            : 'Greedy MAP inference for the same kernel. The colour is the gain d_i², the factor by which adding point i multiplies det(L_S); it is the squared distance from the feature vector of point i to the span of those already chosen. Each step adds the largest gain, and the gains of nearby points collapse. The search stops after k picks, k the expected size of a sample, as diversified ranking fixes the length of a slate; a gain below 1 means the point lowers det(L_S) and would be skipped by an unconstrained MAP search.'
+            : 'Greedy MAP inference for the same kernel. The colour is the gain $d_i^2$, the factor by which adding point $i$ multiplies $\\det(L_S)$; it is the squared distance from the feature vector of point $i$ to the span of those already chosen. Each step adds the largest gain, and the gains of nearby points collapse. The search stops after $k$ picks, $k$ the expected size of a sample, as diversified ranking fixes the length of a slate; a gain below 1 means the point lowers that determinant and would be skipped by an unconstrained MAP search.'
       }
       controls={
         <>
-          <Select label="algorithm" value={state.mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="algorithm"
+            value={state.mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
-            label="similarity length σ"
+            label="similarity length $\sigma$"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.04}
@@ -442,7 +448,7 @@ export function DppSampler() {
             ladder={[0.06, 0.12, 0.25]}
           />
           <NumberField
-            label="kernel scale α"
+            label="kernel scale $\alpha$"
             value={state.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}
@@ -458,10 +464,10 @@ export function DppSampler() {
         </>
       }
       readouts={[
-        { label: 'expected size Σ λ/(λ+1)', value: formatNumber(expected) },
+        { label: 'expected size $\\sum \\lambda/(\\lambda+1)$', value: formatNumber(expected) },
         { label: 'points chosen', value: String(frame.picks.length) },
         run.kind === 'map'
-          ? { label: 'log det L_S', value: formatNumber(logdet) }
+          ? { label: '$\\log\\det L_S$', value: formatNumber(logdet) }
           : { label: 'independent points', value: state.compare ? String(indep.x.length) : '—' },
       ]}
     >

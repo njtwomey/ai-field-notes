@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, columns, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
@@ -70,7 +70,7 @@ export function LossScaling() {
         ],
         {
           figure: fig,
-          x: { label: 'log2 |scaled gradient|', limits: [LO, HI] },
+          x: { label: '$\\log_2$ |scaled gradient|', limits: [LO, HI] },
           y: { label: 'fraction of values', limits: [0, 0.1] },
         },
       ),
@@ -87,7 +87,7 @@ export function LossScaling() {
         <>
           <Choice label="format" value={values.format} options={FORMATS} onChange={(v) => set({ format: v })} />
           <NumberField
-            label="loss scale exponent k (scale 2^k)"
+            label="loss scale exponent $k$ (scale $2^k$)"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={0}
@@ -102,7 +102,7 @@ export function LossScaling() {
         { label: 'subnormal (reduced precision)', value: `${formatNumber(100 * sub)}%` },
         { label: 'overflow', value: `${formatNumber(100 * over)}%` },
       ]}
-      caption="A histogram of 20,000 illustrative gradient magnitudes on a log2 scale, after multiplying the loss by 2^k. Grey lines mark the smallest subnormal, the smallest normal and the largest finite number of the format. In fp16 many unscaled gradients round to zero; a scale of about 2^8 to 2^16 rescues them without overflow. bf16 has the exponent range of fp32 and needs no scaling."
+      caption="A histogram of 20,000 illustrative gradient magnitudes on a $\log_2$ scale, after multiplying the loss by $2^k$. Grey lines mark the smallest subnormal, the smallest normal and the largest finite number of the format. In fp16 many unscaled gradients round to zero; a scale of about $2^8$ to $2^{16}$ rescues them without overflow. bf16 has the exponent range of fp32 and needs no scaling."
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.6} build={build} />
     </FigureFrame>

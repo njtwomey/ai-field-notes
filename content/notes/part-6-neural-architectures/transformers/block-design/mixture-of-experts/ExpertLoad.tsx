@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -107,7 +107,7 @@ export function ExpertLoad() {
       readouts={[
         { label: 'capacity per expert', value: `${r.capacity} tokens` },
         { label: 'assignments dropped', value: `${formatNumber(100 * r.dropped)}%` },
-        { label: 'N Σ f_i P_i', value: formatNumber(r.aux) },
+        { label: '$N \\sum_i f_i P_i$', value: formatNumber(r.aux) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

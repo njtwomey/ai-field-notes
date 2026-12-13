@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import { FigureFrame, Player, ResponsiveChart, usePlayback, useTokens, useHeldRange } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { BOX, exact, slackLayers, svmLayers } from './plot'
 import { C0, X, Y, dualObjective, gram, smo, weights } from './solver'
@@ -9,8 +10,7 @@ import { C0, X, Y, dualObjective, gram, smo, weights } from './solver'
 const K = gram(X)
 const TRACE = smo(X, Y, C0, 1e-12)
 const T = TRACE.steps.length
-const SUB = '₀₁₂₃₄₅₆₇₈₉'
-const sub = (i: number) => String(i + 1).replace(/\d/g, (d) => SUB[Number(d)])
+const alphaOf = (i: number) => `$\\alpha_{${i + 1}}$`
 
 /** α and b after t steps, and the errors E_t = f(x_t) − y_t they give. */
 function stateAt(t: number) {
@@ -72,8 +72,8 @@ export function SmoStepper() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: BOX.x },
-        y: { label: 'x₂', limits: BOX.y },
+        x: { label: '$x_1$', limits: BOX.x },
+        y: { label: '$x_2$', limits: BOX.y },
       })
     },
     [cur, t, tk],
@@ -86,9 +86,9 @@ export function SmoStepper() {
       return cartesian(
         [
           lines([
-            { name: 'box [0, C]²', x: [0, C0, C0, 0, 0], y: [0, 0, C0, C0, 0], colour: tk.muted, width: 1 },
+            { name: 'box $[0, C]^2$', x: [0, C0, C0, 0, 0], y: [0, 0, C0, C0, 0], colour: tk.muted, width: 1 },
             { name: 'constraint line', x: LIM.map(ai), y: [...LIM], colour: tk.muted, width: 1, dash: 'dashed' },
-            { name: 'segment [L, H]', x: [ai(st.L), ai(st.H)], y: [st.L, st.H], colour: tk.tab2, width: 2 },
+            { name: 'segment $[L, H]$', x: [ai(st.L), ai(st.H)], y: [st.L, st.H], colour: tk.tab2, width: 2 },
           ]),
           points([
             { name: 'before', x: [st.aiOld], y: [st.ajOld], colour: tk.muted },
@@ -99,8 +99,8 @@ export function SmoStepper() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: `α${sub(st.i)}`, limits: LIM },
-          y: { label: `α${sub(st.j)}`, limits: LIM },
+          x: { label: alphaOf(st.i), limits: LIM },
+          y: { label: alphaOf(st.j), limits: LIM },
         },
       )
     },
@@ -132,8 +132,8 @@ export function SmoStepper() {
       return cartesian(
         [
           lines([
-            { name: 'D along the line', x: curve.all, y: curve.allD, colour: tk.muted, width: 1 },
-            { name: 'segment [L, H]', x: curve.inside, y: curve.insideD, colour: tk.tab2, width: 2 },
+            { name: '$D$ along the line', x: curve.all, y: curve.allD, colour: tk.muted, width: 1 },
+            { name: 'segment $[L, H]$', x: curve.inside, y: curve.insideD, colour: tk.tab2, width: 2 },
           ]),
           points([
             { name: 'before', x: [st.ajOld], y: [D(st.ajOld)], colour: tk.muted },
@@ -141,7 +141,7 @@ export function SmoStepper() {
             { name: 'after', x: [st.aj], y: [D(st.aj)], colour: tk.fg, symbol: 'diamond', size: 14 },
           ]),
         ],
-        { figure: fig, x: { label: `α${sub(st.j)}`, limits: xCurve }, y: { label: 'D', limits: yCurve } },
+        { figure: fig, x: { label: alphaOf(st.j), limits: xCurve }, y: { label: '$D$', limits: yCurve } },
       )
     },
     [curve, xCurve, yCurve, tk],
@@ -155,7 +155,7 @@ export function SmoStepper() {
       width="fill"
       height="auto"
       title="SMO, one pair at a time"
-      caption="Step through SMO from α = 0 with C = 1/2. The left plot shows the boundary after t steps and marks the next pair: i has the smallest error E among the points in I_up, j the largest among those in I_low. The right plot shows the pair in the (αᵢ, αⱼ) plane: the constraint Σ αₜyₜ = 0 keeps it on the dashed line, the box [0, C]² cuts that line to the feasible segment, and the update jumps to the unclipped optimum or, if that lies outside, to the nearest end. The plot below them shows the dual objective D along the same line: a parabola with curvature −η."
+      caption="Step through SMO from $\alpha = 0$ with $C = 1/2$. The left plot shows the boundary after $t$ steps and marks the next pair: $i$ has the smallest error $E$ among the points in $I_{\mathrm{up}}$, $j$ the largest among those in $I_{\mathrm{low}}$. The right plot shows the pair in the $(\alpha_i, \alpha_j)$ plane: the constraint $\sum_t \alpha_t y_t = 0$ keeps it on the dashed line, the box $[0, C]^2$ cuts that line to the feasible segment, and the update jumps to the unclipped optimum or, if that lies outside, to the nearest end. The plot below them shows the dual objective $D$ along the same line: a parabola with curvature $-\eta$."
       playback={pb}
       controls={
         <div className="w-full" aria-label="SMO steps taken">
@@ -165,21 +165,21 @@ export function SmoStepper() {
       readouts={
         s
           ? [
-              { label: 'next pair (i, j)', value: `(x${s.i + 1}, x${s.j + 1})` },
-              { label: 'Eᵢ, Eⱼ', value: `${exact(s.E[s.i])}, ${exact(s.E[s.j])}` },
-              { label: 'gap Eⱼ − Eᵢ', value: exact(s.gap) },
-              { label: 'η = ‖xᵢ − xⱼ‖²', value: exact(s.eta) },
-              { label: 'αⱼ unclipped', value: exact(s.ajUnclipped) },
-              { label: '[L, H]', value: `[${exact(s.L)}, ${exact(s.H)}]` },
-              { label: 'αⱼ, αᵢ after', value: `${exact(s.aj)}, ${exact(s.ai)}` },
-              { label: 'b after', value: exact(s.b) },
+              { label: 'next pair $(i, j)$', value: `(x${s.i + 1}, x${s.j + 1})` },
+              { label: '$E_i, E_j$', value: `${exact(s.E[s.i])}, ${exact(s.E[s.j])}` },
+              { label: 'gap $E_j - E_i$', value: exact(s.gap) },
+              { label: '$\\eta = \\|x_i - x_j\\|^2$', value: exact(s.eta) },
+              { label: '$\\alpha_j$ unclipped', value: exact(s.ajUnclipped) },
+              { label: '$[L, H]$', value: `[${exact(s.L)}, ${exact(s.H)}]` },
+              { label: '$\\alpha_j, \\alpha_i$ after', value: `${exact(s.aj)}, ${exact(s.ai)}` },
+              { label: '$b$ after', value: exact(s.b) },
               { label: 'dual objective now', value: exact(cur.objective) },
             ]
           : [
-              { label: 'gap', value: '0: every E in I_up ≥ every E in I_low, so KKT holds' },
+              { label: 'gap', value: '0: every E in I-up ≥ every E in I-low, so KKT holds' },
               { label: 'dual objective', value: exact(cur.objective) },
-              { label: 'w', value: `(${exact(cur.w[0])}, ${exact(cur.w[1])})` },
-              { label: 'b', value: exact(cur.b) },
+              { label: '$\\mathbf{w}$', value: `(${exact(cur.w[0])}, ${exact(cur.w[1])})` },
+              { label: '$b$', value: exact(cur.b) },
             ]
       }
     >
@@ -207,12 +207,24 @@ export function SmoStepper() {
           <TableHeader>
             <TableRow>
               <TableHead>point</TableHead>
-              <TableHead className="text-right">y</TableHead>
-              <TableHead className="text-right">α</TableHead>
-              <TableHead className="text-right">E = f − y</TableHead>
-              <TableHead className="text-center">in I_up</TableHead>
-              <TableHead className="text-center">in I_low</TableHead>
-              <TableHead className="text-right">ξ = max(0, −yE)</TableHead>
+              <TableHead className="text-right">
+                <MathText text="$y$" />
+              </TableHead>
+              <TableHead className="text-right">
+                <MathText text="$\alpha$" />
+              </TableHead>
+              <TableHead className="text-right">
+                <MathText text="$E = f - y$" />
+              </TableHead>
+              <TableHead className="text-center">
+                <MathText text="in $I_{\mathrm{up}}$" />
+              </TableHead>
+              <TableHead className="text-center">
+                <MathText text="in $I_{\mathrm{low}}$" />
+              </TableHead>
+              <TableHead className="text-right">
+                <MathText text="$\xi = \max(0, -yE)$" />
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

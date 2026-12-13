@@ -3,13 +3,13 @@ import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import palette from '@design/palette.json'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { trapezoid } from 'omai-engine/numerics/quadrature'
@@ -87,14 +87,14 @@ export function ClassicThree() {
           lines([
             { name: 'initial shape', x: X, y: initial, colour: tk.muted, dash: 'dashed' },
             {
-              name: equation === 'heat' ? 'temperature u(x, t)' : 'displacement u(x, t)',
+              name: equation === 'heat' ? 'temperature $u(x, t)$' : 'displacement $u(x, t)$',
               x: X,
               y: profile,
               colour: tk.tab0,
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'u', limits: [-1.1, 1.1] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$u$', limits: [-1.1, 1.1] } },
       ),
     [initial, profile, equation, tk],
   )
@@ -103,8 +103,8 @@ export function ClassicThree() {
       cartesian(
         laplace === null
           ? []
-          : [heatmap(laplace, { x: GRID, y: GRID, ramp: palette.sequential, range: [0, 1], label: 'u' })],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [0, 1] } },
+          : [heatmap(laplace, { x: GRID, y: GRID, ramp: palette.sequential, range: [0, 1], label: '$u$' })],
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [0, 1] } },
       ),
     [laplace],
   )
@@ -115,10 +115,10 @@ export function ClassicThree() {
 
   const area = profile.length ? profile.reduce((s, v) => s + v, 0) * (X[1] - X[0]) : 0
   const captions: Record<Equation, string> = {
-    heat: 'Heat equation uₜ = D uₓₓ on [0, 1] with the ends held at 0. The bump spreads out and flattens; sharp features vanish first. Nothing travels: the peak stays where it was and sinks.',
-    wave: 'Wave equation uₜₜ = uₓₓ on [0, 1] with fixed ends and the string released from rest. The bump splits into two half-height copies that travel at speed 1, flip sign when they reflect off the ends, and recombine at t = 2. Nothing smooths.',
+    heat: 'Heat equation $u_t = D u_{xx}$ on $[0, 1]$ with the ends held at 0. The bump spreads out and flattens; sharp features vanish first. Nothing travels: the peak stays where it was and sinks.',
+    wave: 'Wave equation $u_{tt} = u_{xx}$ on $[0, 1]$ with fixed ends and the string released from rest. The bump splits into two half-height copies that travel at speed 1, flip sign when they reflect off the ends, and recombine at $t = 2$. Nothing smooths.',
     laplace:
-      'Laplace equation uₓₓ + u_yy = 0 on the unit square: the top edge holds the bump and the other edges are held at 0. There is no time; u is the steady temperature. The bump fades smoothly into the interior, and every interior value is the average of its surroundings.',
+      'Laplace equation $u_{xx} + u_{yy} = 0$ on the unit square: the top edge holds the bump and the other edges are held at 0. There is no time; $u$ is the steady temperature. The bump fades smoothly into the interior, and every interior value is the average of its surroundings.',
   }
 
   return (
@@ -131,16 +131,16 @@ export function ClassicThree() {
           <Choice label="equation" value={equation} options={EQUATIONS} onChange={(v) => set({ equation: v })} />
           <NumberField label="bump position" value={centre} onChange={setCentre} min={0.1} max={0.9} step={0.01} />
           {equation !== 'laplace' && (
-            <NumberField label="time t" value={time} onChange={(v) => set({ time: v })} min={0} max={2} step={0.05} />
+            <NumberField label="time $t$" value={time} onChange={(v) => set({ time: v })} min={0} max={2} step={0.05} />
           )}
         </>
       }
       readouts={
         equation === 'laplace'
-          ? [{ label: 'u at the centre (0.5, 0.5)', value: formatNumber(laplace ? laplace[25][25] : 0) }]
+          ? [{ label: '$u$ at the centre (0.5, 0.5)', value: formatNumber(laplace ? laplace[25][25] : 0) }]
           : [
-              { label: 'max u', value: formatNumber(Math.max(...profile)) },
-              { label: '∫ u dx', value: formatNumber(area) },
+              { label: 'max $u$', value: formatNumber(Math.max(...profile)) },
+              { label: '$\\int u \\, dx$', value: formatNumber(area) },
             ]
       }
       caption={`${captions[equation]} Drag the vertical line or use the slider to move the bump.`}

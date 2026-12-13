@@ -93,7 +93,7 @@ export function FeatureTracks() {
       width="fill"
       height="auto"
       title="Spectral features over time"
-      caption="Three sounds in turn: a 220 Hz harmonic tone, white noise, and a chirp rising from 200 Hz to 6 kHz, with optional added noise. Left: the centroid and 85% roll-off track where the energy sits, low for the tone, near the middle of the band for noise, and rising with the chirp. Right: flatness is near 0 for tonal sounds and about 0.56 for white noise, e^{−γ}, because white-noise periodogram bins are exponentially distributed; the zero-crossing rate follows the dominant frequency, about 2f/f_s per sample for a pure tone. Adding noise pulls every feature towards the noise values."
+      caption="Three sounds in turn: a 220 Hz harmonic tone, white noise, and a chirp rising from 200 Hz to 6 kHz, with optional added noise. Left: the centroid and 85% roll-off track where the energy sits, low for the tone, near the middle of the band for noise, and rising with the chirp. Right: flatness is near 0 for tonal sounds and about 0.56 for white noise, $e^{-\gamma}$, because white-noise periodogram bins are exponentially distributed; the zero-crossing rate follows the dominant frequency, about $2f/f_s$ per sample for a pure tone. Adding noise pulls every feature towards the noise values."
       controls={
         <NumberField
           label="added noise level"

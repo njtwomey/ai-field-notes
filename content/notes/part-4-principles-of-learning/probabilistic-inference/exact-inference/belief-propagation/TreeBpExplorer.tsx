@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, Select, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useTokens, Select } from 'omai-render/react'
 import {
   beliefPropagationAlgorithm,
   factor,
@@ -96,11 +96,11 @@ export function TreeBpExplorer() {
           histogram(X, {
             bins: BINS,
             weights: exact,
-            name: mode === 'sum' ? 'exact p(x = 1)' : 'exact max-marginal',
+            name: mode === 'sum' ? 'exact $p(x = 1)$' : 'exact max-marginal',
             colour: t.tab0,
             opacity: 1,
           }),
-          points([{ x: X, y: beliefs, name: 'current belief b(x = 1)', colour: t.tab1 }]),
+          points([{ x: X, y: beliefs, name: 'current belief $b(x = 1)$', colour: t.tab1 }]),
         ],
         {
           figure: fig,
@@ -110,7 +110,7 @@ export function TreeBpExplorer() {
             ticks: { interval: 1 },
             format: (v) => (Number.isInteger(v) ? (NAMES[v] ?? '') : ''),
           },
-          y: { label: mode === 'sum' ? 'p(x = 1)' : 'max-marginal (x = 1)', limits: [0, 1] },
+          y: { label: mode === 'sum' ? '$p(x = 1)$' : 'max-marginal $(x = 1)$', limits: [0, 1] },
         },
       ),
     [exact, beliefs, mode, t],
@@ -147,7 +147,7 @@ export function TreeBpExplorer() {
           ? [{ label: 'MAP (a b c d e)', value: NAMES.map((v) => (beliefOne(s.beliefs[v]) > 0.5 ? 1 : 0)).join(' ') }]
           : []),
       ]}
-      caption="Bars show the exact marginals computed by variable elimination; points track the evolving local beliefs b(x = 1) at each step of message passing. Once incoming messages from all neighbouring factors arrive, the belief reaches the exact bar. In max-product, the beliefs converge to max-marginals whose argmax decodes the global MAP state."
+      caption="Bars show the exact marginals computed by variable elimination; points track the evolving local beliefs $b(x = 1)$ at each step of message passing. Once incoming messages from all neighbouring factors arrive, the belief reaches the exact bar. In max-product, the beliefs converge to max-marginals whose argmax decodes the global MAP state."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

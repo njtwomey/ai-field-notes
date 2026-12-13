@@ -6,13 +6,13 @@ import { MathText } from '@/components/content/MathText'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { zeroRange } from '../../_shared/figure'
@@ -173,7 +173,7 @@ export function TrueSkillUpdate() {
       cartesian(
         [
           lines([
-            { name: 'prior of d', x: diff.xs, y: diff.prior, colour: tk.muted, width: 1, dash: 'dashed' },
+            { name: 'prior of $d$', x: diff.xs, y: diff.prior, colour: tk.muted, width: 1, dash: 'dashed' },
             { name: 'truncated by the outcome', x: diff.xs, y: diff.truncated, colour: tk.tab2, area: true },
             { name: 'moment-matched Gaussian', x: diff.xs, y: diff.matched, colour: tk.fg, width: 2 },
             { ...diff.marks, colour: tk.muted, width: 1 },
@@ -193,7 +193,7 @@ export function TrueSkillUpdate() {
       width="fill"
       height="auto"
       title="One TrueSkill update, message by message"
-      caption="Set the two skill beliefs and the outcome, then step through the messages. The lower chart shows the performance difference d = p_A − p_B: its Gaussian prior (dashed), the part the outcome allows (shaded, between the grey lines at ±ε for a draw), and the Gaussian with the same mean and variance (dark). An unexpected result gives a large v, so large shifts in both means; the player with the larger σ moves further."
+      caption="Set the two skill beliefs and the outcome, then step through the messages. The lower chart shows the performance difference $d = p_A - p_B$: its Gaussian prior (dashed), the part the outcome allows (shaded, between the grey lines at $\pm\varepsilon$ for a draw), and the Gaussian with the same mean and variance (dark). An unexpected result gives a large $v$, so large shifts in both means; the player with the larger $\sigma$ moves further."
       controls={
         <>
           <NumberField
@@ -207,19 +207,47 @@ export function TrueSkillUpdate() {
           />
           <Choice label="outcome" value={state.outcome} options={OUTCOMES} onChange={(v) => set({ outcome: v })} />
           <NumberField
-            label="draw probability (sets ε)"
+            label="draw probability (sets $\varepsilon$)"
             value={state.pDraw}
             onChange={(v) => set({ pDraw: v })}
             min={0}
             max={0.6}
             step={0.01}
           />
-          <NumberField label="μ of A" value={state.muA} onChange={(v) => set({ muA: v })} min={5} max={45} step={0.5} />
-          <NumberField label="σ of A" value={state.sA} onChange={(v) => set({ sA: v })} min={0.5} max={12} step={0.1} />
-          <NumberField label="μ of B" value={state.muB} onChange={(v) => set({ muB: v })} min={5} max={45} step={0.5} />
-          <NumberField label="σ of B" value={state.sB} onChange={(v) => set({ sB: v })} min={0.5} max={12} step={0.1} />
           <NumberField
-            label="performance noise β"
+            label="$\mu$ of A"
+            value={state.muA}
+            onChange={(v) => set({ muA: v })}
+            min={5}
+            max={45}
+            step={0.5}
+          />
+          <NumberField
+            label="$\sigma$ of A"
+            value={state.sA}
+            onChange={(v) => set({ sA: v })}
+            min={0.5}
+            max={12}
+            step={0.1}
+          />
+          <NumberField
+            label="$\mu$ of B"
+            value={state.muB}
+            onChange={(v) => set({ muB: v })}
+            min={5}
+            max={45}
+            step={0.5}
+          />
+          <NumberField
+            label="$\sigma$ of B"
+            value={state.sB}
+            onChange={(v) => set({ sB: v })}
+            min={0.5}
+            max={12}
+            step={0.1}
+          />
+          <NumberField
+            label="performance noise $\beta$"
             value={state.beta}
             onChange={(v) => set({ beta: v })}
             min={0.5}
@@ -229,14 +257,14 @@ export function TrueSkillUpdate() {
         </>
       }
       readouts={[
-        { label: 'P(outcome)', value: formatNumber(u.pOutcome) },
-        { label: 't', value: formatNumber(u.t) },
-        { label: 'c', value: formatNumber(u.c) },
-        { label: 'ε', value: formatNumber(eps) },
-        { label: 'v', value: formatNumber(u.v) },
-        { label: 'w', value: formatNumber(u.w) },
-        { label: 'A: μ, σ', value: `${formatNumber(u.p1.mu)}, ${formatNumber(u.p1.sigma)}` },
-        { label: 'B: μ, σ', value: `${formatNumber(u.p2.mu)}, ${formatNumber(u.p2.sigma)}` },
+        { label: '$P$(outcome)', value: formatNumber(u.pOutcome) },
+        { label: '$t$', value: formatNumber(u.t) },
+        { label: '$c$', value: formatNumber(u.c) },
+        { label: '$\\varepsilon$', value: formatNumber(eps) },
+        { label: '$v$', value: formatNumber(u.v) },
+        { label: '$w$', value: formatNumber(u.w) },
+        { label: 'A: $\\mu, \\sigma$', value: `${formatNumber(u.p1.mu)}, ${formatNumber(u.p1.sigma)}` },
+        { label: 'B: $\\mu, \\sigma$', value: `${formatNumber(u.p2.mu)}, ${formatNumber(u.p2.sigma)}` },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[120px_1fr]">

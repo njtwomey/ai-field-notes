@@ -4,7 +4,6 @@ import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { bsplineBasis, extendKnots, grevilleAbscissae, silu } from 'omai-engine/nn'
@@ -85,14 +85,14 @@ export function SplineActivation() {
   const buildTop = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = [
-        { name: 'coefficients (ξᵢ, cᵢ)', x: xi, y: coefs, colour: tokens.muted, dash: 'dashed' },
-        { name: 'φ(x)', x: GRID, y: r.phi, colour: tokens.tab0 },
+        { name: 'coefficients $(\\xi_i, c_i)$', x: xi, y: coefs, colour: tokens.muted, dash: 'dashed' },
+        { name: '$\\phi(x)$', x: GRID, y: r.phi, colour: tokens.tab0 },
       ]
       if (wb > 0) curves.push({ name: 'spline part', x: GRID, y: r.spline, colour: tokens.tab1, dash: 'dashed' })
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'x', limits: xRange },
-        y: { label: 'φ(x)', limits: [-2, 2] },
+        x: { label: '$x$', limits: xRange },
+        y: { label: '$\\phi(x)$', limits: [-2, 2] },
       })
     },
     [xi, xRange, coefs, r, wb, tokens],
@@ -113,8 +113,8 @@ export function SplineActivation() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: xRange },
-          y: { label: 'Bᵢ(x)', limits: [0, 1] },
+          x: { label: '$x$', limits: xRange },
+          y: { label: '$B_i(x)$', limits: [0, 1] },
         },
       ),
     [r, xRange, tokens],
@@ -127,11 +127,11 @@ export function SplineActivation() {
       width="fill"
       height="auto"
       title="A learnable spline activation"
-      caption="Each dark point is one coefficient cᵢ, drawn at its Greville abscissa ξᵢ (for cubic splines the outermost lie beyond [−1, 1], on the extended grid); drag it up or down to reshape φ. Only the k + 1 grid intervals under its B-spline move: four for cubic splines, two for linear ones. Linear splines give the piecewise-linear activations of deep spline networks; with an even G, setting the coefficients to max(0, ξᵢ) gives a ReLU. Change the grid size G or the degree: the spline is refitted by least squares, which is how a KAN extends the grid of a trained edge. Raise w_b to add the SiLU term that a KAN keeps beside the spline."
+      caption="Each dark point is one coefficient $c_i$, drawn at its Greville abscissa $\xi_i$ (for cubic splines the outermost lie beyond $[-1, 1]$, on the extended grid); drag it up or down to reshape $\phi$. Only the $k + 1$ grid intervals under its B-spline move: four for cubic splines, two for linear ones. Linear splines give the piecewise-linear activations of deep spline networks; with an even $G$, setting the coefficients to $\max(0, \xi_i)$ gives a ReLU. Change the grid size $G$ or the degree: the spline is refitted by least squares, which is how a KAN extends the grid of a trained edge. Raise the base weight to add the SiLU term that a KAN keeps beside the spline."
       controls={
         <>
           <NumberField
-            label="Grid intervals G"
+            label="Grid intervals $G$"
             value={grid}
             onChange={(v) => set({ grid: v })}
             min={2}
@@ -140,9 +140,9 @@ export function SplineActivation() {
             integer
             ladder={[3, 4, 5, 8, 16]}
           />
-          <Choice label="degree k" value={degree} options={DEGREES} onChange={(v) => set({ degree: v })} />
+          <Choice label="degree $k$" value={degree} options={DEGREES} onChange={(v) => set({ degree: v })} />
           <NumberField
-            label="Base weight w_b on SiLU"
+            label="Base weight $w_b$ on SiLU"
             value={wb}
             onChange={(v) => set({ wb: v })}
             min={0}
@@ -152,10 +152,10 @@ export function SplineActivation() {
         </>
       }
       readouts={[
-        { label: 'spline coefficients G + k', value: String(grid + degree) },
+        { label: 'spline coefficients $G + k$', value: String(grid + degree) },
         { label: 'parameters per KAN edge', value: String(grid + degree + 2) },
         {
-          label: 'φ(0)',
+          label: '$\\phi(0)$',
           value: formatNumber(item(bspline(t, coefs, degree).evaluate(0))),
         },
       ]}

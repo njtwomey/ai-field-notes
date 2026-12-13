@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { decades } from '../_shared/heldAxes'
@@ -119,8 +119,12 @@ export function InitTraining() {
           : [],
         {
           figure: fig,
-          x: { label: 'layer l (1 = input side)', limits: [1, values.depth + 1] },
-          y: { label: '‖∂L/∂Wₗ‖ at step 0', scale: 'log', limits: decades(start.flat(), [1e-3, 1]) },
+          x: { label: 'layer $l$ (1 = input side)', limits: [1, values.depth + 1] },
+          y: {
+            label: '$\\|\\partial L/\\partial W_l\\|$ at step 0',
+            scale: 'log',
+            limits: decades(start.flat(), [1e-3, 1]),
+          },
         },
       )
     },
@@ -132,7 +136,7 @@ export function InitTraining() {
       width="fill"
       height="auto"
       title="Training from three initialisations"
-      caption={`The same network, ${values.depth} hidden layers of width ${WIDTH} with zero biases, trained on ${N_TRAIN} points by full-batch gradient descent with momentum 0.9 from three initialisations whose weights are scaled copies of one draw: a fixed standard deviation of 0.01, Xavier (variance 2/(n_in + n_out)) and He (variance 2/n_in). Left: the training loss. Right: the gradient norm of each layer's weights at step 0, on a log scale. The fixed 0.01 scale shrinks the signal by a factor of at most 0.01·√32 ≈ 0.06 per layer, so its gradients start below 10⁻¹² and the loss stays at ln 2, the loss of a constant prediction. With ReLU, Xavier starts with gradients tens of times smaller than He and trains more slowly.`}
+      caption={`The same network, ${values.depth} hidden layers of width ${WIDTH} with zero biases, trained on ${N_TRAIN} points by full-batch gradient descent with momentum 0.9 from three initialisations whose weights are scaled copies of one draw: a fixed standard deviation of 0.01, Xavier (variance $2/(n_{\\mathrm{in}} + n_{\\mathrm{out}})$) and He (variance $2/n_{\\mathrm{in}}$). Left: the training loss. Right: the gradient norm of each layer's weights at step 0, on a log scale. The fixed 0.01 scale shrinks the signal by a factor of at most $0.01 \\cdot \\sqrt{32} \\approx 0.06$ per layer, so its gradients start below $10^{-12}$ and the loss stays at $\\ln 2$, the loss of a constant prediction. With ReLU, Xavier starts with gradients tens of times smaller than He and trains more slowly.`}
       controls={
         <>
           <Select

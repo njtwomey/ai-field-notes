@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { svd } from 'omai-engine/numerics/linalg'
 import {
@@ -56,8 +56,8 @@ export function NewtonSchulz() {
       cartesian(
         [
           lines([
-            { name: 'σ = 1', x: [0, 1], y: [1, 1], colour: t.muted, dash: 'dashed' },
-            { name: `p applied ${iterations} times`, x: SIGMA, y: curve, colour: t.tab0 },
+            { name: '$\\sigma = 1$', x: [0, 1], y: [1, 1], colour: t.muted, dash: 'dashed' },
+            { name: `$p$ applied ${iterations} times`, x: SIGMA, y: curve, colour: t.tab0 },
           ]),
           points([
             {
@@ -85,7 +85,7 @@ export function NewtonSchulz() {
       return cartesian(
         [
           lines([
-            { name: 'σ = 1', x: [0, Math.max(1, iterations)], y: [1, 1], colour: t.muted, dash: 'dashed' },
+            { name: '$\\sigma = 1$', x: [0, Math.max(1, iterations)], y: [1, 1], colour: t.muted, dash: 'dashed' },
             ...start.map((_, i) => ({
               ...(i === 0 ? { name: 'each singular value' } : {}),
               x: ks,
@@ -97,7 +97,7 @@ export function NewtonSchulz() {
         ],
         {
           figure: fig,
-          x: { label: 'iteration k', limits: [0, Math.max(1, iterations)] },
+          x: { label: 'iteration $k$', limits: [0, Math.max(1, iterations)] },
           y: { label: 'singular value', limits: [0, 1.4] },
         },
       )
@@ -110,7 +110,7 @@ export function NewtonSchulz() {
       width="fill"
       height="auto"
       title="Newton–Schulz iteration on the singular values"
-      caption="Left: the polynomial p applied k times (blue) to a singular value σ of the normalised matrix, and the singular values of a random matrix before and after k matrix iterations (ink diamonds), computed by a singular value decomposition of the iterated matrix. The diamonds lie on the curve because each iteration X ← aX + b(XXᵀ)X + c(XXᵀ)²X keeps the singular vectors and maps every singular value through p(σ) = aσ + bσ³ + cσ⁵. Right: each singular value over the iterations. The quintic (3.4445, −4.775, 2.0315) lifts small singular values quickly and leaves them oscillating in about [0.7, 1.2]; the cubic (1.5, −0.5, 0) converges to exactly 1 but needs many iterations for small ones. The spread sets the ratio of the largest to the smallest singular value."
+      caption="Left: the polynomial $p$ applied $k$ times (blue) to a singular value $\sigma$ of the normalised matrix, and the singular values of a random matrix before and after $k$ matrix iterations (ink diamonds), computed by a singular value decomposition of the iterated matrix. The diamonds lie on the curve because each iteration $X \leftarrow aX + b(XX^\top)X + c(XX^\top)^2 X$ keeps the singular vectors and maps every singular value through $p(\sigma) = a\sigma + b\sigma^3 + c\sigma^5$. Right: each singular value over the iterations. The quintic $(3.4445, -4.775, 2.0315)$ lifts small singular values quickly and leaves them oscillating in about $[0.7, 1.2]$; the cubic $(1.5, -0.5, 0)$ converges to exactly 1 but needs many iterations for small ones. The spread sets the ratio of the largest to the smallest singular value."
       controls={
         <>
           <Choice
@@ -123,7 +123,7 @@ export function NewtonSchulz() {
             onChange={(v) => set({ rule: v as Rule })}
           />
           <NumberField
-            label="iterations k"
+            label="iterations $k$"
             value={iterations}
             onChange={(v) => set({ iterations: v })}
             min={0}
@@ -150,7 +150,7 @@ export function NewtonSchulz() {
             ladder={[4, 8, 16, 32]}
           />
           <NumberField
-            label="spread σ_max / σ_min"
+            label="spread $\sigma_{\max} / \sigma_{\min}$"
             value={spread}
             onChange={(v) => set({ spread: v })}
             min={1}

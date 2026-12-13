@@ -114,7 +114,7 @@ export function EulerMaruyamaConvergence() {
         bins: 40,
         range: [0, 8],
         weights: finals.map(() => weight),
-        name: 'Euler–Maruyama X₁',
+        name: 'Euler–Maruyama $X_1$',
         colour: tk.tab0,
       }),
       lines([{ name: 'exact log-normal law', x: XS, y: LOGNORMAL_DENSITY, colour: tk.fg }]),
@@ -125,8 +125,8 @@ export function EulerMaruyamaConvergence() {
     (fig: Figure) =>
       cartesian([lines(pathCurves)], {
         figure: fig,
-        x: { label: 't', limits: [0, 1] },
-        y: { label: 'X_t', limits: [0, 8] },
+        x: { label: '$t$', limits: [0, 1] },
+        y: { label: '$X_t$', limits: [0, 8] },
       }),
     [pathCurves],
   )
@@ -134,7 +134,7 @@ export function EulerMaruyamaConvergence() {
     (fig: Figure) =>
       cartesian(histLayers, {
         figure: fig,
-        x: { label: 'X₁', limits: [0, 8] },
+        x: { label: '$X_1$', limits: [0, 8] },
         y: { label: 'density', limits: [0, 0.6] },
       }),
     [histLayers],
@@ -145,11 +145,11 @@ export function EulerMaruyamaConvergence() {
       width="fill"
       height="auto"
       title="Euler–Maruyama converges as the step shrinks"
-      caption="Geometric Brownian motion dX = X dt + 0.8 X dW from X₀ = 1, simulated with 2ᵏ Euler–Maruyama steps on [0, 1]. Every step size uses the same Brownian paths, so the simulated and exact paths can be compared one by one (top; the paths field sets how many pairs are drawn, as light lines when there are several). The histogram and the strong error always use all 2,000 simulated paths; the histogram of X₁ approaches the exact log-normal law (bottom). The path error halves only every two halvings of the step (strong order ½); the error in the mean halves with every halving (weak order 1)."
+      caption="Geometric Brownian motion $dX = X\,dt + 0.8 X\,dW$ from $X_0 = 1$, simulated with $2^k$ Euler–Maruyama steps on $[0, 1]$. Every step size uses the same Brownian paths, so the simulated and exact paths can be compared one by one (top; the paths field sets how many pairs are drawn, as light lines when there are several). The histogram and the strong error always use all 2,000 simulated paths; the histogram of $X_1$ approaches the exact log-normal law (bottom). The path error halves only every two halvings of the step (strong order ½); the error in the mean halves with every halving (weak order 1)."
       controls={
         <>
           <NumberField
-            label="k (2ᵏ steps)"
+            label="$k$ ($2^k$ steps)"
             value={state.k}
             onChange={(v) => set({ k: v })}
             min={0}
@@ -169,9 +169,9 @@ export function EulerMaruyamaConvergence() {
         </>
       }
       readouts={[
-        { label: 'step h', value: formatNumber(1 / n) },
-        { label: 'strong error E|X̂₁ − X₁|', value: formatNumber(result.strong) },
-        { label: 'weak error |E X̂₁ − E X₁|', value: formatNumber(result.weak) },
+        { label: 'step $h$', value: formatNumber(1 / n) },
+        { label: 'strong error $\\mathbb{E}|\\hat{X}_1 - X_1|$', value: formatNumber(result.strong) },
+        { label: 'weak error $|\\mathbb{E} \\hat{X}_1 - \\mathbb{E} X_1|$', value: formatNumber(result.weak) },
       ]}
     >
       <div className="flex flex-col gap-2">

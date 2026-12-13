@@ -115,8 +115,8 @@ export function SvmBoWalkthrough() {
   const random = runs.rsPoints.slice(0, n)
   const evals = Array.from({ length: budget }, (_, i) => i + 1)
   const box = {
-    x: { label: 'log₁₀ C', limits: [SVM_LO[0], SVM_HI[0]] as const },
-    y: { label: 'log₁₀ γ', limits: [SVM_LO[1], SVM_HI[1]] as const },
+    x: { label: '$\\log_{10} C$', limits: [SVM_LO[0], SVM_HI[0]] as const },
+    y: { label: '$\\log_{10} \\gamma$', limits: [SVM_LO[1], SVM_HI[1]] as const },
   }
 
   const buildTruth = useCallback(
@@ -151,7 +151,7 @@ export function SvmBoWalkthrough() {
             { name: 'Bayesian optimisation', x: seen.map((p) => p[0]), y: seen.map((p) => p[1]), colour: t.tab1 },
           ]),
         ],
-        { figure: fig, title: 'posterior mean μₜ', ...box },
+        { figure: fig, title: 'posterior mean $\\mu_t$', ...box },
       ),
     [maps, seen, t],
   )
@@ -159,7 +159,7 @@ export function SvmBoWalkthrough() {
     (fig: Figure) =>
       cartesian(
         [maps.acq, points([{ name: 'next evaluation', x: [maps.next[0]], y: [maps.next[1]], colour: t.fg, size: 10 }])],
-        { figure: fig, title: 'expected improvement αₜ', ...box },
+        { figure: fig, title: 'expected improvement $\\alpha_t$', ...box },
       ),
     [maps, t],
   )
@@ -215,18 +215,17 @@ export function SvmBoWalkthrough() {
       height="auto"
       playback={pb}
       title="Expected improvement against random search on an SVM's error surface"
-      caption="Top left: the cross-validated error of an RBF support vector machine over log C and log γ (colour, clipped at 0.15), the evaluations of Bayesian optimisation so far (orange; the latest one larger), the next one it chose (ink) and as many random-search trials (green). Top right: the Gaussian-process posterior mean after those evaluations, on the same colour scale. Bottom left: expected improvement over the 41 by 41 candidate grid; its maximum is the next evaluation. Bottom right: the true error of the configuration each method would return, against the number of evaluations. Step through with the player. Add evaluation noise to see the search chase lucky scores: the observed incumbent falls far below its true error."
+      caption="Top left: the cross-validated error of an RBF support vector machine over $\log C$ and $\log \gamma$ (colour, clipped at 0.15), the evaluations of Bayesian optimisation so far (orange; the latest one larger), the next one it chose (ink) and as many random-search trials (green). Top right: the Gaussian-process posterior mean after those evaluations, on the same colour scale. Bottom left: expected improvement over the 41 by 41 candidate grid; its maximum is the next evaluation. Bottom right: the true error of the configuration each method would return, against the number of evaluations. Step through with the player. Add evaluation noise to see the search chase lucky scores: the observed incumbent falls far below its true error."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="evaluations N"
+              label="evaluations $N$"
               value={budget}
               onChange={(v) => set({ budget: v })}
               min={INIT + 1}
               max={50}
               integer
-              slider={false}
               ladder={[15, 20, 30, 40]}
             />
             <NumberField
@@ -235,7 +234,6 @@ export function SvmBoWalkthrough() {
               onChange={(v) => set({ noise: v })}
               min={0}
               max={0.05}
-              slider={false}
               ladder={[0, 0.01, 0.02]}
             />
             <NumberField
@@ -245,7 +243,6 @@ export function SvmBoWalkthrough() {
               min={1}
               max={99}
               integer
-              slider={false}
               ladder={[1, 2, 3, 4]}
             />
           </div>
@@ -253,10 +250,10 @@ export function SvmBoWalkthrough() {
         </div>
       }
       readouts={[
-        { label: 'evaluations t', value: String(n) },
-        { label: 'incumbent f*ₜ (observed)', value: formatNumber(s.best) },
+        { label: 'evaluations $t$', value: String(n) },
+        { label: 'incumbent $f^*_t$ (observed)', value: formatNumber(s.best) },
         { label: 'its true error', value: formatNumber(runs.bo.bestTruth[n - 1]) },
-        { label: 'at (log C, log γ)', value: `(${formatNumber(s.bestX[0])}, ${formatNumber(s.bestX[1])})` },
+        { label: 'at $(\\log C, \\log \\gamma)$', value: `(${formatNumber(s.bestX[0])}, ${formatNumber(s.bestX[1])})` },
         { label: 'random search, true error', value: formatNumber(runs.rs.bestTruth[n - 1]) },
         { label: 'lowest error in the table', value: formatNumber(SVM_BEST) },
         {

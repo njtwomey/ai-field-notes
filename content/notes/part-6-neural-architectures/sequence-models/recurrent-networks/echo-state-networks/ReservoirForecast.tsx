@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { useLastResult } from '../_shared/figure'
@@ -65,7 +65,7 @@ export function ReservoirForecast() {
       cartesian(
         [
           lines([
-            { name: 'Lorenz x / 20', x: view?.steps ?? [], y: view?.truth ?? [], colour: t.fg, width: 1.5 },
+            { name: 'Lorenz $x$ / 20', x: view?.steps ?? [], y: view?.truth ?? [], colour: t.fg, width: 1.5 },
             { name: 'network prediction', x: view?.steps ?? [], y: view?.prediction ?? [], colour: t.tab0, width: 2 },
           ]),
         ],
@@ -108,11 +108,11 @@ export function ReservoirForecast() {
       width="fill"
       height="auto"
       title="A fixed reservoir forecasting a chaotic series"
-      caption={`The input is the x coordinate of the Lorenz system, sampled every ${ESN_DT} time units and divided by 20. A reservoir of N tanh units with random recurrent weights at spectral radius ρ and leak rate α is driven by it. After a washout of 100 steps, a ridge regression with penalty λ fits the readout that predicts the next sample from [1, uₜ, xₜ], over the chosen number of training steps; nothing else is trained. Step 0 marks the end of training. In teacher-forced mode each test step reads the true input, so the prediction is a one-step forecast. In free-running mode the network reads its own previous prediction: it then generates the series by itself and follows the truth until the errors grow, as they must on a chaotic system. The lower chart shows five reservoir units over the same steps. A larger ρ or a smaller α gives the reservoir longer memory; ρ well above 1 makes it chaotic itself and the forecast fails.`}
+      caption={`The input is the $x$ coordinate of the Lorenz system, sampled every ${ESN_DT} time units and divided by 20. A reservoir of $N$ tanh units with random recurrent weights at spectral radius $\\rho$ and leak rate $\\alpha$ is driven by it. After a washout of 100 steps, a ridge regression with penalty $\\lambda$ fits the readout that predicts the next sample from $[1, \\mathbf{u}_t, \\mathbf{x}_t]$, over the chosen number of training steps; nothing else is trained. Step 0 marks the end of training. In teacher-forced mode each test step reads the true input, so the prediction is a one-step forecast. In free-running mode the network reads its own previous prediction: it then generates the series by itself and follows the truth until the errors grow, as they must on a chaotic system. The lower chart shows five reservoir units over the same steps. A larger $\\rho$ or a smaller $\\alpha$ gives the reservoir longer memory; $\\rho$ well above 1 makes it chaotic itself and the forecast fails.`}
       controls={
         <>
           <NumberField
-            label="reservoir units N"
+            label="reservoir units $N$"
             value={units}
             onChange={(v) => set({ units: v })}
             min={10}
@@ -122,7 +122,7 @@ export function ReservoirForecast() {
             ladder={[25, 50, 100, 200, 300]}
           />
           <NumberField
-            label="spectral radius ρ"
+            label="spectral radius $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0.05}
@@ -130,7 +130,7 @@ export function ReservoirForecast() {
             step={0.05}
           />
           <NumberField
-            label="leak rate α"
+            label="leak rate $\alpha$"
             value={leak}
             onChange={(v) => set({ leak: v })}
             min={0.05}
@@ -138,7 +138,7 @@ export function ReservoirForecast() {
             step={0.05}
           />
           <NumberField
-            label="ridge penalty λ"
+            label="ridge penalty $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={1e-10}

@@ -7,9 +7,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath, normal } from 'omai-engine/random'
@@ -26,8 +26,8 @@ const Z = Array.from(toFlat(normal(keyFromPath(0, 93), [PATHS])))
 const NOISE_DENSITY = XS.map((x) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI))
 
 const PATH_OPTIONS: { value: InterpolantPath; label: string }[] = [
-  { value: 'linear', label: 'linear: α = 1 − t, β = t' },
-  { value: 'trigonometric', label: 'trigonometric: α = cos πt/2, β = sin πt/2' },
+  { value: 'linear', label: 'linear: $\\alpha = 1 - t$, $\\beta = t$' },
+  { value: 'trigonometric', label: 'trigonometric: $\\alpha = \\cos(\\pi t/2)$, $\\beta = \\sin(\\pi t/2)$' },
   { value: 'vp', label: 'variance-preserving diffusion' },
 ]
 
@@ -61,15 +61,15 @@ export function InterpolantPaths() {
       }))
       return cartesian(
         [
-          heatmap(field, { x: TIMES, y: XS, ramp: palette.sequential, range: [0, top], label: 'density p_t(x)' }),
+          heatmap(field, { x: TIMES, y: XS, ramp: palette.sequential, range: [0, top], label: 'density $p_t(x)$' }),
           lines(curves),
         ],
         {
           figure: fig,
-          title: 'Density of x_t',
+          title: 'Density of $x_t$',
           legend: false,
-          x: { label: 'time t (noise at 0, data at 1)', limits: [0, 1] },
-          y: { label: 'x', limits: [-3.5, 3.5] },
+          x: { label: 'time $t$ (noise at 0, data at 1)', limits: [0, 1] },
+          y: { label: '$x$', limits: [-3.5, 3.5] },
         },
       )
     },
@@ -81,13 +81,19 @@ export function InterpolantPaths() {
       cartesian(
         [
           lines([
-            { name: 'α_t (noise)', x: TIMES, y: coefficients.map((c) => c.alpha), colour: t.tab0, width: 2 },
-            { name: 'β_t (data)', x: TIMES, y: coefficients.map((c) => c.beta), colour: t.tab1, width: 2 },
-            { name: 'γ_t (latent noise)', x: TIMES, y: coefficients.map((c) => c.gamma), colour: t.tab2, width: 2 },
+            { name: '$\\alpha_t$ (noise)', x: TIMES, y: coefficients.map((c) => c.alpha), colour: t.tab0, width: 2 },
+            { name: '$\\beta_t$ (data)', x: TIMES, y: coefficients.map((c) => c.beta), colour: t.tab1, width: 2 },
+            {
+              name: '$\\gamma_t$ (latent noise)',
+              x: TIMES,
+              y: coefficients.map((c) => c.gamma),
+              colour: t.tab2,
+              width: 2,
+            },
           ]),
           points([
             {
-              name: 'at t',
+              name: 'at $t$',
               x: [time, time, time],
               y: [now.alpha, now.beta, now.gamma],
               colour: t.fg,
@@ -99,7 +105,7 @@ export function InterpolantPaths() {
         {
           figure: fig,
           title: 'Coefficients',
-          x: { label: 'time t', limits: [0, 1] },
+          x: { label: 'time $t$', limits: [0, 1] },
           y: { label: 'coefficient', limits: [0, 1.1] },
         },
       ),
@@ -111,15 +117,15 @@ export function InterpolantPaths() {
       cartesian(
         [
           lines([
-            { name: 'noise p₀', x: XS, y: NOISE_DENSITY, colour: t.muted, width: 1.5, dash: 'dashed' },
-            { name: 'data p₁', x: XS, y: dataDensity, colour: t.muted, width: 1.5 },
-            { name: 'p_t at the chosen t', x: XS, y: here, colour: t.fg, width: 2.5 },
+            { name: 'noise $p_0$', x: XS, y: NOISE_DENSITY, colour: t.muted, width: 1.5, dash: 'dashed' },
+            { name: 'data $p_1$', x: XS, y: dataDensity, colour: t.muted, width: 1.5 },
+            { name: '$p_t$ at the chosen $t$', x: XS, y: here, colour: t.fg, width: 2.5 },
           ]),
         ],
         {
           figure: fig,
-          title: `Density at t = ${formatNumber(time)}`,
-          x: { label: 'x', limits: [-3.5, 3.5] },
+          title: `Density at $t = ${formatNumber(time)}$`,
+          x: { label: '$x$', limits: [-3.5, 3.5] },
           y: { label: 'density', limits: { kind: 'auto', includeZero: true } },
         },
       ),
@@ -133,9 +139,15 @@ export function InterpolantPaths() {
       title="Stochastic interpolants: one family of paths from noise to data"
       controls={
         <>
-          <Select label="Path" value={values.path} options={PATH_OPTIONS} onChange={(v) => set({ path: v })} />
+          <Select
+            label="Path"
+            width="auto"
+            value={values.path}
+            options={PATH_OPTIONS}
+            onChange={(v) => set({ path: v })}
+          />
           <NumberField
-            label="Latent noise a"
+            label="Latent noise $a$"
             value={values.a}
             onChange={(v) => set({ a: v })}
             min={0}
@@ -144,7 +156,7 @@ export function InterpolantPaths() {
             ladder={[0, 0.5, 1, 2]}
           />
           <NumberField
-            label="Time t"
+            label="Time $t$"
             value={values.time}
             onChange={(v) => set({ time: v })}
             min={0}
@@ -155,12 +167,12 @@ export function InterpolantPaths() {
         </>
       }
       readouts={[
-        { label: 'α_t', value: formatNumber(now.alpha) },
-        { label: 'β_t', value: formatNumber(now.beta) },
-        { label: 'γ_t', value: formatNumber(now.gamma) },
-        { label: 'noise variance α_t² + γ_t²', value: formatNumber(now.alpha ** 2 + now.gamma ** 2) },
+        { label: '$\\alpha_t$', value: formatNumber(now.alpha) },
+        { label: '$\\beta_t$', value: formatNumber(now.beta) },
+        { label: '$\\gamma_t$', value: formatNumber(now.gamma) },
+        { label: 'noise variance $\\alpha_t^2 + \\gamma_t^2$', value: formatNumber(now.alpha ** 2 + now.gamma ** 2) },
       ]}
-      caption="An interpolant joins a standard Gaussian draw x₀ (t = 0) to a draw x₁ from a two-mode mixture (t = 1) by x_t = α_t x₀ + β_t x₁ + γ_t z, with z a second standard Gaussian draw and γ_t = √(a t (1 − t)). Left: the exact density of x_t over time and x, with twelve paths for fixed draws of x₀, x₁ and z; drag the vertical line to choose t. Middle: the coefficients of the chosen path. Right: the density at the chosen t between the noise and the data. With a = 0 every path is deterministic given its endpoints; a > 0 adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient β_t small until late in time, so its density changes fastest near t = 1."
+      caption="An interpolant joins a standard Gaussian draw $x_0$ ($t = 0$) to a draw $x_1$ from a two-mode mixture ($t = 1$) by $x_t = \alpha_t x_0 + \beta_t x_1 + \gamma_t z$, with $z$ a second standard Gaussian draw and $\gamma_t = \sqrt{a t (1 - t)}$. Left: the exact density $p_t(x)$ of $x_t$ over time and $x$ (darker is denser), with twelve paths for fixed draws of $x_0$, $x_1$ and $z$; drag the vertical line to choose $t$. Middle: the coefficients of the chosen path. Right: the density at the chosen $t$ between the noise and the data. With $a = 0$ every path is deterministic given its endpoints; $a > 0$ adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient $\beta_t$ small until late in time, so its density changes fastest near $t = 1$."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart
@@ -175,7 +187,7 @@ export function InterpolantPaths() {
               min={0}
               max={1}
               step={0.01}
-              label="t"
+              label="$t$"
             />
           }
         />

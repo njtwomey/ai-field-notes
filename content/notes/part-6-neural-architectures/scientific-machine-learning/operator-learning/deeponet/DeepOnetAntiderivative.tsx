@@ -189,14 +189,14 @@ export function DeepOnetAntiderivative() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'u', x: pairs.x, y: view.u, colour: t.muted }]),
+          lines([{ name: '$u$', x: pairs.x, y: view.u, colour: t.muted }]),
           points([{ name: 'sensor values', x: pairs.sensorX, y: view.sensors, colour: t.tab2, size: 5 }]),
         ],
         {
           figure: fig,
-          title: 'input function u',
-          x: { label: 'x', limits: [0, 1] },
-          y: { label: 'u(x)', limits: [-3, 3] },
+          title: 'input function $u$',
+          x: { label: '$x$', limits: [0, 1] },
+          y: { label: '$u(x)$', limits: [-3, 3] },
         },
       ),
     [view, t],
@@ -212,9 +212,9 @@ export function DeepOnetAntiderivative() {
         ],
         {
           figure: fig,
-          title: 'output function G(u)',
-          x: { label: 'y', limits: [0, 1] },
-          y: { label: 'G(u)(y)', limits: [-1.5, 1.5] },
+          title: 'output function $G(u)$',
+          x: { label: '$y$', limits: [0, 1] },
+          y: { label: '$G(u)(y)$', limits: [-1.5, 1.5] },
         },
       ),
     [view, t],
@@ -227,8 +227,8 @@ export function DeepOnetAntiderivative() {
           figure: fig,
           title: 'trunk basis functions',
           legend: false,
-          x: { label: 'y', limits: [0, 1] },
-          y: { label: 'trunk output t_k(y)', limits: [-1.1, 1.1] },
+          x: { label: '$y$', limits: [0, 1] },
+          y: { label: 'trunk output $t_k(y)$', limits: [-1.1, 1.1] },
         },
       ),
     [view, t],
@@ -261,12 +261,12 @@ export function DeepOnetAntiderivative() {
       height="auto"
       title="A DeepONet learns to integrate"
       playback={playback}
-      caption={`A DeepONet trained on ${TRAIN} functions drawn from a Gaussian process with an RBF kernel of length scale 0.2 on [0, 1]. The branch network (one hidden layer of ${HIDDEN} tanh units) reads each function at ${M} evenly spaced sensors and returns p coefficients; the trunk network (two hidden layers of ${HIDDEN} tanh units) reads a query point y and returns p basis values; the prediction is their dot product plus a bias. The targets are the antiderivatives G(u)(y) = ∫₀ʸ u(s) ds at the sensor points. Training is Adam, then full-batch L-BFGS; the run fills in as it trains, and the player scrubs its checkpoints. Top left: one test function, never seen in training, with its sensor values (dots). Top right: its true antiderivative (dashed) and the DeepONet's prediction on a grid four times finer than the sensors. Bottom left: up to ${SHOWN_BASIS} of the p trunk basis functions. Bottom right: the relative L2 error on the training and test functions. With p = 1 every prediction is a multiple of one function of y.`}
+      caption={`A DeepONet trained on ${TRAIN} functions drawn from a Gaussian process with an RBF kernel of length scale 0.2 on [0, 1]. The branch network (one hidden layer of ${HIDDEN} tanh units) reads each function at ${M} evenly spaced sensors and returns $p$ coefficients; the trunk network (two hidden layers of ${HIDDEN} tanh units) reads a query point $y$ and returns $p$ basis values; the prediction is their dot product plus a bias. The targets are the antiderivatives $G(u)(y) = \\int_0^y u(s)\\, ds$ at the sensor points. Training is Adam, then full-batch L-BFGS; the run fills in as it trains, and the player scrubs its checkpoints. Top left: one test function, never seen in training, with its sensor values (dots). Top right: its true antiderivative (dashed) and the DeepONet's prediction on a grid four times finer than the sensors. Bottom left: up to ${SHOWN_BASIS} of the $p$ trunk basis functions. Bottom right: the relative $L_2$ error on the training and test functions. With $p = 1$ every prediction is a multiple of one function of $y$.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="latent width p"
+              label="latent width $p$"
               value={latent}
               onChange={(v) => set({ latent: v })}
               min={1}

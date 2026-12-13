@@ -44,12 +44,12 @@ export function Reweighting() {
             bins: BINS,
             range: [LO, HI],
             weights: histWeights,
-            name: 'Brownian samples, weighted by Z',
+            name: 'Brownian samples, weighted by $Z$',
             colour: tk.tab0,
           }),
           lines([
             {
-              name: 'unweighted W₁ ~ N(0, 1)',
+              name: 'unweighted $W_1 \\sim \\mathcal{N}(0, 1)$',
               x: XS,
               y: XS.map((v) => gaussPdf(v, 0, 1)),
               colour: tk.muted,
@@ -57,7 +57,7 @@ export function Reweighting() {
               opacity: 0.7,
             },
             {
-              name: 'N(μ, 1): Brownian motion with drift μ',
+              name: '$\\mathcal{N}(\\mu, 1)$: Brownian motion with drift $\\mu$',
               x: XS,
               y: XS.map((v) => gaussPdf(v, state.mu, 1)),
               colour: tk.fg,
@@ -65,7 +65,7 @@ export function Reweighting() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'W₁', limits: [LO, HI] }, y: { label: 'density', limits: [0, 0.6] } },
+        { figure: fig, x: { label: '$W_1$', limits: [LO, HI] }, y: { label: 'density', limits: [0, 0.6] } },
       ),
     [w1, histWeights, state.mu, tk],
   )
@@ -74,14 +74,21 @@ export function Reweighting() {
       width="fill"
       height="auto"
       title="Changing the drift by reweighting paths"
-      caption="5,000 values of W₁ from standard Brownian motion, each weighted by the Girsanov likelihood ratio exp(μW₁ − μ²/2). The weighted histogram is the law N(μ, 1) of Brownian motion with drift μ. The effective sample size shows the cost: as μ grows, a few paths that happened to drift the right way carry almost all the weight."
+      caption="5,000 values of $W_1$ from standard Brownian motion, each weighted by the Girsanov likelihood ratio $\exp(\mu W_1 - \mu^2/2)$. The weighted histogram is the law $\mathcal{N}(\mu, 1)$ of Brownian motion with drift $\mu$. The effective sample size shows the cost: as $\mu$ grows, a few paths that happened to drift the right way carry almost all the weight."
       controls={
-        <NumberField label="drift μ" value={state.mu} onChange={(v) => set({ mu: v })} min={-2} max={3} step={0.05} />
+        <NumberField
+          label="drift $\mu$"
+          value={state.mu}
+          onChange={(v) => set({ mu: v })}
+          min={-2}
+          max={3}
+          step={0.05}
+        />
       }
       readouts={[
-        { label: 'weighted mean of W₁', value: formatNumber(mean) },
+        { label: 'weighted mean of $W_1$', value: formatNumber(mean) },
         { label: 'effective sample size', value: formatNumber(ess) },
-        { label: 'theory N e^{−μ²}', value: formatNumber(N * Math.exp(-(state.mu ** 2))) },
+        { label: 'theory $N e^{-\\mu^2}$', value: formatNumber(N * Math.exp(-(state.mu ** 2))) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />

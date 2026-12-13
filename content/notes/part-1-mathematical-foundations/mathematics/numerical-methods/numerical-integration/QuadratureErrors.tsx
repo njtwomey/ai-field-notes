@@ -3,7 +3,7 @@ import { simpson as simpsonRule, trapezoid as trapezoidRule } from 'omai-engine/
 import { item } from 'omai-engine/tensor'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 type FnId = 'exp' | 'sqrt' | 'periodic' | 'runge'
@@ -11,17 +11,23 @@ type FnId = 'exp' | 'sqrt' | 'periodic' | 'runge'
 type Integrand = { label: string; f: (x: number) => number; a: number; b: number; exact: number }
 
 const INTEGRANDS: Record<FnId, Integrand> = {
-  exp: { label: 'eˣ on [0, 1]', f: Math.exp, a: 0, b: 1, exact: Math.E - 1 },
-  sqrt: { label: '√x on [0, 1]', f: Math.sqrt, a: 0, b: 1, exact: 2 / 3 },
+  exp: { label: '$e^x$ on $[0, 1]$', f: Math.exp, a: 0, b: 1, exact: Math.E - 1 },
+  sqrt: { label: '$\\sqrt{x}$ on $[0, 1]$', f: Math.sqrt, a: 0, b: 1, exact: 2 / 3 },
   periodic: {
-    label: 'e^cos(2πx) on [0, 1]',
+    label: '$e^{\\cos 2\\pi x}$ on $[0, 1]$',
     f: (x) => Math.exp(Math.cos(2 * Math.PI * x)),
     a: 0,
     b: 1,
     // I₀(1), the modified Bessel function of the first kind at 1.
     exact: 1.2660658777520082,
   },
-  runge: { label: '1/(1 + 25x²) on [−1, 1]', f: (x) => 1 / (1 + 25 * x * x), a: -1, b: 1, exact: 0.4 * Math.atan(5) },
+  runge: {
+    label: '$1/(1 + 25x^2)$ on $[-1, 1]$',
+    f: (x) => 1 / (1 + 25 * x * x),
+    a: -1,
+    b: 1,
+    exact: 0.4 * Math.atan(5),
+  },
 }
 
 /** Panels m = 2^k for k = 1..10; every rule below uses m + 1 function evaluations. */
@@ -101,7 +107,7 @@ export function QuadratureErrors() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'k (2ᵏ + 1 evaluations)', limits: [1, 10] },
+        x: { label: '$k$ ($2^k + 1$ evaluations)', limits: [1, 10] },
         y: { label: 'absolute error', scale: 'log', limits: [FLOOR, 1] },
       }),
     [curves],
@@ -120,7 +126,7 @@ export function QuadratureErrors() {
           onChange={(id) => set({ id })}
         />
       }
-      caption="Each rule uses 2ᵏ + 1 evaluations of f. On a log scale, the trapezoid error falls by 4 per doubling (slope h²) and Simpson's by 16 (h⁴) for smooth integrands; Gauss–Legendre falls faster than any power. √x has an infinite derivative at 0, which slows every rule. For a smooth periodic integrand over a full period the plain trapezoid rule is the best of the three."
+      caption="Each rule uses $2^k + 1$ evaluations of $f$. On a log scale, the trapezoid error falls by 4 per doubling (slope $h^2$) and Simpson's by 16 ($h^4$) for smooth integrands; Gauss–Legendre falls faster than any power. $\sqrt{x}$ has an infinite derivative at 0, which slows every rule. For a smooth periodic integrand over a full period the plain trapezoid rule is the best of the three."
       readouts={[
         { label: 'exact', value: g.exact.toPrecision(12) },
         { label: 'errors with 9 evaluations: trapezoid', value: formatNumber(errs.t) },

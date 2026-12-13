@@ -4,7 +4,7 @@ import { item } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const h2 = (p: number) => item(binaryEntropy(p, { base: 2 }))
@@ -60,8 +60,8 @@ const CHANNELS: { value: ChannelName; label: string }[] = [
   { value: 'binary symmetric', label: 'Binary Symmetric Channel (BSC)' },
   { value: 'binary erasure', label: 'Binary Erasure Channel (BEC)' },
   { value: 'Z channel', label: 'Z Channel' },
-  { value: 'noisy typewriter (5)', label: 'Noisy Typewriter (K=5)' },
-  { value: 'asymmetric 3 × 3', label: 'Asymmetric 3×3 Channel' },
+  { value: 'noisy typewriter (5)', label: 'Noisy Typewriter ($K = 5$)' },
+  { value: 'asymmetric 3 × 3', label: 'Asymmetric $3 \\times 3$ Channel' },
 ]
 
 export function ChannelCapacityExplorer() {
@@ -101,15 +101,15 @@ export function ChannelCapacityExplorer() {
       cartesian(
         [
           lines([
-            { name: 'Upper bound max_x D', x: bounds.x, y: bounds.upper, colour: tokens.tab0 },
-            { name: 'Lower bound log Σ p exp(D)', x: bounds.x, y: bounds.lower, colour: tokens.tab1 },
-            { name: 'I(p; W) current', x: bounds.x, y: bounds.information, colour: tokens.tab2, dash: 'dashed' },
+            { name: 'Upper bound $\\max_x D$', x: bounds.x, y: bounds.upper, colour: tokens.tab0 },
+            { name: 'Lower bound $\\log \\sum p \\exp(D)$', x: bounds.x, y: bounds.lower, colour: tokens.tab1 },
+            { name: '$I(p; W)$ current', x: bounds.x, y: bounds.information, colour: tokens.tab2, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
           title: 'Upper & lower bounds on capacity',
-          x: { label: 'iteration k' },
+          x: { label: 'iteration $k$' },
           y: { label: 'information (bits)' },
         },
       ),
@@ -122,16 +122,16 @@ export function ChannelCapacityExplorer() {
           histogram(inputDist.x, {
             bins: inputDist.x.flatMap((k) => [k - 0.4, k + 0.4]),
             weights: inputDist.y,
-            name: 'p*(x)',
+            name: '$p^*(x)$',
             colour: tokens.tab0,
             opacity: 1,
           }),
         ],
         {
           figure: fig,
-          title: 'Capacity-achieving input distribution p*(x)',
-          x: { label: 'input symbol x', limits: [-0.5, W.length - 0.5], ticks: { interval: 1 } },
-          y: { label: 'p*(x)', limits: [0, 1] },
+          title: 'Capacity-achieving input distribution $p^*(x)$',
+          x: { label: 'input symbol $x$', limits: [-0.5, W.length - 0.5], ticks: { interval: 1 } },
+          y: { label: '$p^*(x)$', limits: [0, 1] },
         },
       ),
     [inputDist, W.length, tokens],
@@ -143,17 +143,18 @@ export function ChannelCapacityExplorer() {
       height="auto"
       title="Blahut–Arimoto algorithm: channel capacity"
       purpose="Visualize iterative convergence of Blahut–Arimoto bounds towards channel capacity and the capacity-achieving input distribution across canonical noisy discrete channels."
-      caption="Top: lower bound log Σ p exp(D(W(·|x) ‖ q)) and upper bound max_x D(W(·|x) ‖ q) squeezing the capacity C = max_p I(X; Y) until meeting at the optimal mutual information. Bottom: the optimal capacity-achieving input distribution p*(x)."
+      caption="Top: lower bound $\log \sum p \exp(D(W(\cdot|x) \,\|\, q))$ and upper bound $\max_x D(W(\cdot|x) \,\|\, q)$ squeezing the capacity $C = \max_p I(X; Y)$ until meeting at the optimal mutual information. Bottom: the optimal capacity-achieving input distribution $p^*(x)$."
       controls={
         <>
           <Select
+            width="auto"
             label="Discrete channel"
             value={channelType}
             onChange={(v) => set({ channel: v })}
             options={CHANNELS}
           />
           <NumberField
-            label="Noise transition error e"
+            label="Noise transition error $e$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0.01}

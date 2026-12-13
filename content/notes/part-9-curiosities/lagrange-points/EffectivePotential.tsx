@@ -23,7 +23,14 @@ export function EffectivePotential() {
 
   const surface = useMemo(
     () =>
-      heatmap(grid, { x: XS, y: YS, ramp: palette.sequential, range: [l4.C - 0.05, cap], label: '2Ω', opacity: 0.75 }),
+      heatmap(grid, {
+        x: XS,
+        y: YS,
+        ramp: palette.sequential,
+        range: [l4.C - 0.05, cap],
+        label: '$2\\Omega$',
+        opacity: 0.75,
+      }),
     [grid, l4.C, cap],
   )
 
@@ -36,7 +43,7 @@ export function EffectivePotential() {
           surface,
           contours(grid, { x: XS, y: YS, levels, colour: t.fg, labels: false }),
           points([
-            { name: 'masses', x: [-mu, 1 - mu], y: [0, 0], labels: ['m₁', 'm₂'], size: 12, colour: t.muted },
+            { name: 'masses', x: [-mu, 1 - mu], y: [0, 0], labels: ['$m_1$', '$m_2$'], size: 12, colour: t.muted },
             {
               name: 'Lagrange points',
               x: lagrange.map((p) => p.x),
@@ -51,8 +58,8 @@ export function EffectivePotential() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x (rotating frame)', limits: [-1.6, 1.6] },
-          y: { label: 'y', limits: [-1.3, 1.3] },
+          x: { label: '$x$ (rotating frame)', limits: [-1.6, 1.6] },
+          y: { label: '$y$', limits: [-1.3, 1.3] },
         },
       ),
     [surface, grid, levels, mu, lagrange, t],
@@ -65,7 +72,7 @@ export function EffectivePotential() {
       height="auto"
       controls={
         <NumberField
-          label="mass ratio μ = m₂ / (m₁ + m₂)"
+          label="mass ratio $\mu = m_2 / (m_1 + m_2)$"
           value={mu}
           onChange={(v) => set({ mu: v })}
           min={0.001}
@@ -73,13 +80,13 @@ export function EffectivePotential() {
           step={0.001}
         />
       }
-      caption="Colour: 2Ω(x, y) in the frame rotating with the two masses (m₁ at (−μ, 0), m₂ at (1 − μ, 0), separation 1, G = 1, total mass 1), capped above its value at L1. Contours: the levels of 2Ω through L1, L2 and L3, which are the zero-velocity curves of a particle whose Jacobi constant equals the value at that point. L1, L2 and L3 sit on the axis where ∂Ω/∂x = 0, found by Brent's method; L4 and L5 sit at the apexes of the two equilateral triangles on the line between the masses. Slide the mass ratio: L1 and L2 close in on m₂ as μ falls, at a distance near the Hill radius (μ/3)^(1/3)."
+      caption="Colour: $2\Omega(x, y)$ in the frame rotating with the two masses ($m_1$ at $(-\mu, 0)$, $m_2$ at $(1 - \mu, 0)$, separation 1, $G = 1$, total mass 1), capped above its value at L1. Contours: the levels of $2\Omega$ through L1, L2 and L3, which are the zero-velocity curves of a particle whose Jacobi constant equals the value at that point. L1, L2 and L3 sit on the axis where $\partial\Omega/\partial x = 0$, found by Brent's method; L4 and L5 sit at the apexes of the two equilateral triangles on the line between the masses. Slide the mass ratio: L1 and L2 close in on $m_2$ as $\mu$ falls, at a distance near the Hill radius $(\mu/3)^{1/3}$."
       readouts={[
-        { label: 'L1, L2, L3 at x', value: [l1.x, l2.x, l3.x].map((v) => v.toFixed(4)).join(', ') },
-        { label: '2Ω at L1, L2, L3, L4', value: [l1.C, l2.C, l3.C, l4.C].map((v) => v.toFixed(4)).join(', ') },
-        { label: 'Hill radius (μ/3)^(1/3)', value: formatNumber(Math.cbrt(mu / 3)) },
+        { label: 'L1, L2, L3 at $x$', value: [l1.x, l2.x, l3.x].map((v) => v.toFixed(4)).join(', ') },
+        { label: '$2\\Omega$ at L1, L2, L3, L4', value: [l1.C, l2.C, l3.C, l4.C].map((v) => v.toFixed(4)).join(', ') },
+        { label: 'Hill radius $(\\mu/3)^{1/3}$', value: formatNumber(Math.cbrt(mu / 3)) },
         {
-          label: '27μ(1 − μ)',
+          label: '$27\\mu(1 - \\mu)$',
           value: `${formatNumber(27 * mu * (1 - mu))}: L4, L5 ${stable ? 'stable' : 'unstable'} (μ ${stable ? '<' : '>'} ${ROUTH_MU.toFixed(4)})`,
         },
       ]}

@@ -64,7 +64,7 @@ export function LqgDiagram() {
       height="auto"
       exportFormats={[]}
       title="The LQG controller"
-      caption="The Kalman filter turns the noisy measurements and the past inputs into the state estimate. The LQR gain acts on the estimate as if it were the true state. The filter is designed from the noise covariances W and V alone, and the gain from the cost weights Q and R alone: this is the separation theorem."
+      caption="The Kalman filter turns the noisy measurements and the past inputs into the state estimate. The LQR gain acts on the estimate as if it were the true state. The filter is designed from the noise covariances $W$ and $V$ alone, and the gain from the cost weights $Q$ and $R$ alone: this is the separation theorem."
     >
       <Diagram
         spec={spec}

@@ -158,7 +158,7 @@ export function LandweberAgainstTikhonov() {
                   opacity,
                 },
                 {
-                  name: 'Tikhonov, λ = 1/(ωk)',
+                  name: 'Tikhonov, $\\lambda = 1/(\\omega k)$',
                   x: r.singular,
                   y: r.tikhonov[i],
                   colour: t.tab1,
@@ -171,8 +171,8 @@ export function LandweberAgainstTikhonov() {
             ],
         {
           figure: fig,
-          x: { label: 'singular value dⱼ', scale: 'log' },
-          y: { label: 'filter factor φⱼ', limits: [0, 1.05] },
+          x: { label: 'singular value $d_j$', scale: 'log' },
+          y: { label: 'filter factor $\\varphi_j$', limits: [0, 1.05] },
         },
       ),
     [r, i, opacity, t],
@@ -184,7 +184,7 @@ export function LandweberAgainstTikhonov() {
           ? []
           : [
               lines([
-                { name: 'error ‖w_k − w*‖', x: later, y: r.error.slice(1), colour: t.fg, width: 2, opacity },
+                { name: 'error $\\|w_k - w^*\\|$', x: later, y: r.error.slice(1), colour: t.fg, width: 2, opacity },
                 {
                   name: 'Tikhonov error',
                   x: later,
@@ -194,9 +194,19 @@ export function LandweberAgainstTikhonov() {
                   dash: 'dashed',
                   opacity,
                 },
-                { name: 'residual ‖y − Xw_k‖', x: later, y: r.residual.slice(1), colour: t.tab2, width: 2, opacity },
+                {
+                  name: 'residual $\\|y - Xw_k\\|$',
+                  x: later,
+                  y: r.residual.slice(1),
+                  colour: t.tab2,
+                  width: 2,
+                  opacity,
+                },
               ]),
-              referenceLines({ y: [{ value: r.delta, label: 'δ = σ√n' }] }, { colour: t.muted, dash: 'dashed' }),
+              referenceLines(
+                { y: [{ value: r.delta, label: '$\\delta = \\sigma\\sqrt{n}$' }] },
+                { colour: t.muted, dash: 'dashed' },
+              ),
               ...(r.stop > 0
                 ? [
                     referenceLines(
@@ -208,7 +218,7 @@ export function LandweberAgainstTikhonov() {
               ...(i > 0
                 ? [
                     referenceLines(
-                      { x: [{ value: STEPS[i], label: `k = ${STEPS[i]}` }] },
+                      { x: [{ value: STEPS[i], label: `$k$ = ${STEPS[i]}` }] },
                       { colour: t.fg, dash: 'solid' },
                     ),
                   ]
@@ -227,12 +237,12 @@ export function LandweberAgainstTikhonov() {
       width="fill"
       height="auto"
       title="Landweber iteration filters like Tikhonov"
-      caption={`Landweber iteration (gradient descent with step ω = 1/d₁²) from zero on ${N} rows of ${P} standard-normal predictors, neighbours correlated ρ, with smooth true coefficients sin(πj/21) and noise σ. Left: the filter factor of each singular direction after k steps, 1 − (1 − ωd_j²)^k, beside Tikhonov's d_j²/(d_j² + λ) at λ = 1/(ωk). Right: the error ‖w_k − w*‖ falls and then rises (semiconvergence) while the residual ‖y − Xw_k‖ falls throughout; dashed, the error of Tikhonov at λ = 1/(ωk). The discrepancy principle stops at the first step whose residual is below δ = σ√n. Play the steps to watch the weak directions being fitted.`}
+      caption={`Landweber iteration (gradient descent with step $\\omega = 1/d_1^2$) from zero on ${N} rows of ${P} standard-normal predictors, neighbours correlated $\\rho$, with smooth true coefficients $\\sin(\\pi j/21)$ and noise $\\sigma$. Left: the filter factor of each singular direction after $k$ steps, $1 - (1 - \\omega d_j^2)^k$, beside Tikhonov's $d_j^2/(d_j^2 + \\lambda)$ at $\\lambda = 1/(\\omega k)$. Right: the error $\\|w_k - w^*\\|$ falls and then rises (semiconvergence) while the residual $\\|y - Xw_k\\|$ falls throughout; dashed, the error of Tikhonov at $\\lambda = 1/(\\omega k)$. The discrepancy principle stops at the first step whose residual is below $\\delta = \\sigma\\sqrt{n}$. Play the steps to watch the weak directions being fitted.`}
       playback={playback}
       controls={
         <>
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0.25}
@@ -240,7 +250,7 @@ export function LandweberAgainstTikhonov() {
             step={0.25}
           />
           <NumberField
-            label="neighbour correlation ρ"
+            label="neighbour correlation $\rho$"
             value={correlation}
             onChange={(v) => set({ correlation: v })}
             min={0}
@@ -255,14 +265,13 @@ export function LandweberAgainstTikhonov() {
             max={999}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: 'step k', value: String(STEPS[i]) },
-        { label: 'matching λ = 1/(ωk)', value: STEPS[i] === 0 ? '∞' : fmt(r.lambdas[i]) },
-        { label: 'error at k', value: fmt(r.error[i]) },
+        { label: 'step $k$', value: String(STEPS[i]) },
+        { label: 'matching $\\lambda = 1/(\\omega k)$', value: STEPS[i] === 0 ? '∞' : fmt(r.lambdas[i]) },
+        { label: 'error at $k$', value: fmt(r.error[i]) },
         { label: 'best step', value: `k = ${STEPS[bestStep]}, error ${fmt(r.error[bestStep])}` },
         {
           label: 'discrepancy stop',

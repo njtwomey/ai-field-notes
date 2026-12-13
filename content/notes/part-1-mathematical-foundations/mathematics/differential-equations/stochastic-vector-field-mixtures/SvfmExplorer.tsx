@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -36,14 +36,14 @@ const MODELS: { value: 'svfm' | 'node'; label: string }[] = [
 ]
 
 const SELECTIONS: { value: ComponentSelection; label: string }[] = [
-  { value: 'pick-and-stick', label: 'Pick-and-stick (sample component at t₀)' },
+  { value: 'pick-and-stick', label: 'Pick-and-stick (sample component at $t_0$)' },
   { value: 'forward-filtering', label: 'Forward filter (continuous dynamic switching)' },
 ]
 
 const REGULARISERS: { value: Regulariser; label: string }[] = [
   { value: 'none', label: 'Standard NLL only' },
-  { value: 'transport', label: 'Transport regulariser L_T' },
-  { value: 'variance', label: 'Variance regulariser L_V' },
+  { value: 'transport', label: 'Transport regulariser $L_T$' },
+  { value: 'variance', label: 'Variance regulariser $L_V$' },
 ]
 
 export function SvfmExplorer() {
@@ -183,7 +183,7 @@ export function SvfmExplorer() {
           ),
           points([
             {
-              name: 'state at t',
+              name: 'state at $t$',
               x: currentPoints.x,
               y: currentPoints.y,
               colour: tk.tab1,
@@ -195,9 +195,9 @@ export function SvfmExplorer() {
         ],
         {
           figure: fig,
-          title: 'Continuous flow trajectories h(t)',
-          x: { label: 'Time t', limits: [0, 1] },
-          y: { label: 'State x(t)', limits: [-2.5, 2.5] },
+          title: 'Continuous flow trajectories $h(t)$',
+          x: { label: 'Time $t$', limits: [0, 1] },
+          y: { label: 'State $x(t)$', limits: [-2.5, 2.5] },
         },
       ),
     [trajectories, currentPoints, targetPoints, stale, tk],
@@ -216,9 +216,9 @@ export function SvfmExplorer() {
         ],
         {
           figure: fig,
-          title: mixture ? 'Component posterior weights πₖ(t)' : 'Model loss',
-          x: { label: 'Time t', limits: [0, 1] },
-          y: { label: mixture ? 'Posterior weight πₖ(t)' : 'Training loss', limits: [0, 1.2] },
+          title: mixture ? 'Component posterior weights $\\pi_k(t)$' : 'Model loss',
+          x: { label: 'Time $t$', limits: [0, 1] },
+          y: { label: mixture ? 'Posterior weight $\\pi_k(t)$' : 'Training loss', limits: [0, 1.2] },
         },
       )
     },
@@ -234,12 +234,12 @@ export function SvfmExplorer() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Select label="ODE failure scenario" value={task} options={TASKS} onChange={setTask} />
-            <Select label="Architecture" value={model} options={MODELS} onChange={setModel} />
+            <Select width="auto" label="ODE failure scenario" value={task} options={TASKS} onChange={setTask} />
+            <Select width="auto" label="Architecture" value={model} options={MODELS} onChange={setModel} />
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="Components K"
+              label="Components $K$"
               value={components}
               onChange={setComponents}
               min={2}
@@ -248,13 +248,20 @@ export function SvfmExplorer() {
               disabled={!isMixture}
             />
             <Select
+              width="fill"
               label="Component selection"
               value={selection}
               options={SELECTIONS}
               disabled={!isMixture}
               onChange={setSelection}
             />
-            <Select label="Path loss" value={regulariser} options={REGULARISERS} onChange={setRegulariser} />
+            <Select
+              width="auto"
+              label="Path loss"
+              value={regulariser}
+              options={REGULARISERS}
+              onChange={setRegulariser}
+            />
             <NumberField
               label="Training steps"
               value={steps}
@@ -272,7 +279,7 @@ export function SvfmExplorer() {
               stamp={(f) =>
                 job.phase === 'running'
                   ? `training… ${Math.round(100 * job.progress)}%`
-                  : `t = ${formatNumber(run?.frameTimes[f] ?? 0)}`
+                  : `$t$ = ${formatNumber(run?.frameTimes[f] ?? 0)}`
               }
             />
           </div>
@@ -289,11 +296,11 @@ export function SvfmExplorer() {
                 : 'training…',
         },
         { label: 'Components', value: isMixture ? components : 1 },
-        { label: 'Time t', value: formatNumber(Number(currentTime.toFixed(2))) },
+        { label: 'Time $t$', value: formatNumber(Number(currentTime.toFixed(2))) },
         { label: 'Solver steps', value: run ? run.gridTimes.length - 1 : '—' },
       ]}
       caption={
-        'Stochastic Vector Field Mixtures (SVFM; Twomey et al., 2020). Standard Neural ODEs are deterministic and cannot model trajectory splitting (bifurcations) or path crossing in 1D without violating Picard–Lindelöf uniqueness. SVFM parameterises a mixture of vector fields with learned switching probabilities π_k(t), allowing stochastic routing across multiple trajectories while preserving smoothness via transport and variance path regularisation.'
+        'Stochastic Vector Field Mixtures (SVFM; Twomey et al., 2020). Standard Neural ODEs are deterministic and cannot model trajectory splitting (bifurcations) or path crossing in 1D without violating Picard–Lindelöf uniqueness. SVFM parameterises a mixture of vector fields with learned switching probabilities $\\pi_k(t)$, allowing stochastic routing across multiple trajectories while preserving smoothness via transport and variance path regularisation.'
       }
       playback={player}
     >

@@ -59,10 +59,10 @@ export function BodeMargins() {
       return cartesian(
         [
           lines([
-            { name: '|L(iω)| (dB)', x: LW, y: view.mag, colour: tokens.tab0 },
+            { name: '$|L(i\\omega)|$ (dB)', x: LW, y: view.mag, colour: tokens.tab0 },
             { name: '0 dB', x: LOG_W, y: [0, 0], colour: tokens.muted },
-            ...guide('gain crossover ωc', view.lc, tokens.tab1),
-            ...guide('phase crossover ω180', view.l180, tokens.tab2),
+            ...guide('gain crossover $\\omega_c$', view.lc, tokens.tab1),
+            ...guide('phase crossover $\\omega_{180}$', view.l180, tokens.tab2),
             ...(view.l180 !== null && view.gm !== null
               ? [{ name: 'gain margin', x: [view.l180, view.l180], y: [-view.gm, 0], colour: tokens.fg, width: 3 }]
               : []),
@@ -70,7 +70,7 @@ export function BodeMargins() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ ω', limits: LOG_W },
+          x: { label: '$\\log_{10} \\omega$', limits: LOG_W },
           y: { label: 'magnitude (dB)', limits: [-80, 60] },
         },
       )
@@ -84,10 +84,10 @@ export function BodeMargins() {
       return cartesian(
         [
           lines([
-            { name: '∠L(iω) (degrees)', x: LW, y: view.phase, colour: tokens.tab0 },
+            { name: '$\\angle L(i\\omega)$ (degrees)', x: LW, y: view.phase, colour: tokens.tab0 },
             { name: '−180°', x: LOG_W, y: [-180, -180], colour: tokens.muted },
-            ...guide('gain crossover ωc', view.lc, tokens.tab1),
-            ...guide('phase crossover ω180', view.l180, tokens.tab2),
+            ...guide('gain crossover $\\omega_c$', view.lc, tokens.tab1),
+            ...guide('phase crossover $\\omega_{180}$', view.l180, tokens.tab2),
             ...(view.lc !== null && view.pm !== null
               ? [
                   {
@@ -103,7 +103,7 @@ export function BodeMargins() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ ω', limits: LOG_W },
+          x: { label: '$\\log_{10} \\omega$', limits: LOG_W },
           y: { label: 'phase (degrees)', limits: [-360, -45] },
         },
       )
@@ -121,8 +121,8 @@ export function BodeMargins() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (s)', limits: [0, 30] },
-          y: { label: 'output y', limits: [-0.5, 2.5] },
+          x: { label: 'time $t$ (s)', limits: [0, 30] },
+          y: { label: 'output $y$', limits: [-0.5, 2.5] },
         },
       ),
     [view, tokens],
@@ -133,11 +133,11 @@ export function BodeMargins() {
       width="fill"
       height="auto"
       title="Gain and phase margins"
-      caption="Bode plot of L(s) = K e^(−sτ) / (s(s+1)(0.2s+1)) and the closed-loop step response. The gain margin (bar on the magnitude plot) is how far |L| is below 0 dB where the phase reaches −180°. The phase margin (bar on the phase plot) is how far the phase is above −180° where |L| crosses 0 dB. Raising K lifts the magnitude curve without changing the phase, so the gain crossover moves right, towards the phase crossover, and both margins shrink; at K = 6 they vanish. A delay leaves the magnitude alone and subtracts ωτ from the phase, eating phase margin. Smaller margins show up as more overshoot and ringing."
+      caption="Bode plot of $L(s) = K e^{-s\tau} / (s(s+1)(0.2s+1))$ and the closed-loop step response. The gain margin (bar on the magnitude plot) is how far $|L|$ is below 0 dB where the phase reaches −180°. The phase margin (bar on the phase plot) is how far the phase is above −180° where $|L|$ crosses 0 dB. Raising $K$ lifts the magnitude curve without changing the phase, so the gain crossover moves right, towards the phase crossover, and both margins shrink; at $K = 6$ they vanish. A delay leaves the magnitude alone and subtracts $\omega\tau$ from the phase, eating phase margin. Smaller margins show up as more overshoot and ringing."
       controls={
         <>
           <NumberField
-            label="gain K"
+            label="gain $K$"
             value={k}
             onChange={(v) => set({ logK: Math.min(1.2, Math.max(-1, Math.log10(v))) })}
             min={0.1}
@@ -145,7 +145,7 @@ export function BodeMargins() {
             log
           />
           <NumberField
-            label="delay τ (s)"
+            label="delay $\tau$ (s)"
             value={values.delay}
             onChange={(v) => set({ delay: v })}
             min={0}
@@ -155,9 +155,9 @@ export function BodeMargins() {
         </>
       }
       readouts={[
-        { label: 'gain crossover ωc', value: fmtW(view.lc) },
+        { label: 'gain crossover $\\omega_c$', value: fmtW(view.lc) },
         { label: 'phase margin', value: view.pm === null ? '—' : `${formatNumber(view.pm)}°` },
-        { label: 'phase crossover ω180', value: fmtW(view.l180) },
+        { label: 'phase crossover $\\omega_{180}$', value: fmtW(view.l180) },
         { label: 'gain margin', value: view.gm === null ? '∞' : `${formatNumber(view.gm)} dB` },
         { label: 'closed loop', value: stable ? 'stable' : 'unstable' },
       ]}

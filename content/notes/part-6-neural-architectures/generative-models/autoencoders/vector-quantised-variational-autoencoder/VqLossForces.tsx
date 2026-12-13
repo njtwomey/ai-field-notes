@@ -180,7 +180,13 @@ export function VqLossForces() {
             })),
           ),
           lines([
-            { name: 'z_e path', x: upTo.map((p) => p.z[0]), y: upTo.map((p) => p.z[1]), colour: tokens.fg, width: 1.5 },
+            {
+              name: '$z_e$ path',
+              x: upTo.map((p) => p.z[0]),
+              y: upTo.map((p) => p.z[1]),
+              colour: tokens.fg,
+              width: 1.5,
+            },
           ]),
           points(
             now.codes.map((e, j) => ({
@@ -191,8 +197,8 @@ export function VqLossForces() {
               size: 11,
             })),
           ),
-          points([{ name: 'target t', x: [tx], y: [ty], colour: tokens.fg, symbol: 'cross', size: 12 }]),
-          points([{ name: 'z_e', x: [now.z[0]], y: [now.z[1]], colour: tokens.fg, size: 9 }]),
+          points([{ name: 'target $t$', x: [tx], y: [ty], colour: tokens.fg, symbol: 'cross', size: 12 }]),
+          points([{ name: '$z_e$', x: [now.z[0]], y: [now.z[1]], colour: tokens.fg, size: 9 }]),
           ...arrows.map((a) =>
             vectorField([{ from: [a.from[0], a.from[1]], to: tip(a), magnitude: 1 }], {
               colour: a.colour,
@@ -214,8 +220,8 @@ export function VqLossForces() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'latent z₁', limits: [-SPAN, SPAN] },
-          y: { label: 'latent z₂', limits: [-SPAN, SPAN] },
+          x: { label: 'latent $z_1$', limits: [-SPAN, SPAN] },
+          y: { label: 'latent $z_2$', limits: [-SPAN, SPAN] },
         },
       )
     },
@@ -228,7 +234,7 @@ export function VqLossForces() {
       height="auto"
       title="The three loss terms on one encoder output"
       playback={playback}
-      caption={`One encoder output z_e (black dot) and a codebook of three codes (coloured dots), in a two-dimensional latent space shaded by the code each point would snap to. The decoder is the identity, so the reconstruction term is ‖z_q − t‖² for the target t (black cross): the decoder wants the chosen code to sit at t. Every step of gradient descent moves z_e and the codes by the gradients of the terms that are switched on, each computed by autodiff from the loss written with stop-gradients. The arrows are each term's negative gradient, times ${ARROW}: the straight-through reconstruction gradient and the commitment pull act on z_e, the codebook pull on the chosen code. Lines trace the paths so far. Drag z_e's starting point and the target t. Try the terms one at a time. With the reconstruction term alone, the straight-through gradient 2(e_k − t) is the same at every step while z_e stays in one cell, so z_e moves in a straight line, crosses cells and never stops, and the codes never move: nothing but the codebook loss trains them. Adding the codebook loss makes the chosen code follow z_e to t. The commitment loss pulls z_e back towards its code: at β = 0, z_e runs ahead of the code and overshoots; at β = 2 the two move together, more slowly.`}
+      caption={`One encoder output $z_e$ (black dot) and a codebook of three codes (coloured dots), in a two-dimensional latent space shaded by the code each point would snap to. The decoder is the identity, so the reconstruction term is $\\|z_q - t\\|^2$ for the target $t$ (black cross): the decoder wants the chosen code to sit at $t$. Every step of gradient descent moves $z_e$ and the codes by the gradients of the terms that are switched on, each computed by autodiff from the loss written with stop-gradients. The arrows are each term's negative gradient, times ${ARROW}: the straight-through reconstruction gradient and the commitment pull act on $z_e$, the codebook pull on the chosen code. Lines trace the paths so far. Drag $z_e$'s starting point and the target $t$. Try the terms one at a time. With the reconstruction term alone, the straight-through gradient $2(e_k - t)$ is the same at every step while $z_e$ stays in one cell, so $z_e$ moves in a straight line, crosses cells and never stops, and the codes never move: nothing but the codebook loss trains them. Adding the codebook loss makes the chosen code follow $z_e$ to $t$. The commitment loss pulls $z_e$ back towards its code: at $\\beta = 0$, $z_e$ runs ahead of the code and overshoots; at $\\beta = 2$ the two move together, more slowly.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -238,13 +244,12 @@ export function VqLossForces() {
           </div>
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="commitment weight β"
+              label="commitment weight $\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0}
               max={4}
               ladder={[0, 0.1, 0.25, 1, 2]}
-              slider={false}
             />
             <NumberField
               label="step size"
@@ -253,7 +258,6 @@ export function VqLossForces() {
               min={0.01}
               max={0.4}
               ladder={[0.05, 0.1, 0.2]}
-              slider={false}
             />
             <NumberField
               label="steps"
@@ -263,18 +267,17 @@ export function VqLossForces() {
               max={300}
               integer
               ladder={[30, 60, 120]}
-              slider={false}
             />
           </div>
           <Player controller={playback} stamp={(s) => `step ${s} of ${path.length - 1}`} />
         </div>
       }
       readouts={[
-        { label: 'chosen code k*', value: String(now.k + 1) },
-        { label: '‖z_e − e_k*‖²', value: formatNumber(now.codebook) },
-        { label: 'reconstruction ‖z_q − t‖²', value: formatNumber(now.rec) },
+        { label: 'chosen code $k^*$', value: String(now.k + 1) },
+        { label: '$\\|z_e - e_{k^*}\\|^2$', value: formatNumber(now.codebook) },
+        { label: 'reconstruction $\\|z_q - t\\|^2$', value: formatNumber(now.rec) },
         { label: 'codebook loss', value: formatNumber(now.codebook) },
-        { label: 'commitment loss β‖z_e − e_k*‖²', value: formatNumber(now.commitment) },
+        { label: 'commitment loss $\\beta \\|z_e - e_{k^*}\\|^2$', value: formatNumber(now.commitment) },
       ]}
     >
       <div className="mx-auto w-full max-w-2xl">

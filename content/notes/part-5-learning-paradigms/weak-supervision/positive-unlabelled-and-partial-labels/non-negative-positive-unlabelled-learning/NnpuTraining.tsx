@@ -89,7 +89,7 @@ export function NnpuTraining() {
         {
           figure: fig,
           x: { label: 'training step', limits: [0, Math.max(1, last)] },
-          y: { label: 'R̂u⁻ − π R̂p⁻ (training)', limits: [-0.6, 0.6] },
+          y: { label: '$\\hat{R}_u^{-} - \\pi\\hat{R}_p^{-}$ (training)', limits: [-0.6, 0.6] },
         },
       ),
     [run, xs, last, stale, t],
@@ -143,47 +143,43 @@ export function NnpuTraining() {
       width="fill"
       height="auto"
       title="The unbiased PU risk goes negative; the non-negative one does not"
-      caption={`Positive-unlabelled data from the engine's generator: two Gaussian classes in d dimensions whose means are ${SEPARATION} apart, class prior π, n_p labelled positives and an independent unlabelled sample of n_u points. The same ReLU network (two hidden layers of ${HIDDEN} units) is trained by full-batch Adam three times from the same start: on the unbiased PU risk (uPU), on the non-negative risk (nnPU: when the negative-class estimate is below zero the step ascends it instead), both with the sigmoid loss, and on the logistic loss with unlabelled points taken as negatives. Left: the empirical negative-class risk R̂u⁻ − π R̂p⁻ on the training data. Its population value is (1 − π) times the risk on the negatives and cannot be negative; with the sigmoid loss its empirical value cannot fall below −π. Right: the error on 1000 fresh labelled points. With the defaults uPU's estimate falls to about −0.35 within 200 steps and its test error rises from about 0.14 to 0.27, while nnPU holds its estimate at zero and its error near 0.15. The naive fit predicts too few positives and ends near 0.31. With 200 labelled positives the uPU estimate stops near −0.13 and the two errors differ by about 0.01.`}
+      caption={`Positive-unlabelled data from the engine's generator: two Gaussian classes in $d$ dimensions whose means are ${SEPARATION} apart, class prior $\\pi$, $n_p$ labelled positives and an independent unlabelled sample of $n_u$ points. The same ReLU network (two hidden layers of ${HIDDEN} units) is trained by full-batch Adam three times from the same start: on the unbiased PU risk (uPU), on the non-negative risk (nnPU: when the negative-class estimate is below zero the step ascends it instead), both with the sigmoid loss, and on the logistic loss with unlabelled points taken as negatives. Left: the empirical negative-class risk $\\hat{R}_u^{-} - \\pi\\hat{R}_p^{-}$ on the training data. Its population value is $(1 - \\pi)$ times the risk on the negatives and cannot be negative; with the sigmoid loss its empirical value cannot fall below $-\\pi$. Right: the error on 1000 fresh labelled points. With the defaults uPU's estimate falls to about −0.35 within 200 steps and its test error rises from about 0.14 to 0.27, while nnPU holds its estimate at zero and its error near 0.15. The naive fit predicts too few positives and ends near 0.31. With 200 labelled positives the uPU estimate stops near −0.13 and the two errors differ by about 0.01.`}
       controls={
         <>
           <NumberField
-            label="class prior π"
+            label="class prior $\pi$"
             value={prior}
             onChange={(v) => set({ prior: v })}
             min={0.1}
             max={0.8}
             step={0.05}
-            slider={false}
           />
           <NumberField
-            label="labelled positives n_p"
+            label="labelled positives $n_p$"
             value={positives}
             onChange={(v) => set({ positives: v })}
             min={10}
             max={400}
             integer
             ladder={[20, 50, 100, 300]}
-            slider={false}
           />
           <NumberField
-            label="unlabelled points n_u"
+            label="unlabelled points $n_u$"
             value={unlabelled}
             onChange={(v) => set({ unlabelled: v })}
             min={50}
             max={1000}
             integer
             ladder={[100, 300, 1000]}
-            slider={false}
           />
           <NumberField
-            label="features d"
+            label="features $d$"
             value={features}
             onChange={(v) => set({ features: v })}
             min={2}
             max={50}
             integer
             ladder={[2, 5, 20, 50]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -193,7 +189,6 @@ export function NnpuTraining() {
             max={500}
             integer
             ladder={[50, 200, 400]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -203,17 +198,8 @@ export function NnpuTraining() {
             max={0.1}
             step={0.0005}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

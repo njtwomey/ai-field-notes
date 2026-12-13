@@ -81,11 +81,11 @@ export function HistogramTransport() {
     (fig: Figure) =>
       cartesian(
         [
-          histogram(BINS, { bins: EDGES, weights: a, name: 'a (source)', colour: tokens.tab0, opacity: 1 }),
+          histogram(BINS, { bins: EDGES, weights: a, name: '$a$ (source)', colour: tokens.tab0, opacity: 1 }),
           histogram(BINS, {
             bins: EDGES,
             weights: b.map((v) => -v),
-            name: 'b (target, drawn downwards)',
+            name: '$b$ (target, drawn downwards)',
             colour: tokens.tab1,
             opacity: 1,
           }),
@@ -104,12 +104,12 @@ export function HistogramTransport() {
         smooth: 'cells',
         range: [0, 0.3],
         ramp: palette.sequential,
-        label: 'mass P_ij',
+        label: 'mass $P_{ij}$',
       }),
     [r],
   )
   const buildPlan = useCallback(
-    (fig: Figure) => cartesian([plan], { figure: fig, x: { label: 'target bin j' }, y: { label: 'source bin i' } }),
+    (fig: Figure) => cartesian([plan], { figure: fig, x: { label: 'target bin $j$' }, y: { label: 'source bin $i$' } }),
     [plan],
   )
 
@@ -121,9 +121,9 @@ export function HistogramTransport() {
       return cartesian(
         [
           lines([
-            { name: '|A − B| (area = EMD)', ...sg, colour: tokens.muted, area: true },
-            { name: 'CDF of a', ...sa, colour: tokens.tab0 },
-            { name: 'CDF of b', ...sb, colour: tokens.tab1 },
+            { name: '$|A - B|$ (area = EMD)', ...sg, colour: tokens.muted, area: true },
+            { name: 'CDF of $a$', ...sa, colour: tokens.tab0 },
+            { name: 'CDF of $b$', ...sb, colour: tokens.tab1 },
           ]),
         ],
         { figure: fig, x: { label: 'bin', limits: CDF_X }, y: { label: 'cumulative mass', limits: [0, 1.05] } },
@@ -147,7 +147,7 @@ export function HistogramTransport() {
       width="fill"
       height="auto"
       title="Moving one histogram onto another"
-      caption="Drag the top of any bar of a, or the bottom of any bar of b, to change its mass. Each histogram is rescaled to total mass 1. Arrows show mass that moves between bins, from the middle of a source bar to the middle of a target bar; the matrix shows how much. The EMD is the shaded area between the two CDFs. With the disjoint presets, total variation and Jensen–Shannon stay at their maxima while the EMD grows with the gap."
+      caption="Drag the top of any bar of $a$, or the bottom of any bar of $b$, to change its mass. Each histogram is rescaled to total mass 1. Arrows show mass that moves between bins, from the middle of a source bar to the middle of a target bar; the matrix shows how much. The EMD is the shaded area between the two CDFs. With the disjoint presets, total variation and Jensen–Shannon stay at their maxima while the EMD grows with the gap."
       controls={
         <>
           <Button variant="outline" size="sm" onClick={preset('overlapping')}>
@@ -166,7 +166,7 @@ export function HistogramTransport() {
         { label: 'mass moved', value: formatNumber(r.moved) },
         { label: 'TV', value: formatNumber(tvDist(r.p, r.q)) },
         { label: 'JS (nats, max 0.693)', value: formatNumber(jsDiv(r.p, r.q)) },
-        { label: 'KL(a ‖ b)', value: fmt(klDiv(r.p, r.q)) },
+        { label: '$\\mathrm{KL}(a \\,\\|\\, b)$', value: fmt(klDiv(r.p, r.q)) },
       ]}
     >
       <div className="flex flex-col gap-4">

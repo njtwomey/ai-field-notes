@@ -83,12 +83,21 @@ export function AcquisitionGallery() {
     (fig: Figure) =>
       cartesian(
         [
-          band([{ name: 'μₜ ± 2σₜ', x: r.grid, lower: r.lower, upper: r.upper, colour: t.tab0, opacity: 0.18 }]),
+          band([
+            {
+              name: '$\\mu_t \\pm 2\\sigma_t$',
+              x: r.grid,
+              lower: r.lower,
+              upper: r.upper,
+              colour: t.tab0,
+              opacity: 0.18,
+            },
+          ]),
           lines([
-            { name: 'objective f', x: r.grid, y: r.truth, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-            { name: 'posterior mean μₜ', x: r.grid, y: r.mean, colour: t.tab0, width: 2 },
+            { name: 'objective $f$', x: r.grid, y: r.truth, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'posterior mean $\\mu_t$', x: r.grid, y: r.mean, colour: t.tab0, width: 2 },
             { name: 'posterior draw', x: r.grid, y: r.draw, colour: t.tab2, width: 1.5 },
-            { name: 'incumbent f*ₜ', x: [0, 1], y: [r.best, r.best], colour: t.muted, width: 1, opacity: 0.7 },
+            { name: 'incumbent $f^*_t$', x: [0, 1], y: [r.best, r.best], colour: t.muted, width: 1, opacity: 0.7 },
           ]),
           points([
             { name: 'evaluations', x: r.xs, y: r.ys, colour: t.tab1, size: 8 },
@@ -98,8 +107,8 @@ export function AcquisitionGallery() {
         {
           figure: fig,
           title: 'posterior',
-          x: { label: 'hyperparameter λ', limits: [0, 1] },
-          y: { label: 'f(λ)', limits: [-12, 20] },
+          x: { label: 'hyperparameter $\\lambda$', limits: [0, 1] },
+          y: { label: '$f(\\lambda)$', limits: [-12, 20] },
         },
       ),
     [r, t],
@@ -124,8 +133,8 @@ export function AcquisitionGallery() {
         {
           figure: fig,
           title: 'acquisitions',
-          x: { label: 'hyperparameter λ', limits: [0, 1] },
-          y: { label: 'score, rescaled to [0, 1]', limits: [0, 1.05] },
+          x: { label: 'hyperparameter $\\lambda$', limits: [0, 1] },
+          y: { label: 'score, rescaled to $[0, 1]$', limits: [0, 1.05] },
         },
       ),
     [r, acquisitions],
@@ -136,17 +145,16 @@ export function AcquisitionGallery() {
       width="fill"
       height="auto"
       title="Four acquisitions and a Thompson draw on one posterior"
-      caption="Top: the Forrester objective (dashed), the Gaussian-process posterior after t evaluations (mean and ±2 sd band), the incumbent, and one joint draw from the posterior with its minimum marked: Thompson sampling would evaluate there. Bottom: probability of improvement, expected improvement, the confidence bound −(μ − √β σ) and max-value entropy search over the 201 candidates, each rescaled to [0, 1] so their shapes can be compared; the dots mark each one's maximum, the point it would evaluate next. Raise ξ to move PI and EI away from the incumbent, raise β to widen the confidence bound, and change the seed for another design and another draw."
+      caption="Top: the Forrester objective (dashed), the Gaussian-process posterior after $t$ evaluations (mean and ±2 sd band), the incumbent, and one joint draw from the posterior with its minimum marked: Thompson sampling would evaluate there. Bottom: probability of improvement, expected improvement, the confidence bound $-(\mu - \sqrt{\beta}\,\sigma)$ and max-value entropy search over the 201 candidates, each rescaled to $[0, 1]$ so their shapes can be compared; the dots mark each one's maximum, the point it would evaluate next. Raise $\xi$ to move PI and EI away from the incumbent, raise $\beta$ to widen the confidence bound, and change the seed for another design and another draw."
       controls={
         <>
           <NumberField
-            label="evaluations t"
+            label="evaluations $t$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
             max={15}
             integer
-            slider={false}
             ladder={[3, 4, 6, 10]}
           />
           <NumberField
@@ -156,36 +164,33 @@ export function AcquisitionGallery() {
             min={0}
             max={99}
             integer
-            slider={false}
             ladder={[1, 2, 3, 4]}
           />
           <NumberField
-            label="margin ξ of PI and EI"
+            label="margin $\xi$ of PI and EI"
             value={xi}
             onChange={(v) => set({ xi: v })}
             min={0}
             max={5}
-            slider={false}
             ladder={[0, 0.1, 0.5, 1]}
           />
           <NumberField
-            label="confidence weight β"
+            label="confidence weight $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0}
             max={100}
-            slider={false}
             ladder={[0.25, 1, 4, 16]}
           />
         </>
       }
       readouts={[
-        { label: 'incumbent f*ₜ', value: formatNumber(r.best) },
-        { label: 'PI chooses λ', value: formatNumber(r.grid[r.scores.pi.arg]) },
-        { label: 'EI chooses λ', value: formatNumber(r.grid[r.scores.ei.arg]) },
-        { label: 'bound chooses λ', value: formatNumber(r.grid[r.scores.lcb.arg]) },
-        { label: 'MES chooses λ', value: formatNumber(r.grid[r.scores.mes.arg]) },
-        { label: 'Thompson chooses λ', value: formatNumber(r.grid[r.drawArg]) },
+        { label: 'incumbent $f^*_t$', value: formatNumber(r.best) },
+        { label: 'PI chooses $\\lambda$', value: formatNumber(r.grid[r.scores.pi.arg]) },
+        { label: 'EI chooses $\\lambda$', value: formatNumber(r.grid[r.scores.ei.arg]) },
+        { label: 'bound chooses $\\lambda$', value: formatNumber(r.grid[r.scores.lcb.arg]) },
+        { label: 'MES chooses $\\lambda$', value: formatNumber(r.grid[r.scores.mes.arg]) },
+        { label: 'Thompson chooses $\\lambda$', value: formatNumber(r.grid[r.drawArg]) },
       ]}
     >
       <div className="flex flex-col gap-2">

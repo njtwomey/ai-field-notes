@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { joinPaths } from '../_shared/sde'
@@ -26,9 +26,9 @@ const FUNCS: Record<
   F,
   { f: (w: number) => number; ito: (t: number) => number; label: string; range: [number, number] }
 > = {
-  square: { f: (w) => w * w, ito: (t) => t, label: 'W²', range: [0, 6] },
-  exp: { f: (w) => Math.exp(w), ito: (t) => Math.exp(t / 2), label: 'eᵂ', range: [0, 6] },
-  cos: { f: (w) => Math.cos(w), ito: (t) => Math.exp(-t / 2), label: 'cos W', range: [-1, 1] },
+  square: { f: (w) => w * w, ito: (t) => t, label: '$W^2$', range: [0, 6] },
+  exp: { f: (w) => Math.exp(w), ito: (t) => Math.exp(t / 2), label: '$e^W$', range: [0, 6] },
+  cos: { f: (w) => Math.cos(w), ito: (t) => Math.exp(-t / 2), label: '$\\cos W$', range: [-1, 1] },
 }
 
 const OPTIONS: { value: F; label: string }[] = (Object.keys(FUNCS) as F[]).map((key) => ({
@@ -65,7 +65,7 @@ export function ItoMeans() {
     const { f, ito } = FUNCS[state.which]
     const shown = joinPaths(paths.slice(0, state.count).map((w) => ({ x: TIMES, y: TIMES.map((_, k) => f(w[k])) })))
     return [
-      { name: 'paths of f(W_t)', ...shown, colour: tk.tab3, ...(state.count > 1 ? { width: 1, opacity: 0.45 } : {}) },
+      { name: 'paths of $f(W_t)$', ...shown, colour: tk.tab3, ...(state.count > 1 ? { width: 1, opacity: 0.45 } : {}) },
       { name: 'average of 2,000 paths', x: TIMES, y: mean, colour: tk.tab0 },
       { name: "Itô's lemma", x: TIMES, y: TIMES.map(ito), colour: tk.tab1, dash: 'dashed' as const },
       { name: 'ordinary chain rule', x: TIMES, y: TIMES.map(() => f(0)), colour: tk.tab2, dash: 'dashed' as const },
@@ -78,8 +78,8 @@ export function ItoMeans() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 't', limits: [0, T] },
-        y: { label: `f(W_t) = ${label}`, limits: range },
+        x: { label: '$t$', limits: [0, T] },
+        y: { label: `$f(W_t)$ = ${label}`, limits: range },
       }),
     [curves, label, range],
   )
@@ -88,12 +88,12 @@ export function ItoMeans() {
       width="fill"
       height="auto"
       title="Itô's lemma predicts the mean; the ordinary chain rule does not"
-      caption="The light lines are simulated paths of f(Wₜ); the paths field sets how many are drawn. The solid line averages 2,000 such paths. The ordinary chain rule, df = f′(W) dW, has mean zero and predicts that the average stays at f(0). Itô's lemma adds ½f″(W) dt and predicts t for W², e^{t/2} for eᵂ and e^{−t/2} for cos W; the simulated average follows it. Drag the vertical line to read the values at another time."
+      caption="The light lines are simulated paths of $f(W_t)$; the paths field sets how many are drawn. The solid line averages 2,000 such paths. The ordinary chain rule, $df = f'(W)\,dW$, has mean zero and predicts that the average stays at $f(0)$. Itô's lemma adds $\frac{1}{2} f''(W)\,dt$ and predicts $t$ for $W^2$, $e^{t/2}$ for $e^W$ and $e^{-t/2}$ for $\cos W$; the simulated average follows it. Drag the vertical line to read the values at another time."
       controls={
         <>
-          <Choice label="f(W)" value={state.which} options={OPTIONS} onChange={(v) => set({ which: v })} />
+          <Choice label="$f(W)$" value={state.which} options={OPTIONS} onChange={(v) => set({ which: v })} />
           <NumberField
-            label="time t"
+            label="time $t$"
             value={state.t}
             onChange={(v) => set({ t: snapT(v) })}
             min={0}
@@ -129,7 +129,7 @@ export function ItoMeans() {
             min={0}
             max={T}
             step={0.05}
-            label="t"
+            label="$t$"
           />
         }
       />

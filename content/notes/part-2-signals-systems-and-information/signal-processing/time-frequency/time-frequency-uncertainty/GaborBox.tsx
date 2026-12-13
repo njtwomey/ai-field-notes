@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fft } from 'omai-engine/numerics/fourier'
 import { getWindow } from 'omai-engine/signal'
@@ -69,7 +69,7 @@ export function GaborBox() {
 
   const buildTime = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'w(t)', ...r.time, colour: tokens.tab0, area: true }])], {
+      cartesian([lines([{ name: '$w(t)$', ...r.time, colour: tokens.tab0, area: true }])], {
         figure: fig,
         x: { label: 'time (ms)', limits: [-r.timeSpan, r.timeSpan] },
         y: { label: 'amplitude', limits: [0, 1.05] },
@@ -78,7 +78,7 @@ export function GaborBox() {
   )
   const buildSpectrum = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|W(f)|', ...r.spec, colour: tokens.tab1, area: true }])], {
+      cartesian([lines([{ name: '$|W(f)|$', ...r.spec, colour: tokens.tab1, area: true }])], {
         figure: fig,
         x: { label: 'frequency (Hz)', limits: [-r.freqSpan, r.freqSpan] },
         y: { label: 'relative magnitude', limits: [0, 1.05] },
@@ -91,7 +91,7 @@ export function GaborBox() {
       width="fill"
       height="auto"
       title="A window cannot be narrow in time and frequency at once"
-      caption="Left: the window in time. Right: its magnitude spectrum. The readouts measure each spread as the standard deviation of the normalised energy, |w(t)|² in time and |W(f)|² in frequency. Narrowing the window in time widens it in frequency, and the product σ_t σ_f never falls below 1/(4π) ≈ 0.0796. The Gaussian meets the bound exactly at every width; Hann and Blackman windows, shown spanning six widths, come within a few per cent."
+      caption="Left: the window in time. Right: its magnitude spectrum. The readouts measure each spread as the standard deviation of the normalised energy, $|w(t)|^2$ in time and $|W(f)|^2$ in frequency. Narrowing the window in time widens it in frequency, and the product $\sigma_t \sigma_f$ never falls below $1/(4\pi) \approx 0.0796$. The Gaussian meets the bound exactly at every width; Hann and Blackman windows, shown spanning six widths, come within a few per cent."
       controls={
         <>
           <Choice label="window" value={values.shape} onChange={(v) => set({ shape: v })} options={SHAPES} />
@@ -108,10 +108,10 @@ export function GaborBox() {
         </>
       }
       readouts={[
-        { label: 'σ_t', value: `${formatNumber(1000 * r.sigmaT)} ms` },
-        { label: 'σ_f', value: `${formatNumber(r.sigmaF)} Hz` },
-        { label: 'σ_t σ_f', value: formatNumber(r.sigmaT * r.sigmaF) },
-        { label: 'ratio to 1/(4π)', value: formatNumber((r.sigmaT * r.sigmaF) / BOUND) },
+        { label: '$\\sigma_t$', value: `${formatNumber(1000 * r.sigmaT)} ms` },
+        { label: '$\\sigma_f$', value: `${formatNumber(r.sigmaF)} Hz` },
+        { label: '$\\sigma_t \\sigma_f$', value: formatNumber(r.sigmaT * r.sigmaF) },
+        { label: 'ratio to $1/(4\\pi)$', value: formatNumber((r.sigmaT * r.sigmaF) / BOUND) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

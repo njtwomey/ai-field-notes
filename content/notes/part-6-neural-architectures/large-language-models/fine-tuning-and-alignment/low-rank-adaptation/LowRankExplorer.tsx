@@ -2,18 +2,18 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -36,23 +36,23 @@ type Optimiser = 'sgd' | 'adam'
 type Init = 'lora' | 'pissa'
 type Spectrum = 'power' | 'low-rank-plus-noise'
 const SCALES: { value: Scale; label: string }[] = [
-  { value: 'inverse', label: 'α/r (LoRA)' },
-  { value: 'inverse-sqrt', label: 'α/√r (rsLoRA)' },
+  { value: 'inverse', label: '$\\alpha/r$ (LoRA)' },
+  { value: 'inverse-sqrt', label: '$\\alpha/\\sqrt{r}$ (rsLoRA)' },
 ]
 const OPTIMISERS: { value: Optimiser; label: string }[] = [
   { value: 'sgd', label: 'gradient descent' },
   { value: 'adam', label: 'Adam' },
 ]
 const INITS: { value: Init; label: string }[] = [
-  { value: 'lora', label: 'LoRA: B = 0, A random' },
-  { value: 'pissa', label: 'PiSSA: top-r singular directions' },
+  { value: 'lora', label: 'LoRA: $B = 0$, $A$ random' },
+  { value: 'pissa', label: 'PiSSA: top-$r$ singular directions' },
 ]
 const SPECTRA: { value: Spectrum; label: string }[] = [
-  { value: 'power', label: 'power law σᵢ = i^−d' },
+  { value: 'power', label: 'power law $\\sigma_i = i^{-d}$' },
   { value: 'low-rank-plus-noise', label: 'rank 4 plus noise' },
 ]
 
-const name = (rank: number) => `r = ${rank}`
+const name = (rank: number) => `$r$ = ${rank}`
 
 export function LowRankExplorer() {
   const t = useTokens()
@@ -175,8 +175,8 @@ export function LowRankExplorer() {
         figure: fig,
         x: { label: 'step', limits: [0, runSteps] },
         y: logLoss
-          ? { label: '½‖sBA − ΔW‖²', scale: 'log' }
-          : { label: '½‖sBA − ΔW‖²', limits: { kind: 'auto', includeZero: true } },
+          ? { label: '$\\tfrac{1}{2}\\|sBA - \\Delta W\\|^2$', scale: 'log' }
+          : { label: '$\\tfrac{1}{2}\\|sBA - \\Delta W\\|^2$', limits: { kind: 'auto', includeZero: true } },
       })
     },
     [runs, stepAxis, runSteps, atStep, logLoss, fade, t],
@@ -192,7 +192,7 @@ export function LowRankExplorer() {
               x: INDEX_AXIS,
               height: main.fit.targetSpectrum,
               width: 0.7,
-              name: 'target ΔW',
+              name: 'target $\\Delta W$',
               colour: t.muted,
               opacity: 1,
             },
@@ -224,7 +224,7 @@ export function LowRankExplorer() {
       }
       return cartesian(layers, {
         figure: fig,
-        x: { label: 'singular value index i', limits: [0.5, SIZE + 0.5] },
+        x: { label: 'singular value index $i$', limits: [0.5, SIZE + 0.5] },
         y: { label: 'singular value', limits: { kind: 'auto', includeZero: true } },
       })
     },
@@ -237,47 +237,52 @@ export function LowRankExplorer() {
       height="auto"
       title="LoRA rank explorer"
       playback={playback}
-      caption={`A target change ΔW (${SIZE} × ${SIZE}, random singular vectors, the chosen spectrum) is fitted by s·B·A, with B ${SIZE} × r and A r × ${SIZE}, by minimising ½‖sBA − ΔW‖² from LoRA's start (B = 0) or PiSSA's (the target's best rank-r approximation), with α = ${ALPHA}. Three ranks run at once: r and the ranks a factor of 4 either side. Left: the loss by step, each rank's Eckart–Young floor, ½ Σ σᵢ² over i > r, dashed in its colour; no rank-r update gets below its floor. Right: the target's singular values (grey) and those of the learned update sBA at the played step (one curve per rank). Drag the rank guide on the right, or set r. Play the steps: from B = 0 each rank fills in the target's top r singular values, largest first, and then stops; the values past r stay at zero. With the default settings and gradient descent, α/r slows each larger rank: rank 64 takes about six times as many steps as rank 4 to close half of its gap to its floor. α/√r brings the three within a factor of about three. At step 300, α/r leaves rank 64 above rank 16; α/√r puts it lowest. With Adam the conventions trade places: α/r keeps ranks 16 and 64 together and rank 4 within a factor of two, while α/√r lets rank 64 close half its gap about six times as fast as rank 4. PiSSA starts every rank at its floor. Gradient descent stays there. Adam first rises a little off it, because it scales the rounding-level gradient up to a step of the learning rate, and then returns.`}
+      caption={`A target change $\\Delta W$ (${SIZE} × ${SIZE}, random singular vectors, the chosen spectrum) is fitted by $s B A$, with $B$ ${SIZE} × $r$ and $A$ $r$ × ${SIZE}, by minimising $\\tfrac{1}{2}\\|sBA - \\Delta W\\|^2$ from LoRA's start ($B = 0$) or PiSSA's (the target's best rank-$r$ approximation), with $\\alpha$ = ${ALPHA}. Three ranks run at once: $r$ and the ranks a factor of 4 either side. Left: the loss by step, each rank's Eckart–Young floor, $\\tfrac{1}{2} \\sum_{i > r} \\sigma_i^2$, dashed in its colour; no rank-$r$ update gets below its floor. Right: the target's singular values (grey) and those of the learned update $sBA$ at the played step (one curve per rank). Drag the rank guide on the right, or set $r$. Play the steps: from $B = 0$ each rank fills in the target's top $r$ singular values, largest first, and then stops; the values past $r$ stay at zero. With the default settings and gradient descent, $\\alpha/r$ slows each larger rank: rank 64 takes about six times as many steps as rank 4 to close half of its gap to its floor. $\\alpha/\\sqrt{r}$ brings the three within a factor of about three. At step 300, $\\alpha/r$ leaves rank 64 above rank 16; $\\alpha/\\sqrt{r}$ puts it lowest. With Adam the conventions trade places: $\\alpha/r$ keeps ranks 16 and 64 together and rank 4 within a factor of two, while $\\alpha/\\sqrt{r}$ lets rank 64 close half its gap about six times as fast as rank 4. PiSSA starts every rank at its floor. Gradient descent stays there. Adam first rises a little off it, because it scales the rounding-level gradient up to a step of the learning rate, and then returns.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
-            <NumberField label="rank r" value={r} onChange={(v) => set({ r: v })} min={1} max={SIZE} step={1} integer />
-            <Choice label="scale s" value={scale} options={SCALES} onChange={(v) => set({ scale: v })} />
+            <NumberField
+              label="rank $r$"
+              value={r}
+              onChange={(v) => set({ r: v })}
+              min={1}
+              max={SIZE}
+              step={1}
+              integer
+            />
+            <Choice label="scale $s$" value={scale} options={SCALES} onChange={(v) => set({ scale: v })} />
             <Choice label="optimiser" value={optimiser} options={OPTIMISERS} onChange={(v) => set({ optimiser: v })} />
             {optimiser === 'sgd' ? (
               <NumberField
-                label="learning rate η"
+                label="learning rate $\eta$"
                 value={sgdRate}
                 onChange={(v) => set({ sgdRate: v })}
                 min={0.0001}
                 max={1}
                 log
                 ladder={[0.01, 0.02, 0.05, 0.1]}
-                slider={false}
               />
             ) : (
               <NumberField
-                label="learning rate η"
+                label="learning rate $\eta$"
                 value={adamRate}
                 onChange={(v) => set({ adamRate: v })}
                 min={0.00001}
                 max={0.1}
                 log
                 ladder={[0.001, 0.002, 0.005, 0.01, 0.02]}
-                slider={false}
               />
             )}
             <Select label="start" value={init} options={INITS} onChange={(v) => set({ init: v })} />
             <Select label="target spectrum" value={spectrum} options={SPECTRA} onChange={(v) => set({ spectrum: v })} />
             {spectrum === 'power' && (
               <NumberField
-                label="decay d"
+                label="decay $d$"
                 value={decay}
                 onChange={(v) => set({ decay: v })}
                 min={0}
                 max={3}
                 ladder={[0, 0.5, 1, 2]}
-                slider={false}
               />
             )}
             <NumberField
@@ -288,17 +293,8 @@ export function LowRankExplorer() {
               max={1000}
               integer
               ladder={[100, 300, 1000]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
             <Toggle label="log loss axis" value={logLoss} onChange={(v) => set({ logLoss: v })} />
           </div>
           <Player
@@ -318,7 +314,7 @@ export function LowRankExplorer() {
                 label: `${name(run.rank)}: loss at step ${atStep} (floor)`,
                 value: `${formatNumber(run.fit.losses[atStep] ?? Number.NaN)} (${formatNumber(run.fit.floor)})`,
               })),
-              { label: `scale s at r = ${main.rank}`, value: formatNumber(main.fit.scale) },
+              { label: `scale $s$ at $r$ = ${main.rank}`, value: formatNumber(main.fit.scale) },
             ]
           : [{ label: 'fitting', value: `${Math.round(job.progress * 100)}%` }]
       }
@@ -340,7 +336,7 @@ export function LowRankExplorer() {
                 min={1}
                 max={SIZE}
                 step={1}
-                label={`rank r = ${r}`}
+                label={`rank $r$ = ${r}`}
               />
             }
           />

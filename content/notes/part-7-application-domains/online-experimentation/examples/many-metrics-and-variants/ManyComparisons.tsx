@@ -2,14 +2,14 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -121,7 +121,7 @@ export function ManyComparisons() {
           ...(sets.length > 0 ? [points(sets)] : []),
           lines([
             {
-              name: 'α, uncorrected',
+              name: '$\\alpha$, uncorrected',
               x: [0.5, m + 0.5],
               y: [-Math.log10(a), -Math.log10(a)],
               colour: t.tab0,
@@ -129,7 +129,7 @@ export function ManyComparisons() {
               width: 2,
             },
             {
-              name: 'α / (mk), Bonferroni',
+              name: '$\\alpha / (mk)$, Bonferroni',
               x: [0.5, m + 0.5],
               y: [-Math.log10(a / n), -Math.log10(a / n)],
               colour: t.tab2,
@@ -138,7 +138,7 @@ export function ManyComparisons() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'metric', limits: detailX }, y: { label: '−log₁₀ p', limits: detailY } },
+        { figure: fig, x: { label: 'metric', limits: detailX }, y: { label: '$-\\log_{10} p$', limits: detailY } },
       )
     },
     [detail, m, a, n, detailX, detailY, t],
@@ -162,20 +162,20 @@ export function ManyComparisons() {
         [
           lines([
             {
-              name: '1 − (1 − α)ⁿ, independent tests',
+              name: '$1 - (1 - \\alpha)^n$, independent tests',
               x: counts,
               y: counts.map((c) => 1 - (1 - a) ** c),
               colour: t.tab0,
               width: 2,
             },
-            { name: 'α', x: [1, MAX_COMPARISONS], y: [a, a], colour: t.tab2, dash: 'dashed', width: 2 },
+            { name: '$\\alpha$', x: [1, MAX_COMPARISONS], y: [a, a], colour: t.tab2, dash: 'dashed', width: 2 },
           ]),
           points(sets),
         ],
         {
           figure: fig,
-          x: { label: 'comparisons mk', limits: curveX },
-          y: { label: 'P(at least one false positive)', limits: [0, 1] },
+          x: { label: 'comparisons $mk$', limits: curveX },
+          y: { label: '$P$(at least one false positive)', limits: [0, 1] },
         },
       )
     },
@@ -187,11 +187,11 @@ export function ManyComparisons() {
       width="fill"
       height="auto"
       title="Search enough comparisons and one will win"
-      caption="Every comparison here is null: no variant changes any metric. The left chart shows one experiment's p-values on a −log₁₀ scale, one column per metric with the variants side by side; points above the line are declared significant. The right chart shows how often an experiment produces at least one false positive, against the number of comparisons mk. Variants share a control, so their comparisons are correlated and the rate sits a little below the independence curve. Choose a correction to bring the rate back to α."
+      caption="Every comparison here is null: no variant changes any metric. The left chart shows one experiment's p-values on a $-\log_{10}$ scale, one column per metric with the variants side by side; points above the line are declared significant. The right chart shows how often an experiment produces at least one false positive, against the number of comparisons $mk$. Variants share a control, so their comparisons are correlated and the rate sits a little below the independence curve. Choose a correction to bring the rate back to $\alpha$."
       controls={
         <>
           <NumberField
-            label="metrics m"
+            label="metrics $m$"
             value={m}
             onChange={(v) => set({ metrics: v })}
             min={1}
@@ -200,7 +200,7 @@ export function ManyComparisons() {
             integer
           />
           <NumberField
-            label="variants k"
+            label="variants $k$"
             value={k}
             onChange={(v) => set({ variants: v })}
             min={1}
@@ -208,7 +208,7 @@ export function ManyComparisons() {
             step={1}
             integer
           />
-          <Choice label="α" value={values.alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Choice label="$\alpha$" value={values.alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
           <Select label="correction" value={method} options={CORRECTIONS} onChange={(v) => set({ method: v })} />
           <NumberField
             label="experiment shown"
@@ -223,11 +223,11 @@ export function ManyComparisons() {
         </>
       }
       readouts={[
-        { label: 'comparisons mk', value: String(n) },
-        { label: '1 − (1 − α)^mk', value: formatNumber(1 - (1 - a) ** n) },
-        { label: 'P(≥ 1 false positive), uncorrected', value: formatNumber(r.anyRaw) },
+        { label: 'comparisons $mk$', value: String(n) },
+        { label: '$1 - (1 - \\alpha)^{mk}$', value: formatNumber(1 - (1 - a) ** n) },
+        { label: '$P(\\geq 1$ false positive), uncorrected', value: formatNumber(r.anyRaw) },
         {
-          label: `P(≥ 1 false positive), ${method === 'none' ? 'no correction' : (CORRECTIONS.find((c) => c.value === method)?.label ?? method)}`,
+          label: `$P(\\geq 1$ false positive), ${method === 'none' ? 'no correction' : (CORRECTIONS.find((c) => c.value === method)?.label ?? method)}`,
           value: formatNumber(r.anyCorrected),
         },
       ]}

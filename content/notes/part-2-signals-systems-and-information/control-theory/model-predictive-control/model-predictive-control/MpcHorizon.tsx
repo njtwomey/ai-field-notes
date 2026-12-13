@@ -132,12 +132,12 @@ export function MpcHorizon() {
             { name: 'target', x: [0, STEPS * H], y: [0, 0], colour: tokens.muted },
             { name: 'MPC', x: T, y: mpc.pos, colour: tokens.tab0 },
             { name: 'saturated LQR', x: T, y: sat.pos, colour: tokens.tab1, dash: 'dashed' },
-            { name: 'plan made at step k', x: plan.map((_, j) => (k + j) * H), y: plan, colour: tokens.tab2 },
+            { name: 'plan made at step $k$', x: plan.map((_, j) => (k + j) * H), y: plan, colour: tokens.tab2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'time t (s)', limits: [0, STEPS * H] },
+          x: { label: 'time $t$ (s)', limits: [0, STEPS * H] },
           y: { label: 'position', limits: [-6, 5] },
         },
       ),
@@ -162,8 +162,8 @@ export function MpcHorizon() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (s)', limits: [0, STEPS * H] },
-          y: { label: 'input u', limits: uRange },
+          x: { label: 'time $t$ (s)', limits: [0, STEPS * H] },
+          y: { label: 'input $u$', limits: uRange },
         },
       ),
     [mpc, sat, values.umax, uRange, tokens],
@@ -174,11 +174,11 @@ export function MpcHorizon() {
       width="fill"
       height="auto"
       title="Receding horizon with an input limit"
-      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to |u| ≤ u_max; sample time 0.2 s, stage cost position² + 0.01·u². At every step MPC solves a quadratic program over the next N inputs, applies the first, and re-plans. The coloured segment is the plan made at step k: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost xᵀPx from the LQR makes even N = 1 behave like saturated LQR, and a longer horizon lets the controller brake in time."
+      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to $|u| \le u_{\max}$; sample time 0.2 s, stage cost $\text{position}^2 + 0.01 u^2$. At every step MPC solves a quadratic program over the next $N$ inputs, applies the first, and re-plans. The coloured segment is the plan made at step $k$: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost $x^\top P x$ from the LQR makes even $N = 1$ behave like saturated LQR, and a longer horizon lets the controller brake in time."
       controls={
         <>
           <NumberField
-            label="horizon N (steps)"
+            label="horizon $N$ (steps)"
             value={values.horizon}
             onChange={(v) => set({ horizon: v })}
             min={1}
@@ -187,16 +187,16 @@ export function MpcHorizon() {
             integer
           />
           <NumberField
-            label="input limit u_max"
+            label="input limit $u_{\max}$"
             value={values.umax}
             onChange={(v) => set({ umax: v })}
             min={0.25}
             max={3}
             step={0.05}
           />
-          <Toggle label="terminal cost xᵀPx" value={values.terminal} onChange={(v) => set({ terminal: v })} />
+          <Toggle label="terminal cost $x^\top P x$" value={values.terminal} onChange={(v) => set({ terminal: v })} />
           <NumberField
-            label="show plan at step k"
+            label="show plan at step $k$"
             value={values.at}
             onChange={(v) => set({ at: v })}
             min={0}

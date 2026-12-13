@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Select } from 'omai-render/react'
 import { interpolateColours } from 'omai-render/theme'
 import { normalisedLaplacian } from 'omai-engine/graph'
 import { eigh } from 'omai-engine/numerics/linalg'
@@ -16,9 +16,9 @@ const GRAPH_OPTIONS: { value: GraphKey; label: string }[] = [
   { value: 'hexagon', label: '6-cycle' },
 ]
 const SPACE_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: 'λ = 1/2' },
-  { value: 1, label: 'λ = 3/2' },
-  { value: 2, label: 'λ = 2' },
+  { value: 0, label: '$\\lambda = 1/2$' },
+  { value: 1, label: '$\\lambda = 3/2$' },
+  { value: 2, label: '$\\lambda = 2$' },
 ]
 const GRAPHS: Record<'path' | 'hexagon', Drawn> = { path: path4, hexagon }
 const fmt = (v: number) => (Math.abs(v) < 5e-4 ? '0' : v.toFixed(3))
@@ -111,9 +111,9 @@ export function EigenvectorSigns() {
         { label: 'multiplicity', value: String(space.basis.length) },
         { label: 'encoding, node by node', value: vector.map(fmt).join(', ') },
         { label: '|encoding| (sign-invariant)', value: vector.map((v) => fmt(Math.abs(v))).join(', ') },
-        { label: 'Σ over the eigenspace of u_i² (basis-invariant)', value: projector.map(fmt).join(', ') },
+        { label: '$\\sum$ over the eigenspace of $u_i^2$ (basis-invariant)', value: projector.map(fmt).join(', ') },
       ]}
-      caption="Nodes are coloured and labelled by one eigenvector of the normalised Laplacian I − D^(−1/2) A D^(−1/2), the positional encoding a node would receive. Flipping the sign gives an equally valid eigenvector, so the encoding of a node is not determined by the graph. On the 6-cycle every non-zero eigenvalue except the largest is repeated: rotating within the two-dimensional eigenspace gives a different valid encoding at every angle. The absolute value is unchanged by a flip but not by a rotation; the diagonal of the projector onto the eigenspace is unchanged by both."
+      caption="Nodes are coloured and labelled by one eigenvector of the normalised Laplacian $I - D^{-1/2} A D^{-1/2}$, the positional encoding a node would receive. Flipping the sign gives an equally valid eigenvector, so the encoding of a node is not determined by the graph. On the 6-cycle every non-zero eigenvalue except the largest is repeated: rotating within the two-dimensional eigenspace gives a different valid encoding at every angle. The absolute value is unchanged by a flip but not by a rotation; the diagonal of the projector onto the eigenspace is unchanged by both."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

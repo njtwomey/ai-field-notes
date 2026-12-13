@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { db, firLowpass, response as freqz } from '../_shared/design'
@@ -70,19 +70,19 @@ export function FirDesignExplorer() {
 
   const response = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|H| (dB)', x: r.x, y: r.y, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|H|$ (dB)', x: r.x, y: r.y, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [0, 1] },
+        x: { label: '$\\omega / \\pi$', limits: [0, 1] },
         y: { label: 'magnitude (dB)', limits: [-120, 5] },
       }),
     [r, tk],
   )
   const impulse = useCallback(
     (fig: Figure) =>
-      cartesian([columns([{ x: taps, height: r.h, width: 0.8, name: 'h[n]', colour: tk.tab0, opacity: 1 }])], {
+      cartesian([columns([{ x: taps, height: r.h, width: 0.8, name: '$h[n]$', colour: tk.tab0, opacity: 1 }])], {
         figure: fig,
-        x: { label: 'n', limits: nRange },
-        y: { label: 'h[n]', limits: hRange },
+        x: { label: '$n$', limits: nRange },
+        y: { label: '$h[n]$', limits: hRange },
       }),
     [r, taps, nRange, hRange, tk],
   )
@@ -92,12 +92,12 @@ export function FirDesignExplorer() {
       width="fill"
       height="auto"
       title="Designing an FIR low-pass filter with a window"
-      caption="The ideal low-pass impulse response is a sinc, infinitely long. The window method keeps M + 1 samples of it, centred, and multiplies them by a window. Drag the cutoff. The window fixes the stopband level almost regardless of length: about −21 dB for rectangular, −44 dB for Hann, −53 dB for Hamming, −75 dB for Blackman, and a β-controlled trade-off for Kaiser. The length sets the width of the transition band. The gain at the cutoff is always close to −6 dB, half amplitude."
+      caption="The ideal low-pass impulse response is a sinc, infinitely long. The window method keeps $M + 1$ samples of it, centred, and multiplies them by a window. Drag the cutoff. The window fixes the stopband level almost regardless of length: about −21 dB for rectangular, −44 dB for Hann, −53 dB for Hamming, −75 dB for Blackman, and a $\beta$-controlled trade-off for Kaiser. The length sets the width of the transition band. The gain at the cutoff is always close to −6 dB, half amplitude."
       controls={
         <>
           <Select label="window" value={values.win} options={WINDOWS} onChange={(v) => set({ win: v })} />
           <NumberField
-            label="taps M + 1"
+            label="taps $M + 1$"
             value={values.taps}
             onChange={(v) => set({ taps: v })}
             min={5}
@@ -107,7 +107,7 @@ export function FirDesignExplorer() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="cutoff ω_c (×π)"
+            label="cutoff $\omega_c$ ($\times\pi$)"
             value={values.cutoff}
             onChange={(v) => set({ cutoff: v })}
             min={0.05}
@@ -116,7 +116,7 @@ export function FirDesignExplorer() {
           />
           {values.win === 'kaiser' && (
             <NumberField
-              label="Kaiser β"
+              label="Kaiser $\beta$"
               value={values.beta}
               onChange={(v) => set({ beta: v })}
               min={0}
@@ -129,7 +129,7 @@ export function FirDesignExplorer() {
       readouts={[
         { label: 'gain at cutoff', value: `${formatNumber(r.cutoffDb)} dB` },
         { label: 'peak stopband level', value: `${formatNumber(r.stopDb)} dB` },
-        { label: 'first null (×π)', value: formatNumber(r.nullAt) },
+        { label: 'first null ($\\times\\pi$)', value: formatNumber(r.nullAt) },
         { label: 'delay (samples)', value: (values.taps - 1) / 2 },
       ]}
     >

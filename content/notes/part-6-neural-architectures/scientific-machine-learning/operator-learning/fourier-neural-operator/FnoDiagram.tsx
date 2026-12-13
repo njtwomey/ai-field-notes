@@ -59,7 +59,7 @@ export function FnoDiagram() {
       height="auto"
       exportFormats={[]}
       title="Inside a Fourier neural operator"
-      caption="A Fourier neural operator lifts the input function and its coordinate to a vector of channels at every grid point, applies L Fourier layers, and projects the channels back to the output at every point. A Fourier layer has two paths. The spectral path (top) transforms each channel by the FFT, keeps the lowest frequencies, multiplies the channel vector at each kept frequency k by a learned complex matrix R_k and transforms back. The pointwise path (bottom) multiplies the channel vector at each grid point by one matrix W. The sum passes through an activation. Every learned weight is indexed by a frequency or a channel, never by a grid point."
+      caption="A Fourier neural operator lifts the input function and its coordinate to a vector of channels at every grid point, applies $L$ Fourier layers, and projects the channels back to the output at every point. A Fourier layer has two paths. The spectral path (top) transforms each channel by the FFT, keeps the lowest frequencies, multiplies the channel vector at each kept frequency $k$ by a learned complex matrix $R_k$ and transforms back. The pointwise path (bottom) multiplies the channel vector at each grid point by one matrix $W$. The sum passes through an activation. Every learned weight is indexed by a frequency or a channel, never by a grid point."
     >
       <Diagram
         spec={spec}

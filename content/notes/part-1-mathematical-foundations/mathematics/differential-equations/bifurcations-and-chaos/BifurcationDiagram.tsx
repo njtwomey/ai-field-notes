@@ -14,10 +14,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -37,9 +37,9 @@ const fmt = (v: number) => formatNumber(v)
 type Family = { label: string; make: (r: number) => ScalarMap; range: [number, number]; initial: number }
 
 const FAMILIES = {
-  logistic: { label: 'logistic r · x(1 − x)', make: logisticMap, range: [2.5, 4], initial: 3.56 },
-  sine: { label: 'sine r · sin(πx)', make: sineMap, range: [0.6, 1], initial: 0.87 },
-  tent: { label: 'tent μ · min(x, 1 − x)', make: tentMap, range: [1, 2], initial: 1.5 },
+  logistic: { label: 'logistic $r \\cdot x(1 - x)$', make: logisticMap, range: [2.5, 4], initial: 3.56 },
+  sine: { label: 'sine $r \\cdot \\sin(\\pi x)$', make: sineMap, range: [0.6, 1], initial: 0.87 },
+  tent: { label: 'tent $\\mu \\cdot \\min(x, 1 - x)$', make: tentMap, range: [1, 2], initial: 1.5 },
 } satisfies Record<string, Family>
 type FamilyName = keyof typeof FAMILIES
 
@@ -127,8 +127,8 @@ export function BifurcationDiagram() {
         ],
         {
           figure: fig,
-          x: { label: 'parameter r', limits: family.range },
-          y: { label: 'long-term state x', limits: [0, 1] },
+          x: { label: 'parameter $r$', limits: family.range },
+          y: { label: 'long-term state $x$', limits: [0, 1] },
         },
       ),
     [diagram, family],
@@ -138,15 +138,15 @@ export function BifurcationDiagram() {
       cartesian(
         [
           lines([
-            { name: 'λ(r)', x: rs, y: lyap, colour: tk.tab1 },
+            { name: '$\\lambda(r)$', x: rs, y: lyap, colour: tk.tab1 },
             { name: 'zero', x: [rs[0], rs[rs.length - 1]], y: [0, 0], colour: tk.muted },
           ]),
         ],
         {
           figure: fig,
           legend: false,
-          x: { label: 'parameter r', limits: family.range },
-          y: { label: 'Lyapunov exponent λ', limits: [-2, 1] },
+          x: { label: 'parameter $r$', limits: family.range },
+          y: { label: 'Lyapunov exponent $\\lambda$', limits: [-2, 1] },
         },
       ),
     [rs, lyap, family, tk],
@@ -156,17 +156,17 @@ export function BifurcationDiagram() {
       cartesian(
         [
           lines([
-            { name: 'f', x: graph.x, y: graph.y, colour: tk.tab0 },
-            { name: 'y = x', x: [0, 1], y: [0, 1], colour: tk.muted },
+            { name: '$f$', x: graph.x, y: graph.y, colour: tk.tab0 },
+            { name: '$y = x$', x: [0, 1], y: [0, 1], colour: tk.muted },
             { name: 'cobweb', x: cob.x.slice(0, shown), y: cob.y.slice(0, shown), colour: tk.tab2 },
           ]),
-          points([{ name: 'x_n', x: [xn], y: [xn], colour: tk.fg }]),
+          points([{ name: '$x_n$', x: [xn], y: [xn], colour: tk.fg }]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x_n', limits: [0, 1] },
-          y: { label: 'x_{n+1} = f(x_n)', limits: [0, 1] },
+          x: { label: '$x_n$', limits: [0, 1] },
+          y: { label: '$x_{n+1} = f(x_n)$', limits: [0, 1] },
         },
       ),
     [graph, cob, shown, xn, tk],
@@ -179,7 +179,7 @@ export function BifurcationDiagram() {
       min={family.range[0]}
       max={family.range[1]}
       step={0.001}
-      label="r"
+      label="$r$"
     />
   )
 
@@ -199,7 +199,7 @@ export function BifurcationDiagram() {
               onChange={(k) => set({ family: k, r: FAMILIES[k].initial })}
             />
             <NumberField
-              label="parameter r"
+              label="parameter $r$"
               value={r}
               onChange={setR}
               min={family.range[0]}
@@ -209,20 +209,20 @@ export function BifurcationDiagram() {
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">Parameter sweep</span>
-            <Player controller={sweep} stamp={(k) => `r = ${sweepR(k).toFixed(3)}`} />
+            <Player controller={sweep} stamp={(k) => `$r$ = ${sweepR(k).toFixed(3)}`} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">Cobweb steps</span>
-            <Player controller={web} stamp={(k) => `n = ${k}`} />
+            <Player controller={web} stamp={(k) => `$n$ = ${k}`} />
           </div>
         </div>
       }
       readouts={[
-        { label: 'Lyapunov exponent λ(r)', value: fmt(lambda) },
-        { label: 'current state x_n', value: `n = ${Math.floor((shown - 1) / 2)}: ${fmt(xn)}` },
+        { label: 'Lyapunov exponent $\\lambda(r)$', value: fmt(lambda) },
+        { label: 'current state $x_n$', value: `n = ${Math.floor((shown - 1) / 2)}: ${fmt(xn)}` },
         { label: 'late orbit cycle', value: Array.from(late, (v) => v.toFixed(3)).join(', ') },
       ]}
-      caption="Left: Attractor for each parameter value r (log visit counts of 300 iterates after 400 discarded transients), with the Lyapunov exponent λ(r) below. Drag the vertical handle to select r. Right: The 1D map y = f(x), line y = x, and cobweb trajectory from initial point x₀ (drag to change). The vertical jump is x_{n+1} = f(x_n), and the horizontal line to y = x transfers the output as the next input."
+      caption="Left: Attractor for each parameter value $r$ (log visit counts of 300 iterates after 400 discarded transients), with the Lyapunov exponent $\lambda(r)$ below. Drag the vertical handle to select $r$. Right: The 1D map $y = f(x)$, line $y = x$, and cobweb trajectory from initial point $x_0$ (drag to change). The vertical jump is $x_{n+1} = f(x_n)$, and the horizontal line to $y = x$ transfers the output as the next input."
     >
       <div className="grid items-start gap-4 md:grid-cols-[1.6fr_1fr]">
         <div className="flex flex-col gap-1">

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { FigureFrame, Select } from 'omai-render/react'
-import { MathText } from '@/components/content/MathText'
 import { Diagram } from '@/components/diagram/Diagram'
 import { ntmSpec, type NtmDecoder, type NtmInput } from './specs'
 
@@ -12,28 +11,28 @@ const VARIANTS: Record<Variant, { label: string; decoder: NtmDecoder; input: Ntm
     decoder: 'nvdm',
     input: 'bow',
     caption:
-      'NVDM: the Gaussian latent $\\hvec_d$ feeds a softmax decoder directly. There are no topic proportions on the simplex, and the prior is $\\Gauss(\\zeros, \\Imat)$.',
+      'NVDM: the Gaussian latent $\\mathbf{h}_d$ feeds a softmax decoder directly. There are no topic proportions on the simplex, and the prior is $\\mathcal{N}(\\mathbf{0}, \\mathbf{I})$.',
   },
   avitm: {
     label: 'LDA (AVITM)',
     decoder: 'mixture',
     input: 'bow',
     caption:
-      'LDA trained by amortised inference: the softmax of $\\hvec_d$ gives topic proportions $\\thetavec_d$, and the decoder mixes the topic–word distributions (rows of $\\Bmat$ on the simplex). The prior $\\Gauss(\\muvec_0, \\Sigmamat_0)$ is the Laplace approximation of a Dirichlet.',
+      'LDA trained by amortised inference: the softmax of $\\mathbf{h}_d$ gives topic proportions $\\boldsymbol{\\theta}_d$, and the decoder mixes the topic–word distributions (rows of $\\mathbf{B}$ on the simplex). The prior $\\mathcal{N}(\\boldsymbol{\\mu}_0, \\boldsymbol{\\Sigma}_0)$ is the Laplace approximation of a Dirichlet.',
   },
   prodlda: {
     label: 'ProdLDA',
     decoder: 'product',
     input: 'bow',
     caption:
-      'ProdLDA: as LDA, but $\\Bmat$ is unnormalised and the mixing happens before the softmax, which makes the word distribution a weighted product of experts.',
+      'ProdLDA: as LDA, but $\\mathbf{B}$ is unnormalised and the mixing happens before the softmax, which makes the word distribution a weighted product of experts.',
   },
   etm: {
     label: 'ETM',
     decoder: 'etm',
     input: 'bow',
     caption:
-      'ETM: each topic is a vector $\\alphavec_k$ in word-embedding space, and topic $k$ gives word $v$ probability proportional to $\\exp(\\rhovec_v^\\top\\alphavec_k)$. The prior on $\\hvec_d$ is $\\Gauss(\\zeros, \\Imat)$.',
+      'ETM: each topic is a vector $\\boldsymbol{\\alpha}_k$ in word-embedding space, and topic $k$ gives word $v$ probability proportional to $\\exp(\\boldsymbol{\\rho}_v^\\top\\boldsymbol{\\alpha}_k)$. The prior on $\\mathbf{h}_d$ is $\\mathcal{N}(\\mathbf{0}, \\mathbf{I})$.',
   },
   ctm: {
     label: 'CTM',
@@ -47,7 +46,7 @@ const VARIANTS: Record<Variant, { label: string; decoder: NtmDecoder; input: Ntm
     decoder: 'product',
     input: 'contextual',
     caption:
-      'ZeroShotTM: the encoder reads only the sentence embedding, so a multilingual embedder lets it infer $\\thetavec_d$ for text in languages it never saw during training.',
+      'ZeroShotTM: the encoder reads only the sentence embedding, so a multilingual embedder lets it infer $\\boldsymbol{\\theta}_d$ for text in languages it never saw during training.',
   },
 }
 
@@ -66,11 +65,7 @@ export function NtmDiagram({ variants, initial }: { variants: Variant[]; initial
       controls={
         variants.length > 1 ? <Select label="model" value={model} options={options} onChange={setModel} /> : undefined
       }
-      caption={
-        <MathText
-          text={`${v.caption} The reparameterisation block writes $\\hvec_d = \\muvec + \\sigmavec \\odot \\epsilonvec$, so gradients reach the encoder; the KL term acts on the encoder's output and the reconstruction term on the decoder's.`}
-        />
-      }
+      caption={`${v.caption} The reparameterisation block writes $\\mathbf{h}_d = \\boldsymbol{\\mu} + \\boldsymbol{\\sigma} \\odot \\boldsymbol{\\epsilon}$, so gradients reach the encoder; the KL term acts on the encoder's output and the reconstruction term on the decoder's.`}
     >
       <Diagram
         spec={spec}

@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { db, groupDelay, iirLowpass, response as freqz } from '../_shared/design'
@@ -52,9 +52,9 @@ export function IirDesignExplorer() {
 
   const magnitude = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|H| (dB)', x: r.x, y: r.mag, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|H|$ (dB)', x: r.x, y: r.mag, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [0, 1] },
+        x: { label: '$\\omega / \\pi$', limits: [0, 1] },
         y: { label: 'magnitude (dB)', limits: [-100, 5] },
       }),
     [r, tk],
@@ -63,7 +63,7 @@ export function IirDesignExplorer() {
     (fig: Figure) =>
       cartesian([lines([{ name: 'group delay', x: r.x, y: r.gd, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [0, 1] },
+        x: { label: '$\\omega / \\pi$', limits: [0, 1] },
         y: { label: 'group delay (samples)', limits: [0, 40] },
       }),
     [r, tk],
@@ -84,8 +84,8 @@ export function IirDesignExplorer() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'Re z', limits: [-1.2, 1.2] },
-        y: { label: 'Im z', limits: [-1.2, 1.2] },
+        x: { label: '$\\mathrm{Re}\\, z$', limits: [-1.2, 1.2] },
+        y: { label: '$\\mathrm{Im}\\, z$', limits: [-1.2, 1.2] },
       })
     },
     [r, tk],
@@ -99,9 +99,15 @@ export function IirDesignExplorer() {
       caption="Butterworth, Chebyshev type I and type II low-pass filters, designed as analog prototypes and mapped to discrete time by the bilinear transform with pre-warping. Drag the cutoff. Butterworth is maximally flat; Chebyshev I trades passband ripple for a steeper edge; Chebyshev II keeps the passband flat and puts zeros on the unit circle in the stopband. Raising the order steepens the edge and pushes poles towards the unit circle, and the group delay peaks sharply near the band edge: IIR filters do not have linear phase."
       controls={
         <>
-          <Select label="family" value={values.family} options={FAMILIES} onChange={(v) => set({ family: v })} />
+          <Select
+            width="auto"
+            label="family"
+            value={values.family}
+            options={FAMILIES}
+            onChange={(v) => set({ family: v })}
+          />
           <NumberField
-            label="order N"
+            label="order $N$"
             value={values.order}
             onChange={(v) => set({ order: v })}
             min={1}
@@ -111,7 +117,7 @@ export function IirDesignExplorer() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="cutoff ω_c (×π)"
+            label="cutoff $\omega_c$ ($\times\pi$)"
             value={values.cutoff}
             onChange={(v) => set({ cutoff: v })}
             min={0.05}
@@ -163,7 +169,7 @@ export function IirDesignExplorer() {
                 min={0.05}
                 max={0.9}
                 step={0.005}
-                label="ω_c"
+                label="$\omega_c$"
               />
             }
           />

@@ -2,13 +2,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { laplace, normal } from 'omai-engine/dists'
@@ -64,8 +64,8 @@ export function NeighbouringOutputs() {
       cartesian(
         [
           lines([
-            { name: `output on D (count ${a})`, x: XS, y: curves.d, colour: t.tab0, area: true },
-            { name: `output on D′ (count ${a2})`, x: XS, y: curves.d2, colour: t.tab1, area: true },
+            { name: `output on $D$ (count ${a})`, x: XS, y: curves.d, colour: t.tab0, area: true },
+            { name: `output on $D'$ (count ${a2})`, x: XS, y: curves.d2, colour: t.tab1, area: true },
           ]),
         ],
         {
@@ -83,12 +83,12 @@ export function NeighbouringOutputs() {
       height="auto"
       title="Noisy counts on neighbouring data sets"
       purpose="Compare the output distributions of a noisy count on two neighbouring data sets and read the privacy loss at a dragged output z."
-      caption="Two data sets differ in one person, which changes a count by at most the sensitivity Δ. Each curve is the distribution of the released count. Drag the output z: the privacy loss is the log ratio of the two densities at z. With Laplace noise of scale Δ/ε it never exceeds ε, so no output betrays whether the person is in the data by more than a factor e^ε. Switch to Gaussian noise of the same standard deviation: the loss is small near the centre but grows without bound in the tails, and the probability of exceeding ε becomes the δ of (ε, δ)-privacy."
+      caption="Two data sets differ in one person, which changes a count by at most the sensitivity $\Delta$. Each curve is the distribution of the released count. Drag the output $z$: the privacy loss is the log ratio of the two densities at $z$. With Laplace noise of scale $\Delta/\varepsilon$ it never exceeds $\varepsilon$, so no output betrays whether the person is in the data by more than a factor $e^\varepsilon$. Switch to Gaussian noise of the same standard deviation: the loss is small near the centre but grows without bound in the tails, and the probability of exceeding $\varepsilon$ becomes the $\delta$ of $(\varepsilon, \delta)$-privacy."
       controls={
         <>
           <Choice label="noise" value={mech} options={MECHANISMS} onChange={(v) => set({ mech: v })} />
           <NumberField
-            label="privacy budget ε"
+            label="privacy budget $\varepsilon$"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0.1}
@@ -96,7 +96,7 @@ export function NeighbouringOutputs() {
             step={0.05}
           />
           <NumberField
-            label="sensitivity Δ"
+            label="sensitivity $\Delta$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={1}
@@ -108,9 +108,9 @@ export function NeighbouringOutputs() {
       }
       readouts={[
         { label: 'noise standard deviation', value: formatNumber(sd) },
-        { label: 'privacy loss at z', value: formatNumber(Math.abs(loss)) },
-        { label: 'bound ε', value: formatNumber(eps) },
-        { label: 'P(loss > ε) on D', value: tail === 0 ? '0' : tail.toExponential(2) },
+        { label: 'privacy loss at $z$', value: formatNumber(Math.abs(loss)) },
+        { label: 'bound $\\varepsilon$', value: formatNumber(eps) },
+        { label: '$P$(loss $> \\varepsilon$) on $D$', value: tail === 0 ? '0' : tail.toExponential(2) },
       ]}
     >
       <ResponsiveChart
@@ -124,7 +124,7 @@ export function NeighbouringOutputs() {
             min={-10}
             max={30}
             step={0.1}
-            label="output z"
+            label="output $z$"
           />
         }
       />

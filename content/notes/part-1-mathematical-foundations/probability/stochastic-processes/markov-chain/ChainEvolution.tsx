@@ -2,16 +2,15 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
-import { MathText } from '@/components/content/MathText'
 import { Diagram } from '@/components/diagram/Diagram'
 import { eigvals } from 'omai-engine/numerics/linalg'
 import { stationaryDistribution } from 'omai-engine/stochastic'
@@ -143,14 +142,20 @@ export function ChainEvolution() {
 
   const curves = useMemo((): Curve[] => {
     const out: Curve[] = [0, 1, 2].map((j) => ({
-      name: `P(X_t = ${NAMES[j]})`,
+      name: `$P(X_t = \\text{${NAMES[j]}})$`,
       x: TIMES,
       y: path.map((d) => d[j]),
       colour: slotColour(tk, j),
     }))
     if (pi) {
       pi.forEach((v, j) =>
-        out.push({ name: `π(${NAMES[j]})`, x: [0, STEPS], y: [v, v], colour: slotColour(tk, j), dash: 'dashed' }),
+        out.push({
+          name: `$\\pi(\\text{${NAMES[j]}})$`,
+          x: [0, STEPS],
+          y: [v, v],
+          colour: slotColour(tk, j),
+          dash: 'dashed',
+        }),
       )
     }
     return out
@@ -199,7 +204,7 @@ export function ChainEvolution() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 't', limits: [0, STEPS] },
+        x: { label: '$t$', limits: [0, STEPS] },
         y: { label: 'probability', limits: [0, 1] },
       }),
     [curves],
@@ -222,9 +227,7 @@ export function ChainEvolution() {
       width="fill"
       height="auto"
       title="A three-state chain approaching its stationary distribution"
-      caption={
-        <MathText text="States sunny (S), cloudy (C) and rainy (R). Each row of $P$ is set by the probability of staying and the share of the remainder that moves on to the next state (S → C → R → S). The graph shows the chain at time $t$: arrows carry the transition probabilities, self-loops included, and each state is shaded by $P(X_t = \text{state})$. Solid lines are $P(X_t = \text{state})$ from the chosen start; dashed lines are the stationary $\pi$. The distance shrinks like $\abs{\lambda_2}^t$. Step $t$ with the arrows or drag it on the chart. The cycle preset is periodic and never settles; the sticky preset settles slowly." />
-      }
+      caption="States sunny (S), cloudy (C) and rainy (R). Each row of $P$ is set by the probability of staying and the share of the remainder that moves on to the next state (S → C → R → S). The graph shows the chain at time $t$: arrows carry the transition probabilities, self-loops included, and each state is shaded by $P(X_t = \text{state})$. Solid lines are $P(X_t = \text{state})$ from the chosen start; dashed lines are the stationary $\pi$. The distance shrinks like $|\lambda_2|^t$. Step $t$ with the arrows or drag it on the chart. The cycle preset is periodic and never settles; the sticky preset settles slowly."
       controls={
         <>
           <div className="flex w-full flex-wrap items-center gap-2">
@@ -237,7 +240,7 @@ export function ChainEvolution() {
           </div>
           {ROWS.flatMap((i) => [rowField(i, 'stay'), rowField(i, 'next')])}
           <NumberField
-            label="time t"
+            label="time $t$"
             value={state.time}
             onChange={(v) => set({ time: v })}
             min={0}
@@ -249,9 +252,9 @@ export function ChainEvolution() {
         </>
       }
       readouts={[
-        { label: 'π', value: pi ? `(${pi.map(pct).join(', ')})` : 'not unique' },
-        { label: '|λ₂|', value: formatNumber(lambda2) },
-        { label: `total variation at t = ${STEPS}`, value: Number.isNaN(tv) ? '—' : formatNumber(tv) },
+        { label: '$\\pi$', value: pi ? `(${pi.map(pct).join(', ')})` : 'not unique' },
+        { label: '$|\\lambda_2|$', value: formatNumber(lambda2) },
+        { label: `total variation at $t$ = ${STEPS}`, value: Number.isNaN(tv) ? '—' : formatNumber(tv) },
       ]}
     >
       <div className="grid items-center gap-4 md:grid-cols-2">
@@ -270,7 +273,7 @@ export function ChainEvolution() {
               min={0}
               max={STEPS}
               step={1}
-              label="t"
+              label="$t$"
             />
           }
         />

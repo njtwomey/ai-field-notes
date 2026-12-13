@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { gruCell, messagePassing } from 'omai-engine/nn'
@@ -66,7 +66,7 @@ const BOND_OPTIONS: { value: Bond; label: string }[] = [
 ]
 const UPDATES: { value: Update; label: string }[] = [
   { value: 'gru', label: 'GRU cell (gated)' },
-  { value: 'add', label: 'h + m (no gate)' },
+  { value: 'add', label: '$h + m$ (no gate)' },
 ]
 const FRAGMENT_RANGE = { x: [-1.8, 1.8] as [number, number], y: [-0.6, 1.4] as [number, number] }
 const BOX: [number, number][] = [
@@ -168,13 +168,13 @@ export function GatedEdgeUpdate() {
       const arrows: Arrow[] = [
         { from: [0, 0], to: [mO[0], mO[1]], label: 'from O', colour: tk.tab1, labelAt: 'end' },
         { from: [0, 0], to: [mN[0], mN[1]], label: 'from N', colour: tk.tab2, labelAt: 'end' },
-        { from: [0, 0], to: mC, label: 'm_C', colour: tk.fg, labelAt: 'end' },
+        { from: [0, 0], to: mC, label: '$m_C$', colour: tk.fg, labelAt: 'end' },
       ]
       return cartesian(
         [
           lines([
             {
-              name: 'square |h| ≤ 1',
+              name: 'square $|h| \\leq 1$',
               x: BOX.map((p) => p[0]),
               y: BOX.map((p) => p[1]),
               colour: tk.muted,
@@ -217,7 +217,7 @@ export function GatedEdgeUpdate() {
           <Select label="bond C–N" value={state.cn} options={BOND_OPTIONS} onChange={(v) => set({ cn: v })} />
           <Select label="update" value={state.update} options={UPDATES} onChange={(v) => set({ update: v })} />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={state.rounds}
             onChange={(v) => set({ rounds: v })}
             min={1}
@@ -231,10 +231,10 @@ export function GatedEdgeUpdate() {
           </div>
         </>
       }
-      caption={`Left: an O–C–N fragment whose two bonds can be single (b = 1) or double (b = 2); each atom shows its state h after round ${t}. Each message is A(b) h_u with A(b) = Θ0 + b Θ1, so changing a bond changes the matrix that carries the neighbour's state. Right: the two-dimensional states over the rounds, one trajectory per atom; the arrows are the messages C receives in the next round and their sum m_C. The GRU update makes each new state a convex combination of the old state and a tanh, so states that start in the dashed square stay there for any number of rounds; the update h + m has no gate and, with these matrices, its states grow geometrically and leave the plot within a few rounds.`}
+      caption={`Left: an O–C–N fragment whose two bonds can be single ($b = 1$) or double ($b = 2$); each atom shows its state $h$ after round ${t}. Each message is $A(b)\\, h_u$ with $A(b) = \\Theta_0 + b\\, \\Theta_1$, so changing a bond changes the matrix that carries the neighbour's state. Right: the two-dimensional states over the rounds, one trajectory per atom; the arrows are the messages C receives in the next round and their sum $m_C$. The GRU update makes each new state a convex combination of the old state and a tanh, so states that start in the dashed square stay there for any number of rounds; the update $h + m$ has no gate and, with these matrices, its states grow geometrically and leave the plot within a few rounds.`}
       readouts={[
-        { label: 'm_C, sum of messages into C', value: fmt(mC) },
-        { label: 'h_C', value: fmt(now[0]) },
+        { label: '$m_C$, sum of messages into C', value: fmt(mC) },
+        { label: '$h_C$', value: fmt(now[0]) },
         { label: 'largest |entry| of any state', value: formatNumber(largest) },
       ]}
     >

@@ -95,18 +95,27 @@ export function FeasibleImprovement() {
 
   const aRange = useHeldRange(fitRange([0, ...s.acquisition, ...(s.ei ?? [])], [0, 1], 0.05), key)
   const opacity = stale ? 0.4 : 1
-  const lam = { label: 'hyperparameter λ', limits: [0, 1] as const }
+  const lam = { label: 'hyperparameter $\\lambda$', limits: [0, 1] as const }
 
   const buildObjective = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          band([{ name: 'μₜ ± 2σₜ', x: GRID, lower: v.f.lower, upper: v.f.upper, colour: t.tab0, opacity: 0.18 }]),
+          band([
+            {
+              name: '$\\mu_t \\pm 2\\sigma_t$',
+              x: GRID,
+              lower: v.f.lower,
+              upper: v.f.upper,
+              colour: t.tab0,
+              opacity: 0.18,
+            },
+          ]),
           lines([
-            { name: 'objective f', x: GRID, y: TRUTH.f, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'objective $f$', x: GRID, y: TRUTH.f, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
             { name: 'posterior mean', x: GRID, y: v.f.mean, colour: t.tab0, width: 2, opacity },
             {
-              name: 'next λ',
+              name: 'next $\\lambda$',
               x: [s.next, s.next],
               y: [F_RANGE[0], F_RANGE[1]],
               colour: t.fg,
@@ -124,7 +133,7 @@ export function FeasibleImprovement() {
             ...(at > 0 ? [{ name: 'latest evaluation', x: [v.lastX], y: [v.lastY], colour: t.fg, size: 12 }] : []),
           ]),
         ],
-        { figure: fig, title: 'objective', x: lam, y: { label: 'f(λ)', limits: F_RANGE } },
+        { figure: fig, title: 'objective', x: lam, y: { label: '$f(\\lambda)$', limits: F_RANGE } },
       ),
     [v, s, at, opacity, t],
   )
@@ -132,10 +141,19 @@ export function FeasibleImprovement() {
     (fig: Figure) =>
       cartesian(
         [
-          band([{ name: 'μ ± 2σ of c', x: GRID, lower: v.c.lower, upper: v.c.upper, colour: t.tab5, opacity: 0.18 }]),
+          band([
+            {
+              name: '$\\mu \\pm 2\\sigma$ of $c$',
+              x: GRID,
+              lower: v.c.lower,
+              upper: v.c.upper,
+              colour: t.tab5,
+              opacity: 0.18,
+            },
+          ]),
           lines([
             {
-              name: 'constrained quantity c',
+              name: 'constrained quantity $c$',
               x: GRID,
               y: TRUTH.c,
               colour: t.muted,
@@ -143,11 +161,11 @@ export function FeasibleImprovement() {
               opacity: 0.7,
               dash: 'dashed',
             },
-            { name: 'posterior mean of c', x: GRID, y: v.c.mean, colour: t.tab5, width: 2, opacity },
+            { name: 'posterior mean of $c$', x: GRID, y: v.c.mean, colour: t.tab5, width: 2, opacity },
           ]),
-          points([{ name: 'evaluations of c', x: s.x, y: s.c, colour: t.tab5, size: 7 }]),
+          points([{ name: 'evaluations of $c$', x: s.x, y: s.c, colour: t.tab5, size: 7 }]),
         ],
-        { figure: fig, title: 'constraint', x: lam, y: { label: 'c(λ)', limits: C_RANGE } },
+        { figure: fig, title: 'constraint', x: lam, y: { label: '$c(\\lambda)$', limits: C_RANGE } },
       ),
     [v, s, opacity, t],
   )
@@ -157,7 +175,7 @@ export function FeasibleImprovement() {
         [
           band([
             {
-              name: 'P(c ≤ τ)',
+              name: '$P(c \\le \\tau)$',
               x: GRID,
               lower: GRID.map(() => 0),
               upper: s.feasibility,
@@ -167,7 +185,12 @@ export function FeasibleImprovement() {
           ]),
           lines([{ x: GRID, y: s.feasibility, colour: t.tab5, width: 2 }]),
         ],
-        { figure: fig, title: 'probability of feasibility', x: lam, y: { label: 'P(c ≤ τ)', limits: [0, 1.05] } },
+        {
+          figure: fig,
+          title: 'probability of feasibility',
+          x: lam,
+          y: { label: '$P(c \\le \\tau)$', limits: [0, 1.05] },
+        },
       ),
     [s, t],
   )
@@ -177,7 +200,7 @@ export function FeasibleImprovement() {
         [
           band([
             {
-              name: 'EI × P(feasible)',
+              name: 'EI $\\times$ $P$(feasible)',
               x: GRID,
               lower: GRID.map(() => 0),
               upper: s.acquisition,
@@ -214,7 +237,7 @@ export function FeasibleImprovement() {
       height="auto"
       playback={pb}
       title="Constrained Bayesian optimisation, one evaluation at a time"
-      caption="Panel 1: the objective f (dashed), its Gaussian-process posterior (mean and ±2 sd band) and the evaluations so far, green where the constraint held and red where it failed; the dashed vertical line is the next evaluation. Panel 2: the constrained quantity c, its own posterior and the threshold τ; drag the horizontal line to move τ, and the run is recomputed when you let go. Panel 3: the posterior probability that c(λ) ≤ τ. Panel 4: expected improvement over the best feasible evaluation (dashed) and the acquisition the run maximises, EI times the probability of feasibility (filled). Step through with the player. At τ = 3 the global minimum of f near λ = 0.76 is infeasible: plain EI keeps choosing it, while the constrained run settles on the local minimum near 0.14. With no feasible evaluation the acquisition is the probability of feasibility alone."
+      caption="Panel 1: the objective $f$ (dashed), its Gaussian-process posterior (mean and ±2 sd band) and the evaluations so far, green where the constraint held and red where it failed; the dashed vertical line is the next evaluation. Panel 2: the constrained quantity $c$, its own posterior and the threshold $\tau$; drag the horizontal line to move $\tau$, and the run is recomputed when you let go. Panel 3: the posterior probability that $c(\lambda) \le \tau$. Panel 4: expected improvement over the best feasible evaluation (dashed) and the acquisition the run maximises, EI times the probability of feasibility (filled). Step through with the player. At $\tau = 3$ the global minimum of $f$ near $\lambda = 0.76$ is infeasible: plain EI keeps choosing it, while the constrained run settles on the local minimum near 0.14. With no feasible evaluation the acquisition is the probability of feasibility alone."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -225,7 +248,6 @@ export function FeasibleImprovement() {
               min={2}
               max={12}
               integer
-              slider={false}
               ladder={[3, 6, 8]}
             />
             <NumberField
@@ -235,7 +257,6 @@ export function FeasibleImprovement() {
               min={1}
               max={30}
               integer
-              slider={false}
               ladder={[5, 10, 20]}
             />
             <NumberField
@@ -245,7 +266,6 @@ export function FeasibleImprovement() {
               min={0}
               max={99}
               integer
-              slider={false}
               ladder={[1, 2, 3, 4]}
             />
           </div>
@@ -255,13 +275,13 @@ export function FeasibleImprovement() {
       readouts={[
         { label: 'feasible evaluations', value: `${v.ok.x.length} of ${s.evaluations}` },
         {
-          label: 'best feasible f*ₜ',
+          label: 'best feasible $f^*_t$',
           value: Number.isFinite(s.feasibleBest) ? formatNumber(s.feasibleBest) : 'none yet',
         },
-        { label: 'at λ', value: s.feasibleBestIndex >= 0 ? formatNumber(s.x[s.feasibleBestIndex]) : '—' },
-        { label: 'EI alone would choose λ', value: v.eiChoice >= 0 ? formatNumber(GRID[v.eiChoice]) : '—' },
-        { label: 'EI × P(feasible) chooses λ', value: formatNumber(s.next) },
-        { label: 'P(feasible) there', value: formatNumber(s.feasibility[s.nextIndex]) },
+        { label: 'at $\\lambda$', value: s.feasibleBestIndex >= 0 ? formatNumber(s.x[s.feasibleBestIndex]) : '—' },
+        { label: 'EI alone would choose $\\lambda$', value: v.eiChoice >= 0 ? formatNumber(GRID[v.eiChoice]) : '—' },
+        { label: 'EI $\\times$ $P$(feasible) chooses $\\lambda$', value: formatNumber(s.next) },
+        { label: '$P$(feasible) there', value: formatNumber(s.feasibility[s.nextIndex]) },
       ]}
     >
       <div className="flex flex-col gap-2">
@@ -278,7 +298,7 @@ export function FeasibleImprovement() {
               min={-4}
               max={16}
               step={0.1}
-              label="τ"
+              label="$\tau$"
             />
           }
         />

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { brentq } from 'omai-engine/numerics/roots'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -9,14 +9,14 @@ import { linspace, toFlat } from 'omai-engine/tensor'
 type Fn = { label: string; f: (x: number) => number; df: (x: number) => number; range: [number, number] }
 
 const FUNCTIONS: Record<'cubic' | 'sin' | 'bump', Fn> = {
-  cubic: { label: 'x³ − 3x', f: (x) => x ** 3 - 3 * x, df: (x) => 3 * x * x - 3, range: [-4, 4] },
+  cubic: { label: '$x^3 - 3x$', f: (x) => x ** 3 - 3 * x, df: (x) => 3 * x * x - 3, range: [-4, 4] },
   sin: {
-    label: 'sin 2x + x/2',
+    label: '$\\sin 2x + x/2$',
     f: (x) => Math.sin(2 * x) + x / 2,
     df: (x) => 2 * Math.cos(2 * x) + 0.5,
     range: [-2.5, 2.5],
   },
-  bump: { label: 'e^(−x²)', f: (x) => Math.exp(-x * x), df: (x) => -2 * x * Math.exp(-x * x), range: [-0.4, 1.4] },
+  bump: { label: '$e^{-x^2}$', f: (x) => Math.exp(-x * x), df: (x) => -2 * x * Math.exp(-x * x), range: [-0.4, 1.4] },
 }
 const DOMAIN: [number, number] = [-2.2, 2.2]
 const GRID = toFlat(linspace(DOMAIN[0], DOMAIN[1], 2001))
@@ -61,15 +61,15 @@ export function MeanValue() {
       cartesian(
         [
           lines([
-            { name: `f(x) = ${fn.label}`, x: r.xs, y: r.fy, colour: tokens.tab0 },
-            { name: 'secant over [a, b]', x: [lo, hi], y: [fn.f(lo), fn.f(hi)], colour: tokens.tab1 },
+            { name: `$f(x)$ = ${fn.label}`, x: r.xs, y: r.fy, colour: tokens.tab0 },
+            { name: 'secant over $[a, b]$', x: [lo, hi], y: [fn.f(lo), fn.f(hi)], colour: tokens.tab1 },
             ...(r.tx.length > 0 ? [{ x: r.tx, y: r.ty, colour: tokens.fg, width: 1.5 }] : []),
           ]),
           ...(r.cs.length > 0
-            ? [points([{ name: 'mean-value points c', x: r.cs, y: r.cs.map(fn.f), colour: tokens.fg }])]
+            ? [points([{ name: 'mean-value points $c$', x: r.cs, y: r.cs.map(fn.f), colour: tokens.fg }])]
             : []),
         ],
-        { figure: fig, x: { label: 'x', limits: DOMAIN }, y: { label: 'y', limits: fn.range } },
+        { figure: fig, x: { label: '$x$', limits: DOMAIN }, y: { label: '$y$', limits: fn.range } },
       ),
     [fn, r, lo, hi, tokens],
   )
@@ -78,7 +78,7 @@ export function MeanValue() {
       width="fill"
       height="auto"
       title="A tangent parallel to every secant"
-      caption="Drag the lines labelled a and b. The secant joins the curve's values at the two ends; its slope is the average rate of change over [a, b]. The marked points c are where the curve's own slope equals that average. The mean value theorem guarantees at least one such point for every interval."
+      caption="Drag the lines labelled $a$ and $b$. The secant joins the curve's values at the two ends; its slope is the average rate of change over $[a, b]$. The marked points $c$ are where the curve's own slope equals that average. The mean value theorem guarantees at least one such point for every interval."
       controls={
         <Select
           label="function"
@@ -91,8 +91,8 @@ export function MeanValue() {
         />
       }
       readouts={[
-        { label: 'average slope over [a, b]', value: formatNumber(r.slope) },
-        { label: 'points c', value: r.cs.map((c) => formatNumber(c)).join(', ') || '—' },
+        { label: 'average slope over $[a, b]$', value: formatNumber(r.slope) },
+        { label: 'points $c$', value: r.cs.map((c) => formatNumber(c)).join(', ') || '—' },
       ]}
     >
       <ResponsiveChart
@@ -107,7 +107,7 @@ export function MeanValue() {
               onChange={(x) => setA(clamp(x))}
               min={DOMAIN[0]}
               max={DOMAIN[1]}
-              label="a"
+              label="$a$"
             />
             <DraggableLine
               axis="x"
@@ -115,7 +115,7 @@ export function MeanValue() {
               onChange={(x) => setB(clamp(x))}
               min={DOMAIN[0]}
               max={DOMAIN[1]}
-              label="b"
+              label="$b$"
             />
           </>
         }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -12,6 +11,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { RECORDED_RATE, recordedTrace, removeWander, syntheticTrace, useRecording } from '../_shared/heartbeat'
@@ -193,7 +193,7 @@ export function ConvolutionalHeartbeat() {
         ],
         {
           figure: fig,
-          x: { label: 'sample n', limits: [0, N - 1] },
+          x: { label: 'sample $n$', limits: [0, N - 1] },
           y: { label: 'amplitude (detrended)', limits: traceRange },
         },
       ),
@@ -285,7 +285,7 @@ export function ConvolutionalHeartbeat() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'sample n', limits: [t - HALF, t + HALF] },
+          x: { label: 'sample $n$', limits: [t - HALF, t + HALF] },
           y: { label: 'amplitude' },
         },
       )
@@ -323,7 +323,7 @@ export function ConvolutionalHeartbeat() {
       width="fill"
       height="auto"
       title="Convolutional sparse coding of a heartbeat"
-      caption={`Top: ${N} samples of an electrocardiogram (synthetic beats, or lead MLII of MIT-BIH Arrhythmia Database record 208 decimated to 90 Hz, in which about one beat in five is a premature ventricular beat) with its baseline wander removed (grey; a moving average over ${DETREND} samples is subtracted) and its rebuild (blue), Σ_k z_k ∗ d_k. Below it: the activation maps z_k, one row per filter in that filter's colour, each stem drawn at its filter's peak so it lines up with the wave it places. Bottom left: the K learnt filters d_k, each of unit norm or less. Bottom middle: a zoom on the dashed window (drag it on the top chart): the trace (grey dots), the copies of each filter placed in the window, each scaled by its activation (coloured), and their sum (dashed). Bottom right: the objective ½‖y − Σ z_k ∗ d_k‖² + λ Σ‖z_k‖₁ by round; each round codes by ${CODE_STEPS} FISTA steps, warm-started, then refits the filters by least squares. Play the rounds: the initial filters are random stretches of the trace; the learnt ones become the normal beat, a QRS complex followed by its T wave (often as two variants that share the normal beats), and the wide ectopic beat, which fires only at the ectopic beats. One filter serves every position, so each beat costs about one activation where a dictionary of windows needs several atoms per window. Lower λ for more, smaller activations that fit finer detail and some of the noise.`}
+      caption={`Top: ${N} samples of an electrocardiogram (synthetic beats, or lead MLII of MIT-BIH Arrhythmia Database record 208 decimated to 90 Hz, in which about one beat in five is a premature ventricular beat) with its baseline wander removed (grey; a moving average over ${DETREND} samples is subtracted) and its rebuild (blue), $\\sum_k z_k \\ast d_k$. Below it: the activation maps $z_k$, one row per filter in that filter's colour, each stem drawn at its filter's peak so it lines up with the wave it places. Bottom left: the $K$ learnt filters $d_k$, each of unit norm or less. Bottom middle: a zoom on the dashed window (drag it on the top chart): the trace (grey dots), the copies of each filter placed in the window, each scaled by its activation (coloured), and their sum (dashed). Bottom right: the objective $\\frac{1}{2}\\|y - \\sum_k z_k \\ast d_k\\|^2 + \\lambda \\sum_k \\|z_k\\|_1$ by round; each round codes by ${CODE_STEPS} FISTA steps, warm-started, then refits the filters by least squares. Play the rounds: the initial filters are random stretches of the trace; the learnt ones become the normal beat, a QRS complex followed by its T wave (often as two variants that share the normal beats), and the wide ectopic beat, which fires only at the ectopic beats. One filter serves every position, so each beat costs about one activation where a dictionary of windows needs several atoms per window. Lower $\\lambda$ for more, smaller activations that fit finer detail and some of the noise.`}
       playback={playback}
       controls={
         <>
@@ -339,7 +339,7 @@ export function ConvolutionalHeartbeat() {
                 ladder={[0, 0.1, 0.25, 0.4]}
               />
               <NumberField
-                label="noise σ"
+                label="noise $\sigma$"
                 value={noise}
                 onChange={(v) => set({ noise: v })}
                 min={0}
@@ -366,10 +366,10 @@ export function ConvolutionalHeartbeat() {
               ladder={[0, 60, 170, 270]}
             />
           )}
-          <NumberField label="filters K" value={K} onChange={(v) => set({ K: v })} min={1} max={5} integer />
-          <Choice label="filter length L" value={L} onChange={(v) => set({ L: v })} options={LENGTHS} />
+          <NumberField label="filters $K$" value={K} onChange={(v) => set({ K: v })} min={1} max={5} integer />
+          <Choice label="filter length $L$" value={L} onChange={(v) => set({ L: v })} options={LENGTHS} />
           <NumberField
-            label="penalty λ"
+            label="penalty $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.02}

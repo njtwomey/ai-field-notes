@@ -6,7 +6,6 @@ import { div, item, mean, mul, sin, square, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -14,6 +13,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -25,9 +25,9 @@ const hoeffding = (n: number, t: number) => hoeffdingBound(n, t)
 const bernstein = (n: number, variance: number, t: number) => bernsteinBound(n, variance, 1, t)
 const TRIALS = 20_000
 const LAWS = [
-  { value: 'bernoulli', label: 'Bernoulli(p)' },
-  { value: 'uniform', label: 'uniform on [0, 1]' },
-  { value: 'arcsine', label: 'arcsine on [0, 1]' },
+  { value: 'bernoulli', label: 'Bernoulli($p$)' },
+  { value: 'uniform', label: 'uniform on $[0, 1]$' },
+  { value: 'arcsine', label: 'arcsine on $[0, 1]$' },
 ] as const
 
 type Law = (typeof LAWS)[number]['value']
@@ -125,14 +125,20 @@ export function ProxyTails() {
                   },
                 ]
               : []),
-            { name: 'sub-Gaussian, proxy 1/4 (Hoeffding)', x: THRESHOLDS, y: bounds.hoeffding, colour: tk.tab0 },
-            { name: 'Bernstein, variance σ²', x: THRESHOLDS, y: bounds.bernstein, colour: tk.tab1, dash: 'dashed' },
+            { name: 'sub-Gaussian, proxy $1/4$ (Hoeffding)', x: THRESHOLDS, y: bounds.hoeffding, colour: tk.tab0 },
+            {
+              name: 'Bernstein, variance $\\sigma^2$',
+              x: THRESHOLDS,
+              y: bounds.bernstein,
+              colour: tk.tab1,
+              dash: 'dashed',
+            },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'deviation t', limits: [0, 0.5] },
-          y: { label: 'P(|X̄ − μ| ≥ t)', scale: 'log', limits: [FLOOR, 1] },
+          x: { label: 'deviation $t$', limits: [0, 0.5] },
+          y: { label: '$P(|\\bar{X} - \\mu| \\ge t)$', scale: 'log', limits: [FLOOR, 1] },
         },
       ),
     [study, stale, bounds, tk],
@@ -143,7 +149,7 @@ export function ProxyTails() {
       width="fill"
       height="auto"
       title="One variance proxy for every law on [0, 1]"
-      caption="The probability that the mean of n independent variables in [0, 1] misses its mean μ by at least t, on a log scale. The simulated tail (ink, 20,000 means) sits under the sub-Gaussian bound 2e^(−2nt²), whose variance proxy 1/4 is the same for every law on [0, 1], and under Bernstein's bound, which uses the law's variance σ². A fair coin (p = 0.5) has variance 1/4 and the sub-Gaussian bound tracks its tail. A Bernoulli law with p near 0 or 1, the uniform law (σ² = 1/12) and the arcsine law (σ² = 1/8) have smaller variances; their tails fall faster than the proxy allows, and Bernstein's bound pulls ahead for small t. The simulated tail stops where no simulated mean deviated that far; bounds are floored at 10⁻⁵. Drag the deviation t on the chart."
+      caption="The probability that the mean of $n$ independent variables in $[0, 1]$ misses its mean $\mu$ by at least $t$, on a log scale. The simulated tail (ink, 20,000 means) sits under the sub-Gaussian bound $2e^{-2nt^2}$, whose variance proxy $1/4$ is the same for every law on $[0, 1]$, and under Bernstein's bound, which uses the law's variance $\sigma^2$. A fair coin ($p = 0.5$) has variance 1/4 and the sub-Gaussian bound tracks its tail. A Bernoulli law with $p$ near 0 or 1, the uniform law ($\sigma^2 = 1/12$) and the arcsine law ($\sigma^2 = 1/8$) have smaller variances; their tails fall faster than the proxy allows, and Bernstein's bound pulls ahead for small $t$. The simulated tail stops where no simulated mean deviated that far; bounds are floored at $10^{-5}$. Drag the deviation $t$ on the chart."
       controls={
         <>
           <Choice
@@ -155,7 +161,7 @@ export function ProxyTails() {
           />
           {law === 'bernoulli' && (
             <NumberField
-              label="Bernoulli p"
+              label="Bernoulli $p$"
               value={state.p}
               onChange={(p) => set({ p })}
               min={0.02}
@@ -164,7 +170,7 @@ export function ProxyTails() {
             />
           )}
           <NumberField
-            label="variables averaged n"
+            label="variables averaged $n$"
             value={state.n}
             onChange={(n) => set({ n })}
             min={1}
@@ -173,7 +179,7 @@ export function ProxyTails() {
             ladder={[10, 100, 500]}
           />
           <NumberField
-            label="deviation t"
+            label="deviation $t$"
             value={state.t}
             onChange={(t) => set({ t })}
             min={0.01}
@@ -183,9 +189,9 @@ export function ProxyTails() {
         </>
       }
       readouts={[
-        { label: 'variance σ²', value: fmt(variance) },
+        { label: 'variance $\\sigma^2$', value: fmt(variance) },
         { label: 'sub-Gaussian proxy', value: '0.25' },
-        { label: `simulated at t = ${fmt(state.t)}`, value: simulatedAt === undefined ? '…' : fmt(simulatedAt) },
+        { label: `simulated at $t$ = ${fmt(state.t)}`, value: simulatedAt === undefined ? '…' : fmt(simulatedAt) },
         { label: 'sub-Gaussian bound', value: fmt(hoeffding(state.n, state.t)) },
         { label: 'Bernstein bound', value: fmt(bernstein(state.n, variance, state.t)) },
       ]}
@@ -202,7 +208,7 @@ export function ProxyTails() {
             min={0.01}
             max={0.4}
             step={0.005}
-            label="t"
+            label="$t$"
           />
         }
       />

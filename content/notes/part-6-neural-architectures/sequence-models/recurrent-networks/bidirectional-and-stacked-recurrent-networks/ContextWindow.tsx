@@ -7,10 +7,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -143,8 +143,8 @@ export function ContextWindow() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'input step t', limits: [0.5, steps + 0.5], ticks: { interval: 1 } },
-          y: { label: `‖∂y${s}/∂xₜ‖`, limits: [0, Math.max(1e-6, ...sensitivity) * 1.15] },
+          x: { label: 'input step $t$', limits: [0.5, steps + 0.5], ticks: { interval: 1 } },
+          y: { label: `$\\|\\partial y_{${s}}/\\partial x_t\\|$`, limits: [0, Math.max(1e-6, ...sensitivity) * 1.15] },
         },
       ),
     [stepAxis, sensitivity, steps, s, t],
@@ -156,11 +156,11 @@ export function ContextWindow() {
       width="fill"
       height="auto"
       title="Which inputs an output has seen"
-      caption={`The unrolled graph of a recurrent network with ${layers} layer${layers > 1 ? 's' : ''}${bidirectional ? ', each with a forward (→) and a backward (←) direction' : ' reading left to right'}. Drag the handle on the top row to choose an output yₛ (the ink diamond). Ink marks every state and input that yₛ depends on; grey marks the rest. A one-directional network's output at step s has read only x₁ … xₛ. A bidirectional layer adds a backward pass whose state at step s has read xₛ … x_T, so each output depends on the whole sequence, and no output exists until the last input has arrived. Stacking adds rows: each layer reads the states of the layer below at the same step. The bars below are the size of the derivative of yₛ with respect to each input, computed by automatic differentiation for a small randomly initialised network with ${HIDDEN} units per direction. They are exactly zero for the inputs the output has not seen, and they shrink with distance from s.`}
+      caption={`The unrolled graph of a recurrent network with ${layers} layer${layers > 1 ? 's' : ''}${bidirectional ? ', each with a forward (→) and a backward (←) direction' : ' reading left to right'}. Drag the handle on the top row to choose an output $y_s$ (the ink diamond). Ink marks every state and input that $y_s$ depends on; grey marks the rest. A one-directional network's output at step $s$ has read only $x_1 \\dots x_s$. A bidirectional layer adds a backward pass whose state at step $s$ has read $x_s \\dots x_T$, so each output depends on the whole sequence, and no output exists until the last input has arrived. Stacking adds rows: each layer reads the states of the layer below at the same step. The bars below are the size of the derivative of $y_s$ with respect to each input, computed by automatic differentiation for a small randomly initialised network with ${HIDDEN} units per direction. They are exactly zero for the inputs the output has not seen, and they shrink with distance from $s$.`}
       controls={
         <>
           <NumberField
-            label="steps T"
+            label="steps $T$"
             value={steps}
             onChange={(v) => set({ steps: v })}
             min={3}
@@ -183,10 +183,10 @@ export function ContextWindow() {
       }
       readouts={[
         {
-          label: `inputs y${s} depends on`,
+          label: `inputs $y_{${s}}$ depends on`,
           value: `x${seen[0] ?? 1} … x${seen[seen.length - 1] ?? s} (${seen.length} of ${steps})`,
         },
-        { label: `earliest step y${s} can be emitted`, value: String(bidirectional ? steps : s) },
+        { label: `earliest step $y_{${s}}$ can be emitted`, value: String(bidirectional ? steps : s) },
         { label: 'parameters', value: formatNumber(parameters, { digits: 0 }) },
       ]}
     >

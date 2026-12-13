@@ -83,7 +83,7 @@ export function MinimumNormPath() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'solutions xᵀw = y', x: lineX, y: lineY, colour: tk.muted, width: 1, opacity: 0.7 }]),
+          lines([{ name: 'solutions $x^\\top w = y$', x: lineX, y: lineY, colour: tk.muted, width: 1, opacity: 0.7 }]),
           vectorField([{ from: [0, 0], to: x, magnitude: 1 }], { colour: tk.fg, head: 10, width: 2 }),
           lines([
             {
@@ -95,7 +95,7 @@ export function MinimumNormPath() {
               markers: true,
             },
             {
-              name: 'path from w₀',
+              name: 'path from $w_0$',
               x: fromStart.slice(0, t + 1).map((p) => p[0]),
               y: fromStart.slice(0, t + 1).map((p) => p[1]),
               colour: tk.tab1,
@@ -117,8 +117,8 @@ export function MinimumNormPath() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'w₁', limits: [-R, R] },
-          y: { label: 'w₂', limits: [-R, R] },
+          x: { label: '$w_1$', limits: [-R, R] },
+          y: { label: '$w_2$', limits: [-R, R] },
         },
       ),
     [lineX, lineY, x, fromZero, fromStart, t, minNorm, tk],
@@ -128,19 +128,25 @@ export function MinimumNormPath() {
       width="fill"
       height="auto"
       title="Gradient descent finds the minimum-norm solution"
-      caption="One training example x (arrow) and target y: every weight vector on the solid line fits it exactly. Gradient descent on ½(y − xᵀw)² moves only along x, so it keeps whatever component along the line it started with. From the origin (first colour) it stops at the minimum-norm solution, the point of the line nearest the origin. From the start w₀ (second colour) it stops at the projection of w₀ onto the line. Drag the tip of x, the start w₀, and scrub the steps. With η‖x‖² ≥ 2 the iterates diverge."
+      caption="One training example $x$ (arrow) and target $y$: every weight vector on the solid line fits it exactly. Gradient descent on $\frac{1}{2}(y - x^\top w)^2$ moves only along $x$, so it keeps whatever component along the line it started with. From the origin (first colour) it stops at the minimum-norm solution, the point of the line nearest the origin. From the start $w_0$ (second colour) it stops at the projection of $w_0$ onto the line. Drag the tip of $x$, the start $w_0$, and scrub the steps. With $\eta\|x\|^2 \ge 2$ the iterates diverge."
       playback={walk}
       controls={
         <>
-          <NumberField label="target y" value={values.y} onChange={(v) => set({ y: v })} min={0.5} max={6} step={0.1} />
           <NumberField
-            label="step size η"
+            label="target $y$"
+            value={values.y}
+            onChange={(v) => set({ y: v })}
+            min={0.5}
+            max={6}
+            step={0.1}
+          />
+          <NumberField
+            label="step size $\eta$"
             value={values.eta}
             onChange={(v) => set({ eta: v })}
             min={0.001}
             max={2}
             ladder={[0.02, 0.1, 0.3]}
-            slider={false}
           />
           <NumberField
             label="steps"
@@ -150,7 +156,6 @@ export function MinimumNormPath() {
             max={500}
             integer
             ladder={[10, 20, 100]}
-            slider={false}
           />
           <div className="w-full">
             <Player controller={walk} stamp={(f) => `step ${f}`} />
@@ -158,13 +163,13 @@ export function MinimumNormPath() {
         </>
       }
       readouts={[
-        { label: 'step t', value: String(t) },
-        { label: 'minimum-norm w*', value: fmtVec(minNorm) },
-        { label: '‖w*‖', value: fmt(Math.hypot(...minNorm)) },
-        { label: 'from 0: ‖wₜ‖', value: fmt(Math.hypot(...a)) },
-        { label: 'from w₀: ‖wₜ‖', value: fmt(Math.hypot(...b)) },
-        { label: 'residual from w₀', value: fmt(residual(b)) },
-        { label: 'contraction 1 − η‖x‖²', value: stable ? fmt(1 - values.eta * xx) : 'unstable' },
+        { label: 'step $t$', value: String(t) },
+        { label: 'minimum-norm $w^*$', value: fmtVec(minNorm) },
+        { label: '$\\|w^*\\|$', value: fmt(Math.hypot(...minNorm)) },
+        { label: 'from 0: $\\|w_t\\|$', value: fmt(Math.hypot(...a)) },
+        { label: 'from $w_0$: $\\|w_t\\|$', value: fmt(Math.hypot(...b)) },
+        { label: 'residual from $w_0$', value: fmt(residual(b)) },
+        { label: 'contraction $1 - \\eta\\|x\\|^2$', value: stable ? fmt(1 - values.eta * xx) : 'unstable' },
       ]}
     >
       <div className="mx-auto w-full max-w-lg">

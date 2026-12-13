@@ -92,8 +92,15 @@ export function HeatOperatorFits() {
       return cartesian(
         [
           lines([
-            { name: 'initial profile u₀', x: xs, y: closed(row(data(testInputs))), colour: t.muted },
-            { name: 'true u(·, 0.1)', x: xs, y: closed(row(testTruth)), colour: t.fg, dash: 'dashed', width: 2.5 },
+            { name: 'initial profile $u_0$', x: xs, y: closed(row(data(testInputs))), colour: t.muted },
+            {
+              name: 'true $u(\\cdot, 0.1)$',
+              x: xs,
+              y: closed(row(testTruth)),
+              colour: t.fg,
+              dash: 'dashed',
+              width: 2.5,
+            },
             { name: 'dense map', x: xs, y: closed(row(fit.dense)), colour: t.tab1 },
             { name: 'Fourier multiplier', x: xs, y: closed(row(fit.fourier)), colour: t.tab0 },
           ]),
@@ -101,8 +108,8 @@ export function HeatOperatorFits() {
         {
           figure: fig,
           title: 'one test function',
-          x: { label: 'x', limits: [0, 1] },
-          y: { label: 'u', limits: [-2.5, 2.5] },
+          x: { label: '$x$', limits: [0, 1] },
+          y: { label: '$u$', limits: [-2.5, 2.5] },
         },
       )
     },
@@ -120,7 +127,7 @@ export function HeatOperatorFits() {
         {
           figure: fig,
           title: 'test error against training-set size',
-          x: { label: 'solved training pairs N', scale: 'log', limits: [1, TRAIN] },
+          x: { label: 'solved training pairs $N$', scale: 'log', limits: [1, TRAIN] },
           y: { label: 'relative test error', scale: 'log', limits: [1e-3, 2] },
         },
       ),
@@ -132,11 +139,11 @@ export function HeatOperatorFits() {
       width="fill"
       height="auto"
       title="The same data, two operator families"
-      caption={`Solved pairs of the heat equation u_t = ${D} u_xx on the periodic interval [0, 1): initial profiles u₀ drawn from a Gaussian prior and the exact solutions at t = ${T}, observed with Gaussian noise of standard deviation σ on a grid of ${n} points. Two linear models are fitted by least squares to the first N pairs. The dense map is an unrestricted ${n} × ${n} matrix on grid values (${n * n} numbers, ridge-regularised). The Fourier multiplier multiplies each Fourier mode of the input by one learned complex number (${n / 2 + 1} numbers), so it can only represent operators that commute with shifts. Bottom: the relative L2 error on ${TEST} test pairs against N, at ${sizes.length} training-set sizes from 1 to ${TRAIN}. Drag the vertical line, or type N, to choose the training-set size; the top panel shows both models on one test function at that N, with its initial profile (grey) and true solution (dashed).`}
+      caption={`Solved pairs of the heat equation $u_t = ${D} u_{xx}$ on the periodic interval $[0, 1)$: initial profiles $u_0$ drawn from a Gaussian prior and the exact solutions at $t$ = ${T}, observed with Gaussian noise of standard deviation $\\sigma$ on a grid of ${n} points. Two linear models are fitted by least squares to the first $N$ pairs. The dense map is an unrestricted ${n} × ${n} matrix on grid values (${n * n} numbers, ridge-regularised). The Fourier multiplier multiplies each Fourier mode of the input by one learned complex number (${n / 2 + 1} numbers), so it can only represent operators that commute with shifts. Bottom: the relative $L_2$ error on ${TEST} test pairs against $N$, at ${sizes.length} training-set sizes from 1 to ${TRAIN}. Drag the vertical line, or type $N$, to choose the training-set size; the top panel shows both models on one test function at that $N$, with its initial profile (grey) and true solution (dashed).`}
       controls={
         <>
           <NumberField
-            label="noise on the solutions σ"
+            label="noise on the solutions $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -144,7 +151,7 @@ export function HeatOperatorFits() {
             step={0.005}
           />
           <NumberField
-            label="training pairs N"
+            label="training pairs $N$"
             value={N}
             onChange={(v) => set({ N: v })}
             min={1}
@@ -183,7 +190,7 @@ export function HeatOperatorFits() {
               min={1}
               max={TRAIN}
               step={1}
-              label="N"
+              label="$N$"
             />
           }
         />

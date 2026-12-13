@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -33,8 +33,8 @@ const BINS = 60
 
 type Kind = Exclude<ReverseKind, 'ode'>
 const KINDS: { value: Kind; label: string }[] = [
-  { value: 'sde', label: 'f − g² ∇log p_t' },
-  { value: 'noscore', label: 'f only (no score)' },
+  { value: 'sde', label: '$f - g^2 \\nabla \\log p_t$' },
+  { value: 'noscore', label: '$f$ only (no score)' },
 ]
 const snapT = (v: number) => Number((Math.round(v / (5 * H)) * 5 * H).toFixed(4))
 
@@ -76,7 +76,7 @@ export function ReverseDiffusion() {
         name: 'reverse particles',
         colour: tk.tab0,
       }),
-      lines([{ name: 'exact p_t', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg }]),
+      lines([{ name: 'exact $p_t$', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg }]),
     ]
   }, [reverse, k, state.t, tk])
 
@@ -91,8 +91,8 @@ export function ReverseDiffusion() {
     (fig: Figure) =>
       cartesian([lines(pathCurves)], {
         figure: fig,
-        x: { label: 't', limits: [0, T_END] },
-        y: { label: 'x', limits: [-4.5, 4.5] },
+        x: { label: '$t$', limits: [0, T_END] },
+        y: { label: '$x$', limits: [-4.5, 4.5] },
       }),
     [pathCurves],
   )
@@ -100,7 +100,7 @@ export function ReverseDiffusion() {
     (fig: Figure) =>
       cartesian(densityLayers, {
         figure: fig,
-        x: { label: 'x', limits: [-4.5, 4.5] },
+        x: { label: '$x$', limits: [-4.5, 4.5] },
         y: { label: 'density', limits: [0, 0.9] },
       }),
     [densityLayers],
@@ -111,12 +111,12 @@ export function ReverseDiffusion() {
       width="fill"
       height="auto"
       title="Running a diffusion backwards with the score"
-      caption="Grey: the forward process dX = −½X dt + dW carries data from a two-mode density (35% near −2, 65% near 1.5) to N(0, 1) by t = 5. Colour: particles drawn from N(0, 1) at t = 5 and moved backwards by the reverse-time SDE, whose drift adds g²∇log p_t, with the exact score of the noised mixture. The paths field sets how many paths of each kind are drawn, as light lines when there are several. The lower panel shows the reverse particles at the chosen time against the exact p_t. Without the score term the reverse particles never find the data: their spread grows instead. Drag the vertical line to move in time."
+      caption="Grey: the forward process $dX = -\frac{1}{2} X\,dt + dW$ carries data from a two-mode density (35% near −2, 65% near 1.5) to $\mathcal{N}(0, 1)$ by $t = 5$. Colour: particles drawn from $\mathcal{N}(0, 1)$ at $t = 5$ and moved backwards by the reverse-time SDE, whose drift adds $g^2 \nabla \log p_t$, with the exact score of the noised mixture. The paths field sets how many paths of each kind are drawn, as light lines when there are several. The lower panel shows the reverse particles at the chosen time against the exact $p_t$. Without the score term the reverse particles never find the data: their spread grows instead. Drag the vertical line to move in time."
       controls={
         <>
           <Choice label="reverse drift" value={state.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
           <NumberField
-            label="time t"
+            label="time $t$"
             value={state.t}
             onChange={(v) => set({ t: snapT(v) })}
             min={0}
@@ -136,7 +136,7 @@ export function ReverseDiffusion() {
       }
       readouts={[
         { label: 'share of particles right of −0.25', value: formatNumber(right) },
-        { label: 'same share under p_t', value: formatNumber(target) },
+        { label: 'same share under $p_t$', value: formatNumber(target) },
       ]}
     >
       <div className="flex flex-col gap-2">
@@ -152,7 +152,7 @@ export function ReverseDiffusion() {
               min={0}
               max={T_END}
               step={H * 5}
-              label="t"
+              label="$t$"
             />
           }
         />

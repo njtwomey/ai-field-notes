@@ -112,14 +112,14 @@ export function KeplerOrbit() {
           ]),
           vectorField([{ from: r0, to: tip, magnitude: 1 }], { colour: t.tab2, head: 10, width: 2 }),
           points([
-            { x: [tip[0]], y: [tip[1]], labels: ['v₀'], symbol: 'none', labelOffset: [8, -10], labelColour: t.tab2 },
+            { x: [tip[0]], y: [tip[1]], labels: ['$v_0$'], symbol: 'none', labelOffset: [8, -10], labelColour: t.tab2 },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [-VIEW, VIEW] },
-          y: { label: 'y', limits: [-VIEW, VIEW] },
+          x: { label: '$x$', limits: [-VIEW, VIEW] },
+          y: { label: '$y$', limits: [-VIEW, VIEW] },
         },
       ),
     [show, slices, exact, orbit, body[0], body[1], r0[0], r0[1], tip[0], tip[1], t],
@@ -128,15 +128,15 @@ export function KeplerOrbit() {
   return (
     <FigureFrame
       readouts={[
-        { label: 'energy ℰ = v²/2 − 1/r', value: fmt(el.energy), group: 'conserved quantities' },
-        { label: 'angular momentum h', value: fmt(el.angularMomentum), group: 'conserved quantities' },
-        { label: 'eccentricity e', value: fmt(el.eccentricity), group: 'conserved quantities' },
+        { label: 'energy $\\mathcal{E} = v^2/2 - 1/r$', value: fmt(el.energy), group: 'conserved quantities' },
+        { label: 'angular momentum $h$', value: fmt(el.angularMomentum), group: 'conserved quantities' },
+        { label: 'eccentricity $e$', value: fmt(el.eccentricity), group: 'conserved quantities' },
         { label: 'orbit', value: KIND_LABEL[el.kind], group: 'conserved quantities' },
-        { label: 'semi-major axis a', value: el.energy < 0 ? fmt(el.semiMajorAxis) : '–', group: 'the orbit' },
-        { label: 'period T = 2π√(a³)', value: fmt(el.period), group: 'the orbit' },
-        { label: 'pericentre r_p', value: fmt(el.pericentre), group: 'the orbit' },
+        { label: 'semi-major axis $a$', value: el.energy < 0 ? fmt(el.semiMajorAxis) : '–', group: 'the orbit' },
+        { label: 'period $T = 2\\pi\\sqrt{a^3}$', value: fmt(el.period), group: 'the orbit' },
+        { label: 'pericentre $r_p$', value: fmt(el.pericentre), group: 'the orbit' },
         {
-          label: 'speed |v₀| (circular 1/√r₀, escape √(2/r₀))',
+          label: 'speed $|v_0|$ (circular $1/\\sqrt{r_0}$, escape $\\sqrt{2/r_0}$)',
           value: `${fmt(speed)} (${fmt(1 / Math.sqrt(r))}, ${fmt(Math.sqrt(2 / r))})`,
           group: 'the orbit',
         },
@@ -157,11 +157,11 @@ export function KeplerOrbit() {
           <Toggle label="shade equal times" value={show} onChange={(v) => set({ show: v })} />
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">time t</span>
-            <Player controller={playback} stamp={(i) => `t = ${((tEnd * i) / FRAMES).toFixed(2)}`} />
+            <Player controller={playback} stamp={(i) => `$t$ = ${((tEnd * i) / FRAMES).toFixed(2)}`} />
           </div>
         </div>
       }
-      caption="One body under the attraction of a unit mass at the origin (G M = 1). Drag the start point, and drag the arrow's tip to set the initial velocity. The solid curve is the orbit integrated by velocity Verlet for one period (an ellipse) or until it leaves the view (a parabola or hyperbola); the dashed curve is the conic p/(1 + e cos ν) from the readouts. Speeds below the escape speed √(2/r₀) close the orbit; speeds above it open it. The shaded wedges cover equal times, and their areas agree, which is Kepler's second law. Play to move the body along the orbit. Starts aimed almost at the mass pass so close to it that the fixed-step integrator fails, and the energy error readout shows it."
+      caption="One body under the attraction of a unit mass at the origin ($G M = 1$). Drag the start point, and drag the arrow's tip to set the initial velocity. The solid curve is the orbit integrated by velocity Verlet for one period (an ellipse) or until it leaves the view (a parabola or hyperbola); the dashed curve is the conic $p/(1 + e \cos \nu)$ from the readouts. Speeds below the escape speed $\sqrt{2/r_0}$ close the orbit; speeds above it open it. The shaded wedges cover equal times, and their areas agree, which is Kepler's second law. Play to move the body along the orbit. Starts aimed almost at the mass pass so close to it that the fixed-step integrator fails, and the energy error readout shows it."
     >
       <div className="flex flex-col gap-3">
         <div className="mx-auto w-full max-w-xl">

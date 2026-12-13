@@ -67,26 +67,24 @@ export function PitByPrediction() {
       width="fill"
       height="auto"
       title="Calibrated overall, miscalibrated for each prediction"
-      caption="Two kinds of case have noise standard deviations 0.5 and 1.5. The model predicts a Gaussian with standard deviation s_A for the first kind and s_B for the second; at the defaults it has them swapped. Each panel is a PIT histogram, flat when calibrated. With global quantile recalibration switched on, the pooled histogram is flat, yet the histograms for each predicted distribution are not: quantile calibration holds, distribution calibration fails. Set s_A = 0.5 and s_B = 1.5 to make the model distribution-calibrated."
+      caption="Two kinds of case have noise standard deviations 0.5 and 1.5. The model predicts a Gaussian with standard deviation $s_A$ for the first kind and $s_B$ for the second; at the defaults it has them swapped. Each panel is a PIT histogram, flat when calibrated. With global quantile recalibration switched on, the pooled histogram is flat, yet the histograms for each predicted distribution are not: quantile calibration holds, distribution calibration fails. Set $s_A = 0.5$ and $s_B = 1.5$ to make the model distribution-calibrated."
       controls={
         <>
           <NumberField
-            label="predicted sd, first kind (true 0.5)"
+            label="predicted sd $s_A$, first kind (true 0.5)"
             value={sA}
             onChange={(v) => set({ sA: v })}
             min={0.3}
             max={2}
             step={0.05}
-            slider={false}
           />
           <NumberField
-            label="predicted sd, second kind (true 1.5)"
+            label="predicted sd $s_B$, second kind (true 1.5)"
             value={sB}
             onChange={(v) => set({ sB: v })}
             min={0.3}
             max={2}
             step={0.05}
-            slider={false}
           />
           <Toggle label="global quantile recalibration" value={recal} onChange={(v) => set({ recal: v })} />
         </>

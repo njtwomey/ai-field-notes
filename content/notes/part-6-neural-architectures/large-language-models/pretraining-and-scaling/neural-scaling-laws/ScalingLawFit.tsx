@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitScalingLaw, type ScalingLaw, scalingLawLoss } from 'omai-engine/stats'
 import { CHINCHILLA_REFIT, powerOfTen, syntheticRuns } from '../_shared/scaling-laws'
@@ -64,9 +64,15 @@ export function ScalingLawFit() {
               colour: t.tab0,
               width: 1.5,
             },
-            { name: 'fitted law at 5 × 10⁹ parameters', x: curves.held.x, y: curves.held.y, colour: t.tab1, width: 2 },
             {
-              name: 'true law at 5 × 10⁹ parameters',
+              name: 'fitted law at $5 \\times 10^9$ parameters',
+              x: curves.held.x,
+              y: curves.held.y,
+              colour: t.tab1,
+              width: 2,
+            },
+            {
+              name: 'true law at $5 \\times 10^9$ parameters',
               x: curves.truth.x,
               y: curves.truth.y,
               colour: t.muted,
@@ -103,7 +109,7 @@ export function ScalingLawFit() {
         ],
         {
           figure: fig,
-          x: { label: 'training compute C = 6ND (FLOPs, log scale)', scale: 'log', limits: [1e15, 1e22] },
+          x: { label: 'training compute $C = 6ND$ (FLOPs, log scale)', scale: 'log', limits: [1e15, 1e22] },
           y: { label: 'loss (nats per token, log scale)', scale: 'log', limits: [2, 7] },
         },
       ),
@@ -115,7 +121,7 @@ export function ScalingLawFit() {
       width="fill"
       height="auto"
       title="Fitting a scaling law and extrapolating it"
-      caption={`Each round point is a synthetic training run: a model of 2 × 10⁷ to 5 × 10⁸ parameters trained on 2.5 to 80 tokens per parameter, its final loss drawn from the refitted Chinchilla law with Gaussian noise. The law L(N, D) = E + A/N^α + B/D^β is fitted to the runs of the smallest sizes by nonlinear least squares on the log loss, then extrapolated to a held-out run of 5 × 10⁹ parameters on 10¹¹ tokens (the diamond): ten times the largest model size and 25 times the compute of the largest run drawn. Points left out of the fit are faint. Without the irreducible term E, the fit bends too little and predicts a loss far below the held-out run.`}
+      caption={`Each round point is a synthetic training run: a model of $2 \\times 10^7$ to $5 \\times 10^8$ parameters trained on 2.5 to 80 tokens per parameter, its final loss drawn from the refitted Chinchilla law with Gaussian noise. The law $L(N, D) = E + A/N^\\alpha + B/D^\\beta$ is fitted to the runs of the smallest sizes by nonlinear least squares on the log loss, then extrapolated to a held-out run of $5 \\times 10^9$ parameters on $10^{11}$ tokens (the diamond): ten times the largest model size and 25 times the compute of the largest run drawn. Points left out of the fit are faint. Without the irreducible term $E$, the fit bends too little and predicts a loss far below the held-out run.`}
       controls={
         <>
           <Choice
@@ -126,7 +132,7 @@ export function ScalingLawFit() {
             width="auto"
           />
           <Toggle
-            label="fit an irreducible term E"
+            label="fit an irreducible term $E$"
             value={values.irreducible}
             onChange={(v) => set({ irreducible: v })}
           />
@@ -146,13 +152,12 @@ export function ScalingLawFit() {
             max={999}
             step={1}
             integer
-            slider={false}
           />
         </>
       }
       readouts={[
         { label: 'fitted E', value: formatNumber(fitted.E) },
-        { label: 'fitted α, β', value: `${formatNumber(fitted.alpha)}, ${formatNumber(fitted.beta)}` },
+        { label: 'fitted $\\alpha, \\beta$', value: `${formatNumber(fitted.alpha)}, ${formatNumber(fitted.beta)}` },
         { label: 'held-out compute', value: `${powerOfTen(6 * held.n * held.d)} FLOPs` },
         { label: 'predicted / measured loss', value: `${formatNumber(predicted)} / ${formatNumber(held.loss)}` },
         { label: 'extrapolation error (nats)', value: formatNumber(predicted - held.loss) },

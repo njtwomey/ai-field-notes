@@ -5,10 +5,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -38,7 +38,7 @@ function makeTokens(seed: number) {
 
 const RULES: { value: Rule; label: string }[] = [
   { value: 'zoh', label: 'zero-order hold (gate form)' },
-  { value: 'euler', label: 'Euler, B̄ = ΔB (Mamba kernel)' },
+  { value: 'euler', label: 'Euler, $\\bar{B} = \\Delta B$ (Mamba kernel)' },
 ]
 
 /**
@@ -105,8 +105,8 @@ export function SelectiveCopy() {
         ],
         {
           figure: fig,
-          x: { label: 'token t', limits: [0.5, L + 0.5], ticks: { interval: 5 } },
-          y: { label: 'x_t', limits: tokRange },
+          x: { label: 'token $t$', limits: [0.5, L + 0.5], ticks: { interval: 5 } },
+          y: { label: '$x_t$', limits: tokRange },
         },
       ),
     [noiseX, noiseY, markedX, markedY, tokRange, tk],
@@ -123,8 +123,8 @@ export function SelectiveCopy() {
         ],
         {
           figure: fig,
-          x: { label: 'token t', limits: [0.5, L + 0.5], ticks: { interval: 5 } },
-          y: { label: 'state h_t', limits: hRange },
+          x: { label: 'token $t$', limits: [0.5, L + 0.5], ticks: { interval: 5 } },
+          y: { label: 'state $h_t$', limits: hRange },
         },
       ),
     [tokens.target, traces, hRange, tk],
@@ -135,39 +135,36 @@ export function SelectiveCopy() {
       width="fill"
       height="auto"
       title="Selection lets a recurrence copy chosen tokens"
-      caption="Selective copying with one state (N = 1, A = −1, B = C = 1). Four marked tokens (coloured bars) sit among noise tokens, and a copying memory should hold the most recent marked value (dashed). The selective layer takes a large step Δ on marked tokens, which overwrites the state, and a small step on the others, which keeps it. The time-invariant layer uses one Δ for every token, so noise enters its state whatever Δ is: a small Δ averages marked and noise tokens alike, and a large Δ overwrites the marked value at the next noise token. The errors divide the state by the weight w with which a marked token is written, as an output map C = 1/w would. Under the Euler rule of Mamba's kernel that weight is Δ rather than 1 − e^{−Δ}, so the curve is scaled by Δ but the decoded error is almost the same."
+      caption="Selective copying with one state ($N = 1$, $A = -1$, $B = C = 1$). Four marked tokens (coloured bars) sit among noise tokens, and a copying memory should hold the most recent marked value (dashed). The selective layer takes a large step $\Delta$ on marked tokens, which overwrites the state, and a small step on the others, which keeps it. The time-invariant layer uses one $\Delta$ for every token, so noise enters its state whatever $\Delta$ is: a small $\Delta$ averages marked and noise tokens alike, and a large $\Delta$ overwrites the marked value at the next noise token. The errors divide the state by the weight $w$ with which a marked token is written, as an output map $C = 1/w$ would. Under the Euler rule of Mamba's kernel that weight is $\Delta$ rather than $1 - e^{-\Delta}$, so the curve is scaled by $\Delta$ but the decoded error is almost the same."
       controls={
         <>
           <NumberField
-            label="Δ on marked tokens"
+            label="$\Delta$ on marked tokens"
             value={keep}
             onChange={(v) => set({ keep: v })}
             min={0.1}
             max={10}
             log
             ladder={[0.5, 1, 4, 10]}
-            slider={false}
           />
           <NumberField
-            label="Δ on other tokens"
+            label="$\Delta$ on other tokens"
             value={skip}
             onChange={(v) => set({ skip: v })}
             min={0.0001}
             max={1}
             log
             ladder={[0.001, 0.01, 0.1]}
-            slider={false}
           />
           <NumberField
-            label="Δ of the time-invariant layer"
+            label="$\Delta$ of the time-invariant layer"
             value={fixed}
             onChange={(v) => set({ fixed: v })}
             min={0.01}
             max={10}
             log
-            slider={false}
           />
-          <Select label="discretisation of B" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
+          <Select label="discretisation of $B$" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
           <NumberField
             label="token seed"
             value={seed}
@@ -177,15 +174,14 @@ export function SelectiveCopy() {
             step={1}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }
       readouts={[
         { label: 'selective: write weight', value: formatNumber(traces.wSel) },
-        { label: 'selective: RMS error of h_t / w', value: formatNumber(traces.errSel) },
-        { label: 'time-invariant: gate 1 − e^{−Δ}', value: formatNumber(traces.wLti) },
-        { label: 'time-invariant: RMS error of h_t / w', value: formatNumber(traces.errLti) },
+        { label: 'selective: RMS error of $h_t / w$', value: formatNumber(traces.errSel) },
+        { label: 'time-invariant: gate $1 - e^{-\\Delta}$', value: formatNumber(traces.wLti) },
+        { label: 'time-invariant: RMS error of $h_t / w$', value: formatNumber(traces.errLti) },
       ]}
     >
       <div className="flex flex-col gap-2">

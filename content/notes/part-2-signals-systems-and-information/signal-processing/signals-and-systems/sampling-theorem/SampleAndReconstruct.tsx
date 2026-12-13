@@ -44,19 +44,19 @@ export function SampleAndReconstruct() {
       cartesian(
         [
           lines([
-            { name: 'x(t)', x: DENSE, y: r.original, colour: tk.tab0 },
+            { name: '$x(t)$', x: DENSE, y: r.original, colour: tk.tab0 },
             { name: 'sinc reconstruction', x: DENSE, y: r.rebuilt, colour: tk.tab1, dash: 'dashed' },
           ]),
           points([
             {
-              name: 'samples x[n]',
+              name: 'samples $x[n]$',
               x: r.shown.map((s) => s.t),
               y: r.shown.map((s) => s.x),
               colour: tk.fg,
             },
           ]),
         ],
-        { figure: fig, x: { label: 't (s)', limits: [0, T_END] }, y: { label: 'x(t)', limits: [-1.6, 1.6] } },
+        { figure: fig, x: { label: '$t$ (s)', limits: [0, T_END] }, y: { label: '$x(t)$', limits: [-1.6, 1.6] } },
       ),
     [r, tk],
   )
@@ -66,10 +66,10 @@ export function SampleAndReconstruct() {
       width="fill"
       height="auto"
       title="Sampling and ideal reconstruction"
-      caption="A cosine of frequency f is sampled at f_s = 8 Hz (dots) and rebuilt from its samples by sinc interpolation (dashed). Below the Nyquist frequency f_s/2 = 4 Hz the reconstruction lies on the original. Above it, the same samples belong to a slower cosine, and interpolation returns that alias instead. Exactly at 4 Hz the result depends on the phase."
+      caption="A cosine of frequency $f$ is sampled at $f_s = 8$ Hz (dots) and rebuilt from its samples by sinc interpolation (dashed). Below the Nyquist frequency $f_s/2 = 4$ Hz the reconstruction lies on the original. Above it, the same samples belong to a slower cosine, and interpolation returns that alias instead. Exactly at 4 Hz the result depends on the phase."
       controls={
         <NumberField
-          label="signal frequency f (Hz)"
+          label="signal frequency $f$ (Hz)"
           value={f}
           onChange={(v) => set({ f: v })}
           min={0.25}
@@ -78,8 +78,8 @@ export function SampleAndReconstruct() {
         />
       }
       readouts={[
-        { label: 'f', value: `${formatNumber(f)} Hz` },
-        { label: 'Nyquist f_s/2', value: `${FS / 2} Hz` },
+        { label: '$f$', value: `${formatNumber(f)} Hz` },
+        { label: 'Nyquist $f_s/2$', value: `${FS / 2} Hz` },
         { label: 'reconstructed frequency', value: `${formatNumber(r.folded)} Hz` },
         { label: 'status', value: aliased ? 'aliased' : f === FS / 2 ? 'at Nyquist' : 'recovered' },
       ]}

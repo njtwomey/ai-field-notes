@@ -7,9 +7,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { conv3d } from 'omai-engine/nn'
@@ -25,7 +25,7 @@ const SPEEDS = [-2, -1, 0, 1, 2]
 
 type Kernel = 'edge' | 'inflated' | 'difference' | 'tuned'
 const KERNELS: { value: Kernel; label: string }[] = [
-  { value: 'edge', label: '2-D edge on one frame (k_t = 1)' },
+  { value: 'edge', label: '2-D edge on one frame ($k_t = 1$)' },
   { value: 'inflated', label: 'inflated edge: the 2-D edge ÷ 3 on 3 frames' },
   { value: 'difference', label: 'temporal difference: next frame − previous' },
   { value: 'tuned', label: 'space-time diagonal: tuned to +1 pixel per frame' },
@@ -210,8 +210,8 @@ export function MotionKernels() {
         ],
         {
           figure: fig,
-          x: { label: 'bar speed v (pixels per frame)', limits: [-2.5, 2.5], ticks: { interval: 1 } },
-          y: { label: 'response energy Σ y²', limits: [0, Math.max(1e-9, ...tuning) * 1.1] },
+          x: { label: 'bar speed $v$ (pixels per frame)', limits: [-2.5, 2.5], ticks: { interval: 1 } },
+          y: { label: 'response energy $\\sum y^2$', limits: [0, Math.max(1e-9, ...tuning) * 1.1] },
         },
       ),
     [tk, tuning, speed, output],
@@ -226,7 +226,7 @@ export function MotionKernels() {
         <>
           <Select label="kernel" value={kind} options={KERNELS} onChange={(v) => set({ kernel: v })} />
           <NumberField
-            label="bar speed v (pixels per frame)"
+            label="bar speed $v$ (pixels per frame)"
             value={speed}
             onChange={(v) => set({ speed: v })}
             min={-2}
@@ -236,11 +236,11 @@ export function MotionKernels() {
           />
         </>
       }
-      caption="A bright bar two pixels wide crosses a clip of 10 frames of 16 × 24 pixels at v pixels per frame. Top: one frame of the clip and the same frame of the output of a 3 × 3 × 3 convolution, which cross-correlates the clip with the kernel over frames, rows and columns (valid in time, so frames 1 to 8 have outputs). Middle: the space-time slice through row 8, one row of pixels per frame, where a moving bar is a slanted stripe; drag the frame line on the left slice to choose the frame shown at the top. Bottom: the energy of the whole output for every speed. The 2-D edge kernel responds to the bar's two edges with the same energy at every speed: one frame carries no motion. Its inflated copy gives the same output on a still clip and averages the bar over three frames when it moves, so its energy falls to a third at 1 pixel per frame and a ninth at 2. The temporal difference gives nothing on a still clip and grows with speed in either direction. The space-time diagonal kernel, whose taps follow a line moving one column per frame, gives nothing on a still clip and responds more than three times as strongly at v = +1 as at v = −1: it detects direction. At 2 pixels per frame it responds equally to both directions, because three frames are too few to tell fast motions apart."
+      caption="A bright bar two pixels wide crosses a clip of 10 frames of 16 × 24 pixels at $v$ pixels per frame. Top: one frame of the clip and the same frame of the output of a 3 × 3 × 3 convolution, which cross-correlates the clip with the kernel over frames, rows and columns (valid in time, so frames 1 to 8 have outputs). Middle: the space-time slice through row 8, one row of pixels per frame, where a moving bar is a slanted stripe; drag the frame line on the left slice to choose the frame shown at the top. Bottom: the energy of the whole output for every speed. The 2-D edge kernel responds to the bar's two edges with the same energy at every speed: one frame carries no motion. Its inflated copy gives the same output on a still clip and averages the bar over three frames when it moves, so its energy falls to a third at 1 pixel per frame and a ninth at 2. The temporal difference gives nothing on a still clip and grows with speed in either direction. The space-time diagonal kernel, whose taps follow a line moving one column per frame, gives nothing on a still clip and responds more than three times as strongly at $v = +1$ as at $v = -1$: it detects direction. At 2 pixels per frame it responds equally to both directions, because three frames are too few to tell fast motions apart."
       readouts={[
         { label: 'response energy at this speed', value: formatNumber(energy(output)) },
-        { label: 'at v = 0', value: formatNumber(tuning[2]) },
-        { label: 'at v = +1 and v = −1', value: `${formatNumber(tuning[3])} and ${formatNumber(tuning[1])}` },
+        { label: 'at $v = 0$', value: formatNumber(tuning[2]) },
+        { label: 'at $v = +1$ and $v = -1$', value: `${formatNumber(tuning[3])} and ${formatNumber(tuning[1])}` },
         { label: 'weights', value: '3 × 3 × 3 = 27' },
       ]}
     >

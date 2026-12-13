@@ -104,7 +104,7 @@ export function BootstrapEstimators() {
             ...barsAt([0], [r.truth], 'truth', t.fg, opacity),
           ]),
           referenceLines(
-            { x: [{ value: r.noInformation, label: 'no information γ' }] },
+            { x: [{ value: r.noInformation, label: 'no information $\\gamma$' }] },
             { colour: t.muted, dash: 'dashed' },
           ),
         ],
@@ -128,7 +128,7 @@ export function BootstrapEstimators() {
           histogram(view.rows, {
             bins: view.rows.flatMap((i) => [i - 0.4, i + 0.4]),
             weights: r.counts,
-            name: 'C_i',
+            name: '$C_i$',
             colour: t.tab0,
             opacity,
           }),
@@ -141,7 +141,7 @@ export function BootstrapEstimators() {
           figure: fig,
           x: { label: 'training row i', limits: [-0.5, r.counts.length - 0.5] },
           y: {
-            label: 'samples leaving row i out, C_i',
+            label: 'samples leaving row $i$ out, $C_i$',
             limits: [0, niceRange([0, Math.max(1, ...r.counts) * 1.05])[1]],
           },
         },
@@ -156,9 +156,9 @@ export function BootstrapEstimators() {
           group: 'estimates',
         })),
         { label: 'true error', value: formatNumber(r.truth), group: 'estimates' },
-        { label: 'no-information rate γ', value: formatNumber(r.noInformation), group: '.632+ ingredients' },
-        { label: 'relative overfitting R', value: formatNumber(r.relativeOverfitting), group: '.632+ ingredients' },
-        { label: '.632+ weight w', value: formatNumber(r.weight), group: '.632+ ingredients' },
+        { label: 'no-information rate $\\gamma$', value: formatNumber(r.noInformation), group: '.632+ ingredients' },
+        { label: 'relative overfitting $R$', value: formatNumber(r.relativeOverfitting), group: '.632+ ingredients' },
+        { label: '.632+ weight $w$', value: formatNumber(r.weight), group: '.632+ ingredients' },
       ]}
       width="fill"
       height="auto"
@@ -166,14 +166,13 @@ export function BootstrapEstimators() {
       controls={
         <>
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={neighbours}
             onChange={(x) => set({ neighbours: x })}
             min={1}
             max={15}
             integer
             ladder={[1, 3, 5, 9]}
-            slider={false}
           />
           <NumberField
             label="class separation"
@@ -184,24 +183,22 @@ export function BootstrapEstimators() {
             step={0.1}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(x) => set({ n: x })}
             min={20}
             max={200}
             integer
             ladder={[30, 50, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="bootstrap samples B"
+            label="bootstrap samples $B$"
             value={B}
             onChange={(x) => set({ B: x })}
             min={20}
             max={1000}
             integer
             ladder={[50, 100, 200, 500]}
-            slider={false}
           />
           <NumberField
             label="data set (seed)"
@@ -211,11 +208,10 @@ export function BootstrapEstimators() {
             max={999}
             integer
             ladder={[1, 2, 3, 4]}
-            slider={false}
           />
         </>
       }
-      caption={`A k-nearest-neighbour classifier on n points in two dimensions, half of each class, whose class means sit a set distance apart along the first input; at separation 0 the labels are pure noise. Left: the training error, the leave-one-out bootstrap (LOO boot), the .632 and .632+ estimates from B bootstrap samples, and ${FOLDS}-fold cross-validation, against the true error of the classifier fitted to all n points (bottom bar, measured on ${TEST} fresh points) and the no-information rate γ (dashed line). Right: how many of the B samples leave out each training point, C_i, with their mean, close to 0.368B. The defaults, one neighbour on pure noise, are the worked example: the training error is 0, the .632 estimate is far too low, and .632+ moves almost all its weight onto the leave-one-out bootstrap. Raise k or the separation to see the relative overfitting rate fall and the .632+ weight return towards 0.632.`}
+      caption={`A $k$-nearest-neighbour classifier on $n$ points in two dimensions, half of each class, whose class means sit a set distance apart along the first input; at separation 0 the labels are pure noise. Left: the training error, the leave-one-out bootstrap (LOO boot), the .632 and .632+ estimates from $B$ bootstrap samples, and ${FOLDS}-fold cross-validation, against the true error of the classifier fitted to all $n$ points (bottom bar, measured on ${TEST} fresh points) and the no-information rate $\\gamma$ (dashed line). Right: how many of the $B$ samples leave out each training point, $C_i$, with their mean, close to $0.368B$. The defaults, one neighbour on pure noise, are the worked example: the training error is 0, the .632 estimate is far too low, and .632+ moves almost all its weight onto the leave-one-out bootstrap. Raise $k$ or the separation to see the relative overfitting rate fall and the .632+ weight return towards 0.632.`}
     >
       <div className="flex flex-col gap-3">
         <div className="grid gap-4 md:grid-cols-2">

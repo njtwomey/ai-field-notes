@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -42,8 +42,8 @@ const NETWORKS: { value: NetworkName; label: string }[] = [
   { value: 'invariant', label: 'invariant network (distances only)' },
 ]
 const AXES: { value: AxisName; label: string; axis: Vec3 }[] = [
-  { value: 'z', label: 'z (out of the page)', axis: [0, 0, 1] },
-  { value: 'x', label: 'x (horizontal)', axis: [1, 0, 0] },
+  { value: 'z', label: '$z$ (out of the page)', axis: [0, 0, 1] },
+  { value: 'x', label: '$x$ (horizontal)', axis: [1, 0, 0] },
   { value: 'diagonal', label: '(1, 1, 1)', axis: [1, 1, 1] },
 ]
 /** Angles of the error curve, every 5 degrees. */
@@ -168,8 +168,8 @@ export function Se3Equivariance() {
           title: `rotated molecule seen down z, ${(NETWORKS.find((n) => n.value === network) ?? NETWORKS[0]).label}`,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x (Å)', limits: [-limit, limit], splitLine: false },
-          y: { label: 'y (Å)', limits: [-limit, limit], splitLine: false },
+          x: { label: '$x$ (Å)', limits: [-limit, limit], splitLine: false },
+          y: { label: '$y$ (Å)', limits: [-limit, limit], splitLine: false },
         },
       )
     },
@@ -193,7 +193,10 @@ export function Se3Equivariance() {
           title: 'equivariance error against rotation angle',
           legend: true,
           x: { label: 'rotation angle (degrees)', limits: [0, 360], ticks: { interval: 90 } },
-          y: { label: 'max |f(Rx) − R f(x)| / max |f(x)|', limits: { kind: 'auto', includeZero: true, nice: true } },
+          y: {
+            label: '$\\max |f(Rx) - R f(x)| / \\max |f(x)|$',
+            limits: { kind: 'auto', includeZero: true, nice: true },
+          },
         },
       ),
     [curves, colours],
@@ -227,11 +230,11 @@ export function Se3Equivariance() {
         { label: 'raw relative positions error', value: formatNumber(now.raw.error) },
         { label: 'invariant network error', value: formatNumber(now.invariant.error) },
         {
-          label: 'tensor-field network energy E(x), E(Rx)',
+          label: 'tensor-field network energy $E(x)$, $E(Rx)$',
           value: `${formatNumber(energy[0] ?? 0)}, ${formatNumber(energy[1] ?? 0)}`,
         },
       ]}
-      caption="Three untrained networks with seeded random weights read a molecule (atom species and 3-D positions) and output one 3-vector per atom, as a force field does. The tensor-field network carries 8 scalar and 8 vector channels per atom through two layers; its filters are learned radial functions of the distance times a constant or the unit vector between atoms (spherical harmonics of order 0 and 1), and it combines orders with scalar-times-vector and dot products. The cross product of two vectors is a pseudovector, which flips sign differently under reflection, so a network with ordinary vector outputs leaves it out. The second network feeds each relative position x_j − x_i into its message function as three plain numbers. The invariant network sees only distances and species and reads three numbers per atom off a linear layer. Drag the vertical line on the right to rotate the molecule about the chosen axis. Left: the rotated molecule, seen down the z axis, with the chosen network's output on the rotated molecule, f(Rx), as thin black arrows and its rotated output on the original, R f(x), as wide arrows in the network's colour (blue, orange, green); arrows are scaled so the longest output is 1 Å. Right: the largest mismatch over the atoms at every angle, relative to the largest output. The tensor-field network's curve stays at zero, and its scalar energy is the same before and after. The raw network's arrows point elsewhere. The invariant network's three numbers do not turn at all, so its error is zero at 0° and 360° and largest near 180°. On water and ammonia the tensor-field network's vector on the central atom lies on the molecule's symmetry axis (y for water, z for ammonia, out of the page), as the symmetry forces on every equivariant network."
+      caption="Three untrained networks with seeded random weights read a molecule (atom species and 3-D positions) and output one 3-vector per atom, as a force field does. The tensor-field network carries 8 scalar and 8 vector channels per atom through two layers; its filters are learned radial functions of the distance times a constant or the unit vector between atoms (spherical harmonics of order 0 and 1), and it combines orders with scalar-times-vector and dot products. The cross product of two vectors is a pseudovector, which flips sign differently under reflection, so a network with ordinary vector outputs leaves it out. The second network feeds each relative position $x_j - x_i$ into its message function as three plain numbers. The invariant network sees only distances and species and reads three numbers per atom off a linear layer. Drag the vertical line on the right to rotate the molecule about the chosen axis. Left: the rotated molecule, seen down the $z$ axis, with the chosen network's output on the rotated molecule, $f(Rx)$, as thin black arrows and its rotated output on the original, $R f(x)$, as wide arrows in the network's colour (blue, orange, green); arrows are scaled so the longest output is 1 Å. Right: the largest mismatch over the atoms at every angle, relative to the largest output. The tensor-field network's curve stays at zero, and its scalar energy is the same before and after. The raw network's arrows point elsewhere. The invariant network's three numbers do not turn at all, so its error is zero at 0° and 360° and largest near 180°. On water and ammonia the tensor-field network's vector on the central atom lies on the molecule's symmetry axis ($y$ for water, $z$ for ammonia, out of the page), as the symmetry forces on every equivariant network."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildMolecule} />

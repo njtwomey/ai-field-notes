@@ -92,9 +92,9 @@ export function FactorAnalysisExplorer() {
         ],
         {
           figure: fig,
-          title: 'Feature-specific noise variance ψᵢ',
+          title: 'Feature-specific noise variance $\\psi_i$',
           x: FEATURE_AXIS,
-          y: { label: 'noise variance ψᵢ', limits: [0, top] },
+          y: { label: 'noise variance $\\psi_i$', limits: [0, top] },
         },
       ),
     [run, now, top, tk],
@@ -109,9 +109,9 @@ export function FactorAnalysisExplorer() {
         ],
         {
           figure: fig,
-          title: 'Feature communality Σⱼ Wᵢⱼ²',
+          title: 'Feature communality $\\sum_j W_{ij}^2$',
           x: FEATURE_AXIS,
-          y: { label: 'communality Σⱼ Wᵢⱼ²', limits: [0, ctop] },
+          y: { label: 'communality $\\sum_j W_{ij}^2$', limits: [0, ctop] },
         },
       ),
     [run, now, ctop, tk],
@@ -147,13 +147,13 @@ export function FactorAnalysisExplorer() {
       width="fill"
       height="auto"
       title="Factor analysis vs Probabilistic PCA under heteroskedastic noise"
-      purpose="Both fit x = Wz + ε with two latent factors; Factor Analysis models each feature's idiosyncratic noise variance ψᵢ, whereas Probabilistic PCA forces an isotropic shared σ²I, wrongly absorbing excess sensor noise into loadings on high-noise features."
+      purpose="Both fit $x = Wz + \varepsilon$ with two latent factors; Factor Analysis models each feature's idiosyncratic noise variance $\psi_i$, whereas Probabilistic PCA forces an isotropic shared $\sigma^2 I$, wrongly absorbing excess sensor noise into loadings on high-noise features."
       playback={walk}
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="1 · Data and noise heteroskedasticity" columns={3}>
             <NumberField
-              label="largest noise variance ψ_d"
+              label="largest noise variance $\psi_d$"
               value={spread}
               onChange={setSpread}
               min={0.1}
@@ -162,7 +162,7 @@ export function FactorAnalysisExplorer() {
               ladder={[0.5, 1.0, 2.0, 3.5]}
             />
             <NumberField
-              label="sample count n"
+              label="sample count $n$"
               value={n}
               onChange={setN}
               min={50}
@@ -191,9 +191,9 @@ export function FactorAnalysisExplorer() {
         { label: 'iteration', value: `${now.t} of ${run.steps.length - 1}` },
         { label: 'FA log-likelihood / row', value: now.ll.toFixed(4) },
         { label: 'PPCA closed-form maximum', value: run.ppcaLl.toFixed(4) },
-        { label: 'PPCA shared noise σ²', value: run.ppcaNoise.toFixed(3) },
+        { label: 'PPCA shared noise $\\sigma^2$', value: run.ppcaNoise.toFixed(3) },
       ]}
-      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (black: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic σ²). Middle: Communality (variance explained by factors). Bottom: the factor-analysis log-likelihood over omai's SVD-based maximum-likelihood iterations, rising above the maximum of the constrained PPCA model."
+      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (black: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic $\sigma^2$). Middle: Communality (variance explained by factors). Bottom: the factor-analysis log-likelihood over omai's SVD-based maximum-likelihood iterations, rising above the maximum of the constrained PPCA model."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildNoise} />

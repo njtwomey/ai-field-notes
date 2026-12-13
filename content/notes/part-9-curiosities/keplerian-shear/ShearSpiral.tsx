@@ -45,8 +45,8 @@ export function ShearSpiral() {
       cartesian(
         [
           lines([
-            { name: 'r = 1', x: INNER.x, y: INNER.y, colour: tk.muted },
-            { name: 'r = 3', x: OUTER.x, y: OUTER.y, colour: tk.muted },
+            { name: '$r = 1$', x: INNER.x, y: INNER.y, colour: tk.muted },
+            { name: '$r = 3$', x: OUTER.x, y: OUTER.y, colour: tk.muted },
             { name: 'the starting line, wound', x: line.x, y: line.y, colour: tk.tab0 },
           ]),
           points([
@@ -57,8 +57,8 @@ export function ShearSpiral() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [-BOX, BOX] },
-          y: { label: 'y', limits: [-BOX, BOX] },
+          x: { label: '$x$', limits: [-BOX, BOX] },
+          y: { label: '$y$', limits: [-BOX, BOX] },
         },
       ),
     [line, tracers, tk],
@@ -68,23 +68,27 @@ export function ShearSpiral() {
     <FigureFrame
       readouts={[
         {
-          label: 'orbits at r = 1',
+          label: 'orbits at $r = 1$',
           value: formatNumber((omega(R_IN, q) * t) / (2 * Math.PI)),
-          group: `at t = ${t.toFixed(2)}`,
+          group: `at $t$ = ${t.toFixed(2)}`,
         },
         {
-          label: 'orbits at r = 3',
+          label: 'orbits at $r = 3$',
           value: formatNumber((omega(R_OUT, q) * t) / (2 * Math.PI)),
-          group: `at t = ${t.toFixed(2)}`,
+          group: `at $t$ = ${t.toFixed(2)}`,
         },
         {
-          label: 'turns of the spiral, (Ω(1) − Ω(3)) t / 2π',
+          label: 'turns of the spiral, $(\\Omega(1) - \\Omega(3)) t / 2\\pi$',
           value: formatNumber(windings),
-          group: `at t = ${t.toFixed(2)}`,
+          group: `at $t$ = ${t.toFixed(2)}`,
         },
-        { label: 'pitch angle at r = 2', value: `${pitchAngle(2, q, t).toFixed(1)}°`, group: `at t = ${t.toFixed(2)}` },
-        { label: 'Ω(2)', value: formatNumber(omega(2, q)), group: 'shear at r = 2' },
-        { label: 'r dΩ/dr = −qΩ', value: formatNumber(-q * omega(2, q)), group: 'shear at r = 2' },
+        {
+          label: 'pitch angle at $r = 2$',
+          value: `${pitchAngle(2, q, t).toFixed(1)}°`,
+          group: `at $t$ = ${t.toFixed(2)}`,
+        },
+        { label: '$\\Omega(2)$', value: formatNumber(omega(2, q)), group: 'shear at $r = 2$' },
+        { label: '$r \\, d\\Omega/dr = -q\\Omega$', value: formatNumber(-q * omega(2, q)), group: 'shear at $r = 2$' },
       ]}
       title="Shear winds a line into a spiral"
       width="fill"
@@ -94,7 +98,7 @@ export function ShearSpiral() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="shear exponent q in Ω ∝ r^(−q)"
+              label="shear exponent $q$ in $\Omega \propto r^{-q}$"
               value={q}
               onChange={(v) => set({ q: v })}
               min={0}
@@ -109,24 +113,15 @@ export function ShearSpiral() {
               max={20}
               integer
               ladder={[1, 4, 10]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">time</span>
-            <Player controller={playback} stamp={(i) => `t = ${((tEnd * i) / FRAMES).toFixed(2)}`} />
+            <Player controller={playback} stamp={(i) => `$t$ = ${((tEnd * i) / FRAMES).toFixed(2)}`} />
           </div>
         </div>
       }
-      caption={
-        <>
-          Units G = M = 1, so Ω(1) = 1 and the inner edge orbits once every 2π. At t = 0, {TRACERS} tracers sit on the
-          line from r = 1 to r = 3 at angle 0, and each then moves on its own circular orbit, counter-clockwise, at Ω(r)
-          = r^(−q). Play to wind the line. At q = 1.5 (Kepler) the inner tracers lap the outer ones and the line becomes
-          a trailing spiral, its outer end lagging behind the rotation; its pitch angle p obeys tan p = 1/(qΩt). At q =
-          1 (a flat rotation curve) it winds more slowly, and at q = 0 (rigid rotation) the line turns without bending.
-        </>
-      }
+      caption={`Units $G = M = 1$, so $\\Omega(1) = 1$ and the inner edge orbits once every $2\\pi$. At $t = 0$, ${TRACERS} tracers sit on the line from $r = 1$ to $r = 3$ at angle 0, and each then moves on its own circular orbit, counter-clockwise, at $\\Omega(r) = r^{-q}$. Play to wind the line. At $q = 1.5$ (Kepler) the inner tracers lap the outer ones and the line becomes a trailing spiral, its outer end lagging behind the rotation; its pitch angle $p$ obeys $\\tan p = 1/(q\\Omega t)$. At $q = 1$ (a flat rotation curve) it winds more slowly, and at $q = 0$ (rigid rotation) the line turns without bending.`}
     >
       <div className="flex flex-col gap-3">
         <div className="mx-auto w-full max-w-xl">

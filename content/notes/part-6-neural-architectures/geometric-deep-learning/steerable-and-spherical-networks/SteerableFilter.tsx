@@ -9,9 +9,9 @@ import {
   NumberField,
   onCircle,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -148,7 +148,7 @@ export function SteerableFilter() {
           figure: fig,
           title: 'response against filter angle',
           legend: false,
-          x: { label: 'filter angle θ (degrees)', limits: [0, 360], ticks: { interval: 90 } },
+          x: { label: 'filter angle $\\theta$ (degrees)', limits: [0, 360], ticks: { interval: 90 } },
           y: { label: 'response' },
         },
       ),
@@ -199,15 +199,15 @@ export function SteerableFilter() {
         </>
       }
       readouts={[
-        { label: 'response at θ', value: formatNumber(study.now) },
+        { label: 'response at $\\theta$', value: formatNumber(study.now) },
         { label: 'best filter angle', value: `${study.best}°` },
         { label: 'max |steered − rebuilt| over 24 angles', value: formatNumber(study.gap) },
         {
-          label: 'patch strength per order |C_m + i S_m|, m = 0, 1, 2',
+          label: 'patch strength per order $|C_m + i S_m|$, $m = 0, 1, 2$',
           value: study.magnitudes.map((v) => formatNumber(v)).join(', '),
         },
       ]}
-      caption={`Top left: a ${SIZE} × ${SIZE} filter f(r, φ) = Σ_m R_m(r)(a_m cos mφ + b_m sin mφ) with orders m = 0, 1, 2 and radial profiles R_m(r) = (r/${SIGMA})^m exp(−r²/${2 * SIGMA * SIGMA}), red positive and blue negative. Drag its handle to turn it by θ: the figure only rotates each pair (a_m, b_m) by the angle mθ and resamples nothing. Bottom row: the five basis filters and their current weights; the filter is their weighted sum. Top middle: an oriented test patch; drag its handle to turn it. Top right: the patch's response to the filter at every angle. The line is computed from the patch's five correlations with the basis filters, as a trigonometric polynomial of degree 2 in θ. The dots rebuild the turned filter from its formula every 15° and correlate it with the patch; they lie on the line to rounding error. The vertical handle also sets θ. Turning the patch shifts the response curve by the same angle, and the strength of each order stays the same up to the sampling of the pixel grid. An edge has only order 1, a bar only orders 0 and 2.`}
+      caption={`Top left: a ${SIZE} × ${SIZE} filter $f(r, \\varphi) = \\sum_m R_m(r)(a_m \\cos m\\varphi + b_m \\sin m\\varphi)$ with orders $m = 0, 1, 2$ and radial profiles $R_m(r) = (r/${SIGMA})^m \\exp(-r^2/${2 * SIGMA * SIGMA})$, red positive and blue negative. Drag its handle to turn it by $\\theta$: the figure only rotates each pair $(a_m, b_m)$ by the angle $m\\theta$ and resamples nothing. Bottom row: the five basis filters and their current weights; the filter is their weighted sum. Top middle: an oriented test patch; drag its handle to turn it. Top right: the patch's response to the filter at every angle. The line is computed from the patch's five correlations with the basis filters, as a trigonometric polynomial of degree 2 in $\\theta$. The dots rebuild the turned filter from its formula every 15° and correlate it with the patch; they lie on the line to rounding error. The vertical handle also sets $\\theta$. Turning the patch shifts the response curve by the same angle, and the strength of each order stays the same up to the sampling of the pixel grid. An edge has only order 1, a bar only orders 0 and 2.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart
@@ -234,7 +234,7 @@ export function SteerableFilter() {
               min={0}
               max={359}
               step={1}
-              label={`θ = ${theta}°`}
+              label={`$\\theta$ = ${theta}°`}
             />
           }
         />

@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { unwrap } from 'omai-engine/signal'
@@ -21,7 +21,7 @@ type Preset = 'smoother' | 'average' | 'recursive' | 'butter'
 const PRESETS: Record<Preset, { label: string; b: number[]; a: number[] }> = {
   smoother: { label: '[¼, ½, ¼]', b: [0.25, 0.5, 0.25], a: [1] },
   average: { label: '5-point average', b: [0.2, 0.2, 0.2, 0.2, 0.2], a: [1] },
-  recursive: { label: 'y = 0.8y[n−1] + 0.2x', b: [0.2], a: [1, -0.8] },
+  recursive: { label: '$y = 0.8y[n-1] + 0.2x$', b: [0.2], a: [1, -0.8] },
   butter: (() => {
     const f = iirLowpass('butter', 4, 0.3 * Math.PI)
     return { label: 'Butterworth, order 4', b: f.b, a: f.a }
@@ -84,18 +84,18 @@ export function ResponseExplorer() {
 
   const magnitude = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|H| (dB)', x: response.x, y: response.mag, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|H|$ (dB)', x: response.x, y: response.mag, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [0, 1] },
+        x: { label: '$\\omega / \\pi$', limits: [0, 1] },
         y: { label: 'magnitude (dB)', limits: [-80, 5] },
       }),
     [response, tk],
   )
   const phase = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '∠H (unwrapped)', x: response.x, y: response.phase, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$\\angle H$ (unwrapped)', x: response.x, y: response.phase, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [0, 1] },
+        x: { label: '$\\omega / \\pi$', limits: [0, 1] },
         y: { label: 'phase (rad)', limits: phaseRange },
       }),
     [response, phaseRange, tk],
@@ -105,11 +105,15 @@ export function ResponseExplorer() {
       cartesian(
         [
           lines([
-            { name: 'input cos(ω₀n)', x: at.n, y: at.input, colour: tk.tab1, dash: 'dashed' },
+            { name: 'input $\\cos(\\omega_0 n)$', x: at.n, y: at.input, colour: tk.tab1, dash: 'dashed' },
             { name: 'output (steady state)', x: at.n, y: at.output, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'n', limits: [T0, T0 + SHOW - 1] }, y: { label: 'amplitude', limits: [-1.2, 1.2] } },
+        {
+          figure: fig,
+          x: { label: '$n$', limits: [T0, T0 + SHOW - 1] },
+          y: { label: 'amplitude', limits: [-1.2, 1.2] },
+        },
       ),
     [at, tk],
   )
@@ -119,12 +123,12 @@ export function ResponseExplorer() {
       width="fill"
       height="auto"
       title="What a frequency response means"
-      caption="A sinusoid passes through a linear time-invariant filter as a sinusoid of the same frequency, scaled by |H(e^{iω₀})| and shifted by ∠H(e^{iω₀}). Drag ω₀ along the magnitude response and compare the input (dashed) with the output after the start-up transient has died away. The phase delay −∠H/ω₀ is the shift in samples."
+      caption="A sinusoid passes through a linear time-invariant filter as a sinusoid of the same frequency, scaled by $|H(e^{i\omega_0})|$ and shifted by $\angle H(e^{i\omega_0})$. Drag $\omega_0$ along the magnitude response and compare the input (dashed) with the output after the start-up transient has died away. The phase delay $-\angle H/\omega_0$ is the shift in samples."
       controls={
         <>
           <Select label="filter" value={values.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
           <NumberField
-            label="test frequency ω₀ (×π)"
+            label="test frequency $\omega_0$ ($\times\pi$)"
             value={values.w0}
             onChange={(v) => set({ w0: v })}
             min={0.01}
@@ -134,9 +138,9 @@ export function ResponseExplorer() {
         </>
       }
       readouts={[
-        { label: '|H(e^{iω₀})|', value: formatNumber(at.gain) },
+        { label: '$|H(e^{i\\omega_0})|$', value: formatNumber(at.gain) },
         { label: 'gain (dB)', value: formatNumber(20 * Math.log10(at.gain)) },
-        { label: '∠H (rad)', value: formatNumber(at.phase) },
+        { label: '$\\angle H$ (rad)', value: formatNumber(at.phase) },
         { label: 'phase delay (samples)', value: formatNumber(-at.phase / (values.w0 * Math.PI)) },
       ]}
     >
@@ -155,7 +159,7 @@ export function ResponseExplorer() {
                 min={0.01}
                 max={0.99}
                 step={0.01}
-                label="ω₀"
+                label="$\omega_0$"
               />
             }
           />

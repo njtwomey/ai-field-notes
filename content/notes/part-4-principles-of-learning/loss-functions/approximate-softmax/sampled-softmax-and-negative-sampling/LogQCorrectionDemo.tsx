@@ -102,7 +102,7 @@ export function LogQCorrectionDemo() {
     (fig: Figure) =>
       cartesian([lines(series)], {
         figure: fig,
-        x: { label: 'log₁₀ popularity rank (1 = most popular)', limits: X_RANGE },
+        x: { label: '$\\log_{10}$ popularity rank (1 = most popular)', limits: X_RANGE },
         y: { label: 'push-down ÷ full softmax', limits: Y_RANGE, scale: 'log' },
       }),
     [series],
@@ -112,11 +112,11 @@ export function LogQCorrectionDemo() {
       width="fill"
       height="auto"
       title="The logQ correction removes the popularity bias"
-      caption="A catalogue of 1000 negatives has Zipf popularity q_j ∝ rank^(−α) and scores that ignore popularity; the positive scores 2. Each line shows, per popularity bin, the expected push-down on the negatives' scores under sampled softmax with m negatives drawn from q, divided by the push-down of the full softmax. The dashed line at 1 is the full softmax. Without the correction the ratio grows in proportion to q_j, so the most popular items are pushed down far too hard. With the correction the ratio tends to 1 as m grows. At small m the corrected pushes still follow popularity, because a softmax over a few candidates gives almost all of its push to whichever negative was drawn."
+      caption="A catalogue of 1000 negatives has Zipf popularity $q_j \propto \mathrm{rank}^{-\alpha}$ and scores that ignore popularity; the positive scores 2. Each line shows, per popularity bin, the expected push-down on the negatives' scores under sampled softmax with $m$ negatives drawn from $q$, divided by the push-down of the full softmax. The dashed line at 1 is the full softmax. Without the correction the ratio grows in proportion to $q_j$, so the most popular items are pushed down far too hard. With the correction the ratio tends to 1 as $m$ grows. At small $m$ the corrected pushes still follow popularity, because a softmax over a few candidates gives almost all of its push to whichever negative was drawn."
       controls={
         <>
           <NumberField
-            label="sampled negatives m"
+            label="sampled negatives $m$"
             value={values.logM}
             onChange={(v) => set({ logM: v })}
             min={0}
@@ -131,7 +131,7 @@ export function LogQCorrectionDemo() {
             }}
           />
           <NumberField
-            label="Zipf exponent α"
+            label="Zipf exponent $\alpha$"
             value={values.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -139,7 +139,7 @@ export function LogQCorrectionDemo() {
             step={0.05}
           />
           <NumberField
-            label="score spread σ"
+            label="score spread $\sigma$"
             value={values.spread}
             onChange={(v) => set({ spread: v })}
             min={0}

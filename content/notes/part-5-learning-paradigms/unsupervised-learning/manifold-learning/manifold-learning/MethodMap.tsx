@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, points, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -159,14 +159,14 @@ export function MethodMap() {
       width="fill"
       height="auto"
       title="What each method keeps"
-      caption={`One sample embedded in two dimensions by seven omai-engine methods, beside its true geometry (first panel). The Swiss roll (${n} points, noise 0.1) is an 89.4 by 21 rectangle rolled up in three dimensions; its points are coloured by position along the roll, and the true geometry is the unrolled rectangle. The clusters are three Gaussian blobs in ten dimensions with standard deviations 0.5, 1 and 2, the second and third centred 10 and 30 from the first; the first panel shows their true sizes and spacing in the plane of the centres. The table scores every embedding against the true geometry: trustworthiness T(K) penalises false neighbours, continuity C(K) penalises lost ones, Q_NX(K) is the fraction of the K nearest neighbours kept, and ρ is the Spearman correlation between true and embedded distances over all pairs, a global measure. Isomap, LLE, Laplacian eigenmaps, UMAP and PaCMAP use the k-nearest-neighbour graph; t-SNE uses perplexity 30. Raise k on the Swiss roll from 6 to 8 and Isomap's graph short-circuits between layers of the roll. On the clusters the graph has one piece per cluster at every k up to 30, so Isomap has no embedding. Change the seed to redraw the sample and see which pictures survive.${
+      caption={`One sample embedded in two dimensions by seven omai-engine methods, beside its true geometry (first panel). The Swiss roll (${n} points, noise 0.1) is an 89.4 by 21 rectangle rolled up in three dimensions; its points are coloured by position along the roll, and the true geometry is the unrolled rectangle. The clusters are three Gaussian blobs in ten dimensions with standard deviations 0.5, 1 and 2, the second and third centred 10 and 30 from the first; the first panel shows their true sizes and spacing in the plane of the centres. The table scores every embedding against the true geometry: trustworthiness $T(K)$ penalises false neighbours, continuity $C(K)$ penalises lost ones, $Q_{NX}(K)$ is the fraction of the $K$ nearest neighbours kept, and $\\rho$ is the Spearman correlation between true and embedded distances over all pairs, a global measure. Isomap, LLE, Laplacian eigenmaps, UMAP and PaCMAP use the $k$-nearest-neighbour graph; t-SNE uses perplexity 30. Raise $k$ on the Swiss roll from 6 to 8 and Isomap's graph short-circuits between layers of the roll. On the clusters the graph has one piece per cluster at every $k$ up to 30, so Isomap has no embedding. Change the seed to redraw the sample and see which pictures survive.${
         jobs.some((j) => j.error) ? ' (A method failed to run.)' : ''
       }`}
       controls={
         <>
           <Select label="data" value={data} options={DATASETS} onChange={(v) => set({ data: v as MapDataId })} />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={100}
@@ -175,7 +175,7 @@ export function MethodMap() {
             ladder={[200, 400, 600]}
           />
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={3}
@@ -210,7 +210,7 @@ export function MethodMap() {
             integer
             ladder={[1, 2, 3]}
           />
-          <Choice label="scored at K" value={K} options={[...QUALITY_KS]} onChange={(v) => set({ K: v })} />
+          <Choice label="scored at $K$" value={K} options={[...QUALITY_KS]} onChange={(v) => set({ K: v })} />
         </>
       }
       readouts={[{ label: 'status', value: running ? 'computing…' : 'done' }]}
@@ -246,7 +246,9 @@ export function MethodMap() {
               <th className="p-1 text-left font-medium">keeps</th>
               <th className="p-1 font-medium">T({K})</th>
               <th className="p-1 font-medium">C({K})</th>
-              <th className="p-1 font-medium">Q_NX({K})</th>
+              <th className="p-1 font-medium">
+                Q<sub>NX</sub>({K})
+              </th>
               <th className="p-1 font-medium">ρ (all pairs)</th>
             </tr>
           </thead>

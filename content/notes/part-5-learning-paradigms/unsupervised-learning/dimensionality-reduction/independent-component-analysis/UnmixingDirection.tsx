@@ -104,14 +104,21 @@ export function UnmixingDirection() {
           ]),
           vectorField([{ from: [0, 0], to: tip, magnitude: 1 }], { colour: tk.fg, head: 10, width: 2 }),
           points([
-            { x: [tip[0]], y: [tip[1]], labels: ['w'], symbol: 'none', labelOffset: [6, -12], labelColour: tk.fg },
+            {
+              x: [tip[0]],
+              y: [tip[1]],
+              labels: ['$\\mathbf{w}$'],
+              symbol: 'none',
+              labelOffset: [6, -12],
+              labelColour: tk.fg,
+            },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'z₁ (whitened)', limits: [-2.5, 2.5] },
-          y: { label: 'z₂ (whitened)', limits: [-2.5, 2.5] },
+          x: { label: '$z_1$ (whitened)', limits: [-2.5, 2.5] },
+          y: { label: '$z_2$ (whitened)', limits: [-2.5, 2.5] },
         },
       ),
     [data, tip, tk],
@@ -120,12 +127,22 @@ export function UnmixingDirection() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'kurtosis of wᵀz', x: data.thetas, y: data.kurt, colour: tk.tab1, width: 2 }]),
-          points([{ name: 'current w', x: [state.angle], y: [k], colour: tk.fg, symbol: 'diamond', size: 16 }]),
+          lines([
+            {
+              name: 'kurtosis of $\\mathbf{w}^\\top \\mathbf{z}$',
+              x: data.thetas,
+              y: data.kurt,
+              colour: tk.tab1,
+              width: 2,
+            },
+          ]),
+          points([
+            { name: 'current $\\mathbf{w}$', x: [state.angle], y: [k], colour: tk.fg, symbol: 'diamond', size: 16 },
+          ]),
         ],
         {
           figure: fig,
-          x: { label: 'direction of w (degrees)', limits: [-90, 90] },
+          x: { label: 'direction of $\\mathbf{w}$ (degrees)', limits: [-90, 90] },
           y: { label: 'excess kurtosis', limits: data.kurtRange },
         },
       ),
@@ -133,11 +150,24 @@ export function UnmixingDirection() {
   )
   const buildSeries = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'projection wᵀzₜ', x: TS, y: y.slice(0, SHOWN), colour: tk.tab2, width: 2 }])], {
-        figure: fig,
-        x: { label: 'time', limits: [0, SHOWN - 1] },
-        y: { label: 'wᵀz', limits: data.yRange },
-      }),
+      cartesian(
+        [
+          lines([
+            {
+              name: 'projection $\\mathbf{w}^\\top \\mathbf{z}_t$',
+              x: TS,
+              y: y.slice(0, SHOWN),
+              colour: tk.tab2,
+              width: 2,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time', limits: [0, SHOWN - 1] },
+          y: { label: '$\\mathbf{w}^\\top \\mathbf{z}$', limits: data.yRange },
+        },
+      ),
     [data, y, tk],
   )
   return (
@@ -145,11 +175,11 @@ export function UnmixingDirection() {
       width="fill"
       height="auto"
       title="Finding an independent component by non-Gaussianity"
-      caption="A sine wave and a sawtooth are mixed linearly, then whitened, which leaves the scatter a rotated square. Drag the tip of w, or the line on the kurtosis curve, or press FastICA step. The projection wᵀz is a single source exactly where its kurtosis is most negative: along the square's sides. Midway between them it is an equal mix, whose kurtosis is closer to the Gaussian value 0."
+      caption="A sine wave and a sawtooth are mixed linearly, then whitened, which leaves the scatter a rotated square. Drag the tip of $\mathbf{w}$, or the line on the kurtosis curve, or press FastICA step. The projection $\mathbf{w}^\top \mathbf{z}$ is a single source exactly where its kurtosis is most negative: along the square's sides. Midway between them it is an equal mix, whose kurtosis is closer to the Gaussian value 0."
       controls={
         <>
           <NumberField
-            label="direction of w (degrees)"
+            label="direction of $\mathbf{w}$ (degrees)"
             value={state.angle}
             onChange={(angle) => set({ angle })}
             min={-90}
@@ -163,7 +193,7 @@ export function UnmixingDirection() {
         </>
       }
       readouts={[
-        { label: 'excess kurtosis of wᵀz', value: formatNumber(k) },
+        { label: 'excess kurtosis of $\\mathbf{w}^\\top \\mathbf{z}$', value: formatNumber(k) },
         { label: '|corr| with sine', value: formatNumber(Math.abs(c1)) },
         { label: '|corr| with sawtooth', value: formatNumber(Math.abs(c2)) },
       ]}

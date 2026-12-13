@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { bars, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -11,6 +10,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -24,8 +24,8 @@ import {
 
 type Mode = 'l1' | 'topk'
 const MODES: { value: Mode; label: string }[] = [
-  { value: 'l1', label: 'L1 penalty' },
-  { value: 'topk', label: 'top-k' },
+  { value: 'l1', label: '$L_1$ penalty' },
+  { value: 'topk', label: 'top-$k$' },
 ]
 const BOX: [number, number] = [-2.2, 2.2]
 const SPARSITY = 0.75
@@ -183,8 +183,8 @@ export function SparseCodes() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: BOX },
-        y: { label: 'x₂', limits: BOX },
+        x: { label: '$x_1$', limits: BOX },
+        y: { label: '$x_2$', limits: BOX },
       })
     },
     [result, probed, probe, opacity, t],
@@ -227,13 +227,13 @@ export function SparseCodes() {
       width="fill"
       height="auto"
       title="A sparse code over learned directions"
-      caption={`Four hundred points are drawn as x = Σ c_j d_j + noise along four planted unit directions d_j (dashed), each weight c_j zero with probability ${formatNumber(SPARSITY)} and otherwise uniform on [0.5, 1.5], so a point uses ${formatNumber(trueL0)} directions on average. A sparse autoencoder with ReLU units, f(x) = ReLU(W_enc (x − b_dec) + b_enc) and x̂ = b_dec + Σ f_j w_j, is trained on them with Adam in batches of 100, its decoder directions w_j kept at unit length (blue rays, numbered, drawn from b_dec). Drag the dark input point: the orange segment joins it to its reconstruction (diamond), and the right panel shows its code next to how often each unit fires on the training points. With λ = 0 the code is dense and the rays need not follow the data. A moderate λ turns each ray onto a planted direction, often two units per direction, and shrinks the code, so reconstructions fall short of the input. Top-k keeps exactly k units per input and can leave units dead (red).${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Four hundred points are drawn as $x = \\sum c_j d_j$ + noise along four planted unit directions $d_j$ (dashed), each weight $c_j$ zero with probability ${formatNumber(SPARSITY)} and otherwise uniform on $[0.5, 1.5]$, so a point uses ${formatNumber(trueL0)} directions on average. A sparse autoencoder with ReLU units, $f(x) = \\mathrm{ReLU}(W_{\\mathrm{enc}} (x - b_{\\mathrm{dec}}) + b_{\\mathrm{enc}})$ and $\\hat{x} = b_{\\mathrm{dec}} + \\sum f_j w_j$, is trained on them with Adam in batches of 100, its decoder directions $w_j$ kept at unit length (blue rays, numbered, drawn from $b_{\\mathrm{dec}}$). Drag the dark input point: the orange segment joins it to its reconstruction (diamond), and the right panel shows its code next to how often each unit fires on the training points. With $\\lambda = 0$ the code is dense and the rays need not follow the data. A moderate $\\lambda$ turns each ray onto a planted direction, often two units per direction, and shrinks the code, so reconstructions fall short of the input. Top-$k$ keeps exactly $k$ units per input and can leave units dead (red).${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice label="sparsity by" value={mode} options={MODES} onChange={(v) => set({ mode: v })} width="auto" />
           {mode === 'l1' ? (
             <NumberField
-              label="L1 weight λ"
+              label="$L_1$ weight $\lambda$"
               value={l1}
               onChange={(v) => set({ l1: Math.max(0, v) })}
               min={0}
@@ -243,7 +243,7 @@ export function SparseCodes() {
             />
           ) : (
             <NumberField
-              label="active units k"
+              label="active units $k$"
               value={k}
               onChange={(v) => set({ k: Math.max(1, Math.round(v)) })}
               min={1}
@@ -298,7 +298,7 @@ export function SparseCodes() {
           value: result ? `${formatNumber(result.l0, { digits: 2 })} (${formatNumber(trueL0)})` : '…',
         },
         {
-          label: 'unexplained share of ‖x‖²',
+          label: 'unexplained share of $\\|x\\|^2$',
           value: result ? formatNumber(result.reconstruction / Math.max(1e-12, result.power), { digits: 2 }) : '…',
         },
         {

@@ -74,7 +74,7 @@ export function FedAvgRound() {
       exportFormats={[]}
       title="One round of federated averaging"
       purpose="Follow one round of federated averaging from the server's broadcast to the averaged model."
-      caption="The server sends the current model to a sample S of clients. Each client runs E epochs of local SGD on its own data and returns its updated model; the data never leave the client. The server replaces its model by the average of the returned models, weighted by each client's number of examples n_k out of n_S in the sample."
+      caption="The server sends the current model to a sample $S$ of clients. Each client runs $E$ epochs of local SGD on its own data and returns its updated model; the data never leave the client. The server replaces its model by the average of the returned models, weighted by each client's number of examples $n_k$ out of $n_S$ in the sample."
     >
       <Diagram
         spec={spec}

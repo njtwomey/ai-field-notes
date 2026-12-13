@@ -99,7 +99,7 @@ export function HeatPinn() {
                 ramp: divergingRamp(t),
                 centre: 0,
                 range: [-view.scale, view.scale],
-                label: 'u_θ − u',
+                label: '$u_\\theta - u$',
               }),
               ...(view.px.length > 0
                 ? [points([{ name: 'collocation points', x: view.px, y: view.pt, colour: t.muted, size: 3 }])]
@@ -108,10 +108,10 @@ export function HeatPinn() {
           : [],
         {
           figure: fig,
-          title: 'error u_θ − u',
+          title: 'error $u_\\theta - u$',
           legend: false,
-          x: { label: 'x', limits: [-1, 1] },
-          y: { label: 't', limits: [0, 1] },
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$t$', limits: [0, 1] },
         },
       ),
     [view, t],
@@ -129,9 +129,9 @@ export function HeatPinn() {
           : [],
         {
           figure: fig,
-          title: `u(x, t) at t = ${slice.toFixed(2)}`,
-          x: { label: 'x', limits: [-1, 1] },
-          y: { label: 'u', limits: [-1.1, 1.1] },
+          title: `$u(x, t)$ at $t$ = ${slice.toFixed(2)}`,
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$u$', limits: [-1.1, 1.1] },
         },
       ),
     [view, slice, t],
@@ -143,12 +143,12 @@ export function HeatPinn() {
       height="auto"
       title="The heat equation, learned"
       playback={playback}
-      caption={`The heat equation u_t = κu_xx on [−1, 1] × [0, 1] from u(x, 0) = sin πx with u(±1, t) = 0, whose solution is e^{−κπ²t} sin πx. A network with two hidden layers of tanh units is trained in the compute worker on the residual at a scrambled Sobol set of collocation points (dots) and the misfits at 50 initial and 2 × 25 boundary points, by Adam, then L-BFGS. The player scrubs the snapshots of the finished run.${running ? ` (Training: ${Math.round(100 * progress)}%.)` : ''} Left: the error u_θ − u over the domain. Drag the horizontal line to choose the time of the slice on the right, where the network (solid) is drawn over the exact solution (dashed).`}
+      caption={`The heat equation $u_t = \\kappa u_{xx}$ on $[-1, 1] \\times [0, 1]$ from $u(x, 0) = \\sin \\pi x$ with $u(\\pm 1, t) = 0$, whose solution is $e^{-\\kappa \\pi^2 t} \\sin \\pi x$. A network with two hidden layers of tanh units is trained in the compute worker on the residual at a scrambled Sobol set of collocation points (dots) and the misfits at 50 initial and $2 \\times 25$ boundary points, by Adam, then L-BFGS. The player scrubs the snapshots of the finished run.${running ? ` (Training: ${Math.round(100 * progress)}%.)` : ''} Left: the error $u_\\theta - u$ over the domain. Drag the horizontal line to choose the time of the slice on the right, where the network (solid) is drawn over the exact solution (dashed).`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="diffusivity κ"
+              label="diffusivity $\kappa$"
               value={kappa}
               onChange={(v) => set({ kappa: v })}
               min={0.01}
@@ -331,11 +331,11 @@ export function CollocationSweep() {
       width="fill"
       height="auto"
       title="How many collocation points"
-      caption={`The heat equation of the figure above, solved by a network with two hidden layers of 12 tanh units for each of ${COUNTS.length} collocation counts from ${COUNTS[0]} to ${COUNTS[COUNTS.length - 1]}, one run after another in the compute worker with the same seed and the same condition points.${running ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''} Left: the relative L2 error against the exact solution on a 41 × 21 grid; the five runs take about three seconds together. Right: the mean squared residual at the collocation points (the loss the network was trained on) and on the grid. A gap between the two means the network obeys the equation at its points and not between them.`}
+      caption={`The heat equation of the figure above, solved by a network with two hidden layers of 12 tanh units for each of ${COUNTS.length} collocation counts from ${COUNTS[0]} to ${COUNTS[COUNTS.length - 1]}, one run after another in the compute worker with the same seed and the same condition points.${running ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''} Left: the relative $L_2$ error against the exact solution on a $41 \\times 21$ grid; the five runs take about three seconds together. Right: the mean squared residual at the collocation points (the loss the network was trained on) and on the grid. A gap between the two means the network obeys the equation at its points and not between them.`}
       controls={
         <div className="flex flex-wrap gap-3">
           <NumberField
-            label="diffusivity κ"
+            label="diffusivity $\kappa$"
             value={kappa}
             onChange={(v) => set({ kappa: v })}
             min={0.01}

@@ -99,12 +99,12 @@ export function GradientDecay() {
           lines([
             { name: 'tanh RNN', x: LAGS, y: curves.tanh, colour: t.tab0 },
             { name: 'linear RNN', x: LAGS, y: curves.linear, colour: t.tab1 },
-            { name: 'ρᵏ', x: LAGS, y: curves.power, colour: t.muted, dash: 'dashed' },
+            { name: '$\\rho^k$', x: LAGS, y: curves.power, colour: t.muted, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'steps back in time k', limits: [0, T - 1] },
+          x: { label: 'steps back in time $k$', limits: [0, T - 1] },
           y: { label: 'gradient norm', scale: 'log', limits: yRange },
         },
       ),
@@ -116,10 +116,10 @@ export function GradientDecay() {
       width="fill"
       height="auto"
       title="Gradients through time"
-      caption="A 32-unit RNN with random recurrent weights scaled to spectral radius ρ runs for 60 steps. A unit gradient at the last step is propagated backwards with the Jacobians diag(φ′(aₜ)) W. Its norm after k steps is the size of the signal that reaches a state k steps in the past. The linear network follows ρᵏ up to a constant: it vanishes for ρ < 1 and explodes for ρ > 1. The tanh network multiplies by φ′ ≤ 1 at every step, so its gradient is usually smaller than the linear one. For large ρ its units saturate and φ′ shrinks, so the gradient grows far more slowly than ρᵏ, but it can still grow."
+      caption="A 32-unit RNN with random recurrent weights scaled to spectral radius $\rho$ runs for 60 steps. A unit gradient at the last step is propagated backwards with the Jacobians $\mathrm{diag}(\phi'(\mathbf{a}_t))\,\mathbf{W}$. Its norm after $k$ steps is the size of the signal that reaches a state $k$ steps in the past. The linear network follows $\rho^k$ up to a constant: it vanishes for $\rho < 1$ and explodes for $\rho > 1$. The tanh network multiplies by $\phi' \leq 1$ at every step, so its gradient is usually smaller than the linear one. For large $\rho$ its units saturate and $\phi'$ shrinks, so the gradient grows far more slowly than $\rho^k$, but it can still grow."
       controls={
         <NumberField
-          label="spectral radius ρ"
+          label="spectral radius $\rho$"
           value={rho}
           onChange={(v) => set({ rho: v })}
           min={0.5}
@@ -130,7 +130,7 @@ export function GradientDecay() {
       readouts={[
         { label: '‖gradient‖ after 30 steps, tanh', value: formatNumber(tanhNorms[30]) },
         { label: 'linear', value: formatNumber(linNorms[30]) },
-        { label: 'ρ³⁰', value: formatNumber(rho ** 30) },
+        { label: '$\\rho^{30}$', value: formatNumber(rho ** 30) },
       ]}
     >
       <ResponsiveChart aspect={720 / 320} narrowAspect={350 / 320} build={build} />

@@ -81,7 +81,7 @@ export function BeadRace() {
       { name: 'straight line', slot: 0, pos: (s) => [L * s, H * s], m: 2 },
       { name: 'circular arc', slot: 1, pos: (s) => [R - R * Math.cos(phi * s), R * Math.sin(phi * s)], m: 2 },
       {
-        name: `power curve, p = ${pw.toFixed(2)}`,
+        name: `power curve, $p$ = ${pw.toFixed(2)}`,
         slot: 2,
         pos: (s) => [L * s, H * s ** pw],
         m: pw <= 1 ? 2 / pw : 2 / (2 - pw),
@@ -146,7 +146,7 @@ export function BeadRace() {
         ],
         {
           figure: fig,
-          x: { label: 'x (m)', limits: [-pad, L + pad] },
+          x: { label: '$x$ (m)', limits: [-pad, L + pad] },
           y: { label: 'height (m)', limits: [-(r.depth + pad), pad] },
           aspect: 'equal',
         },
@@ -160,11 +160,11 @@ export function BeadRace() {
       width="fill"
       height="auto"
       title="The race to the bottom"
-      caption="Four frictionless beads start from rest at the origin and slide to the same end point: along the straight line, a circular arc that leaves vertically, a power curve y = H(x/L)^p, and the cycloid. The cycloid is always fastest. It drops steeply at first, so its bead builds speed early, and that beats the shorter but shallower paths. Press Play (quarter speed) or step the clock with the arrows; drag the end point or change p."
+      caption="Four frictionless beads start from rest at the origin and slide to the same end point: along the straight line, a circular arc that leaves vertically, a power curve $y = H(x/L)^p$, and the cycloid. The cycloid is always fastest. It drops steeply at first, so its bead builds speed early, and that beats the shorter but shallower paths. Press Play (quarter speed) or step the clock with the arrows; drag the end point or change $p$."
       controls={
         <>
           <NumberField
-            label="time t (s)"
+            label="time $t$ (s)"
             value={t}
             onChange={(v) => set({ t: v })}
             min={0}
@@ -173,7 +173,7 @@ export function BeadRace() {
             format={(v) => `${v.toFixed(2)} s`}
           />
           <NumberField
-            label="power-curve exponent p"
+            label="power-curve exponent $p$"
             value={values.p}
             onChange={(v) => set({ p: v })}
             min={0.3}
@@ -187,7 +187,7 @@ export function BeadRace() {
       }
       readouts={[
         ...r.curves.map((c, i) => ({ label: c.name, value: fmt(r.traces[i].total) })),
-        { label: 'cycloid θ_end √(r/g)', value: fmt(r.cycloidTime) },
+        { label: 'cycloid $\\theta_{\\text{end}} \\sqrt{r/g}$', value: fmt(r.cycloidTime) },
       ]}
     >
       <div className="mx-auto w-full max-w-xl">

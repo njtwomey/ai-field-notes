@@ -93,8 +93,8 @@ export function SmoothingCertificate() {
       return cartesian(
         [
           points([
-            { name: 'f = A', ...copies(0), colour: tk.tab0, size: 5 },
-            { name: 'f = B', ...copies(1), colour: tk.tab1, size: 5 },
+            { name: '$f$ = A', ...copies(0), colour: tk.tab0, size: 5 },
+            { name: '$f$ = B', ...copies(1), colour: tk.tab1, size: 5 },
           ]),
           lines([
             { name: 'base boundary', x: BLOB.x, y: BLOB.y, colour: tk.fg },
@@ -110,8 +110,8 @@ export function SmoothingCertificate() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-R, R] },
-          y: { label: 'x₂', limits: [-R, R] },
+          x: { label: '$x_1$', limits: [-R, R] },
+          y: { label: '$x_2$', limits: [-R, R] },
         },
       )
     },
@@ -124,10 +124,10 @@ export function SmoothingCertificate() {
       height="auto"
       title="Randomised smoothing certificate"
       purpose="Drag the input and change the noise σ to see the certified radius that randomised smoothing gives at that point."
-      caption={`The base classifier f says A inside the three-lobed curve, except in the small circular pocket, and B elsewhere. Drag the input. The smoothed classifier g votes over ${N} copies of the input with Gaussian noise of standard deviation σ (${SHOWN} shown, shaped by f's label). The circle is the certified ℓ₂ radius σΦ⁻¹(p_A), with p_A the one-sided Clopper–Pearson lower bound at α = ${ALPHA}. Near the pocket f can be flipped by a tiny perturbation, but g cannot: its certificate covers the pocket when σ is large enough. Larger σ certifies larger radii far from the boundary and loses accuracy near it.`}
+      caption={`The base classifier $f$ says A inside the three-lobed curve, except in the small circular pocket, and B elsewhere. Drag the input. The smoothed classifier $g$ votes over ${N} copies of the input with Gaussian noise of standard deviation $\\sigma$ (${SHOWN} shown, shaped by $f$'s label). The circle is the certified $\\ell_2$ radius $\\sigma \\Phi^{-1}(p_A)$, with $p_A$ the one-sided Clopper–Pearson lower bound at $\\alpha$ = ${ALPHA}. Near the pocket $f$ can be flipped by a tiny perturbation, but $g$ cannot: its certificate covers the pocket when $\\sigma$ is large enough. Larger $\\sigma$ certifies larger radii far from the boundary and loses accuracy near it.`}
       controls={
         <NumberField
-          label="noise σ"
+          label="noise $\sigma$"
           value={sigma}
           onChange={(v) => set({ sigma: v })}
           min={0.1}
@@ -138,9 +138,9 @@ export function SmoothingCertificate() {
       readouts={[
         { label: 'smoothed prediction', value: est.pLower > 0.5 ? (est.topIsA ? 'A' : 'B') : 'abstain' },
         { label: 'vote share of top class', value: formatNumber(est.pHat) },
-        { label: 'lower bound p_A', value: formatNumber(est.pLower) },
+        { label: 'lower bound $p_A$', value: formatNumber(est.pLower) },
         { label: 'certified radius', value: formatNumber(est.radius) },
-        { label: "distance to f's boundary", value: formatNumber(boundaryDistance(px, py)) },
+        { label: "distance to $f$'s boundary", value: formatNumber(boundaryDistance(px, py)) },
       ]}
     >
       <div className="mx-auto w-full max-w-md">

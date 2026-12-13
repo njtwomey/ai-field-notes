@@ -35,7 +35,7 @@ export function DawidSkenePlate() {
       height="auto"
       exportFormats={[]}
       title="The Dawid–Skene model"
-      caption="Each item's true class t_i is drawn from the class prior p and is never observed. Annotator k's responses to item i (shaded: how often each class was given) depend on the true class through that annotator's confusion matrix π⁽ᵏ⁾. The responses sit where the item plate and the annotator plate cross: one set per item–annotator pair."
+      caption="Each item's true class $t_i$ is drawn from the class prior $\mathbf{p}$ and is never observed. Annotator $k$'s responses to item $i$ (shaded: how often each class was given) depend on the true class through that annotator's confusion matrix $\pi^{(k)}$. The responses sit where the item plate and the annotator plate cross: one set per item–annotator pair."
     >
       <Diagram
         spec={spec}

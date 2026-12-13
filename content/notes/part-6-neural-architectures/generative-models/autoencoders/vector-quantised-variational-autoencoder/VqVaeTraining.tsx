@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { nearestCentres } from 'omai-engine/cluster'
 import { vectorQuantise } from 'omai-engine/losses'
@@ -144,7 +144,7 @@ export function VqVaeTraining() {
         view
           ? [
               ...cells,
-              points([{ name: 'encoder outputs z_e', ...view.latent, colour: tokens.muted, size: 3, opacity: 0.7 }]),
+              points([{ name: 'encoder outputs $z_e$', ...view.latent, colour: tokens.muted, size: 3, opacity: 0.7 }]),
               points([{ name: 'codes', ...view.codebook, colour: tokens.fg, size: 9 }]),
             ]
           : [],
@@ -152,8 +152,8 @@ export function VqVaeTraining() {
           figure: fig,
           title: 'latent space',
           aspect: 'equal',
-          x: { label: 'latent z₁', ...(view ? { limits: [view.range[0], view.range[1]] as [number, number] } : {}) },
-          y: { label: 'latent z₂', ...(view ? { limits: [view.range[0], view.range[1]] as [number, number] } : {}) },
+          x: { label: 'latent $z_1$', ...(view ? { limits: [view.range[0], view.range[1]] as [number, number] } : {}) },
+          y: { label: 'latent $z_2$', ...(view ? { limits: [view.range[0], view.range[1]] as [number, number] } : {}) },
         },
       ),
     [view, cells, tokens],
@@ -169,8 +169,8 @@ export function VqVaeTraining() {
           figure: fig,
           title: 'data space',
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-3, 3] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-3, 3] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       ),
     [drawn, view, tokens],
@@ -215,21 +215,20 @@ export function VqVaeTraining() {
       height="auto"
       title="Training a VQ-VAE"
       playback={playback}
-      caption={`A VQ-VAE with a two-dimensional latent, trained by Adam on ${N} points. The encoder and decoder are multilayer perceptrons with two hidden layers of 32 units, the reconstruction term is the squared error divided by 2, and the codebook starts as K draws from a standard normal. The training runs in the browser and fills in as it goes. Top left: the encoder outputs z_e of the training points (grey) and the codes (black), with the latent space shaded by the nearest code. Top right: the data (grey) and its reconstructions (black). The decoder only ever sees the K codes, so every reconstruction is one of at most K points. Bottom: the reconstruction term and the codebook and commitment terms (the commitment term alone under the moving average), on a log scale; the dot marks the checkpoint played. With the codebook loss, at β = 0 nothing holds the encoder outputs near the codes: they drift outwards without limit, the codes chase them, and the vector-quantisation terms grow by orders of magnitude. Between β = 0.1 and 0.25 the encoder outputs gather around the codes and the reconstructions spread along the data. At β = 2 the encoder outputs are pulled so tightly onto the codes that some codes lose all their points. The moving-average update drops the codebook loss and sets each code, after every step, to the decay-0.99 running mean of the encoder outputs assigned to it. On two moons with K = 8, the codebook loss leaves 5, 8 and 7 codes in use after 1,500 steps for seeds 1, 2 and 3; the moving average keeps all 8 in use for each.${status ? ` (${status})` : ''}`}
+      caption={`A VQ-VAE with a two-dimensional latent, trained by Adam on ${N} points. The encoder and decoder are multilayer perceptrons with two hidden layers of 32 units, the reconstruction term is the squared error divided by 2, and the codebook starts as $K$ draws from a standard normal. The training runs in the browser and fills in as it goes. Top left: the encoder outputs $z_e$ of the training points (grey) and the codes (black), with the latent space shaded by the nearest code. Top right: the data (grey) and its reconstructions (black). The decoder only ever sees the $K$ codes, so every reconstruction is one of at most $K$ points. Bottom: the reconstruction term and the codebook and commitment terms (the commitment term alone under the moving average), on a log scale; the dot marks the checkpoint played. With the codebook loss, at $\\beta = 0$ nothing holds the encoder outputs near the codes: they drift outwards without limit, the codes chase them, and the vector-quantisation terms grow by orders of magnitude. Between $\\beta = 0.1$ and 0.25 the encoder outputs gather around the codes and the reconstructions spread along the data. At $\\beta = 2$ the encoder outputs are pulled so tightly onto the codes that some codes lose all their points. The moving-average update drops the codebook loss and sets each code, after every step, to the decay-0.99 running mean of the encoder outputs assigned to it. On two moons with $K = 8$, the codebook loss leaves 5, 8 and 7 codes in use after 1,500 steps for seeds 1, 2 and 3; the moving average keeps all 8 in use for each.${status ? ` (${status})` : ''}`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <Select label="data" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
-            <Select label="codebook size K" value={codes} options={SIZES} onChange={(v) => set({ codes: v })} />
+            <Select label="codebook size $K$" value={codes} options={SIZES} onChange={(v) => set({ codes: v })} />
             <Select label="codebook update" value={update} options={UPDATES} onChange={(v) => set({ update: v })} />
             <NumberField
-              label="commitment weight β"
+              label="commitment weight $\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0}
               max={4}
               ladder={[0, 0.1, 0.25, 1, 2]}
-              slider={false}
             />
             <NumberField
               label="Adam steps"
@@ -239,17 +238,8 @@ export function VqVaeTraining() {
               max={6000}
               integer
               ladder={[500, 1500, 3000]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </div>
           <Player
             controller={playback}
@@ -260,7 +250,7 @@ export function VqVaeTraining() {
       readouts={[
         { label: 'step', value: cp ? String(cp.step) : '…' },
         { label: 'reconstruction term', value: marker ? formatNumber(marker.rec) : '…' },
-        { label: 'mean ‖z_e − z_q‖²', value: view ? formatNumber(view.error) : '…' },
+        { label: 'mean $\\|z_e - z_q\\|^2$', value: view ? formatNumber(view.error) : '…' },
         { label: 'codes in use', value: view ? `${view.used} of ${shownCodes}` : '…' },
         { label: 'perplexity of code use', value: view ? formatNumber(view.perplexity) : '…' },
       ]}

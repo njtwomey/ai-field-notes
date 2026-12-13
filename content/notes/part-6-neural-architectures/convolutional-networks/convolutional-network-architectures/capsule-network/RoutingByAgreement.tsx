@@ -80,7 +80,7 @@ export function RoutingByAgreement() {
         ],
         {
           figure: fig,
-          title: 'part capsules u_i',
+          title: 'part capsules $u_i$',
           aspect: 'equal',
           x: { label: 'pose, axis 1', limits: [-1.1, 1.1] },
           y: { label: 'pose, axis 2', limits: [-1.1, 1.1] },
@@ -117,7 +117,7 @@ export function RoutingByAgreement() {
                 name: 'labels',
                 x: [...preds.map((p) => p[0] ?? 0), output[0] ?? 0],
                 y: [...preds.map((p) => p[1] ?? 0), output[1] ?? 0],
-                labels: [...preds.map((_, i) => `${i + 1}`), `v${name}`],
+                labels: [...preds.map((_, i) => `${i + 1}`), `$v_${name}$`],
                 symbol: 'none',
                 colour: t.fg,
               },
@@ -150,7 +150,7 @@ export function RoutingByAgreement() {
             <Player controller={playback} stamp={(k) => `iteration ${k + 1} of ${iterations}`} />
           </div>
           <NumberField
-            label="routing iterations r"
+            label="routing iterations $r$"
             value={iterations}
             onChange={setIterations}
             min={1}
@@ -175,10 +175,10 @@ export function RoutingByAgreement() {
           </Button>
         </>
       }
-      caption="Left: the outputs of four part capsules, as two-dimensional pose vectors whose length is the probability that the part is present; drag their tips. Middle and right: each part's prediction of the pose of object A and of object B, made by a fixed transformation per part and object, and the object capsule's output v (coloured) at this routing iteration. A prediction's thickness is its coupling coefficient; faint predictions have coupling below 0.3. Step through the iterations: the parts start by sending half of their output to each object, then move it towards the object whose output agrees with their prediction. With the parts arranged as object A, A's predictions coincide, its output grows towards length 1, and B's output shrinks towards 0. Turning all parts together turns v_A by the same angle and leaves its length and the couplings unchanged. Turn one part half a turn: its vote moves to object B, and that single long prediction keeps v_B near length 0.7, because routing has no rule that an object needs several agreeing parts."
+      caption="Left: the outputs of four part capsules, as two-dimensional pose vectors whose length is the probability that the part is present; drag their tips. Middle and right: each part's prediction of the pose of object A and of object B, made by a fixed transformation per part and object, and the object capsule's output $v$ (coloured) at this routing iteration. A prediction's thickness is its coupling coefficient; faint predictions have coupling below 0.3. Step through the iterations: the parts start by sending half of their output to each object, then move it towards the object whose output agrees with their prediction. With the parts arranged as object A, A's predictions coincide, its output grows towards length 1, and B's output shrinks towards 0. Turning all parts together turns $v_A$ by the same angle and leaves its length and the couplings unchanged. Turn one part half a turn: its vote moves to object B, and that single long prediction keeps $v_B$ near length 0.7, because routing has no rule that an object needs several agreeing parts."
       readouts={[
-        { label: '|v_A|, presence of object A', value: presence(0) },
-        { label: '|v_B|, presence of object B', value: presence(1) },
+        { label: '$|v_A|$, presence of object A', value: presence(0) },
+        { label: '$|v_B|$, presence of object B', value: presence(1) },
         { label: 'couplings of parts 1-4 to A', value: couplingsTo(0) },
         { label: 'couplings of parts 1-4 to B', value: couplingsTo(1) },
       ]}

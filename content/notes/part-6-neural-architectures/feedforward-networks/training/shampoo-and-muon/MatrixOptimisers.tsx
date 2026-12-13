@@ -52,7 +52,7 @@ export function MatrixOptimisers() {
         {
           figure: fig,
           x: { label: 'step', limits: stepRange },
-          y: { label: 'loss ½‖A(W − W*)B‖²', scale: 'log', limits: lossRange },
+          y: { label: 'loss $\\tfrac{1}{2}\\|A(W - W^*)B\\|^2$', scale: 'log', limits: lossRange },
         },
       ),
     [runs, curves, stepRange, lossRange, t],
@@ -75,11 +75,11 @@ export function MatrixOptimisers() {
       width="fill"
       height="auto"
       title="Matrix optimisers on an ill-conditioned problem"
-      caption={`The loss ½‖A(W − W*)B‖²_F for an ${SIZE} × ${SIZE} parameter W started at zero, on a log scale. A and B have random singular vectors and singular values falling geometrically from 1 to κ^(−1/4), so the Hessian is the Kronecker product BBᵀ ⊗ AᵀA with condition number κ. Every step size decays to zero on a cosine schedule. SGD with momentum (β = 0.9) and Adam treat W as 64 separate numbers; Shampoo (momentum 0.9) preconditions the gradient from both sides with its accumulated row and column statistics; Muon (momentum 0.95, Nesterov) steps along the orthogonalised momentum, every singular direction by the same amount. The default step sizes are roughly the best of a coarse search at κ = 10⁴.`}
+      caption={`The loss $\\tfrac{1}{2}\\|A(W - W^*)B\\|_F^2$ for an ${SIZE} × ${SIZE} parameter $W$ started at zero, on a log scale. $A$ and $B$ have random singular vectors and singular values falling geometrically from 1 to $\\kappa^{-1/4}$, so the Hessian is the Kronecker product $BB^\\top \\otimes A^\\top A$ with condition number $\\kappa$. Every step size decays to zero on a cosine schedule. SGD with momentum ($\\beta = 0.9$) and Adam treat $W$ as 64 separate numbers; Shampoo (momentum 0.9) preconditions the gradient from both sides with its accumulated row and column statistics; Muon (momentum 0.95, Nesterov) steps along the orthogonalised momentum, every singular direction by the same amount. The default step sizes are roughly the best of a coarse search at $\\kappa = 10^4$.`}
       controls={
         <>
           <NumberField
-            label="condition number κ"
+            label="condition number $\kappa$"
             value={kappa}
             onChange={(v) => set({ kappa: v })}
             min={1}
@@ -96,10 +96,10 @@ export function MatrixOptimisers() {
             integer
             ladder={[50, 100, 200, 500]}
           />
-          {rateField('momentum', 'momentum η', [0.5, 1, 2, 3.5])}
-          {rateField('adam', 'Adam α', [0.03, 0.1, 0.3, 1])}
-          {rateField('shampoo', 'Shampoo α', [0.1, 0.3, 1, 3])}
-          {rateField('muon', 'Muon η', [0.03, 0.1, 0.3, 1])}
+          {rateField('momentum', 'momentum $\\eta$', [0.5, 1, 2, 3.5])}
+          {rateField('adam', 'Adam $\\alpha$', [0.03, 0.1, 0.3, 1])}
+          {rateField('shampoo', 'Shampoo $\\alpha$', [0.1, 0.3, 1, 3])}
+          {rateField('muon', 'Muon $\\eta$', [0.03, 0.1, 0.3, 1])}
           <NumberField
             label="Newton–Schulz iterations"
             value={nsSteps}

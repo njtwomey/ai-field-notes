@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -101,7 +101,7 @@ export function SemiseparableMask() {
         smooth: 'cells',
         ramp: palette.sequential,
         range: [0, 1],
-        label: 'L_ji',
+        label: '$L_{ji}$',
       }),
     [problem.mask],
   )
@@ -131,19 +131,19 @@ export function SemiseparableMask() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'source position i', limits: [0, T] },
-        y: { label: 'output position j', limits: [0, T], format: (v: number) => formatNumber(T - v) },
+        x: { label: 'source position $i$', limits: [0, T] },
+        y: { label: 'output position $j$', limits: [0, T], format: (v: number) => formatNumber(T - v) },
       }),
     [surface, grid, tk],
   )
   const buildDecays = useCallback(
     (fig: Figure) =>
       cartesian(
-        [columns([{ x: STEPS, height: problem.a, width: 0.8, name: 'decay a_t', colour: tk.tab0, opacity: 1 }])],
+        [columns([{ x: STEPS, height: problem.a, width: 0.8, name: 'decay $a_t$', colour: tk.tab0, opacity: 1 }])],
         {
           figure: fig,
-          x: { label: 'position t', limits: [0.5, T + 0.5], ticks: { interval: 4 } },
-          y: { label: 'decay a_t', limits: [0, 1] },
+          x: { label: 'position $t$', limits: [0.5, T + 0.5], ticks: { interval: 4 } },
+          y: { label: 'decay $a_t$', limits: [0, 1] },
         },
       ),
     [problem.a, tk],
@@ -173,11 +173,11 @@ export function SemiseparableMask() {
               dash: 'dashed',
             },
           ]),
-          referenceLines({ x: [{ value: chunk, label: `Q = ${chunk}` }] }, { colour: tk.muted, dash: 'dashed' }),
+          referenceLines({ x: [{ value: chunk, label: `$Q$ = ${chunk}` }] }, { colour: tk.muted, dash: 'dashed' }),
         ],
         {
           figure: fig,
-          x: { label: 'chunk length Q', limits: [1, T], ticks: { interval: 4 } },
+          x: { label: 'chunk length $Q$', limits: [1, T], ticks: { interval: 4 } },
           y: { label: 'count', scale: 'log' },
         },
       ),
@@ -195,8 +195,8 @@ export function SemiseparableMask() {
         ],
         {
           figure: fig,
-          x: { label: 'position t', limits: [0.5, T + 0.5], ticks: { interval: 4 } },
-          y: { label: 'y_t (channel 1)', limits: yRange },
+          x: { label: 'position $t$', limits: [0.5, T + 0.5], ticks: { interval: 4 } },
+          y: { label: '$y_t$ (channel 1)', limits: yRange },
         },
       ),
     [quadY, chunkY, scanY, yRange, tk],
@@ -207,12 +207,12 @@ export function SemiseparableMask() {
       width="fill"
       height="auto"
       title="The semiseparable mask and its chunks"
-      caption="Each entry L_ji of the mask is the product of the decays a_{i+1} ⋯ a_j between source i and output j. A reset (a small a_t) cuts every entry that spans it, so the mask falls to near zero below and to the left of that position. Drag the line labelled Q to change the chunk length. Diagonal blocks are computed as small attention-like matrix products; each off-diagonal block has rank N and is passed through the chunk states, one sequential step per chunk. Q = 1 is the pure recurrence (24 sequential steps), Q = 24 is the pure quadratic form (one step, the most multiplies). The quadratic form (dots), the chunked algorithm (line) and the engine's selective scan (dashed) give the same outputs."
+      caption="Each entry $L_{ji}$ of the mask is the product of the decays $a_{i+1} \cdots a_j$ between source $i$ and output $j$. A reset (a small $a_t$) cuts every entry that spans it, so the mask falls to near zero below and to the left of that position. Drag the line labelled $Q$ to change the chunk length. Diagonal blocks are computed as small attention-like matrix products; each off-diagonal block has rank $N$ and is passed through the chunk states, one sequential step per chunk. $Q = 1$ is the pure recurrence (24 sequential steps), $Q = 24$ is the pure quadratic form (one step, the most multiplies). The quadratic form (dots), the chunked algorithm (line) and the engine's selective scan (dashed) give the same outputs."
       controls={
         <>
           <Select label="decays" value={pattern} options={PATTERNS} onChange={(v) => set({ pattern: v })} />
           <NumberField
-            label="typical decay a"
+            label="typical decay $a$"
             value={base}
             onChange={(v) => set({ base: v })}
             min={0.3}
@@ -228,7 +228,6 @@ export function SemiseparableMask() {
             step={1}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }
@@ -253,7 +252,7 @@ export function SemiseparableMask() {
               min={1}
               max={T}
               step={1}
-              label="Q"
+              label="$Q$"
             />
           }
         />

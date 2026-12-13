@@ -95,7 +95,7 @@ export function RidgeHyperDescent() {
         ],
         {
           figure: fig,
-          x: { label: 'penalty λ', scale: 'log', limits: [0.01, 1000] },
+          x: { label: 'penalty $\\lambda$', scale: 'log', limits: [0.01, 1000] },
           y: { label: 'mean squared error', limits: yRange },
         },
       ),
@@ -108,12 +108,12 @@ export function RidgeHyperDescent() {
       height="auto"
       playback={pb}
       title="Descending on a ridge penalty by its hypergradient"
-      caption="Ridge regression on n training rows of 20 standard-normal inputs with true coefficients 2·0.75^(j−1) and noise of standard deviation 2. Orange: the validation loss on m rows, the objective being minimised. Text colour: the test error of the same fits on 4,000 fresh rows, the truth the validation loss estimates. Each step of the player moves ln λ against the hypergradient dL/d ln λ, computed by the implicit function theorem from one extra solve; the short line is the tangent it follows. Drag the start λ₀. A large step size overshoots; a small validation set puts the validation minimum far from the test minimum."
+      caption="Ridge regression on $n$ training rows of 20 standard-normal inputs with true coefficients $2 \cdot 0.75^{j-1}$ and noise of standard deviation 2. Orange: the validation loss on $m$ rows, the objective being minimised. Text colour: the test error of the same fits on 4,000 fresh rows, the truth the validation loss estimates. Each step of the player moves $\ln \lambda$ against the hypergradient $dL/d \ln \lambda$, computed by the implicit function theorem from one extra solve; the short line is the tangent it follows. Drag the start $\lambda_0$. A large step size overshoots; a small validation set puts the validation minimum far from the test minimum."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="start log₁₀ λ₀"
+              label="start $\log_{10} \lambda_0$"
               value={start}
               onChange={(v) => set({ start: snap(v) })}
               min={-2}
@@ -121,55 +121,44 @@ export function RidgeHyperDescent() {
               step={0.05}
             />
             <NumberField
-              label="step size η on ln λ"
+              label="step size $\eta$ on $\ln \lambda$"
               value={eta}
               onChange={(v) => set({ eta: v })}
               min={0.001}
               max={10}
-              slider={false}
               ladder={[0.1, 0.3, 1, 3]}
             />
             <NumberField
-              label="training rows n"
+              label="training rows $n$"
               value={nTrain}
               onChange={(v) => set({ nTrain: v })}
               min={25}
               max={400}
               integer
-              slider={false}
               ladder={[30, 40, 100, 200]}
             />
             <NumberField
-              label="validation rows m"
+              label="validation rows $m$"
               value={nVal}
               onChange={(v) => set({ nVal: v })}
               min={5}
               max={400}
               integer
-              slider={false}
               ladder={[10, 20, 40, 100]}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </div>
           <Player controller={pb} stamp={(f) => `step ${f} of ${steps.length - 1}`} />
         </div>
       }
       readouts={[
         { label: 'step', value: String(now.t) },
-        { label: 'λ', value: formatNumber(now.lambda) },
+        { label: '$\\lambda$', value: formatNumber(now.lambda) },
         { label: 'validation loss', value: formatNumber(now.loss) },
-        { label: 'dL/d ln λ', value: formatNumber(now.gradient) },
-        { label: 'test error at λ', value: formatNumber(testNow) },
-        { label: 'λ minimising validation (grid)', value: formatNumber(argminOf(data.valLoss)) },
-        { label: 'λ minimising test (grid)', value: formatNumber(argminOf(data.testLoss)) },
+        { label: '$dL/d \\ln \\lambda$', value: formatNumber(now.gradient) },
+        { label: 'test error at $\\lambda$', value: formatNumber(testNow) },
+        { label: '$\\lambda$ minimising validation (grid)', value: formatNumber(argminOf(data.valLoss)) },
+        { label: '$\\lambda$ minimising test (grid)', value: formatNumber(argminOf(data.testLoss)) },
       ]}
     >
       <ResponsiveChart
@@ -183,7 +172,7 @@ export function RidgeHyperDescent() {
             onChange={(v) => set({ start: snap(Math.log10(v)) })}
             min={0.01}
             max={1000}
-            label="λ₀"
+            label="$\lambda_0$"
           />
         }
       />

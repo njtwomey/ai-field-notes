@@ -4,17 +4,17 @@ import { cartesian, contours, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNeighboursClassifier, quadraticDiscriminant } from 'omai-engine/learn'
@@ -51,7 +51,7 @@ const CLASSIFIERS: { value: Classifier; label: string }[] = [
 ]
 const VIEWS: { value: MapView; label: string }[] = [
   { value: 'decision', label: 'decision' },
-  { value: 'background', label: 'p(b | x)' },
+  { value: 'background', label: '$p(b \\mid x)$' },
 ]
 
 /**
@@ -268,7 +268,7 @@ export function BackgroundCheckPlane() {
         smooth: 'cells',
         ramp: palette.sequential,
         range: [0, 1],
-        label: 'p(b | x)',
+        label: '$p(b \\mid x)$',
       }),
       contours(view.pb, { x: view.x, y: view.y, levels: [0.5], colour: t.fg, labels: false, width: 1 }),
     ]
@@ -304,8 +304,8 @@ export function BackgroundCheckPlane() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: data.box[0] },
-          y: { label: 'x₂', limits: data.box[1] },
+          x: { label: '$x_1$', limits: data.box[0] },
+          y: { label: '$x_2$', limits: data.box[1] },
         },
       ),
     [surface, state.outliers, state.px, state.py, pts, data.box, t],
@@ -318,11 +318,11 @@ export function BackgroundCheckPlane() {
       width="fill"
       height="auto"
       title="Background Check in the plane"
-      caption="Three Gaussian classes are the foreground, drawn as coloured points. The map shows the decision of Background Check over the plane: one colour per class, and blank where the background is the most probable label. Grey points are held-out outliers from a Gaussian twice as wide as the data. Drag the black marker to read the four probabilities at any point. The readouts score held-out foreground points and the outliers. Set μ(0) = 0 to reject only ambiguous points between classes, μ(1) = 0 to reject only points far from the data."
+      caption="Three Gaussian classes are the foreground, drawn as coloured points. The map shows the decision of Background Check over the plane: one colour per class, and blank where the background is the most probable label. Grey points are held-out outliers from a Gaussian twice as wide as the data. Drag the black marker to read the four probabilities at any point. The readouts score held-out foreground points and the outliers. Set $\mu(0) = 0$ to reject only ambiguous points between classes, $\mu(1) = 0$ to reject only points far from the data."
       controls={
         <>
           <Select
-            label="estimate of q_f"
+            label="estimate of $q_f$"
             value={state.estimator}
             options={ESTIMATORS}
             onChange={(v) => set({ estimator: v })}
@@ -334,22 +334,20 @@ export function BackgroundCheckPlane() {
             onChange={(v) => set({ classifier: v })}
           />
           <NumberField
-            label="μ(0): background far from the foreground"
+            label="$\mu(0)$: background far from the foreground"
             value={state.mu0}
             onChange={(v) => set({ mu0: v })}
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
           <NumberField
-            label="μ(1): background at the foreground peak"
+            label="$\mu(1)$: background at the foreground peak"
             value={state.mu1}
             onChange={(v) => set({ mu1: v })}
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="class separation (sd)"
@@ -358,7 +356,6 @@ export function BackgroundCheckPlane() {
             min={1}
             max={6}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="training points per class"
@@ -368,17 +365,8 @@ export function BackgroundCheckPlane() {
             max={150}
             integer
             ladder={[20, 60, 150]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={state.seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           <Choice label="map" value={state.view} options={VIEWS} onChange={(v) => set({ view: v })} />
           <Toggle label="show test outliers" value={state.outliers} onChange={(v) => set({ outliers: v })} />
         </>
@@ -387,11 +375,14 @@ export function BackgroundCheckPlane() {
         { label: 'accuracy on accepted foreground', value: formatNumber(view.accuracy) },
         { label: 'foreground rejected', value: formatNumber(view.fgFlagged) },
         { label: 'outliers rejected', value: formatNumber(view.outFlagged) },
-        { label: 'AUROC of p(b | x), outliers against foreground', value: formatNumber(view.auroc) },
-        { label: 'test point: max p(c | f, x)', value: formatNumber(Math.max(...probe.within)) },
-        { label: 'test point: p(f | x)', value: formatNumber(probe.pf) },
-        ...CLASS_NAMES.map((name, c) => ({ label: `test point: p(${name} | x)`, value: formatNumber(probe.probs[c]) })),
-        { label: 'test point: p(b | x)', value: formatNumber(probe.probs[K]) },
+        { label: 'AUROC of $p(b \\mid x)$, outliers against foreground', value: formatNumber(view.auroc) },
+        { label: 'test point: $\\max p(c \\mid f, x)$', value: formatNumber(Math.max(...probe.within)) },
+        { label: 'test point: $p(f \\mid x)$', value: formatNumber(probe.pf) },
+        ...CLASS_NAMES.map((name, c) => ({
+          label: `test point: $p(\\text{${name}} \\mid x)$`,
+          value: formatNumber(probe.probs[c]),
+        })),
+        { label: 'test point: $p(b \\mid x)$', value: formatNumber(probe.probs[K]) },
         { label: 'test point: decision', value: decision === K ? 'background' : CLASS_NAMES[decision] },
       ]}
     >

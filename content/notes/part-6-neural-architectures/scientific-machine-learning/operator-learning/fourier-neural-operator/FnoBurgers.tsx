@@ -144,11 +144,11 @@ export function FnoBurgers() {
 
   const buildInput = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'u(x, 0)', ...view.a, colour: t.muted }])], {
+      cartesian([lines([{ name: '$u(x, 0)$', ...view.a, colour: t.muted }])], {
         figure: fig,
         title: 'input: initial profile',
-        x: { label: 'x', limits: [0, 1] },
-        y: { label: 'u(x, 0)', limits: [-2, 2] },
+        x: { label: '$x$', limits: [0, 1] },
+        y: { label: '$u(x, 0)$', limits: [-2, 2] },
       }),
     [view, t],
   )
@@ -166,9 +166,9 @@ export function FnoBurgers() {
         ],
         {
           figure: fig,
-          title: `output: solution at t = ${T}`,
-          x: { label: 'x', limits: [0, 1] },
-          y: { label: `u(x, ${T})`, limits: [-1.2, 1.2] },
+          title: `output: solution at $t$ = ${T}`,
+          x: { label: '$x$', limits: [0, 1] },
+          y: { label: `$u(x, ${T})$`, limits: [-1.2, 1.2] },
         },
       ),
     [view, t],
@@ -201,12 +201,12 @@ export function FnoBurgers() {
       height="auto"
       title="One operator, two resolutions"
       playback={playback}
-      caption={`A Fourier neural operator learns the solution operator of Burgers' equation u_t + (u²/2)_x = ${NU} u_xx on the periodic interval [0, 1), from the initial profile to the solution at t = ${T}. The ${TRAIN} training pairs were solved in advance on ${FINE} points by a pseudo-spectral method and are subsampled to ${COARSE} points; the model sees only the ${COARSE}-point data. Each Fourier layer keeps the lowest k_max frequencies. Training is Adam on the mean squared error; the run fills in as it trains, and the player scrubs its checkpoints. Top left: one test initial profile. Top right: its solution (dashed), the model's output at the ${COARSE} training points (dots), and the same model, with the same weights, evaluated on the ${FINE}-point grid (line). Bottom: relative L2 errors during training on the training pairs, and on ${TEST} test pairs at ${COARSE} and at ${FINE} points. With the defaults the whole run takes about a second; more channels, modes, layers or steps take proportionally longer.`}
+      caption={`A Fourier neural operator learns the solution operator of Burgers' equation $u_t + (u^2/2)_x = ${NU} u_{xx}$ on the periodic interval $[0, 1)$, from the initial profile to the solution at $t$ = ${T}. The ${TRAIN} training pairs were solved in advance on ${FINE} points by a pseudo-spectral method and are subsampled to ${COARSE} points; the model sees only the ${COARSE}-point data. Each Fourier layer keeps the lowest $k_{\\max}$ frequencies. Training is Adam on the mean squared error; the run fills in as it trains, and the player scrubs its checkpoints. Top left: one test initial profile. Top right: its solution (dashed), the model's output at the ${COARSE} training points (dots), and the same model, with the same weights, evaluated on the ${FINE}-point grid (line). Bottom: relative $L_2$ errors during training on the training pairs, and on ${TEST} test pairs at ${COARSE} and at ${FINE} points. With the defaults the whole run takes about a second; more channels, modes, layers or steps take proportionally longer.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="Fourier modes k_max"
+              label="Fourier modes $k_{\max}$"
               value={modes}
               onChange={(v) => set({ modes: v })}
               min={1}

@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { FILTERS, wavedec, waverec, type Family } from '../_shared/wavelets'
@@ -80,12 +80,12 @@ export function MraComponents() {
   const stack = useMemo(
     () => [
       { name: 'signal', y: Array.from(r.x), slot: 0 },
-      { name: `A${J}`, y: Array.from(r.a, (v) => v - gap), slot: 1 },
+      { name: `$A_{${J}}$`, y: Array.from(r.a, (v) => v - gap), slot: 1 },
       ...r.ds
         .map((d, j) => ({ d, j }))
         .reverse()
         .map(({ d, j }, i) => ({
-          name: `D${j + 1}`,
+          name: `$D_{${j + 1}}$`,
           y: Array.from(d, (v) => v - gap * (i + 2)),
           slot: 2 + (J - 1 - j),
         })),
@@ -102,7 +102,7 @@ export function MraComponents() {
     (fig: Figure) =>
       cartesian([lines(series)], {
         figure: fig,
-        x: { label: 't', limits: [0, 1] },
+        x: { label: '$t$', limits: [0, 1] },
         y: { label: 'components (offset)', limits: yRange },
       }),
     [series, yRange],
@@ -113,13 +113,13 @@ export function MraComponents() {
       width="fill"
       height="auto"
       title="A signal as approximation plus details"
-      caption="Top: the signal. Below, offset for legibility: the level-J approximation A_J, then the details D_J (coarsest) down to D_1 (finest), each reconstructed to full length with every other coefficient zeroed. The components add up to the signal exactly, and, because the transform is orthogonal, the coefficient energies add up to the signal's energy. Steps and kinks put detail energy at every level near the discontinuity; smooth parts go to the approximation."
+      caption="Top: the signal. Below, offset for legibility: the level-$J$ approximation $A_J$, then the details $D_J$ (coarsest) down to $D_1$ (finest), each reconstructed to full length with every other coefficient zeroed. The components add up to the signal exactly, and, because the transform is orthogonal, the coefficient energies add up to the signal's energy. Steps and kinks put detail energy at every level near the discontinuity; smooth parts go to the approximation."
       controls={
         <>
           <Choice label="signal" value={values.shape} onChange={(v) => set({ shape: v })} options={SHAPES} />
           <Choice label="wavelet" value={values.family} onChange={(v) => set({ family: v })} options={FAMILIES} />
           <NumberField
-            label="levels J"
+            label="levels $J$"
             value={values.levels}
             onChange={(v) => set({ levels: v })}
             min={1}
@@ -131,7 +131,7 @@ export function MraComponents() {
       }
       readouts={[
         {
-          label: 'energy share A, then D_J … D_1',
+          label: 'energy share $A$, then $D_J \\ldots D_1$',
           value: [r.coeffEnergy[0], ...r.coeffEnergy.slice(1).reverse()]
             .map((e) => `${formatNumber((100 * e) / r.total)}%`)
             .join(', '),

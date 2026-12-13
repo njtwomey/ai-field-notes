@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { entropy, expectedLength, huffman } from 'omai-engine/information'
@@ -65,13 +65,13 @@ export function TreeDepthExplorer() {
           lines([
             { name: 'balanced tree', x: S_GRID, y: rows.map((r) => r.balanced), colour: t.tab0 },
             { name: 'Huffman tree', x: S_GRID, y: rows.map((r) => r.huffman), colour: t.tab1 },
-            { name: 'entropy H', x: S_GRID, y: rows.map((r) => r.entropy), colour: t.tab2 },
-            { name: 'H + 1', x: S_GRID, y: rows.map((r) => r.entropy + 1), colour: t.tab2, dash: 'dashed' },
+            { name: 'entropy $H$', x: S_GRID, y: rows.map((r) => r.entropy), colour: t.tab2 },
+            { name: '$H + 1$', x: S_GRID, y: rows.map((r) => r.entropy + 1), colour: t.tab2, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'Zipf exponent s', limits: [0, S_MAX] },
+          x: { label: 'Zipf exponent $s$', limits: [0, S_MAX] },
           y: { label: 'evaluations per prediction', limits: [0, top * 1.05] },
         },
       )
@@ -88,7 +88,7 @@ export function TreeDepthExplorer() {
           histogram(ranks, {
             bins: ranks.flatMap((k) => [k - 0.4, k + 0.4]),
             weights: now.depths,
-            name: 'Huffman depth of class k',
+            name: 'Huffman depth of class $k$',
             colour: t.tab1,
             opacity: 1,
           }),
@@ -104,7 +104,7 @@ export function TreeDepthExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'class k, most frequent first', limits: [0.5, K + 0.5] },
+          x: { label: 'class $k$, most frequent first', limits: [0.5, K + 0.5] },
           y: { label: 'depth', limits: [0, top * 1.1] },
         },
       )
@@ -117,28 +117,27 @@ export function TreeDepthExplorer() {
       width="fill"
       height="auto"
       title="Expected depth of balanced and Huffman trees"
-      caption="Class k of K occurs with frequency proportional to k^(−s). The top chart shows the expected number of node classifiers evaluated per prediction, when predictions follow the class frequencies, as the skew s grows; drag the vertical line (or use the slider) to set s. The balanced tree always costs log2 K. The Huffman tree stays between the entropy H and H + 1 and falls with H as the frequencies become skewed. The bottom chart shows each class's Huffman depth at the chosen s: frequent classes get short paths, rare ones long paths."
+      caption="Class $k$ of $K$ occurs with frequency proportional to $k^{-s}$. The top chart shows the expected number of node classifiers evaluated per prediction, when predictions follow the class frequencies, as the skew $s$ grows; drag the vertical line (or use the slider) to set $s$. The balanced tree always costs $\log_2 K$. The Huffman tree stays between the entropy $H$ and $H + 1$ and falls with $H$ as the frequencies become skewed. The bottom chart shows each class's Huffman depth at the chosen $s$: frequent classes get short paths, rare ones long paths."
       controls={
         <>
           <Select
-            label="number of classes K"
+            label="number of classes $K$"
             value={state.kChoice}
             options={K_OPTIONS}
             onChange={(v) => set({ kChoice: v })}
           />
           <NumberField
-            label="Zipf exponent s"
+            label="Zipf exponent $s$"
             value={state.s}
             onChange={(v) => set({ s: v })}
             min={0}
             max={S_MAX}
             step={S_STEP}
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: 'entropy H (bits)', value: formatNumber(now.entropy) },
+        { label: 'entropy $H$ (bits)', value: formatNumber(now.entropy) },
         { label: 'Huffman expected depth', value: formatNumber(now.huffman) },
         { label: 'balanced depth', value: formatNumber(now.balanced) },
         { label: 'most frequent class', value: formatNumber(now.p[0]) },
@@ -156,7 +155,7 @@ export function TreeDepthExplorer() {
               min={0}
               max={S_MAX}
               step={S_STEP}
-              label="Zipf exponent s"
+              label="Zipf exponent $s$"
               onChange={(v) => set({ s: snapS(v) })}
             />
           }

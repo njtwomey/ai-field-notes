@@ -6,12 +6,12 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -21,8 +21,8 @@ import { toFlat } from 'omai-engine/tensor'
 import { jamesSteinExactRisk, jamesSteinRisk } from '../_shared/shrinkage'
 
 const TARGETS = [
-  { value: 'zero', label: 'the origin (d − 2)' },
-  { value: 'mean', label: 'the grand mean (d − 3)' },
+  { value: 'zero', label: 'the origin ($d - 2$)' },
+  { value: 'mean', label: 'the grand mean ($d - 3$)' },
 ] as const
 type Target = (typeof TARGETS)[number]['value']
 const MAX_DISTANCE = 8
@@ -91,7 +91,7 @@ export function SteinRisk() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'observations x', x: r.norms, y: r.mle, colour: t.tab0, width: 2, opacity }]),
+          lines([{ name: 'observations $x$', x: r.norms, y: r.mle, colour: t.tab0, width: 2, opacity }]),
           points([{ name: 'James–Stein, simulated', x: r.norms, y: r.jamesStein, colour: t.tab1, opacity }]),
           lines([
             { name: 'James–Stein, exact', x: r.norms, y: r.exact, colour: t.fg, width: 2, dash: 'dashed', opacity },
@@ -101,8 +101,11 @@ export function SteinRisk() {
         {
           figure: fig,
           title: 'risk against the distance',
-          x: { label: 'distance of the means from the target ‖θ − t‖ / σ', limits: [0, MAX_DISTANCE] },
-          y: { label: 'risk E‖θ̂ − θ‖² / σ²', limits: riskRange },
+          x: {
+            label: 'distance of the means from the target $\\|\\theta - t\\| / \\sigma$',
+            limits: [0, MAX_DISTANCE],
+          },
+          y: { label: 'risk $\\mathbb{E}\\|\\hat{\\theta} - \\theta\\|^2 / \\sigma^2$', limits: riskRange },
         },
       ),
     [r, opacity, riskRange, t],
@@ -112,18 +115,26 @@ export function SteinRisk() {
       cartesian(
         [
           points([
-            { name: 'observation x_j', x: index, y: draw.x, colour: t.tab0 },
+            { name: 'observation $x_j$', x: index, y: draw.x, colour: t.tab0 },
             { name: 'James–Stein estimate', x: index, y: Array.from(draw.js.estimate), colour: t.tab1 },
           ]),
           lines([
-            { name: 'true mean θ_j', x: index, y: draw.theta, colour: t.fg, width: 2, dash: 'dashed', markers: true },
+            {
+              name: 'true mean $\\theta_j$',
+              x: index,
+              y: draw.theta,
+              colour: t.fg,
+              width: 2,
+              dash: 'dashed',
+              markers: true,
+            },
             { name: 'target', x: index, y: Array.from(draw.js.target), colour: t.muted, width: 1, opacity: 0.7 },
           ]),
         ],
         {
           figure: fig,
           title: 'one draw at the marked distance',
-          x: { label: 'coordinate j', limits: [0, d + 1] },
+          x: { label: 'coordinate $j$', limits: [0, d + 1] },
           y: { label: 'value', limits: drawRange },
         },
       ),
@@ -135,32 +146,23 @@ export function SteinRisk() {
       width="fill"
       height="auto"
       title="The James–Stein estimator beats the observations"
-      caption="Left: the risk, in units of σ², of three estimators of d Gaussian means observed once each, against the distance of the means from the shrinkage target. The observations x have risk d at every distance. The James–Stein estimator's exact risk (dashed), from the noncentral chi-squared formula, starts at 2 (3 towards the grand mean) and rises towards d without reaching it; the dots are a simulation of 2,000 draws per distance with common noise, and the positive-part estimator lies below both. Right: one draw at the distance marked on the left. Each coordinate's true mean, its observation and its James–Stein estimate. The estimate pulls every observation towards the target by the same factor; the total squared error falls, while some single coordinates get worse. Drag the vertical line to move the distance."
+      caption="Left: the risk, in units of $\sigma^2$, of three estimators of $d$ Gaussian means observed once each, against the distance of the means from the shrinkage target. The observations $x$ have risk $d$ at every distance. The James–Stein estimator's exact risk (dashed), from the noncentral chi-squared formula, starts at 2 (3 towards the grand mean) and rises towards $d$ without reaching it; the dots are a simulation of 2,000 draws per distance with common noise, and the positive-part estimator lies below both. Right: one draw at the distance marked on the left. Each coordinate's true mean, its observation and its James–Stein estimate. The estimate pulls every observation towards the target by the same factor; the total squared error falls, while some single coordinates get worse. Drag the vertical line to move the distance."
       controls={
         <>
           <NumberField
-            label="dimension d"
+            label="dimension $d$"
             value={d}
             onChange={(v) => set({ d: v })}
             min={4}
             max={100}
             integer
             ladder={[4, 10, 50]}
-            slider={false}
           />
           <Select label="shrink towards" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <Toggle label="positive part in the draw" value={positive} onChange={(v) => set({ positive: v })} />
+          <NumberField label="draw" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <NumberField
-            label="draw"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
-          <NumberField
-            label="distance ‖θ − target‖ / σ"
+            label="distance $\|\theta - t\| / \sigma$"
             value={distance}
             onChange={(v) => set({ distance: v })}
             min={0}
@@ -170,9 +172,9 @@ export function SteinRisk() {
         </>
       }
       readouts={[
-        { label: 'exact risk at this distance (observations: d)', value: `${fmt(exact)} (${d})` },
+        { label: 'exact risk at this distance (observations: $d$)', value: `${fmt(exact)} (${d})` },
         { label: 'shrinkage factor of the draw', value: fmt(draw.js.factor) },
-        { label: 'squared error of x / of James–Stein', value: `${fmt(draw.lossX)} / ${fmt(draw.lossJs)}` },
+        { label: 'squared error of $x$ / of James–Stein', value: `${fmt(draw.lossX)} / ${fmt(draw.lossJs)}` },
         {
           label: 'coordinates made worse',
           value: `${draw.theta.filter((th, j) => (draw.js.estimate[j] - th) ** 2 > (draw.x[j] - th) ** 2).length} of ${d}`,

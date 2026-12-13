@@ -68,8 +68,8 @@ export function RopeScaling() {
         {
           figure: fig,
           title: 'new frequency over old, per pair',
-          x: { label: 'pair i (fast to slow)', limits: [0, last] },
-          y: { label: 'θ′ᵢ / θᵢ', scale: 'log', limits: [1 / (1.5 * s), 1.5] },
+          x: { label: 'pair $i$ (fast to slow)', limits: [0, last] },
+          y: { label: "$\\theta'_i / \\theta_i$", scale: 'log', limits: [1 / (1.5 * s), 1.5] },
         },
       ),
     [r, last, s, t],
@@ -89,7 +89,7 @@ export function RopeScaling() {
         {
           figure: fig,
           title: `angle range at ${formatNumber(Math.round(s * options.trainLength))} tokens over the trained range`,
-          x: { label: 'pair i (fast to slow)', limits: [0, last] },
+          x: { label: 'pair $i$ (fast to slow)', limits: [0, last] },
           y: { label: 'range ratio (1 = no new angles)', scale: 'log', limits: [0.8, Math.max(1.5, 1.3 * s)] },
         },
       ),
@@ -105,12 +105,12 @@ export function RopeScaling() {
       width="fill"
       height="auto"
       title="Rescaling rotary frequencies for a longer context"
-      purpose="Compare how position interpolation, NTK-aware scaling and YaRN change each rotary frequency when a model trained on L tokens is run on s times as many."
-      caption={`Each of the d/2 rotary pairs turns by θᵢ = b^(−2i/d) radians per token. Left: the factor by which each method multiplies θᵢ; a factor below 1 squeezes neighbouring tokens closer in angle. Position interpolation divides every frequency by s. NTK-aware scaling raises the base to b·s^(d/(d−2)), which leaves pair 0 alone and divides the last pair by s. YaRN leaves pairs that turn more than β times in L tokens alone, divides pairs that turn fewer than α times by s, and blends linearly in between. Right: the range of angles a pair reaches over the long context, divided by the range it reached in training (both capped at one full turn). Above 1, the pair meets angles it never saw. Without scaling the slow pairs reach up to s times their trained range. Position interpolation and YaRN stay at 1; NTK-aware scaling overshoots in the slow-middle pairs. Drag the vertical lines α and β on the left panel to move YaRN's boundaries.`}
+      purpose="Compare how position interpolation, NTK-aware scaling and YaRN change each rotary frequency when a model trained on $L$ tokens is run on $s$ times as many."
+      caption={`Each of the $d/2$ rotary pairs turns by $\\theta_i = b^{-2i/d}$ radians per token. Left: the factor by which each method multiplies $\\theta_i$; a factor below 1 squeezes neighbouring tokens closer in angle. Position interpolation divides every frequency by $s$. NTK-aware scaling raises the base to $b \\cdot s^{d/(d-2)}$, which leaves pair 0 alone and divides the last pair by $s$. YaRN leaves pairs that turn more than $\\beta$ times in $L$ tokens alone, divides pairs that turn fewer than $\\alpha$ times by $s$, and blends linearly in between. Right: the range of angles a pair reaches over the long context, divided by the range it reached in training (both capped at one full turn). Above 1, the pair meets angles it never saw. Without scaling the slow pairs reach up to $s$ times their trained range. Position interpolation and YaRN stay at 1; NTK-aware scaling overshoots in the slow-middle pairs. Drag the vertical lines $\\alpha$ and $\\beta$ on the left panel to move YaRN's boundaries.`}
       controls={
         <>
           <NumberField
-            label="extension factor s"
+            label="extension factor $s$"
             value={values.factor}
             onChange={(v) => set({ factor: v })}
             min={1}
@@ -119,7 +119,7 @@ export function RopeScaling() {
             ladder={[2, 4, 8, 32]}
           />
           <NumberField
-            label="training length L"
+            label="training length $L$"
             value={values.trainLength}
             onChange={(v) => set({ trainLength: v })}
             min={256}
@@ -129,7 +129,7 @@ export function RopeScaling() {
             ladder={[2048, 4096, 8192]}
           />
           <NumberField
-            label="head width d"
+            label="head width $d$"
             value={values.dim}
             onChange={(v) => set({ dim: v })}
             min={16}
@@ -138,7 +138,7 @@ export function RopeScaling() {
             integer
           />
           <NumberField
-            label="base b"
+            label="base $b$"
             value={values.base}
             onChange={(v) => set({ base: v })}
             min={100}
@@ -148,7 +148,7 @@ export function RopeScaling() {
             format={(v) => Math.round(v).toLocaleString()}
           />
           <NumberField
-            label="YaRN α (rotations)"
+            label="YaRN $\alpha$ (rotations)"
             value={values.alpha}
             onChange={(v) => set({ alpha: Math.min(v, values.beta / 1.1) })}
             min={0.05}
@@ -156,7 +156,7 @@ export function RopeScaling() {
             log
           />
           <NumberField
-            label="YaRN β (rotations)"
+            label="YaRN $\beta$ (rotations)"
             value={values.beta}
             onChange={(v) => set({ beta: Math.max(v, values.alpha * 1.1) })}
             min={0.1}
@@ -166,17 +166,17 @@ export function RopeScaling() {
         </>
       }
       readouts={[
-        { label: 'extended length sL', value: formatNumber(Math.round(s * options.trainLength)) },
-        { label: 'NTK-aware base b′', value: Math.round(ntkBase(options.dim, options.base, s)).toLocaleString() },
+        { label: 'extended length $sL$', value: formatNumber(Math.round(s * options.trainLength)) },
+        { label: "NTK-aware base $b'$", value: Math.round(ntkBase(options.dim, options.base, s)).toLocaleString() },
         {
           label: 'NTK-aware worst range ratio',
           value: `${formatNumber(ntkWorst, { digits: 3 })} (pair ${ntkWorstPair})`,
         },
         {
-          label: 'YaRN pairs kept / blended / divided by s',
+          label: 'YaRN pairs kept / blended / divided by $s$',
           value: `${r.untouched} / ${r.pairs.length - r.untouched - r.interpolated} / ${r.interpolated}`,
         },
-        { label: 'YaRN logit multiplier 1/t', value: formatNumber(yarnLogitScale(s), { digits: 3 }) },
+        { label: 'YaRN logit multiplier $1/t$', value: formatNumber(yarnLogitScale(s), { digits: 3 }) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -192,7 +192,7 @@ export function RopeScaling() {
                 onChange={(i) => set({ beta: Math.max(round2(toRotations(i)), values.alpha * 1.1) })}
                 min={0}
                 max={last}
-                label="β"
+                label="$\beta$"
               />
               <DraggableLine
                 axis="x"
@@ -200,7 +200,7 @@ export function RopeScaling() {
                 onChange={(i) => set({ alpha: Math.min(round2(toRotations(i)), values.beta / 1.1) })}
                 min={0}
                 max={last}
-                label="α"
+                label="$\alpha$"
               />
             </>
           }

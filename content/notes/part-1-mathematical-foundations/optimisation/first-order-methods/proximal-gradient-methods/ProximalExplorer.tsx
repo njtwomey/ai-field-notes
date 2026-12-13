@@ -80,8 +80,8 @@ export function ProximalExplorer() {
         {
           figure: fig,
           title: 'Convergence rate comparison (log gap)',
-          x: { label: 'iteration k' },
-          y: { label: 'F(x_k) − F*', scale: 'log', limits: [1e-14, 1e2] },
+          x: { label: 'iteration $k$' },
+          y: { label: '$F(x_k) - F^*$', scale: 'log', limits: [1e-14, 1e2] },
         },
       ),
     [gaps, tokens],
@@ -104,7 +104,7 @@ export function ProximalExplorer() {
         {
           figure: fig,
           title: 'Estimated coefficients vs Ground Truth',
-          x: { label: 'coefficient index j', limits: [-0.5, 19.5] },
+          x: { label: 'coefficient index $j$', limits: [-0.5, 19.5] },
           y: { label: 'coefficient value', limits: [lo, hi] },
         },
       )
@@ -118,10 +118,10 @@ export function ProximalExplorer() {
       height="auto"
       title="ISTA versus FISTA on Lasso (L1 proximal gradient)"
       purpose="Compare standard ISTA against accelerated FISTA for non-smooth L1-penalized optimization and observe sparsity patterns induced by the soft-thresholding proximal operator."
-      caption="Left: objective gap F(x_k) - F* on a log scale over 300 iterations. ISTA converges at O(1/k); accelerated FISTA (with Nesterov extrapolation) attains O(1/k²). Right: recovered coefficients x_j against true values; increasing λ increases sparsity via soft-thresholding."
+      caption="Left: objective gap $F(x_k) - F^*$ on a log scale over 300 iterations. ISTA converges at $O(1/k)$; accelerated FISTA (with Nesterov extrapolation) attains $O(1/k^2)$. Right: recovered coefficients $x_j$ against true values; increasing $\lambda$ increases sparsity via soft-thresholding."
       controls={
         <NumberField
-          label="Regularisation log₁₀ λ"
+          label="Regularisation $\log_{10} \lambda$"
           value={logLambda}
           onChange={(v) => set({ logLambda: v })}
           min={-2}
@@ -130,7 +130,7 @@ export function ProximalExplorer() {
         />
       }
       readouts={[
-        { label: 'λ', value: formatNumber(lambda) },
+        { label: '$\\lambda$', value: formatNumber(lambda) },
         { label: 'non-zero (ISTA)', value: `${nonZeroA} / 20` },
         { label: 'non-zero (FISTA)', value: `${nonZeroB} / 20` },
         { label: 'true non-zero', value: '4 / 20' },

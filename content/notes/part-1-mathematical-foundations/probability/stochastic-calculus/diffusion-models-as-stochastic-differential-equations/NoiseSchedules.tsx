@@ -4,7 +4,6 @@ import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -100,8 +100,8 @@ export function NoiseSchedules() {
     const band = [1, -1].flatMap((sign) => [...PATH_TS.map((_, i) => mean[i] + 2 * sign * sd[i]), NaN])
     return [
       { name: 'sample paths', x, y, colour: tk.tab2, ...(paths.length > 1 ? { width: 1, opacity: 0.45 } : {}) },
-      { name: 'mean m(t) x₀', x: PATH_TS, y: mean, colour: tk.tab0 },
-      { name: 'mean ± 2 s(t)', x: [...PATH_TS, NaN, ...PATH_TS, NaN], y: band, colour: tk.tab1 },
+      { name: 'mean $m(t) x_0$', x: PATH_TS, y: mean, colour: tk.tab0 },
+      { name: 'mean $\\pm 2 s(t)$', x: [...PATH_TS, NaN, ...PATH_TS, NaN], y: band, colour: tk.tab1 },
     ]
   }, [state.sde, state.x0, noise, tk])
 
@@ -128,15 +128,15 @@ export function NoiseSchedules() {
   const scaleLayers = useMemo(() => {
     const k = KERNELS[state.sde]
     const curves = lines([
-      { name: 'signal scale m(t)', x: TS, y: TS.map(k.m), colour: tk.tab0 },
-      { name: 'noise scale s(t)', x: TS, y: TS.map(k.s), colour: tk.tab1 },
+      { name: 'signal scale $m(t)$', x: TS, y: TS.map(k.m), colour: tk.tab0 },
+      { name: 'noise scale $s(t)$', x: TS, y: TS.map(k.s), colour: tk.tab1 },
     ])
     if (state.sde !== 'vp') return [curves]
     return [
       curves,
       points([
-        { name: `DDPM √ᾱᵢ, N = ${n}`, x: ddpm.t, y: ddpm.m, colour: tk.fg },
-        { name: `DDPM √(1 − ᾱᵢ), N = ${n}`, x: ddpm.t, y: ddpm.s, colour: tk.muted },
+        { name: `DDPM $\\sqrt{\\bar{\\alpha}_i}$, $N$ = ${n}`, x: ddpm.t, y: ddpm.m, colour: tk.fg },
+        { name: `DDPM $\\sqrt{1 - \\bar{\\alpha}_i}$, $N$ = ${n}`, x: ddpm.t, y: ddpm.s, colour: tk.muted },
       ]),
     ]
   }, [state.sde, n, ddpm, tk])
@@ -146,7 +146,7 @@ export function NoiseSchedules() {
     (fig: Figure) =>
       cartesian(scaleLayers, {
         figure: fig,
-        x: { label: 't', limits: [0, 1] },
+        x: { label: '$t$', limits: [0, 1] },
         y: { label: 'scale', scale: 'log', limits: [0.001, 100] },
       }),
     [scaleLayers],
@@ -154,8 +154,11 @@ export function NoiseSchedules() {
   const buildPaths = useCallback(
     (fig: Figure) =>
       cartesian(
-        [lines(pathCurves), points([{ x: [0], y: [state.x0], symbol: 'none', labels: ['x₀'], labelOffset: [8, -10] }])],
-        { figure: fig, x: { label: 't', limits: [0, 1] }, y: { label: 'x_t', limits: PATH_RANGE[state.sde] } },
+        [
+          lines(pathCurves),
+          points([{ x: [0], y: [state.x0], symbol: 'none', labels: ['$x_0$'], labelOffset: [8, -10] }]),
+        ],
+        { figure: fig, x: { label: '$t$', limits: [0, 1] }, y: { label: '$x_t$', limits: PATH_RANGE[state.sde] } },
       ),
     [pathCurves, state.x0, state.sde],
   )
@@ -164,13 +167,18 @@ export function NoiseSchedules() {
       width="fill"
       height="auto"
       title="How the three forward SDEs noise a data point"
-      caption="Each forward SDE turns x₀ into x_t ~ N(m(t) x₀, s(t)²). The variance-preserving (VP) SDE shrinks the signal while the noise grows to 1; the sub-VP SDE uses the same shrinkage with less noise at every time; the variance-exploding (VE) SDE keeps the signal and grows the noise to 50. Schedules are those of Song et al. (2021); the y axis is logarithmic. In the VP view the dots are DDPM's √ᾱᵢ and √(1 − ᾱᵢ) for N steps of the matching discrete schedule: they approach the SDE curves as N grows. Below, sample paths of each forward SDE from the data point x₀ (drag it at t = 0), drawn as light lines, with the mean m(t) x₀ and the band of ±2 s(t); the paths field sets how many. The VP and sub-VP paths forget x₀ and settle in a band of fixed width; the VE paths keep x₀ as their mean and spread to about ±100 (note the wider axis)."
+      caption="Each forward SDE turns $x_0$ into $x_t \sim \mathcal{N}(m(t) x_0, s(t)^2)$. The variance-preserving (VP) SDE shrinks the signal while the noise grows to 1; the sub-VP SDE uses the same shrinkage with less noise at every time; the variance-exploding (VE) SDE keeps the signal and grows the noise to 50. Schedules are those of Song et al. (2021); the y axis is logarithmic. In the VP view the dots are DDPM's $\sqrt{\bar{\alpha}_i}$ and $\sqrt{1 - \bar{\alpha}_i}$ for $N$ steps of the matching discrete schedule: they approach the SDE curves as $N$ grows. Below, sample paths of each forward SDE from the data point $x_0$ (drag it at $t = 0$), drawn as light lines, with the mean $m(t) x_0$ and the band of $\pm 2 s(t)$; the paths field sets how many. The VP and sub-VP paths forget $x_0$ and settle in a band of fixed width; the VE paths keep $x_0$ as their mean and spread to about $\pm 100$ (note the wider axis)."
       controls={
         <>
           <Choice label="forward SDE" value={state.sde} options={SDE_OPTIONS} onChange={(v) => set({ sde: v })} />
-          <Choice label="DDPM steps N" value={state.steps} options={STEP_OPTIONS} onChange={(v) => set({ steps: v })} />
+          <Choice
+            label="DDPM steps $N$"
+            value={state.steps}
+            options={STEP_OPTIONS}
+            onChange={(v) => set({ steps: v })}
+          />
           <NumberField
-            label="data point x₀"
+            label="data point $x_0$"
             value={state.x0}
             onChange={(v) => set({ x0: v })}
             min={-2}
@@ -189,9 +197,9 @@ export function NoiseSchedules() {
         </>
       }
       readouts={[
-        { label: 'm(1)', value: formatNumber(k.m(1)) },
-        { label: 's(1)', value: formatNumber(k.s(1)) },
-        { label: 'max |√ᾱᵢ − m(tᵢ)|', value: formatNumber(ddpm.gap) },
+        { label: '$m(1)$', value: formatNumber(k.m(1)) },
+        { label: '$s(1)$', value: formatNumber(k.s(1)) },
+        { label: 'max $|\\sqrt{\\bar{\\alpha}_i} - m(t_i)|$', value: formatNumber(ddpm.gap) },
       ]}
     >
       <div className="flex flex-col gap-2">

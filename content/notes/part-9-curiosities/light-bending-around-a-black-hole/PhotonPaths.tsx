@@ -7,6 +7,7 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
+  Tex,
   useParams,
   useTokens,
 } from 'omai-render/react'
@@ -81,20 +82,20 @@ export function PhotonPaths() {
         [
           lines([
             { name: 'fan of rays', x: fan.x, y: fan.y, colour: tk.muted, width: 1, opacity: 0.45 },
-            { name: 'r = 6 (ISCO)', x: ISCO_C.x, y: ISCO_C.y, colour: tk.muted },
-            { name: 'photon sphere r = 3', x: PHOTON_C.x, y: PHOTON_C.y, colour: tk.fg, dash: 'dashed' },
+            { name: '$r = 6$ (ISCO)', x: ISCO_C.x, y: ISCO_C.y, colour: tk.muted },
+            { name: 'photon sphere $r = 3$', x: PHOTON_C.x, y: PHOTON_C.y, colour: tk.fg, dash: 'dashed' },
           ]),
-          polygons([{ name: 'horizon r = 2', points: HORIZON_POINTS, colour: tk.fg, opacity: 1, edges: false }]),
+          polygons([{ name: 'horizon $r = 2$', points: HORIZON_POINTS, colour: tk.fg, opacity: 1, edges: false }]),
           lines([
-            { name: 'incoming asymptote y = b', x: [-VIEW_X, 0], y: [b, b], colour: tk.muted, dash: 'dashed' },
+            { name: 'incoming asymptote $y = b$', x: [-VIEW_X, 0], y: [b, b], colour: tk.muted, dash: 'dashed' },
             { name: 'the dragged ray', x: path.x, y: path.y, colour: tk.tab0 },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x (units of M)', limits: [-VIEW_X, VIEW_X] },
-          y: { label: 'y', limits: [-VIEW_Y, VIEW_Y] },
+          x: { label: '$x$ (units of $M$)', limits: [-VIEW_X, VIEW_X] },
+          y: { label: '$y$', limits: [-VIEW_Y, VIEW_Y] },
         },
       ),
     [fan, b, path, tk],
@@ -103,43 +104,42 @@ export function PhotonPaths() {
   return (
     <FigureFrame
       readouts={[
-        { label: 'b − b_c (b_c = 3√3 ≈ 5.196)', value: fmt(b - B_CRIT), group: 'the ray' },
+        { label: '$b - b_c$ ($b_c = 3\\sqrt{3} \\approx 5.196$)', value: fmt(b - B_CRIT), group: 'the ray' },
         { label: 'fate', value: exact.fate, group: 'the ray' },
-        { label: 'closest approach r₀', value: fmt(exact.closest), group: 'the ray' },
+        { label: 'closest approach $r_0$', value: fmt(exact.closest), group: 'the ray' },
         { label: 'azimuth swept, in turns', value: fmt(exact.turns), group: 'the ray' },
         { label: 'first-integral error along the RK4 ray', value: fmt(ray.residual), group: 'the ray' },
-        { label: 'deflection α', value: `${deg(exact.alpha)} (${fmt(exact.alpha)} rad)`, group: 'deflection' },
+        { label: 'deflection $\\alpha$', value: `${deg(exact.alpha)} (${fmt(exact.alpha)} rad)`, group: 'deflection' },
         {
-          label: 'weak field 4/b',
+          label: 'weak field $4/b$',
           value: `${deg(weakDeflection(b))} (${fmt(weakDeflection(b))} rad)`,
           group: 'deflection',
         },
-        { label: 'strong field ln(3.4823 / (b − b_c))', value: fmt(strongDeflection(b)), group: 'deflection' },
+        {
+          label: (
+            <>
+              strong field <Tex>{'\\ln(3.4823 / (b - b_c))'}</Tex>
+            </>
+          ),
+          value: fmt(strongDeflection(b)),
+          group: 'deflection',
+        },
       ]}
       title="Photon paths past a black hole"
       width="fill"
       height="auto"
       controls={
         <NumberField
-          label="impact parameter b (units of M)"
+          label="impact parameter $b$ (units of $M$)"
           value={b}
           onChange={(v) => set({ b: v })}
           min={B_MIN}
           max={B_MAX}
           ladder={[3, 5.2, 5.21, 5.3, 6, 9]}
-          slider={false}
         />
       }
       caption={
-        <>
-          Units G = c = M = 1, so the horizon (black disc) is at r = 2, the photon sphere (dashed) at r = 3 and the
-          innermost stable circular orbit (grey) at r = 6. Rays arrive from the left, parallel to the x-axis, at height
-          b, the impact parameter; each is the orbit equation u&apos;&apos; = 3u² − u integrated with RK4 in the azimuth
-          φ. Drag the handle on the incoming ray, or type b, to move the coloured ray. Rays with b below b_c ≈ 5.196
-          cross the horizon. Rays just above b_c circle the photon sphere before leaving: try b = 5.2 (one and a half
-          turns) and b = 5.21. The readouts set the exact deflection against the weak-field value 4/b, which is good for
-          large b, and the strong-field logarithm, which is good near b_c.
-        </>
+        "Units $G = c = M = 1$, so the horizon (black disc) is at $r = 2$, the photon sphere (dashed) at $r = 3$ and the innermost stable circular orbit (grey) at $r = 6$. Rays arrive from the left, parallel to the $x$-axis, at height $b$, the impact parameter; each is the orbit equation $u'' = 3u^2 - u$ integrated with RK4 in the azimuth $\\phi$. Drag the handle on the incoming ray, or type $b$, to move the coloured ray. Rays with $b$ below $b_c \\approx 5.196$ cross the horizon. Rays just above $b_c$ circle the photon sphere before leaving: try $b = 5.2$ (one and a half turns) and $b = 5.21$. The readouts set the exact deflection against the weak-field value $4/b$, which is good for large $b$, and the strong-field logarithm, which is good near $b_c$."
       }
     >
       <div className="flex flex-col gap-3">

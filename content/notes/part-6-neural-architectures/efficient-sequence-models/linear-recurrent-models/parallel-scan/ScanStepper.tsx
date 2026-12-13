@@ -3,7 +3,7 @@ import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 import { linearRecurrence } from 'omai-engine/nn'
 import { toFlat } from 'omai-engine/tensor'
-import { FigureFrame, Player, Select, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, Player, usePlayback, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { blellochRounds, hillisSteeleRounds, type ScanRound } from '../../_shared/scan-steps'
 
@@ -118,9 +118,9 @@ const ALGORITHMS: { value: Algo; label: string }[] = [
   { value: 'hillis-steele', label: 'Hillis–Steele' },
 ]
 const SEQUENCES: { value: Example; label: string }[] = [
-  { value: 'worked', label: 'worked example, n = 4' },
-  { value: 'decay', label: 'decay 0.5, n = 8' },
-  { value: 'sums', label: 'running sum (a = 1), n = 8' },
+  { value: 'worked', label: 'worked example, $n = 4$' },
+  { value: 'decay', label: 'decay 0.5, $n = 8$' },
+  { value: 'sums', label: 'running sum ($a = 1$), $n = 8$' },
 ]
 
 /** Blelloch's and Hillis–Steele's scans of the pairs (a_t, b_t) of a linear recurrence, one round at a time. */
@@ -150,8 +150,8 @@ export function ScanStepper() {
       title="A parallel scan, one round at a time"
       caption={
         state.algorithm === 'blelloch'
-          ? 'active'
-          : 'Each box holds a pair (A, B), the affine map h ↦ A h + B. Rows are rounds, top to bottom; in round r every position t combines with the position 2^(r−1) to its left, all at once (arrows). After ⌈log₂ n⌉ rounds every box holds the composition of all steps up to it, and its second entry is h_t. Count the combinations: more than the n − 1 of the sequential loop.'
+          ? 'Each box holds a pair $(A, B)$, the affine map $h \\mapsto A h + B$. Rows are rounds, top to bottom; arrows show which pairs each highlighted box combined, earlier pair first. The up-sweep builds partial compositions up a binary tree until the last box holds the whole sequence. The root is reset to the identity $(1, 0)$, and the down-sweep passes prefixes back down: each left child receives its parent’s prefix and each right child that prefix combined with the left child’s total. The last row is the exclusive scan; combining each box with its own input gives the states $h_t$, compared with the sequential loop below.'
+          : 'Each box holds a pair $(A, B)$, the affine map $h \\mapsto A h + B$. Rows are rounds, top to bottom; in round $r$ every position $t$ combines with the position $2^{r-1}$ to its left, all at once (arrows). After $\\lceil \\log_2 n \\rceil$ rounds every box holds the composition of all steps up to it, and its second entry is $h_t$. Count the combinations: more than the $n - 1$ of the sequential loop.'
       }
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -171,8 +171,8 @@ export function ScanStepper() {
         { label: 'round', value: `${shown} of ${rows.length - 1}` },
         { label: 'combinations so far', value: String(work[shown]) },
         { label: 'sequential loop', value: `${a.length - 1} combinations, ${a.length - 1} rounds` },
-        { label: 'hₜ by the scan', value: done ? h.map(fmt).join(', ') : '·' },
-        { label: 'hₜ by linearRecurrence', value: reference.map(fmt).join(', ') },
+        { label: '$h_t$ by the scan', value: done ? h.map(fmt).join(', ') : '·' },
+        { label: '$h_t$ by linearRecurrence', value: reference.map(fmt).join(', ') },
         { label: 'largest difference', value: done ? formatNumber(gap) : '·' },
       ]}
     >

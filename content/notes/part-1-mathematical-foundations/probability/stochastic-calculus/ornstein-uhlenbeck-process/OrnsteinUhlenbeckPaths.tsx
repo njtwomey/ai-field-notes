@@ -59,14 +59,14 @@ export function OrnsteinUhlenbeckPaths() {
     const stat = sg / Math.sqrt(2 * th)
     return [
       { name: 'sample paths', ...paths, colour: tk.tab2, ...(z.length > 1 ? { width: 1, opacity: 0.45 } : {}) },
-      { name: 'mean x₀e^{−θt}', x: TIMES, y: mean, colour: tk.tab0 },
+      { name: 'mean $x_0 e^{-\\theta t}$', x: TIMES, y: mean, colour: tk.tab0 },
       {
-        name: 'mean ± 2 sd',
+        name: 'mean $\\pm$ 2 sd',
         ...joinPaths([1, -1].map((s) => ({ x: TIMES, y: mean.map((m, k) => m + 2 * s * sd[k]) }))),
         colour: tk.tab1,
       },
       {
-        name: 'stationary ± 2σ/√(2θ)',
+        name: 'stationary $\\pm 2\\sigma/\\sqrt{2\\theta}$',
         ...joinPaths([1, -1].map((s) => ({ x: [0, T], y: [2 * s * stat, 2 * s * stat] }))),
         dash: 'dashed' as const,
         colour: tk.fg,
@@ -77,8 +77,8 @@ export function OrnsteinUhlenbeckPaths() {
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
-        [lines(curves), points([{ x: [0], y: [state.x0], symbol: 'none', labels: ['x₀'], labelOffset: [8, -10] }])],
-        { figure: fig, x: { label: 't', limits: [0, T] }, y: { label: 'X_t', limits: [-5, 5] } },
+        [lines(curves), points([{ x: [0], y: [state.x0], symbol: 'none', labels: ['$x_0$'], labelOffset: [8, -10] }])],
+        { figure: fig, x: { label: '$t$', limits: [0, T] }, y: { label: '$X_t$', limits: [-5, 5] } },
       ),
     [curves, state.x0],
   )
@@ -90,11 +90,11 @@ export function OrnsteinUhlenbeckPaths() {
       width="fill"
       height="auto"
       title="Ornstein–Uhlenbeck paths and their Gaussian band"
-      caption="Sample paths of dX = −θX dt + σ dW started at x₀, drawn as light lines; the paths field sets how many. The mean decays to 0 at rate θ and the band of ±2 standard deviations widens from zero to the stationary ±2σ/√(2θ) (dashed). Large θ forgets the start quickly and holds the paths in a narrow band; large σ widens the band. With θ = ½ and σ = 1 the stationary law is N(0, 1): this is the forward process of a variance-preserving diffusion model. Drag the start point at t = 0."
+      caption="Sample paths of $dX = -\theta X\,dt + \sigma\,dW$ started at $x_0$, drawn as light lines; the paths field sets how many. The mean decays to 0 at rate $\theta$ and the band of $\pm 2$ standard deviations widens from zero to the stationary $\pm 2\sigma/\sqrt{2\theta}$ (dashed). Large $\theta$ forgets the start quickly and holds the paths in a narrow band; large $\sigma$ widens the band. With $\theta = 1/2$ and $\sigma = 1$ the stationary law is $\mathcal{N}(0, 1)$: this is the forward process of a variance-preserving diffusion model. Drag the start point at $t = 0$."
       controls={
         <>
           <NumberField
-            label="pull θ"
+            label="pull $\theta$"
             value={state.theta}
             onChange={(v) => set({ theta: v })}
             min={0.1}
@@ -102,14 +102,21 @@ export function OrnsteinUhlenbeckPaths() {
             step={0.05}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0}
             max={2}
             step={0.05}
           />
-          <NumberField label="start x₀" value={state.x0} onChange={(v) => set({ x0: v })} min={-4} max={4} step={0.1} />
+          <NumberField
+            label="start $x_0$"
+            value={state.x0}
+            onChange={(v) => set({ x0: v })}
+            min={-4}
+            max={4}
+            step={0.1}
+          />
           <NumberField
             label="paths"
             value={state.count}
@@ -122,10 +129,10 @@ export function OrnsteinUhlenbeckPaths() {
         </>
       }
       readouts={[
-        { label: 'half-life ln 2 / θ', value: formatNumber(Math.log(2) / th) },
-        { label: 'stationary sd σ/√(2θ)', value: formatNumber(sg / Math.sqrt(2 * th)) },
-        { label: 'mean at t = 1', value: formatNumber(state.x0 * Math.exp(-th)) },
-        { label: 'sd at t = 1', value: formatNumber(Math.sqrt(((sg * sg) / (2 * th)) * (1 - Math.exp(-2 * th)))) },
+        { label: 'half-life $\\ln 2 / \\theta$', value: formatNumber(Math.log(2) / th) },
+        { label: 'stationary sd $\\sigma/\\sqrt{2\\theta}$', value: formatNumber(sg / Math.sqrt(2 * th)) },
+        { label: 'mean at $t = 1$', value: formatNumber(state.x0 * Math.exp(-th)) },
+        { label: 'sd at $t = 1$', value: formatNumber(Math.sqrt(((sg * sg) / (2 * th)) * (1 - Math.exp(-2 * th)))) },
       ]}
     >
       <ResponsiveChart

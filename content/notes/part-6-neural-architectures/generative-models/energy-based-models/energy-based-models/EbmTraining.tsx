@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -179,7 +179,7 @@ export function EbmTraining() {
             { name: 'model density', x: GRID, y: density, colour: t.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'density', limits: [0, 0.8] } },
+        { figure: fig, x: { label: '$x$', limits: [LO, HI] }, y: { label: 'density', limits: [0, 0.8] } },
       )
     },
     [run, it, dataBars, t],
@@ -236,7 +236,7 @@ export function EbmTraining() {
             integer
           />
           <NumberField
-            label="Langevin step h"
+            label="Langevin step $h$"
             value={state.h}
             onChange={(v) => set({ h: v })}
             min={0.01}
@@ -244,7 +244,7 @@ export function EbmTraining() {
             step={0.01}
           />
           <NumberField
-            label="noise scale s"
+            label="noise scale $s$"
             value={state.s}
             onChange={(v) => set({ s: v })}
             min={0}
@@ -277,7 +277,7 @@ export function EbmTraining() {
         { label: 'mean energy of data', value: phase ? formatNumber(phase.pos) : '—' },
         { label: 'mean energy of samples', value: phase ? formatNumber(phase.neg) : '—' },
       ]}
-      caption="The energy is a fixed quadratic plus nine learned Gaussian bumps. Each training iteration runs Langevin chains to draw negative samples, then lowers the energy where the data are and raises it where the samples are. Grey bars are the data (positive phase), the dashed line the Langevin samples (negative phase) and the solid line the model density. Drag the iteration line on the right or use the slider. Persistent chains with s = 1 fit the data and approach the maximum-likelihood optimum. Short-run chains restarted from uniform noise learn a model whose 20-step samples match the data closely while the density p_θ itself fits worse than with persistent chains; with only a few steps the density drifts far from the data. Lowering the noise scale s makes the samples cluster at the modes of the energy, so the model is pushed to spread its density out and the fit degrades. Contrastive divergence starts its chains at the data; with few steps they stay near the data, so the energy far from the data is never corrected."
+      caption="The energy is a fixed quadratic plus nine learned Gaussian bumps. Each training iteration runs Langevin chains to draw negative samples, then lowers the energy where the data are and raises it where the samples are. Grey bars are the data (positive phase), the dashed line the Langevin samples (negative phase) and the solid line the model density. Drag the iteration line on the right or use the slider. Persistent chains with $s = 1$ fit the data and approach the maximum-likelihood optimum. Short-run chains restarted from uniform noise learn a model whose 20-step samples match the data closely while the density $p_\theta$ itself fits worse than with persistent chains; with only a few steps the density drifts far from the data. Lowering the noise scale $s$ makes the samples cluster at the modes of the energy, so the model is pushed to spread its density out and the fit degrades. Contrastive divergence starts its chains at the data; with few steps they stay near the data, so the energy far from the data is never corrected."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 340} build={buildDensity} />

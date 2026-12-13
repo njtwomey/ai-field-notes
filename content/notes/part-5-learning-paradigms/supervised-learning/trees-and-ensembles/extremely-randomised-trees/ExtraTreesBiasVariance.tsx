@@ -43,8 +43,8 @@ export function ExtraTreesBiasVariance() {
     (fig: Figure) => {
       const axes = {
         figure: fig,
-        x: { label: 'x', limits: ET_RANGE },
-        y: { label: 'y', limits: [-1.8, 2] as [number, number] },
+        x: { label: '$x$', limits: ET_RANGE },
+        y: { label: '$y$', limits: [-1.8, 2] as [number, number] },
       }
       if (run === undefined) return cartesian([], axes)
       const shown = Math.min(draws, run.methods[0].fits.length)
@@ -102,7 +102,7 @@ export function ExtraTreesBiasVariance() {
       const axes = {
         figure: fig,
         x: { label: '', limits: [-0.5, 1.5] as [number, number], format: partOfTick, ticks: { interval: 1 } },
-        y: { label: 'averaged over x' },
+        y: { label: 'averaged over $x$' },
       }
       if (run === undefined) return cartesian([], axes)
       return cartesian(
@@ -128,11 +128,11 @@ export function ExtraTreesBiasVariance() {
       width="fill"
       height="auto"
       title="Bias and variance of extra-trees and a random forest"
-      caption={`Both ensembles (omai's randomForestRegressor and extraTreesRegressor, ${trees} trees each) are refitted to ${replicates} training sets of ${n} points from the dashed curve with noise of standard deviation ${noise}. With one feature the forest's feature sampling does nothing, so it is bagged CART trees; extra-trees use every row and one uniform threshold per node. Left: the mean fit of each ensemble over the training sets, a band of ± 1 standard deviation, and single fits as thin lines. Right: the squared bias and the variance, each averaged over x. At n_min = 10 extra-trees have about half the forest's variance at a similar bias. At n_min = 2 their trees split down to single points, the average interpolates each training set's noise, and their variance exceeds the forest's, whose bootstrap still averages neighbouring points.${status}`}
+      caption={`Both ensembles (omai's randomForestRegressor and extraTreesRegressor, ${trees} trees each) are refitted to ${replicates} training sets of ${n} points from the dashed curve with noise of standard deviation ${noise}. With one feature the forest's feature sampling does nothing, so it is bagged CART trees; extra-trees use every row and one uniform threshold per node. Left: the mean fit of each ensemble over the training sets, a band of ± 1 standard deviation, and single fits as thin lines. Right: the squared bias and the variance, each averaged over $x$. At $n_{\\min} = 10$ extra-trees have about half the forest's variance at a similar bias. At $n_{\\min} = 2$ their trees split down to single points, the average interpolates each training set's noise, and their variance exceeds the forest's, whose bootstrap still averages neighbouring points.${status}`}
       controls={
         <>
           <NumberField
-            label="minimum node size to split n_min"
+            label="minimum node size to split $n_{\min}$"
             value={minSplit}
             onChange={(v) => set({ minSplit: v })}
             min={2}
@@ -142,7 +142,7 @@ export function ExtraTreesBiasVariance() {
             ladder={[2, 5, 10, 20]}
           />
           <NumberField
-            label="trees per ensemble M"
+            label="trees per ensemble $M$"
             value={trees}
             onChange={(v) => set({ trees: v })}
             min={1}
@@ -152,7 +152,7 @@ export function ExtraTreesBiasVariance() {
             ladder={[1, 10, 50, 200]}
           />
           <NumberField
-            label="training sets R"
+            label="training sets $R$"
             value={replicates}
             onChange={(v) => set({ replicates: v })}
             min={5}

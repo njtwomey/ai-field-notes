@@ -8,12 +8,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   usePlayback,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -190,7 +190,7 @@ export function RunLengthPosterior() {
       ramp: palette.sequential,
       range: [FLOOR, 0],
       colourBar: false,
-      label: 'log₁₀ p(rₜ | x₁:ₜ)',
+      label: '$\\log_{10} p(r_t \\mid x_{1:t})$',
     })
   }, [rows, at, N, obsTimes, rMax])
 
@@ -285,13 +285,13 @@ export function RunLengthPosterior() {
         [
           lines([
             { name: 'to come', ...series.ahead, colour: tk.muted, width: 1, opacity: 0.45 },
-            { name: 'series xₜ', ...series.seen, colour: tk.tab0, width: 2 },
+            { name: 'series $x_t$', ...series.seen, colour: tk.tab0, width: 2 },
             { name: 'true changepoints', ...series.truth, colour: tk.fg, width: 1.5, dash: 'dashed' },
             { name: 'detected changepoints', ...series.detected, colour: tk.tab1, width: 2 },
           ]),
           ...(counts && series.seen.x.length > 0 ? [points([{ ...series.seen, colour: tk.tab0, size: 5 }])] : []),
         ],
-        { figure: fig, x: { label: timeLabel, limits: xRange }, y: { label: 'xₜ', limits: yRange } },
+        { figure: fig, x: { label: timeLabel, limits: xRange }, y: { label: '$x_t$', limits: yRange } },
       ),
     [series, counts, timeLabel, xRange[0], xRange[1], yRange, tk], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -316,7 +316,7 @@ export function RunLengthPosterior() {
       return cartesian(layers, {
         figure: fig,
         x: { label: 'density', limits: densityRange },
-        y: { label: 'xₜ', limits: yRange },
+        y: { label: '$x_t$', limits: yRange },
       })
     },
     [predictive, counts, densityRange, yRange, tk],
@@ -331,7 +331,7 @@ export function RunLengthPosterior() {
             { name: 'true changepoints', ...truthOnRuns, colour: tk.fg, width: 1.5, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: timeLabel, limits: xRange }, y: { label: 'run length rₜ', limits: [0, rMax] } },
+        { figure: fig, x: { label: timeLabel, limits: xRange }, y: { label: 'run length $r_t$', limits: [0, rMax] } },
       ),
     [surface, mapPath, truthOnRuns, timeLabel, xRange[0], xRange[1], rMax, tk], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -339,15 +339,15 @@ export function RunLengthPosterior() {
     (fig: Figure) =>
       cartesian([lines([{ x: column.x, y: column.y, colour: tk.tab1, width: 2 }])], {
         figure: fig,
-        x: { label: 'p(rₜ | x₁:ₜ) now', limits: [0, 1] },
-        y: { label: 'run length rₜ', limits: [0, rMax] },
+        x: { label: '$p(r_t \\mid x_{1:t})$ now', limits: [0, 1] },
+        y: { label: 'run length $r_t$', limits: [0, rMax] },
       }),
     [column, rMax, tk],
   )
   const timeTools = (
     <>
       <PickTime onPick={seekTo} />
-      <DraggableLine axis="x" value={cursor} onChange={seekTo} min={xRange[0]} max={xRange[1]} label="t" />
+      <DraggableLine axis="x" value={cursor} onChange={seekTo} min={xRange[0]} max={xRange[1]} label="$t$" />
     </>
   )
 
@@ -356,7 +356,7 @@ export function RunLengthPosterior() {
       width="fill"
       height="auto"
       title="Bayesian online changepoint detection, one observation at a time"
-      purpose="Each new observation either extends the current run or starts a new one; the run-length posterior keeps every hypothesis, so a change shows as mass falling back to r = 0 and a new diagonal ridge."
+      purpose="Each new observation either extends the current run or starts a new one; the run-length posterior keeps every hypothesis, so a change shows as mass falling back to $r = 0$ and a new diagonal ridge."
       playback={playback}
       controls={
         <>
@@ -364,7 +364,7 @@ export function RunLengthPosterior() {
           {p.dataset !== 'coal' && (
             <>
               <NumberField
-                label="length n"
+                label="length $n$"
                 value={p.n}
                 onChange={(v) => set({ n: v })}
                 min={100}
@@ -453,7 +453,7 @@ export function RunLengthPosterior() {
           {p.model === 'normal' && (
             <>
               <NumberField
-                label="prior mean μ₀"
+                label="prior mean $\mu_0$"
                 value={p.mu0}
                 onChange={(v) => set({ mu0: v })}
                 min={-5}
@@ -461,7 +461,7 @@ export function RunLengthPosterior() {
                 step={0.1}
               />
               <NumberField
-                label="prior sd of the mean σ₀"
+                label="prior sd of the mean $\sigma_0$"
                 value={p.priorSd}
                 onChange={(v) => set({ priorSd: v })}
                 min={0.5}
@@ -469,7 +469,7 @@ export function RunLengthPosterior() {
                 step={0.1}
               />
               <NumberField
-                label="noise sd σ"
+                label="noise sd $\sigma$"
                 value={p.sigma}
                 onChange={(v) => set({ sigma: v })}
                 min={0.1}
@@ -481,7 +481,7 @@ export function RunLengthPosterior() {
           {p.model === 'normalGamma' && (
             <>
               <NumberField
-                label="prior mean μ₀"
+                label="prior mean $\mu_0$"
                 value={p.ngMean}
                 onChange={(v) => set({ ngMean: v })}
                 min={-5}
@@ -489,7 +489,7 @@ export function RunLengthPosterior() {
                 step={0.1}
               />
               <NumberField
-                label="prior strength κ₀"
+                label="prior strength $\kappa_0$"
                 value={p.kappa}
                 onChange={(v) => set({ kappa: v })}
                 min={0.01}
@@ -498,7 +498,7 @@ export function RunLengthPosterior() {
                 log
               />
               <NumberField
-                label="precision shape α₀"
+                label="precision shape $\alpha_0$"
                 value={p.alpha}
                 onChange={(v) => set({ alpha: v })}
                 min={0.5}
@@ -506,7 +506,7 @@ export function RunLengthPosterior() {
                 step={0.1}
               />
               <NumberField
-                label="precision rate β₀"
+                label="precision rate $\beta_0$"
                 value={p.beta}
                 onChange={(v) => set({ beta: v })}
                 min={0.1}
@@ -538,7 +538,7 @@ export function RunLengthPosterior() {
           {p.model === 'ar' && (
             <>
               <NumberField
-                label="order p"
+                label="order $p$"
                 value={p.order}
                 onChange={(v) => set({ order: v })}
                 min={1}
@@ -555,7 +555,7 @@ export function RunLengthPosterior() {
                 step={0.1}
               />
               <NumberField
-                label="noise shape α"
+                label="noise shape $\alpha$"
                 value={p.arAlpha}
                 onChange={(v) => set({ arAlpha: v })}
                 min={0.5}
@@ -563,7 +563,7 @@ export function RunLengthPosterior() {
                 step={0.1}
               />
               <NumberField
-                label="noise scale β"
+                label="noise scale $\beta$"
                 value={p.arBeta}
                 onChange={(v) => set({ arBeta: v })}
                 min={0.1}
@@ -573,7 +573,7 @@ export function RunLengthPosterior() {
             </>
           )}
           <NumberField
-            label="hazard: mean gap λ (H = 1/λ)"
+            label="hazard: mean gap $\lambda$ ($H = 1/\lambda$)"
             value={p.lambda}
             onChange={(v) => set({ lambda: v })}
             min={10}
@@ -583,27 +583,27 @@ export function RunLengthPosterior() {
             integer
           />
           <div className="w-full">
-            <Player controller={playback} stamp={(f) => (f === 0 ? 'none yet' : `t = ${f}`)} />
+            <Player controller={playback} stamp={(f) => (f === 0 ? 'none yet' : `$t = ${f}$`)} />
           </div>
         </>
       }
       readouts={[
-        { label: 'observations t', value: tText },
-        { label: 'xₜ', value: at > 0 ? f3(obs[at - 1]) : '—' },
-        { label: 'MAP run length r̂ₜ', value: String(at > 0 ? bstate.map : 0) },
-        { label: 'growth: P(rₜ = r̂ₜ₋₁ + 1)', value: f3(grows) },
-        { label: 'changepoint: P(rₜ ≤ 5)', value: f3(recent) },
+        { label: 'observations $t$', value: tText },
+        { label: '$x_t$', value: at > 0 ? f3(obs[at - 1]) : '—' },
+        { label: 'MAP run length $\\hat{r}_t$', value: String(at > 0 ? bstate.map : 0) },
+        { label: 'growth: $P(r_t = \\hat{r}_{t-1} + 1)$', value: f3(grows) },
+        { label: 'changepoint: $P(r_t \\leq 5)$', value: f3(recent) },
         {
           label: 'forecast mean ± sd',
           value: forecast ? `${f3(forecast.mean)} ± ${f3(Math.sqrt(forecast.variance))}` : '—',
         },
-        { label: 'log p(xₜ | x₁:ₜ₋₁)', value: at > 0 ? f3(bstate.logPredictive) : '—' },
+        { label: '$\\log p(x_t \\mid x_{1:t-1})$', value: at > 0 ? f3(bstate.logPredictive) : '—' },
         {
           label: 'changepoints detected / true',
           value: `${detected.length} / ${truth.filter((c) => c < at + order).length}`,
         },
       ]}
-      caption={`Press play to feed the observations one at a time; the axes hold the whole series, so the picture fills in. Drag the time cursor t on the series or on the run-length posterior (or press anywhere on either) to jump to that observation: both time plots, the predictive density and the current run-length column follow. Top left: the series so far (the rest faint), with every true changepoint dashed in ink and those read from the MAP run lengths (backtracked) solid. Top right: the one-step predictive density of the next observation, a mixture over run lengths weighted by their posterior, drawn on the series' value axis; the dashed line is the value that actually comes next. Bottom: the run-length posterior p(rₜ | x₁:ₜ) on a log₁₀ scale (darkest at 1, lightest at 10⁻⁶ and below), one column per observation, with the MAP run length and the true changepoints dashed; beside it the current column on a linear scale. The run-length axis is held at 1.6 times the longest true segment (all run lengths for real data); mass above it is not drawn. rₜ counts the observations in the current run, so r = 0 is a change just after xₜ, which with a constant hazard always has probability H = 1/λ; the readout "P(rₜ ≤ 5)" is the probability of a change in the last five steps. Changing the model or λ re-runs the filter up to the current step.`}
+      caption={`Press play to feed the observations one at a time; the axes hold the whole series, so the picture fills in. Drag the time cursor $t$ on the series or on the run-length posterior (or press anywhere on either) to jump to that observation: both time plots, the predictive density and the current run-length column follow. Top left: the series so far (the rest faint), with every true changepoint dashed in ink and those read from the MAP run lengths (backtracked) solid. Top right: the one-step predictive density of the next observation, a mixture over run lengths weighted by their posterior, drawn on the series' value axis; the dashed line is the value that actually comes next. Bottom: the run-length posterior $p(r_t \\mid x_{1:t})$ on a $\\log_{10}$ scale (darkest at 1, lightest at $10^{-6}$ and below), one column per observation, with the MAP run length and the true changepoints dashed; beside it the current column on a linear scale. The run-length axis is held at 1.6 times the longest true segment (all run lengths for real data); mass above it is not drawn. $r_t$ counts the observations in the current run, so $r = 0$ is a change just after $x_t$, which with a constant hazard always has probability $H = 1/\\lambda$; the readout "$P(r_t \\leq 5)$" is the probability of a change in the last five steps. Changing the model or $\\lambda$ re-runs the filter up to the current step.`}
     >
       <div className="space-y-2">
         <div className="grid gap-2 md:grid-cols-[4fr_1fr]">

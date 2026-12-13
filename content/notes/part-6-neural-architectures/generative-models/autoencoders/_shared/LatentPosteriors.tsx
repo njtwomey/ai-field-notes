@@ -42,7 +42,10 @@ export function LatentPosteriors({ initialLogBeta = 0 }: { initialLogBeta?: numb
 
   const view = useMemo(() => {
     const encs = XS.map((x) => encoder(x, beta))
-    const curves = encs.map((e, i) => ({ name: `q(z | x = ${XS[i]})`, y: toFlat(normal(e.m, Math.sqrt(e.v)).prob(Z)) }))
+    const curves = encs.map((e, i) => ({
+      name: `$q(z \\mid x = ${XS[i]})$`,
+      y: toFlat(normal(e.m, Math.sqrt(e.v)).prob(Z)),
+    }))
     const mean = (f: (e: (typeof encs)[number]) => number) => encs.reduce((s, e) => s + f(e), 0) / encs.length
     const rate = mean((e) => e.rate)
     const distortion = mean((e) => e.distortion)
@@ -58,13 +61,13 @@ export function LatentPosteriors({ initialLogBeta = 0 }: { initialLogBeta?: numb
       return cartesian(
         [
           lines([
-            { name: 'prior p(z)', x: Z, y: PRIOR, colour: tokens.fg, dash: 'dashed' },
+            { name: 'prior $p(z)$', x: Z, y: PRIOR, colour: tokens.fg, dash: 'dashed' },
             ...view.curves.map((c, i) => ({ name: c.name, x: Z, y: c.y, colour: colours[i] })),
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'latent z', limits: [-3.5, 3.5] },
+          x: { label: 'latent $z$', limits: [-3.5, 3.5] },
           y: { label: 'density', limits: [0, top * 1.05] },
         },
       )
@@ -77,10 +80,10 @@ export function LatentPosteriors({ initialLogBeta = 0 }: { initialLogBeta?: numb
       width="fill"
       height="auto"
       title="Encoder distributions and the rate–distortion trade-off"
-      caption="A one-dimensional VAE with prior N(0, 1) and a fixed linear decoder p(x | z) = N(2z, 0.5²). Each coloured curve is the optimal encoder q(z | x) for one data point when the KL term has weight β. At β = 1 each q is the exact posterior and the ELBO equals log p(x). Small β gives narrow, well-separated codes (high rate, low distortion); large β pulls every q towards the prior."
+      caption="A one-dimensional VAE with prior $\mathcal{N}(0, 1)$ and a fixed linear decoder $p(x \mid z) = \mathcal{N}(2z, 0.5^2)$. Each coloured curve is the optimal encoder $q(z \mid x)$ for one data point when the KL term has weight $\beta$. At $\beta = 1$ each $q$ is the exact posterior and the ELBO equals $\log p(x)$. Small $\beta$ gives narrow, well-separated codes (high rate, low distortion); large $\beta$ pulls every $q$ towards the prior."
       controls={
         <NumberField
-          label="KL weight β"
+          label="KL weight $\beta$"
           value={beta}
           onChange={(v) =>
             set({ logBeta: Math.min(LOG_BETA[1], Math.max(LOG_BETA[0], Math.round(Math.log10(v) / 0.05) * 0.05)) })
@@ -92,10 +95,10 @@ export function LatentPosteriors({ initialLogBeta = 0 }: { initialLogBeta?: numb
         />
       }
       readouts={[
-        { label: 'rate: mean KL(q ‖ p) (nats)', value: formatNumber(view.rate) },
-        { label: 'distortion: mean −E_q log p(x | z)', value: formatNumber(view.distortion) },
+        { label: 'rate: mean $\\mathrm{KL}(q \\,\\|\\, p)$ (nats)', value: formatNumber(view.rate) },
+        { label: 'distortion: mean $-\\mathbb{E}_q \\log p(x \\mid z)$', value: formatNumber(view.distortion) },
         { label: 'mean ELBO', value: formatNumber(view.elbo) },
-        { label: 'mean log p(x)', value: formatNumber(view.logEvidence) },
+        { label: 'mean $\\log p(x)$', value: formatNumber(view.logEvidence) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

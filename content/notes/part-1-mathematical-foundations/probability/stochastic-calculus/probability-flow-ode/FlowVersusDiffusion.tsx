@@ -53,7 +53,7 @@ export function FlowVersusDiffusion() {
       }),
       lines([
         { name: 'ODE particles', x: ho.x, y: ho.y, colour: tk.tab1 },
-        { name: 'exact p_t', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg, dash: 'dashed' },
+        { name: 'exact $p_t$', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg, dash: 'dashed' },
       ]),
     ]
   }, [sde, ode, k, state.t, tk])
@@ -63,8 +63,8 @@ export function FlowVersusDiffusion() {
     (fig: Figure) =>
       cartesian([lines(pathCurves)], {
         figure: fig,
-        x: { label: 't', limits: [0, T_END] },
-        y: { label: 'x', limits: [-4.5, 4.5] },
+        x: { label: '$t$', limits: [0, T_END] },
+        y: { label: '$x$', limits: [-4.5, 4.5] },
       }),
     [pathCurves],
   )
@@ -72,7 +72,7 @@ export function FlowVersusDiffusion() {
     (fig: Figure) =>
       cartesian(densityLayers, {
         figure: fig,
-        x: { label: 'x', limits: [-4.5, 4.5] },
+        x: { label: '$x$', limits: [-4.5, 4.5] },
         y: { label: 'density', limits: [0, 0.9] },
       }),
     [densityLayers],
@@ -82,11 +82,11 @@ export function FlowVersusDiffusion() {
       width="fill"
       height="auto"
       title="Same marginals, different paths"
-      caption="Particles start from the same N(0, 1) draws at t = 5 and move back to t = 0 with the exact score of the noised two-mode density. The reverse-time SDE (drift f − g²∇log p_t plus noise) gives rough paths that cross one another; the probability-flow ODE (drift f − ½g²∇log p_t, no noise) gives smooth paths that never cross, so each starting point is mapped to one data point. The paths field sets how many particles of each kind are drawn, as light lines when there are several. The lower panel shows that 2,000 particles of each kind have the same density p_t at every time. Drag the vertical line to move in time."
+      caption="Particles start from the same $\mathcal{N}(0, 1)$ draws at $t = 5$ and move back to $t = 0$ with the exact score of the noised two-mode density. The reverse-time SDE (drift $f - g^2 \nabla \log p_t$ plus noise) gives rough paths that cross one another; the probability-flow ODE (drift $f - \frac{1}{2} g^2 \nabla \log p_t$, no noise) gives smooth paths that never cross, so each starting point is mapped to one data point. The paths field sets how many particles of each kind are drawn, as light lines when there are several. The lower panel shows that 2,000 particles of each kind have the same density $p_t$ at every time. Drag the vertical line to move in time."
       controls={
         <>
           <NumberField
-            label="time t"
+            label="time $t$"
             value={state.t}
             onChange={(v) => set({ t: snapT(v) })}
             min={0}
@@ -122,7 +122,7 @@ export function FlowVersusDiffusion() {
               min={0}
               max={T_END}
               step={H * 5}
-              label="t"
+              label="$t$"
             />
           }
         />

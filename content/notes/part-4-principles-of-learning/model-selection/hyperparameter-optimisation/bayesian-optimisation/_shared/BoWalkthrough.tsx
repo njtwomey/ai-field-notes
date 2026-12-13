@@ -6,13 +6,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
   type ReadoutItem,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -124,21 +124,38 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
     fitRange(bottom === 'best' ? [F_MIN, ...progress.bestSoFar] : progress.cumulative, [0, 1], 0.05),
     runKey,
   )
-  const lamAxis = { label: 'hyperparameter λ', limits: [0, 1] as const }
+  const lamAxis = { label: 'hyperparameter $\\lambda$', limits: [0, 1] as const }
 
   const buildSurrogate = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          band([{ name: 'μₜ ± 2σₜ', x: run.grid, lower: p.lower, upper: p.upper, colour: t.tab0, opacity: 0.18 }]),
+          band([
+            {
+              name: '$\\mu_t \\pm 2\\sigma_t$',
+              x: run.grid,
+              lower: p.lower,
+              upper: p.upper,
+              colour: t.tab0,
+              opacity: 0.18,
+            },
+          ]),
           lines([
-            { name: 'objective f', x: run.grid, y: run.truth, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-            { name: 'posterior mean μₜ', x: run.grid, y: s.mean, colour: t.tab0, width: 2 },
+            {
+              name: 'objective $f$',
+              x: run.grid,
+              y: run.truth,
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: 'posterior mean $\\mu_t$', x: run.grid, y: s.mean, colour: t.tab0, width: 2 },
             ...(p.draw ? [{ name: 'posterior draw', x: run.grid, y: p.draw, colour: t.tab2, width: 1.5 }] : []),
             ...(p.minima.length > 0
               ? [
                   {
-                    name: 'samples of min f',
+                    name: 'samples of $\\min f$',
                     x: p.minima.flatMap(() => [0, 1, NaN]),
                     y: p.minima.flatMap((v) => [v, v, NaN]),
                     colour: t.tab2,
@@ -148,7 +165,7 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
                 ]
               : []),
             {
-              name: 'next λ',
+              name: 'next $\\lambda$',
               x: [p.nx, p.nx],
               y: [Y_RANGE[0], Y_RANGE[1]],
               colour: t.fg,
@@ -171,7 +188,7 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
             { name: 'latest evaluation', x: [p.xs[p.lastIndex]], y: [p.ys[p.lastIndex]], colour: t.tab1, size: 11 },
           ]),
         ],
-        { figure: fig, title: 'surrogate', x: lamAxis, y: { label: 'f(λ)', limits: Y_RANGE } },
+        { figure: fig, title: 'surrogate', x: lamAxis, y: { label: '$f(\\lambda)$', limits: Y_RANGE } },
       ),
     [run, p, s, t],
   )
@@ -224,7 +241,7 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
                 ]
               : [
                   {
-                    name: 'cumulative regret Σ (yᵢ − min f)',
+                    name: 'cumulative regret $\\sum (y_i - \\min f)$',
                     x: progress.evals,
                     y: progress.cumulative,
                     colour: t.tab1,
@@ -258,10 +275,10 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
         </div>
       }
       readouts={[
-        { label: 'evaluations t', value: String(s.evaluations) },
-        { label: 'incumbent f*ₜ', value: formatNumber(s.best) },
-        { label: 'at λ', value: formatNumber(s.bestX[0]) },
-        { label: 'next λ', value: formatNumber(p.nx) },
+        { label: 'evaluations $t$', value: String(s.evaluations) },
+        { label: 'incumbent $f^*_t$', value: formatNumber(s.best) },
+        { label: 'at $\\lambda$', value: formatNumber(s.bestX[0]) },
+        { label: 'next $\\lambda$', value: formatNumber(p.nx) },
         { label: 'true minimum', value: `${formatNumber(F_MIN)} at 0.757` },
         { label: 'cumulative regret', value: formatNumber(progress.total) },
         { label: 'length-scale (unit box, fixed)', value: formatNumber(s.hyper.lengthScales[0]) },
@@ -280,7 +297,7 @@ function BoRunView({ title, caption, controls, run, runKey, bottom, acquisitionL
 const ACQUISITIONS: { value: LoopAcquisition; label: string }[] = [
   { value: 'ei', label: 'expected improvement' },
   { value: 'pi', label: 'probability of improvement' },
-  { value: 'ucb', label: 'confidence bound, β = 4' },
+  { value: 'ucb', label: 'confidence bound, $\\beta = 4$' },
   { value: 'thompson', label: 'Thompson sampling' },
   { value: 'mes', label: 'max-value entropy search' },
 ]
@@ -313,7 +330,6 @@ function BudgetAndSeed({
         min={1}
         max={40}
         integer
-        slider={false}
         ladder={[10, 15, 25, 40]}
       />
       <NumberField
@@ -323,7 +339,6 @@ function BudgetAndSeed({
         min={0}
         max={99}
         integer
-        slider={false}
         ladder={[1, 2, 3, 4]}
       />
     </>
@@ -370,12 +385,11 @@ function EiWalkthrough() {
       controls={
         <>
           <NumberField
-            label="margin ξ (units of f)"
+            label="margin $\xi$ (units of $f$)"
             value={values.xi}
             onChange={(v) => set({ xi: v })}
             min={0}
             max={5}
-            slider={false}
             ladder={[0, 0.01, 0.1, 0.5, 1, 2]}
           />
           <BudgetAndSeed
@@ -390,7 +404,7 @@ function EiWalkthrough() {
       runKey={`ei|${values.xi}|${values.seed}|${values.budget}`}
       bottom="best"
       acquisitionLabel="EI"
-      caption="Expected improvement on the Forrester function, with the margin ξ subtracted from the incumbent before the improvement is computed. Top: objective (dashed), posterior mean with ±2 sd band, evaluations and the next one. Middle: EI over the 201 candidates. Bottom: best value so far. With seed 0 and ξ = 0, evaluations 4 to 8 stay around the shallow minimum near λ = 0.15 before the search moves on and finds the global one. With ξ = 0.5 it leaves the shallow well after one evaluation, but it refines the global minimum less and ends further from it. The margin trades early escape against late precision."
+      caption="Expected improvement on the Forrester function, with the margin $\xi$ subtracted from the incumbent before the improvement is computed. Top: objective (dashed), posterior mean with ±2 sd band, evaluations and the next one. Middle: EI over the 201 candidates. Bottom: best value so far. With seed 0 and $\xi = 0$, evaluations 4 to 8 stay around the shallow minimum near $\lambda = 0.15$ before the search moves on and finds the global one. With $\xi = 0.5$ it leaves the shallow well after one evaluation, but it refines the global minimum less and ends further from it. The margin trades early escape against late precision."
     />
   )
 }
@@ -405,18 +419,17 @@ function UcbWalkthrough() {
       controls={
         <>
           <Toggle
-            label="Srinivas schedule βₜ (δ = 0.1)"
+            label="Srinivas schedule $\beta_t$ ($\delta = 0.1$)"
             value={values.schedule}
             onChange={(v) => set({ schedule: v })}
           />
           {!values.schedule && (
             <NumberField
-              label="exploration weight β"
+              label="exploration weight $\beta$"
               value={values.beta}
               onChange={(v) => set({ beta: v })}
               min={0}
               max={100}
-              slider={false}
               ladder={[0, 1, 4, 16, 36]}
             />
           )}
@@ -431,9 +444,9 @@ function UcbWalkthrough() {
       run={run}
       runKey={`ucb|${String(beta)}|${values.seed}|${values.budget}`}
       bottom="regret"
-      acquisitionLabel="−(μₜ − √β σₜ)"
-      extraReadouts={(s) => [{ label: 'β used', value: formatNumber(s.beta ?? values.beta) }]}
-      caption="The confidence-bound acquisition −(μₜ − √β σₜ) on the Forrester function. Top: objective (dashed), posterior mean with ±2 sd band, evaluations and the next one. Middle: the acquisition. Bottom: the cumulative regret, the sum over evaluations after the initial design of how far each value was above the true minimum. With seed 4, β = 0 and β = 1 settle in the shallow minimum near λ = 0.14 and the regret grows linearly; β = 4 escapes. The Srinivas schedule (β from 16 to 29 here) never stops exploring the ends, so its regret keeps growing, but more and more slowly."
+      acquisitionLabel="$-(\mu_t - \sqrt{\beta}\,\sigma_t)$"
+      extraReadouts={(s) => [{ label: '$\\beta$ used', value: formatNumber(s.beta ?? values.beta) }]}
+      caption="The confidence-bound acquisition $-(\mu_t - \sqrt{\beta}\,\sigma_t)$ on the Forrester function. Top: objective (dashed), posterior mean with ±2 sd band, evaluations and the next one. Middle: the acquisition. Bottom: the cumulative regret, the sum over evaluations after the initial design of how far each value was above the true minimum. With seed 4, $\beta = 0$ and $\beta = 1$ settle in the shallow minimum near $\lambda = 0.14$ and the regret grows linearly; $\beta = 4$ escapes. The Srinivas schedule ($\beta$ from 16 to 29 here) never stops exploring the ends, so its regret keeps growing, but more and more slowly."
     />
   )
 }
@@ -447,13 +460,12 @@ function MesWalkthrough() {
       controls={
         <>
           <NumberField
-            label="samples K of min f"
+            label="samples $K$ of $\min f$"
             value={values.samples}
             onChange={(v) => set({ samples: v })}
             min={1}
             max={100}
             integer
-            slider={false}
             ladder={[1, 3, 10, 30]}
           />
           <BudgetAndSeed
@@ -468,7 +480,7 @@ function MesWalkthrough() {
       runKey={`mes|${values.samples}|${values.seed}|${values.budget}`}
       bottom="best"
       acquisitionLabel="MES (nats)"
-      caption="Max-value entropy search on the Forrester function. Top: objective (dashed), posterior mean with ±2 sd band, evaluations, the next one, and the K samples of the minimum value min f drawn from the posterior by the Gumbel approximation (horizontal lines). Middle: the acquisition, the expected information an evaluation gives about min f, in nats. It is largest where the predictive distribution reaches down to the sampled minima. Bottom: best value so far. Watch the samples tighten under the incumbent as the search proceeds; with K = 1 the rule is a probability of improvement with a random target."
+      caption="Max-value entropy search on the Forrester function. Top: objective (dashed), posterior mean with ±2 sd band, evaluations, the next one, and the $K$ samples of the minimum value $\min f$ drawn from the posterior by the Gumbel approximation (horizontal lines). Middle: the acquisition, the expected information an evaluation gives about $\min f$, in nats. It is largest where the predictive distribution reaches down to the sampled minima. Bottom: best value so far. Watch the samples tighten under the incumbent as the search proceeds; with $K = 1$ the rule is a probability of improvement with a random target."
     />
   )
 }

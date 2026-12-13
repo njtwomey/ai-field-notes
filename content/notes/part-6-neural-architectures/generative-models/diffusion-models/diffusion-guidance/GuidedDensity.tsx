@@ -46,15 +46,15 @@ export function GuidedDensity() {
       cartesian(
         [
           lines([
-            { name: 'p(x), both classes', x: X, y: P, colour: tokens.muted, width: 1, opacity: 0.7 },
-            { name: 'p(x | A), unguided', x: X, y: P_A, colour: tokens.tab0, dash: 'dashed' },
-            { name: 'p(x | B)', x: X, y: P_B, colour: tokens.tab1, dash: 'dashed' },
+            { name: '$p(x)$, both classes', x: X, y: P, colour: tokens.muted, width: 1, opacity: 0.7 },
+            { name: '$p(x \\mid A)$, unguided', x: X, y: P_A, colour: tokens.tab0, dash: 'dashed' },
+            { name: '$p(x \\mid B)$', x: X, y: P_B, colour: tokens.tab1, dash: 'dashed' },
             { name: 'guided target for A', x: X, y: view.guided, colour: tokens.tab0, area: true },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [-5, 5] },
+          x: { label: '$x$', limits: [-5, 5] },
           y: { label: 'density', limits: [0, top * 1.05] },
         },
       ),
@@ -66,10 +66,10 @@ export function GuidedDensity() {
       width="fill"
       height="auto"
       title="What guidance does to a class-conditional distribution"
-      caption="Class A is N(−1, 1) and class B is N(1, 1). Guidance with weight w targets p(x | A) p(A | x)^w, renormalised. At w = 0 this is the plain conditional. Larger w moves mass away from the region class B also occupies and narrows the distribution: samples become more typical of A and less diverse."
+      caption="Class A is $\mathcal{N}(-1, 1)$ and class B is $\mathcal{N}(1, 1)$. Guidance with weight $w$ targets $p(x \mid A)\, p(A \mid x)^w$, renormalised. At $w = 0$ this is the plain conditional. Larger $w$ moves mass away from the region class B also occupies and narrows the distribution: samples become more typical of A and less diverse."
       controls={
         <NumberField
-          label="guidance weight w"
+          label="guidance weight $w$"
           value={values.w}
           onChange={(v) => set({ w: v })}
           min={0}
@@ -80,7 +80,7 @@ export function GuidedDensity() {
       readouts={[
         { label: 'mean', value: formatNumber(view.mean) },
         { label: 'standard deviation', value: formatNumber(view.sd) },
-        { label: 'mean classifier confidence p(A | x)', value: formatNumber(view.confidence) },
+        { label: 'mean classifier confidence $p(A \\mid x)$', value: formatNumber(view.confidence) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

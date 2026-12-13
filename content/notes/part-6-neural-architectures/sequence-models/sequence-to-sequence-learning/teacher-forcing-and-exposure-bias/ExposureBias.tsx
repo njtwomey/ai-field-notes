@@ -55,7 +55,7 @@ export function ExposureBias() {
             ...paths.freeRunning.map((y) => ({ x: curves.steps, y, colour: t.tab1, width: 1, opacity: 0.25 })),
             ...paths.scheduled.map((y) => ({ x: curves.steps, y, colour: t.tab2, width: 1, opacity: 0.25 })),
             {
-              name: 'teacher-forced evaluation, εt',
+              name: 'teacher-forced evaluation, $\\varepsilon t$',
               x: curves.steps,
               y: curves.teacherForced,
               colour: t.fg,
@@ -74,7 +74,7 @@ export function ExposureBias() {
         ],
         {
           figure: fig,
-          x: { label: 'generated tokens t', limits: [0, values.length] },
+          x: { label: 'generated tokens $t$', limits: [0, values.length] },
           y: { label: 'wrong tokens so far', limits: [0, top] },
         },
       ),
@@ -94,8 +94,8 @@ export function ExposureBias() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'step t', limits: [1, values.length] },
-          y: { label: 'P(token t is wrong)', limits: [0, 1] },
+          x: { label: 'step $t$', limits: [1, values.length] },
+          y: { label: '$P$(token $t$ is wrong)', limits: [0, 1] },
         },
       ),
     [rates, values.length, t],
@@ -107,11 +107,11 @@ export function ExposureBias() {
       width="fill"
       height="auto"
       title="Errors compound once the model leaves the teacher's prefixes"
-      caption="A Markov model of generation, not a trained network. While every token so far is right, the next one is wrong with probability ε, the error rate that teacher-forced training and evaluation measure. After the first mistake the prefix is one the model never saw in training, and each later token is wrong with probability ε_off. The dashed line is what teacher forcing reports: εt wrong tokens after t steps. The orange curve is free-running generation by the teacher-forced model; the green curve assumes scheduled sampling with a share ρ of the model's own tokens lowers ε_off linearly towards ε. Thin lines are sampled generations (the same random numbers drive both models). Right: the expected error rate at each step, which climbs from ε towards ε_off."
+      caption="A Markov model of generation, not a trained network. While every token so far is right, the next one is wrong with probability $\varepsilon$, the error rate that teacher-forced training and evaluation measure. After the first mistake the prefix is one the model never saw in training, and each later token is wrong with probability $\varepsilon_{\mathrm{off}}$. The dashed line is what teacher forcing reports: $\varepsilon t$ wrong tokens after $t$ steps. The orange curve is free-running generation by the teacher-forced model; the green curve assumes scheduled sampling with a share $\rho$ of the model's own tokens lowers $\varepsilon_{\mathrm{off}}$ linearly towards $\varepsilon$. Thin lines are sampled generations (the same random numbers drive both models). Right: the expected error rate at each step, which climbs from $\varepsilon$ towards $\varepsilon_{\mathrm{off}}$."
       controls={
         <>
           <NumberField
-            label="error on a correct prefix, ε"
+            label="error on a correct prefix, $\varepsilon$"
             value={values.stepError}
             onChange={(v) => set({ stepError: v })}
             min={0.005}
@@ -119,7 +119,7 @@ export function ExposureBias() {
             step={0.005}
           />
           <NumberField
-            label="error after a mistake, ε_off"
+            label="error after a mistake, $\varepsilon_{\mathrm{off}}$"
             value={values.offTrackError}
             onChange={(v) => set({ offTrackError: v })}
             min={0}
@@ -127,7 +127,7 @@ export function ExposureBias() {
             step={0.05}
           />
           <NumberField
-            label="share of model tokens in training, ρ"
+            label="share of model tokens in training, $\rho$"
             value={values.share}
             onChange={(v) => set({ share: v })}
             min={0}
@@ -135,7 +135,7 @@ export function ExposureBias() {
             step={0.05}
           />
           <NumberField
-            label="sequence length T"
+            label="sequence length $T$"
             value={values.length}
             onChange={(v) => set({ length: v })}
             min={2}
@@ -166,11 +166,14 @@ export function ExposureBias() {
         </>
       }
       readouts={[
-        { label: 'teacher-forced, εT', value: formatNumber(last(curves.teacherForced)) },
+        { label: 'teacher-forced, $\\varepsilon T$', value: formatNumber(last(curves.teacherForced)) },
         { label: 'generated, teacher forcing', value: formatNumber(last(curves.freeRunning)) },
         { label: 'generated, scheduled sampling', value: formatNumber(last(curves.scheduled)) },
-        { label: 'ε_off after scheduled sampling', value: formatNumber(offAfter) },
-        { label: 'P(no wrong token), (1 − ε)^T', value: formatNumber((1 - values.stepError) ** values.length) },
+        { label: '$\\varepsilon_{\\mathrm{off}}$ after scheduled sampling', value: formatNumber(offAfter) },
+        {
+          label: '$P$(no wrong token), $(1 - \\varepsilon)^T$',
+          value: formatNumber((1 - values.stepError) ** values.length),
+        },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

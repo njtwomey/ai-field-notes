@@ -93,7 +93,7 @@ export function GroupLassoPaths() {
         {
           figure: fig,
           title,
-          x: { label: 'log₁₀ penalty α', limits: [-3, 0.5] },
+          x: { label: '$\\log_{10}$ penalty $\\alpha$', limits: [-3, 0.5] },
           y: { label: 'coefficient', limits: yRange },
         },
       ),
@@ -103,7 +103,7 @@ export function GroupLassoPaths() {
   const buildLasso = useMemo(() => panel(v.lasso, 'lasso'), [panel, v])
   const setAlpha = (x: number) => set({ logAlpha: Math.max(-3, Math.min(0.5, Math.round(x * 20) / 20)) })
   const handle = (
-    <DraggableLine axis="x" value={LOG_ALPHAS[j]} onChange={setAlpha} min={-3} max={0.5} step={0.05} label="α" />
+    <DraggableLine axis="x" value={LOG_ALPHAS[j]} onChange={setAlpha} min={-3} max={0.5} step={0.05} label="$\alpha$" />
   )
 
   return (
@@ -111,21 +111,20 @@ export function GroupLassoPaths() {
       width="fill"
       height="auto"
       title="Group lasso against lasso"
-      caption="Seven standard normal features in three groups, with true coefficients (1, −0.8, 0.4) on group A, zero on group B and (0.5, 0.2) on group C, and correlation ρ between neighbouring features. Left: the group-lasso path, ‖y − Xw‖² / 2n + α Σ √p_g ‖w_g‖₂; right: the lasso path, ‖y − Xw‖² / 2n + α‖w‖₁, of the same data, both from the engine. Colours mark the groups. In the group lasso every coefficient of a group leaves zero at the same penalty, and a group is either wholly in or wholly out; in the lasso the members of a group enter one at a time, so a factor can be half in the model. Drag the vertical line in either panel to move α."
+      caption="Seven standard normal features in three groups, with true coefficients $(1, -0.8, 0.4)$ on group A, zero on group B and $(0.5, 0.2)$ on group C, and correlation $\rho$ between neighbouring features. Left: the group-lasso path, $\|y - Xw\|^2 / 2n + \alpha \sum_g \sqrt{p_g} \|w_g\|_2$; right: the lasso path, $\|y - Xw\|^2 / 2n + \alpha \|w\|_1$, of the same data, both from the engine. Colours mark the groups. In the group lasso every coefficient of a group leaves zero at the same penalty, and a group is either wholly in or wholly out; in the lasso the members of a group enter one at a time, so a factor can be half in the model. Drag the vertical line in either panel to move $\alpha$."
       controls={
         <>
           <NumberField
-            label="data points n"
+            label="data points $n$"
             value={state.n}
             onChange={(x) => set({ n: x })}
             min={20}
             max={500}
             integer
             ladder={[30, 60, 200]}
-            slider={false}
           />
           <NumberField
-            label="neighbouring-feature correlation ρ"
+            label="neighbouring-feature correlation $\rho$"
             value={state.correlation}
             onChange={(x) => set({ correlation: x })}
             min={-0.9}
@@ -133,7 +132,7 @@ export function GroupLassoPaths() {
             step={0.05}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(x) => set({ noise: x })}
             min={0.2}
@@ -147,10 +146,9 @@ export function GroupLassoPaths() {
             min={1}
             max={999}
             integer
-            slider={false}
           />
           <NumberField
-            label="log₁₀ penalty α"
+            label="$\log_{10}$ penalty $\alpha$"
             value={state.logAlpha}
             onChange={(x) => set({ logAlpha: x })}
             min={-3}
@@ -160,7 +158,7 @@ export function GroupLassoPaths() {
         </>
       }
       readouts={[
-        { label: 'α', value: fmt(ALPHAS[j]) },
+        { label: '$\\alpha$', value: fmt(ALPHAS[j]) },
         { label: 'group lasso: groups in the model', value: `${v.active[j]} of 3` },
         { label: 'lasso: non-zero coefficients', value: `${v.nonzero[j]} of 7` },
         { label: 'groups partly zero (group lasso / lasso)', value: `${zeroInside(v.group)} / ${zeroInside(v.lasso)}` },

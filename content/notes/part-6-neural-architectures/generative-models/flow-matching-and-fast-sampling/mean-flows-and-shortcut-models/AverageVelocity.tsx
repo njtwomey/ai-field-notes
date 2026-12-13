@@ -69,14 +69,20 @@ export function AverageVelocity() {
       const arrows: Curve[] = [
         { name: 'trajectory', x: xs(path), y: ys(path), colour: t.tab0, width: 2.5 },
         {
-          name: 'Euler step with v',
+          name: 'Euler step with $v$',
           x: [start[0], euler[0] ?? 0],
           y: [start[1], euler[1] ?? 0],
           colour: t.tab1,
           width: 2,
           dash: 'dashed',
         },
-        { name: 'one step with u', x: [start[0], jump[0] ?? 0], y: [start[1], jump[1] ?? 0], colour: t.tab2, width: 2 },
+        {
+          name: 'one step with $u$',
+          x: [start[0], jump[0] ?? 0],
+          y: [start[1], jump[1] ?? 0],
+          colour: t.tab2,
+          width: 2,
+        },
         {
           name: 'two half steps',
           x: [start[0], mid[0] ?? 0, jump[0] ?? 0],
@@ -120,9 +126,9 @@ export function AverageVelocity() {
         [
           points([{ name: 'data', x: xs(DATA), y: ys(DATA), colour: t.muted, size: 3 }]),
           points([
-            { name: 'one Euler step with v', x: xs(clouds.euler), y: ys(clouds.euler), colour: t.tab1, size: 4 },
+            { name: 'one Euler step with $v$', x: xs(clouds.euler), y: ys(clouds.euler), colour: t.tab1, size: 4 },
           ]),
-          points([{ name: 'one step with u', x: xs(clouds.jump), y: ys(clouds.jump), colour: t.tab2, size: 4 }]),
+          points([{ name: 'one step with $u$', x: xs(clouds.jump), y: ys(clouds.jump), colour: t.tab2, size: 4 }]),
         ],
         {
           figure: fig,
@@ -143,7 +149,7 @@ export function AverageVelocity() {
       controls={
         <>
           <NumberField
-            label="Start time r"
+            label="Start time $r$"
             value={values.r}
             onChange={(v) => set({ r: v })}
             min={0}
@@ -152,7 +158,7 @@ export function AverageVelocity() {
             ladder={[0, 0.25, 0.5, 0.75]}
           />
           <NumberField
-            label="End time t"
+            label="End time $t$"
             value={values.t}
             onChange={(v) => set({ t: v })}
             min={0.05}
@@ -163,11 +169,11 @@ export function AverageVelocity() {
         </>
       }
       readouts={[
-        { label: '|v(x, r)|', value: formatNumber(Math.hypot(geometry.v[0] ?? 0, geometry.v[1] ?? 0)) },
-        { label: '|u(x, r, t)|', value: formatNumber(Math.hypot(geometry.u[0] ?? 0, geometry.u[1] ?? 0)) },
+        { label: '$|v(x, r)|$', value: formatNumber(Math.hypot(geometry.v[0] ?? 0, geometry.v[1] ?? 0)) },
+        { label: '$|u(x, r, t)|$', value: formatNumber(Math.hypot(geometry.u[0] ?? 0, geometry.u[1] ?? 0)) },
         { label: 'gap between the two endpoints', value: formatNumber(geometry.miss) },
       ]}
-      caption="The exact straight-path flow from Gaussian noise (t = 0) to a three-mode mixture (t = 1, grey). Left: the trajectory (blue) from the ink point at time r to time t. A step of length t − r with the instantaneous velocity v (orange, dashed) follows the tangent and misses the trajectory's end. A step with the average velocity u = (x_t − x_r)/(t − r) (green) lands on it by definition, and so do two half steps with the average velocities of the two halves (dotted), the self-consistency a shortcut model is trained on. Drag the ink point; set r and t in the fields. Right: one step of each kind for 300 noise points. With v every point moves towards the data mean; with u the points land on the data. A mean-flow or shortcut network learns u, so its one-step samples look like the green cloud."
+      caption="The exact straight-path flow from Gaussian noise ($t = 0$) to a three-mode mixture ($t = 1$, grey). Left: the trajectory (blue) from the ink point at time $r$ to time $t$. A step of length $t - r$ with the instantaneous velocity $v$ (orange, dashed) follows the tangent and misses the trajectory's end. A step with the average velocity $u = (x_t - x_r)/(t - r)$ (green) lands on it by definition, and so do two half steps with the average velocities of the two halves (dotted), the self-consistency a shortcut model is trained on. Drag the ink point; set $r$ and $t$ in the fields. Right: one step of each kind for 300 noise points. With $v$ every point moves towards the data mean; with $u$ the points land on the data. A mean-flow or shortcut network learns $u$, so its one-step samples look like the green cloud."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

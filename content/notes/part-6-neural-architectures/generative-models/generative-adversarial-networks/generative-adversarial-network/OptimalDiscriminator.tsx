@@ -33,18 +33,18 @@ export function OptimalDiscriminator() {
       cartesian(
         [
           band([
-            { name: 'p_data', x: X, lower: ZEROS, upper: P_DATA, colour: t.tab0 },
-            { name: 'p_g (generator)', x: X, lower: ZEROS, upper: view.pg, colour: t.tab1 },
+            { name: '$p_{\\mathrm{data}}$', x: X, lower: ZEROS, upper: P_DATA, colour: t.tab0 },
+            { name: '$p_g$ (generator)', x: X, lower: ZEROS, upper: view.pg, colour: t.tab1 },
           ]),
           lines([
-            { name: 'p_data', x: X, y: P_DATA, colour: t.tab0 },
-            { name: 'p_g (generator)', x: X, y: view.pg, colour: t.tab1 },
-            { name: 'optimal discriminator D*(x)', x: X, y: view.d, colour: t.fg, width: 2.5 },
+            { name: '$p_{\\mathrm{data}}$', x: X, y: P_DATA, colour: t.tab0 },
+            { name: '$p_g$ (generator)', x: X, y: view.pg, colour: t.tab1 },
+            { name: 'optimal discriminator $D^*(x)$', x: X, y: view.d, colour: t.fg, width: 2.5 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [-6, 6] },
+          x: { label: '$x$', limits: [-6, 6] },
           y: { label: 'density / probability', limits: [0, 1.05] },
         },
       ),
@@ -59,7 +59,7 @@ export function OptimalDiscriminator() {
       controls={
         <>
           <NumberField
-            label="generator mean m"
+            label="generator mean $m$"
             value={state.m}
             onChange={(v) => set({ m: v })}
             min={-3}
@@ -67,7 +67,7 @@ export function OptimalDiscriminator() {
             step={0.05}
           />
           <NumberField
-            label="generator std s"
+            label="generator std $s$"
             value={state.s}
             onChange={(v) => set({ s: v })}
             min={0.4}
@@ -77,10 +77,10 @@ export function OptimalDiscriminator() {
         </>
       }
       readouts={[
-        { label: 'JS(p_data, p_g) (nats)', value: formatNumber(view.js) },
-        { label: 'V(D*, G) = 2 JS − log 4', value: formatNumber(2 * view.js - Math.log(4)) },
+        { label: '$\\mathrm{JS}(p_{\\mathrm{data}}, p_g)$ (nats)', value: formatNumber(view.js) },
+        { label: '$V(D^*, G) = 2\\,\\mathrm{JS} - \\log 4$', value: formatNumber(2 * view.js - Math.log(4)) },
       ]}
-      caption="Data are N(0, 1) and the generator outputs N(m, s²). For a fixed generator the best discriminator is D*(x) = p_data(x) / (p_data(x) + p_g(x)). It is 1/2 where the densities are equal and saturates at 0 or 1 where only one has mass. The GAN value at D* is 2 JS − log 4, which reaches its minimum −log 4 ≈ −1.386 only when p_g = p_data."
+      caption="Data are $\mathcal{N}(0, 1)$ and the generator outputs $\mathcal{N}(m, s^2)$. For a fixed generator the best discriminator is $D^*(x) = p_{\mathrm{data}}(x) / (p_{\mathrm{data}}(x) + p_g(x))$. It is 1/2 where the densities are equal and saturates at 0 or 1 where only one has mass. The GAN value at $D^*$ is $2\,\mathrm{JS} - \log 4$, which reaches its minimum $-\log 4 \approx -1.386$ only when $p_g = p_{\mathrm{data}}$."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

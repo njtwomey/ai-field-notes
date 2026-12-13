@@ -41,7 +41,7 @@ export function ExpectedScore() {
             { name: 'spherical loss', x: Q, y: r.sph, colour: t.tab2, width: 2 },
             { name: 'linear loss (improper)', x: Q, y: r.lin, colour: t.tab3, width: 2, dash: 'dashed' },
             {
-              name: 'q = p',
+              name: '$q = p$',
               x: [values.p, values.p],
               y: [-0.5, 1],
               colour: t.muted,
@@ -53,7 +53,7 @@ export function ExpectedScore() {
         ],
         {
           figure: fig,
-          x: { label: 'reported probability q', limits: [0, 1] },
+          x: { label: 'reported probability $q$', limits: [0, 1] },
           y: { label: 'excess expected loss', limits: [-0.5, 1] },
         },
       ),
@@ -65,10 +65,10 @@ export function ExpectedScore() {
       width="fill"
       height="auto"
       title="Expected loss of each possible report"
-      caption="The event happens with probability p. Each curve is the expected loss of reporting q minus the expected loss of reporting p honestly. The log, Brier and spherical losses are proper: every curve is non-negative with its minimum at q = p. The linear loss 1 − q_y is improper: its curve dips below zero, rewarding a report of 0 or 1 whichever outcome is more likely."
+      caption="The event happens with probability $p$. Each curve is the expected loss of reporting $q$ minus the expected loss of reporting $p$ honestly. The log, Brier and spherical losses are proper: every curve is non-negative with its minimum at $q = p$. The linear loss $1 - q_y$ is improper: its curve dips below zero, rewarding a report of 0 or 1 whichever outcome is more likely."
       controls={
         <NumberField
-          label="true probability p"
+          label="true probability $p$"
           value={values.p}
           onChange={(v) => set({ p: v })}
           min={0.02}

@@ -7,10 +7,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slicedWasserstein } from 'omai-engine/losses'
@@ -105,7 +105,7 @@ export function FlowMatchingPaths() {
             ? [
                 points([
                   {
-                    name: 'data x₁',
+                    name: 'data $\\mathbf{x}_1$',
                     x: data.map((p) => p[0] ?? 0),
                     y: data.map((p) => p[1] ?? 0),
                     colour: t.muted,
@@ -117,7 +117,7 @@ export function FlowMatchingPaths() {
           ...(pairs.length ? [lines(pairs)] : []),
           points([
             {
-              name: 'noise x₀',
+              name: 'noise $\\mathbf{x}_0$',
               x: NOISE.slice(0, PAIRS).map((p) => p[0] ?? 0),
               y: NOISE.slice(0, PAIRS).map((p) => p[1] ?? 0),
               colour: t.tab0,
@@ -127,9 +127,9 @@ export function FlowMatchingPaths() {
         ],
         {
           figure: fig,
-          title: 'Training targets: straight lines from x₀ to x₁',
+          title: 'Training targets: straight lines from $\\mathbf{x}_0$ to $\\mathbf{x}_1$',
           aspect: 'equal',
-          x: { label: 'x₁ coordinate 1', limits: [-BOX, BOX] },
+          x: { label: '$\\mathbf{x}_1$ coordinate 1', limits: [-BOX, BOX] },
           y: { label: 'coordinate 2', limits: [-BOX, BOX] },
         },
       )
@@ -193,7 +193,7 @@ export function FlowMatchingPaths() {
         ],
         {
           figure: fig,
-          title: 'The learned flow v_θ, integrated by Euler',
+          title: 'The learned flow $\\mathbf{v}_\\theta$, integrated by Euler',
           aspect: 'equal',
           x: { label: 'coordinate 1', limits: [-BOX, BOX] },
           y: { label: 'coordinate 2', limits: [-BOX, BOX] },
@@ -250,7 +250,7 @@ export function FlowMatchingPaths() {
         { label: 'network evaluations per sample', value: String(n) },
         ...jobReadouts(job),
       ]}
-      caption="Left: the regression targets of flow matching. Each noise point x₀ is joined to a data point x₁ drawn independently, and the network is trained to output x₁ − x₀ at every point of the line. The lines cross, so one point x_t has many targets, and the loss cannot reach zero. Right: the trained field integrated from noise with the chosen number of Euler steps. Its paths are the average of the crossing lines and bend instead of crossing. Drag the ink point to start a path anywhere; its diamond is the sample it produces. With one Euler step every sample lands near the data mean; with 8 or more the samples fill the data."
+      caption="Left: the regression targets of flow matching. Each noise point $\mathbf{x}_0$ is joined to a data point $\mathbf{x}_1$ drawn independently, and the network is trained to output $\mathbf{x}_1 - \mathbf{x}_0$ at every point of the line. The lines cross, so one point $\mathbf{x}_t$ has many targets, and the loss cannot reach zero. Right: the trained field integrated from noise with the chosen number of Euler steps. Its paths are the average of the crossing lines and bend instead of crossing. Drag the ink point to start a path anywhere; its diamond is the sample it produces. With one Euler step every sample lands near the data mean; with 8 or more the samples fill the data."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildConditional} />

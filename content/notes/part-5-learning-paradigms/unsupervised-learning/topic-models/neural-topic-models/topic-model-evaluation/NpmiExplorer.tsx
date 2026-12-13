@@ -3,7 +3,6 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { MathText } from '@/components/content/MathText'
 
 const N = 1000
 const Y_RANGE: [number, number] = [-1, 1]
@@ -49,7 +48,7 @@ export function NpmiExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'windows containing both words, n_ab', limits: [0, hi] },
+          x: { label: 'windows containing both words, $n_{ab}$', limits: [0, hi] },
           y: { label: 'NPMI', limits: Y_RANGE },
         },
       ),
@@ -64,7 +63,7 @@ export function NpmiExplorer() {
       controls={
         <>
           <NumberField
-            label="windows containing a"
+            label="windows containing $a$, $n_a$"
             value={na}
             onChange={(v) => set({ na: v })}
             min={1}
@@ -73,7 +72,7 @@ export function NpmiExplorer() {
             ladder={[10, 50, 100, 500]}
           />
           <NumberField
-            label="windows containing b"
+            label="windows containing $b$, $n_b$"
             value={nb}
             onChange={(v) => set({ nb: v })}
             min={1}
@@ -82,7 +81,7 @@ export function NpmiExplorer() {
             ladder={[10, 50, 100, 500]}
           />
           <NumberField
-            label="windows containing both (at most the smaller count)"
+            label="windows containing both, $n_{ab}$ (at most the smaller count)"
             value={values.joint}
             onChange={(v) => set({ joint: v })}
             min={0}
@@ -92,11 +91,7 @@ export function NpmiExplorer() {
           />
         </>
       }
-      caption={
-        <MathText
-          text={`Two top words of a topic, $a$ and $b$, occur in $n_a$ and $n_b$ of $${N}$ sliding windows of a reference corpus and together in $n_{ab}$. PMI compares $n_{ab}$ with the $n_a n_b / ${N}$ co-occurrences expected under independence. NPMI divides PMI by $-\\log p(a, b)$, which pins it to $[-1, 1]$: $0$ at independence, $1$ when the words only ever occur together. Drag the vertical line to change $n_{ab}$.`}
-        />
-      }
+      caption={`Two top words of a topic, $a$ and $b$, occur in $n_a$ and $n_b$ of $${N}$ sliding windows of a reference corpus and together in $n_{ab}$. PMI compares $n_{ab}$ with the $n_a n_b / ${N}$ co-occurrences expected under independence. NPMI divides PMI by $-\\log p(a, b)$, which pins it to $[-1, 1]$: $0$ at independence, $1$ when the words only ever occur together. Drag the vertical line to change $n_{ab}$.`}
       readouts={[
         { label: 'expected under independence', value: formatNumber(independent) },
         { label: 'PMI (nats)', value: Number.isFinite(pmi) ? formatNumber(pmi) : '−∞' },
@@ -114,7 +109,7 @@ export function NpmiExplorer() {
             min={0}
             max={hi}
             step={1}
-            label="co-occurrences"
+            label="co-occurrences $n_{ab}$"
             colour={t.fg}
           />
         }

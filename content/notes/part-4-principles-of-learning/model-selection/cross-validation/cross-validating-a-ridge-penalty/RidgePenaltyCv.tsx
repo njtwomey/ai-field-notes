@@ -122,7 +122,7 @@ export function RidgePenaltyCv() {
     (fig: Figure) =>
       cartesian(
         [
-          segments(view.bars, { name: '±1 SE', colour: t.tab0, opacity }),
+          segments(view.bars, { name: '$\\pm 1$ SE', colour: t.tab0, opacity }),
           lines([
             { name: `${settled.folds}-fold CV`, x: LAMBDAS, y: r.cv, colour: t.tab0, markers: true, opacity },
             { name: 'leave-one-out', x: LAMBDAS, y: r.loo, colour: t.tab1, opacity },
@@ -137,7 +137,7 @@ export function RidgePenaltyCv() {
         ],
         {
           figure: fig,
-          x: { label: 'ridge penalty λ', scale: 'log' },
+          x: { label: 'ridge penalty $\\lambda$', scale: 'log' },
           y: { label: 'mean squared error' },
         },
       ),
@@ -162,38 +162,35 @@ export function RidgePenaltyCv() {
             max={999}
             integer
             ladder={[1, 2, 3, 4]}
-            slider={false}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(x) => set({ n: x })}
             min={30}
             max={200}
             integer
             ladder={[30, 50, 100, 200]}
-            slider={false}
           />
           <NumberField
-            label="folds K"
+            label="folds $K$"
             value={folds}
             onChange={(x) => set({ folds: x })}
             min={2}
             max={20}
             integer
             ladder={[5, 10, 20]}
-            slider={false}
           />
         </>
       }
       readouts={[
-        chosen('K-fold minimum', r.cvBest),
+        chosen('$K$-fold minimum', r.cvBest),
         chosen('leave-one-out minimum', r.looBest),
         chosen('GCV minimum', r.gcvBest),
         chosen('one-standard-error rule', r.oneSe),
         chosen('best possible', view.truthBest),
       ]}
-      caption={`Ridge regression on n rows of 20 standard-normal inputs, with true coefficients 2·0.75^(j−1) and noise of standard deviation 2. Curves over 25 penalties: K-fold cross-validation with bars of ±1 standard error (the standard deviation of the K fold errors over √K), leave-one-out cross-validation and generalised cross-validation (both in closed form from the ridge hat matrix; refitting n times gives the same leave-one-out numbers), and the true error of the ridge fit to all n rows, measured on ${TEST} fresh rows. The estimates differ most at small λ, where the fit has most effective parameters, and their minima fall close together. The dashed horizontal line is the one-standard-error threshold, the K-fold minimum plus its standard error; the one-standard-error rule picks the largest λ whose K-fold error lies under it. Change the seed to see how far each chosen λ, and the true best λ, move between data sets.`}
+      caption={`Ridge regression on $n$ rows of 20 standard-normal inputs, with true coefficients $2 \\cdot 0.75^{j-1}$ and noise of standard deviation 2. Curves over 25 penalties: $K$-fold cross-validation with bars of $\\pm 1$ standard error (the standard deviation of the $K$ fold errors over $\\sqrt{K}$), leave-one-out cross-validation and generalised cross-validation (both in closed form from the ridge hat matrix; refitting $n$ times gives the same leave-one-out numbers), and the true error of the ridge fit to all $n$ rows, measured on ${TEST} fresh rows. The estimates differ most at small $\\lambda$, where the fit has most effective parameters, and their minima fall close together. The dashed horizontal line is the one-standard-error threshold, the $K$-fold minimum plus its standard error; the one-standard-error rule picks the largest $\\lambda$ whose $K$-fold error lies under it. Change the seed to see how far each chosen $\\lambda$, and the true best $\\lambda$, move between data sets.`}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
     </FigureFrame>

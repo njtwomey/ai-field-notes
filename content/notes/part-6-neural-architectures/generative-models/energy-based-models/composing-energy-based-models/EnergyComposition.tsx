@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -31,9 +31,9 @@ import {
 import type { CompositionInput, CompositionSamples } from '../_shared/energy-composition.stage'
 
 const OPERATIONS: { value: Operation; label: string }[] = [
-  { value: 'and', label: 'AND: E_A + w E_B' },
-  { value: 'not', label: 'NOT: E_A − w E_B' },
-  { value: 'or', label: 'OR: −log(e^−E_A + w e^−E_B)' },
+  { value: 'and', label: 'AND: $E_A + w E_B$' },
+  { value: 'not', label: 'NOT: $E_A - w E_B$' },
+  { value: 'or', label: 'OR: $-\\log(e^{-E_A} + w e^{-E_B})$' },
 ]
 const CHAINS = 300
 const NO_SAMPLES: CompositionSamples = { x: [], y: [] }
@@ -130,8 +130,8 @@ export function EnergyComposition() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       ),
     [expertLayers, experts],
@@ -174,8 +174,8 @@ export function EnergyComposition() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -187,11 +187,18 @@ export function EnergyComposition() {
       width="fill"
       height="auto"
       title="Composing two energies"
-      caption={`Left: expert A, a mixture of two Gaussians (blue contours), and expert B, one broader Gaussian (orange contours). Drag the three handles to move A's two modes and B's centre. Right: the composed density on a grid, ${CHAINS} Langevin chains (green) that know only the gradient of the composed energy, and the exact mean (diamond). AND multiplies the densities: only the mode of A that B also favours survives, pulled towards B. NOT divides by B: the mode near B empties and the other is pushed away from B; the result stays normalisable only for w < ${formatNumber(NEGATION_LIMIT)}, where the quadratic growth of E_A still beats that of w E_B. OR adds the densities, with weight w on B; because both experts are normalised, w is exactly B's share of the mixture. Langevin chains rarely cross between well-separated modes, so the sample mean can differ from the exact one when the composition keeps two modes.`}
+      caption={`Left: expert A, a mixture of two Gaussians (blue contours), and expert B, one broader Gaussian (orange contours). Drag the three handles to move A's two modes and B's centre. Right: the composed density on a grid, ${CHAINS} Langevin chains (green) that know only the gradient of the composed energy, and the exact mean (diamond). AND multiplies the densities: only the mode of A that B also favours survives, pulled towards B. NOT divides by B: the mode near B empties and the other is pushed away from B; the result stays normalisable only for $w$ < ${formatNumber(NEGATION_LIMIT)}, where the quadratic growth of $E_A$ still beats that of $w E_B$. OR adds the densities, with weight $w$ on B; because both experts are normalised, $w$ is exactly B's share of the mixture. Langevin chains rarely cross between well-separated modes, so the sample mean can differ from the exact one when the composition keeps two modes.`}
       controls={
         <>
           <Choice label="composition" value={op} onChange={(v) => set({ op: v })} options={OPERATIONS} width="auto" />
-          <NumberField label="weight w on B" value={w} onChange={(v) => set({ w: v })} min={0} max={2.5} step={0.05} />
+          <NumberField
+            label="weight $w$ on B"
+            value={w}
+            onChange={(v) => set({ w: v })}
+            min={0}
+            max={2.5}
+            step={0.05}
+          />
           <NumberField
             label="Langevin steps"
             value={steps}
@@ -203,7 +210,7 @@ export function EnergyComposition() {
             ladder={[100, 500, 2000]}
           />
           <NumberField
-            label="step size h"
+            label="step size $h$"
             value={stepSize}
             onChange={(v) => set({ stepSize: v })}
             min={0.002}

@@ -131,8 +131,8 @@ export function PinoSpectrum() {
         {
           figure: fig,
           title: 'final-time multiplier per frequency',
-          x: { label: 'frequency k', limits: [0.5, K + 0.5] },
-          y: { label: 'multiplier m_k(T)', limits: [-0.1, 1.1] },
+          x: { label: 'frequency $k$', limits: [0.5, K + 0.5] },
+          y: { label: 'multiplier $m_k(T)$', limits: [-0.1, 1.1] },
         },
       ),
     [fits, t],
@@ -151,7 +151,7 @@ export function PinoSpectrum() {
         {
           figure: fig,
           title: 'one rough test function',
-          x: { label: 'x', limits: [0, 1] },
+          x: { label: '$x$', limits: [0, 1] },
           y: { label: 'u', limits: [-3, 3] },
         },
       ),
@@ -163,7 +163,7 @@ export function PinoSpectrum() {
       width="fill"
       height="auto"
       title="What the residual adds"
-      caption={`The heat equation u_t = ${D} u_xx on the periodic interval [0, 1), from an initial profile to the solution at T = ${T}. The model is a linear operator with one real multiplier m_k(t_j) per Fourier mode k and time level t_j = jT/J, the output of a one-layer linear Fourier operator on a space-time grid. The solved pairs have smooth inputs, with no energy above the chosen frequency, and solutions observed with noise σ on each Fourier coefficient. The residual (m_k(t_j) − m_k(t_{j−1}))/Δt + D(2πk)² m_k(t_j) is evaluated on unsolved inputs drawn from a rougher prior, which have energy at every frequency. Top: the fitted final-time multipliers against the exact exp(−D(2πk)²T) (dashed). Data alone cannot identify the multiplier at frequencies the solved inputs lack and leaves it at 0. The residual alone identifies every multiplier up to the time-discretisation error of J levels. Drag the vertical line to change the highest frequency present in the solved inputs. Bottom: one rough test profile (grey), its solution (dashed) and the two fitted operators' outputs.`}
+      caption={`The heat equation $u_t = ${D} u_{xx}$ on the periodic interval $[0, 1)$, from an initial profile to the solution at $T$ = ${T}. The model is a linear operator with one real multiplier $m_k(t_j)$ per Fourier mode $k$ and time level $t_j = jT/J$, the output of a one-layer linear Fourier operator on a space-time grid. The solved pairs have smooth inputs, with no energy above the chosen frequency, and solutions observed with noise $\\sigma$ on each Fourier coefficient. The residual $(m_k(t_j) - m_k(t_{j-1}))/\\Delta t + D(2\\pi k)^2 m_k(t_j)$ is evaluated on unsolved inputs drawn from a rougher prior, which have energy at every frequency. Top: the fitted final-time multipliers against the exact $\\exp(-D(2\\pi k)^2 T)$ (dashed). Data alone cannot identify the multiplier at frequencies the solved inputs lack and leaves it at 0. The residual alone identifies every multiplier up to the time-discretisation error of $J$ levels. Drag the vertical line to change the highest frequency present in the solved inputs. Bottom: one rough test profile (grey), its solution (dashed) and the two fitted operators' outputs.`}
       controls={
         <>
           <NumberField
@@ -186,7 +186,7 @@ export function PinoSpectrum() {
             ladder={[0, 1, 8, 64]}
           />
           <NumberField
-            label="noise on the solutions σ"
+            label="noise on the solutions $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -204,7 +204,7 @@ export function PinoSpectrum() {
             ladder={[1, 5, 20, 64]}
           />
           <NumberField
-            label="time levels J"
+            label="time levels $J$"
             value={levels}
             onChange={(v) => set({ levels: v })}
             min={1}
@@ -214,7 +214,7 @@ export function PinoSpectrum() {
             ladder={[2, 10, 50, 200]}
           />
           <NumberField
-            label="residual weight λ"
+            label="residual weight $\lambda$"
             value={weight}
             onChange={(v) => set({ weight: v })}
             min={0}

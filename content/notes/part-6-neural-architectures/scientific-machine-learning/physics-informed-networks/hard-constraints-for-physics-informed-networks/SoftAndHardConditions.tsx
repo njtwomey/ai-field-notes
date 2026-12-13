@@ -109,11 +109,17 @@ export function SoftAndHardConditions() {
                 ramp: divergingRamp(t),
                 centre: 0,
                 range: [-view.scale, view.scale],
-                label: 'u_θ − u',
+                label: '$u_\\theta - u$',
               }),
             ]
           : [],
-        { figure: fig, title, legend: false, x: { label: 'x', limits: [-1, 1] }, y: { label: 't', limits: [0, 1] } },
+        {
+          figure: fig,
+          title,
+          legend: false,
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$t$', limits: [0, 1] },
+        },
       ),
     [view, t],
   )
@@ -133,9 +139,9 @@ export function SoftAndHardConditions() {
           : [],
         {
           figure: fig,
-          title: `u(x, t) at t = ${slice.toFixed(2)}`,
-          x: { label: 'x', limits: [-1, 1] },
-          y: { label: 'u', limits: [-1.1, 1.1] },
+          title: `$u(x, t)$ at $t$ = ${slice.toFixed(2)}`,
+          x: { label: '$x$', limits: [-1, 1] },
+          y: { label: '$u$', limits: [-1.1, 1.1] },
         },
       ),
     [view, slice, t],
@@ -182,12 +188,12 @@ export function SoftAndHardConditions() {
       height="auto"
       title="Penalised against built-in conditions"
       playback={playback}
-      caption={`The heat equation u_t = κu_xx on [−1, 1] × [0, 1] from u(x, 0) = sin πx with u(±1, t) = 0, solved by two networks with two hidden layers of 12 tanh units that start from the same weights. The soft network penalises the misfit to the initial and boundary values next to the residual, both with weight 1. The hard network is u = sin πx + t(1 − x²)N(x, t), which meets the conditions for every weight, and is trained on the residual alone. Training is Adam, then L-BFGS; the player scrubs the checkpoints. Top: the error u_θ − u of each network over the domain, on one colour scale. Drag the horizontal line to choose the time of the slice drawn bottom left. Bottom right: the relative L2 error (solid) and the largest misfit to the conditions (dashed) against the step, on a log scale; the hard network's misfit sits at rounding level, drawn at ${FLOOR}.`}
+      caption={`The heat equation $u_t = \\kappa u_{xx}$ on $[-1, 1] \\times [0, 1]$ from $u(x, 0) = \\sin \\pi x$ with $u(\\pm 1, t) = 0$, solved by two networks with two hidden layers of 12 tanh units that start from the same weights. The soft network penalises the misfit to the initial and boundary values next to the residual, both with weight 1. The hard network is $u = \\sin \\pi x + t(1 - x^2) N(x, t)$, which meets the conditions for every weight, and is trained on the residual alone. Training is Adam, then L-BFGS; the player scrubs the checkpoints. Top: the error $u_\\theta - u$ of each network over the domain, on one colour scale. Drag the horizontal line to choose the time of the slice drawn bottom left. Bottom right: the relative $L_2$ error (solid) and the largest misfit to the conditions (dashed) against the step, on a log scale; the hard network's misfit sits at rounding level, drawn at ${FLOOR}.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="diffusivity κ"
+              label="diffusivity $\kappa$"
               value={kappa}
               onChange={(v) => set({ kappa: v })}
               min={0.02}

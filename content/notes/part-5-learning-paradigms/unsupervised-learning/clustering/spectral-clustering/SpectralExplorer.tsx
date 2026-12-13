@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points as pointLayer, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'
 import { circles, moons } from 'omai-engine/datasets'
@@ -18,7 +18,7 @@ const SHAPES: { value: Shape; label: string }[] = [
   { value: 'moons', label: 'interlocking moons' },
 ]
 const VIEWS: { value: ViewMode; label: string }[] = [
-  { value: 'compare', label: 'k-means against spectral clustering' },
+  { value: 'compare', label: '$k$-means against spectral clustering' },
   { value: 'embedding', label: 'spectral clusters and their embedding' },
 ]
 
@@ -77,8 +77,8 @@ export function SpectralExplorer() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: view === 'compare' ? 'x₀ (k-means)' : 'x₀ (data space)' },
-        y: { label: 'x₁' },
+        x: { label: view === 'compare' ? '$x_0$ ($k$-means)' : '$x_0$ (data space)' },
+        y: { label: '$x_1$' },
       }),
     [t, cols, view, kmLabels, scLabels],
   )
@@ -92,8 +92,11 @@ export function SpectralExplorer() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: embedded ? 'u₁ (eigenvector 1)' : 'x₀ (spectral)', ...(embedded ? { limits: [-1.2, 1.2] } : {}) },
-          y: { label: embedded ? 'u₂ (eigenvector 2)' : 'x₁', ...(embedded ? { limits: [-1.2, 1.2] } : {}) },
+          x: {
+            label: embedded ? '$u_1$ (eigenvector 1)' : '$x_0$ (spectral)',
+            ...(embedded ? { limits: [-1.2, 1.2] } : {}),
+          },
+          y: { label: embedded ? '$u_2$ (eigenvector 2)' : '$x_1$', ...(embedded ? { limits: [-1.2, 1.2] } : {}) },
         },
       )
     },
@@ -109,7 +112,7 @@ export function SpectralExplorer() {
         <>
           <Select label="dataset" value={shape} onChange={(v) => set({ shape: v })} options={SHAPES} />
           <NumberField
-            label="affinity width σ"
+            label="affinity width $\sigma$"
             value={lengthscale}
             onChange={(v) => set({ lengthscale: Math.max(0.02, Math.min(1.0, v)) })}
             min={0.02}
@@ -122,7 +125,7 @@ export function SpectralExplorer() {
       }
       readouts={[
         {
-          label: 'two largest eigenvalues of D^(−1/2) W D^(−1/2)',
+          label: 'two largest eigenvalues of $D^{-1/2} W D^{-1/2}$',
           value: eigenvalues
             .slice(0, 2)
             .map((v) => v.toFixed(4))
@@ -133,7 +136,7 @@ export function SpectralExplorer() {
           value: sc.laplacianEigenvalues.length >= 2 ? sc.laplacianEigenvalues[1].toFixed(4) : '—',
         },
       ]}
-      caption="Two hundred points on two concentric circles or two interlocking moons, clustered into two groups with a Gaussian affinity of width σ. In the comparison view the left panel shows k-means, whose clusters are the two half-planes of a straight cut, and the right panel shows spectral clustering. In the embedding view the left panel shows the spectral clusters and the right panel each point at its row of the row-normalised eigenvector matrix (u₁, u₂): points of one connected group land together on the unit circle. The readouts give the two largest eigenvalues of the normalised affinity D^(−1/2) W D^(−1/2), which equal 1 minus the two smallest of the normalised Laplacian. A second eigenvalue near 1 means two nearly disconnected groups; a large σ joins the groups and lowers it."
+      caption="Two hundred points on two concentric circles or two interlocking moons, clustered into two groups with a Gaussian affinity of width $\sigma$. In the comparison view the left panel shows $k$-means, whose clusters are the two half-planes of a straight cut, and the right panel shows spectral clustering. In the embedding view the left panel shows the spectral clusters and the right panel each point at its row of the row-normalised eigenvector matrix $(u_1, u_2)$: points of one connected group land together on the unit circle. The readouts give the two largest eigenvalues of the normalised affinity ($W$ with each row and column divided by the square root of its degree), which equal 1 minus the two smallest of the normalised Laplacian. A second eigenvalue near 1 means two nearly disconnected groups; a large $\sigma$ joins the groups and lowers it."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={720 / 360} narrowAspect={1} build={buildLeft} />

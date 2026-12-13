@@ -96,10 +96,10 @@ export function WaicAgainstTruth() {
       return cartesian(
         [
           lines([
-            { name: 'p_WAIC', x: DEGREES, y: pick('pWaic'), colour: tk.tab1, opacity },
-            { name: 'p_loo', x: DEGREES, y: pick('pLoo'), colour: tk.tab2, opacity },
-            { name: 'γ (MacKay)', x: DEGREES, y: pick('gamma'), colour: tk.tab0, dash: 'dashed', opacity },
-            { name: 'coefficients d + 1', x: DEGREES, y: DEGREES.map((k) => k + 1), colour: tk.fg, dash: 'dashed' },
+            { name: '$p_{\\mathrm{WAIC}}$', x: DEGREES, y: pick('pWaic'), colour: tk.tab1, opacity },
+            { name: '$p_{\\mathrm{loo}}$', x: DEGREES, y: pick('pLoo'), colour: tk.tab2, opacity },
+            { name: '$\\gamma$ (MacKay)', x: DEGREES, y: pick('gamma'), colour: tk.tab0, dash: 'dashed', opacity },
+            { name: 'coefficients $d + 1$', x: DEGREES, y: DEGREES.map((k) => k + 1), colour: tk.fg, dash: 'dashed' },
           ]),
         ],
         {
@@ -128,58 +128,46 @@ export function WaicAgainstTruth() {
       width="fill"
       height="auto"
       title="WAIC and PSIS-LOO against the truth"
-      caption="Bayesian polynomial regression of degree 0 to 9 on n points of y = sin(πx) + σε, with a N(0, 1/α) prior on each coefficient and the noise known. From S posterior draws, the lppd scores the posterior predictive on the training points; WAIC and PSIS-LOO subtract their estimates of its optimism. The truth is the elpd of each posterior predictive on n new points, measured on 2,000 fresh points. Left: the three estimates and the truth. Right: the effective numbers of parameters p_WAIC and p_loo, beside MacKay's γ and the number of coefficients d + 1; once the degree fits the data and the prior is weak (small α) they track d + 1, and a strong prior pulls them below it. At degrees 0 and 1 the model misfits the sine badly, and they exceed d + 1: the penalty grows with the misfit, because a point the model cannot fit has a log-likelihood that varies a lot across the posterior. Drag the vertical line to read one degree."
+      caption="Bayesian polynomial regression of degree 0 to 9 on $n$ points of $y = \sin(\pi x) + \sigma\varepsilon$, with a $\mathcal{N}(0, 1/\alpha)$ prior on each coefficient and the noise known. From $S$ posterior draws, the lppd scores the posterior predictive on the training points; WAIC and PSIS-LOO subtract their estimates of its optimism. The truth is the elpd of each posterior predictive on $n$ new points, measured on 2,000 fresh points. Left: the three estimates and the truth. Right: the effective numbers of parameters $p_{\mathrm{WAIC}}$ and $p_{\mathrm{loo}}$, beside MacKay's $\gamma$ and the number of coefficients $d + 1$; once the degree fits the data and the prior is weak (small $\alpha$) they track $d + 1$, and a strong prior pulls them below it. At degrees 0 and 1 the model misfits the sine badly, and they exceed $d + 1$: the penalty grows with the misfit, because a point the model cannot fit has a log-likelihood that varies a lot across the posterior. Drag the vertical line to read one degree."
       controls={
         <>
           <NumberField
-            label="data points n"
+            label="data points $n$"
             value={n}
             onChange={setN}
             min={8}
             max={200}
             integer
             ladder={[10, 30, 100]}
-            slider={false}
           />
           <NumberField
-            label="noise σ (known to the model)"
+            label="noise $\sigma$ (known to the model)"
             value={noise}
             onChange={setNoise}
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
-            label="prior precision α of each weight"
+            label="prior precision $\alpha$ of each weight"
             value={alpha}
             onChange={setAlpha}
             min={0.001}
             max={100}
             log
             ladder={[0.01, 0.1, 1, 10]}
-            slider={false}
           />
           <NumberField
-            label="posterior draws S"
+            label="posterior draws $S$"
             value={draws}
             onChange={setDraws}
             min={100}
             max={4000}
             integer
             ladder={[500, 1000, 4000]}
-            slider={false}
           />
-          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
-          <NumberField
-            label="degree shown"
-            value={degree}
-            onChange={setDegree}
-            min={0}
-            max={9}
-            integer
-            slider={false}
-          />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer />
+          <NumberField label="degree shown" value={degree} onChange={setDegree} min={0} max={9} integer />
         </>
       }
       readouts={[
@@ -188,8 +176,11 @@ export function WaicAgainstTruth() {
           value: `${fmt(r.lppd)} / ${fmt(r.waic)} / ${fmt(r.loo)} / ${fmt(r.truth)}`,
         },
         { label: 'standard error of the WAIC elpd', value: fmt(r.se) },
-        { label: `degree ${d}: p_WAIC / p_loo / γ`, value: `${fmt(r.pWaic)} / ${fmt(r.pLoo)} / ${fmt(r.gamma)}` },
-        { label: `degree ${d}: points with k̂ above the threshold`, value: `${r.bad}` },
+        {
+          label: `degree ${d}: $p_{\\mathrm{WAIC}}$ / $p_{\\mathrm{loo}}$ / $\\gamma$`,
+          value: `${fmt(r.pWaic)} / ${fmt(r.pLoo)} / ${fmt(r.gamma)}`,
+        },
+        { label: `degree ${d}: points with $\\hat{k}$ above the threshold`, value: `${r.bad}` },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

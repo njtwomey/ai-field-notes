@@ -94,22 +94,22 @@ export function ChannelGate() {
   )
   const buildSqueeze = useCallback(
     (fig: Figure) =>
-      cartesian([bars(NAMES, [{ name: 'squeeze z', values: gate.z, colour: t.tab0 }])], {
+      cartesian([bars(NAMES, [{ name: 'squeeze $z$', values: gate.z, colour: t.tab0 }])], {
         figure: fig,
         title: 'squeeze: channel means',
         x: { label: 'channel' },
-        y: { label: 'squeeze z_c', limits: [0, Math.max(1, ...gate.z) * 1.05] },
+        y: { label: 'squeeze $z_c$', limits: [0, Math.max(1, ...gate.z) * 1.05] },
         legend: false,
       }),
     [gate, t],
   )
   const buildGates = useCallback(
     (fig: Figure) =>
-      cartesian([bars(NAMES, [{ name: 'gate s', values: gate.s, colour: t.tab1 }])], {
+      cartesian([bars(NAMES, [{ name: 'gate $s$', values: gate.s, colour: t.tab1 }])], {
         figure: fig,
         title: 'excitation: gates',
         x: { label: 'channel' },
-        y: { label: 'gate s_c', limits: [0, 1] },
+        y: { label: 'gate $s_c$', limits: [0, 1] },
         legend: false,
       }),
     [gate, t],
@@ -129,7 +129,7 @@ export function ChannelGate() {
       width="fill"
       height="auto"
       title="A squeeze-and-excitation gate on four channels"
-      caption="Top: four channels of a feature map after the gate, s_c · u_c, on one signed colour scale whose ends are the largest input value, so a channel fades as its gate falls. Bottom: the squeeze z_c (the channel's mean over its 12 × 12 grid) and the gate s_c = σ((W₂ ReLU(W₁z))_c), with the worked example's fixed weights and r = 2. The defaults reproduce the worked example: channel 2 has the largest mean but gets the smallest gate, 0.27, because the gate of a channel depends on the whole vector z. Raise the strength of channel 3 and watch channel 2 recover and channel 4 change although its own input did not move. The readouts count the weights an SE block adds at C channels and reduction r, beside a 3 × 3 convolution at the same width."
+      caption="Top: four channels of a feature map after the gate, $s_c \cdot u_c$, on one signed colour scale whose ends are the largest input value, so a channel fades as its gate falls. Bottom: the squeeze $z_c$ (the channel's mean over its 12 × 12 grid) and the gate $s_c = \sigma((W_2 \,\mathrm{ReLU}(W_1 z))_c)$, with the worked example's fixed weights and $r = 2$. The defaults reproduce the worked example: channel 2 has the largest mean but gets the smallest gate, 0.27, because the gate of a channel depends on the whole vector $z$. Raise the strength of channel 3 and watch channel 2 recover and channel 4 change although its own input did not move. The readouts count the weights an SE block adds at $C$ channels and reduction $r$, beside a 3 × 3 convolution at the same width."
       controls={
         <>
           {strength('a1', 1)}
@@ -137,7 +137,7 @@ export function ChannelGate() {
           {strength('a3', 3)}
           {strength('a4', 4)}
           <NumberField
-            label="channels C (for the cost)"
+            label="channels $C$ (for the cost)"
             value={C}
             onChange={(v) => set({ channels: v })}
             min={4}
@@ -146,7 +146,7 @@ export function ChannelGate() {
             ladder={[64, 256, 1024, 2048]}
           />
           <NumberField
-            label="reduction ratio r"
+            label="reduction ratio $r$"
             value={values.reduction}
             onChange={(v) => set({ reduction: v })}
             min={1}
@@ -169,15 +169,15 @@ export function ChannelGate() {
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <div>
           <div className="mb-1 text-xs font-medium text-muted-foreground">this gate</div>
-          <Readouts items={gate.s.map((v, c) => ({ label: `s${c + 1}`, value: formatNumber(v) }))} />
+          <Readouts items={gate.s.map((v, c) => ({ label: `$s_${c + 1}$`, value: formatNumber(v) }))} />
         </div>
         <div>
           <div className="mb-1 text-xs font-medium text-muted-foreground">cost at C, r</div>
           <Readouts
             items={[
-              { label: 'hidden width C/r', value: hiddenWidth },
+              { label: 'hidden width $C/r$', value: hiddenWidth },
               { label: 'SE parameters', value: formatNumber(seParams) },
-              { label: '3 × 3 convolution weights, 9C²', value: formatNumber(convParams) },
+              { label: '3 × 3 convolution weights, $9C^2$', value: formatNumber(convParams) },
               { label: 'ratio', value: `${formatNumber((100 * seParams) / convParams)}%` },
             ]}
           />

@@ -114,14 +114,14 @@ export function NeighbourhoodExplosion() {
         [
           lines([
             { name: 'full neighbourhood', x: depths, y: full.touched, colour: t.fg, markers: true },
-            { name: `sampled, S = ${fanout}`, x: depths, y: sampled.touched, colour: t.tab0, markers: true },
+            { name: `sampled, $S$ = ${fanout}`, x: depths, y: sampled.touched, colour: t.tab0, markers: true },
             { name: 'bound', x: depths, y: bound, colour: t.muted, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
           title: 'nodes needed by depth',
-          x: { label: 'depth k (hops from the targets)', limits: [0, layers], ticks: { interval: 1 } },
+          x: { label: 'depth $k$ (hops from the targets)', limits: [0, layers], ticks: { interval: 1 } },
           y: { label: 'nodes needed', scale: 'log', limits: [1, N * 1.5] },
         },
       ),
@@ -137,7 +137,7 @@ export function NeighbourhoodExplosion() {
           ]),
           points([
             {
-              name: 'current S',
+              name: 'current $S$',
               x: [fanout, fanout],
               y: [sampled.touched[layers] / full.touched[layers], errorNow],
               colour: t.fg,
@@ -147,8 +147,8 @@ export function NeighbourhoodExplosion() {
         ],
         {
           figure: fig,
-          title: `trade-off at L = ${layers}`,
-          x: { label: 'fan-out S', limits: [0, 21] },
+          title: `trade-off at $L$ = ${layers}`,
+          x: { label: 'fan-out $S$', limits: [0, 21] },
           y: { label: 'fraction / relative error', limits: [0, tradeOffTop] },
         },
       ),
@@ -163,7 +163,7 @@ export function NeighbourhoodExplosion() {
       controls={
         <>
           <NumberField
-            label="edges per new node m"
+            label="edges per new node $m$"
             value={edgesPerNode}
             onChange={(v) => set({ edgesPerNode: v })}
             min={1}
@@ -173,7 +173,7 @@ export function NeighbourhoodExplosion() {
             ladder={[1, 2, 3, 5, 8]}
           />
           <NumberField
-            label="targets per minibatch b"
+            label="targets per minibatch $b$"
             value={batch}
             onChange={(v) => set({ batch: v })}
             min={1}
@@ -183,7 +183,7 @@ export function NeighbourhoodExplosion() {
             ladder={[1, 16, 64, 256]}
           />
           <NumberField
-            label="layers L"
+            label="layers $L$"
             value={layers}
             onChange={(v) => set({ layers: v })}
             min={1}
@@ -192,7 +192,7 @@ export function NeighbourhoodExplosion() {
             integer
           />
           <NumberField
-            label="fan-out S per layer"
+            label="fan-out $S$ per layer"
             value={fanout}
             onChange={(v) => set({ fanout: v })}
             min={1}
@@ -212,11 +212,11 @@ export function NeighbourhoodExplosion() {
           />
         </>
       }
-      caption={`A Barabási–Albert graph of ${N} nodes, each new node attached to m earlier ones, so a few early nodes become hubs with over a hundred neighbours. Left: the number of distinct nodes whose vectors an L-layer network needs to compute the outputs of b targets, by depth, with full neighbourhoods (ink) and with a sample of at most S neighbours per node and layer (coloured); the dashed line is the bound b(1 + S + … + S^k), and the top of the axis is the whole graph. Right: as S varies, the sampled computation graph as a fraction of the full one, and the relative error that sampling adds to the targets' outputs of a fixed network whose layer averages each node with the mean of its neighbours. Drag the vertical line to set S. Two or three full layers already reach most of the graph; a fan-out of 5 to 10 keeps a fraction of it and adds an error of about 10 per cent at three layers.`}
+      caption={`A Barabási–Albert graph of ${N} nodes, each new node attached to $m$ earlier ones, so a few early nodes become hubs with over a hundred neighbours. Left: the number of distinct nodes whose vectors an $L$-layer network needs to compute the outputs of $b$ targets, by depth, with full neighbourhoods (ink) and with a sample of at most $S$ neighbours per node and layer (coloured); the dashed line is the bound $b(1 + S + \\dots + S^k)$, and the top of the axis is the whole graph. Right: as $S$ varies, the sampled computation graph as a fraction of the full one, and the relative error that sampling adds to the targets' outputs of a fixed network whose layer averages each node with the mean of its neighbours. Drag the vertical line to set $S$. Two or three full layers already reach most of the graph; a fan-out of 5 to 10 keeps a fraction of it and adds an error of about 10 per cent at three layers.`}
       readouts={[
         { label: `full: nodes needed at depth ${layers}`, value: `${full.touched[layers]} of ${N}` },
-        { label: `sampled, S = ${fanout}`, value: `${sampled.touched[layers]}` },
-        { label: 'bound b(1 + S + … + S^L)', value: formatNumber(bound[layers]) },
+        { label: `sampled, $S$ = ${fanout}`, value: `${sampled.touched[layers]}` },
+        { label: 'bound $b(1 + S + \\dots + S^L)$', value: formatNumber(bound[layers]) },
         { label: 'relative error at the targets', value: formatNumber(Number(errorNow.toPrecision(2))) },
       ]}
     >
@@ -226,7 +226,7 @@ export function NeighbourhoodExplosion() {
           className="min-w-0"
           aspect={ASPECT}
           build={buildTradeOff}
-          overlay={<DraggableLine axis="x" value={fanout} onChange={setFanout} min={1} max={20} step={1} label="S" />}
+          overlay={<DraggableLine axis="x" value={fanout} onChange={setFanout} min={1} max={20} step={1} label="$S$" />}
         />
       </div>
     </FigureFrame>

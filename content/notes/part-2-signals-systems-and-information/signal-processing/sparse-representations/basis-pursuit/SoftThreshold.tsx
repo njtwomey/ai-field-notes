@@ -37,13 +37,13 @@ export function SoftThreshold() {
       cartesian(
         [
           lines([
-            { name: '½(x − v)²', x: XS, y: d.quad, colour: tk.muted, dash: 'dashed' },
-            { name: 'λ|x|', x: XS, y: d.pen, colour: tk.muted, dash: 'dashed' },
-            { name: '½(x − v)² + λ|x|', x: XS, y: d.total, colour: tk.tab0 },
+            { name: '$\\frac{1}{2}(x - v)^2$', x: XS, y: d.quad, colour: tk.muted, dash: 'dashed' },
+            { name: '$\\lambda|x|$', x: XS, y: d.pen, colour: tk.muted, dash: 'dashed' },
+            { name: '$\\frac{1}{2}(x - v)^2 + \\lambda|x|$', x: XS, y: d.total, colour: tk.tab0 },
           ]),
           points([{ name: 'minimiser', x: [d.xStar], y: [d.fStar], colour: tk.fg, size: 10 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-R, R] }, y: { label: 'objective', limits: [0, 6] } },
+        { figure: fig, x: { label: '$x$', limits: [-R, R] }, y: { label: 'objective', limits: [0, 6] } },
       ),
     [d, tk],
   )
@@ -53,12 +53,12 @@ export function SoftThreshold() {
         [
           lines([
             { name: 'identity', x: [-R, R], y: [-R, R], colour: tk.muted, dash: 'dashed' },
-            { name: 'soft thresholding S_λ(v)', x: XS, y: d.softMap, colour: tk.tab0 },
-            { name: 'hard thresholding at λ', x: d.hard.x, y: d.hard.y, colour: tk.tab1, dash: 'dashed' },
+            { name: 'soft thresholding $S_\\lambda(v)$', x: XS, y: d.softMap, colour: tk.tab0 },
+            { name: 'hard thresholding at $\\lambda$', x: d.hard.x, y: d.hard.y, colour: tk.tab1, dash: 'dashed' },
           ]),
           points([{ name: 'this input', x: [v], y: [d.xStar], colour: tk.fg, size: 10 }]),
         ],
-        { figure: fig, x: { label: 'input v', limits: [-R, R] }, y: { label: 'output', limits: [-R, R] } },
+        { figure: fig, x: { label: 'input $v$', limits: [-R, R] }, y: { label: 'output', limits: [-R, R] } },
       ),
     [d, v, tk],
   )
@@ -67,14 +67,21 @@ export function SoftThreshold() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Soft thresholding is the proximal step of the ℓ1 penalty"
-      caption="Left: the one-coordinate problem ½(x − v)² + λ|x| (solid) is a parabola centred on the input v (drag the guide) plus a V of slope λ (both dashed). Its minimiser (the dot) is v moved towards zero by λ, and it is exactly zero while |v| ≤ λ, because the V's kink at zero is steeper than the parabola's slope there. Right: the map from v to the minimiser, soft thresholding, beside hard thresholding at the same level, which keeps a large input unchanged and zeroes a small one."
+      title="Soft thresholding is the proximal step of the $\ell_1$ penalty"
+      caption="Left: the one-coordinate problem $\frac{1}{2}(x - v)^2 + \lambda|x|$ (solid) is a parabola centred on the input $v$ (drag the guide) plus a V of slope $\lambda$ (both dashed). Its minimiser (the dot) is $v$ moved towards zero by $\lambda$, and it is exactly zero while $|v| \le \lambda$, because the V's kink at zero is steeper than the parabola's slope there. Right: the map from $v$ to the minimiser, soft thresholding, beside hard thresholding at the same level, which keeps a large input unchanged and zeroes a small one."
       controls={
-        <NumberField label="λ" value={lambda} onChange={(x) => set({ lambda: x })} min={0} max={2} step={0.02} />
+        <NumberField
+          label="$\lambda$"
+          value={lambda}
+          onChange={(x) => set({ lambda: x })}
+          min={0}
+          max={2}
+          step={0.02}
+        />
       }
       readouts={[
-        { label: 'minimiser S_λ(v)', value: formatNumber(d.xStar) },
-        { label: 'shrinkage v − S_λ(v)', value: formatNumber(v - d.xStar) },
+        { label: 'minimiser $S_\\lambda(v)$', value: formatNumber(d.xStar) },
+        { label: 'shrinkage $v - S_\\lambda(v)$', value: formatNumber(v - d.xStar) },
         { label: 'zero?', value: Math.abs(v) <= lambda ? 'yes: |v| ≤ λ' : 'no: |v| > λ' },
       ]}
     >
@@ -83,7 +90,15 @@ export function SoftThreshold() {
           aspect={1.2}
           build={buildObjective}
           overlay={
-            <DraggableLine axis="x" value={v} onChange={(x) => set({ v: x })} min={-R} max={R} step={0.02} label="v" />
+            <DraggableLine
+              axis="x"
+              value={v}
+              onChange={(x) => set({ v: x })}
+              min={-R}
+              max={R}
+              step={0.02}
+              label="$v$"
+            />
           }
         />
         <ResponsiveChart aspect={1.2} build={buildMap} />

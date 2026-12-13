@@ -27,9 +27,9 @@ const PHI: Record<Activation, (x: Value) => Value> = {
 }
 
 export const INIT_LABEL: Record<InitScheme, string> = {
-  small: 'N(0, 0.01²)',
-  xavier: 'Xavier (1/n)',
-  he: 'He (2/n)',
+  small: '$\\mathcal{N}(0, 0.01^2)$',
+  xavier: 'Xavier ($1/n$)',
+  he: 'He ($2/n$)',
 }
 
 /** One layer's weights under a scheme. Fan-in equals fan-out here, so Xavier's 2/(n_in + n_out) is 1/n. */

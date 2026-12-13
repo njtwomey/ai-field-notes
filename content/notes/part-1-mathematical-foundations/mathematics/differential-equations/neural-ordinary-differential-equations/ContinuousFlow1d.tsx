@@ -76,11 +76,11 @@ export function ContinuousFlow1d() {
             colour: tk.muted,
           }),
           lines([
-            { name: 'base density N(0, 1)', x: Z0, y: BASE, colour: tk.tab1, dash: 'dashed' },
-            { name: 'p_t from d log p/dt = −f′(z)', x: density.x, y: density.y, colour: tk.tab0 },
+            { name: 'base density $\\mathcal{N}(0, 1)$', x: Z0, y: BASE, colour: tk.tab1, dash: 'dashed' },
+            { name: "$p_t$ from $d \\log p/dt = -f'(z)$", x: density.x, y: density.y, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'z', limits: [LO, HI] }, y: { label: 'density', limits: [0, top * 1.1] } },
+        { figure: fig, x: { label: '$z$', limits: [LO, HI] }, y: { label: 'density', limits: [0, top * 1.1] } },
       ),
     [result, density, top, tk],
   )
@@ -92,13 +92,13 @@ export function ContinuousFlow1d() {
       height="auto"
       controls={
         <>
-          <NumberField label="time t" value={time} onChange={(v) => set({ time: v })} min={0} max={2} step={0.1} />
-          <NumberField label="strength a" value={a} onChange={(v) => set({ a: v })} min={-1.5} max={1.5} step={0.1} />
-          <NumberField label="drift c" value={c} onChange={(v) => set({ c: v })} min={-1} max={1} step={0.1} />
+          <NumberField label="time $t$" value={time} onChange={(v) => set({ time: v })} min={0} max={2} step={0.1} />
+          <NumberField label="strength $a$" value={a} onChange={(v) => set({ a: v })} min={-1.5} max={1.5} step={0.1} />
+          <NumberField label="drift $c$" value={c} onChange={(v) => set({ c: v })} min={-1} max={1} step={0.1} />
         </>
       }
       readouts={[{ label: 'mass under the curve', value: formatNumber(result.mass) }]}
-      caption="Samples from N(0, 1) follow ż = a·tanh(2z) + c. The histogram shows where they end up. The curve is computed without samples: each grid point is moved by the ODE while its log-density falls at rate f′(z). The two agree. With a > 0 the field pushes mass away from 0 and splits the density in two; with a < 0 it squeezes the density into a spike."
+      caption="Samples from $\mathcal{N}(0, 1)$ follow $\dot{z} = a \tanh(2z) + c$. The histogram shows where they end up. The curve is computed without samples: each grid point is moved by the ODE while its log-density falls at rate $f'(z)$. The two agree. With $a > 0$ the field pushes mass away from 0 and splits the density in two; with $a < 0$ it squeezes the density into a spike."
     >
       <ResponsiveChart aspect={2.1} narrowAspect={1.3} build={build} />
     </FigureFrame>

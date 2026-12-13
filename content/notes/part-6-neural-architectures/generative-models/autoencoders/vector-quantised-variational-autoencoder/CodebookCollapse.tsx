@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { nearestCentres } from 'omai-engine/cluster'
@@ -32,7 +32,7 @@ const OUTPUTS: P[] = pointCloud({ kind: 'pinwheel', n: N, arms: 4, noise: 0.05, 
 
 const INITS: { value: CollapseInit; label: string }[] = [
   { value: 'random', label: 'random normal' },
-  { value: 'kmeans++', label: 'k-means++ on the encoder outputs' },
+  { value: 'kmeans++', label: '$k$-means++ on the encoder outputs' },
 ]
 const SIZES: { value: number; label: string }[] = [8, 16, 32].map((k) => ({ value: k, label: String(k) }))
 
@@ -101,8 +101,8 @@ export function CodebookCollapse() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'latent z₁', limits: [-SPAN, SPAN] },
-          y: { label: 'latent z₂', limits: [-SPAN, SPAN] },
+          x: { label: 'latent $z_1$', limits: [-SPAN, SPAN] },
+          y: { label: 'latent $z_2$', limits: [-SPAN, SPAN] },
         },
       ),
     [cells, outputs, split, tokens],
@@ -120,7 +120,7 @@ export function CodebookCollapse() {
           }),
           lines([
             {
-              name: 'uniform 1/K',
+              name: 'uniform $1/K$',
               x: [0.5, k + 0.5],
               y: [1 / k, 1 / k],
               colour: tokens.muted,
@@ -160,11 +160,11 @@ export function CodebookCollapse() {
       height="auto"
       title="Dead codes and resets"
       playback={playback}
-      caption={`Codebook learning with the encoder frozen: ${N} fixed encoder outputs (grey) and K codes, with the latent space shaded by the nearest code. Each step assigns every encoder output to its nearest code and moves each code a fraction of the way (the step size) to the mean of its outputs, a damped k-means update that a step on the codebook loss approximates. Black dots are codes in use; red dots are dead codes, which no encoder output chooses. A dead code's codebook loss is zero, so it never moves. Started from a wide random normal (standard deviation 3), many codes fall outside the data and stay dead: with K = 16 and the default seed, 10 codes are in use at the start and still 10 after 40 steps (3 to 10 at the start over seeds 1 to 7). Restarting every unused code on a random encoder output every 5 steps brings all 16 into use at the first restart, and after 40 steps the mean quantisation error ‖z_e − z_q‖² is 0.11 instead of 0.24. Starting from k-means++ on the encoder outputs uses every code from the first step and ends at 0.06. Top right: the share of encoder outputs per code, most used first. Bottom right: the number of codes in use over the steps.`}
+      caption={`Codebook learning with the encoder frozen: ${N} fixed encoder outputs (grey) and $K$ codes, with the latent space shaded by the nearest code. Each step assigns every encoder output to its nearest code and moves each code a fraction of the way (the step size) to the mean of its outputs, a damped $k$-means update that a step on the codebook loss approximates. Black dots are codes in use; red dots are dead codes, which no encoder output chooses. A dead code's codebook loss is zero, so it never moves. Started from a wide random normal (standard deviation 3), many codes fall outside the data and stay dead: with $K = 16$ and the default seed, 10 codes are in use at the start and still 10 after 40 steps (3 to 10 at the start over seeds 1 to 7). Restarting every unused code on a random encoder output every 5 steps brings all 16 into use at the first restart, and after 40 steps the mean quantisation error $\\|z_e - z_q\\|^2$ is 0.11 instead of 0.24. Starting from $k$-means++ on the encoder outputs uses every code from the first step and ends at 0.06. Top right: the share of encoder outputs per code, most used first. Bottom right: the number of codes in use over the steps.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
-            <Select label="codebook size K" value={k} options={SIZES} onChange={(v) => set({ k: v })} />
+            <Select label="codebook size $K$" value={k} options={SIZES} onChange={(v) => set({ k: v })} />
             <Select label="initial codebook" value={init} options={INITS} onChange={(v) => set({ init: v })} />
             <NumberField
               label="random spread (standard deviation)"
@@ -173,7 +173,6 @@ export function CodebookCollapse() {
               min={0.05}
               max={6}
               ladder={[0.1, 1, 3]}
-              slider={false}
             />
             <NumberField
               label="restart unused codes every (0: never)"
@@ -183,7 +182,6 @@ export function CodebookCollapse() {
               max={50}
               integer
               ladder={[0, 5, 20]}
-              slider={false}
             />
             <NumberField
               label="step size"
@@ -192,7 +190,6 @@ export function CodebookCollapse() {
               min={0.05}
               max={1}
               ladder={[0.1, 0.3, 1]}
-              slider={false}
             />
             <NumberField
               label="steps"
@@ -202,17 +199,8 @@ export function CodebookCollapse() {
               max={200}
               integer
               ladder={[40, 100]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </div>
           <Player controller={playback} stamp={(s) => `step ${s} of ${path.length - 1}`} />
         </div>
@@ -220,7 +208,7 @@ export function CodebookCollapse() {
       readouts={[
         { label: 'codes in use', value: `${used} of ${k}` },
         { label: 'perplexity of code use', value: formatNumber(now.perplexity) },
-        { label: 'mean ‖z_e − z_q‖²', value: formatNumber(now.error) },
+        { label: 'mean $\\|z_e - z_q\\|^2$', value: formatNumber(now.error) },
         { label: 'codes restarted at this step', value: String(now.restarted.length) },
       ]}
     >

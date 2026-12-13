@@ -81,11 +81,11 @@ export function MetricStretch() {
   }, [angle, shrink])
   const buildOriginal = useCallback(
     (fig: Figure) =>
-      cartesian([classes(tk, r.original), lines([{ name: 'unit ball of d_M', ...r.ball, colour: tk.fg }])], {
+      cartesian([classes(tk, r.original), lines([{ name: 'unit ball of $d_M$', ...r.ball, colour: tk.fg }])], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: RANGE },
-        y: { label: 'x₂', limits: RANGE },
+        x: { label: '$x_1$', limits: RANGE },
+        y: { label: '$x_2$', limits: RANGE },
       }),
     [r, tk],
   )
@@ -94,8 +94,8 @@ export function MetricStretch() {
       cartesian([classes(tk, r.transformed)], {
         figure: fig,
         aspect: 'equal',
-        x: { label: '(Lx)₁', limits: RANGE },
-        y: { label: '(Lx)₂', limits: RANGE },
+        x: { label: '$(Lx)_1$', limits: RANGE },
+        y: { label: '$(Lx)_2$', limits: RANGE },
       }),
     [r, tk],
   )
@@ -104,11 +104,11 @@ export function MetricStretch() {
       width="fill"
       height="auto"
       title="A Mahalanobis metric is a linear map followed by Euclidean distance"
-      caption="Two classes differ along the direction at 30°, and have large, irrelevant spread along the direction at 120°. The metric shrinks the direction at angle θ by the factor s. Left: the original points and the set of points at distance 1 from the origin under the learned metric, an ellipse. Right: the same points after the map L, where the metric is ordinary Euclidean distance. Shrinking the 120° direction makes nearest neighbours share a class; shrinking the 30° direction destroys the signal."
+      caption="Two classes differ along the direction at 30°, and have large, irrelevant spread along the direction at 120°. The metric shrinks the direction at angle $\theta$ by the factor $s$. Left: the original points and the set of points at distance 1 from the origin under the learned metric, an ellipse. Right: the same points after the map $L$, where the metric is ordinary Euclidean distance. Shrinking the 120° direction makes nearest neighbours share a class; shrinking the 30° direction destroys the signal."
       controls={
         <>
           <NumberField
-            label="direction θ (degrees)"
+            label="direction $\theta$ (degrees)"
             value={angle}
             onChange={setAngle}
             min={0}
@@ -116,15 +116,7 @@ export function MetricStretch() {
             step={5}
             format={(v) => v.toFixed(0)}
           />
-          <NumberField
-            label="shrink factor s"
-            value={shrink}
-            onChange={setShrink}
-            min={0.05}
-            max={1}
-            step={0.05}
-            slider={false}
-          />
+          <NumberField label="shrink factor $s$" value={shrink} onChange={setShrink} min={0.05} max={1} step={0.05} />
         </>
       }
       readouts={[

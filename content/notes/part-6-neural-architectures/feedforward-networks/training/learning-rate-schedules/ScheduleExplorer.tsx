@@ -56,7 +56,7 @@ export function ScheduleExplorer() {
         { name: 'step decay', y: TS.map(stepDecay) },
         { name: 'cosine', y: TS.map(cosine) },
         { name: 'warmup + cosine', y: TS.map(wc) },
-        { name: 'warmup + 1/√t', y: TS.map(is) },
+        { name: 'warmup + $1/\\sqrt{t}$', y: TS.map(is) },
       ],
       means: [mean(stepDecay), mean(cosine), mean(wc), mean(is)],
     }
@@ -67,8 +67,8 @@ export function ScheduleExplorer() {
       const colours = [tokens.tab0, tokens.tab1, tokens.tab2, tokens.tab3]
       return cartesian([lines(view.curves.map((c, i) => ({ name: c.name, x: TS, y: c.y, colour: colours[i] })))], {
         figure: fig,
-        x: { label: 'step t', limits: X_RANGE },
-        y: { label: 'η_t / η_max', limits: Y_RANGE },
+        x: { label: 'step $t$', limits: X_RANGE },
+        y: { label: '$\\eta_t / \\eta_{\\max}$', limits: Y_RANGE },
       })
     },
     [view, tokens],
@@ -81,7 +81,7 @@ export function ScheduleExplorer() {
       width="fill"
       height="auto"
       title="Learning-rate schedules"
-      caption={`Step size as a fraction of its peak over ${TOTAL.toLocaleString('en')} steps. Step decay divides by 10 at 50% and 75% of training. Cosine decays from the peak to zero along half a cosine period. The warmup schedules rise linearly from zero to the peak; drag the vertical line or use the slider to set the warmup length. After warmup, one follows a cosine to zero and the other decays as 1/√t, as in the original transformer.`}
+      caption={`Step size as a fraction of its peak over ${TOTAL.toLocaleString('en')} steps. Step decay divides by 10 at 50% and 75% of training. Cosine decays from the peak to zero along half a cosine period. The warmup schedules rise linearly from zero to the peak; drag the vertical line or use the slider to set the warmup length. After warmup, one follows a cosine to zero and the other decays as $1/\\sqrt{t}$, as in the original transformer.`}
       controls={
         <NumberField label="warmup steps" value={w} onChange={setWarmup} min={0} max={3000} step={50} integer />
       }
@@ -89,7 +89,7 @@ export function ScheduleExplorer() {
         { label: 'mean step, step decay', value: formatNumber(view.means[0]) },
         { label: 'mean step, cosine', value: formatNumber(view.means[1]) },
         { label: 'mean step, warmup + cosine', value: formatNumber(view.means[2]) },
-        { label: 'mean step, warmup + 1/√t', value: formatNumber(view.means[3]) },
+        { label: 'mean step, warmup + $1/\\sqrt{t}$', value: formatNumber(view.means[3]) },
       ]}
     >
       <ResponsiveChart

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { bars, cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { DOC_NAMES, DOCUMENTS, TERMS, cosine, lsa, queryVector, termMatrix, type Weighting } from '../_shared/lsa'
 
@@ -61,7 +61,7 @@ export function LsaExplorer() {
             ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
             centre: 0,
             range: [-top, top],
-            label: `A, rank ${k}`,
+            label: `$\\mathbf{A}_k$, rank $k = ${k}$`,
           }),
         ],
         {
@@ -131,7 +131,7 @@ export function LsaExplorer() {
         [
           bars(DOC_NAMES, [
             { name: 'raw cosine', values: raw, colour: t.muted },
-            { name: `LSA cosine, k = ${k}`, values: latent, colour: t.tab0 },
+            { name: `LSA cosine, $k = ${k}$`, values: latent, colour: t.tab0 },
           ]),
         ],
         { figure: fig, x: { label: 'document' }, y: { label: 'cosine with the query', limits: [-1, 1] } },
@@ -146,7 +146,7 @@ export function LsaExplorer() {
       title="Latent semantic analysis of five documents"
       controls={
         <div className="flex flex-wrap gap-2">
-          <NumberField label="rank k" value={k} onChange={(v) => set({ k: v })} min={1} max={D} integer />
+          <NumberField label="rank $k$" value={k} onChange={(v) => set({ k: v })} min={1} max={D} integer />
           <Choice
             label="weighting"
             value={weighting}
@@ -159,9 +159,9 @@ export function LsaExplorer() {
       }
       readouts={[
         { label: 'singular values', value: fit.singularValues.map((s) => formatNumber(s)).join(', ') },
-        { label: `share of ‖A‖² kept at rank ${k}`, value: formatNumber(kept) },
+        { label: `share of $\\|\\mathbf{A}\\|^2$ kept at rank $k = ${k}$`, value: formatNumber(kept) },
       ]}
-      caption={`The documents are d1 "car engine", d2 "automobile engine", d3 "flower petal", d4 "flower garden" and d5 "engine garden". Left: the rank-k approximation A_k (documents down, terms across; red positive, blue negative). At k = 2 it gives d2 a third of an occurrence of "car" and small negative counts of "flower" and "petal". Middle: documents (circles) and terms (triangles) in the first two latent dimensions, with the folded-in query (diamond); "car" and "automobile" land on the same point because they occur with the same word. Right: the cosine of the query with each document in the raw term space (grey) and in the rank-k latent space (blue). The raw cosine of "car" with d2 is 0; at k = 2 or 3 it is 0.99 or 0.92, and only at k = 4, which keeps the dimension that separates "car" from "automobile", does the query match d1 alone. At k = 1 every document has cosine 1 with every query.`}
+      caption={`The documents are d1 "car engine", d2 "automobile engine", d3 "flower petal", d4 "flower garden" and d5 "engine garden". Left: the rank-$k$ approximation $\\mathbf{A}_k$ (documents down, terms across; red positive, blue negative). At $k = 2$ it gives d2 a third of an occurrence of "car" and small negative counts of "flower" and "petal". Middle: documents (circles) and terms (triangles) in the first two latent dimensions, with the folded-in query (diamond); "car" and "automobile" land on the same point because they occur with the same word. Right: the cosine of the query with each document in the raw term space (grey) and in the rank-$k$ latent space (blue). The raw cosine of "car" with d2 is 0; at $k = 2$ or 3 it is 0.99 or 0.92, and only at $k = 4$, which keeps the dimension that separates "car" from "automobile", does the query match d1 alone. At $k = 1$ every document has cosine 1 with every query.`}
     >
       <div className="grid gap-4 lg:grid-cols-3">
         <ResponsiveChart className="min-w-0" aspect={1.1} build={buildMatrix} />

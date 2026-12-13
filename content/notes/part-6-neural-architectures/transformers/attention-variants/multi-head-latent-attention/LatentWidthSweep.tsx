@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
@@ -25,7 +25,7 @@ const LOG_DC = Array.from({ length: 91 }, (_, i) => 5 + i * 0.1)
 const GB = 1e9
 const flat = (v: number) => LOG_DC.map(() => v)
 const X_AXIS = {
-  label: 'latent width d_c (log scale)',
+  label: 'latent width $d_c$ (log scale)',
   limits: [5, 14] as [number, number],
   ticks: { interval: 1 },
   format: (v: number) => formatNumber(2 ** v),
@@ -80,11 +80,11 @@ export function LatentWidthSweep() {
         [
           lines([
             { name: `multi-head (${h} heads)`, x: LOG_DC, y: flat(mha), colour: t.tab0, dash: 'dashed' },
-            { name: `grouped-query (g = ${g})`, x: LOG_DC, y: flat(gqa), colour: t.tab2, dash: 'dashed' },
-            { name: 'multi-query (g = 1)', x: LOG_DC, y: flat(mqa), colour: t.muted, dash: 'dotted' },
-            { name: 'latent: d_c + d_R', x: LOG_DC, y: curves.mla, colour: t.tab1, width: 2.5 },
+            { name: `grouped-query ($g$ = ${g})`, x: LOG_DC, y: flat(gqa), colour: t.tab2, dash: 'dashed' },
+            { name: 'multi-query ($g = 1$)', x: LOG_DC, y: flat(mqa), colour: t.muted, dash: 'dotted' },
+            { name: 'latent: $d_c + d_R$', x: LOG_DC, y: curves.mla, colour: t.tab1, width: 2.5 },
           ]),
-          points([{ name: 'chosen d_c', x: [Math.log2(dc)], y: [mla], colour: t.fg, symbol: 'diamond', size: 11 }]),
+          points([{ name: 'chosen $d_c$', x: [Math.log2(dc)], y: [mla], colour: t.fg, symbol: 'diamond', size: 11 }]),
         ],
         {
           figure: fig,
@@ -105,7 +105,7 @@ export function LatentWidthSweep() {
             { name: 'H100 ridge', x: LOG_DC, y: flat(H100_RIDGE), colour: t.muted, dash: 'dashed' },
             { name: 'multi-head', x: LOG_DC, y: flat(gqaIntensity(h, h, b)), colour: t.tab0, dash: 'dashed' },
             {
-              name: `grouped-query (g = ${g})`,
+              name: `grouped-query ($g$ = ${g})`,
               x: LOG_DC,
               y: flat(gqaIntensity(h, g, b)),
               colour: t.tab2,
@@ -115,7 +115,7 @@ export function LatentWidthSweep() {
           ]),
           points([
             {
-              name: 'chosen d_c',
+              name: 'chosen $d_c$',
               x: [Math.log2(dc)],
               y: [mlaIntensity(h, dc, dr, b)],
               colour: t.fg,
@@ -141,12 +141,12 @@ export function LatentWidthSweep() {
       width="fill"
       height="auto"
       title="Multi-head latent attention: cache against latent width"
-      purpose="Drag the latent width d_c to compare the cache of multi-head latent attention with multi-head, grouped-query and multi-query attention, and to see how much arithmetic each does per byte it reads."
-      caption={`Left: numbers cached per token and layer. Multi-head attention caches 2·h·dₕ, grouped-query attention 2·g·dₕ, multi-query attention 2·dₕ (dashed and dotted, independent of d_c). Multi-head latent attention caches the latent vector and the shared rotary key, d_c + d_R, whatever the number of heads. Right: FLOPs of attention over the cache per byte read, while decoding one token. With the up-projections absorbed, every one of the h heads scores the cached latent (width d_c + d_R) and adds it to its output (width d_c), so the intensity is about 4h / bytes per number, nearly independent of d_c, against 2h / (g · bytes) for grouped-query attention. The dashed grey line is the H100's ratio of peak 16-bit arithmetic to memory bandwidth, about 295 FLOP per byte. Drag the vertical line in either chart to change d_c; DeepSeek-V2 and V3 use d_c = 512 and d_R = 64.`}
+      purpose="Drag the latent width $d_c$ to compare the cache of multi-head latent attention with multi-head, grouped-query and multi-query attention, and to see how much arithmetic each does per byte it reads."
+      caption={`Left: numbers cached per token and layer. Multi-head attention caches $2 h d_h$, grouped-query attention $2 g d_h$, multi-query attention $2 d_h$ (dashed and dotted, independent of $d_c$). Multi-head latent attention caches the latent vector and the shared rotary key, $d_c + d_R$, whatever the number of heads. Right: FLOPs of attention over the cache per byte read, while decoding one token. With the up-projections absorbed, every one of the $h$ heads scores the cached latent (width $d_c + d_R$) and adds it to its output (width $d_c$), so the intensity is about $4h$ / bytes per number, nearly independent of $d_c$, against $2h / g$ / bytes for grouped-query attention. The dashed grey line is the H100's ratio of peak 16-bit arithmetic to memory bandwidth, about 295 FLOP per byte. Drag the vertical line in either chart to change $d_c$; DeepSeek-V2 and V3 use $d_c = 512$ and $d_R = 64$.`}
       controls={
         <>
           <NumberField
-            label="heads h"
+            label="heads $h$"
             value={values.heads}
             onChange={(v) => set({ heads: v })}
             min={1}
@@ -155,7 +155,7 @@ export function LatentWidthSweep() {
             integer
           />
           <NumberField
-            label="head width dₕ"
+            label="head width $d_h$"
             value={values.headWidth}
             onChange={(v) => set({ headWidth: v })}
             min={16}
@@ -164,7 +164,7 @@ export function LatentWidthSweep() {
             integer
           />
           <NumberField
-            label="latent width d_c"
+            label="latent width $d_c$"
             value={values.latent}
             onChange={(v) => set({ latent: v })}
             min={32}
@@ -174,7 +174,7 @@ export function LatentWidthSweep() {
             ladder={[256, 512, 1024, 2048]}
           />
           <NumberField
-            label="rotary key width d_R"
+            label="rotary key width $d_R$"
             value={values.ropeWidth}
             onChange={(v) => set({ ropeWidth: v })}
             min={0}
@@ -183,7 +183,7 @@ export function LatentWidthSweep() {
             integer
           />
           <NumberField
-            label="grouped-query g (for comparison)"
+            label="grouped-query $g$ (for comparison)"
             value={values.kvHeads}
             onChange={(v) => set({ kvHeads: v })}
             min={1}
@@ -192,7 +192,7 @@ export function LatentWidthSweep() {
             integer
           />
           <NumberField
-            label="layers L"
+            label="layers $L$"
             value={values.layers}
             onChange={(v) => set({ layers: v })}
             min={1}

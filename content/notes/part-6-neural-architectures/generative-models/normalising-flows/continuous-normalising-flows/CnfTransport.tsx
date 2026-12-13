@@ -9,10 +9,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -88,7 +88,7 @@ export function CnfTransport() {
             y: density.grid,
             ramp: palette.sequential,
             range: [0, peak],
-            label: 'p_t(x)',
+            label: '$p_t(x)$',
           }),
           points([
             {
@@ -102,13 +102,13 @@ export function CnfTransport() {
           ]),
           lines([{ name: 'trajectory', x: trail.map((q) => q[0]), y: trail.map((q) => q[1]), colour: t.fg, width: 2 }]),
           points([
-            { name: 'x(t)', x: [here[0]], y: [here[1]], colour: t.fg, symbol: 'diamond', size: 11 },
+            { name: '$x(t)$', x: [here[0]], y: [here[1]], colour: t.fg, symbol: 'diamond', size: 11 },
             {
               name: 'start label',
               x: [values.start[0]],
               y: [values.start[1]],
               symbol: 'none',
-              labels: ['x(0)'],
+              labels: ['$x(0)$'],
               labelOffset: [8, -10],
               labelColour: t.fg,
             },
@@ -116,11 +116,11 @@ export function CnfTransport() {
         ],
         {
           figure: fig,
-          title: `Density and particles at t = ${formatNumber(time)}`,
+          title: `Density and particles at $t$ = ${formatNumber(time)}`,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -145,7 +145,7 @@ export function CnfTransport() {
                   colour: t.muted,
                   width: 1,
                 }))),
-            { name: 'exact log p_t(x(t))', x: TIMES, y: path.logDensity, colour: t.tab1, width: 2.5 },
+            { name: 'exact $\\log p_t(x(t))$', x: TIMES, y: path.logDensity, colour: t.tab1, width: 2.5 },
           ]),
           points([{ name: 'now', x: [time], y: [logp], colour: t.fg, symbol: 'diamond', size: 11 }]),
         ],
@@ -153,8 +153,8 @@ export function CnfTransport() {
           figure: fig,
           title: 'Log-density along the trajectory',
           legend: false,
-          x: { label: 'time t', limits: [0, 1] },
-          y: { label: 'log p_t(x(t))', limits: [lo - pad, hi + pad] },
+          x: { label: 'time $t$', limits: [0, 1] },
+          y: { label: '$\\log p_t(x(t))$', limits: [lo - pad, hi + pad] },
         },
       )
     },
@@ -170,7 +170,7 @@ export function CnfTransport() {
       controls={
         <>
           <NumberField
-            label="split strength a"
+            label="split strength $a$"
             value={values.a}
             onChange={(v) => set({ a: v })}
             min={0}
@@ -191,13 +191,16 @@ export function CnfTransport() {
             />
           )}
           <div className="w-full">
-            <Player controller={pb} stamp={(f) => `t = ${formatNumber(TIMES[f] ?? 0)}`} />
+            <Player controller={pb} stamp={(f) => `$t$ = ${formatNumber(TIMES[f] ?? 0)}`} />
           </div>
         </>
       }
       readouts={[
-        { label: 'tr ∂f/∂x at x(t)', value: formatNumber(divergenceAt(field, here[0], here[1])) },
-        { label: 'exact log p_t(x(t))', value: formatNumber(logp) },
+        {
+          label: '$\\mathrm{tr}\\, \\partial f/\\partial x$ at $x(t)$',
+          value: formatNumber(divergenceAt(field, here[0], here[1])),
+        },
+        { label: 'exact $\\log p_t(x(t))$', value: formatNumber(logp) },
         ...(values.trace === 'exact'
           ? []
           : [
@@ -207,7 +210,7 @@ export function CnfTransport() {
               },
             ]),
       ]}
-      caption="The field f(x) = (a x₁ exp(−x₁²/2), 0.8 (x₁²/2 − 1) − 0.2 x₂) pushes a standard normal apart along x₁ and bends the two halves upwards; play or scrub t from 0 to 1. Left: the density p_t, computed at each grid point by integrating back to t = 0 and adding up the trace of the Jacobian, under 300 particles carried by the same field. The lobes keep a thin bridge of low density because the map stays continuous. Drag the start point x(0); its trajectory is drawn in ink. Right: the log-density along that trajectory falls where tr ∂f/∂x > 0, near x₁ = 0 where the flow spreads out, and rises where the trace is negative. The thin lines are Hutchinson estimates, each with its own noise vector ε held fixed along the path and εᵀ(∂f/∂x)ε in place of the trace; they scatter around the exact curve and their mean approaches it as draws are added."
+      caption="The field $f(x) = (a x_1 \exp(-x_1^2/2),\ 0.8 (x_1^2/2 - 1) - 0.2 x_2)$ pushes a standard normal apart along $x_1$ and bends the two halves upwards; play or scrub $t$ from 0 to 1. Left: the density $p_t$, computed at each grid point by integrating back to $t = 0$ and adding up the trace of the Jacobian, under 300 particles carried by the same field. The lobes keep a thin bridge of low density because the map stays continuous. Drag the start point $x(0)$; its trajectory is drawn in ink. Right: the log-density along that trajectory falls where $\mathrm{tr}\, \partial f/\partial x > 0$, near $x_1 = 0$ where the flow spreads out, and rises where the trace is negative. The thin lines are Hutchinson estimates, each with its own noise vector $\varepsilon$ held fixed along the path and $\varepsilon^\top (\partial f/\partial x) \varepsilon$ in place of the trace; they scatter around the exact curve and their mean approaches it as draws are added."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

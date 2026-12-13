@@ -8,9 +8,9 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { TrainInput } from '../_shared/autoencoder-run.stage'
@@ -140,7 +140,7 @@ export function RqVaeTraining() {
       cartesian(
         view
           ? [
-              points([{ name: 'encoder outputs z_e', ...view.encoder, colour: tokens.muted, size: 3, opacity: 0.7 }]),
+              points([{ name: 'encoder outputs $z_e$', ...view.encoder, colour: tokens.muted, size: 3, opacity: 0.7 }]),
               points(
                 view.latent.map((g, k) => ({
                   name: `stage-1 codeword ${k + 1}`,
@@ -152,7 +152,13 @@ export function RqVaeTraining() {
               ),
             ]
           : [],
-        { figure: fig, title: 'latent space', aspect: 'equal', x: { label: 'latent z₁' }, y: { label: 'latent z₂' } },
+        {
+          figure: fig,
+          title: 'latent space',
+          aspect: 'equal',
+          x: { label: 'latent $z_1$' },
+          y: { label: 'latent $z_2$' },
+        },
       ),
     [view, slot, fade, tokens],
   )
@@ -179,8 +185,8 @@ export function RqVaeTraining() {
           figure: fig,
           title: 'data space',
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-3, 3] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-3, 3] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       ),
     [drawn, view, slot, fade, tokens],
@@ -204,7 +210,7 @@ export function RqVaeTraining() {
           figure: fig,
           title: 'error after each stage',
           x: { label: 'Adam step', limits: [0, trained?.input.options.steps ?? steps] },
-          y: { label: 'mean ‖z_e − ẑ⁽ᵈ⁾‖²', scale: 'log' },
+          y: { label: 'mean $\\|z_e - \\hat{z}^{(d)}\\|^2$', scale: 'log' },
         },
       ),
     [history, D, trained, steps],
@@ -257,15 +263,15 @@ export function RqVaeTraining() {
       height="auto"
       title="Training an RQ-VAE"
       playback={playback}
-      caption={`An RQ-VAE with a two-dimensional latent, trained by Adam on ${N} points: encoder and decoder are multilayer perceptrons with two hidden layers of 32 units, each of the D stages has its own codebook of K codewords, started from residual k-means of the encoder outputs, and the training runs in the browser and fills in as it goes. Top left: the encoder outputs z_e (grey) and the quantised latents after the stage chosen, coloured by stage-1 codeword. Top right: the data (grey) and its reconstructions decoded from the first d stages. Bottom left: the mean squared distance between z_e and its quantisation after each stage over training, one line per stage, darker for later stages; each stage removes a share of what the stages before it left. Bottom right: the code tree, stage 1 at the top. Each bar is one occupied code prefix and spans the training points that share it, so wide bars are popular prefixes and the bottom row holds the distinct whole codes. Step the stages used d from 1 to D to watch clusters split inside clusters. Coding is greedy: the error averaged over the data falls at every stage, but one point's error can rise.${status ? ` (${status})` : ''}`}
+      caption={`An RQ-VAE with a two-dimensional latent, trained by Adam on ${N} points: encoder and decoder are multilayer perceptrons with two hidden layers of 32 units, each of the $D$ stages has its own codebook of $K$ codewords, started from residual k-means of the encoder outputs, and the training runs in the browser and fills in as it goes. Top left: the encoder outputs $z_e$ (grey) and the quantised latents after the stage chosen, coloured by stage-1 codeword. Top right: the data (grey) and its reconstructions decoded from the first $d$ stages. Bottom left: the mean squared distance between $z_e$ and its quantisation after each stage over training, one line per stage, darker for later stages; each stage removes a share of what the stages before it left. Bottom right: the code tree, stage 1 at the top. Each bar is one occupied code prefix and spans the training points that share it, so wide bars are popular prefixes and the bottom row holds the distinct whole codes. Step the stages used $d$ from 1 to $D$ to watch clusters split inside clusters. Coding is greedy: the error averaged over the data falls at every stage, but one point's error can rise.${status ? ` (${status})` : ''}`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel columns={4} collapsible={false}>
             <Select label="data" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
-            <Select label="codewords per stage K" value={codes} options={SIZES} onChange={(v) => set({ codes: v })} />
-            <NumberField label="stages D" value={depth} onChange={(v) => set({ depth: v })} min={1} max={4} integer />
+            <Select label="codewords per stage $K$" value={codes} options={SIZES} onChange={(v) => set({ codes: v })} />
+            <NumberField label="stages $D$" value={depth} onChange={(v) => set({ depth: v })} min={1} max={4} integer />
             <NumberField
-              label="stages used d (at most D)"
+              label="stages used $d$ (at most $D$)"
               value={shownStages}
               onChange={(v) => set({ shownStages: v })}
               min={1}
@@ -273,13 +279,12 @@ export function RqVaeTraining() {
               integer
             />
             <NumberField
-              label="commitment weight β"
+              label="commitment weight $\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0}
               max={2}
               ladder={[0.1, 0.25, 1]}
-              slider={false}
             />
             <NumberField
               label="Adam steps"
@@ -289,17 +294,8 @@ export function RqVaeTraining() {
               max={4000}
               integer
               ladder={[300, 600, 1500]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </ControlPanel>
           <Player
             controller={playback}

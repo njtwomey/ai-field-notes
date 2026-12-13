@@ -111,7 +111,7 @@ export function OneStandardErrorCurve() {
       return cartesian(
         [
           lines([
-            { name: '±1 SE', ...view.bars, colour: tk.tab0, width: 1, opacity },
+            { name: '$\\pm 1$ SE', ...view.bars, colour: tk.tab0, width: 1, opacity },
             { name: `${folds}-fold CV`, x: LAMBDAS, y: r.cv, colour: tk.tab0, markers: true, opacity },
             { name: 'true error', x: LAMBDAS, y: r.truth, colour: tk.fg, opacity },
           ]),
@@ -141,7 +141,7 @@ export function OneStandardErrorCurve() {
         ],
         {
           figure: fig,
-          x: { label: 'ridge penalty λ (larger is simpler)', scale: 'log' },
+          x: { label: 'ridge penalty $\\lambda$ (larger is simpler)', scale: 'log' },
           y: { label: 'mean squared error' },
         },
       )
@@ -151,13 +151,13 @@ export function OneStandardErrorCurve() {
   return (
     <FigureFrame
       readouts={[
-        { label: 'penalty', value: at(r.best), group: 'K-fold minimum' },
+        { label: 'penalty', value: at(r.best), group: '$K$-fold minimum' },
         {
-          label: 'CV ± SE',
+          label: 'CV $\\pm$ SE',
           value: `${formatNumber(r.cv[r.best])} ± ${formatNumber(r.se[r.best])}`,
-          group: 'K-fold minimum',
+          group: '$K$-fold minimum',
         },
-        { label: 'true error', value: formatNumber(r.truth[r.best]), group: 'K-fold minimum' },
+        { label: 'true error', value: formatNumber(r.truth[r.best]), group: '$K$-fold minimum' },
         { label: 'penalty', value: at(r.chosen), group: 'one-standard-error choice' },
         {
           label: 'CV (threshold)',
@@ -181,31 +181,28 @@ export function OneStandardErrorCurve() {
             max={999}
             integer
             ladder={[1, 2, 3, 4]}
-            slider={false}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={40}
             max={400}
             integer
             ladder={[40, 60, 120, 400]}
-            slider={false}
           />
           <NumberField
-            label="folds K"
+            label="folds $K$"
             value={state.folds}
             onChange={(v) => set({ folds: v })}
             min={3}
             max={20}
             integer
             ladder={[3, 5, 10, 20]}
-            slider={false}
           />
         </>
       }
-      caption={`Ridge regression on n rows of ${D} standard-normal inputs with true coefficients 0.85^(j−1) and unit noise, cross-validated over eleven penalties with K folds (the same folds for every penalty). Each K-fold error carries a bar of ±1 standard error, the standard deviation of its K fold errors over √K. The dashed horizontal line is the threshold, the minimum plus its standard error; the highlighted points lie under it, and the rule picks the largest penalty among them. The curve without bars or points is the true error of each ridge fit to all n rows, measured on ${TEST} fresh rows. The defaults are the worked example: the minimum is at λ = 3.16 and the rule moves one step to λ = 10, which costs 0.14 of true error. Change the seed to see the two choices move between data sets, and raise n to see the bars shrink and the choices draw together.`}
+      caption={`Ridge regression on $n$ rows of ${D} standard-normal inputs with true coefficients $0.85^{j-1}$ and unit noise, cross-validated over eleven penalties with $K$ folds (the same folds for every penalty). Each $K$-fold error carries a bar of $\\pm 1$ standard error, the standard deviation of its $K$ fold errors over $\\sqrt{K}$. The dashed horizontal line is the threshold, the minimum plus its standard error; the highlighted points lie under it, and the rule picks the largest penalty among them. The curve without bars or points is the true error of each ridge fit to all $n$ rows, measured on ${TEST} fresh rows. The defaults are the worked example: the minimum is at $\\lambda = 3.16$ and the rule moves one step to $\\lambda = 10$, which costs 0.14 of true error. Change the seed to see the two choices move between data sets, and raise $n$ to see the bars shrink and the choices draw together.`}
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} build={build} />

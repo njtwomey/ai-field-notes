@@ -37,9 +37,9 @@ export function PulseSpectrum() {
   const yRange = useHeld([0, ...magnitude])
   const build = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: '|X(e^{iω})|', x: OMEGA_PI, y: magnitude, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: '$|X(e^{i\\omega})|$', x: OMEGA_PI, y: magnitude, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'ω / π', limits: [-3, 3] },
+        x: { label: '$\\omega / \\pi$', limits: [-3, 3] },
         y: { label: 'magnitude', limits: yRange },
       }),
     [magnitude, yRange, tk],
@@ -50,10 +50,10 @@ export function PulseSpectrum() {
       width="fill"
       height="auto"
       title="The DTFT of a pulse"
-      caption="A rectangular pulse of L ones has DTFT magnitude |sin(ωL/2) / sin(ω/2)|, the Dirichlet kernel. The pattern repeats every 2π, because e^{iωn} does. The peak height equals L, and the first nulls sit at ω = ±2π/L: a longer pulse gives a narrower spectrum."
+      caption="A rectangular pulse of $L$ ones has DTFT magnitude $|\sin(\omega L/2) / \sin(\omega/2)|$, the Dirichlet kernel. The pattern repeats every $2\pi$, because $e^{i\omega n}$ does. The peak height equals $L$, and the first nulls sit at $\omega = \pm 2\pi/L$: a longer pulse gives a narrower spectrum."
       controls={
         <NumberField
-          label="pulse length L"
+          label="pulse length $L$"
           value={values.length}
           onChange={(v) => set({ length: v })}
           min={1}
@@ -64,8 +64,8 @@ export function PulseSpectrum() {
         />
       }
       readouts={[
-        { label: 'peak |X(e^{i0})| = L', value: values.length },
-        { label: 'first null at ω/π', value: formatNumber(2 / values.length) },
+        { label: 'peak $|X(e^{i0})| = L$', value: values.length },
+        { label: 'first null at $\\omega/\\pi$', value: formatNumber(2 / values.length) },
       ]}
     >
       <ResponsiveChart aspect={720 / 260} narrowAspect={1.4} build={build} />

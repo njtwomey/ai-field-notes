@@ -4,16 +4,16 @@ import { cartesian, histogram, lines, points, polygons } from 'omai-render/chart
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useOverlay,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { trapezoid } from 'omai-engine/numerics/quadrature'
@@ -79,10 +79,10 @@ const KNOT_GAP_Y = 0.1
 
 const LABELS: Record<MapId, string> = {
   custom: 'custom',
-  affine: 'y = ax',
-  exp: 'y = eˣ',
-  logistic: 'y = σ(2x)',
-  ramp: 'y = x + c tanh 3x',
+  affine: '$y = ax$',
+  exp: '$y = e^x$',
+  logistic: '$y = \\sigma(2x)$',
+  ramp: '$y = x + c \\tanh 3x$',
 }
 
 function transform(id: MapId, a: number, c: number, knots: Vec2[]): Transform {
@@ -434,7 +434,7 @@ export function DensityTransform() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'g', ...curve, colour: tk.fg }]),
+          lines([{ name: '$g$', ...curve, colour: tk.fg }]),
           ...(paths
             ? [
                 lines([{ ...broken(paths.main), colour: tk.muted, width: 1 }]),
@@ -447,7 +447,7 @@ export function DensityTransform() {
             { name: 'band', ...overlay.arc, colour: tk.fg, width: 4 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y = g(x)', limits: yRange } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$y = g(x)$', limits: yRange } },
       ),
     [curve, paths, overlay, yRange, tk],
   )
@@ -461,17 +461,17 @@ export function DensityTransform() {
             range: yRange,
             weights: weightOf(yRange),
             horizontal: true,
-            name: 'samples of Y',
+            name: 'samples of $Y$',
             colour: tk.tab1,
             opacity: 0.5,
           }),
           ...(state.jacobian
-            ? [lines([{ name: 'p_Y(y)', x: xsOf(rightCurves.target), y: ysOf(rightCurves.target), colour: tk.tab1 }])]
+            ? [lines([{ name: '$p_Y(y)$', x: xsOf(rightCurves.target), y: ysOf(rightCurves.target), colour: tk.tab1 }])]
             : [
                 shapesLayer(tk, [fill(rightCurves.gap, 2, 0.22)]),
                 lines([
                   {
-                    name: 'p_X(g⁻¹(y)), no Jacobian',
+                    name: '$p_X(g^{-1}(y))$, no Jacobian',
                     x: xsOf(rightCurves.naive),
                     y: ysOf(rightCurves.naive),
                     colour: tk.tab2,
@@ -482,7 +482,7 @@ export function DensityTransform() {
           shapesLayer(tk, overlay.right),
           lines([{ ...broken(overlay.rightGuides), colour: tk.muted, width: 1, dash: 'dashed' }]),
         ],
-        { figure: fig, x: { label: 'density of y', limits: [0, rightMax] }, y: { limits: yRange } },
+        { figure: fig, x: { label: '$p_Y(y)$', limits: [0, rightMax] }, y: { limits: yRange } },
       ),
     [ys, yRange, weightOf, state.jacobian, rightCurves, paths, overlay, rightMax, tk],
   )
@@ -495,11 +495,11 @@ export function DensityTransform() {
             bins: BINS,
             range: X_RANGE,
             weights: weightOf(X_RANGE),
-            name: 'samples of X',
+            name: 'samples of $X$',
             colour: tk.tab0,
             opacity: 0.5,
           }),
-          lines([{ name: 'p_X(x)', x: xsOf(curves.source), y: ysOf(curves.source), colour: tk.tab0 }]),
+          lines([{ name: '$p_X(x)$', x: xsOf(curves.source), y: ysOf(curves.source), colour: tk.tab0 }]),
           ...(paths
             ? [
                 lines([{ ...broken(paths.bottom), colour: tk.muted, width: 1 }]),
@@ -509,7 +509,7 @@ export function DensityTransform() {
           shapesLayer(tk, overlay.bottom),
           lines([{ ...broken(overlay.bottomGuides), colour: tk.muted, width: 1, dash: 'dashed' }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'p_X(x)', limits: [0, bottomMax] } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$p_X(x)$', limits: [0, bottomMax] } },
       ),
     [xs, weightOf, curves, paths, overlay, bottomMax, tk],
   )
@@ -520,13 +520,7 @@ export function DensityTransform() {
       height="auto"
       title="Stretching space thins out density"
       caption={
-        <>
-          X is Gaussian with mean μ and standard deviation σ (histogram and curve below); Y = g(X) is on the right,
-          sharing the y-axis of g. Hover over any panel to follow a band of x values through g: its image is wider where
-          g is steep, and the same probability spread over it gives a lower density. Click to pin the band, and click
-          again or press Esc to release it. In the custom map, drag the knots to reshape g. Turn off the Jacobian factor
-          to plot p_X(g⁻¹(y)) alone: it no longer matches the histogram, and its total area is not 1.
-        </>
+        '$X$ is Gaussian with mean $\\mu$ and standard deviation $\\sigma$ (histogram and curve below); $Y = g(X)$ is on the right, sharing the $y$-axis of $g$. Hover over any panel to follow a band of $x$ values through $g$: its image is wider where $g$ is steep, and the same probability spread over it gives a lower density. Click to pin the band, and click again or press Esc to release it. In the custom map, drag the knots to reshape $g$. Turn off the Jacobian factor to plot $p_X(g^{-1}(y))$ alone: it no longer matches the histogram, and its total area is not 1.'
       }
       controls={
         <>
@@ -537,7 +531,7 @@ export function DensityTransform() {
             options={(Object.keys(LABELS) as MapId[]).map((k) => ({ value: k, label: LABELS[k] }))}
           />
           <NumberField
-            label="source mean μ"
+            label="source mean $\mu$"
             value={m}
             onChange={(mu) => set({ mu })}
             min={-1.5}
@@ -545,7 +539,7 @@ export function DensityTransform() {
             step={0.05}
           />
           <NumberField
-            label="source standard deviation σ"
+            label="source standard deviation $\sigma$"
             value={s}
             onChange={(sigma) => set({ sigma })}
             min={0.25}
@@ -560,11 +554,15 @@ export function DensityTransform() {
             width="auto"
           />
           <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={1} max={20} integer />
-          <Toggle label="Jacobian factor |dg⁻¹/dy|" value={state.jacobian} onChange={(jacobian) => set({ jacobian })} />
+          <Toggle
+            label="Jacobian factor $|dg^{-1}/dy|$"
+            value={state.jacobian}
+            onChange={(jacobian) => set({ jacobian })}
+          />
           <Toggle label="show sample paths" value={state.paths} onChange={(v) => set({ paths: v })} />
           {state.id === 'affine' && (
             <NumberField
-              label="slope a"
+              label="slope $a$"
               value={state.slope}
               onChange={(slope) => set({ slope })}
               min={0.25}
@@ -574,7 +572,7 @@ export function DensityTransform() {
           )}
           {state.id === 'ramp' && (
             <NumberField
-              label="step height c"
+              label="step height $c$"
               value={state.ramp}
               onChange={(ramp) => set({ ramp })}
               min={0}
@@ -590,12 +588,15 @@ export function DensityTransform() {
         </>
       }
       readouts={[
-        { label: 'variance σ²', value: formatNumber(s * s) },
-        { label: 'stretch Δy/Δx', value: formatNumber((yb - ya) / (b - a)) },
-        { label: 'P(X in x-band)', value: formatNumber(massX) },
-        { label: state.jacobian ? '∫ p_Y over y-band' : '∫ p_X(g⁻¹(y)) over y-band', value: formatNumber(massY) },
+        { label: 'variance $\\sigma^2$', value: formatNumber(s * s) },
+        { label: 'stretch $\\Delta y/\\Delta x$', value: formatNumber((yb - ya) / (b - a)) },
+        { label: '$P(X$ in $x$-band)', value: formatNumber(massX) },
         {
-          label: state.jacobian ? '∫ p_Y dy' : '∫ p_X(g⁻¹(y)) dy',
+          label: state.jacobian ? '$\\int p_Y$ over $y$-band' : '$\\int p_X(g^{-1}(y))$ over $y$-band',
+          value: formatNumber(massY),
+        },
+        {
+          label: state.jacobian ? '$\\int p_Y \\, dy$' : '$\\int p_X(g^{-1}(y)) \\, dy$',
           value: state.jacobian ? '1.00' : `${curves.naiveMass.toFixed(2)}, not 1`,
         },
         ...(pinned ? [{ label: 'band', value: 'pinned' }] : []),

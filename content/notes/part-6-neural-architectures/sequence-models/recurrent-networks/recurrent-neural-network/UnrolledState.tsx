@@ -55,13 +55,13 @@ export function UnrolledState() {
       cartesian(
         [
           lines([
-            { name: 'input xₜ', x: STEPS, y: inputs.map((x) => x[0] ?? 0), colour: t.tab0, markers: true },
-            { name: 'RMS of hₜ', x: STEPS, y: sizes, colour: t.tab1, width: 2.5 },
+            { name: 'input $x_t$', x: STEPS, y: inputs.map((x) => x[0] ?? 0), colour: t.tab0, markers: true },
+            { name: 'RMS of $\\mathbf{h}_t$', x: STEPS, y: sizes, colour: t.tab1, width: 2.5 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'step t', limits: [0.5, T + 0.5] },
+          x: { label: 'step $t$', limits: [0.5, T + 0.5] },
           y: { label: 'value', limits: [-PEAK - 0.3, PEAK + 0.3] },
         },
       ),
@@ -80,14 +80,14 @@ export function UnrolledState() {
             ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
             centre: 0,
             range: [-1, 1],
-            label: 'hₜ,ᵢ',
+            label: '$h_{t,i}$',
             cellText: (v, row, col) => `unit ${row + 1}, step ${col + 1}: ${formatNumber(v)}`,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'step t', limits: [0.5, T + 0.5] },
-          y: { label: 'hidden unit i', limits: [0.5, N + 0.5] },
+          x: { label: 'step $t$', limits: [0.5, T + 0.5] },
+          y: { label: 'hidden unit $i$', limits: [0.5, N + 0.5] },
         },
       ),
     [field, t],
@@ -98,10 +98,10 @@ export function UnrolledState() {
       width="fill"
       height="auto"
       title="One input, remembered by the hidden state"
-      caption={`A recurrent network with 12 tanh units and random recurrent weights rescaled to spectral radius ρ reads a sequence that is zero except for one pulse. Drag the pulse on the top chart to change its step and height. The heat map shows every hidden unit at every step: the pulse writes a pattern into the state, and the recurrence carries it forward while it fades. With ρ below 1 the state shrinks by roughly a constant factor per step, so the input is forgotten geometrically. Near ρ = 1 the trace lasts for tens of steps. Above 1 the state no longer fades: the network keeps itself active after the pulse, at a level that no longer depends on how large the pulse was.`}
+      caption={`A recurrent network with 12 tanh units and random recurrent weights rescaled to spectral radius $\\rho$ reads a sequence that is zero except for one pulse. Drag the pulse on the top chart to change its step and height. The heat map shows every hidden unit at every step: the pulse writes a pattern into the state, and the recurrence carries it forward while it fades. With $\\rho$ below 1 the state shrinks by roughly a constant factor per step, so the input is forgotten geometrically. Near $\\rho = 1$ the trace lasts for tens of steps. Above 1 the state no longer fades: the network keeps itself active after the pulse, at a level that no longer depends on how large the pulse was.`}
       controls={
         <NumberField
-          label="spectral radius ρ"
+          label="spectral radius $\rho$"
           value={rho}
           onChange={(v) => set({ rho: v })}
           min={0.1}
@@ -110,7 +110,7 @@ export function UnrolledState() {
         />
       }
       readouts={[
-        { label: 'RMS of h at the pulse', value: formatNumber(at) },
+        { label: 'RMS of $\\mathbf{h}$ at the pulse', value: formatNumber(at) },
         { label: '10 steps later', value: later === undefined ? '–' : formatNumber(later) },
         { label: 'factor per step', value: Number.isFinite(perStep) ? formatNumber(perStep) : '–' },
         { label: 'steps until below 1% of the peak', value: span === undefined ? 'not within 40 steps' : String(span) },

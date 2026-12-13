@@ -41,7 +41,7 @@ export function StepSizeExplorer() {
 
   const { surface } = problem
   const loss = useMemo(
-    () => heatmap(surface.z, { x: surface.w, y: surface.b, ramp: palette.sequential, label: 'log₁₀ MSE' }),
+    () => heatmap(surface.z, { x: surface.w, y: surface.b, ramp: palette.sequential, label: '$\\log_{10}$ MSE' }),
     [surface],
   )
   const buildSurface = useCallback(
@@ -62,8 +62,8 @@ export function StepSizeExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'w', limits: [surface.w[0], surface.w[surface.w.length - 1]] },
-          y: { label: 'b', limits: [surface.b[0], surface.b[surface.b.length - 1]] },
+          x: { label: '$w$', limits: [surface.w[0], surface.w[surface.w.length - 1]] },
+          y: { label: '$b$', limits: [surface.b[0], surface.b[surface.b.length - 1]] },
         },
       ),
     [loss, run, surface, tokens],
@@ -93,11 +93,11 @@ export function StepSizeExplorer() {
       width="fill"
       height="auto"
       title="Step size on a quadratic loss"
-      caption="Left: log₁₀ MSE of a line fit over slope w and intercept b, with the gradient-descent path from the start point. Drag the dot to move the start. Right: the excess loss per step on a log scale, so a straight line means a constant rate. Try the presets, then push η past 2/λ_max."
+      caption="Left: $\log_{10}$ MSE of a line fit over slope $w$ and intercept $b$, with the gradient-descent path from the start point. Drag the dot to move the start. Right: the excess loss per step on a log scale, so a straight line means a constant rate. Try the presets, then push $\eta$ past $2/\lambda_{\max}$."
       controls={
         <>
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={lr}
             onChange={(v) => set({ logLr: roundLog(log10(v)) })}
             min={10 ** -3}
@@ -134,9 +134,12 @@ export function StepSizeExplorer() {
         </>
       }
       readouts={[
-        { label: 'η', value: formatNumber(lr) },
-        { label: 'η / (2/λ_max)', value: formatNumber(ratio) },
-        { label: 'κ = λ_max/λ_min', value: formatNumber(problem.lambdaMax / problem.lambdaMin) },
+        { label: '$\\eta$', value: formatNumber(lr) },
+        { label: '$\\eta / (2/\\lambda_{\\max})$', value: formatNumber(ratio) },
+        {
+          label: '$\\kappa = \\lambda_{\\max}/\\lambda_{\\min}$',
+          value: formatNumber(problem.lambdaMax / problem.lambdaMin),
+        },
         { label: 'regime', value: regime },
         {
           label: 'final excess loss',

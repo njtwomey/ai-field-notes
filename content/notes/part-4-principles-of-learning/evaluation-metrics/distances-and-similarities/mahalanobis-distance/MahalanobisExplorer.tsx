@@ -12,8 +12,8 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -35,9 +35,9 @@ const PHI = Array.from({ length: STEPS }, (_, i) => (2 * Math.PI * i) / (STEPS -
 const LIMITS: [number, number] = [-4.2, 4.2]
 
 const PRESETS: { value: Preset; label: string }[] = [
-  { value: 'correlated', label: 'High positive correlation (ρ = 0.85)' },
-  { value: 'negative', label: 'Strong negative correlation (ρ = -0.80)' },
-  { value: 'anisotropic', label: 'Uncorrelated anisotropic (σ_x ≫ σ_y)' },
+  { value: 'correlated', label: 'High positive correlation ($\\rho = 0.85$)' },
+  { value: 'negative', label: 'Strong negative correlation ($\\rho = -0.80$)' },
+  { value: 'anisotropic', label: 'Uncorrelated anisotropic ($\\sigma_x \\gg \\sigma_y$)' },
   { value: 'isotropic', label: 'Standard isotropic (spherical)' },
 ]
 const PRESET_VALUES: Record<Preset, { sx: number; sy: number; rho: number; a: Vec2; b: Vec2 }> = {
@@ -126,10 +126,10 @@ export function MahalanobisExplorer() {
       cartesian(
         [
           lines([
-            { name: 'x₁ axis', x: [-4, 4], y: [0, 0], ...muted, dash: 'dashed' },
-            { name: 'x₂ axis', x: [0, 0], y: [-4, 4], ...muted, dash: 'dashed' },
+            { name: '$x_1$ axis', x: [-4, 4], y: [0, 0], ...muted, dash: 'dashed' },
+            { name: '$x_2$ axis', x: [0, 0], y: [-4, 4], ...muted, dash: 'dashed' },
             ...ellipses.map((el, i) => ({
-              name: `${el.k}σ contour`,
+              name: `${el.k}$\\sigma$ contour`,
               x: el.x,
               y: el.y,
               colour: slot[i],
@@ -150,7 +150,7 @@ export function MahalanobisExplorer() {
             },
           ]),
           points([{ name: 'Sample cloud', x: dataCloud.x, y: dataCloud.y, size: 4, colour: tk.muted, opacity: 0.7 }]),
-          points([{ name: 'Mean μ', x: [MU[0]], y: [MU[1]], size: 7, colour: slot[3] }]),
+          points([{ name: 'Mean $\\mu$', x: [MU[0]], y: [MU[1]], size: 7, colour: slot[3] }]),
           lines([
             { name: 'Chord to A', x: [MU[0], pointA[0]], y: [MU[1], pointA[1]], colour: slot[4], ...thin },
             {
@@ -169,8 +169,8 @@ export function MahalanobisExplorer() {
               x: [pointA[0], pointB[0]],
               y: [pointA[1], pointB[1]],
               labels: [
-                `A: d_E=${fmt(distA.euc, 2)}, D_M=${fmt(distA.mah, 2)}`,
-                `B: d_E=${fmt(distB.euc, 2)}, D_M=${fmt(distB.mah, 2)}`,
+                `A: $d_E$ = ${fmt(distA.euc, 2)}, $D_M$ = ${fmt(distA.mah, 2)}`,
+                `B: $d_E$ = ${fmt(distB.euc, 2)}, $D_M$ = ${fmt(distB.mah, 2)}`,
               ],
               symbol: 'none',
               labelOffset: [6, -12],
@@ -182,8 +182,8 @@ export function MahalanobisExplorer() {
           figure: fig,
           title: 'Original data space (correlated)',
           aspect: 'equal',
-          x: { label: 'x₁', limits: LIMITS },
-          y: { label: 'x₂', limits: LIMITS },
+          x: { label: '$x_1$', limits: LIMITS },
+          y: { label: '$x_2$', limits: LIMITS },
         },
       ),
     // slot, muted and thin are derived from tk.
@@ -196,10 +196,10 @@ export function MahalanobisExplorer() {
       cartesian(
         [
           lines([
-            { name: 'z₁ axis', x: [-4, 4], y: [0, 0], ...muted, dash: 'dashed' },
-            { name: 'z₂ axis', x: [0, 0], y: [-4, 4], ...muted, dash: 'dashed' },
+            { name: '$z_1$ axis', x: [-4, 4], y: [0, 0], ...muted, dash: 'dashed' },
+            { name: '$z_2$ axis', x: [0, 0], y: [-4, 4], ...muted, dash: 'dashed' },
             ...RINGS.map((k, i) => ({
-              name: `${k}σ circle`,
+              name: `${k}$\\sigma$ circle`,
               x: PHI.map((p) => k * Math.cos(p)),
               y: PHI.map((p) => k * Math.sin(p)),
               colour: slot[i],
@@ -229,8 +229,8 @@ export function MahalanobisExplorer() {
           figure: fig,
           title: 'Whitened space (isotropic)',
           aspect: 'equal',
-          x: { label: 'z₁ (whitened)', limits: LIMITS },
-          y: { label: 'z₂ (whitened)', limits: LIMITS },
+          x: { label: '$z_1$ (whitened)', limits: LIMITS },
+          y: { label: '$z_2$ (whitened)', limits: LIMITS },
         },
       ),
     // slot, muted and thin are derived from tk.
@@ -259,17 +259,17 @@ export function MahalanobisExplorer() {
     {
       title: 'Point A measurements',
       items: [
-        { label: 'Euclidean distance d_E(μ, A)', value: fmt(distA.euc, 3) },
-        { label: 'Mahalanobis distance D_M(μ, A)', value: fmt(distA.mah, 3) },
-        { label: 'whitened coordinate z_A', value: `(${fmt(distA.z[0], 2)}, ${fmt(distA.z[1], 2)})` },
+        { label: 'Euclidean distance $d_E(\\mu, A)$', value: fmt(distA.euc, 3) },
+        { label: 'Mahalanobis distance $D_M(\\mu, A)$', value: fmt(distA.mah, 3) },
+        { label: 'whitened coordinate $z_A$', value: `(${fmt(distA.z[0], 2)}, ${fmt(distA.z[1], 2)})` },
       ],
     },
     {
       title: 'Point B measurements',
       items: [
-        { label: 'Euclidean distance d_E(μ, B)', value: fmt(distB.euc, 3) },
-        { label: 'Mahalanobis distance D_M(μ, B)', value: fmt(distB.mah, 3) },
-        { label: 'whitened coordinate z_B', value: `(${fmt(distB.z[0], 2)}, ${fmt(distB.z[1], 2)})` },
+        { label: 'Euclidean distance $d_E(\\mu, B)$', value: fmt(distB.euc, 3) },
+        { label: 'Mahalanobis distance $D_M(\\mu, B)$', value: fmt(distB.mah, 3) },
+        { label: 'whitened coordinate $z_B$', value: `(${fmt(distB.z[0], 2)}, ${fmt(distB.z[1], 2)})` },
       ],
     },
     {
@@ -296,22 +296,39 @@ export function MahalanobisExplorer() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel columns={3}>
-            <NumberField label="σ_x (scale 1)" value={sigmaX} min={0.5} max={2.5} step={0.1} onChange={setSigmaX} />
-            <NumberField label="σ_y (scale 2)" value={sigmaY} min={0.5} max={2.5} step={0.1} onChange={setSigmaY} />
-            <NumberField label="correlation ρ" value={rho} min={-0.92} max={0.92} step={0.04} onChange={setRho} />
+            <NumberField
+              label="$\sigma_x$ (scale 1)"
+              value={sigmaX}
+              min={0.5}
+              max={2.5}
+              step={0.1}
+              onChange={setSigmaX}
+            />
+            <NumberField
+              label="$\sigma_y$ (scale 2)"
+              value={sigmaY}
+              min={0.5}
+              max={2.5}
+              step={0.1}
+              onChange={setSigmaY}
+            />
+            <NumberField label="correlation $\rho$" value={rho} min={-0.92} max={0.92} step={0.04} onChange={setRho} />
           </ControlPanel>
           <div className="flex flex-wrap items-end gap-4">
             <Select label="preset geometry" options={PRESETS} value={preset} onChange={applyPreset} />
             <Readouts
               items={[
-                { label: 'eigenvalues (λ₁, λ₂)', value: `(${fmt(lambda1, 2)}, ${fmt(lambda2, 2)})` },
-                { label: 'ranking status', value: hasInversion ? 'Inverted! d_E ≠ D_M order' : 'Consistent ranking' },
+                { label: 'eigenvalues $(\\lambda_1, \\lambda_2)$', value: `(${fmt(lambda1, 2)}, ${fmt(lambda2, 2)})` },
+                {
+                  label: 'ranking status',
+                  value: hasInversion ? 'Inverted: Euclidean and Mahalanobis orders differ' : 'Consistent ranking',
+                },
               ]}
             />
           </div>
         </div>
       }
-      caption="Left: Data space with covariance ellipse contours at 1σ, 2σ, and 3σ. Draggable test points A and B illustrate how Euclidean distance can severely misjudge likelihood under correlated or anisotropic variance. Right: Whitened space z = Σ^(-1/2)(x - μ). Here, covariance is rotated and normalised to the identity matrix, turning ellipses into standard concentric circles where Euclidean distance exactly equals Mahalanobis distance."
+      caption="Left: Data space with covariance ellipse contours at $1\sigma$, $2\sigma$, and $3\sigma$. Draggable test points A and B illustrate how Euclidean distance can severely misjudge likelihood under correlated or anisotropic variance. Right: Whitened space $z = \Sigma^{-1/2}(x - \mu)$. Here, covariance is rotated and normalised to the identity matrix, turning ellipses into standard concentric circles where Euclidean distance exactly equals Mahalanobis distance."
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-2">

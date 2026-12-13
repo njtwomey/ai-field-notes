@@ -10,9 +10,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -44,7 +44,7 @@ const STRUCTURES: { value: Structure; label: string }[] = [
   { value: 'none', label: 'no structure' },
 ]
 const METHODS: { value: Method; label: string }[] = [
-  { value: 'svd', label: 'best rank k (SVD)' },
+  { value: 'svd', label: 'best rank $k$ (SVD)' },
   { value: 'linformer', label: 'Linformer, pooled' },
   { value: 'nystrom', label: 'Nyström' },
   { value: 'lsh', label: 'LSH buckets' },
@@ -107,7 +107,7 @@ export function LowRankHashing() {
   const top = useMemo(() => Math.max(...base.P.flat()), [base])
   const sv = base.singularValues.slice(0, 64).map((v) => Math.max(v, 1e-12))
   const idx = sv.map((_, i) => i + 1)
-  const label = { svd: 'best rank k', linformer: 'Linformer, pooled', nystrom: 'Nyström', lsh: 'LSH' }[method]
+  const label = { svd: 'best rank $k$', linformer: 'Linformer, pooled', nystrom: 'Nyström', lsh: 'LSH' }[method]
 
   const raster = useCallback(
     (z: number[][], title: string) => (fig: Figure) =>
@@ -125,21 +125,21 @@ export function LowRankHashing() {
         {
           figure: fig,
           title,
-          x: { label: 'key position j', limits: [-0.5, N - 0.5] },
-          y: { label: 'query position i', limits: [-0.5, N - 0.5], format: ROW_LABEL },
+          x: { label: 'key position $j$', limits: [-0.5, N - 0.5] },
+          y: { label: 'query position $i$', limits: [-0.5, N - 0.5], format: ROW_LABEL },
         },
       ),
     [top],
   )
   const buildExact = useMemo(() => raster(base.P, 'exact P'), [raster, base])
-  const buildApprox = useMemo(() => raster(approx, `${label}, k = ${k}`), [raster, approx, label, k])
+  const buildApprox = useMemo(() => raster(approx, `${label}, $k = ${k}$`), [raster, approx, label, k])
   const buildSpectrum = useCallback(
     (fig: Figure) =>
-      cartesian([points([{ name: 'σₜ', x: idx, y: sv, colour: t.tab0 }])], {
+      cartesian([points([{ name: '$\\sigma_t$', x: idx, y: sv, colour: t.tab0 }])], {
         figure: fig,
-        title: 'spectrum of P',
-        x: { label: 'index t (rank)', scale: 'log' },
-        y: { label: 'singular value σₜ', scale: 'log' },
+        title: 'spectrum of $\\mathbf{P}$',
+        x: { label: 'index $t$ (rank)', scale: 'log' },
+        y: { label: 'singular value $\\sigma_t$', scale: 'log' },
       }),
     [idx, sv, t],
   )
@@ -149,7 +149,7 @@ export function LowRankHashing() {
         [
           lines([
             {
-              name: 'best rank k',
+              name: 'best rank $k$',
               x: RANKS,
               y: base.curves.map((c) => c.svd),
               colour: t.fg,
@@ -176,7 +176,7 @@ export function LowRankHashing() {
         {
           figure: fig,
           title: 'error against budget',
-          x: { label: 'rank k, or keys scored per query', scale: 'log' },
+          x: { label: 'rank $k$, or keys scored per query', scale: 'log' },
           y: { label: 'share of weight misplaced', limits: [0, 1] },
         },
       ),
@@ -188,7 +188,7 @@ export function LowRankHashing() {
       value={k}
       min={1}
       max={64}
-      label="k"
+      label="$k$"
       onChange={(x) => set({ budget: Math.round(Math.min(64, Math.max(1, x))) })}
     />
   )
@@ -202,7 +202,7 @@ export function LowRankHashing() {
         <>
           <Select label="tokens" value={structure} options={STRUCTURES} onChange={(v) => set({ structure: v })} />
           <NumberField
-            label="sharpness β"
+            label="sharpness $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={1}
@@ -210,7 +210,7 @@ export function LowRankHashing() {
             step={0.5}
           />
           <NumberField
-            label="rank or keys per query k"
+            label="rank or keys per query $k$"
             value={budget}
             onChange={(v) => set({ budget: v })}
             min={1}
@@ -219,7 +219,7 @@ export function LowRankHashing() {
             ladder={[2, 4, 8, 16, 32]}
           />
           <NumberField
-            label="hashing rounds r"
+            label="hashing rounds $r$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={1}
@@ -229,10 +229,10 @@ export function LowRankHashing() {
           <Select label="approximation shown" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
         </>
       }
-      caption="128 tokens of width 16 whose queries and keys follow topics in runs, attention P = softmax(β Q Kᵀ). Top left: P. Top right: the chosen approximation at budget k. Bottom left: the singular values of P; with c topics, about c are large and the rest small, so P is close to rank c, until a larger β sharpens the attention and the tail rises. Bottom right: the share of each query's attention weight that each method puts in the wrong place (½ Σⱼ |P̂ᵢⱼ − Pᵢⱼ|, averaged over queries) against its budget: the rank k for the best rank-k matrix (the floor for any rank-k method), for Linformer with mean-pooling projections and for Nyström with segment-mean landmarks; the mean number of keys a query scores for LSH attention with 2 to 64 buckets and r rounds. Nyström's matrix can have negative entries and leaves the chart when its landmark matrix is ill-conditioned. Drag the vertical line in either bottom panel to set k; set the token structure, the sharpness, the hashing rounds and the approximation shown."
+      caption="128 tokens of width 16 whose queries and keys follow topics in runs, attention $\mathbf{P} = \mathrm{softmax}(\beta \mathbf{Q}\mathbf{K}^\top)$. Top left: $\mathbf{P}$. Top right: the chosen approximation at budget $k$. Bottom left: the singular values of $\mathbf{P}$; with $c$ topics, about $c$ are large and the rest small, so $\mathbf{P}$ is close to rank $c$, until a larger $\beta$ sharpens the attention and the tail rises. Bottom right: the share of each query's attention weight that each method puts in the wrong place ($\frac{1}{2} \sum_j |\hat{P}_{ij} - P_{ij}|$, averaged over queries) against its budget: the rank $k$ for the best rank-$k$ matrix (the floor for any rank-$k$ method), for Linformer with mean-pooling projections and for Nyström with segment-mean landmarks; the mean number of keys a query scores for LSH attention with 2 to 64 buckets and $r$ rounds. Nyström's matrix can have negative entries and leaves the chart when its landmark matrix is ill-conditioned. Drag the vertical line in either bottom panel to set $k$; set the token structure, the sharpness, the hashing rounds and the approximation shown."
       readouts={[
-        { label: `${label}, k = ${k}: misplaced`, value: formatNumber(Math.round(tvAt * 1000) / 1000) },
-        { label: 'σₖ₊₁ / σ₁', value: formatNumber(Math.round((1000 * (sv[k] ?? 0)) / sv[0]) / 1000) },
+        { label: `${label}, $k = ${k}$: misplaced`, value: formatNumber(Math.round(tvAt * 1000) / 1000) },
+        { label: '$\\sigma_{k+1} / \\sigma_1$', value: formatNumber(Math.round((1000 * (sv[k] ?? 0)) / sv[0]) / 1000) },
         {
           label: 'LSH nearest budget',
           value: `${nearestLsh.buckets} buckets, ${formatNumber(Math.round(nearestLsh.keys))} keys, ${formatNumber(Math.round(nearestLsh.tv * 1000) / 1000)}`,

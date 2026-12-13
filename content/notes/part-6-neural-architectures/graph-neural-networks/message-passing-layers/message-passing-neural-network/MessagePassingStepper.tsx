@@ -5,11 +5,11 @@ import {
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { bfs, graph } from 'omai-engine/graph'
@@ -155,10 +155,10 @@ export function MessagePassingStepper() {
   const received = round > 0 ? trace.received[round - 1] : null
   const phase =
     step === 0
-      ? 'Step 0: the initial features h⁽⁰⁾.'
+      ? 'Step 0: the initial features $h^{(0)}$.'
       : sending
-        ? `Round ${round}, messages: every neighbour w of node ${state.node} sends M = ${state.weighted ? 'w_vw · ' : ''}h_w⁽${round - 1}⁾.`
-        : `Round ${round}, update: every node sets h_v⁽${round}⁾ = h_v⁽${round - 1}⁾ + m_v⁽${round}⁾.`
+        ? `Round ${round}, messages: every neighbour $w$ of node ${state.node} sends $M = ${state.weighted ? 'w_{vw} \\cdot ' : ''}h_w^{(${round - 1})}$.`
+        : `Round ${round}, update: every node sets $h_v^{(${round})} = h_v^{(${round - 1})} + m_v^{(${round})}$.`
 
   return (
     <FigureFrame
@@ -181,13 +181,13 @@ export function MessagePassingStepper() {
           </div>
         </>
       }
-      caption={`${phase} The graph is the worked example's: a triangle 1–2–3 with a tail 3–4, scalar features h⁽⁰⁾ = (1, 2, 3, 4), message M = h_w (times the bond order w_vw when edge features are on) and update h_v + m_v. Node colour shows the current value; the dark rings mark the nodes whose initial features have reached the inspected node after the rounds completed so far, which grow by one hop per round. The readouts give the sum, mean and max of the messages the inspected node receives in the round shown, whichever aggregator the update uses: sum separates nodes 1 and 2 from the rest by count, mean and max do not count neighbours.`}
+      caption={`${phase} The graph is the worked example's: a triangle 1–2–3 with a tail 3–4, scalar features $h^{(0)} = (1, 2, 3, 4)$, message $M = h_w$ (times the bond order $w_{vw}$ when edge features are on) and update $h_v + m_v$. Node colour shows the current value; the dark rings mark the nodes whose initial features have reached the inspected node after the rounds completed so far, which grow by one hop per round. The readouts give the sum, mean and max of the messages the inspected node receives in the round shown, whichever aggregator the update uses: sum separates nodes 1 and 2 from the rest by count, mean and max do not count neighbours.`}
       readouts={[
         ...AGGREGATORS.map((a) => ({
           label: `${a} received by node ${state.node}${a === state.aggregate ? ' (used)' : ''}`,
           value: received ? formatNumber(received[a][v]) : '·',
         })),
-        { label: `h of node ${state.node}`, value: formatNumber(shown[v]) },
+        { label: `$h$ of node ${state.node}`, value: formatNumber(shown[v]) },
         { label: 'sum readout over nodes', value: formatNumber(shown.reduce((s, x) => s + x, 0)) },
       ]}
     >

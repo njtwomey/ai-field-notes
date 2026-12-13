@@ -124,13 +124,13 @@ export function LruRing() {
             { name: 'ring', ...inner, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
             { name: 'ring', ...outer, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
           ]),
-          points([{ name: 'eigenvalue λ', x: model.ev.re, y: model.ev.im, colour: tk.tab0 }]),
+          points([{ name: 'eigenvalue $\\lambda$', x: model.ev.re, y: model.ev.im, colour: tk.tab0 }]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'Re λ', limits: [-1.1, 1.1] },
-          y: { label: 'Im λ', limits: [-1.1, 1.1] },
+          x: { label: '$\\mathrm{Re}\\,\\lambda$', limits: [-1.1, 1.1] },
+          y: { label: '$\\mathrm{Im}\\,\\lambda$', limits: [-1.1, 1.1] },
         },
       ),
     [unit, inner, outer, model.ev, tk],
@@ -139,18 +139,30 @@ export function LruRing() {
     (fig: Figure) =>
       cartesian([lines([{ name: 'state impulse response', ...joined, colour: tk.tab0, width: 1, opacity: 0.45 }])], {
         figure: fig,
-        x: { label: 'step k', limits: [0, T - 1] },
-        y: { label: 'Re(γ λ^k)', limits: respRange },
+        x: { label: 'step $k$', limits: [0, T - 1] },
+        y: { label: '$\\mathrm{Re}(\\gamma \\lambda^k)$', limits: respRange },
       }),
     [joined, respRange, tk],
   )
   const buildKernel = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'kernel K_k = Re Σ C γ λ^k B', x: STEPS, y: model.kernel, colour: tk.tab3 }])], {
-        figure: fig,
-        x: { label: 'step k', limits: [0, T - 1] },
-        y: { label: 'kernel K_k', limits: kerRange },
-      }),
+      cartesian(
+        [
+          lines([
+            {
+              name: 'kernel $K_k = \\mathrm{Re} \\sum C \\gamma \\lambda^k B$',
+              x: STEPS,
+              y: model.kernel,
+              colour: tk.tab3,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step $k$', limits: [0, T - 1] },
+          y: { label: 'kernel $K_k$', limits: kerRange },
+        },
+      ),
     [model.kernel, kerRange, tk],
   )
   const buildOutput = useCallback(
@@ -158,12 +170,12 @@ export function LruRing() {
       cartesian(
         [
           lines([
-            { name: 'input u', x: STEPS, y: U, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'input $u$', x: STEPS, y: U, colour: tk.muted, width: 1, opacity: 0.7 },
             { name: 'scan', x: STEPS, y: model.scan, colour: tk.tab1 },
           ]),
           points([{ name: 'convolution', x: STEPS, y: model.conv, colour: tk.tab2, size: 5 }]),
         ],
-        { figure: fig, x: { label: 'step k', limits: [0, T - 1] }, y: { label: 'y_k', limits: yRange } },
+        { figure: fig, x: { label: 'step $k$', limits: [0, T - 1] }, y: { label: '$y_k$', limits: yRange } },
       ),
     [model.scan, model.conv, yRange, tk],
   )
@@ -173,21 +185,20 @@ export function LruRing() {
       width="fill"
       height="auto"
       title="Eigenvalues on a ring set the memory of a linear recurrence"
-      caption="The linear recurrent unit draws n eigenvalues uniformly on the ring r_min ≤ |λ| ≤ r_max of the complex plane, with phases from 0 to the maximum. Drag the lines labelled r_min and r_max along the real axis. Each state's impulse response Re(γλ^k) decays by |λ| per step and rotates by the phase. The input is 32 steps of noise followed by silence: the output keeps ringing for as long as the slowest eigenvalue remembers. The kernel K_k sums the responses with the output weights C. The scan (line) and the convolution with that kernel (dots) give the same output. Switch off the normalisation to see the state gain 1/(1 − |λ|²) blow up as r_max approaches 1."
+      caption="The linear recurrent unit draws $n$ eigenvalues uniformly on the ring $r_{\min} \le |\lambda| \le r_{\max}$ of the complex plane, with phases from 0 to the maximum. Drag the lines labelled $r_{\min}$ and $r_{\max}$ along the real axis. Each state's impulse response $\mathrm{Re}(\gamma\lambda^k)$ decays by $|\lambda|$ per step and rotates by the phase. The input is 32 steps of noise followed by silence: the output keeps ringing for as long as the slowest eigenvalue remembers. The kernel $K_k$ sums the responses with the output weights $C$. The scan (line) and the convolution with that kernel (dots) give the same output. Switch off the normalisation to see the state gain $1/(1 - |\lambda|^2)$ blow up as $r_{\max}$ approaches 1."
       controls={
         <>
           <NumberField
-            label="max phase (× π)"
+            label="max phase ($\times \pi$)"
             value={phase}
             onChange={(v) => set({ phase: v })}
             min={0.02}
             max={2}
             step={0.01}
             ladder={[0.1, 1, 2]}
-            slider={false}
           />
           <NumberField
-            label="states n"
+            label="states $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={1}
@@ -195,10 +206,9 @@ export function LruRing() {
             step={1}
             integer
             ladder={[4, 16, 64]}
-            slider={false}
           />
           <Toggle
-            label="normalise inputs by γ = √(1 − |λ|²)"
+            label="normalise inputs by $\gamma = \sqrt{1 - |\lambda|^2}$"
             value={normalise}
             onChange={(v) => set({ normalise: v })}
           />
@@ -211,12 +221,11 @@ export function LruRing() {
             step={1}
             integer
             ladder={[0, 1, 2]}
-            slider={false}
           />
         </>
       }
       readouts={[
-        { label: 'median half-life ln ½ / ln|λ|', value: `${formatNumber(median)} steps` },
+        { label: 'median half-life $\\ln 0.5 / \\ln|\\lambda|$', value: `${formatNumber(median)} steps` },
         { label: 'mean white-noise state gain', value: formatNumber(model.gain) },
         { label: 'max |scan − convolution|', value: model.error.toExponential(1) },
       ]}
@@ -235,7 +244,7 @@ export function LruRing() {
                 min={0}
                 max={0.999}
                 step={0.001}
-                label="r_min"
+                label="$r_{\min}$"
               />
               <DraggableLine
                 axis="x"
@@ -244,7 +253,7 @@ export function LruRing() {
                 min={0.01}
                 max={0.9999}
                 step={0.0001}
-                label="r_max"
+                label="$r_{\max}$"
               />
             </>
           }

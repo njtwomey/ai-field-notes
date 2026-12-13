@@ -4,7 +4,6 @@ import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -14,6 +13,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -215,7 +215,7 @@ export function SgldLogistic() {
             ? [points([{ name: 'kept samples', x: samples.x, y: samples.y, colour: t.tab1, size: 4 }])]
             : []),
         ],
-        { figure: fig, x: { label: 'w₁', limits: [-0.5, 5.5] }, y: { label: 'w₂', limits: [-3.5, 1.5] } },
+        { figure: fig, x: { label: '$w_1$', limits: [-0.5, 5.5] }, y: { label: '$w_2$', limits: [-3.5, 1.5] } },
       )
     },
     [runs, burn, samples, t],
@@ -226,11 +226,11 @@ export function SgldLogistic() {
       width="fill"
       height="auto"
       title="SGLD on a Bayesian logistic regression"
-      caption="The shaded grid is the exact posterior of the two weights of a logistic regression on 50 points with prior N(0, 4I). SGLD takes minibatch gradient steps of size ε_t = a(1 + t/100)^(−γ) and adds N(0, ε_t I) noise. Several chains run from the same start, each with its own random stream; their burn-in paths (the first quarter of each run) are the light lines, and the chains slider sets how many run. Drag the start point. The kept samples, pooled over the chains, cover the posterior, and their mean and spread match the exact values. Split R̂ compares the kept samples of the chains: near 1 they agree. Switching the noise off turns SGLD into minibatch SGD: the chain settles near the posterior mode and its spread shrinks to the small jitter left by minibatch noise, far below the posterior spread. With γ = 0 and a large a the step stays large, the minibatch noise stays comparable to the injected noise, and the samples spread too wide. The last readout compares the two noise sources at the final step of the first chain."
+      caption="The shaded grid is the exact posterior of the two weights of a logistic regression on 50 points with prior $\mathcal{N}(0, 4I)$. SGLD takes minibatch gradient steps of size $\varepsilon_t = a(1 + t/100)^{-\gamma}$ and adds $\mathcal{N}(0, \varepsilon_t I)$ noise. Several chains run from the same start, each with its own random stream; their burn-in paths (the first quarter of each run) are the light lines, and the chains slider sets how many run. Drag the start point. The kept samples, pooled over the chains, cover the posterior, and their mean and spread match the exact values. Split $\hat{R}$ compares the kept samples of the chains: near 1 they agree. Switching the noise off turns SGLD into minibatch SGD: the chain settles near the posterior mode and its spread shrinks to the small jitter left by minibatch noise, far below the posterior spread. With $\gamma = 0$ and a large $a$ the step stays large, the minibatch noise stays comparable to the injected noise, and the samples spread too wide. The last readout compares the two noise sources at the final step of the first chain."
       controls={
         <>
           <Choice
-            label="minibatch size n"
+            label="minibatch size $n$"
             value={values.batch}
             options={BATCH_OPTIONS}
             onChange={(v) => set({ batch: v })}
@@ -246,7 +246,7 @@ export function SgldLogistic() {
           />
           <Toggle label="inject Langevin noise" value={values.noise} onChange={(v) => set({ noise: v })} />
           <NumberField
-            label="initial step a"
+            label="initial step $a$"
             value={values.a}
             onChange={(v) => set({ a: v })}
             min={0.005}
@@ -255,7 +255,7 @@ export function SgldLogistic() {
             format={(v) => v.toFixed(3)}
           />
           <NumberField
-            label="decay exponent γ"
+            label="decay exponent $\gamma$"
             value={values.gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}
@@ -287,9 +287,9 @@ export function SgldLogistic() {
           label: 'posterior mean (exact → SGLD)',
           value: `(${formatNumber(EXACT.mean[0])}, ${formatNumber(EXACT.mean[1])}) → (${formatNumber(mean[0])}, ${formatNumber(mean[1])})`,
         },
-        { label: 'sd of w₁ (exact → SGLD)', value: `${formatNumber(EXACT.sd0)} → ${formatNumber(sd0)}` },
-        { label: 'split R̂ (worse weight)', value: rhat === null ? 'a chain diverged' : formatNumber(rhat) },
-        { label: 'final step ε_t', value: run.eps.toExponential(2) },
+        { label: 'sd of $w_1$ (exact → SGLD)', value: `${formatNumber(EXACT.sd0)} → ${formatNumber(sd0)}` },
+        { label: 'split $\\hat{R}$ (worse weight)', value: rhat === null ? 'a chain diverged' : formatNumber(rhat) },
+        { label: 'final step $\\varepsilon_t$', value: run.eps.toExponential(2) },
         {
           label: 'minibatch / injected noise variance',
           value: values.noise ? formatNumber(ratio) : 'no injected noise',

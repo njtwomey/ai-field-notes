@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, points, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'
 import { labellingFunctions } from 'omai-engine/datasets'
@@ -206,7 +206,10 @@ export function LabelModelExplorer() {
           label: 'Modelling advantage',
           value: formatNumber(Number(((res.accuracy.labelModel - res.accuracy.majority) * 100).toFixed(1))) + '%',
         },
-        { label: 'Label density d_Λ', value: formatNumber(Number(labelDensity.toFixed(2))) + ' votes/item' },
+        {
+          label: 'Label density $d_\\Lambda$',
+          value: formatNumber(Number(labelDensity.toFixed(2))) + ' votes/item',
+        },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

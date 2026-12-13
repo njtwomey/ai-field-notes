@@ -4,7 +4,6 @@ import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { joinPaths } from '../_shared/sde'
@@ -28,8 +28,8 @@ const Z90 = 1.6449 // 95th percentile of N(0, 1)
 
 type Model = 'drift' | 'gbm'
 const MODELS: { value: Model; label: string }[] = [
-  { value: 'drift', label: 'dX = μ dt + σ dW' },
-  { value: 'gbm', label: 'dX = μX dt + σX dW' },
+  { value: 'drift', label: '$dX = \\mu\\,dt + \\sigma\\,dW$' },
+  { value: 'gbm', label: '$dX = \\mu X\\,dt + \\sigma X\\,dW$' },
 ]
 /** The start x₀ of each model: its range and step. */
 const START = { drift: { min: -3, max: 3, step: 0.1 }, gbm: { min: 0.2, max: 3, step: 0.05 } } as const
@@ -74,7 +74,7 @@ export function DriftAndNoise() {
       const paths = joinPaths(drawn.map((wp) => ({ x: TIMES, y: wp.map((wk, k) => x0 + mu * TIMES[k] + sigma * wk) })))
       return [
         { name: 'paths', ...paths, colour: tk.tab3, ...thin },
-        { name: 'mean x₀ + μt', x: TIMES, y: TIMES.map((t) => x0 + mu * t), colour: tk.tab0 },
+        { name: 'mean $x_0 + \\mu t$', x: TIMES, y: TIMES.map((t) => x0 + mu * t), colour: tk.tab0 },
         {
           name: '5% and 95% quantiles',
           ...joinPaths(
@@ -91,9 +91,9 @@ export function DriftAndNoise() {
     )
     return [
       { name: 'paths', ...paths, colour: tk.tab3, ...thin },
-      { name: 'mean x₀e^{μt}', x: TIMES, y: TIMES.map((t) => x0 * Math.exp(mu * t)), colour: tk.tab0 },
+      { name: 'mean $x_0 e^{\\mu t}$', x: TIMES, y: TIMES.map((t) => x0 * Math.exp(mu * t)), colour: tk.tab0 },
       {
-        name: 'median x₀e^{(μ − σ²/2)t}',
+        name: 'median $x_0 e^{(\\mu - \\sigma^2/2)t}$',
         x: TIMES,
         y: TIMES.map((t) => x0 * Math.exp(drift * t)),
         colour: tk.tab2,
@@ -121,11 +121,14 @@ export function DriftAndNoise() {
 
   const build = useCallback(
     (fig: Figure) =>
-      cartesian([lines(curves), points([{ x: [0], y: [x0], symbol: 'none', labels: ['x₀'], labelOffset: [8, -10] }])], {
-        figure: fig,
-        x: { label: 't', limits: [0, T] },
-        y: { label: 'X_t', limits: Y_RANGE[state.model] },
-      }),
+      cartesian(
+        [lines(curves), points([{ x: [0], y: [x0], symbol: 'none', labels: ['$x_0$'], labelOffset: [8, -10] }])],
+        {
+          figure: fig,
+          x: { label: '$t$', limits: [0, T] },
+          y: { label: '$X_t$', limits: Y_RANGE[state.model] },
+        },
+      ),
     [curves, x0, state.model],
   )
 
@@ -149,7 +152,7 @@ export function DriftAndNoise() {
       width="fill"
       height="auto"
       title="Drift plus noise"
-      caption="Paths of each SDE, drawn as light lines and driven by the same Brownian paths; the paths field sets how many (25 by default). Brownian motion with drift moves its mean in a straight line and its 90% band widens like √t. Geometric Brownian motion multiplies the noise by the current value: its mean grows like e^{μt}, but its median grows only like e^{(μ − σ²/2)t}, and with σ²/2 > μ most paths decay while the mean still grows. Drag the start point at t = 0."
+      caption="Paths of each SDE, drawn as light lines and driven by the same Brownian paths; the paths field sets how many (25 by default). Brownian motion with drift moves its mean in a straight line and its 90% band widens like $\sqrt{t}$. Geometric Brownian motion multiplies the noise by the current value: its mean grows like $e^{\mu t}$, but its median grows only like $e^{(\mu - \sigma^2/2)t}$, and with $\sigma^2/2 > \mu$ most paths decay while the mean still grows. Drag the start point at $t = 0$."
       controls={
         <>
           <Choice label="SDE" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
@@ -166,7 +169,7 @@ export function DriftAndNoise() {
           {state.model === 'drift' ? (
             <>
               <NumberField
-                label="drift μ"
+                label="drift $\mu$"
                 value={state.mu}
                 onChange={(v) => set({ mu: v })}
                 min={-1}
@@ -174,7 +177,7 @@ export function DriftAndNoise() {
                 step={0.05}
               />
               <NumberField
-                label="noise σ"
+                label="noise $\sigma$"
                 value={state.sigma}
                 onChange={(v) => set({ sigma: v })}
                 min={0}
@@ -182,7 +185,7 @@ export function DriftAndNoise() {
                 step={0.05}
               />
               <NumberField
-                label="start x₀"
+                label="start $x_0$"
                 value={state.x0}
                 onChange={(v) => set({ x0: v })}
                 min={-3}
@@ -193,7 +196,7 @@ export function DriftAndNoise() {
           ) : (
             <>
               <NumberField
-                label="drift μ"
+                label="drift $\mu$"
                 value={state.gmu}
                 onChange={(v) => set({ gmu: v })}
                 min={-0.3}
@@ -201,7 +204,7 @@ export function DriftAndNoise() {
                 step={0.01}
               />
               <NumberField
-                label="noise σ"
+                label="noise $\sigma$"
                 value={state.gsigma}
                 onChange={(v) => set({ gsigma: v })}
                 min={0}
@@ -209,7 +212,7 @@ export function DriftAndNoise() {
                 step={0.01}
               />
               <NumberField
-                label="start x₀"
+                label="start $x_0$"
                 value={state.gx0}
                 onChange={(v) => set({ gx0: v })}
                 min={0.2}
@@ -223,13 +226,13 @@ export function DriftAndNoise() {
       readouts={
         state.model === 'drift'
           ? [
-              { label: 'mean at t = 5', value: formatNumber(x0 + mu * T) },
-              { label: 'sd at t = 5', value: formatNumber(sigma * Math.sqrt(T)) },
+              { label: 'mean at $t = 5$', value: formatNumber(x0 + mu * T) },
+              { label: 'sd at $t = 5$', value: formatNumber(sigma * Math.sqrt(T)) },
             ]
           : [
-              { label: 'mean at t = 5', value: formatNumber(x0 * Math.exp(mu * T)) },
-              { label: 'median at t = 5', value: formatNumber(x0 * Math.exp((mu - (sigma * sigma) / 2) * T)) },
-              { label: 'P(X₅ < x₀)', value: lossProb === null ? '–' : formatNumber(lossProb) },
+              { label: 'mean at $t = 5$', value: formatNumber(x0 * Math.exp(mu * T)) },
+              { label: 'median at $t = 5$', value: formatNumber(x0 * Math.exp((mu - (sigma * sigma) / 2) * T)) },
+              { label: '$P(X_5 < x_0)$', value: lossProb === null ? '–' : formatNumber(lossProb) },
             ]
       }
     >

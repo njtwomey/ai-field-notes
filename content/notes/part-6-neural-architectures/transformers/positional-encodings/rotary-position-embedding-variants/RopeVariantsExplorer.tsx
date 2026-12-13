@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { band, cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 
 /** Thin and muted curve styles. */
@@ -182,10 +182,16 @@ export function RopeVariantsExplorer() {
             },
           ]),
           lines([
-            { name: 'RoPE cos(d·θ_i)', x: xposCurves.xs, y: xposCurves.ropeSingle, ...mutedOf(tk) },
-            { name: 'xPos ζ^d cos(d·θ_i)', x: xposCurves.xs, y: xposCurves.xposSingle, colour: tk.fg, width: 2 },
+            { name: 'RoPE $\\cos(d\\,\\theta_i)$', x: xposCurves.xs, y: xposCurves.ropeSingle, ...mutedOf(tk) },
             {
-              name: '+ζ^d upper bound',
+              name: 'xPos $\\zeta^d \\cos(d\\,\\theta_i)$',
+              x: xposCurves.xs,
+              y: xposCurves.xposSingle,
+              colour: tk.fg,
+              width: 2,
+            },
+            {
+              name: '$+\\zeta^d$ upper bound',
               x: xposCurves.xs,
               y: xposCurves.envUpper,
               colour: tk.tab1,
@@ -193,7 +199,7 @@ export function RopeVariantsExplorer() {
               ...thin,
             },
             {
-              name: '−ζ^d lower bound',
+              name: '$-\\zeta^d$ lower bound',
               x: xposCurves.xs,
               y: xposCurves.envLower,
               colour: tk.tab2,
@@ -205,7 +211,7 @@ export function RopeVariantsExplorer() {
         {
           figure: fig,
           title: `pair #${safePairIdx}: rotation & decay envelope`,
-          x: { label: 'relative token distance d = |m − n|', limits: [0, maxDist] },
+          x: { label: 'relative token distance $d = |m - n|$', limits: [0, maxDist] },
           y: { label: 'pair contribution', limits: [-1.05, 1.05] },
         },
       ),
@@ -223,9 +229,9 @@ export function RopeVariantsExplorer() {
         ],
         {
           figure: fig,
-          title: 'aggregate attention kernel K(d) over all pairs',
-          x: { label: 'relative token distance d = |m − n|', limits: [0, maxDist] },
-          y: { label: 'mean dot-product kernel K(d)', limits: [-0.3, 1.05] },
+          title: 'aggregate attention kernel $K(d)$ over all pairs',
+          x: { label: 'relative token distance $d = |m - n|$', limits: [0, maxDist] },
+          y: { label: 'mean dot-product kernel $K(d)$', limits: [-0.3, 1.05] },
         },
       ),
     [xposCurves, maxDist, tk],
@@ -240,14 +246,14 @@ export function RopeVariantsExplorer() {
             ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
             range: [-0.4, 1.0],
             centre: 0,
-            label: 'kernel K(Δx, Δy)',
+            label: 'kernel $K(\\Delta x, \\Delta y)$',
           }),
         ],
         {
           figure: fig,
           title: `${scheme2d === 'axial' ? 'Axial' : 'Mixed'} 2D spatial attention kernel`,
-          x: { label: 'horizontal displacement Δx (patches)', limits: [-gridSize, gridSize] },
-          y: { label: 'vertical displacement Δy (patches)', limits: [-gridSize, gridSize] },
+          x: { label: 'horizontal displacement $\\Delta x$ (patches)', limits: [-gridSize, gridSize] },
+          y: { label: 'vertical displacement $\\Delta y$ (patches)', limits: [-gridSize, gridSize] },
         },
       ),
     [rasterData, gridCoords, scheme2d, gridSize, tk],
@@ -267,14 +273,14 @@ export function RopeVariantsExplorer() {
               opacity: 0.45,
             },
             {
-              name: 'on-axis response (Δy = 0)',
+              name: 'on-axis response ($\\Delta y = 0$)',
               x: crossSections.rs,
               y: crossSections.onAxis,
               colour: tk.fg,
               width: 2,
             },
             {
-              name: 'diagonal response (Δx = Δy)',
+              name: 'diagonal response ($\\Delta x = \\Delta y$)',
               x: crossSections.rs,
               y: crossSections.diagonal,
               colour: tk.tab0,
@@ -285,8 +291,8 @@ export function RopeVariantsExplorer() {
         {
           figure: fig,
           title: 'directional cross-sections: on-axis vs diagonal',
-          x: { label: 'radial displacement r (patches)', limits: [0, gridSize] },
-          y: { label: 'kernel response K(r)', limits: [-0.4, 1.05] },
+          x: { label: 'radial displacement $r$ (patches)', limits: [0, gridSize] },
+          y: { label: 'kernel response $K(r)$', limits: [-0.4, 1.05] },
         },
       ),
     [crossSections, gridSize, tk],
@@ -296,20 +302,20 @@ export function RopeVariantsExplorer() {
   const readouts =
     view === 'xpos'
       ? [
-          { label: `focal pair #${safePairIdx} (of ${numPairs}): frequency θ_i`, value: fmt(thetaFocal, 4) },
-          { label: 'wavelength λ', value: `${fmt((2 * Math.PI) / thetaFocal, 1)} tokens` },
-          { label: 'xPos scale ζ_i', value: fmt(zetaFocal, 4) },
+          { label: `focal pair #${safePairIdx} (of ${numPairs}): frequency $\\theta_i$`, value: fmt(thetaFocal, 4) },
+          { label: 'wavelength $\\lambda$', value: `${fmt((2 * Math.PI) / thetaFocal, 1)} tokens` },
+          { label: 'xPos scale $\\zeta_i$', value: fmt(zetaFocal, 4) },
           { label: 'half-life (50% decay)', value: `${fmt(Math.log(0.5) / Math.log(zetaFocal), 1)} tokens` },
           {
             label: 'RoPE tail variance',
             value: safePairIdx < numPairs / 3 ? 'high (undamped ripples)' : 'low (slow drift)',
           },
-          { label: `xPos envelope at d=${maxDist}`, value: fmt(zetaFocal ** maxDist, 5) },
+          { label: `xPos envelope at $d$ = ${maxDist}`, value: fmt(zetaFocal ** maxDist, 5) },
         ]
       : [
           { label: 'scheme', value: scheme2d === 'axial' ? 'Axial (separable)' : 'Mixed (omnidirectional)' },
-          { label: 'on-axis response at r=5', value: fmt(crossSections.onAxis[at5]) },
-          { label: 'diagonal response at r=5', value: fmt(crossSections.diagonal[at5]) },
+          { label: 'on-axis response at $r = 5$', value: fmt(crossSections.onAxis[at5]) },
+          { label: 'diagonal response at $r = 5$', value: fmt(crossSections.diagonal[at5]) },
           {
             label: 'diagonal-to-axial ratio',
             value: `${fmt((100 * crossSections.diagonal[at5]) / Math.max(1e-4, crossSections.onAxis[at5]))}%`,
@@ -332,9 +338,9 @@ export function RopeVariantsExplorer() {
                 value={headDim}
                 onChange={setHeadDim}
                 options={[
-                  { value: 32, label: 'd_head = 32 (16 pairs)' },
-                  { value: 64, label: 'd_head = 64 (32 pairs)' },
-                  { value: 128, label: 'd_head = 128 (64 pairs)' },
+                  { value: 32, label: '$d_{\\mathrm{head}} = 32$ (16 pairs)' },
+                  { value: 64, label: '$d_{\\mathrm{head}} = 64$ (32 pairs)' },
+                  { value: 128, label: '$d_{\\mathrm{head}} = 128$ (64 pairs)' },
                 ]}
               />
             ) : (
@@ -344,7 +350,7 @@ export function RopeVariantsExplorer() {
           {view === 'xpos' ? (
             <ControlPanel title="xPos tuning" columns={4} collapsible={false}>
               <NumberField
-                label="Focal pair index i"
+                label="Focal pair index $i$"
                 value={safePairIdx}
                 onChange={setPairIdx}
                 min={0}
@@ -352,9 +358,16 @@ export function RopeVariantsExplorer() {
                 step={1}
                 integer
               />
-              <NumberField label="Decay constant γ" value={gamma} onChange={setGamma} min={0.1} max={1.5} step={0.05} />
               <NumberField
-                label="Base frequency b"
+                label="Decay constant $\gamma$"
+                value={gamma}
+                onChange={setGamma}
+                min={0.1}
+                max={1.5}
+                step={0.05}
+              />
+              <NumberField
+                label="Base frequency $b$"
                 value={base}
                 onChange={setBase}
                 min={1000}
@@ -399,8 +412,8 @@ export function RopeVariantsExplorer() {
       readouts={readouts}
       caption={
         view === 'xpos'
-          ? `xPos dampens high-frequency positional oscillations. Left: Pair #${safePairIdx} contribution. Standard RoPE (blue curve) oscillates endlessly with unit amplitude; xPos (red curve) is bound by the exponential envelope ±ζ_i^d (shaded region), where high-frequency pairs decay in tens of tokens while slow pairs persist over hundreds. Right: Expected dot-product kernel averaged over all ${numPairs} pairs. RoPE retains volatile pseudo-random fluctuations at large token separations, causing out-of-distribution attention collapse; xPos smoothly decays to 0, providing length extrapolation.`
-          : `2D RoPE comparison for vision and multimodal tokens. Left: 2D spatial attention response K(Δx, Δy). Axial RoPE creates pronounced horizontal and vertical cross-artifacts because x and y coordinates rotate independent coordinate halves, penalizing diagonal neighbours. Mixed RoPE rotates channels along diverse radial vectors, yielding an isotropic receptive field. Right: Cross-section response comparing on-axis displacement (Δx=r, Δy=0) against diagonal displacement (Δx=Δy=r/√2).`
+          ? `xPos dampens high-frequency positional oscillations. Left: Pair #${safePairIdx} contribution. Standard RoPE (blue curve) oscillates endlessly with unit amplitude; xPos (red curve) is bound by the exponential envelope $\\pm\\zeta_i^d$ (shaded region), where high-frequency pairs decay in tens of tokens while slow pairs persist over hundreds. Right: Expected dot-product kernel averaged over all ${numPairs} pairs. RoPE retains volatile pseudo-random fluctuations at large token separations, causing out-of-distribution attention collapse; xPos smoothly decays to 0, providing length extrapolation.`
+          : `2D RoPE comparison for vision and multimodal tokens. Left: 2D spatial attention response $K(\\Delta x, \\Delta y)$. Axial RoPE creates pronounced horizontal and vertical cross-artifacts because $x$ and $y$ coordinates rotate independent coordinate halves, penalizing diagonal neighbours. Mixed RoPE rotates channels along diverse radial vectors, yielding an isotropic receptive field. Right: Cross-section response comparing on-axis displacement ($\\Delta x = r$, $\\Delta y = 0$) against diagonal displacement ($\\Delta x = \\Delta y = r/\\sqrt{2}$).`
       }
     >
       <div className="grid gap-4 lg:grid-cols-2">

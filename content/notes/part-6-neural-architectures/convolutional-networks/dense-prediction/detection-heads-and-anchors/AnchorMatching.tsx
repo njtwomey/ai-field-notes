@@ -19,9 +19,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { anchorFreeTargets } from '../_shared/detection'
@@ -57,8 +57,8 @@ const RULES = {
 } as const
 type Rule = 'retinanet' | 'fasterrcnn' | 'fcos'
 const RULE_OPTIONS: { value: Rule; label: string }[] = [
-  { value: 'retinanet', label: 'anchors, IoU ≥ 0.5 positive, < 0.4 negative (RetinaNet)' },
-  { value: 'fasterrcnn', label: 'anchors, IoU ≥ 0.7 positive, < 0.3 negative (RPN)' },
+  { value: 'retinanet', label: 'anchors, IoU $\\geq 0.5$ positive, $< 0.4$ negative (RetinaNet)' },
+  { value: 'fasterrcnn', label: 'anchors, IoU $\\geq 0.7$ positive, $< 0.3$ negative (RPN)' },
   { value: 'fcos', label: 'anchor-free: cells inside the box (FCOS)' },
 ]
 
@@ -165,8 +165,8 @@ export function AnchorMatching() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x (pixels)', limits: [0, SIDE] },
-        y: { label: 'y (pixels)', limits: [0, SIDE], inverse: true },
+        x: { label: '$x$ (pixels)', limits: [0, SIDE] },
+        y: { label: '$y$ (pixels)', limits: [0, SIDE], inverse: true },
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,14 +185,14 @@ export function AnchorMatching() {
                 label: 'best anchor',
                 value: `cell (${bestCell!.row}, ${bestCell!.col}), side ${SIZES[bestCell!.size]}, h/w ${RATIOS[bestCell!.ratio]}, IoU ${f2(r.bestIou)}`,
               },
-              { label: 'targets (t_x, t_y, t_w, t_h)', value: r.target.map((v) => f2(v)).join(', ') },
+              { label: 'targets $(t_x, t_y, t_w, t_h)$', value: r.target.map((v) => f2(v)).join(', ') },
             ],
           },
           {
             title: 'decoding',
             items: [
               {
-                label: 'decoded box (x₀, y₀, x₁, y₁)',
+                label: 'decoded box $(x_0, y_0, x_1, y_1)$',
                 value: decoded!.map((v) => formatNumber(Math.round(v * 10) / 10)).join(', '),
               },
               { label: 'IoU of decoded box with the truth', value: f2(item(boxIou([truth], [decoded!]))) },
@@ -205,7 +205,7 @@ export function AnchorMatching() {
             items: [
               { label: 'positive points', value: String(r.pos.length) },
               {
-                label: 'most central point: (l, t, r, b)',
+                label: 'most central point: $(l, t, r, b)$',
                 value: fcosBest ? fcosBest.ltrb.map((v) => formatNumber(Math.round(v * 10) / 10)).join(', ') : 'none',
               },
               { label: 'its centre-ness', value: fcosBest ? f2(fcosBest.centreness) : 'none' },
@@ -224,15 +224,15 @@ export function AnchorMatching() {
           <Select label="assignment" value={state.rule} options={RULE_OPTIONS} onChange={(v) => set({ rule: v })} />
           {state.rule !== 'fcos' && (
             <ControlPanel title="predicted offsets for the best anchor" columns={4} collapsible={false}>
-              <NumberField label="t_x" value={tx} onChange={(v) => set({ tx: v })} {...OFFSET} />
-              <NumberField label="t_y" value={ty} onChange={(v) => set({ ty: v })} {...OFFSET} />
-              <NumberField label="t_w" value={tw} onChange={(v) => set({ tw: v })} {...OFFSET} />
-              <NumberField label="t_h" value={th} onChange={(v) => set({ th: v })} {...OFFSET} />
+              <NumberField label="$t_x$" value={tx} onChange={(v) => set({ tx: v })} {...OFFSET} />
+              <NumberField label="$t_y$" value={ty} onChange={(v) => set({ ty: v })} {...OFFSET} />
+              <NumberField label="$t_w$" value={tw} onChange={(v) => set({ tw: v })} {...OFFSET} />
+              <NumberField label="$t_h$" value={th} onChange={(v) => set({ th: v })} {...OFFSET} />
             </ControlPanel>
           )}
         </div>
       }
-      caption="A 256 × 256 image under a stride-16 feature map (16 × 16 cells), with nine anchors per cell: sides 32, 64 and 128 in aspect ratios h/w of ½, 1 and 2. Drag the centre and the corner of the ground-truth box (ink). Under an anchor rule, every anchor with IoU at or above the positive threshold is a positive (coloured outlines); the anchor of highest IoU (heavy outline) is made positive even below it, so no object goes unmatched. The readouts give that anchor's regression targets; the offset sliders decode a prediction from it (dashed). Under the anchor-free rule, every cell centre inside the box is a positive point, with distances to the four edges as its target and centre-ness as its quality. Small boxes find few or no anchors above 0.7; the anchor-free rule gives any box a positive for every cell it contains."
+      caption="A 256 × 256 image under a stride-16 feature map (16 × 16 cells), with nine anchors per cell: sides 32, 64 and 128 in aspect ratios $h/w$ of $\tfrac{1}{2}$, 1 and 2. Drag the centre and the corner of the ground-truth box (ink). Under an anchor rule, every anchor with IoU at or above the positive threshold is a positive (coloured outlines); the anchor of highest IoU (heavy outline) is made positive even below it, so no object goes unmatched. The readouts give that anchor's regression targets; the offset sliders decode a prediction from it (dashed). Under the anchor-free rule, every cell centre inside the box is a positive point, with distances to the four edges as its target and centre-ness as its quality. Small boxes find few or no anchors above 0.7; the anchor-free rule gives any box a positive for every cell it contains."
     >
       <div className="flex flex-col gap-3">
         <div className="mx-auto w-full max-w-lg">

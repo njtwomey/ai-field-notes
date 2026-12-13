@@ -83,7 +83,7 @@ export function RandomVersusGridBudget() {
         ],
         {
           figure: fig,
-          x: { label: 'trials N', scale: 'log', limits: [1, MAX_TRIALS] },
+          x: { label: 'trials $N$', scale: 'log', limits: [1, MAX_TRIALS] },
           y: { label: 'best error found', limits: [0.035, 0.13] },
         },
       ),
@@ -95,7 +95,7 @@ export function RandomVersusGridBudget() {
       width="fill"
       height="auto"
       title="Random search against grid search as the budget grows"
-      caption="The best cross-validated error of an RBF support vector machine found within N trials, on the tabulated error over log C and log γ. Thin orange lines: random-search runs, each the running best of its own trials; thick orange: their average. Blue points: grids with r values on every axis, at their budgets r^D. The dashed line is the lowest error in the table. Add hyperparameters that do not affect the error: the grid's budget for r values per axis grows as r^D and it tests only r² distinct (C, γ) pairs, while the random-search curves do not move, because their projection onto (C, γ) is the same random search."
+      caption="The best cross-validated error of an RBF support vector machine found within $N$ trials, on the tabulated error over $\log C$ and $\log \gamma$. Thin orange lines: random-search runs, each the running best of its own trials; thick orange: their average. Blue points: grids with $r$ values on every axis, at their budgets $r^D$. The dashed line is the lowest error in the table. Add hyperparameters that do not affect the error: the grid's budget for $r$ values per axis grows as $r^D$ and it tests only $r^2$ distinct $(C, \gamma)$ pairs, while the random-search curves do not move, because their projection onto $(C, \gamma)$ is the same random search."
       controls={
         <>
           <NumberField
@@ -105,7 +105,6 @@ export function RandomVersusGridBudget() {
             min={0}
             max={4}
             integer
-            slider={false}
             ladder={[0, 1, 2, 3]}
           />
           <NumberField
@@ -115,18 +114,9 @@ export function RandomVersusGridBudget() {
             min={1}
             max={30}
             integer
-            slider={false}
             ladder={[4, 8, 16]}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

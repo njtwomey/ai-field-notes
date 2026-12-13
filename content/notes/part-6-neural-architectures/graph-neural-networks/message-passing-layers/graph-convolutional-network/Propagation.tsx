@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { graph, normalisedAdjacency } from 'omai-engine/graph'
 import { add, eye, matmul, toFlat, type Value } from 'omai-engine/tensor'
@@ -19,7 +19,7 @@ const X0 = [1, -1, 0.5, 0.2, -0.8, 0.3, -0.5, 1, -0.2, 0.6]
 
 type Operator = 'renormalised' | 'first-order'
 const OPERATOR_OPTIONS: { value: Operator; label: string }[] = [
-  { value: 'renormalised', label: 'renormalised Â' },
+  { value: 'renormalised', label: 'renormalised $\\hat{A}$' },
   { value: 'first-order', label: 'first-order' },
 ]
 
@@ -98,7 +98,7 @@ export function Propagation() {
           />
         </>
       }
-      caption="Two 5-node cliques joined by one edge (nodes 4 and 5). Each row applies the propagation matrix once more to a scalar feature, starting from an arbitrary signal at step 0. With the renormalised matrix, one step makes each clique almost uniform, and further steps slowly pull the two cliques together: this is oversmoothing. The first-order matrix I + D^(−1/2) A D^(−1/2) has an eigenvalue of 2, so the feature grows by a factor approaching 2 at every step."
+      caption="Two 5-node cliques joined by one edge (nodes 4 and 5). Each row applies the propagation matrix once more to a scalar feature, starting from an arbitrary signal at step 0. With the renormalised matrix, one step makes each clique almost uniform, and further steps slowly pull the two cliques together: this is oversmoothing. The first-order matrix $I + D^{-1/2} A D^{-1/2}$ has an eigenvalue of 2, so the feature grows by a factor approaching 2 at every step."
       readouts={[
         { label: 'max |feature| at last step', value: formatNumber(maxAbs) },
         { label: 'gap between clique means', value: formatNumber(gap) },

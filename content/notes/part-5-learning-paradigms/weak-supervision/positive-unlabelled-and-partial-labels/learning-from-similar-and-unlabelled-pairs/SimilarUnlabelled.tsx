@@ -93,7 +93,7 @@ export function SimilarUnlabelled() {
             { name: 'SU boundary', x: learnt.x, y: learnt.y, colour: t.fg, width: 2 },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: BOX }, y: { label: 'x₂', limits: BOX } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: BOX }, y: { label: '$x_2$', limits: BOX } },
       )
     },
     [data, fit, supervised, t],
@@ -123,7 +123,7 @@ export function SimilarUnlabelled() {
         ],
         {
           figure: fig,
-          x: { label: 'assumed class prior π̂', limits: [0, 1] },
+          x: { label: 'assumed class prior $\\hat{\\pi}$', limits: [0, 1] },
           y: { label: 'test accuracy', limits: [0, 1] },
         },
       )
@@ -136,11 +136,11 @@ export function SimilarUnlabelled() {
       width="fill"
       height="auto"
       title="Learning a boundary from similar pairs and unlabelled points"
-      caption={`Two Gaussian classes in the plane, means ${SEPARATION} apart, from the engine's positiveUnlabelled generator (only its true labels are used, to draw the data). Similar pairs are drawn as Bao et al. define them: both points from class +1 with probability π²/(π² + (1 − π)²), otherwise both from class −1. A linear score is fitted by L-BFGS to the SU risk with the logistic loss and the assumed prior π̂, plus a small L2 penalty. Left: the unlabelled points (grey), the first ${SHOWN_PAIRS} similar pairs coloured by their hidden class, the SU boundary (ink) and logistic regression fitted to the true labels of the unlabelled points (dashed). Right: test accuracy on 1000 labelled points against π̂, with the true prior dotted. No class label enters the fit. With the defaults the SU fit reaches 0.90 against 0.91 for logistic regression on true labels. The accuracy curve is mirrored about ½: an assumed prior below ½ names the wrong class positive and the accuracy becomes one minus itself. Near ½ the factor 1/(2π̂ − 1) blows up and the estimate becomes useless.`}
+      caption={`Two Gaussian classes in the plane, means ${SEPARATION} apart, from the engine's positiveUnlabelled generator (only its true labels are used, to draw the data). Similar pairs are drawn as Bao et al. define them: both points from class +1 with probability $\\pi^2/(\\pi^2 + (1 - \\pi)^2)$, otherwise both from class −1. A linear score is fitted by L-BFGS to the SU risk with the logistic loss and the assumed prior $\\hat{\\pi}$, plus a small L2 penalty. Left: the unlabelled points (grey), the first ${SHOWN_PAIRS} similar pairs coloured by their hidden class, the SU boundary (ink) and logistic regression fitted to the true labels of the unlabelled points (dashed). Right: test accuracy on 1000 labelled points against $\\hat{\\pi}$, with the true prior dotted. No class label enters the fit. With the defaults the SU fit reaches 0.90 against 0.91 for logistic regression on true labels. The accuracy curve is mirrored about ½: an assumed prior below ½ names the wrong class positive and the accuracy becomes one minus itself. Near ½ the factor $1/(2\\hat{\\pi} - 1)$ blows up and the estimate becomes useless.`}
       controls={
         <>
           <NumberField
-            label="assumed prior π̂"
+            label="assumed prior $\hat{\pi}$"
             value={assumed}
             onChange={(v) => set({ assumed: v })}
             min={0.05}
@@ -148,43 +148,32 @@ export function SimilarUnlabelled() {
             step={0.05}
           />
           <NumberField
-            label="true prior π"
+            label="true prior $\pi$"
             value={prior}
             onChange={(v) => set({ prior: v })}
             min={0.55}
             max={0.9}
             step={0.05}
-            slider={false}
           />
           <NumberField
-            label="similar pairs n_S"
+            label="similar pairs $n_S$"
             value={pairs}
             onChange={(v) => set({ pairs: v })}
             min={10}
             max={1000}
             integer
             ladder={[30, 100, 300, 1000]}
-            slider={false}
           />
           <NumberField
-            label="unlabelled points n_U"
+            label="unlabelled points $n_U$"
             value={unlabelled}
             onChange={(v) => set({ unlabelled: v })}
             min={20}
             max={2000}
             integer
             ladder={[100, 600, 2000]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

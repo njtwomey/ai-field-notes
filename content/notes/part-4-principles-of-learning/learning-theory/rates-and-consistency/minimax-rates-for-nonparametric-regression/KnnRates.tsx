@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { StudiesInput, Target, Totals } from '../../_shared/knn-bias-variance.stage'
@@ -11,7 +11,7 @@ const REPEATS = 20
 const NOISE = 0.5
 const NONE: Totals[] = []
 const TARGETS: { value: Target; label: string }[] = [
-  { value: 'sine', label: 'smooth: sin(πx)' },
+  { value: 'sine', label: 'smooth: $\\sin(\\pi x)$' },
   { value: 'step', label: 'jump: a step at 0' },
 ]
 const fmt = (v: number | undefined) =>
@@ -82,7 +82,7 @@ export function KnnRates() {
           ? [
               lines([
                 {
-                  name: 'slope −2/3',
+                  name: 'slope $-2/3$',
                   x: [SIZES[0], SIZES[SIZES.length - 1]],
                   y: guide,
                   colour: t.muted,
@@ -98,7 +98,7 @@ export function KnnRates() {
           : [],
         {
           figure: fig,
-          x: { label: 'training points m', limits: [10, 1000], scale: 'log', format: (v) => String(Math.round(v)) },
+          x: { label: 'training points $m$', limits: [10, 1000], scale: 'log', format: (v) => String(Math.round(v)) },
           y: { label: 'squared error above the noise', limits: [1e-4, 1], scale: 'log' },
         },
       )
@@ -115,7 +115,7 @@ export function KnnRates() {
         <>
           <Select label="regression function" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <NumberField
-            label="k = m^a, exponent a"
+            label="$k = m^a$, exponent $a$"
             value={exponent}
             onChange={(v) => set({ exponent: v })}
             min={0}
@@ -125,11 +125,11 @@ export function KnnRates() {
         </>
       }
       readouts={[
-        { label: 'k at m = 20 and 640', value: `${neighbours(20, exponent)}, ${neighbours(640, exponent)}` },
-        { label: 'excess risk at m = 640', value: fmt(last) },
+        { label: '$k$ at $m$ = 20 and 640', value: `${neighbours(20, exponent)}, ${neighbours(640, exponent)}` },
+        { label: 'excess risk at $m$ = 640', value: fmt(last) },
         { label: 'measured slope', value: fmt(slope) },
       ]}
-      caption="k-nearest-neighbour regression of y = f(x) + 0.5ε with x uniform on [−1, 1], averaged over 20 training sets at each m. The ink curve is the excess risk, the expected squared error above the noise variance σ² = 0.25, which is the squared bias plus the variance. The dashed line has slope −2/3, drawn through the first point. With a = 0 (fixed k) the variance stalls near σ²/k; with a = 1 (k a fixed fraction of m) the bias stalls. Near a = 2/3 both fall and the sine's excess risk has slope close to −2/3. The step function is not Lipschitz: its bias is concentrated near the jump, the best exponent is near ½, and the slope is near −½. Computed in the background; the curves appear when the run finishes."
+      caption="$k$-nearest-neighbour regression of $y = f(x) + 0.5\varepsilon$ with $x$ uniform on $[-1, 1]$, averaged over 20 training sets at each $m$. The ink curve is the excess risk, the expected squared error above the noise variance $\sigma^2 = 0.25$, which is the squared bias plus the variance. The dashed line has slope $-2/3$, drawn through the first point. With $a = 0$ (fixed $k$) the variance stalls near $\sigma^2/k$; with $a = 1$ ($k$ a fixed fraction of $m$) the bias stalls. Near $a = 2/3$ both fall and the sine's excess risk has slope close to $-2/3$. The step function is not Lipschitz: its bias is concentrated near the jump, the best exponent is near $\tfrac{1}{2}$, and the slope is near $-\tfrac{1}{2}$. Computed in the background; the curves appear when the run finishes."
     >
       <ResponsiveChart aspect={720 / 340} narrowAspect={1.2} build={build} />
     </FigureFrame>
