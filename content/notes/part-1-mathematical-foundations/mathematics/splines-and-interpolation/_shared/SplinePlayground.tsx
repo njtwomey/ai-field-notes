@@ -2,18 +2,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cartesian, type Curve, type Layer, lines, points as pointLayer } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { Point2 } from 'omai-engine/numerics/geometry'
@@ -804,7 +804,13 @@ export function SplinePlayground({
       <Toggle label="osculating circle" value={osculating} onChange={(v) => set({ osculating: v })} />
       <Toggle label="derivative plots" value={lowerOn} onChange={(v) => set({ lowerOn: v })} />
       {lowerOn && (
-        <Select label="Lower panel" value={lower} options={LOWER_OPTIONS} onChange={(v) => set({ lower: v })} />
+        <Select
+          width="auto"
+          label="Lower panel"
+          value={lower}
+          options={LOWER_OPTIONS}
+          onChange={(v) => set({ lower: v })}
+        />
       )}
       {overlay && overlay !== type && (
         <Toggle

@@ -6,7 +6,7 @@ import { keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 type Inference = 'smoothed' | 'both'
@@ -121,6 +121,7 @@ export function CasinoExplorer() {
             ladder={[1, 2, 7, 13]}
           />
           <Select
+            width="auto"
             label="Inference"
             options={INFERENCE}
             value={showFiltered ? 'both' : 'smoothed'}

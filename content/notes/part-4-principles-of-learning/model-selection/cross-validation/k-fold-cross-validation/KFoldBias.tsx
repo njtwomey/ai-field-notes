@@ -141,7 +141,6 @@ export function KFoldBias() {
             max={120}
             integer
             ladder={[20, 40, 80]}
-            slider={false}
           />
           <NumberField
             label="polynomial degree"
@@ -151,7 +150,6 @@ export function KFoldBias() {
             max={9}
             integer
             ladder={[1, 3, 5, 7]}
-            slider={false}
           />
           <NumberField
             label="noise σ"
@@ -160,7 +158,6 @@ export function KFoldBias() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="datasets drawn"
@@ -170,7 +167,6 @@ export function KFoldBias() {
             max={400}
             integer
             ladder={[30, 60, 200]}
-            slider={false}
           />
           <NumberField
             label="folds K shown"
@@ -179,7 +175,6 @@ export function KFoldBias() {
             min={2}
             max={120}
             integer
-            slider={false}
           />
         </>
       }

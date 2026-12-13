@@ -160,7 +160,6 @@ export function TestParticle() {
               min={-0.5}
               max={0.5}
               ladder={[-0.01, 0, 0.01]}
-              slider={false}
             />
             <NumberField
               label="start velocity ẏ (rotating frame)"
@@ -169,7 +168,6 @@ export function TestParticle() {
               min={-0.5}
               max={0.5}
               ladder={[-0.01, 0, 0.01]}
-              slider={false}
             />
             <NumberField
               label="end time t (2π per orbit of the masses)"
@@ -178,7 +176,6 @@ export function TestParticle() {
               min={10}
               max={5000}
               ladder={[100, 600, 2000]}
-              slider={false}
             />
             <NumberField
               label="relative tolerance"
@@ -188,7 +185,6 @@ export function TestParticle() {
               max={1e-4}
               log
               ladder={[1e-6, 1e-8, 1e-10]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">

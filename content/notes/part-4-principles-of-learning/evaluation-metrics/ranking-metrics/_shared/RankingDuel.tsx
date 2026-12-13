@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -404,7 +404,6 @@ export function RankingDuel({
             max={N}
             step={1}
             integer
-            slider={false}
           />
           <Toggle label="graded relevance (0–3)" value={graded} onChange={(v) => set({ graded: v })} />
           <Select label="metric" value={metric} options={METRIC_OPTIONS} onChange={setMetric} />

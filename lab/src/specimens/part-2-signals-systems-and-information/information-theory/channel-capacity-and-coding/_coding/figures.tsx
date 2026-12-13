@@ -23,17 +23,17 @@ import { item } from 'omai-engine/tensor'
 import { cartesian, lines, points, polygons, referenceLines } from 'omai-render/charts'
 import { type Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   StructureView,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { Pin, PinOff, Shuffle } from 'lucide-react'

@@ -22,7 +22,13 @@ export function Thresholding() {
       cartesian(
         [
           lines([
-            { name: 'least squares ŵ = z', x: [-RANGE, RANGE], y: [-RANGE, RANGE], colour: t.muted, dash: 'dashed' },
+            {
+              name: 'least squares $\\hat{w} = z$',
+              x: [-RANGE, RANGE],
+              y: [-RANGE, RANGE],
+              colour: t.muted,
+              dash: 'dashed',
+            },
             { name: 'lasso (soft)', x: c.z, y: c.lasso, colour: t.tab0 },
             { name: 'adaptive lasso', x: c.z, y: c.adaptive, colour: t.tab1 },
             { name: 'SCAD', x: c.z, y: c.scad, colour: t.tab2 },
@@ -33,8 +39,8 @@ export function Thresholding() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'least-squares coefficient z', limits: [0, RANGE] },
-          y: { label: 'penalised estimate ŵ', limits: [0, RANGE] },
+          x: { label: 'least-squares coefficient $z$', limits: [0, RANGE] },
+          y: { label: 'penalised estimate $\\hat{w}$', limits: [0, RANGE] },
         },
       ),
     [c, t],
@@ -45,20 +51,27 @@ export function Thresholding() {
       width="fill"
       height="auto"
       title="Thresholding functions"
-      caption="With orthonormal columns each coefficient is estimated on its own: the penalised estimate is a function of its least-squares value z. Drag the vertical line to move λ, the point below which the lasso, SCAD and MCP return exactly zero. The lasso subtracts λ from every coefficient, however large. SCAD and MCP subtract less as z grows and return z itself beyond aλ and γλ. The adaptive lasso subtracts λ/|z|^ν, which vanishes for large z. Hard thresholding, the one-coefficient form of best-subset selection, keeps z unchanged or sets it to zero. The curves are odd functions; only z ≥ 0 is drawn."
+      caption="With orthonormal columns each coefficient is estimated on its own: the penalised estimate is a function of its least-squares value $z$. Drag the vertical line to move $\lambda$, the point below which the lasso, SCAD and MCP return exactly zero. The lasso subtracts $\lambda$ from every coefficient, however large. SCAD and MCP subtract less as $z$ grows and return $z$ itself beyond $a\lambda$ and $\gamma\lambda$. The adaptive lasso subtracts $\lambda/|z|^\nu$, which vanishes for large $z$. Hard thresholding, the one-coefficient form of best-subset selection, keeps $z$ unchanged or sets it to zero. The curves are odd functions; only $z \ge 0$ is drawn."
       controls={
         <>
           <NumberField
-            label="penalty λ"
+            label="penalty $\lambda$"
             value={values.lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.1}
             max={3}
             step={0.05}
           />
-          <NumberField label="SCAD a" value={values.a} onChange={(v) => set({ a: v })} min={2.1} max={10} step={0.1} />
           <NumberField
-            label="MCP γ"
+            label="SCAD $a$"
+            value={values.a}
+            onChange={(v) => set({ a: v })}
+            min={2.1}
+            max={10}
+            step={0.1}
+          />
+          <NumberField
+            label="MCP $\gamma$"
             value={values.gamma}
             onChange={(v) => set({ gamma: v })}
             min={1.1}
@@ -66,7 +79,7 @@ export function Thresholding() {
             step={0.1}
           />
           <NumberField
-            label="adaptive exponent ν"
+            label="adaptive exponent $\nu$"
             value={values.nu}
             onChange={(v) => set({ nu: v })}
             min={0.25}
@@ -76,11 +89,11 @@ export function Thresholding() {
         </>
       }
       readouts={[
-        { label: 'at z = 3: lasso', value: formatNumber(at(c.lasso, 3)) },
+        { label: 'at $z = 3$: lasso', value: formatNumber(at(c.lasso, 3)) },
         { label: 'adaptive', value: formatNumber(at(c.adaptive, 3)) },
         { label: 'SCAD', value: formatNumber(at(c.scad, 3)) },
         { label: 'MCP', value: formatNumber(at(c.mcp, 3)) },
-        { label: 'adaptive zero below z =', value: formatNumber(values.lambda ** (1 / (1 + values.nu))) },
+        { label: 'adaptive zero below $z$ =', value: formatNumber(values.lambda ** (1 / (1 + values.nu))) },
       ]}
     >
       <div className="mx-auto w-full max-w-lg">
@@ -94,7 +107,7 @@ export function Thresholding() {
               onChange={(x) => set({ lambda: Math.min(3, Math.max(0.1, Math.round(x / 0.05) * 0.05)) })}
               min={0.1}
               max={3}
-              label="λ"
+              label="$\lambda$"
             />
           }
         />

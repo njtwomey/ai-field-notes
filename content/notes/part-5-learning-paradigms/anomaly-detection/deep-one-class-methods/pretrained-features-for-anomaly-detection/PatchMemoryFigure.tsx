@@ -3,14 +3,14 @@ import palette from '@design/palette.json'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { kCenterGreedy } from 'omai-engine/learn'
 import { Generator, keyFromPath, permutation } from 'omai-engine/random'

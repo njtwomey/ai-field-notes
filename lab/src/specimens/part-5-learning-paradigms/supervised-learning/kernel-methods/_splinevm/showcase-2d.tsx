@@ -12,12 +12,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { divergingRamp, interpolateColours } from 'omai-render/theme'
 import { formatValue } from '@lab/views/format'

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
 import { gcv, kFold, oneStandardErrorRule } from 'omai-engine/learn/model-selection'
@@ -290,7 +290,6 @@ export function SelectorsCompared() {
             max={400}
             integer
             ladder={[25, 50, 100, 400]}
-            slider={false}
           />
           <NumberField
             label="noise σ"
@@ -316,7 +315,6 @@ export function SelectorsCompared() {
             max={999}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }

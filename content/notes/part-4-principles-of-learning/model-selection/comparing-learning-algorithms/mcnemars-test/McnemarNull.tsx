@@ -81,7 +81,6 @@ export function McnemarNull() {
             max={80}
             integer
             ladder={[5, 14, 30]}
-            slider={false}
           />
           <NumberField
             label="c: only B correct"
@@ -91,7 +90,6 @@ export function McnemarNull() {
             max={80}
             integer
             ladder={[5, 10, 20]}
-            slider={false}
           />
         </>
       }

@@ -152,7 +152,6 @@ export function NoisyInputFits() {
             max={500}
             integer
             ladder={[1, 10, 50, 200]}
-            slider={false}
           />
           <NumberField
             label="training points n"
@@ -162,7 +161,6 @@ export function NoisyInputFits() {
             max={200}
             integer
             ladder={[15, 30, 100]}
-            slider={false}
           />
           <NumberField
             label="data set (seed)"
@@ -172,7 +170,6 @@ export function NoisyInputFits() {
             max={999}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }

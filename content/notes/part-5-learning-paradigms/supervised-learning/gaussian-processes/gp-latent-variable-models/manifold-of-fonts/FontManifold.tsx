@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { cartesian, heatmap, lines, points, type Polygon, polygons, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,8 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
+  Tex,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { FONT_CLASSES, type FontInfo } from 'omai-engine/datasets/outlines'
@@ -365,7 +366,7 @@ export function FontManifold() {
         y: AXIS,
         ramp: palette.sequential,
         range: [0, 1],
-        label: 'posterior sd ÷ σ_f',
+        label: 'posterior sd ÷ $\\sigma_f$',
       }),
     [model],
   )
@@ -415,8 +416,8 @@ export function FontManifold() {
       : []
     return cartesian([raster, ...(sets.length > 0 ? [points(sets)] : []), ...route], {
       figure: fig,
-      x: { label: 'x₁', limits: [-LIM, LIM] },
-      y: { label: 'x₂', limits: [-LIM, LIM] },
+      x: { label: '$x_1$', limits: [-LIM, LIM] },
+      y: { label: '$x_2$', limits: [-LIM, LIM] },
     })
   }
   const buildWord = (fig: Figure) =>
@@ -463,18 +464,18 @@ export function FontManifold() {
           numbers: {data.glyphs.length} capitals in dense correspondence plus their advance widths. The 2-D GP-LVM is
           fitted here, in your browser, starting from PCA; the fit is redone when the set of fonts changes. Left: the
           latent space, with the training fonts by design class and the posterior standard deviation of the mapping as a
-          fraction of σ_f (dark is uncertain). Drag the round handle to generate the font at that location. Right: the
-          generated word and the other capitals it was trained on. Drag the right foot serif of the “P”: the latent
-          point moves to where the manifold puts the serif tip under the pointer while the left edge of the stem stays
-          put, and every other letter changes with it. Below: the word generated at six evenly spaced points on the
-          straight line between two training fonts, drawn as the path of diamonds on the left.
+          fraction of <Tex>{'\\sigma_f'}</Tex> (dark is uncertain). Drag the round handle to generate the font at that
+          location. Right: the generated word and the other capitals it was trained on. Drag the right foot serif of the
+          “P”: the latent point moves to where the manifold puts the serif tip under the pointer while the left edge of
+          the stem stays put, and every other letter changes with it. Below: the word generated at six evenly spaced
+          points on the straight line between two training fonts, drawn as the path of diamonds on the left.
         </>
       }
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="latent x₁"
+              label="latent $x_1$"
               value={latent1}
               onChange={(v) => set({ x1: snapLatent(v) })}
               min={-LIM}
@@ -482,7 +483,7 @@ export function FontManifold() {
               step={0.01}
             />
             <NumberField
-              label="latent x₂"
+              label="latent $x_2$"
               value={latent2}
               onChange={(v) => set({ x2: snapLatent(v) })}
               min={-LIM}
@@ -517,7 +518,7 @@ export function FontManifold() {
             ? `${ITERATIONS} steps in ${Math.round(fit.ms)} ms`
             : `fitting… step ${fit.iteration} of ${ITERATIONS}`,
         },
-        { label: 'posterior sd ÷ σ_f', value: sd === undefined ? '—' : formatNumber(sd) },
+        { label: 'posterior sd ÷ $\\sigma_f$', value: sd === undefined ? '—' : formatNumber(sd) },
         {
           label: 'nearest training font',
           value: `${fontName(data.fonts[nearest.i])} (distance ${formatNumber(nearest.d)})`,

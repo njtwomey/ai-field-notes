@@ -8,10 +8,10 @@ import {
   inBox,
   onGrid,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { batchNorm, groupNorm } from 'omai-engine/nn'

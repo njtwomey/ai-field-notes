@@ -83,7 +83,6 @@ export function TuningCurves() {
             step={10}
             integer
             ladder={[100, 300, 1000]}
-            slider={false}
           />
           <NumberField
             label="learning rate A"
@@ -93,7 +92,6 @@ export function TuningCurves() {
             max={1}
             step={0.005}
             ladder={[0.03, 0.1, 0.3, 1]}
-            slider={false}
           />
           <NumberField
             label="learning rate B"
@@ -103,7 +101,6 @@ export function TuningCurves() {
             max={1}
             step={0.005}
             ladder={[0.03, 0.1, 0.3, 1]}
-            slider={false}
           />
           <NumberField
             label="depth A"

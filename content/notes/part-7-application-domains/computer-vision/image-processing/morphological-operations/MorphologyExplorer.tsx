@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
 import { image } from 'omai-engine/signal'
 import { Generator } from 'omai-engine/random'
 import { toArray, toFlat } from 'omai-engine/tensor'

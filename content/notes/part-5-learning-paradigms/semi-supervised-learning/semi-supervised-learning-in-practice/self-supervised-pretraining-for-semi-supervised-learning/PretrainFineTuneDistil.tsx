@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { LABEL_COUNTS, POINTS, REPEATS, type Problem } from './pretraining-study'
@@ -129,15 +129,7 @@ export function PretrainFineTuneDistil() {
       controls={
         <>
           <Select label="data" value={problem} options={PROBLEMS} onChange={(v) => set({ problem: v })} />
-          <NumberField
-            label="data seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

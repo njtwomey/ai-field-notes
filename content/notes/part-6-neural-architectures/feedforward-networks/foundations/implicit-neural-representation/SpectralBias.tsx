@@ -165,7 +165,6 @@ export function SpectralBias() {
               max={100}
               step={0.5}
               ladder={[1, 5, 10, 50]}
-              slider={false}
             />
             <NumberField
               label="SIREN frequency ω₀"
@@ -175,7 +174,6 @@ export function SpectralBias() {
               max={100}
               step={1}
               ladder={[10, 30, 60]}
-              slider={false}
             />
             <NumberField
               label="samples"
@@ -186,7 +184,6 @@ export function SpectralBias() {
               step={1}
               integer
               ladder={[32, 64, 128, 256]}
-              slider={false}
             />
             <NumberField
               label="training steps"
@@ -197,7 +194,6 @@ export function SpectralBias() {
               step={10}
               integer
               ladder={[250, 500, 1000]}
-              slider={false}
             />
             <NumberField
               label="learning rate (Adam)"
@@ -207,7 +203,6 @@ export function SpectralBias() {
               max={0.05}
               step={0.0005}
               ladder={[0.001, 0.005, 0.02]}
-              slider={false}
             />
             <NumberField
               label="seed"

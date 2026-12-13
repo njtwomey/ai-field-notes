@@ -1,126 +1,201 @@
 ---
 title: Beta calibration
 kind: technique
-summary: 'Beta calibration maps a binary score $s \in (0, 1)$ to $\sigma(a \ln s - b \ln(1 - s) + c)$. The family is the exact posterior when each class''s scores are beta-distributed, contains the identity ($a = b = 1$, $c = 0$), and is fitted as a logistic regression on $\ln s$ and $-\ln(1 - s)$.'
+summary: 'Beta calibration maps a probability score $s$ to $\sigma(a \ln s - b \ln(1 - s) + c)$. It is the exact posterior when each class''s scores are beta-distributed, contains the identity, sigmoids and inverse sigmoids, and is fitted by logistic regression on $\ln s$ and $-\ln(1 - s)$.'
 tags: [calibration, classification, logistic-regression, distributions, worked-example]
-aliases: [beta calibration map, beta calibration family, Kull-Silva Filho-Flach calibration]
+aliases: [beta calibration map, beta calibration family]
 requires: [platt-scaling, beta-distribution]
-related: [isotonic-calibration, dirichlet-calibration, distribution-calibration, logistic-regression]
+related: [isotonic-calibration, dirichlet-calibration, distribution-calibration, logistic-regression, naive-bayes]
 partOf: [classifier-calibration]
-references: [kull2017, kull2017b, silvafilho2023, songhao2019]
+references: [kull2017, kull2017b, kull2019, niculescumizil2005, silvafilho2023, songhao2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-13
 ---
 
-import { BetaFamily } from './BetaFamily'
+import { BetaMapShapes } from './BetaMapShapes'
+import { CalibrationSampleFits } from './CalibrationSampleFits'
+import { ScoresToPosterior } from './ScoresToPosterior'
 
 <Definition>
-For a binary classifier whose score $s \in (0, 1)$ estimates $P(y = 1 \mid \xvec)$, the **beta calibration map** is
+For a binary classifier whose score $s \in (0, 1)$ is meant to estimate $P(y = 1 \mid \xvec)$, the **beta calibration
+map** is
 
 $$
-\mu(s; a, b, c) = \frac{1}{1 + 1 \big/ \paren{e^c\, s^a / (1 - s)^b}} = \sigma\paren{a \ln s - b \ln(1 - s) + c},
+\mu(s; a, b, c) = \sigma\paren{a \ln s - b \ln(1 - s) + c},
 $$
 
-where $\sigma$ is the logistic function and $a, b \ge 0$. The parameters are fitted by
+where $\sigma(z) = 1 / (1 + e^{-z})$ is the logistic function, $a, b \ge 0$ and $c \in \reals$. The map is the
+posterior probability of the positive class when the scores of each class follow a
+<NoteLink to="beta-distribution">beta distribution</NoteLink>. Its three parameters are fitted by
 <NoteLink to="logistic-regression">logistic regression</NoteLink> of the label on the two features $\ln s$ and
-$-\ln(1 - s)$ over a calibration set. Kull, Silva Filho and Flach derived it from beta-distributed class-conditional
-scores <Cite id="kull2017" /> <Cite id="kull2017b" />.
+$-\ln(1 - s)$ <Cite id="kull2017" /> <Cite id="kull2017b" />.
 </Definition>
 
 ## Problem
 
-<NoteLink to="platt-scaling">Logistic calibration</NoteLink> fits $\sigma(\gamma s + \delta)$ to a probability score.
-Its derivation assumes that the scores of each class are Gaussian with a shared variance, which cannot be right for
-numbers confined to $[0, 1]$. Its shapes are all sigmoids in $s$. In particular, the identity map $s \mapsto s$ is not a
-member, so logistic calibration of an already calibrated classifier makes it worse <Cite id="kull2017" />. An
-overconfident model needs an inverse-sigmoid correction, which the logistic family also lacks.
+A calibration map sends a score $s$ to the frequency of positives among the cases that receive that score. The shape of
+the map depends on how the classifier distorts probabilities. An **overconfident** classifier places its scores closer
+to 0 and 1 than the frequencies justify: a score of $0.9$ is right less than 90% of the time. Its calibration map pulls
+the ends towards $1/2$ and has the shape of an inverse sigmoid, steep near 0 and 1 and flat in the middle. An
+**underconfident** classifier keeps its scores too close to $1/2$, and its map is a sigmoid that pushes them outwards. A
+classifier that scores one class too extremely and the other too timidly needs a **skewed** map, whose two ends bend
+differently <Cite id="silvafilho2023" />.
+
+Logistic calibration fits $\sigma(\gamma s + \delta)$, with slope $\gamma$ and intercept $\delta$, to a probability
+score. It is <NoteLink to="platt-scaling">Platt scaling</NoteLink> applied to a score that is already in $[0, 1]$. On
+$[0, 1]$ its log-odds $\gamma s + \delta$ stay between $\delta$ and $\gamma + \delta$, so the map never reaches 0 or 1
+and traces one piece of a single sigmoid: nearly straight, convex, concave or S-shaped, never an inverse sigmoid. The
+identity map is not a member, because it would need the log-odds $\ln \frac{s}{1 - s}$, which is not an affine function
+of $s$. Logistic calibration of an already calibrated classifier therefore makes it less calibrated
+<Cite id="kull2017" />.
+
+The logistic family is exact when the scores of each class are Gaussian with a shared variance. That assumption cannot
+hold for numbers confined to $[0, 1]$. <NoteLink to="naive-bayes">Naive Bayes</NoteLink> and <Gloss name="adaboost" />
+push their scores towards 0 and 1, so they need the inverse-sigmoid correction that the logistic family lacks
+<Cite id="kull2017" />.
 
 ## Mechanism
 
-**Derivation from beta-distributed scores.** Model the score of each class with a beta distribution, the standard family
-on $[0, 1]$: $s \mid y = 1 \sim \Beta(\alpha_1, \beta_1)$ and $s \mid y = 0 \sim \Beta(\alpha_0, \beta_0)$, with prior
-$\pi_1 = P(y = 1)$ and $\pi_0 = 1 - \pi_1$. The beta density is $s^{\alpha - 1}(1 - s)^{\beta - 1} / B(\alpha, \beta)$,
-where $B$ is the <NoteLink to="gamma-function">beta function</NoteLink>. The likelihood ratio is
+**Why $\ln s$ and $\ln(1 - s)$.** By <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>, the posterior log-odds of
+the positive class is the log prior odds plus the log-likelihood ratio $\ln p(s \mid y = 1) - \ln p(s \mid y = 0)$.
+Logistic calibration follows when each class's scores are Gaussian: a Gaussian log-density is a quadratic in $s$, and
+with a shared variance the two $s^2$ terms cancel, leaving log-odds that are affine in $s$. A beta log-density with
+shape parameters $\alpha, \beta > 0$ is
 
 $$
-\frac{p(s \mid 1)}{p(s \mid 0)} = \frac{B(\alpha_0, \beta_0)}{B(\alpha_1, \beta_1)}\, s^{\alpha_1 - \alpha_0}\,(1 -
-s)^{\beta_1 - \beta_0}.
+\ln p(s; \alpha, \beta) = (\alpha - 1) \ln s + (\beta - 1) \ln(1 - s) - \ln B(\alpha, \beta),
 $$
 
-The posterior odds are the prior odds times this ratio. Taking logs,
+where $B$ is the <NoteLink to="gamma-function">beta function</NoteLink>. The log-density is linear in $\ln s$ and
+$\ln(1 - s)$ for every choice of shapes. These two functions are the beta family's
+<NoteLink to="sufficient-statistic">sufficient statistics</NoteLink>. The difference of two beta log-densities is
+therefore linear in $\ln s$ and $\ln(1 - s)$ too, and no condition on the shapes is needed for a cancellation. The beta
+distribution is the standard model for a quantity confined to $[0, 1]$, so it is the natural replacement for the
+Gaussian when the score is a probability.
+
+**The posterior of two beta classes.** Let the positives' scores follow $\Beta(\alpha_1, \beta_1)$ and the negatives'
+scores follow $\Beta(\alpha_0, \beta_0)$, and let $\pi_1 = P(y = 1)$ and $\pi_0 = 1 - \pi_1$ be the class priors. The
+likelihood ratio is
 
 $$
-\log\frac{P(y = 1 \mid s)}{P(y = 0 \mid s)} = a \ln s - b \ln(1 - s) + c,
+\frac{p(s \mid y = 1)}{p(s \mid y = 0)} = \frac{B(\alpha_0, \beta_0)}{B(\alpha_1, \beta_1)}\, s^{\alpha_1 - \alpha_0}
+\,(1 - s)^{\beta_1 - \beta_0}.
 $$
 
-with $a = \alpha_1 - \alpha_0$, $b = \beta_0 - \beta_1$ and $c = \ln\frac{B(\alpha_0, \beta_0)}{B(\alpha_1, \beta_1)} +
-\ln\frac{\pi_1}{\pi_0}$. Applying the logistic function gives the map in the definition <Cite id="kull2017" />.
+The posterior odds are the prior odds $\pi_1 / \pi_0$ times this ratio. Taking logarithms,
 
-**Which shapes it contains.**
+$$
+\ln \frac{P(y = 1 \mid s)}{P(y = 0 \mid s)} = a \ln s - b \ln(1 - s) + c,
+$$
 
-- **The identity.** At $a = b = 1$, $c = 0$ the log-odds is $\ln s - \ln(1 - s)$, the log-odds of $s$ itself, so
-  $\mu(s) = s$. A calibrated classifier stays calibrated. It arises, for instance, when positives are $\Beta(2, 1)$ and
-  negatives $\Beta(1, 2)$ with equal priors.
-- **Logistic in the log-odds.** When $a = b$, $a \ln s - a\ln(1 - s) = a \operatorname{logit}(s)$, so the map is
-  $\sigma(a \operatorname{logit}(s) + c)$: Platt scaling applied to the log-odds of the score. $a > 1$ gives sigmoids,
-  which sharpen an underconfident model; $a < 1$ gives inverse sigmoids, which soften an overconfident one.
-- **Asymmetric maps.** $a \ne b$ bends the two ends of the curve differently, which fits models that are overconfident
-  about one class only.
+with
 
-**Monotonicity.** The <NoteLink to="derivative">derivative</NoteLink> of the log-odds is $a/s + b/(1 - s)$. It is
-non-negative for all $s$ exactly when $a \ge 0$ and $b \ge 0$, and then the map is non-decreasing and preserves the
-classifier's ranking. An unconstrained fit can in principle return a negative coefficient, although this never happened
-in the authors' experiments <Cite id="kull2017" />. If an unconstrained fit ever returns $a < 0$ or $b < 0$, the authors
-suggest fixing that coefficient at zero and refitting.
+$$
+a = \alpha_1 - \alpha_0, \qquad b = \beta_0 - \beta_1, \qquad c = \ln B(\alpha_0, \beta_0) - \ln B(\alpha_1, \beta_1) +
+\ln \frac{\pi_1}{\pi_0}.
+$$
 
-**Fitting.** Compute the features $u = \ln s$ and $v = -\ln(1 - s)$ for each calibration case and fit an ordinary
-logistic regression of $y$ on $(u, v)$ with an intercept. The coefficients are $a$, $b$ and $c$.
+Applying $\sigma$ to the log-odds gives the beta calibration map. The converse also holds: every map with $a, b > 0$
+and any $c$ is the posterior of some pair of beta distributions <Cite id="kull2017" />.
 
-**Midpoint parametrisation.** The score $m$ at which $\mu(m) = 1/2$ satisfies $c = b\ln(1 - m) - a\ln m$. Writing the
-family in terms of $(a, b, m)$ separates the steepness of the two ends from the location of the decision threshold.
+**The constraint $a, b \ge 0$.** The derivative of the log-odds with respect to $s$ is $a / s + b / (1 - s)$. It is
+non-negative for every $s \in (0, 1)$ exactly when $a \ge 0$ and $b \ge 0$, because $a / s$ dominates as $s \to 0$ and
+$b / (1 - s)$ dominates as $s \to 1$. Under the constraint the map is non-decreasing and keeps the classifier's ranking
+of cases. In terms of the shapes, the constraint reads $\alpha_1 \ge \alpha_0$ and $\beta_0 \ge \beta_1$: the ratio of
+the positives' density to the negatives' does not grow as $s$ approaches 0 and does not shrink as $s$ approaches 1. A
+pair of beta distributions that breaks it has a posterior that falls somewhere, which no ranking-preserving map can
+represent. The family is defined with $a, b \ge 0$, and the fitting procedure below enforces it.
 
-<BetaFamily />
+The figure starts from the two class distributions and draws the posterior they imply, the beta map with $a$, $b$ and
+$c$ computed from the formulas above, and the logistic map that comes closest to the posterior.
+
+<ScoresToPosterior />
+
+**What $a$, $b$ and $c$ do.** As $s \to 0$, $\ln(1 - s) \to 0$, so the log-odds approach $a \ln s + c$. For very
+negative log-odds $z$, $\sigma(z) \approx e^z$, so $\mu(s) \approx e^c s^a$ near $s = 0$. By the same argument at the
+other end, $1 - \mu(s) \approx e^{-c} (1 - s)^b$ near $s = 1$. The parameter $a$ sets how the map leaves 0, $b$ sets how
+it approaches 1, and $c$ shifts the log-odds by the same amount at every score, as a change of the prior odds does. On
+the log-odds scale, $\operatorname{logit} \mu(s)$ against $\operatorname{logit} s = \ln \frac{s}{1 - s}$ approaches a
+line of slope $a$ at the low end and a line of slope $b$ at the high end, and both lines pass through $c$ at
+$\operatorname{logit} s = 0$. The family contains these shapes:
+
+- **The identity.** At $a = b = 1$ and $c = 0$ the log-odds are $\ln s - \ln(1 - s)$, the log-odds of $s$ itself, so
+  $\mu(s) = s$. A calibrated classifier stays calibrated.
+- **Logistic calibration of the log-odds.** When $a = b$, $a \ln s - a \ln(1 - s) = a \operatorname{logit} s$, so
+  $\mu(s) = \sigma(a \operatorname{logit} s + c)$: logistic calibration applied to the score's log-odds rather than to
+  the score <Cite id="kull2017" />. Values $a > 1$ give sigmoids, which sharpen an underconfident classifier. Values
+  $a < 1$ give inverse sigmoids, which soften an overconfident one. For example, naive Bayes given $k$ copies of one
+  calibrated feature $x$ multiplies the odds $k$ times, so its score satisfies $s / (1 - s) = (x / (1 - x))^k$. The map
+  that recovers $x$ is the beta map with $a = b = 1/k$ and $c = 0$ <Cite id="kull2017" />.
+- **Skewed maps.** When $a \ne b$, the two ends follow different powers. The map with $a = 2$ and $b = 0.5$ approaches 0
+  like $s^2$ and approaches 1 like $1 - (1 - s)^{0.5}$, so it sharpens low scores and softens high ones.
+
+The parameter $c$ can be replaced by the midpoint $m$, the score at which $\mu(m) = 1/2$. Setting the log-odds to zero
+at $s = m$ gives $c = b \ln(1 - m) - a \ln m$ <Cite id="kull2017" />. The figure uses $a$, $b$ and $m$ as its controls.
+
+<BetaMapShapes />
+
+**Fitting.** Collect held-out pairs $(s_i, y_i)$, $i = 1, \dots, n$, of scores and labels that the classifier did not
+train on. Clip each score to $[\varepsilon, 1 - \varepsilon]$ for a small $\varepsilon > 0$, so that both logarithms are
+finite. Compute the two features $u_i = \ln s_i$ and $v_i = -\ln(1 - s_i)$, and fit a logistic regression of $y_i$ on
+$(u_i, v_i)$ with an intercept by minimising the <NoteLink to="cross-entropy-and-perplexity">log loss</NoteLink>. Its
+coefficient of $u$ is $a$, its coefficient of $v$ is $b$ and its intercept is $c$. The log loss of a logistic regression
+is convex in its coefficients, so <NoteLink to="newtons-method">Newton's method</NoteLink> reaches the minimum in a few
+steps. If a fitted coefficient is negative, the constraint is enforced by fixing it at zero and refitting the other
+coefficient and the intercept <Cite id="kull2017" />. Imposing $a = b$ leaves a two-parameter fit on the single feature
+$\operatorname{logit} s_i$.
+
+The figure draws a calibration set from the same kind of beta situation as the first figure, fits beta, logistic and
+<NoteLink to="isotonic-calibration">isotonic</NoteLink> calibration to it, and scores each fitted map on fresh test
+cases.
+
+<CalibrationSampleFits />
 
 ## Cost
 
-Three parameters, fitted by a logistic regression with two features. Like logistic calibration it needs little
-calibration data.
-
-On 41 UCI datasets, with <NoteLink to="naive-bayes">naive Bayes</NoteLink> and two <Gloss name="adaboost" /> variants
-as the base classifiers, beta calibration was significantly better than logistic calibration for naive Bayes and for
-the AdaBoost variant that pushes probabilities to the extremes, in both log loss and Brier score. In
-<NoteLink to="cross-entropy-and-perplexity">log loss</NoteLink> it was also significantly better than isotonic
-calibration on those learners <Cite id="kull2017" />.
+Beta calibration has three parameters. Fitting is a logistic regression with two features and an intercept: each Newton
+step costs $O(n)$ for $n$ calibration cases and solves a $3 \times 3$ linear system. Applying the map costs two
+logarithms and one exponential per score. Like logistic calibration, it needs far fewer calibration cases than isotonic
+calibration, which has one free value per block of its step function and overfits small calibration sets
+<Cite id="niculescumizil2005" />.
 
 ## Trade-offs
 
-- **Still parametric.** Beta calibration cannot fit a non-monotone or wavy distortion. With a large calibration set,
-  <NoteLink to="isotonic-calibration">isotonic calibration</NoteLink> can do better.
-- **Scores at 0 or 1.** $\ln s$ or $\ln(1 - s)$ is infinite. Clip scores to $[\varepsilon, 1 - \varepsilon]$ before
-  computing the features.
+- **Still parametric.** Beta calibration fits only monotone maps of the beta family. It cannot follow a wavy or
+  non-monotone distortion. With a large calibration set,
+  <NoteLink to="isotonic-calibration">isotonic calibration</NoteLink> can fit such distortions.
+- **Sensitive to extreme scores.** The features $\ln s$ and $-\ln(1 - s)$ are unbounded. A few calibration scores very
+  close to 0 or 1 have large feature values and pull the fitted $a$ and $b$, so with a few tens of cases the fit varies
+  more from sample to sample than logistic calibration. The clipping level $\varepsilon$ bounds the features at
+  $\abs{\ln \varepsilon}$ and therefore changes the fit when scores reach it.
+- **Inputs must be probabilities.** The map is defined on $(0, 1)$. A score on another scale, such as the signed margin
+  of a <Gloss name="svm" />, needs mapping into $(0, 1)$ first, or Platt scaling instead.
 - **Binary only.** The multiclass extension replaces the two beta distributions by $K$
   <NoteLink to="dirichlet-distribution">Dirichlet distributions</NoteLink>, giving
-  <NoteLink to="dirichlet-calibration">Dirichlet calibration</NoteLink>.
-- **Beyond classification.** Song, Diethe, Kull and Flach use beta calibration maps to transform the predicted
-  <Gloss name="cdf">cumulative distribution functions</Gloss> of a regressor (see
-  <NoteLink to="distribution-calibration">distribution calibration</NoteLink>) <Cite id="songhao2019" />.
+  <NoteLink to="dirichlet-calibration">Dirichlet calibration</NoteLink> <Cite id="kull2019" />.
+- **Beyond classification.** Song, Diethe, Kull and Flach apply beta calibration maps to the predicted
+  <Gloss name="cdf">cumulative distribution functions</Gloss> of a regressor
+  (<NoteLink to="distribution-calibration">distribution calibration</NoteLink>) <Cite id="songhao2019" />.
 
 ## Worked example
 
-**A calibrated model.** Positives have scores $\Beta(2, 1)$, with density $2s$, and negatives $\Beta(1, 2)$, with
-density $2(1 - s)$. With equal priors, $a = 2 - 1 = 1$, $b = 2 - 1 = 1$ and
-$c = \ln\frac{B(1, 2)}{B(2, 1)} = \ln 1 = 0$. The map is the identity: the posterior is $2s / (2s + 2(1 - s)) = s$.
+Positives have scores $\Beta(3, 1)$, with density $3s^2$. Negatives have scores $\Beta(1, 2)$, with density
+$2(1 - s)$. The priors are equal, $\pi_1 = \pi_0 = 1/2$. The "skewed" situation of the first figure is this case.
 
-**A skewed model.** Positives have scores $\Beta(3, 1)$ and negatives $\Beta(1, 2)$, with equal priors. Then $a = 3 -
-1 = 2$, $b = 2 - 1 = 1$, and $c = \ln\frac{B(1, 2)}{B(3, 1)} = \ln\frac{1/2}{1/3} = \ln 1.5 = 0.405$. The map is
-$\mu(s) = \sigma(2\ln s - \ln(1 - s) + 0.405)$:
-
-| score $s$ | $0.2$ | $0.5$ | $0.8$ |
-| --- | --- | --- | --- |
-| $\mu(s)$ | $0.070$ | $0.429$ | $0.828$ |
-
-Each value equals the posterior computed directly from the two beta densities. At $s = 0.5$, for example, the densities
-are $3 \times 0.5^2 = 0.75$ and $2 \times 0.5 = 1$, so the posterior is $0.75 / 1.75 = 0.429$. The model is
-underconfident at both ends, far more at the low end ($0.2 \mapsto 0.070$) than at the high end ($0.8 \mapsto 0.828$).
-The log-odds $2\ln s - \ln(1 - s) + 0.405$ is not affine in $s$, so no logistic calibration map $\sigma(\gamma s +
-\delta)$ reproduces it.
+1. **The parameters.** $a = \alpha_1 - \alpha_0 = 3 - 1 = 2$ and $b = \beta_0 - \beta_1 = 2 - 1 = 1$. The beta
+   functions are $B(3, 1) = 1/3$ and $B(1, 2) = 1/2$, and the prior term is $\ln 1 = 0$, so
+   $c = \ln \frac{1/2}{1/3} = \ln 1.5 = 0.405$. The map is $\mu(s) = \sigma(2 \ln s - \ln(1 - s) + 0.405)$.
+2. **The map at $s = 0.5$.** The log-odds are $2 \ln 0.5 - \ln 0.5 + 0.405 = -0.693 + 0.405 = -0.288$, so
+   $\mu(0.5) = \sigma(-0.288) = 0.429$.
+3. **The same value from the densities.** At $s = 0.5$ the positives' density is $3 \times 0.5^2 = 0.75$ and the
+   negatives' density is $2 \times 0.5 = 1$. With equal priors the posterior is $0.75 / (0.75 + 1) = 3/7 = 0.429$, the
+   value of step 2. The same steps give $\mu(0.2) = 0.070$ and $\mu(0.8) = 0.828$. The classifier is underconfident at
+   both ends, far more at the low end ($0.2 \mapsto 0.070$) than at the high end ($0.8 \mapsto 0.828$).
+4. **The low end.** At $s = 0.01$ the log-odds are $2 \ln 0.01 - \ln 0.99 + 0.405 = -9.210 + 0.010 + 0.405 = -8.795$,
+   so $\mu(0.01) = 1.5 \times 10^{-4}$. The end approximation $e^c s^a = 1.5 \times 0.01^2 = 1.5 \times 10^{-4}$
+   agrees.
+5. **Logistic calibration of the same scores.** The logistic map with the lowest expected log loss under these scores
+   has $\gamma = 7.22$ and $\delta = -4.00$. It gives $0.403$ at $s = 0.5$ and $0.019$ at $s = 0.01$, about 130 times
+   the true $1.5 \times 10^{-4}$. Its log-odds $7.22 s - 4.00$ never fall below $-4.00$, so it cannot follow the $s^2$
+   decay of the true map towards 0. In the first figure, choose the skewed situation and move the score line to
+   $0.5$ or $0.01$ to read these values.

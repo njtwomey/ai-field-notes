@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
 import { fitRange, type Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -11,6 +10,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -28,11 +28,11 @@ import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 type Order = '1' | '2' | '3'
 const ORDER_OPTIONS = [
-  { value: '1' as const, label: "f'" },
-  { value: '2' as const, label: "f''" },
-  { value: '3' as const, label: "f'''" },
+  { value: '1' as const, label: "$f'$" },
+  { value: '2' as const, label: "$f''$" },
+  { value: '3' as const, label: "$f'''$" },
 ]
-const PRIME = { '1': '′', '2': '″', '3': '‴' }
+const PRIME = { '1': "'", '2': "''", '3': "'''" }
 const GRID = toFlat(linspace(0, 1, 201))
 /** Five equal intervals on [0, 1]: eight cubic B-splines. */
 const KNOTS = uniformKnots(5, 0, 1)
@@ -86,7 +86,7 @@ export function PenaltyMatrix() {
           smooth: 'cells',
           ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
           range: [-1, 1],
-          label: 'S_kl / max|S|',
+          label: '$S_{kl} / \\max|S|$',
         },
       ),
     [S, scale, idx, tk],
@@ -96,8 +96,8 @@ export function PenaltyMatrix() {
     (fig: Figure) =>
       cartesian([basisLines(basisValues)], {
         figure: fig,
-        x: { label: 'x', limits: [0, 1] },
-        y: { label: 'B_k(x)', limits: [0, 0.7] },
+        x: { label: '$x$', limits: [0, 1] },
+        y: { label: '$B_k(x)$', limits: [0, 0.7] },
       }),
     [basisLines, basisValues],
   )
@@ -105,8 +105,8 @@ export function PenaltyMatrix() {
     (fig: Figure) =>
       cartesian([basisLines(derivs)], {
         figure: fig,
-        x: { label: 'x', limits: [0, 1] },
-        y: { label: `B_k${PRIME[order]}(x)`, limits: derivRange },
+        x: { label: '$x$', limits: [0, 1] },
+        y: { label: `$B_k${PRIME[order]}(x)$`, limits: derivRange },
       }),
     [basisLines, derivs, order, derivRange],
   )
@@ -114,8 +114,8 @@ export function PenaltyMatrix() {
     (fig: Figure) =>
       cartesian([surface, points([{ x: [k], y: [k], colour: tk.fg, symbol: 'diamond', size: 16 }])], {
         figure: fig,
-        x: { label: 'l', limits: [0.5, p + 0.5] },
-        y: { label: 'k', limits: [0.5, p + 0.5] },
+        x: { label: '$l$', limits: [0.5, p + 0.5] },
+        y: { label: '$k$', limits: [0.5, p + 0.5] },
       }),
     [surface, k, p, tk],
   )
@@ -125,14 +125,7 @@ export function PenaltyMatrix() {
       width="fill"
       height="auto"
       title="From basis functions to the penalty matrix"
-      caption={
-        <>
-          Eight cubic B-splines on equally spaced knots over [0, 1] (left), their m-th derivatives (centre) and the
-          penalty matrix S with entries ∫ B_k^(m) B_l^(m) dx, scaled by its largest entry (right). Drag the guide on the
-          left chart, or use the slider, to pick a basis function. Each row of S sums to zero because a constant has no
-          derivative, and S has rank p − m.
-        </>
-      }
+      caption="Eight cubic B-splines on equally spaced knots over [0, 1] (left), their $m$-th derivatives (centre) and the penalty matrix $S$ with entries $\int B_k^{(m)} B_l^{(m)} \, dx$, scaled by its largest entry (right). Drag the guide on the left chart, or use the slider, to pick a basis function. Each row of $S$ sums to zero because a constant has no derivative, and $S$ has rank $p - m$."
       controls={
         <>
           <Choice
@@ -142,7 +135,7 @@ export function PenaltyMatrix() {
             onChange={(v) => set({ order: v })}
           />
           <NumberField
-            label="basis function k"
+            label="basis function $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -153,9 +146,9 @@ export function PenaltyMatrix() {
         </>
       }
       readouts={[
-        { label: 'S_kk', value: formatNumber(row[k - 1]) },
-        { label: 'row sum of S', value: formatNumber(Math.abs(rowSum) < 1e-9 * scale ? 0 : rowSum) },
-        { label: 'rank of S', value: `${rank} of ${p}` },
+        { label: '$S_{kk}$', value: formatNumber(row[k - 1]) },
+        { label: 'row sum of $S$', value: formatNumber(Math.abs(rowSum) < 1e-9 * scale ? 0 : rowSum) },
+        { label: 'rank of $S$', value: `${rank} of ${p}` },
         { label: 'null space', value: m === 1 ? 'constants' : m === 2 ? 'lines' : 'quadratics' },
       ]}
     >
@@ -242,20 +235,20 @@ export function PenaltyShrinkage() {
         [
           points([{ name: 'data', x: data.x, y: data.y, colour: tk.muted }]),
           lines([
-            { name: 'λ → ∞ limit', x: GRID, y: limitCurve, colour: tk.tab1, dash: 'dashed' },
+            { name: '$\\lambda \\to \\infty$ limit', x: GRID, y: limitCurve, colour: tk.tab1, dash: 'dashed' },
             { name: 'fit', x: GRID, y: fitCurve, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2.5] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2.5] } },
       ),
     [data, limitCurve, fitCurve, tk],
   )
   const buildDeriv = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: `f${PRIME[values.order]}`, x: GRID, y: derivCurve, colour: tk.tab0 }])], {
+      cartesian([lines([{ name: `$f${PRIME[values.order]}$`, x: GRID, y: derivCurve, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'x', limits: [0, 1] },
-        y: { label: `f${PRIME[values.order]}(x)`, limits: derivRange },
+        x: { label: '$x$', limits: [0, 1] },
+        y: { label: `$f${PRIME[values.order]}(x)$`, limits: derivRange },
       }),
     [derivCurve, values.order, derivRange, tk],
   )
@@ -266,14 +259,14 @@ export function PenaltyShrinkage() {
           histogram(ks, {
             bins: ks.flatMap((k) => [k - 0.4, k + 0.4]),
             weights: shrink,
-            name: '1 / (1 + λ d_k)',
+            name: '$1 / (1 + \\lambda d_k)$',
             colour: tk.tab0,
             opacity: 1,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'k', limits: [0.5, ks.length + 0.5] },
+          x: { label: '$k$', limits: [0.5, ks.length + 0.5] },
           y: { label: 'shrinkage', limits: [0, 1] },
         },
       ),
@@ -285,15 +278,7 @@ export function PenaltyShrinkage() {
       width="fill"
       height="auto"
       title="The penalty as shrinkage"
-      caption={
-        <>
-          Eighty noisy points and a penalised cubic spline with 23 basis functions. The centre chart shows the m-th
-          derivative of the fit, whose squared integral is the penalty. The right chart shows the factor 1/(1 + λd_k) by
-          which the fit shrinks each Demmler–Reinsch component, ordered from smoothest to wiggliest. The first m factors
-          are always 1: those components span the polynomials of degree below m, which the penalty cannot see. As λ
-          grows the fit tends to the dashed least-squares polynomial.
-        </>
-      }
+      caption="Eighty noisy points and a penalised cubic spline with 23 basis functions. The centre chart shows the $m$-th derivative of the fit, whose squared integral is the penalty. The right chart shows the factor $1/(1 + \lambda d_k)$ by which the fit shrinks each Demmler–Reinsch component, ordered from smoothest to wiggliest. The first $m$ factors are always 1: those components span the polynomials of degree below $m$, which the penalty cannot see. As $\lambda$ grows the fit tends to the dashed least-squares polynomial."
       controls={
         <>
           <Choice
@@ -303,7 +288,7 @@ export function PenaltyShrinkage() {
             onChange={(v) => set({ order: v })}
           />
           <NumberField
-            label="log₁₀ λ"
+            label="$\log_{10} \lambda$"
             value={values.logLambda}
             onChange={(v) => set({ logLambda: v })}
             min={-10}
@@ -315,10 +300,10 @@ export function PenaltyShrinkage() {
         </>
       }
       readouts={[
-        { label: 'edf = Σ 1/(1 + λd_k)', value: formatNumber(edf) },
-        { label: `∫ f${PRIME[values.order]}(x)² dx`, value: formatNumber(penalty) },
+        { label: 'edf $= \\sum 1/(1 + \\lambda d_k)$', value: formatNumber(edf) },
+        { label: `$\\int f${PRIME[values.order]}(x)^2 \\, dx$`, value: formatNumber(penalty) },
         { label: 'RSS', value: formatNumber(rss) },
-        { label: 'zero eigenvalues d_k', value: String(nullDim) },
+        { label: 'zero eigenvalues $d_k$', value: String(nullDim) },
       ]}
     >
       <div className="grid gap-2 lg:grid-cols-3">

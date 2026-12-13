@@ -1,4 +1,4 @@
-import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { FigureFrame, useParams, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramSpec } from '@/components/diagram/types'
 
@@ -121,7 +121,9 @@ export function FusionLayouts() {
       title="Four data layouts for fusion"
       caption={CAPTIONS[layout]}
       exportFormats={[]}
-      controls={<Select label="layout" value={layout} options={LAYOUTS} onChange={(v) => set({ layout: v })} />}
+      controls={
+        <Select width="auto" label="layout" value={layout} options={LAYOUTS} onChange={(v) => set({ layout: v })} />
+      }
     >
       <Diagram
         spec={SPECS[layout]}

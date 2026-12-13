@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { avgPool, conv1d, maxPool } from 'omai-engine/nn'
 import { tensor, toFlat, type Value } from 'omai-engine/tensor'

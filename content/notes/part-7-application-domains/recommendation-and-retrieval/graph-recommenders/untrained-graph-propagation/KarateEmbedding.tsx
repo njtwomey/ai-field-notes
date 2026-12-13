@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { type Figure, fitRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { karateClub } from 'omai-engine/datasets'

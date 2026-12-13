@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -263,7 +263,6 @@ export function MisspecifiedEm() {
               max={50}
               integer
               ladder={[2, 4, 10, 30]}
-              slider={false}
             />
             <NumberField
               label="weight λ of the unlabelled data"
@@ -272,17 +271,8 @@ export function MisspecifiedEm() {
               min={0}
               max={1}
               step={0.05}
-              slider={false}
             />
-            <NumberField
-              label="data seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </div>
           <Player controller={pb} stamp={(f) => `EM iteration ${states[Math.min(f, states.length - 1)].t}`} />
         </div>

@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 
 const BENCHMARK_ITEM =

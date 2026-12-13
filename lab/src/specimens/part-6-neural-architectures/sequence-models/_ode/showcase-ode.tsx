@@ -17,18 +17,18 @@ import {
 } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { TrainBar, useWorkerRun } from '../../_shared/worker-run'

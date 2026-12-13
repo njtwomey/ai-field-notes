@@ -3,7 +3,7 @@ import { normal } from 'omai-engine/dists'
 import { item } from 'omai-engine/tensor'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type WeightingMode = 'unweighted' | 'importance_weighted'
 
@@ -11,7 +11,7 @@ const WEIGHTING_MODE_OPTIONS: { value: WeightingMode; label: string }[] = [
   { value: 'unweighted', label: 'Naive Internal Validation (Uniform Sample Weighting)' },
   {
     value: 'importance_weighted',
-    label: 'Importance-Weighted Transport (Sugiyama et al. 2007: w(x) = P_t(x)/P_s(x))',
+    label: 'Importance-Weighted Transport (Sugiyama et al. 2007: $w(x) = P_t(x)/P_s(x)$)',
   },
 ]
 
@@ -91,7 +91,7 @@ export function TargetPopulationVisualizer() {
         [
           lines([
             {
-              name: 'Study Sample P_source(x)',
+              name: 'Study Sample $P_{\\mathrm{source}}(x)$',
               x: results.xGrid,
               y: results.sourceDensity,
               colour: t.tab0,
@@ -100,7 +100,7 @@ export function TargetPopulationVisualizer() {
           ]),
           lines([
             {
-              name: 'Target Population P_target(x)',
+              name: 'Target Population $P_{\\mathrm{target}}(x)$',
               x: results.xGrid,
               y: results.targetDensity,
               colour: t.tab2,
@@ -121,7 +121,7 @@ export function TargetPopulationVisualizer() {
         {
           figure: fig,
           title: 'Study Sample Distribution vs Deployed Target Support',
-          x: { label: 'Demographic Feature x (Age Bracket)', limits: [15, 80] },
+          x: { label: 'Demographic Feature $x$ (Age Bracket)', limits: [15, 80] },
           y: { label: 'Density / Error Rate (%)', limits: [0, 42] },
         },
       ),

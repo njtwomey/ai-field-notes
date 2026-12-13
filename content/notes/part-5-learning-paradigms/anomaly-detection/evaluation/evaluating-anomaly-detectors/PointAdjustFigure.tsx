@@ -93,7 +93,6 @@ export function PointAdjustFigure() {
             step={1}
             integer
             ladder={[10, 50, 100, 400]}
-            slider={false}
           />
           <NumberField
             label="flag rate p"

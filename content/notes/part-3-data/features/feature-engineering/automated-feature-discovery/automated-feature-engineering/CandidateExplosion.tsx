@@ -90,7 +90,6 @@ export function CandidateExplosion() {
             max={1500}
             integer
             ladder={[100, 200, 500, 1000]}
-            slider={false}
           />
           <NumberField
             label="inputs (5 informative)"
@@ -100,7 +99,6 @@ export function CandidateExplosion() {
             max={15}
             integer
             ladder={[5, 10, 15]}
-            slider={false}
           />
           <NumberField
             label="ridge penalty"
@@ -109,7 +107,6 @@ export function CandidateExplosion() {
             min={0}
             max={1000}
             ladder={[0, 1, 10, 100]}
-            slider={false}
           />
           <NumberField
             label="noise sd"
@@ -118,17 +115,8 @@ export function CandidateExplosion() {
             min={0}
             max={5}
             ladder={[0.5, 1, 2]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

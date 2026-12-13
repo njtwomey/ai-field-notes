@@ -2,15 +2,15 @@ import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points, rug } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'

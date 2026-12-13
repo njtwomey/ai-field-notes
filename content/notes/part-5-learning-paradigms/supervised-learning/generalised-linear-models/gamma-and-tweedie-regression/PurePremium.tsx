@@ -43,7 +43,7 @@ export function PurePremium() {
               width: 2,
             },
             {
-              name: `Tweedie GLM, p = ${r ? formatNumber(r.power) : '…'}`,
+              name: `Tweedie GLM, $p$ = ${r ? formatNumber(r.power) : '…'}`,
               x: r ? r.grid : [],
               y: r ? r.tweedie : [],
               colour: t.tab0,
@@ -68,7 +68,7 @@ export function PurePremium() {
         ],
         {
           figure: fig,
-          x: { label: 'rating factor x', limits: [0, 1] },
+          x: { label: 'rating factor $x$', limits: [0, 1] },
           y: { label: 'loss per policy-year', limits: [0, top] },
         },
       )
@@ -109,7 +109,7 @@ export function PurePremium() {
         ],
         {
           figure: fig,
-          x: { label: 'variance power p', limits: [1.15, 1.85] },
+          x: { label: 'variance power $p$', limits: [1.15, 1.85] },
           y: { label: 'log-likelihood', limits: [lo - 0.05 * (hi - lo + 1), hi + 0.05 * (hi - lo + 1)] },
         },
       )
@@ -129,7 +129,7 @@ export function PurePremium() {
       width="fill"
       height="auto"
       title="Pure premium: one Tweedie model or two parts"
-      caption={`${values.n} policies with a rating factor x uniform on [0, 1] and 0.2 to 1 policy-years of exposure. Claims arrive at 0.2 e^(0.9x) per year and cost gamma amounts with mean 1500 e^(−0.3x) and shape ${formatNumber(values.severityShape)}, so the true pure premium is 300 e^(0.6x). Left: the Tweedie GLM of loss per policy-year (weights = exposure) at the power with the highest profile likelihood, and the product of a Poisson frequency GLM and a gamma severity GLM. Right: the Tweedie profile log-likelihood over p, with the power (a + 2)/(a + 1) that the claim-size shape a implies.${status}`}
+      caption={`${values.n} policies with a rating factor $x$ uniform on [0, 1] and 0.2 to 1 policy-years of exposure. Claims arrive at $0.2 e^{0.9x}$ per year and cost gamma amounts with mean $1500 e^{-0.3x}$ and shape ${formatNumber(values.severityShape)}, so the true pure premium is $300 e^{0.6x}$. Left: the Tweedie GLM of loss per policy-year (weights = exposure) at the power with the highest profile likelihood, and the product of a Poisson frequency GLM and a gamma severity GLM. Right: the Tweedie profile log-likelihood over $p$, with the power $(a + 2)/(a + 1)$ that the claim-size shape $a$ implies.${status}`}
       controls={
         <>
           <NumberField
@@ -142,7 +142,7 @@ export function PurePremium() {
             ladder={[2000, 8000, 20000]}
           />
           <NumberField
-            label="claim-size shape a"
+            label="claim-size shape $a$"
             value={values.severityShape}
             onChange={(v) => set({ severityShape: v })}
             min={0.3}
@@ -156,17 +156,17 @@ export function PurePremium() {
       readouts={[
         { label: 'share of policies with no claim', value: r ? formatNumber(r.zeroShare, { digits: 3 }) : '…' },
         {
-          label: 'Tweedie power p̂ / dispersion φ̂',
+          label: 'Tweedie power $\\hat{p}$ / dispersion $\\hat{\\phi}$',
           value: r ? `${formatNumber(r.power)} / ${formatNumber(r.phi, { digits: 3 })}` : '…',
         },
         {
-          label: 'effect per unit x: frequency × severity',
+          label: 'effect per unit $x$: frequency × severity',
           value: r
             ? `${formatNumber(r.frequencyRatio, { digits: 3 })} × ${formatNumber(r.severityRatio, { digits: 3 })} = ${formatNumber(r.frequencyRatio * r.severityRatio, { digits: 3 })}`
             : '…',
         },
         {
-          label: 'effect per unit x: Tweedie (truth 1.82)',
+          label: 'effect per unit $x$: Tweedie (truth 1.82)',
           value: r ? formatNumber(r.tweedieRatio, { digits: 3 }) : '…',
         },
       ]}

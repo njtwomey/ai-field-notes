@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, Readouts, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, Readouts, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'

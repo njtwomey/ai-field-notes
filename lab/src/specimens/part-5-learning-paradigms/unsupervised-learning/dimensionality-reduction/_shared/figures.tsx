@@ -29,7 +29,6 @@ import { iterate } from 'omai-engine/trace'
 import { cartesian, lines, points, vectorField, type PointSet } from 'omai-render/charts'
 import { fitRange, type Figure, type Range } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggablePoints,
   FigureFrame,
@@ -37,13 +36,14 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useColourMode,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { interpolateColours, sequentialRamp } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

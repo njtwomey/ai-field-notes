@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Choice, FigureFrame, Readouts } from 'omai-render/react'
+import { FigureFrame, Readouts, Choice } from 'omai-render/react'
 import { CoefficientPathExplorer } from '../_shared/CoefficientPathExplorer'
 import { elasticNetPathsData, L1_RATIOS } from '../_shared/diabetes'
 

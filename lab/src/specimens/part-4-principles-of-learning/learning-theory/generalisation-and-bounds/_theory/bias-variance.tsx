@@ -13,12 +13,12 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { decompose, GRID, type Sweep, type SweepInput, type Target, trainingSets } from './bias-variance-study'

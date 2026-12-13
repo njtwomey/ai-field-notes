@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { key, uniform } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
 
@@ -97,7 +97,13 @@ export function SimplexSampler() {
       caption="Each point is a probability vector (p₁, p₂, p₃), drawn in the triangle whose corners are the three one-hot vectors. The inner triangle, where no weight exceeds 1/2, covers a quarter of the area, so a uniform sampler puts 25% of its points there. Normalising uniform numbers crowds the centre. Normalising exponential numbers, or cutting the unit interval at sorted uniform points, is exactly uniform."
       controls={
         <>
-          <Select label="method" value={state.method} onChange={(method) => set({ method })} options={METHODS} />
+          <Select
+            width="auto"
+            label="method"
+            value={state.method}
+            onChange={(method) => set({ method })}
+            options={METHODS}
+          />
           <NumberField
             label="points"
             value={state.n}

@@ -53,7 +53,7 @@ export function GroupThresholds() {
   )
 
   const field = (label: string, value: number, onChange: (v: number) => void) => (
-    <NumberField label={label} value={value} onChange={onChange} min={0.05} max={0.7} step={0.01} slider={false} />
+    <NumberField label={label} value={value} onChange={onChange} min={0.05} max={0.7} step={0.01} />
   )
 
   return (
@@ -73,7 +73,6 @@ export function GroupThresholds() {
             min={0.5}
             max={3.5}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="separation, group B"
@@ -82,7 +81,6 @@ export function GroupThresholds() {
             min={0.5}
             max={3.5}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="threshold, group A"

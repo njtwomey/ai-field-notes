@@ -7,9 +7,9 @@ import {
   inBox,
   onGraph,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { type DerivativeRule, type Knot, knotDerivatives, splineAt, splineCurves } from './spline'

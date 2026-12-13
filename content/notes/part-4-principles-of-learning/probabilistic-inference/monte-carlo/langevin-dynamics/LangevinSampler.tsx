@@ -4,7 +4,6 @@ import { cartesian, heatmap, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -13,6 +12,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'

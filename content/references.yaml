@@ -30348,6 +30348,14 @@ sanderson2019:
   venue: 3Blue1Brown, YouTube
   url: https://www.youtube.com/watch?v=r6sGWTCMz2k
 
+sanderson2018:
+  type: video
+  title: 'But what is the Fourier Transform? A visual introduction'
+  authors: [Grant Sanderson]
+  year: 2018
+  venue: 3Blue1Brown, YouTube
+  url: https://www.youtube.com/watch?v=spUNpyF58BY
+
 polster2018:
   type: video
   title: "Epicycles, complex Fourier series and Homer Simpson's orbit"

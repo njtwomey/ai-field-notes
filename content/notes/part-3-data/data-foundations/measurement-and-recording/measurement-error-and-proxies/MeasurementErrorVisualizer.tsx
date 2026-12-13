@@ -1,13 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type ViewMode = 'regression_lines' | 'reliability_decay'
 
 const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
-  { value: 'regression_lines', label: 'Regression Dilution (True beta=1.0 vs Attenuated beta_hat)' },
-  { value: 'reliability_decay', label: 'Reliability Ratio lambda = Var(X*) / (Var(X*) + Var(U))' },
+  { value: 'regression_lines', label: 'Regression Dilution (True $\\beta = 1.0$ vs Attenuated $\\hat{\\beta}$)' },
+  {
+    value: 'reliability_decay',
+    label: 'Reliability Ratio $\\lambda = \\mathrm{Var}(X^*) / (\\mathrm{Var}(X^*) + \\mathrm{Var}(U))$',
+  },
 ]
 
 export function MeasurementErrorVisualizer() {
@@ -56,7 +59,7 @@ export function MeasurementErrorVisualizer() {
             ? [
                 lines([
                   {
-                    name: 'True Latent Relationship (beta=1.0)',
+                    name: 'True Latent Relationship ($\\beta = 1.0$)',
                     x: results.xGrid,
                     y: results.trueY,
                     colour: t.tab0,
@@ -100,11 +103,13 @@ export function MeasurementErrorVisualizer() {
           title: 'Predictive Effect Attenuation vs True Structural Law',
           x: {
             label:
-              values.viewMode === 'regression_lines' ? 'Observed Predictor W = X* + U' : 'Measurement Noise sigma_u',
+              values.viewMode === 'regression_lines'
+                ? 'Observed Predictor $W = X^* + U$'
+                : 'Measurement Noise $\\sigma_u$',
             limits: values.viewMode === 'regression_lines' ? [-2.6, 2.6] : [0, 2.6],
           },
           y: {
-            label: values.viewMode === 'regression_lines' ? 'Target Outcome Y' : 'Reliability Ratio lambda',
+            label: values.viewMode === 'regression_lines' ? 'Target Outcome $Y$' : 'Reliability Ratio $\\lambda$',
             limits: values.viewMode === 'regression_lines' ? [-2.6, 2.6] : [0, 1.05],
           },
         },
@@ -117,7 +122,7 @@ export function MeasurementErrorVisualizer() {
       width="fill"
       height="auto"
       title="Classical Measurement Error and Attenuation Bias (Regression Dilution)"
-      caption="Random additive measurement error in features (W = X* + U) attenuates regression coefficients toward zero. Even if a feature has a strong true causal effect (beta=1.0), high sensor noise dilutes the learned slope, leading models and practitioners to falsely dismiss vital predictors."
+      caption="Random additive measurement error in features ($W = X^* + U$) attenuates regression coefficients toward zero. Even if a feature has a strong true causal effect ($\beta = 1.0$), high sensor noise dilutes the learned slope, leading models and practitioners to falsely dismiss vital predictors."
       controls={
         <>
           <Select
@@ -127,7 +132,7 @@ export function MeasurementErrorVisualizer() {
             onChange={(v) => set({ viewMode: v })}
           />
           <NumberField
-            label="measurement error standard deviation sigma_u (latent sigma_x = 1.0)"
+            label="measurement error standard deviation $\sigma_u$ (latent $\sigma_x = 1.0$)"
             value={values.noiseSigma}
             onChange={(v) => set({ noiseSigma: v })}
             min={0.0}
@@ -137,7 +142,7 @@ export function MeasurementErrorVisualizer() {
         </>
       }
       readouts={[
-        { label: 'True Latent Effect (beta)', value: '1.00' },
+        { label: 'True Latent Effect ($\\beta$)', value: '1.00' },
         {
           label: 'Observed Learned Slope',
           value: `${results.betaAttenuated.toFixed(2)} (${results.biasLossPct.toFixed(0)}% dilution)`,

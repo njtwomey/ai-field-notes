@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type CorpusModeOption = 'length' | 'zipf' | 'heaps'
 
@@ -120,8 +120,8 @@ export function CorpusStatisticsVisualizer() {
               corpusMode === 'length'
                 ? 'Document Sequence Length (Tokens)'
                 : corpusMode === 'zipf'
-                  ? 'Log10 Term Rank (1 to 1,000)'
-                  : 'Log10 Total Token Volume (1k to 1M Tokens)',
+                  ? '$\\log_{10}$ Term Rank (1 to 1,000)'
+                  : '$\\log_{10}$ Total Token Volume (1k to 1M Tokens)',
             limits: (corpusMode === 'length' ? [0, 5200] : corpusMode === 'zipf' ? [0, 3.2] : [3.0, 6.2]) as [
               number,
               number,
@@ -132,8 +132,8 @@ export function CorpusStatisticsVisualizer() {
               corpusMode === 'length'
                 ? 'Relative Token Frequency / Density'
                 : corpusMode === 'zipf'
-                  ? 'Log10 Empirical Frequency'
-                  : 'Log10 Unique Vocabulary Size (Types)',
+                  ? '$\\log_{10}$ Empirical Frequency'
+                  : '$\\log_{10}$ Unique Vocabulary Size (Types)',
             limits: (corpusMode === 'length' ? [0, 80] : corpusMode === 'zipf' ? [1.0, 5.5] : [2.0, 5.5]) as [
               number,
               number,
@@ -159,7 +159,7 @@ export function CorpusStatisticsVisualizer() {
             onChange={(v) => set({ corpusMode: v })}
           />
           <NumberField
-            label="transformer context limit (L_max)"
+            label="transformer context limit ($L_{\max}$)"
             value={contextLimit}
             onChange={(v) => set({ contextLimit: v })}
             min={256}
@@ -168,7 +168,7 @@ export function CorpusStatisticsVisualizer() {
             integer
           />
           <NumberField
-            label="Zipf power-law exponent (s)"
+            label="Zipf power-law exponent ($s$)"
             value={zipfSlope}
             onChange={(v) => set({ zipfSlope: v })}
             min={0.7}
@@ -176,7 +176,7 @@ export function CorpusStatisticsVisualizer() {
             step={0.05}
           />
           <NumberField
-            label="Heaps law exponent (beta)"
+            label="Heaps law exponent ($\beta$)"
             value={heapsExponent}
             onChange={(v) => set({ heapsExponent: v })}
             min={0.35}
@@ -210,7 +210,7 @@ export function CorpusStatisticsVisualizer() {
           : []),
         ...(corpusMode === 'zipf'
           ? [
-              { label: 'Power-Law Exponent (s)', value: `${zipfSlope.toFixed(2)}` },
+              { label: 'Power-Law Exponent ($s$)', value: `${zipfSlope.toFixed(2)}` },
               { label: 'Hapax Legomena Mass', value: '~50% of distinct words appear exactly once' },
             ]
           : []),

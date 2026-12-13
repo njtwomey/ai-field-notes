@@ -218,7 +218,6 @@ export function ResidualMonitor() {
             min={TRAIN}
             max={N - 1}
             integer
-            slider={false}
           />
         </>
       }

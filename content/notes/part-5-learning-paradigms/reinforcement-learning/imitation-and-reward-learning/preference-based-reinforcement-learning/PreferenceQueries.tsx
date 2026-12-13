@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -12,6 +11,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -126,8 +126,8 @@ export function PreferenceQueries() {
     },
     [study, n, t],
   )
-  const buildTrue = useMemo(() => mapBuilder(t, ramp, top, trueReward, 'hidden r'), [trueReward, top, ramp, t])
-  const buildLearnt = useMemo(() => mapBuilder(t, ramp, top, learntReward, 'learnt r'), [learntReward, top, ramp, t])
+  const buildTrue = useMemo(() => mapBuilder(t, ramp, top, trueReward, 'hidden $r$'), [trueReward, top, ramp, t])
+  const buildLearnt = useMemo(() => mapBuilder(t, ramp, top, learntReward, 'learnt $r$'), [learntReward, top, ramp, t])
 
   const meanAt = (runs: PreferenceStudy['random'] | undefined) =>
     runs ? runs.reduce((a, r) => a + r.regret[k - 1], 0) / runs.length : undefined
@@ -136,12 +136,33 @@ export function PreferenceQueries() {
       width="fill"
       height="auto"
       title="Learning a reward from pairwise preferences"
-      caption={`A hidden reward on the 5 × 5 grid gives each cell θ_goal, θ_mud or θ_coin (G, outlined mud, C) and 0 elsewhere. Each query shows two random-walk segments of ${SEGMENT} cells. A simulated rater prefers the first with probability σ(θ · (Φ₁ − Φ₂)), the Bradley–Terry model on the segments' summed features Φ. After each answer a logistic regression on the feature differences re-estimates θ. Random queries pick pairs at random; informative queries pick, among 60 candidate pairs, the one whose answer adds most to the model's Fisher information. Left: the regret of the policy that is optimal for the learnt reward (the true return it loses against the optimal policy), one thin line per repeat and their mean. Right: the hidden reward and the reward learnt after k comparisons in the first repeat. Drag the vertical line to choose k.`}
+      caption={`A hidden reward on the 5 × 5 grid gives each cell $\\theta_{\\mathrm{goal}}$, $\\theta_{\\mathrm{mud}}$ or $\\theta_{\\mathrm{coin}}$ (G, outlined mud, C) and 0 elsewhere. Each query shows two random-walk segments of ${SEGMENT} cells. A simulated rater prefers the first with probability $\\sigma(\\theta \\cdot (\\Phi_1 - \\Phi_2))$, the Bradley–Terry model on the segments' summed features $\\Phi$. After each answer a logistic regression on the feature differences re-estimates $\\theta$. Random queries pick pairs at random; informative queries pick, among 60 candidate pairs, the one whose answer adds most to the model's Fisher information. Left: the regret of the policy that is optimal for the learnt reward (the true return it loses against the optimal policy), one thin line per repeat and their mean. Right: the hidden reward and the reward learnt after $k$ comparisons in the first repeat. Drag the vertical line to choose $k$.`}
       controls={
         <>
-          <NumberField label="θ_goal" value={goal} onChange={(v) => set({ goal: v })} min={-3} max={3} step={0.5} />
-          <NumberField label="θ_mud" value={mud} onChange={(v) => set({ mud: v })} min={-3} max={3} step={0.5} />
-          <NumberField label="θ_coin" value={coin} onChange={(v) => set({ coin: v })} min={-3} max={3} step={0.5} />
+          <NumberField
+            label="$\theta_{\mathrm{goal}}$"
+            value={goal}
+            onChange={(v) => set({ goal: v })}
+            min={-3}
+            max={3}
+            step={0.5}
+          />
+          <NumberField
+            label="$\theta_{\mathrm{mud}}$"
+            value={mud}
+            onChange={(v) => set({ mud: v })}
+            min={-3}
+            max={3}
+            step={0.5}
+          />
+          <NumberField
+            label="$\theta_{\mathrm{coin}}$"
+            value={coin}
+            onChange={(v) => set({ coin: v })}
+            min={-3}
+            max={3}
+            step={0.5}
+          />
           <NumberField
             label="comparisons"
             value={queries}
@@ -170,11 +191,11 @@ export function PreferenceQueries() {
         </>
       }
       readouts={[
-        { label: 'comparisons k', value: String(k) },
-        { label: 'mean regret at k, random', value: formatNumber(meanAt(study?.random) ?? Number.NaN) },
-        { label: 'mean regret at k, informative', value: formatNumber(meanAt(study?.informative) ?? Number.NaN) },
+        { label: 'comparisons $k$', value: String(k) },
+        { label: 'mean regret at $k$, random', value: formatNumber(meanAt(study?.random) ?? Number.NaN) },
+        { label: 'mean regret at $k$, informative', value: formatNumber(meanAt(study?.informative) ?? Number.NaN) },
         {
-          label: 'learnt θ (goal, mud, coin)',
+          label: 'learnt $\\theta$ (goal, mud, coin)',
           value: learnt ? learnt.map((v) => formatNumber(v)).join(', ') : '–',
         },
         { label: 'optimal return', value: study ? formatNumber(study.best) : '–' },
@@ -193,7 +214,7 @@ export function PreferenceQueries() {
               min={1}
               max={Math.max(2, n)}
               step={1}
-              label="k"
+              label="$k$"
             />
           }
         />

@@ -222,7 +222,6 @@ export function FlatteningCloud() {
               max={600}
               integer
               ladder={[200, 300, 400, 500]}
-              slider={false}
             />
             <NumberField
               label="RK4 steps"
@@ -232,7 +231,6 @@ export function FlatteningCloud() {
               max={4000}
               integer
               ladder={[400, 800, 1600]}
-              slider={false}
             />
             <NumberField
               label="step size h"
@@ -241,7 +239,6 @@ export function FlatteningCloud() {
               min={0.001}
               max={0.1}
               ladder={[0.0125, 0.025, 0.05]}
-              slider={false}
             />
             <NumberField
               label="seed"
@@ -250,7 +247,6 @@ export function FlatteningCloud() {
               min={0}
               max={999}
               integer
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">

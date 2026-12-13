@@ -4,15 +4,15 @@ import { cartesian, heatmap, lines, points as pointLayer, type Layer } from 'oma
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useOverlay,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'

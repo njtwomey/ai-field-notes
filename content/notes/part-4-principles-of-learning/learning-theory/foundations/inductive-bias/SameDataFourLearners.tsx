@@ -100,15 +100,7 @@ export function SameDataFourLearners() {
             max={0.6}
             step={0.05}
           />
-          <NumberField
-            label="seed"
-            value={values.seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
     >

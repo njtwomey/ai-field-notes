@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -126,7 +126,7 @@ export function KernelApproximation() {
               ]
             : []),
         ],
-        { figure: fig, x: { label: 'x', limits: RANGE }, y: { label: 'y', limits: [-0.7, 1.3] } },
+        { figure: fig, x: { label: '$x$', limits: RANGE }, y: { label: '$y$', limits: [-0.7, 1.3] } },
       )
     },
     [exact, shown, values.shown, t],
@@ -162,10 +162,10 @@ export function KernelApproximation() {
       return cartesian(layers, {
         figure: fig,
         legend: false,
-        x: { label: 'features m', scale: 'log', limits: [SIZES[0], SIZES[SIZES.length - 1]] },
+        x: { label: 'features $m$', scale: 'log', limits: [SIZES[0], SIZES[SIZES.length - 1]] },
         y:
           key === 'gramError'
-            ? { label: 'Gram error ‖K − K̃‖_F / ‖K‖_F', scale: 'log', limits: [FLOOR, 3] }
+            ? { label: 'Gram error $\\|K - \\tilde{K}\\|_F / \\|K\\|_F$', scale: 'log', limits: [FLOOR, 3] }
             : { label: 'test RMSE', scale: 'log', limits: [0.015, 0.3] },
       })
     },
@@ -182,7 +182,7 @@ export function KernelApproximation() {
       min={SIZES[0]}
       max={SIZES[SIZES.length - 1]}
       step={1}
-      label="m"
+      label="$m$"
     />
   )
 
@@ -191,11 +191,11 @@ export function KernelApproximation() {
       width="fill"
       height="auto"
       title="Kernel ridge regression on m features"
-      caption="Top: 300 noisy draws of sin(πx)/(πx), 85% of them crowded into [−5, −1], fitted by exact kernel ridge regression (dashed) and by ridge regression on m explicit features of the same Gaussian kernel. Diamonds under the curve mark the Nyström landmarks. Bottom left: relative error of the approximate Gram matrix; bottom right: error against the true function on held-out inputs from the same distribution, each averaged over three draws of the features. Drag the vertical line in either lower panel to change m. Uniform landmarks fall mostly in the dense region and miss the sparse one; leverage-score landmarks spread out and reach the exact test error at m = 32, while random Fourier features still have a Gram error near 0.5 there."
+      caption="Top: 300 noisy draws of $\sin(\pi x)/(\pi x)$, 85% of them crowded into [−5, −1], fitted by exact kernel ridge regression (dashed) and by ridge regression on $m$ explicit features of the same Gaussian kernel. Diamonds under the curve mark the Nyström landmarks. Bottom left: relative error of the approximate Gram matrix; bottom right: error against the true function on held-out inputs from the same distribution, each averaged over three draws of the features. Drag the vertical line in either lower panel to change $m$. Uniform landmarks fall mostly in the dense region and miss the sparse one; leverage-score landmarks spread out and reach the exact test error at $m = 32$, while random Fourier features still have a Gram error near 0.5 there."
       controls={
         <>
           <NumberField
-            label="features m"
+            label="features $m$"
             value={values.m}
             onChange={(v) => set({ m: v })}
             min={M_RANGE[0]}
@@ -206,7 +206,7 @@ export function KernelApproximation() {
           />
           <Select label="map shown" value={values.shown} options={SHOWN} onChange={(v) => set({ shown: v })} />
           <NumberField
-            label="RBF length-scale ℓ"
+            label="RBF length-scale $\ell$"
             value={values.lengthScale}
             onChange={(v) => set({ lengthScale: v })}
             min={0.1}
@@ -215,7 +215,7 @@ export function KernelApproximation() {
             ladder={[0.2, 0.4, 1]}
           />
           <NumberField
-            label="ridge λ"
+            label="ridge $\lambda$"
             value={values.lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.001}
@@ -224,7 +224,7 @@ export function KernelApproximation() {
             ladder={[0.01, 0.1, 1]}
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={50}

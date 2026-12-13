@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'

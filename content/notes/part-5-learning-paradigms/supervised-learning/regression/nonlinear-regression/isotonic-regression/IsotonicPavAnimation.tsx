@@ -6,11 +6,11 @@ import {
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { pavaAlgorithm, pavaMeans } from 'omai-engine/learn'
@@ -59,17 +59,17 @@ const PRESETS: Record<PresetKey, Dataset> = {
     y: [2, 5, 3, 1, 6, 4],
   },
   'noisy-sigmoid': {
-    label: 'Noisy sigmoid with local inversions (n = 14)',
+    label: 'Noisy sigmoid with local inversions ($n = 14$)',
     x: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
     y: [0.8, 1.4, 1.1, 2.8, 2.3, 4.6, 5.2, 4.8, 7.1, 6.9, 8.5, 8.2, 9.4, 9.7],
   },
   plateaus: {
-    label: 'Three plateaus with fluctuations (n = 12)',
+    label: 'Three plateaus with fluctuations ($n = 12$)',
     x: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     y: [2.1, 1.8, 2.4, 1.9, 5.2, 4.7, 5.5, 5.0, 8.3, 7.8, 8.6, 8.4],
   },
   dips: {
-    label: 'Concave growth with sharp dip (n = 10)',
+    label: 'Concave growth with sharp dip ($n = 10$)',
     x: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     y: [1.5, 3.2, 4.1, 4.8, 2.2, 5.7, 6.4, 5.9, 7.5, 8.0],
   },
@@ -292,8 +292,8 @@ export function IsotonicPavAnimation() {
       ]
       return cartesian([...(curves.length ? [lines(curves)] : []), ...(sets.length ? [points(sets)] : [])], {
         figure: fig,
-        x: { label: 'covariate x', limits: xRange },
-        y: { label: 'response y and fit f̂(x)', limits: yRange },
+        x: { label: 'covariate $x$', limits: xRange },
+        y: { label: 'response $y$ and fit $\\hat{f}(x)$', limits: yRange },
       })
     },
     [showFinal, showLinear, finalCurve, ols, blockSegments, activePoints, step, data, xRange, yRange, t],
@@ -309,7 +309,7 @@ export function IsotonicPavAnimation() {
           figure: fig,
           legend: false,
           x: { label: 'PAVA step', limits: [0, tr.steps.length - 1] },
-          y: { label: 'SSE Σ w_i(y_i − f̂_i)²' },
+          y: { label: 'SSE $\\sum w_i(y_i - \\hat{f}_i)^2$' },
         },
       ),
     [sseCurve, currentStep, step.sse, tr.steps.length, t],

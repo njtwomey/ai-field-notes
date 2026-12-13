@@ -7,9 +7,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { correlatedClasses, grid2, metricField, type Vec2 } from '../_shared/neighbours'

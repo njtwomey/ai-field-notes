@@ -240,15 +240,7 @@ export function ContinuousControl() {
             integer
             ladder={[1, 2, 3, 5]}
           />
-          <NumberField
-            label="first seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="first seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           <Button size="sm" disabled={running} onClick={() => setTrained({ steps, seeds, seed })}>
             {running ? 'Training…' : 'Train'}
           </Button>

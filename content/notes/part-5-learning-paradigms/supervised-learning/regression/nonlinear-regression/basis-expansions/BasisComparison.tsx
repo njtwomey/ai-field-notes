@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { curve } from 'omai-engine/datasets'
 import { cond } from 'omai-engine/numerics/linalg'
@@ -106,7 +106,7 @@ export function BasisComparison() {
             })),
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-1, 4] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-1, 4] } },
       ),
     [data, fits, on, colour, t],
   )
@@ -128,7 +128,7 @@ export function BasisComparison() {
               ]),
             ]
           : [lines([{ name: 'no basis shown', x: [0, 1], y: [0, 0], colour: t.muted, width: 0.5 }])],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'hₘ(x)' } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$h_m(x)$' } },
       ),
     [basisCurves, p.shown, colour, t],
   )
@@ -138,38 +138,26 @@ export function BasisComparison() {
       width="fill"
       height="auto"
       title="One dataset, four bases"
-      caption={
-        <>
-          The same noisy sample of a trend plus a slow wave and a narrow bump at x = 0.7, fitted by least squares on M
-          basis functions of each kind. Polynomials are global: fitting the bump makes them ripple everywhere. The
-          Fourier series has period 1, so it must also join the low left end to the high right end and rings at both.
-          Radial basis functions are local and follow the bump without disturbing the rest. Haar wavelets give a step
-          function on 2^J equal cells (they use the largest power of two up to M). The lower panel draws the basis
-          functions of one kind. The readouts give each fit's mean squared distance to the true curve, and the condition
-          number of the polynomial design in raw powers and in Legendre polynomials, which span the same functions.
-        </>
-      }
+      caption="The same noisy sample of a trend plus a slow wave and a narrow bump at $x = 0.7$, fitted by least squares on $M$ basis functions of each kind. Polynomials are global: fitting the bump makes them ripple everywhere. The Fourier series has period 1, so it must also join the low left end to the high right end and rings at both. Radial basis functions are local and follow the bump without disturbing the rest. Haar wavelets give a step function on $2^J$ equal cells (they use the largest power of two up to $M$). The lower panel draws the basis functions of one kind. The readouts give each fit's mean squared distance to the true curve, and the condition number of the polynomial design in raw powers and in Legendre polynomials, which span the same functions."
       controls={
         <>
           <NumberField
-            label="basis functions M"
+            label="basis functions $M$"
             integer
             value={p.M}
             onChange={(v) => set({ M: v })}
             min={2}
             max={32}
             ladder={[4, 8, 16, 24]}
-            slider={false}
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             integer
             value={p.n}
             onChange={(v) => set({ n: v })}
             min={20}
             max={400}
             ladder={[40, 80, 200]}
-            slider={false}
           />
           <NumberField label="seed" integer value={p.seed} onChange={(v) => set({ seed: v })} min={0} />
           <Toggle label="polynomial" value={p.polynomial} onChange={(v) => set({ polynomial: v })} />
@@ -184,8 +172,8 @@ export function BasisComparison() {
           label: `error, ${NAMES[k]}${k === 'haar' ? ` (${basisSize('haar', p.M)} functions)` : ''}`,
           value: formatNumber(errors[k]),
         })),
-        { label: 'log₁₀ condition number, raw powers', value: formatNumber(conditioning.raw) },
-        { label: 'log₁₀ condition number, Legendre', value: formatNumber(conditioning.legendre) },
+        { label: '$\\log_{10}$ condition number, raw powers', value: formatNumber(conditioning.raw) },
+        { label: '$\\log_{10}$ condition number, Legendre', value: formatNumber(conditioning.legendre) },
       ]}
     >
       <div className="flex flex-col gap-2">

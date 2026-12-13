@@ -259,7 +259,6 @@ export function SuccessiveHalvingRun() {
             max={243}
             integer
             ladder={[9, 27, 81]}
-            slider={false}
           />
           <NumberField
             label="reduction factor η"
@@ -269,7 +268,6 @@ export function SuccessiveHalvingRun() {
             max={6}
             integer
             ladder={[2, 3, 4]}
-            slider={false}
           />
           <NumberField
             label="maximum budget R (epochs)"
@@ -279,7 +277,6 @@ export function SuccessiveHalvingRun() {
             max={81}
             integer
             ladder={[9, 27, 81]}
-            slider={false}
           />
           <NumberField
             label="crossing κ"
@@ -296,17 +293,8 @@ export function SuccessiveHalvingRun() {
             min={0}
             max={0.1}
             ladder={[0, 0.01, 0.03]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <Toggle label="show the unseen rest of each curve" value={hidden} onChange={(v) => set({ hidden: v })} />
           <div className="w-full">
             <Player controller={playback} stamp={(p) => (p === 0 ? 'start' : `rung ${p - 1}`)} />

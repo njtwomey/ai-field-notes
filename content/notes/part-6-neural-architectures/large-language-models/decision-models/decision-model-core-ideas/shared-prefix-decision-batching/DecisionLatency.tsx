@@ -80,7 +80,6 @@ export function DecisionLatency() {
             max={64000}
             integer
             ladder={[240, 2000, 12000]}
-            slider={false}
           />
           <NumberField
             label="text answer length (tokens per question)"
@@ -90,7 +89,6 @@ export function DecisionLatency() {
             max={4000}
             integer
             ladder={[5, 20, 500]}
-            slider={false}
           />
           <NumberField
             label="read rate R (tokens/s)"
@@ -99,7 +97,6 @@ export function DecisionLatency() {
             min={500}
             max={100000}
             ladder={[2000, 10000, 40000]}
-            slider={false}
           />
           <NumberField
             label="write time d (s per token)"
@@ -108,7 +105,6 @@ export function DecisionLatency() {
             min={0.002}
             max={0.2}
             ladder={[0.01, 0.02, 0.05]}
-            slider={false}
           />
         </>
       }

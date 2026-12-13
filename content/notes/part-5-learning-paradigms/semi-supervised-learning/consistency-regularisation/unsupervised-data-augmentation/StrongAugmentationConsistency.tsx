@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { BoundaryMap, classColour, MOON_NAMES } from '../_shared/BoundaryMap'
 import type { AnnealingSchedule } from '../_shared/consistency-training'
 import {
@@ -184,7 +184,6 @@ export function StrongAugmentationConsistency() {
             min={0}
             max={0.8}
             ladder={[0.15, 0.3, 0.5]}
-            slider={false}
           />
           <Select
             label="training-signal annealing"
@@ -199,7 +198,6 @@ export function StrongAugmentationConsistency() {
             min={0.01}
             max={1}
             ladder={[0.4, 0.7, 1]}
-            slider={false}
           />
           <NumberField
             label="confidence mask β"
@@ -208,7 +206,6 @@ export function StrongAugmentationConsistency() {
             min={0}
             max={0.99}
             ladder={[0, 0.6, 0.8]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -218,7 +215,6 @@ export function StrongAugmentationConsistency() {
             max={2000}
             integer
             ladder={[100, 400, 800]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -227,7 +223,6 @@ export function StrongAugmentationConsistency() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

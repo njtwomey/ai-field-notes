@@ -4,7 +4,7 @@ import { Generator, keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const DRAWS = 500
@@ -134,17 +134,8 @@ export function MassartBound() {
             max={12}
             integer
             ladder={[6, 10, 12]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

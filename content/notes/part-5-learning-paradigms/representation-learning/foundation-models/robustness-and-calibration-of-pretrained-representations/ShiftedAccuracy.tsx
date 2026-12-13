@@ -136,7 +136,6 @@ export function ShiftedAccuracy() {
             min={0}
             max={90}
             ladder={[0, 20, 45]}
-            slider={false}
           />
           <NumberField
             label="labelled training examples n"
@@ -146,7 +145,6 @@ export function ShiftedAccuracy() {
             max={1024}
             integer
             ladder={[32, 64, 256]}
-            slider={false}
           />
           <NumberField
             label="SGD step size"
@@ -155,7 +153,6 @@ export function ShiftedAccuracy() {
             min={0.001}
             max={1}
             ladder={[0.03, 0.1, 0.3]}
-            slider={false}
           />
           <NumberField
             label="training steps per route"
@@ -165,7 +162,6 @@ export function ShiftedAccuracy() {
             max={1000}
             integer
             ladder={[50, 200, 400]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <NumberField

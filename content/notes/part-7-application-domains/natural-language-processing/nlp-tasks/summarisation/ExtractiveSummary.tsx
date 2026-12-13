@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cn } from '@/lib/utils'
 import {
@@ -97,7 +97,13 @@ export function ExtractiveSummary() {
       caption="Each sentence of the article gets a relevance score: its position, the cosine similarity of its TF-IDF vector to the article's mean vector (centroid), or its PageRank in the graph of sentence similarities (TextRank). MMR then picks k sentences one at a time, each maximising λ × relevance − (1 − λ) × its largest similarity to a sentence already picked. The first bar of each sentence is its relevance, the second its largest similarity to the other picks, and diamonds mark the picks. At λ = 1 the centroid scorer picks sentences 1 and 8, which say the same thing. Below about λ = 0.62 it replaces sentence 8 with one that adds content (sentence 3 from λ = 0.61), and below about λ = 0.47 with sentence 7, a side detail. ROUGE compares the picks, in article order, with the reference summary."
       controls={
         <>
-          <Choice label="relevance" value={values.scorer} options={SCORERS} onChange={(v) => set({ scorer: v })} />
+          <Choice
+            label="relevance"
+            value={values.scorer}
+            options={SCORERS}
+            onChange={(v) => set({ scorer: v })}
+            width="auto"
+          />
           <NumberField
             label="sentences k"
             value={values.k}

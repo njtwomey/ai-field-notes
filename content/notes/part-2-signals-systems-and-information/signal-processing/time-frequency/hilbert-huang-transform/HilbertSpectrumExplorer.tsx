@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens, useHeldRange } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, useHeldRange, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { emd } from '../_shared/emd'
 import { hilbertSpectrum } from '../_shared/hht'
@@ -103,7 +103,8 @@ export function HilbertSpectrumExplorer() {
       cartesian([spectrum], {
         figure: fig,
         x: { label: 'time (samples)' },
-        y: { label: 'frequency (cycles/sample)' },
+        // The cells' own edges start at round-off above 0 (4e-19); the axis runs over the binned band exactly.
+        y: { label: 'frequency (cycles/sample)', limits: [0, F_MAX] },
       }),
     [spectrum],
   )
@@ -131,7 +132,15 @@ export function HilbertSpectrumExplorer() {
       height="auto"
       title="Hilbert spectrum and marginal spectrum"
       caption="Left: the Hilbert spectrum, each IMF's instantaneous amplitude placed at its instantaneous frequency at every sample, summed into cells of 4 samples by 0.005 cycles per sample. Right: the marginal spectrum (the Hilbert spectrum summed over time) against the Fourier amplitude spectrum, both scaled to peak 1. A chirp is a line that climbs; the Fourier spectrum spreads it into a plateau. The nonlinear wave is one IMF whose frequency oscillates within every period, where the Fourier spectrum shows harmonics at 2 and 3 times the fundamental. Two tones only 20% apart are not separated, and the instantaneous frequency of their sum swings at the beat rate."
-      controls={<Select label="signal" value={values.signal} onChange={(v) => set({ signal: v })} options={SIGNALS} />}
+      controls={
+        <Select
+          width="auto"
+          label="signal"
+          value={values.signal}
+          onChange={(v) => set({ signal: v })}
+          options={SIGNALS}
+        />
+      }
       readouts={[
         { label: 'IMFs', value: r.d.imfs.length },
         { label: 'peak cell amplitude', value: formatNumber(r.peak) },

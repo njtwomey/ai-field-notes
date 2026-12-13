@@ -12,18 +12,18 @@ import { band, cartesian, histogram, lines, points, type PointSet } from 'omai-r
 import type { Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { divergingRamp, sampleRamp } from 'omai-render/theme'
 import { formatValue } from '@lab/views/format'

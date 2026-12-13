@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'kaplan_meier_censoring' | 'landmarking_dynamics' | 'competing_risks'
 
@@ -53,7 +53,7 @@ export function TimeToEventDataVisualizer() {
             ? 'Severe censoring bias: Treating right-censored durations as exact failure times severely underestimates patient survival'
             : 'Kaplan-Meier hazard estimation properly accounts for censored units dropping out of active risk sets',
         axisXLabel: 'Follow-Up Duration (Months t)',
-        axisYLabel: 'Estimated Survival Probability S(t) (%)',
+        axisYLabel: 'Estimated Survival Probability $S(t)$ (%)',
         xRange: [-2, 62] as [number, number],
         yRange: [0, 105] as [number, number],
       }
@@ -134,10 +134,10 @@ export function TimeToEventDataVisualizer() {
             {
               name:
                 visualizerMode === 'kaplan_meier_censoring'
-                  ? 'True Kaplan-Meier Survival S(t)'
+                  ? 'True Kaplan-Meier Survival $S(t)$'
                   : visualizerMode === 'landmarking_dynamics'
-                    ? 'Eligible Event-Free Risk Cohort at Landmark s'
-                    : 'True Cumulative Incidence Function CIF_1(t)',
+                    ? 'Eligible Event-Free Risk Cohort at Landmark $s$'
+                    : 'True Cumulative Incidence Function $\\mathrm{CIF}_1(t)$',
               x: results.x,
               y: results.y,
               colour: tk.tab0,
@@ -165,13 +165,14 @@ export function TimeToEventDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="survival analysis perspective"
             value={visualizerMode}
             options={MODES}
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="initial study cohort N"
+            label="initial study cohort $N$"
             value={cohortSize}
             onChange={(v) => set({ cohortSize: v })}
             min={100}

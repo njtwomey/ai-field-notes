@@ -143,8 +143,8 @@ export function EwcFigure() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'θ₁', limits: [-3, 3] },
-          y: { label: 'θ₂', limits: [-3, 3] },
+          x: { label: '$\\theta_1$', limits: [-3, 3] },
+          y: { label: '$\\theta_2$', limits: [-3, 3] },
         },
       ),
     [paths, full, diag, b, tokens],
@@ -155,11 +155,11 @@ export function EwcFigure() {
       width="fill"
       height="auto"
       title="Elastic weight consolidation on two quadratic tasks"
-      caption="Task A has its minimum at (1, 1) with correlated curvature; task B's minimum can be dragged. Training on B alone would move the weights to B's minimum and raise A's loss. EWC adds the penalty λ/2 (θ − θ_A)ᵀF(θ − θ_A). With the exact curvature of A (the Laplace approximation, exact for a quadratic) and λ = 1, the solution is the joint minimiser of both losses. The diagonal approximation ignores the correlation between the two weights, so at λ = 1 it misses the joint minimiser: with the initial optima the summed loss is 1.40 against 1.08. Large λ pins the weights to θ_A; small λ lets them go to B's minimum."
+      caption="Task A has its minimum at (1, 1) with correlated curvature; task B's minimum can be dragged. Training on B alone would move the weights to B's minimum and raise A's loss. EWC adds the penalty $\frac{\lambda}{2} (\theta - \theta_A)^\top F (\theta - \theta_A)$. With the exact curvature of A (the Laplace approximation, exact for a quadratic) and $\lambda = 1$, the solution is the joint minimiser of both losses. The diagonal approximation ignores the correlation between the two weights, so at $\lambda = 1$ it misses the joint minimiser: with the initial optima the summed loss is 1.40 against 1.08. Large $\lambda$ pins the weights to $\theta_A$; small $\lambda$ lets them go to B's minimum."
       controls={
         <>
           <NumberField
-            label="penalty strength λ"
+            label="penalty strength $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.01}
@@ -167,7 +167,7 @@ export function EwcFigure() {
             log
           />
           <NumberField
-            label="task B optimum, θ₁"
+            label="task B optimum, $\theta_1$"
             value={values.b1}
             onChange={(v) => set({ b1: v })}
             min={-2.5}
@@ -175,7 +175,7 @@ export function EwcFigure() {
             step={0.05}
           />
           <NumberField
-            label="task B optimum, θ₂"
+            label="task B optimum, $\theta_2$"
             value={values.b2}
             onChange={(v) => set({ b2: v })}
             min={-2.5}
@@ -185,10 +185,10 @@ export function EwcFigure() {
         </>
       }
       readouts={[
-        { label: 'exact: L_A', value: formatNumber(quad(H_A, A, full)) },
-        { label: 'L_B', value: formatNumber(quad(H_B, b, full)) },
-        { label: 'diagonal: L_A', value: formatNumber(quad(H_A, A, diag)) },
-        { label: 'L_B', value: formatNumber(quad(H_B, b, diag)) },
+        { label: 'exact: $L_A$', value: formatNumber(quad(H_A, A, full)) },
+        { label: '$L_B$', value: formatNumber(quad(H_B, b, full)) },
+        { label: 'diagonal: $L_A$', value: formatNumber(quad(H_A, A, diag)) },
+        { label: '$L_B$', value: formatNumber(quad(H_B, b, diag)) },
       ]}
     >
       <div className="mx-auto w-full max-w-[460px]">

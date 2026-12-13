@@ -125,7 +125,6 @@ export function ConformalCoverage() {
             min={0.02}
             max={0.3}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="calibration points n"
@@ -135,7 +134,6 @@ export function ConformalCoverage() {
             max={2000}
             step={10}
             integer
-            slider={false}
           />
           <NumberField
             label="calibration seed"
@@ -145,7 +143,6 @@ export function ConformalCoverage() {
             max={50}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

@@ -25,17 +25,17 @@ import { toArray, toFlat } from 'omai-engine/tensor'
 import { cartesian, contours, lines, points, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'

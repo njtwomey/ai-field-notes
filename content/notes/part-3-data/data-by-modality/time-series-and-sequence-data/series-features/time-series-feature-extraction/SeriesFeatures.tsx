@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, histogram, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'
 import { armaProcess, seasonalSeries } from 'omai-engine/datasets'
@@ -156,17 +156,8 @@ export function SeriesFeatures() {
             max={60}
             integer
             ladder={[6, 12, 24]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

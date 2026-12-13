@@ -136,7 +136,6 @@ export function ComplementaryTraining() {
             min={3}
             max={10}
             integer
-            slider={false}
           />
           <NumberField
             label="points per class"
@@ -146,7 +145,6 @@ export function ComplementaryTraining() {
             max={400}
             integer
             ladder={[30, 150, 400]}
-            slider={false}
           />
           <NumberField
             label="cluster spread"
@@ -155,7 +153,6 @@ export function ComplementaryTraining() {
             min={0.3}
             max={2}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -165,7 +162,6 @@ export function ComplementaryTraining() {
             max={400}
             integer
             ladder={[50, 200, 400]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -175,17 +171,8 @@ export function ComplementaryTraining() {
             max={0.1}
             step={0.0005}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

@@ -121,7 +121,6 @@ export function FitExplorer() {
             min={-2}
             max={3}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="intercept"
@@ -130,7 +129,6 @@ export function FitExplorer() {
             min={-3}
             max={3}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="noise σ"
@@ -139,7 +137,6 @@ export function FitExplorer() {
             min={0}
             max={3}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="samples"
@@ -149,7 +146,6 @@ export function FitExplorer() {
             min={5}
             max={200}
             step={1}
-            slider={false}
           />
           <Toggle label="show least-squares fit" value={state.showOls} onChange={(v) => set({ showOls: v })} />
         </>

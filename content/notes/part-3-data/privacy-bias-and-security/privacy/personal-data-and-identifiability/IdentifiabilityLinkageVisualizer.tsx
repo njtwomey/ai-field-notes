@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type QuasiIdentifiers = 'gender_only' | 'gender_zip' | 'gender_zip_dob'
 

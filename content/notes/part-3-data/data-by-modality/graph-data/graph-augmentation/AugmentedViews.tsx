@@ -97,7 +97,7 @@ export function AugmentedViews() {
         {
           figure: fig,
           title: 'smoothing over GCN layers',
-          x: { label: 'layers L', limits: [0, DEPTH] },
+          x: { label: 'layers $L$', limits: [0, DEPTH] },
           y: { label: 'Dirichlet energy / squared norm', scale: 'log', limits: [1e-6, 1] },
         },
       )
@@ -112,11 +112,11 @@ export function AugmentedViews() {
       width="fill"
       height="auto"
       title="Augmenting a two-community graph"
-      caption={`A contextual stochastic block model with ${2 * BLOCK} nodes in two communities (edge probability ${P_IN} inside a community, ${P_OUT} across; ${total} edges, edge homophily 0.83) and 8 Gaussian node features. Left: one augmented view over the original layout. DropEdge removes each edge with probability p_e (dashed grey), random edge addition joins p_add·|E| new node pairs drawn uniformly (red), and feature masking hides each node's features with probability p_x (grey nodes). An ink diamond marks a masked node with no unmasked neighbour left, whose features one round of message passing cannot refill. Change the draw for a new view. At the defaults the view keeps 99 of 140 edges, its homophily stays at 0.84 and 2 of the 17 masked nodes are stranded; adding half as many random edges again drops the homophily to 0.69, since only about 40% of the absent pairs join a community to itself. Right: the Dirichlet energy of the node features over their squared norm after L weightless GCN layers, measured on the full graph. On the full graph it falls geometrically, to 6.2e-3 at 8 layers and 2.8e-6 at 24. With a fresh DropEdge draw at every layer (p_e = 0.3, geometric mean of 8 runs) it falls more slowly and levels off near 8e-3: each sampled graph has its own degrees, so the smooth signal it converges towards never matches the full graph's.`}
+      caption={`A contextual stochastic block model with ${2 * BLOCK} nodes in two communities (edge probability ${P_IN} inside a community, ${P_OUT} across; ${total} edges, edge homophily 0.83) and 8 Gaussian node features. Left: one augmented view over the original layout. DropEdge removes each edge with probability $p_e$ (dashed grey), random edge addition joins $p_{\\mathrm{add}} |E|$ new node pairs drawn uniformly (red), and feature masking hides each node's features with probability $p_x$ (grey nodes). An ink diamond marks a masked node with no unmasked neighbour left, whose features one round of message passing cannot refill. Change the draw for a new view. At the defaults the view keeps 99 of 140 edges, its homophily stays at 0.84 and 2 of the 17 masked nodes are stranded; adding half as many random edges again drops the homophily to 0.69, since only about 40% of the absent pairs join a community to itself. Right: the Dirichlet energy of the node features over their squared norm after $L$ weightless GCN layers, measured on the full graph. On the full graph it falls geometrically, to 6.2e-3 at 8 layers and 2.8e-6 at 24. With a fresh DropEdge draw at every layer ($p_e = 0.3$, geometric mean of 8 runs) it falls more slowly and levels off near 8e-3: each sampled graph has its own degrees, so the smooth signal it converges towards never matches the full graph's.`}
       controls={
         <>
           <NumberField
-            label="edge drop rate p_e"
+            label="edge drop rate $p_e$"
             value={pEdge}
             onChange={(v) => set({ pEdge: v })}
             min={0}
@@ -124,7 +124,7 @@ export function AugmentedViews() {
             step={0.05}
           />
           <NumberField
-            label="edges added p_add (share of |E|)"
+            label="edges added $p_{\mathrm{add}}$ (share of $|E|$)"
             value={pAdd}
             onChange={(v) => set({ pAdd: v })}
             min={0}
@@ -132,7 +132,7 @@ export function AugmentedViews() {
             step={0.1}
           />
           <NumberField
-            label="feature mask rate p_x"
+            label="feature mask rate $p_x$"
             value={pMask}
             onChange={(v) => set({ pMask: v })}
             min={0}

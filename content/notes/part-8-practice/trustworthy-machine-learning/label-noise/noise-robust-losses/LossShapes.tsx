@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'

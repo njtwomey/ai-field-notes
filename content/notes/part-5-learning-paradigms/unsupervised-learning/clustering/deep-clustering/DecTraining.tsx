@@ -6,12 +6,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -175,7 +175,13 @@ export function DecTraining() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Select label="data" value={values.dataset} options={DATASETS} onChange={(v) => set({ dataset: v })} />
+            <Select
+              label="data"
+              width="auto"
+              value={values.dataset}
+              options={DATASETS}
+              onChange={(v) => set({ dataset: v })}
+            />
             <NumberField
               label="DEC steps"
               value={values.steps}

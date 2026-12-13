@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -109,10 +109,21 @@ export function SpanChoice() {
             min={0.1}
             max={1}
             step={0.025}
-            slider={false}
           />
-          <Choice label="local polynomial" value={p.degree} options={DEGREES} onChange={(v) => set({ degree: v })} />
-          <Choice label="criterion" value={p.criterion} options={CRITERIA} onChange={(v) => set({ criterion: v })} />
+          <Choice
+            label="local polynomial"
+            value={p.degree}
+            options={DEGREES}
+            onChange={(v) => set({ degree: v })}
+            width="auto"
+          />
+          <Choice
+            label="criterion"
+            value={p.criterion}
+            options={CRITERIA}
+            onChange={(v) => set({ criterion: v })}
+            width="auto"
+          />
           <NumberField
             label="points n"
             integer
@@ -121,7 +132,6 @@ export function SpanChoice() {
             min={20}
             max={200}
             ladder={[40, 80, 160]}
-            slider={false}
           />
           <NumberField label="seed" integer value={p.seed} onChange={(v) => set({ seed: v })} min={0} />
         </>

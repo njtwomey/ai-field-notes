@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -18,10 +18,10 @@ import type { ClipCheckpoint, ClipInput } from '../_shared/tiny-clip.stage'
 
 type TemperatureChoice = 'learned' | '0.05' | '0.2' | '1.0'
 const TEMPERATURE_MODES: { value: TemperatureChoice; label: string }[] = [
-  { value: 'learned', label: 'Learned temperature (initial τ = 0.1)' },
-  { value: '0.05', label: 'Fixed low τ = 0.05 (sharp logits)' },
-  { value: '0.2', label: 'Fixed medium τ = 0.2' },
-  { value: '1.0', label: 'Fixed high τ = 1.0 (soft logits)' },
+  { value: 'learned', label: 'Learned temperature (initial $\\tau = 0.1$)' },
+  { value: '0.05', label: 'Fixed low $\\tau = 0.05$ (sharp logits)' },
+  { value: '0.2', label: 'Fixed medium $\\tau = 0.2$' },
+  { value: '1.0', label: 'Fixed high $\\tau = 1.0$ (soft logits)' },
 ]
 const MATRIX = Array.from({ length: 10 }, (_, i) => i + 0.5)
 const RING = Array.from({ length: 81 }, (_, i) => (2 * Math.PI * i) / 80)
@@ -86,8 +86,8 @@ export function ClipExplorer() {
           ...(view
             ? [
                 points([
-                  { name: 'images f(x)', x: view.imageX, y: view.imageY, colour: t.tab1, size: 7 },
-                  { name: 'captions g(y)', x: view.textX, y: view.textY, colour: t.tab2, size: 8, symbol: 'cross' },
+                  { name: 'images $f(x)$', x: view.imageX, y: view.imageY, colour: t.tab1, size: 7 },
+                  { name: 'captions $g(y)$', x: view.textX, y: view.textY, colour: t.tab2, size: 8, symbol: 'cross' },
                 ]),
               ]
             : []),
@@ -95,7 +95,7 @@ export function ClipExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          title: 'Multimodal alignment circle S¹ (lines = paired views)',
+          title: 'Multimodal alignment circle $S^1$ (lines = paired views)',
           x: { label: 'Embedding dimension 1', limits: [-1.4, 1.4] },
           y: { label: 'Embedding dimension 2', limits: [-1.4, 1.4] },
         },
@@ -125,8 +125,8 @@ export function ClipExplorer() {
         {
           figure: fig,
           title: 'Batch similarity matrix (diagonal = positive pairs)',
-          x: { label: 'Text view j', limits: [0, 10] },
-          y: { label: 'Image view i', limits: [0, 10] },
+          x: { label: 'Text view $j$', limits: [0, 10] },
+          y: { label: 'Image view $i$', limits: [0, 10] },
         },
       ),
     [view, t],
@@ -137,8 +137,8 @@ export function ClipExplorer() {
       width="fill"
       height="auto"
       title="Contrastive Language-Image Pretraining (CLIP) Dual-Encoder"
-      purpose="Visualise multi-modal representation alignment on the unit circle S¹ and cross-modal batch similarity matrix under symmetric InfoNCE."
-      caption="Interactive CLIP dual-encoder training (Radford et al., 2021). Left: image representations f(x) (dots) and caption representations g(y) (crosses) projected onto the shared unit circle S¹, with connecting lines linking positive pairs. Right: the batch cosine similarity matrix S_ij = u_iᵀ v_j. Under symmetric InfoNCE, positive pairs pull together, repulsive forces spread negatives uniformly, and the diagonal lights up."
+      purpose="Visualise multi-modal representation alignment on the unit circle $S^1$ and cross-modal batch similarity matrix under symmetric InfoNCE."
+      caption="Interactive CLIP dual-encoder training (Radford et al., 2021). Left: image representations $f(x)$ (dots) and caption representations $g(y)$ (crosses) projected onto the shared unit circle $S^1$, with connecting lines linking positive pairs. Right: the batch cosine similarity matrix $S_{ij} = u_i^\top v_j$. Under symmetric InfoNCE, positive pairs pull together, repulsive forces spread negatives uniformly, and the diagonal lights up."
       playback={playback}
       controls={
         <>
@@ -156,7 +156,6 @@ export function ClipExplorer() {
             max={1000}
             integer
             ladder={[100, 200, 400]}
-            slider={false}
           />
           <div className="w-full">
             <Player
@@ -176,7 +175,7 @@ export function ClipExplorer() {
           label: 'Top-1 retrieval',
           value: current ? `${formatNumber(Number((current.retrievalTop1 * 100).toFixed(1)))}%` : '—',
         },
-        { label: 'Temperature τ', value: current ? formatNumber(Number(current.temperature.toFixed(3))) : '—' },
+        { label: 'Temperature $\\tau$', value: current ? formatNumber(Number(current.temperature.toFixed(3))) : '—' },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

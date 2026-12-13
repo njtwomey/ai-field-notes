@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'

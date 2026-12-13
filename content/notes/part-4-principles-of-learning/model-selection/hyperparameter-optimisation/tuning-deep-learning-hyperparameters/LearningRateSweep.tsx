@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { SweepInput } from './learning-rate-sweep.stage'
@@ -133,7 +133,6 @@ export function LearningRateSweep() {
             min={4}
             max={128}
             integer
-            slider={false}
             ladder={[8, 32, 128]}
           />
           <NumberField
@@ -143,7 +142,6 @@ export function LearningRateSweep() {
             min={50}
             max={400}
             integer
-            slider={false}
             ladder={[100, 200, 400]}
           />
           <NumberField
@@ -153,7 +151,6 @@ export function LearningRateSweep() {
             min={1}
             max={5}
             integer
-            slider={false}
             ladder={[1, 3, 5]}
           />
         </>

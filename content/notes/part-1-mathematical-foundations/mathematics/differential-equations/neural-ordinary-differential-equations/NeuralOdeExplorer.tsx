@@ -6,11 +6,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -176,8 +176,20 @@ export function NeuralOdeExplorer() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Select label="problem" value={dataChoice} options={DATASETS} onChange={(v) => set({ dataChoice: v })} />
-            <Select label="model" value={modelKind} options={MODELS} onChange={(v) => set({ modelKind: v })} />
+            <Select
+              width="auto"
+              label="problem"
+              value={dataChoice}
+              options={DATASETS}
+              onChange={(v) => set({ dataChoice: v })}
+            />
+            <Select
+              width="auto"
+              label="model"
+              value={modelKind}
+              options={MODELS}
+              onChange={(v) => set({ modelKind: v })}
+            />
             <Select label="solver" value={solver} options={SOLVERS} onChange={(v) => set({ solver: v })} />
             <NumberField
               label="Adam steps"

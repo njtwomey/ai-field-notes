@@ -168,7 +168,6 @@ export function CoupledSgdRuns() {
             max={200}
             integer
             ladder={[10, 20, 50, 200]}
-            slider={false}
           />
           <NumberField
             label="epochs"
@@ -178,7 +177,6 @@ export function CoupledSgdRuns() {
             max={200}
             integer
             ladder={[1, 5, 20, 50, 200]}
-            slider={false}
           />
           <NumberField
             label="step size η"
@@ -188,7 +186,6 @@ export function CoupledSgdRuns() {
             max={1}
             log
             ladder={[0.01, 0.02, 0.1, 0.3]}
-            slider={false}
           />
           <NumberField
             label="penalty λ on (λ/2)w²"
@@ -197,17 +194,8 @@ export function CoupledSgdRuns() {
             min={0}
             max={10}
             ladder={[0, 0.1, 1]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

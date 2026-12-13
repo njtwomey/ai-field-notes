@@ -4,17 +4,17 @@ import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, DEFAULT_TUNING, laiRobbinsConstant, simulate, type AlgorithmId, type Tuning } from './bandits'

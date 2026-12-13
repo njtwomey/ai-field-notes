@@ -135,7 +135,6 @@ export function AshaTimeline() {
             max={243}
             integer
             ladder={[27, 81, 243]}
-            slider={false}
           />
           <NumberField
             label="maximum budget R"
@@ -145,7 +144,6 @@ export function AshaTimeline() {
             max={81}
             integer
             ladder={[9, 27]}
-            slider={false}
           />
           <NumberField
             label="reduction factor η"
@@ -155,7 +153,6 @@ export function AshaTimeline() {
             max={4}
             integer
             ladder={[2, 3, 4]}
-            slider={false}
           />
           <NumberField
             label="workers"
@@ -165,7 +162,6 @@ export function AshaTimeline() {
             max={32}
             integer
             ladder={[4, 8, 16]}
-            slider={false}
           />
           <NumberField
             label="crossing κ"
@@ -175,15 +171,7 @@ export function AshaTimeline() {
             max={1}
             step={0.05}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">
             <Player controller={playback} stamp={(f) => `time ${f}`} />
           </div>

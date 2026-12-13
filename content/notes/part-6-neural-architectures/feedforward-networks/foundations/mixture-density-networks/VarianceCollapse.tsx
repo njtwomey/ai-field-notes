@@ -128,7 +128,6 @@ export function VarianceCollapse() {
             min={1e-6}
             max={1}
             ladder={[1e-6, 1e-4, 0.01, 0.05, 0.2]}
-            slider={false}
           />
           <NumberField
             label="σ₂"
@@ -137,7 +136,6 @@ export function VarianceCollapse() {
             min={0.02}
             max={1}
             ladder={[0.06, 0.1, 0.25, 0.5]}
-            slider={false}
           />
           <NumberField
             label="floor ε"
@@ -146,7 +144,6 @@ export function VarianceCollapse() {
             min={0}
             max={0.1}
             ladder={[0, 0.001, 0.01, 0.03]}
-            slider={false}
           />
         </>
       }

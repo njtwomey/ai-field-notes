@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Choice, FigureFrame, Toggle, useParams } from 'omai-render/react'
+import { FigureFrame, Toggle, useParams, Choice } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 import { machineValues } from '../_shared/machine'
@@ -159,7 +159,7 @@ export function BackupDiagrams() {
       exportFormats={[]}
       title="Backup diagrams"
       caption={
-        'Open circles are states and dots are actions; time runs downwards. A backup sends values up the tree: the value at the root is computed from the values at the leaves. In the expectation equations (left) each choice of action is averaged with the policy’s probabilities π. In the optimality equations (right) each choice takes the maximum, and the maximising branch is drawn heavier. Every move from an action to a next state is averaged with the transition probabilities p. With the machine MDP’s numbers (γ = 0.9), the left tree shows the policy "always run" and the right tree the optimal values: repairing a worn machine beats running it, so the maxima differ from the policy’s choices in the worn state.'
+        'Open circles are states and dots are actions; time runs downwards. A backup sends values up the tree: the value at the root is computed from the values at the leaves. In the expectation equations (left) each choice of action is averaged with the policy’s probabilities $\\pi$. In the optimality equations (right) each choice takes the maximum, and the maximising branch is drawn heavier. Every move from an action to a next state is averaged with the transition probabilities $p$. With the machine MDP’s numbers ($\\gamma = 0.9$), the left tree shows the policy "always run" and the right tree the optimal values: repairing a worn machine beats running it, so the maxima differ from the policy’s choices in the worn state.'
       }
       controls={
         <>

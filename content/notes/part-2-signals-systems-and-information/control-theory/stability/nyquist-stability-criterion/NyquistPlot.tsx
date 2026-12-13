@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, type FieldArrow, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { carg, freqResponse, logspace, polyAdd, roots, type TF } from '../../_shared/control'
 
 type Loop = { label: string; tf: TF; openLoopRhpPoles: number; initial: number }

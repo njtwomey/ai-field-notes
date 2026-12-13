@@ -154,7 +154,6 @@ export function SupportVectorCompression() {
             max={1000}
             log
             ladder={[0.1, 1, 10, 100, 1000]}
-            slider={false}
           />
           <NumberField
             label="RBF lengthscale"
@@ -164,7 +163,6 @@ export function SupportVectorCompression() {
             max={3}
             log
             ladder={[0.2, 0.5, 1, 2]}
-            slider={false}
           />
           <NumberField
             label="training points m"
@@ -174,17 +172,8 @@ export function SupportVectorCompression() {
             max={600}
             integer
             ladder={[50, 200, 500]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={9999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
         </>
       }
       readouts={[

@@ -2,17 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ksvdAlgorithm, modAlgorithm, sparseEncode } from 'omai-engine/optim'
@@ -405,7 +405,13 @@ export function HeartbeatDictionary() {
             ladder={[8, 16, 24, 32]}
           />
           <NumberField label="atoms per window s" value={s} onChange={(v) => set({ s: v })} min={1} max={6} integer />
-          <Select label="dictionary update" value={update} onChange={(v) => set({ update: v })} options={UPDATES} />
+          <Select
+            width="auto"
+            label="dictionary update"
+            value={update}
+            onChange={(v) => set({ update: v })}
+            options={UPDATES}
+          />
           <NumberField
             label="rounds"
             value={rounds}

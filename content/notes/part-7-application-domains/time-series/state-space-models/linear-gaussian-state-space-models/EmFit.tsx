@@ -86,7 +86,7 @@ export function EmFit() {
               lines([
                 { name: 'true state', x: TIME, y: run.truth.slice(0, SHOWN), colour: t.fg },
                 {
-                  name: 'smoothed state at iteration k',
+                  name: 'smoothed state at iteration $k$',
                   x: TIME,
                   y: smoothed,
                   colour: t.tab0,
@@ -94,7 +94,7 @@ export function EmFit() {
                 },
               ]),
             ],
-        { figure: fig, x: { label: 't', limits: [1, SHOWN] }, y: { label: 'state', limits: stateRange } },
+        { figure: fig, x: { label: '$t$', limits: [1, SHOWN] }, y: { label: 'state', limits: stateRange } },
       ),
     [run, smoothed, fitting, t, stateRange],
   )
@@ -105,7 +105,7 @@ export function EmFit() {
           ? []
           : [
               lines([{ name: 'log-likelihood', x: ITS, y: run.history.map((h) => h.logLik), colour: t.tab0 }]),
-              points([{ name: 'iteration k', x: [k], y: [now.logLik], colour: t.fg }]),
+              points([{ name: 'iteration $k$', x: [k], y: [now.logLik], colour: t.fg }]),
             ],
         {
           figure: fig,
@@ -130,13 +130,13 @@ export function EmFit() {
             ...(run === undefined
               ? []
               : [
-                  { name: 'a', x: ITS, y: run.history.map((h) => h.a), colour: t.tab0 },
-                  { name: 'q', x: ITS, y: run.history.map((h) => h.q), colour: t.tab1 },
-                  { name: 'r', x: ITS, y: run.history.map((h) => h.r), colour: t.tab2 },
+                  { name: '$a$', x: ITS, y: run.history.map((h) => h.a), colour: t.tab0 },
+                  { name: '$q$', x: ITS, y: run.history.map((h) => h.q), colour: t.tab1 },
+                  { name: '$r$', x: ITS, y: run.history.map((h) => h.r), colour: t.tab2 },
                 ]),
-            truth('true a', TRUTH.a, t.tab0),
-            truth('true q', TRUTH.q, t.tab1),
-            truth('true r', TRUTH.r, t.tab2),
+            truth('true $a$', TRUTH.a, t.tab0),
+            truth('true $q$', TRUTH.q, t.tab1),
+            truth('true $r$', TRUTH.r, t.tab2),
           ]),
         ],
         { figure: fig, x: { label: 'iteration', limits: [0, ITERATIONS] }, y: { label: 'value', limits: paramRange } },
@@ -154,7 +154,7 @@ export function EmFit() {
       controls={
         <>
           <NumberField
-            label="EM iteration k"
+            label="EM iteration $k$"
             value={k}
             onChange={(v) => set({ iteration: v })}
             min={0}
@@ -174,12 +174,12 @@ export function EmFit() {
         </>
       }
       readouts={[
-        { label: 'a', value: show(now?.a) },
-        { label: 'q', value: show(now?.q) },
-        { label: 'r', value: show(now?.r) },
+        { label: '$a$', value: show(now?.a) },
+        { label: '$q$', value: show(now?.q) },
+        { label: '$r$', value: show(now?.r) },
         { label: 'log-likelihood', value: show(now?.logLik) },
       ]}
-      caption={`${fitting ? `Fitting… ${Math.round(100 * job.progress)}%. ` : ''}Data: 200 steps of z_t = a z_{t−1} + w_t, x_t = z_t + v_t with a = ${TRUTH.a}, q = ${TRUTH.q}, r = ${TRUTH.r}. EM starts from a = ${START.a}, q = ${START.q}, r = ${START.r}. Each iteration runs the Kalman smoother (E-step) and then updates a, q and r in closed form (M-step). The log-likelihood rises at every iteration. It rises fast at first, as a is corrected, then slowly, as EM trades process noise q against measurement noise r: many (q, r) pairs explain the data almost equally well. With 200 points the maximum-likelihood estimates differ from the true values by sampling error.`}
+      caption={`${fitting ? `Fitting… ${Math.round(100 * job.progress)}%. ` : ''}Data: 200 steps of $z_t = a z_{t-1} + w_t$, $x_t = z_t + v_t$ with $a$ = ${TRUTH.a}, $q$ = ${TRUTH.q}, $r$ = ${TRUTH.r}. EM starts from $a$ = ${START.a}, $q$ = ${START.q}, $r$ = ${START.r}. Each iteration runs the Kalman smoother (E-step) and then updates $a$, $q$ and $r$ in closed form (M-step). The log-likelihood rises at every iteration. It rises fast at first, as $a$ is corrected, then slowly, as EM trades process noise $q$ against measurement noise $r$: many $(q, r)$ pairs explain the data almost equally well. With 200 points the maximum-likelihood estimates differ from the true values by sampling error.`}
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildState} />

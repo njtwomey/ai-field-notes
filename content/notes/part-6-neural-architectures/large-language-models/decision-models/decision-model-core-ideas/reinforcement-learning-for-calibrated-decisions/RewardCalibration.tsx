@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -173,7 +173,6 @@ export function RewardCalibration() {
               max={5000}
               integer
               ladder={[200, 600, 2000]}
-              slider={false}
             />
             <NumberField
               label="learning rate"
@@ -183,17 +182,8 @@ export function RewardCalibration() {
               max={5}
               step={0.05}
               ladder={[0.3, 1, 3]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={state.seed}
-              onChange={(seed) => set({ seed })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={1} max={999} integer />
           </div>
           <Player controller={playback} stamp={(k) => `step ${k} of ${state.steps}`} />
         </div>

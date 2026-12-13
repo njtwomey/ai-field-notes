@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { attentionMask, interleave, lossMask, type LossTask, type Position } from '../_shared/multimodal-tokens'
 
@@ -141,7 +141,6 @@ export function InterleavedStream() {
             max={5}
             step={1}
             integer
-            slider={false}
           />
           <Toggle
             label="full attention inside each image"

@@ -39,11 +39,11 @@ import {
   type ReadoutItem,
   Readouts,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import type { DataKnobs, DatasetKey } from './classifier-data'

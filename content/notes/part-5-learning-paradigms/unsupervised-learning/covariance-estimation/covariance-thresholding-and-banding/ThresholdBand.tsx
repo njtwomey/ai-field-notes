@@ -7,9 +7,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { regulariseCovariance } from 'omai-engine/covariance'
@@ -98,22 +98,20 @@ export function ThresholdBand() {
     [t.mode],
   )
   const matrixPanel = useCallback(
-    (m: Matrix, title: string, bar: boolean) => (fig: Figure) =>
-      cartesian(
-        [heatmap(flip(m), { x: AXIS, y: AXIS, ramp, centre: 0, range: [-1, 1], colourBar: bar, label: 'covariance' })],
-        {
-          figure: fig,
-          title,
-          aspect: 'equal',
-          x: { show: false, splitLine: false },
-          y: { show: false, splitLine: false },
-        },
-      ),
+    // No colour bar: on one panel of three it took most of that panel's width. The caption gives the scale.
+    (m: Matrix, title: string) => (fig: Figure) =>
+      cartesian([heatmap(flip(m), { x: AXIS, y: AXIS, ramp, centre: 0, range: [-1, 1], colourBar: false })], {
+        figure: fig,
+        title,
+        aspect: 'equal',
+        x: { show: false, splitLine: false },
+        y: { show: false, splitLine: false },
+      }),
     [ramp],
   )
-  const buildTruth = useMemo(() => matrixPanel(sigma, 'true Σ', false), [matrixPanel, sigma])
-  const buildSample = useMemo(() => matrixPanel(sample.s, 'sample S', false), [matrixPanel, sample])
-  const buildEstimate = useMemo(() => matrixPanel(estimate, 'estimate', true), [matrixPanel, estimate])
+  const buildTruth = useMemo(() => matrixPanel(sigma, 'true Σ'), [matrixPanel, sigma])
+  const buildSample = useMemo(() => matrixPanel(sample.s, 'sample S'), [matrixPanel, sample])
+  const buildEstimate = useMemo(() => matrixPanel(estimate, 'estimate'), [matrixPanel, estimate])
 
   const yMax = niceRange([0, Math.max(sample.error, ...curve) * 1.1])[1]
   const buildCurve = useCallback(
@@ -155,7 +153,7 @@ export function ThresholdBand() {
       width="fill"
       height="auto"
       title="Thresholding and banding a sample covariance"
-      caption={`${P} variables with a sparse true covariance: unit variances, 0.5 between neighbours, 0.25 two apart, zero further away. Top: the truth, the sample covariance of n observations and the estimate (red positive, blue negative). Bottom: the spectral-norm error of the estimate for every threshold or bandwidth, against the sample covariance (dashed) and Ledoit–Wolf shrinkage (dotted). Drag the line on the error curve. Banding needs the variables in an order where the large entries sit near the diagonal; shuffle them and only thresholding still works. Hard thresholding can leave a matrix with negative eigenvalues.`}
+      caption={`${P} variables with a sparse true covariance: unit variances, 0.5 between neighbours, 0.25 two apart, zero further away. Top: the truth, the sample covariance of n observations and the estimate, on one scale from −1 (dark blue) through 0 (neutral) to 1 (dark red). Bottom: the spectral-norm error of the estimate for every threshold or bandwidth, against the sample covariance (dashed) and Ledoit–Wolf shrinkage (dotted). Drag the line on the error curve. Banding needs the variables in an order where the large entries sit near the diagonal; shuffle them and only thresholding still works. Hard thresholding can leave a matrix with negative eigenvalues.`}
       controls={
         <>
           <Select label="truth" value={truth} options={TRUTHS} onChange={(v) => set({ truth: v })} />

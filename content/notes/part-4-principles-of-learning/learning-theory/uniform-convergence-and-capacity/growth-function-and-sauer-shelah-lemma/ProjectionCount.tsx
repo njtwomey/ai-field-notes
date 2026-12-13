@@ -9,10 +9,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 
 const START: [number, number][] = [
@@ -155,7 +155,6 @@ export function ProjectionCount() {
             max={8}
             integer
             ladder={[3, 4, 5, 8]}
-            slider={false}
           />
           <Select label="class" value={family} options={FAMILIES} onChange={(v) => set({ family: v })} />
           <div className="w-full">

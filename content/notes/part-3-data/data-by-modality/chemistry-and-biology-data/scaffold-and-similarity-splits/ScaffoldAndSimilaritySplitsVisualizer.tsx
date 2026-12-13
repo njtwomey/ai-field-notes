@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'split_generalization' | 'cluster_distribution' | 'distance_separation'
 
@@ -177,7 +177,13 @@ export function ScaffoldAndSimilaritySplitsVisualizer() {
       title="Scaffold and Similarity Splits: Performance Leakage, Power-Law Scaffolds, and Chemical Distances"
       controls={
         <>
-          <Select label="split evaluation" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="split evaluation"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
             label="similarity cutoff threshold tau (%) / super-scaffold proportion (%)"
             value={param1}

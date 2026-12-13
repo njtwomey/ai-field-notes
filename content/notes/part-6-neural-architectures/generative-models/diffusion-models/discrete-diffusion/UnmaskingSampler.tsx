@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { maskRate, unmaskTrace, type MaskSchedule, type RevealOrder } from '../_shared/masked-diffusion'
 
@@ -169,11 +169,18 @@ export function UnmaskingSampler() {
             />
             <Select
               label="mask schedule"
+              width="auto"
               value={values.schedule}
               options={SCHEDULES}
               onChange={(v) => set({ schedule: v })}
             />
-            <Select label="reveal order" value={values.order} options={ORDERS} onChange={(v) => set({ order: v })} />
+            <Select
+              label="reveal order"
+              width="auto"
+              value={values.order}
+              options={ORDERS}
+              onChange={(v) => set({ order: v })}
+            />
             <NumberField
               label="seed"
               value={values.seed}

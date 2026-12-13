@@ -11,11 +11,11 @@ import {
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { SOLVER_DATASETS as DATASETS, type SolverDatasetName as DatasetName, solverData } from './datasets'
@@ -277,7 +277,6 @@ export function SolverRace() {
             min={-BOX}
             max={BOX}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="start w₂"
@@ -286,7 +285,6 @@ export function SolverRace() {
             min={-BOX}
             max={BOX}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="pass"
@@ -306,7 +304,6 @@ export function SolverRace() {
             max={3}
             log
             ladder={[0.1, 0.3, 1, 3]}
-            slider={false}
           />
           <NumberField
             label="L2 penalty λ"
@@ -315,7 +312,6 @@ export function SolverRace() {
             min={0}
             max={0.5}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="SGD batch B"
@@ -325,7 +321,6 @@ export function SolverRace() {
             max={200}
             integer
             ladder={[1, 10, 50]}
-            slider={false}
           />
           <Toggle label="SGD step decays as η/(1 + pass)" value={state.decay} onChange={(v) => set({ decay: v })} />
           <Toggle label="Newton with backtracking" value={state.damped} onChange={(v) => set({ damped: v })} />
@@ -368,7 +363,7 @@ export function SolverRace() {
             />
           }
         />
-        <div className="md:col-span-2">
+        <div className="min-w-0 md:col-span-2">
           <ResponsiveChart
             aspect={720 / 260}
             narrowAspect={1.4}

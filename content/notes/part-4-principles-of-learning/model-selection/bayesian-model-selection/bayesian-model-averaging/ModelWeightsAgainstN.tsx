@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import { fmt, type Target } from '../_shared/blr'
@@ -136,7 +136,6 @@ export function ModelWeightsAgainstN() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="prior precision α of each weight"
@@ -146,9 +145,8 @@ export function ModelWeightsAgainstN() {
             max={100}
             log
             ladder={[0.01, 0.1, 1, 10]}
-            slider={false}
           />
-          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer />
           <NumberField
             label="log₁₀ n shown"
             value={logN}
@@ -156,7 +154,6 @@ export function ModelWeightsAgainstN() {
             min={LOG_SIZES[0]}
             max={LOG_SIZES[LOG_SIZES.length - 1]}
             step={0.01}
-            slider={false}
           />
         </>
       }

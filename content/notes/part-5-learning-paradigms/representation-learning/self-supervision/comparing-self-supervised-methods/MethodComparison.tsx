@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import {
@@ -162,7 +162,6 @@ export function MethodComparison() {
             max={2000}
             integer
             ladder={[100, 200, 400, 800]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -171,7 +170,6 @@ export function MethodComparison() {
             min={1e-4}
             max={0.05}
             ladder={[0.002, 0.005, 0.01]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <Select

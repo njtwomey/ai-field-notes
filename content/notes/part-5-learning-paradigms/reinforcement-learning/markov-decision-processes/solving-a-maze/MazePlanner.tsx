@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { qFromV, valueIterationAlgorithm } from 'omai-engine/rl'
@@ -78,7 +78,7 @@ export function MazePlanner() {
           kinds: task.kinds,
           values: V,
           range,
-          label: 'V_k',
+          label: '$V_k$',
           policy,
           route,
         }),
@@ -101,13 +101,13 @@ export function MazePlanner() {
       cartesian(
         [
           lines([
-            { name: 'V_k(start)', x: curve.x, y: curve.y, colour: tokens.tab0 },
-            { name: 'v*(start)', x: [0, xMax], y: [vStar, vStar], colour: tokens.tab1, dash: 'dashed' },
+            { name: '$V_k$(start)', x: curve.x, y: curve.y, colour: tokens.tab0 },
+            { name: '$v^*$(start)', x: [0, xMax], y: [vStar, vStar], colour: tokens.tab1, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'sweep k', limits: [0, xMax] },
+          x: { label: 'sweep $k$', limits: [0, xMax] },
           y: { label: 'value of the start', limits: vRange },
         },
       ),
@@ -120,21 +120,14 @@ export function MazePlanner() {
       width="fill"
       height="auto"
       title="Solving a maze by value iteration"
-      caption={
-        <>
-          The model is known, so each position is one sweep of the Bellman optimality backup over every open cell, from
-          V₀ = 0. Colour is V<sub>k</sub>, arrows the greedy policy (no arrow while a cell's actions tie), and the line
-          of arrows is the route the greedy policy intends from the start. Rewards and slip are as in the figure above.
-          Below: V<sub>k</sub>(start) against the sweep, with v*(start) dashed; drag its line or play to choose k.
-        </>
-      }
+      caption="The model is known, so each position is one sweep of the Bellman optimality backup over every open cell, from $V_0 = 0$. Colour is $V_k$, arrows the greedy policy (no arrow while a cell's actions tie), and the line of arrows is the route the greedy policy intends from the start. Rewards and slip are as in the figure above. Below: $V_k$(start) against the sweep, with $v^*$(start) dashed; drag its line or play to choose $k$."
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <Select label="maze" value={maze} options={MAZE_OPTIONS} onChange={(v) => set({ maze: v })} />
             <NumberField
-              label="discount γ"
+              label="discount $\gamma$"
               value={gamma}
               onChange={(v) => set({ gamma: v })}
               min={0.8}
@@ -155,9 +148,9 @@ export function MazePlanner() {
       }
       readouts={[
         { label: 'sweeps to converge', value: String(total) },
-        { label: 'largest change at k', value: k === 0 ? '–' : formatNumber(residual) },
-        { label: 'V_k(start)', value: formatNumber(V[start]) },
-        { label: 'v*(start)', value: formatNumber(vStar) },
+        { label: 'largest change at $k$', value: k === 0 ? '–' : formatNumber(residual) },
+        { label: '$V_k$(start)', value: formatNumber(V[start]) },
+        { label: '$v^*$(start)', value: formatNumber(vStar) },
       ]}
     >
       <div className="flex w-full flex-col gap-3">

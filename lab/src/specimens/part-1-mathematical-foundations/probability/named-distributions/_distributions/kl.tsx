@@ -20,13 +20,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useTokens,
   type ReadoutItem,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useState } from 'react'

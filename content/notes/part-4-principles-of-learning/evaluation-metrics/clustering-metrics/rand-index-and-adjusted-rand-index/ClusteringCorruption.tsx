@@ -8,9 +8,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { scores, type Scores } from '../_shared/partitions'
@@ -144,15 +144,7 @@ export function ClusteringCorruption() {
       controls={
         <>
           <Select label="corruption" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
-          <NumberField
-            label="level"
-            value={level}
-            onChange={(v) => set({ level: v })}
-            min={0}
-            max={1}
-            step={0.05}
-            slider={false}
-          />
+          <NumberField label="level" value={level} onChange={(v) => set({ level: v })} min={0} max={1} step={0.05} />
           <NumberField
             label="seed"
             value={seed}
@@ -161,7 +153,6 @@ export function ClusteringCorruption() {
             max={20}
             step={1}
             integer
-            slider={false}
             format={(v) => String(v)}
           />
         </>

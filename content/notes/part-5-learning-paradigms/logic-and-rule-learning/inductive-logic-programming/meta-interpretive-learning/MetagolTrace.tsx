@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { FigureFrame, NumberField, Player, Select, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, usePlayback, useParams, Select } from 'omai-render/react'
 import { cn } from '@/lib/utils'
 import { PARENT } from '../_shared/family'
 import { metagol, type MilEvent, type MilProblem } from '../_shared/metagol'
@@ -103,7 +103,6 @@ export function MetagolTrace() {
             step={1}
             integer
             ladder={[1, 2, 3, 4]}
-            slider={false}
           />
           <div className="w-full">
             <Player controller={playback} stamp={(k) => `event ${Math.min(k, last)} of ${last}`} />

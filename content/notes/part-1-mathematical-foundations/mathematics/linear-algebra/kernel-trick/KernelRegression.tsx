@@ -6,7 +6,7 @@ import { crossGram, gram, linearKernel, polynomialKernel, rbfKernel } from 'omai
 import { item, linspace, matmul, toArray, toFlat } from 'omai-engine/tensor'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 type KernelName = 'rbf' | 'polynomial' | 'linear'
@@ -102,7 +102,7 @@ export function KernelRegression() {
       title="A linear model in feature space, fitted through the Gram matrix"
       controls={
         <>
-          <Select label="kernel" value={state.name} options={KERNELS} onChange={(name) => set({ name })} />
+          <Select width="auto" label="kernel" value={state.name} options={KERNELS} onChange={(name) => set({ name })} />
           <NumberField
             label="RBF width ℓ"
             value={state.width}

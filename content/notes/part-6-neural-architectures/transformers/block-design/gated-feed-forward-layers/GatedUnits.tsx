@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { gateCurve, unitGrid, unitOutputs, VARIANTS, type Variant } from '../_shared/glu-units'
 

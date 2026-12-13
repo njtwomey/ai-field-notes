@@ -76,7 +76,6 @@ export function CrowdClassifier() {
             min={1}
             max={WORKERS}
             integer
-            slider={false}
           />
           <NumberField
             label="share of spammers"
@@ -85,7 +84,6 @@ export function CrowdClassifier() {
             min={0}
             max={0.6}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="share of adversaries"
@@ -94,17 +92,8 @@ export function CrowdClassifier() {
             min={0}
             max={0.4}
             step={0.1}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       caption={`${TRAIN} training items in two Gaussian classes (colour shows the true class, which no method sees). ${WORKERS} workers from the engine's crowdLabels generator label them: spammers answer at random, adversaries give the wrong class with the honest workers' skill, and honest workers are right with probability 0.8 on average. Four logistic regressions are fitted: to the majority vote, to the Dawid–Skene posterior (soft targets), jointly with every worker's sensitivity and specificity by the EM of Raykar et al., and to the true labels (dashed). Accuracy is measured on 2000 fresh items. With one label per item no two workers ever label the same item, so Dawid–Skene has no agreement to learn from and its posterior is useless; the joint EM judges each worker against the classifier instead, finds the adversaries and inverts their votes. With the defaults the majority-vote classifier scores 0.73 and the joint one 0.88, the same as training on the true labels. With three or more workers per item the two-stage pipeline catches up.`}

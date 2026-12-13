@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { linearModel } from 'omai-engine/linear'
 import { mean } from 'omai-engine/stats'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -13,8 +13,8 @@ type Mechanism = 'mcar' | 'mar' | 'mnar'
 
 const MECHANISM_OPTIONS: { value: Mechanism; label: string }[] = [
   { value: 'mcar', label: 'MCAR (independent coin flip)' },
-  { value: 'mar', label: 'MAR (missingness depends on X)' },
-  { value: 'mnar', label: 'MNAR (missingness depends on Y)' },
+  { value: 'mar', label: 'MAR (missingness depends on $X$)' },
+  { value: 'mnar', label: 'MNAR (missingness depends on $Y$)' },
 ]
 
 export function MissingnessMechanismsExplorer() {
@@ -134,11 +134,11 @@ export function MissingnessMechanismsExplorer() {
         [
           points([
             { name: 'observed points (complete cases)', x: data.obsX, y: data.obsY, colour: t.tab0, size: 5 },
-            { name: 'missing values in Y (unobserved)', x: data.misX, y: data.misY, colour: t.tab1, size: 5 },
+            { name: 'missing values in $Y$ (unobserved)', x: data.misX, y: data.misY, colour: t.tab1, size: 5 },
           ]),
           lines([
             {
-              name: 'true population line (β₁ = 0.75)',
+              name: 'true population line ($\\beta_1 = 0.75$)',
               x: data.curveX,
               y: data.trueLineY,
               colour: t.tab2,
@@ -151,8 +151,8 @@ export function MissingnessMechanismsExplorer() {
         {
           figure: fig,
           title: 'Observed vs unobserved observations',
-          x: { label: 'feature X (fully observed)', limits: [-3, 3] },
-          y: { label: 'target Y (subject to missingness)', limits: [-3, 3] },
+          x: { label: 'feature $X$ (fully observed)', limits: [-3, 3] },
+          y: { label: 'target $Y$ (subject to missingness)', limits: [-3, 3] },
         },
       ),
     [data, t],
@@ -163,7 +163,7 @@ export function MissingnessMechanismsExplorer() {
       width="fill"
       height="auto"
       title="Rubin missingness mechanisms and estimation bias"
-      caption="Simulated bivariate Gaussian sample with missingness introduced in Y. Under MCAR, missingness is independent of all variables: observed cases form an unbiased sample of the population. Under MAR, missingness depends only on observed X: the marginal mean of Y is shifted, but the conditional regression slope beta_1 remains asymptotically unbiased. Under MNAR, missingness depends directly on unobserved Y: truncation induces severe attenuation bias in both the marginal mean and the regression slope."
+      caption="Simulated bivariate Gaussian sample with missingness introduced in $Y$. Under MCAR, missingness is independent of all variables: observed cases form an unbiased sample of the population. Under MAR, missingness depends only on observed $X$: the marginal mean of $Y$ is shifted, but the conditional regression slope $\beta_1$ remains asymptotically unbiased. Under MNAR, missingness depends directly on unobserved $Y$: truncation induces severe attenuation bias in both the marginal mean and the regression slope."
       controls={
         <>
           <Select
@@ -193,12 +193,12 @@ export function MissingnessMechanismsExplorer() {
       readouts={[
         { label: 'missing fraction', value: `${(data.actualMisRate * 100).toFixed(0)}%` },
         {
-          label: 'marginal mean Y (obs vs true)',
+          label: 'marginal mean $Y$ (obs vs true)',
           value: `${data.obsMeanY.toFixed(2)} vs ${data.trueMeanY.toFixed(2)}`,
         },
-        { label: 'mean bias |Δμ|', value: meanBias.toFixed(2) },
-        { label: 'OLS slope β₁ (obs vs true)', value: `${data.obsSlope.toFixed(2)} vs 0.75` },
-        { label: 'slope bias |Δβ|', value: slopeBias.toFixed(2) },
+        { label: 'mean bias $|\\Delta\\mu|$', value: meanBias.toFixed(2) },
+        { label: 'OLS slope $\\beta_1$ (obs vs true)', value: `${data.obsSlope.toFixed(2)} vs 0.75` },
+        { label: 'slope bias $|\\Delta\\beta|$', value: slopeBias.toFixed(2) },
       ]}
     >
       <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />

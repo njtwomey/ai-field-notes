@@ -95,7 +95,12 @@ export function ScalingDescent() {
           ]),
           points([{ name: 'minimum', x: [run.opt[0]], y: [run.opt[1]], colour: t.fg }]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'w₁', limits: [-1.5, 2] }, y: { label: 'w₂', limits: [-1, 2] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$w_1$', limits: [-1.5, 2] },
+          y: { label: '$w_2$', limits: [-1, 2] },
+        },
       ),
     [run, t],
   )
@@ -105,11 +110,11 @@ export function ScalingDescent() {
       height="auto"
       title="Gradient descent before and after standardising"
       purpose="Change the scale ratio and correlation of two features and compare gradient descent paths with and without standardisation."
-      caption="Least squares with two features. The second feature is measured in units s times larger than the first, and the two have correlation ρ. Gradient descent uses the learning rate 1/λ_max, where λ_max is the largest eigenvalue of the Hessian. Unscaled, the contours are long thin ellipses and descent crawls along the valley. Standardised, with ρ = 0 they are circles and descent reaches the minimum in one step; correlation alone still stretches them."
+      caption="Least squares with two features. The second feature is measured in units $s$ times larger than the first, and the two have correlation $\rho$. Gradient descent uses the learning rate $1/\lambda_{\max}$, where $\lambda_{\max}$ is the largest eigenvalue of the Hessian. Unscaled, the contours are long thin ellipses and descent crawls along the valley. Standardised, with $\rho = 0$ they are circles and descent reaches the minimum in one step; correlation alone still stretches them."
       controls={
         <>
           <NumberField
-            label="scale ratio s"
+            label="scale ratio $s$"
             value={values.scale}
             onChange={(v) => set({ scale: v })}
             min={1}
@@ -117,7 +122,7 @@ export function ScalingDescent() {
             step={0.5}
           />
           <NumberField
-            label="correlation ρ"
+            label="correlation $\rho$"
             value={values.rho}
             onChange={(v) => set({ rho: v })}
             min={0}
@@ -128,8 +133,8 @@ export function ScalingDescent() {
         </>
       }
       readouts={[
-        { label: 'condition number κ', value: formatNumber(run.kappa) },
-        { label: 'steps to reduce the loss by 10⁶', value: converged ? String(run.steps) : `> ${MAX_STEPS}` },
+        { label: 'condition number $\\kappa$', value: formatNumber(run.kappa) },
+        { label: 'steps to reduce the loss by $10^6$', value: converged ? String(run.steps) : `> ${MAX_STEPS}` },
       ]}
     >
       <div

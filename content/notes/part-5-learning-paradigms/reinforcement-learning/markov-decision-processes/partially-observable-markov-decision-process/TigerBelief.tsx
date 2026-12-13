@@ -72,12 +72,12 @@ export function TigerBelief() {
               opacity: 0.7,
             })),
           ),
-          lines([{ name: 'V_H(b)', x: GRID, y: envelope, colour: t.fg, width: 2.5 }]),
+          lines([{ name: '$V_H(b)$', x: GRID, y: envelope, colour: t.fg, width: 2.5 }]),
           points([{ name: 'current belief', x: [belief], y: [value], colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],
         {
           figure: f,
-          x: { label: 'belief b = P(tiger left)', limits: [0, 1] },
+          x: { label: 'belief $b$ = P(tiger left)', limits: [0, 1] },
           y: { label: 'value', limits: vLimits },
         },
       ),
@@ -135,7 +135,7 @@ export function TigerBelief() {
         ],
         {
           figure: f,
-          x: { label: 'step t', limits: [0, steps] },
+          x: { label: 'step $t$', limits: [0, steps] },
           y: { label: 'P(tiger left)', limits: [0, 1] },
         },
       )
@@ -149,7 +149,7 @@ export function TigerBelief() {
       height="auto"
       title="The tiger problem: beliefs and alpha vectors"
       caption={
-        'Left: the horizon-H value V_H(b) (black) is the upper envelope of the alpha vectors (thin lines, coloured by the action at the root of their plan), each linear in the belief b = P(tiger left). Opening the right door is best when the tiger is almost surely on the left, opening the left door when it is almost surely on the right, and listening in between. Drag the vertical line to set the starting belief b₀. Right: one episode of the policy, starting from b₀. The shaded bands are the belief intervals where each action is chosen; each listen moves the belief by Bayes’ rule, and opening a door (triangle) resets it to 1/2. With accuracy 0.85 the agent opens a door once one side has been heard twice more than the other.'
+        'Left: the horizon-$H$ value $V_H(b)$ (black) is the upper envelope of the alpha vectors (thin lines, coloured by the action at the root of their plan), each linear in the belief $b$ = P(tiger left). Opening the right door is best when the tiger is almost surely on the left, opening the left door when it is almost surely on the right, and listening in between. Drag the vertical line to set the starting belief $b_0$. Right: one episode of the policy, starting from $b_0$. The shaded bands are the belief intervals where each action is chosen; each listen moves the belief by Bayes’ rule, and opening a door (triangle) resets it to 1/2. With accuracy 0.85 the agent opens a door once one side has been heard twice more than the other.'
       }
       controls={
         <>
@@ -162,7 +162,7 @@ export function TigerBelief() {
             step={0.01}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -170,7 +170,7 @@ export function TigerBelief() {
             step={0.01}
           />
           <NumberField
-            label="planning horizon H"
+            label="planning horizon $H$"
             value={horizon}
             onChange={(v) => set({ horizon: v })}
             min={1}
@@ -203,7 +203,7 @@ export function TigerBelief() {
         </>
       }
       readouts={[
-        { label: 'step t', value: String(k) },
+        { label: 'step $t$', value: String(k) },
         { label: 'last action', value: last >= 0 ? ACTION_NAMES[episode.actions[last]] : '–' },
         {
           label: 'heard',
@@ -214,7 +214,7 @@ export function TigerBelief() {
         { label: 'belief P(tiger left)', value: formatNumber(belief) },
         { label: 'tiger now behind', value: episode.states[k] === TIGER.left ? 'left door' : 'right door' },
         { label: 'total reward', value: formatNumber(total) },
-        { label: 'alpha vectors at H', value: String(alphas.length) },
+        { label: 'alpha vectors at $H$', value: String(alphas.length) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
@@ -230,7 +230,7 @@ export function TigerBelief() {
               min={0.01}
               max={0.99}
               step={0.01}
-              label="b₀"
+              label="$b_0$"
             />
           }
         />

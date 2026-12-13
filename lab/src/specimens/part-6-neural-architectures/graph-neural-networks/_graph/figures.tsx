@@ -15,13 +15,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import { type GnnInput, type GnnKind, type GnnRun, karate, type SageAggregate } from './gnn-study'

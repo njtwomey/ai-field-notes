@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, histogram as bars, lines } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'

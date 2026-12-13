@@ -268,7 +268,6 @@ export function DynamicTopicFigure() {
               max={200}
               integer
               ladder={[15, 30, 60]}
-              slider={false}
             />
             <NumberField
               label="planted random-walk step"
@@ -297,7 +296,6 @@ export function DynamicTopicFigure() {
               min={0.001}
               max={100}
               ladder={[0.01, 0.5, 5]}
-              slider={false}
             />
             <NumberField
               label="α"
@@ -306,7 +304,6 @@ export function DynamicTopicFigure() {
               min={0.001}
               max={10}
               ladder={[0.05, 0.1, 0.5]}
-              slider={false}
             />
           </Row>
           <Row label="3 · fitting">
@@ -318,17 +315,8 @@ export function DynamicTopicFigure() {
               max={200}
               integer
               ladder={[10, 30, 60]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={v.seed}
-              onChange={(seed) => set({ seed })}
-              min={0}
-              max={9999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={v.seed} onChange={(seed) => set({ seed })} min={0} max={9999} integer />
             <TrainControls
               onTrain={onTrain}
               running={trained.running}

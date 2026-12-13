@@ -4,7 +4,7 @@ import { pearson } from 'omai-engine/stats'
 import { toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type ViewMode = 'collider_sample' | 'full_population'
 

@@ -88,7 +88,6 @@ export function FidGaussians() {
             min={0.1}
             max={2.5}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="generated σ₂"
@@ -97,7 +96,6 @@ export function FidGaussians() {
             min={0.1}
             max={2.5}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="generated correlation ρ"

@@ -11,10 +11,10 @@ import {
   onGrid,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { multivariateNormal } from 'omai-engine/dists'
 import { covarianceEllipse } from 'omai-engine/numerics/geometry'

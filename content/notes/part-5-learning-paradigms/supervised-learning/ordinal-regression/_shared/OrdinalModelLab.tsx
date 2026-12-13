@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FigureFrame, NumberField, Select, useParams, type ReadoutItem } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, type ReadoutItem, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitGp2d, GP_CAP } from './gp2d'
 import { MAP_CAPTION, negativeShare } from './mapText'

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, Player, ResponsiveChart, Select, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, useParams, usePlayback, useTokens, Select } from 'omai-render/react'
 import { drawingRange, graphChart, graphLayers } from '../_shared/graph-layers'
 import { pairById, PAIRS, type Drawn } from '../_shared/graph-pairs'
 import {

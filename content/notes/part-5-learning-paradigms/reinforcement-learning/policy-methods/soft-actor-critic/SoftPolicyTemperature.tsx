@@ -35,12 +35,12 @@ export function SoftPolicyTemperature() {
     (fig: Figure) =>
       cartesian(
         [
-          lines(curves.probs.map((y, k) => ({ name: `π(a${k + 1})`, x: ALPHAS, y, colour: colours[k] }))),
-          points([{ name: 'at α', x: [alpha, alpha, alpha], y: pi, colour: t.fg, size: 8 }]),
+          lines(curves.probs.map((y, k) => ({ name: `$\\pi(a_{${k + 1}})$`, x: ALPHAS, y, colour: colours[k] }))),
+          points([{ name: 'at $\\alpha$', x: [alpha, alpha, alpha], y: pi, colour: t.fg, size: 8 }]),
         ],
         {
           figure: fig,
-          x: { label: 'temperature α', scale: 'log', limits: [0.01, 100] },
+          x: { label: 'temperature $\\alpha$', scale: 'log', limits: [0.01, 100] },
           y: { label: 'probability', limits: [0, 1] },
         },
       ),
@@ -51,12 +51,12 @@ export function SoftPolicyTemperature() {
       cartesian(
         [
           lines([
-            { name: 'entropy H(π_α)', x: ALPHAS, y: curves.entropy, colour: t.fg, width: 2 },
+            { name: 'entropy $H(\\pi_\\alpha)$', x: ALPHAS, y: curves.entropy, colour: t.fg, width: 2 },
             { name: 'log 3 (uniform)', x: [0.01, 100], y: [LOG3, LOG3], colour: t.muted, dash: 'dashed' },
           ]),
           points([
             {
-              name: 'tuned α',
+              name: 'tuned $\\alpha$',
               x: [tuned],
               y: [policyEntropy(softPolicy(q, tuned))],
               colour: t.fg,
@@ -67,7 +67,7 @@ export function SoftPolicyTemperature() {
         ],
         {
           figure: fig,
-          x: { label: 'temperature α', scale: 'log', limits: [0.01, 100] },
+          x: { label: 'temperature $\\alpha$', scale: 'log', limits: [0.01, 100] },
           y: { label: 'entropy (nats)', limits: [0, 1.2] },
         },
       ),
@@ -79,14 +79,14 @@ export function SoftPolicyTemperature() {
       width="fill"
       height="auto"
       title="The soft policy and its temperature"
-      caption="One state with three actions whose values Q are set below. Left: the maximum-entropy policy π_α(a) ∝ exp(Q(a)/α) against the temperature α on a log scale; drag the vertical line to choose α. A small α gives the greedy policy and a large α the uniform one. Right: the policy's entropy against α, and the target entropy as a horizontal line you can drag. Soft actor-critic's temperature tuning raises α while the entropy is below the target and lowers it while above, so it settles where the curve meets the line (the diamond)."
+      caption="One state with three actions whose values $Q$ are set below. Left: the maximum-entropy policy $\pi_\alpha(a) \propto \exp(Q(a)/\alpha)$ against the temperature $\alpha$ on a log scale; drag the vertical line to choose $\alpha$. A small $\alpha$ gives the greedy policy and a large $\alpha$ the uniform one. Right: the policy's entropy against $\alpha$, and the target entropy as a horizontal line you can drag. Soft actor-critic's temperature tuning raises $\alpha$ while the entropy is below the target and lowers it while above, so it settles where the curve meets the line (the diamond)."
       controls={
         <>
-          <NumberField label="Q(a1)" value={q1} onChange={(v) => set({ q1: v })} min={-3} max={5} step={0.1} />
-          <NumberField label="Q(a2)" value={q2} onChange={(v) => set({ q2: v })} min={-3} max={5} step={0.1} />
-          <NumberField label="Q(a3)" value={q3} onChange={(v) => set({ q3: v })} min={-3} max={5} step={0.1} />
+          <NumberField label="$Q(a_1)$" value={q1} onChange={(v) => set({ q1: v })} min={-3} max={5} step={0.1} />
+          <NumberField label="$Q(a_2)$" value={q2} onChange={(v) => set({ q2: v })} min={-3} max={5} step={0.1} />
+          <NumberField label="$Q(a_3)$" value={q3} onChange={(v) => set({ q3: v })} min={-3} max={5} step={0.1} />
           <NumberField
-            label="temperature α"
+            label="temperature $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: clampAlpha(v) })}
             min={0.01}
@@ -105,13 +105,13 @@ export function SoftPolicyTemperature() {
         </>
       }
       readouts={[
-        { label: 'π_α', value: pi.map((v) => formatNumber(v)).join(', ') },
-        { label: 'soft value α log Σ exp(Q/α)', value: formatNumber(softValue(q, alpha)) },
+        { label: '$\\pi_\\alpha$', value: pi.map((v) => formatNumber(v)).join(', ') },
+        { label: 'soft value $\\alpha \\log \\sum \\exp(Q/\\alpha)$', value: formatNumber(softValue(q, alpha)) },
         {
           label: 'expected Q, entropy',
           value: `${formatNumber(pi.reduce((s, p, k) => s + p * q[k], 0))}, ${formatNumber(policyEntropy(pi))}`,
         },
-        { label: 'tuned α for the target', value: formatNumber(tuned) },
+        { label: 'tuned $\\alpha$ for the target', value: formatNumber(tuned) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -125,7 +125,7 @@ export function SoftPolicyTemperature() {
               onChange={(x) => set({ alpha: clampAlpha(x) })}
               min={0.01}
               max={100}
-              label="α"
+              label="$\alpha$"
             />
           }
         />

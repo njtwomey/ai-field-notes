@@ -9,14 +9,14 @@ import { useCallback, useMemo, useState } from 'react'
 import { bars, cartesian, heatmap, histogram, lines, points, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { TrainBar, useWorkerRun } from '../../_shared/worker-run'
 import {

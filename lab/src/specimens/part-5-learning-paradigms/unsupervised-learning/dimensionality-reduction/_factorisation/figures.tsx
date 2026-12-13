@@ -27,13 +27,13 @@ import {
   Player,
   Readouts,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
   type PlaybackController,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

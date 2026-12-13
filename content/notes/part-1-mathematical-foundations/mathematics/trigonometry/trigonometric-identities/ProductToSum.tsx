@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { grid, TAU } from '../_shared/geometry'
 
@@ -74,7 +74,7 @@ export function ProductToSum() {
       }
       controls={
         <>
-          <Select label="identity" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select width="auto" label="identity" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField label="frequency m" value={m} onChange={(v) => set({ m: v })} min={0.5} max={12} step={0.5} />
           <NumberField label="frequency n" value={n} onChange={(v) => set({ n: v })} min={0.5} max={12} step={0.5} />
         </>

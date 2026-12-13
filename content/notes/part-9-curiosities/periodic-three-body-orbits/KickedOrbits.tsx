@@ -7,10 +7,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useKeptPlayback } from '../_shared/figure'
@@ -145,7 +145,6 @@ export function KickedOrbits() {
               min={0}
               max={0.1}
               ladder={[0, 1e-6, 1e-3, 1e-2]}
-              slider={false}
             />
             <NumberField
               label="periods to run"
@@ -155,7 +154,6 @@ export function KickedOrbits() {
               max={200}
               integer
               ladder={[3, 10, 50]}
-              slider={false}
             />
             <NumberField
               label="leapfrog steps per period"
@@ -165,7 +163,6 @@ export function KickedOrbits() {
               max={10000}
               integer
               ladder={[200, 1000, 5000]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">

@@ -9,10 +9,10 @@ import {
   onGrid,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { pursuitSteps, type PursuitStep } from './pursuitSteps'
@@ -216,12 +216,19 @@ export function PursuitGeometry() {
       controls={
         <>
           <Select
+            width="auto"
             label="dictionary"
             value={dictionary}
             onChange={(v) => set({ dictionary: v })}
             options={DICTIONARY_OPTIONS}
           />
-          <Select label="pursuit drawn" value={method} onChange={(v) => set({ method: v })} options={METHOD_OPTIONS} />
+          <Select
+            width="auto"
+            label="pursuit drawn"
+            value={method}
+            onChange={(v) => set({ method: v })}
+            options={METHOD_OPTIONS}
+          />
           <div className="w-full">
             <Player controller={playback} stamp={(f) => `step ${f}`} />
           </div>

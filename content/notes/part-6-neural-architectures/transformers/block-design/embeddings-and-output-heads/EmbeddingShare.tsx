@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { headFlopShare, PUBLISHED, vocabularyShare } from '../_shared/vocab-share'

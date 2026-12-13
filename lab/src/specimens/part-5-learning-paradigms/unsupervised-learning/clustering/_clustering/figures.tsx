@@ -27,7 +27,6 @@ import { iterate } from 'omai-engine/trace'
 import { cartesian, lines, points, type Curve, type PointSet, columns } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   DraggablePoints,
@@ -35,10 +34,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { slot, type Vec2 } from '@lab/kit/plot/data'

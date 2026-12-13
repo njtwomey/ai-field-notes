@@ -8,10 +8,10 @@ import {
   Player,
   ResponsiveChart,
   SeedInput,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { exactMoveValues, POSITIONS, searchTrace } from '../_shared/tictactoe'

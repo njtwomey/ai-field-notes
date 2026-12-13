@@ -9,7 +9,6 @@ import { band, cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggableLine,
   DraggablePoints,
   FigureFrame,
@@ -20,6 +19,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 

@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useSettled,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
@@ -220,7 +220,6 @@ export function PathAgainstError() {
             max={400}
             integer
             ladder={[20, 50, 100, 400]}
-            slider={false}
           />
           <NumberField
             label="neighbour correlation ρ"
@@ -238,7 +237,6 @@ export function PathAgainstError() {
             max={999}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }

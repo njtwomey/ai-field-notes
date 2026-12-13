@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'resolution_quantization' | 'rtree_efficiency' | 'zonal_overlap'
 
@@ -183,7 +183,13 @@ export function VectorAndRasterVisualizer() {
       title="Vector and Raster Geospatial Data: Resolution, Spatial Joins, and Zonal Aggregation"
       controls={
         <>
-          <Select label="geospatial data structure" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="geospatial data structure"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
             label="ground sampling distance GSD (m) / query points N (x100) / cell size"
             value={param1}

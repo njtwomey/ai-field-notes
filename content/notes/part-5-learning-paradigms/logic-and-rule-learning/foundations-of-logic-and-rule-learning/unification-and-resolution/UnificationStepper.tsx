@@ -11,7 +11,7 @@ import {
   type Term,
 } from 'omai-engine/logic'
 import { iterate } from 'omai-engine/trace'
-import { FigureFrame, Player, Select, Toggle, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, Player, Toggle, usePlayback, useParams, Select } from 'omai-render/react'
 import { cn } from '@/lib/utils'
 
 const PAIRS = [

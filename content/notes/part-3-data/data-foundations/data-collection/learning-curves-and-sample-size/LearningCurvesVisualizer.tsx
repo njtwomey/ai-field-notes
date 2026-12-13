@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type CurveView = 'learning_curves' | 'test_uncertainty'
 
@@ -77,10 +77,22 @@ export function LearningCurvesVisualizer() {
       cartesian(
         [
           lines([
-            { name: 'Validation Error E_val(N)', x: results.nGrid, y: results.valCurve, colour: t.tab0, width: 2.5 },
+            {
+              name: 'Validation Error $E_{\\mathrm{val}}(N)$',
+              x: results.nGrid,
+              y: results.valCurve,
+              colour: t.tab0,
+              width: 2.5,
+            },
           ]),
           lines([
-            { name: 'Training Error E_train(N)', x: results.nGrid, y: results.trainCurve, colour: t.tab1, width: 2 },
+            {
+              name: 'Training Error $E_{\\mathrm{train}}(N)$',
+              x: results.nGrid,
+              y: results.trainCurve,
+              colour: t.tab1,
+              width: 2,
+            },
           ]),
           lines([
             {
@@ -123,7 +135,7 @@ export function LearningCurvesVisualizer() {
         {
           figure: fig,
           title: 'Empirical Error Trajectory vs Bayes Error Limit',
-          x: { label: 'Training Sample Size N (Thousands of Examples)', limits: [0.2, 20.2] },
+          x: { label: 'Training Sample Size $N$ (Thousands of Examples)', limits: [0.2, 20.2] },
           y: { label: 'Error Rate (%)', limits: [0, 42] },
         },
       ),
@@ -135,7 +147,7 @@ export function LearningCurvesVisualizer() {
       width="fill"
       height="auto"
       title="Learning Curves, Power-Law Scaling and Test Set Uncertainty Bounds"
-      caption="Validation error decays toward the irreducible Bayes floor following power-law scaling (N^-alpha). The generalization gap shrinks with more training data, while the evaluation test set size dictates whether measured metric improvements are statistically significant or noise."
+      caption="Validation error decays toward the irreducible Bayes floor following power-law scaling ($N^{-\alpha}$). The generalization gap shrinks with more training data, while the evaluation test set size dictates whether measured metric improvements are statistically significant or noise."
       controls={
         <>
           <Select
@@ -145,7 +157,7 @@ export function LearningCurvesVisualizer() {
             onChange={(v) => set({ curveView: v })}
           />
           <NumberField
-            label="training sample size N"
+            label="training sample size $N$"
             value={values.sampleSizeN}
             onChange={(v) => set({ sampleSizeN: v })}
             min={200}
@@ -154,7 +166,7 @@ export function LearningCurvesVisualizer() {
             integer
           />
           <NumberField
-            label="evaluation test set size N_test (confidence interval width)"
+            label="evaluation test set size $N_{\mathrm{test}}$ (confidence interval width)"
             value={values.testSetSize}
             onChange={(v) => set({ testSetSize: v })}
             min={100}

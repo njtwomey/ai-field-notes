@@ -6,13 +6,13 @@ import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 

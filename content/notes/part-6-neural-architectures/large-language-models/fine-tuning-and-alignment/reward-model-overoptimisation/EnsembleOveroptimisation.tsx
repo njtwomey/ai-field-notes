@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -189,7 +189,6 @@ export function EnsembleOveroptimisation() {
             integer
             log
             ladder={[100, 300, 1000, 10000]}
-            slider={false}
           />
           <NumberField
             label="label noise T"
@@ -198,7 +197,6 @@ export function EnsembleOveroptimisation() {
             min={0.1}
             max={5}
             ladder={[0.5, 1, 2, 3]}
-            slider={false}
           />
           <NumberField
             label="reward models M"
@@ -208,7 +206,6 @@ export function EnsembleOveroptimisation() {
             max={8}
             integer
             ladder={[1, 3, 5, 8]}
-            slider={false}
           />
           <Select label="optimised score" value={combine} options={COMBINES} onChange={(v) => set({ combine: v })} />
           <NumberField
@@ -218,17 +215,8 @@ export function EnsembleOveroptimisation() {
             min={0}
             max={5}
             ladder={[0.5, 1, 2]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={readouts}

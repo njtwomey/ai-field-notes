@@ -39,12 +39,17 @@ export function Psi1Curve() {
       cartesian(
         [
           lines([
-            { name: 'kernel k(μ, z), S = 0', x: GRID, y: curves.kernel, colour: t.tab0, dash: 'dashed' },
-            { name: 'ψ₁ = E[k(x, z)], x ~ N(μ, S)', x: GRID, y: curves.psi, colour: t.tab1 },
+            { name: 'kernel $k(\\mu, z)$, $S = 0$', x: GRID, y: curves.kernel, colour: t.tab0, dash: 'dashed' },
+            {
+              name: '$\\psi_1 = \\mathbb{E}[k(x, z)]$, $x \\sim \\mathcal{N}(\\mu, S)$',
+              x: GRID,
+              y: curves.psi,
+              colour: t.tab1,
+            },
           ]),
           points([{ name: `Monte Carlo, ${DRAWS} draws`, x: MC_AT, y: curves.mc, colour: t.tab2 }]),
         ],
-        { figure: fig, x: { label: 'μ − z', limits: X_RANGE }, y: { label: 'covariance', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$\\mu - z$', limits: X_RANGE }, y: { label: 'covariance', limits: Y_RANGE } },
       ),
     [curves, t],
   )
@@ -54,11 +59,11 @@ export function Psi1Curve() {
       width="fill"
       height="auto"
       title="The kernel averaged over an uncertain input"
-      caption="One latent dimension, σ_f = 1, inducing input z at 0. The dashed curve is the kernel between a fixed input μ and z. The solid curve is ψ₁, the kernel averaged over x ~ N(μ, S), in closed form; the dots are Monte Carlo averages that check it. Uncertainty in x lowers the peak by √(αS + 1) and widens the curve by the same factor. As α → 0 both curves flatten to 1 whatever S is: the dimension no longer affects the kernel, and the bound is best served by setting q(x) to the prior."
+      caption="One latent dimension, $\sigma_f = 1$, inducing input $z$ at 0. The dashed curve is the kernel between a fixed input $\mu$ and $z$. The solid curve is $\psi_1$, the kernel averaged over $x \sim \mathcal{N}(\mu, S)$, in closed form; the dots are Monte Carlo averages that check it. Uncertainty in $x$ lowers the peak by $\sqrt{\alpha S + 1}$ and widens the curve by the same factor. As $\alpha \to 0$ both curves flatten to 1 whatever $S$ is: the dimension no longer affects the kernel, and the bound is best served by setting $q(x)$ to the prior."
       controls={
         <>
           <NumberField
-            label="inverse squared length-scale α"
+            label="inverse squared length-scale $\alpha$"
             value={alpha}
             onChange={(v) =>
               set({
@@ -70,7 +75,7 @@ export function Psi1Curve() {
             log
           />
           <NumberField
-            label="variational variance S"
+            label="variational variance $S$"
             value={S}
             onChange={(variance) => set({ variance })}
             min={0}
@@ -80,8 +85,11 @@ export function Psi1Curve() {
         </>
       }
       readouts={[
-        { label: 'peak ψ₁ = 1/√(αS + 1)', value: formatNumber(1 / Math.sqrt(alpha * S + 1)) },
-        { label: 'effective length-scale √((αS + 1)/α)', value: formatNumber(Math.sqrt((alpha * S + 1) / alpha)) },
+        { label: 'peak $\\psi_1 = 1/\\sqrt{\\alpha S + 1}$', value: formatNumber(1 / Math.sqrt(alpha * S + 1)) },
+        {
+          label: 'effective length-scale $\\sqrt{(\\alpha S + 1)/\\alpha}$',
+          value: formatNumber(Math.sqrt((alpha * S + 1) / alpha)),
+        },
       ]}
     >
       <ResponsiveChart aspect={720 / 340} narrowAspect={1.3} build={build} />

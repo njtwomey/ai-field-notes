@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, columns, lines, points, type Curve } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useTokens, useHeldRange } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useTokens, useHeldRange, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { LearnerModelKind, LearnerModelResult } from '../_shared/learnerModels'

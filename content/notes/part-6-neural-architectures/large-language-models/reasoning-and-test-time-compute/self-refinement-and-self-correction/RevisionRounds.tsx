@@ -7,9 +7,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { refinementAccuracy, refinementLimit } from '../_shared/test-time-curves'
@@ -114,7 +114,6 @@ export function RevisionRounds() {
             step={1}
             integer
             ladder={[1, 2, 4, 8, 16, 30]}
-            slider={false}
           />
         </>
       }

@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { MathText } from '@/components/content/MathText'
 
 type ModelFamily = 'linear' | 'distance' | 'trees' | 'neural'
 
@@ -34,7 +35,7 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
       },
       imputation: {
         status: 'Mandatory',
-        desc: 'Linear dot products w^T x cannot evaluate NaN values. Requires median/mean imputer, iterative imputer, or missing indicator flags.',
+        desc: 'Linear dot products $w^\\top x$ cannot evaluate NaN values. Requires median/mean imputer, iterative imputer, or missing indicator flags.',
       },
       categoricals: {
         status: 'Mandatory (OHE/Target)',
@@ -80,7 +81,7 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
       examples: 'Random Forest, Extra Trees, XGBoost, LightGBM, CatBoost',
       scaling: {
         status: 'Invariant',
-        desc: 'Split criteria (Gini/Entropy/MSE) evaluate strictly monotonic order statistics (x_j <= theta). Any monotonic transform preserves split points and purity gains identically.',
+        desc: 'Split criteria (Gini/Entropy/MSE) evaluate strictly monotonic order statistics ($x_j \\le \\theta$). Any monotonic transform preserves split points and purity gains identically.',
       },
       imputation: {
         status: 'Native',
@@ -131,7 +132,7 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
   // Scenario simulations
   const scenarioImpacts = {
     unscaled: {
-      title: 'Scenario: Unscaled Inputs (Income: $10k–$150k vs Age: 18–75)',
+      title: 'Scenario: Unscaled Inputs (Income: 10k–150k USD vs Age: 18–75)',
       impacts: {
         linear: {
           penalty: '-32% Test Accuracy',
@@ -170,7 +171,7 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
       },
     },
     outliers: {
-      title: 'Scenario: Extreme Outlier (Sensor Spike: x_i = 10,000 vs Normal: [0, 50])',
+      title: 'Scenario: Extreme Outlier (Sensor Spike: $x_i$ = 10,000 vs Normal: [0, 50])',
       impacts: {
         linear: {
           penalty: 'Severe Slope Distortion',
@@ -191,7 +192,7 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
       },
     },
     nonlinear: {
-      title: 'Scenario: Concentric Circular Non-Linear Boundary (x1^2 + x2^2 = r^2)',
+      title: 'Scenario: Concentric Circular Non-Linear Boundary ($x_1^2 + x_2^2 = r^2$)',
       impacts: {
         linear: {
           penalty: 'Fails (~50% Accuracy)',
@@ -281,7 +282,9 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
                 {current.scaling.status}
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{current.scaling.desc}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <MathText text={current.scaling.desc} />
+            </p>
           </div>
 
           {/* Imputation */}
@@ -298,7 +301,9 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
                 {current.imputation.status}
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{current.imputation.desc}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <MathText text={current.imputation.desc} />
+            </p>
           </div>
 
           {/* Categoricals */}
@@ -309,7 +314,9 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
                 {current.categoricals.status}
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{current.categoricals.desc}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <MathText text={current.categoricals.desc} />
+            </p>
           </div>
 
           {/* Outliers */}
@@ -326,7 +333,9 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
                 {current.outliers.status}
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{current.outliers.desc}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <MathText text={current.outliers.desc} />
+            </p>
           </div>
         </div>
       </div>
@@ -360,7 +369,7 @@ export const PreprocessingMatrixExplorer: React.FC = () => {
         </div>
 
         <div className="mb-3 rounded border border-border/70 bg-muted/30 p-2.5 text-xs font-medium text-foreground">
-          {activeScenario.title}
+          <MathText text={activeScenario.title} />
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-4">

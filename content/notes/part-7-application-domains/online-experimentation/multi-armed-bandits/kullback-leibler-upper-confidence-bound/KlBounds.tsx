@@ -122,6 +122,7 @@ export function KlBounds() {
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart
+          className="min-w-0"
           aspect={360 / 280}
           build={buildLevels}
           overlay={
@@ -147,7 +148,7 @@ export function KlBounds() {
             </>
           }
         />
-        <ResponsiveChart aspect={360 / 280} build={buildCounts} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildCounts} />
       </div>
     </FigureFrame>
   )

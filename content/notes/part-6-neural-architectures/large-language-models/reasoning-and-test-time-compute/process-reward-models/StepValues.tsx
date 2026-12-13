@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { bars, cartesian } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { stepValues } from '../_shared/reasoning-search'
 
@@ -76,7 +76,6 @@ export function StepValues() {
             max={8}
             step={1}
             integer
-            slider={false}
           />
           <Select label="wrong step" value={wrongStep} options={wrongOptions} onChange={(v) => set({ wrongStep: v })} />
           <NumberField
@@ -104,7 +103,6 @@ export function StepValues() {
             step={1}
             integer
             ladder={[1, 4, 8, 16, 64, 256]}
-            slider={false}
           />
           <NumberField
             label="rollout seed"
@@ -114,7 +112,6 @@ export function StepValues() {
             max={999}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

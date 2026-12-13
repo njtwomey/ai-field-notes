@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -166,7 +166,6 @@ export function RbmTrainer() {
             max={0.5}
             log
             ladder={[0.05, 0.1, 0.2, 0.5]}
-            slider={false}
           />
           <NumberField
             label="seed"

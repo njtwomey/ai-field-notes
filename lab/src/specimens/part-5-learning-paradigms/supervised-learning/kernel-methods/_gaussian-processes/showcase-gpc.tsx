@@ -18,7 +18,6 @@ import { band, cartesian, contours, heatmap, lines, points } from 'omai-render/c
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -30,6 +29,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 

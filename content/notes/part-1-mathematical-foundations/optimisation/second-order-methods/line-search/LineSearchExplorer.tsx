@@ -17,10 +17,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -208,7 +208,13 @@ export function LineSearchExplorer() {
       playback={playback}
       controls={
         <>
-          <Select label="Line search rule" value={kind} options={KINDS} onChange={(v) => set({ kind: v })} />
+          <Select
+            width="auto"
+            label="Line search rule"
+            value={kind}
+            options={KINDS}
+            onChange={(v) => set({ kind: v })}
+          />
           <NumberField
             label="Initial trial step α₀"
             value={alpha0}

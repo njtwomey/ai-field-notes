@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
   betaCalibration,
@@ -196,7 +196,6 @@ export function ReliabilityMapsExplorer() {
               step={1}
               integer
               ladder={[2, 4, 10]}
-              slider={false}
             />
             <NumberField
               label="Overconfidence factor"
@@ -206,7 +205,6 @@ export function ReliabilityMapsExplorer() {
               max={5}
               step={0.5}
               ladder={[0.5, 1, 2.5, 5]}
-              slider={false}
             />
           </ControlPanel>
           <ControlPanel title="Calibration map" columns={2}>
@@ -220,7 +218,6 @@ export function ReliabilityMapsExplorer() {
               step={1}
               integer
               ladder={[5, 10, 12, 20]}
-              slider={false}
             />
           </ControlPanel>
         </div>

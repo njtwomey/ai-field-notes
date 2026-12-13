@@ -7,10 +7,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { fitRange } from 'omai-render/figure'
 import { tsne, tsneAlgorithm, tsneSetup, umap, umapAlgorithm, umapSetup } from 'omai-engine/manifold'

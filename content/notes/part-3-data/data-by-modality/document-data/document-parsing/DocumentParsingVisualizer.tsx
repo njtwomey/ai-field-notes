@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'xycut_reading_order' | 'table_grid' | 'rag_noise_impact'
 
@@ -188,6 +188,7 @@ export function DocumentParsingVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="document parsing challenge"
             value={parsingMode}
             options={MODES}

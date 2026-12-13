@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, referenceLines } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
@@ -10,6 +9,7 @@ import {
   useTokens,
   useHeldRange,
   useSettled,
+  Choice,
 } from 'omai-render/react'
 import { defineEstimator, makeScorer, requireVerb, rowsOf, type LearnData } from 'omai-engine/learn'
 import { crossValidate, kFold, splitIndices, stratifiedKFold } from 'omai-engine/learn/model-selection'
@@ -187,7 +187,6 @@ export function StratifiedRareClass() {
             min={0.02}
             max={0.5}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="data points n"
@@ -197,7 +196,6 @@ export function StratifiedRareClass() {
             max={400}
             integer
             ladder={[60, 100, 200]}
-            slider={false}
           />
           <NumberField
             label="folds K"
@@ -207,7 +205,6 @@ export function StratifiedRareClass() {
             max={10}
             integer
             ladder={[3, 5, 10]}
-            slider={false}
           />
           <Choice label="metric" value={metric} options={METRICS} onChange={(m) => set({ metric: m })} />
           <Choice label="folds drawn" value={shown} options={SHOWN} onChange={(s) => set({ shown: s })} />

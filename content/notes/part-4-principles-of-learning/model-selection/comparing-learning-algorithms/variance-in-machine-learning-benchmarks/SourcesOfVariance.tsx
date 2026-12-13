@@ -93,18 +93,8 @@ export function SourcesOfVariance() {
             max={1500}
             integer
             ladder={[150, 450, 1200]}
-            slider={false}
           />
-          <NumberField
-            label="trees"
-            value={trees}
-            onChange={setTrees}
-            min={1}
-            max={100}
-            integer
-            ladder={[1, 15, 50]}
-            slider={false}
-          />
+          <NumberField label="trees" value={trees} onChange={setTrees} min={1} max={100} integer ladder={[1, 15, 50]} />
           <NumberField
             label="runs per source"
             value={runs}
@@ -113,7 +103,6 @@ export function SourcesOfVariance() {
             max={100}
             integer
             ladder={[10, 30, 60]}
-            slider={false}
           />
         </>
       }

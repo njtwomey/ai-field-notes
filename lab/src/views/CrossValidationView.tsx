@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { modelSelection } from 'omai-engine/learn'
 import { bars, cartesian, heatmap, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Controls, Readouts, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { Controls, Readouts, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatValue } from './format'
 import { registerKind, registerView } from './registry'
 

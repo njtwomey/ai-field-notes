@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FigureFrame, Select, Toggle, useParams } from 'omai-render/react'
+import { FigureFrame, Toggle, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'

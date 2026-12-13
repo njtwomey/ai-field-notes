@@ -6,9 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
+  Tex,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -89,7 +90,7 @@ export function TailFit() {
           lines([
             { name: 'true tail', x: tail.grid, y: tail.truth, colour: t.fg, width: 1.5, dash: 'dashed' },
             { name: 'Gaussian fit', x: tail.grid, y: tail.gauss, colour: t.tab1, width: 2 },
-            { name: 'generalised Pareto above t', x: tail.above, y: tail.model, colour: t.tab0, width: 2.5 },
+            { name: 'generalised Pareto above t', x: tail.above, y: tail.model, colour: t.tab0, width: 1.5 },
             {
               name: `q = ${formatNumber(q)}`,
               x: [tail.grid[0], tail.xMax],
@@ -100,8 +101,10 @@ export function TailFit() {
             },
           ]),
           points([
-            { name: 'sample', x: tail.xs, y: tail.ps, colour: t.muted, size: 3 },
-            ...(fit ? [{ name: 'z_q', x: [fit.zq], y: [q], colour: t.fg, size: 12, symbol: 'diamond' }] : []),
+            { name: 'sample', x: tail.xs, y: tail.ps, colour: t.muted, size: 5 },
+            ...(fit
+              ? [{ name: 'fitted q-quantile', x: [fit.zq], y: [q], colour: t.fg, size: 12, symbol: 'diamond' }]
+              : []),
           ]),
         ],
         {
@@ -146,7 +149,13 @@ export function TailFit() {
       width="fill"
       height="auto"
       title="A generalised Pareto tail fitted above a threshold"
-      caption={`${n.toLocaleString('en-GB')} draws from a ${TAIL_SOURCES[source].label}. Left: the largest 10% of the sample as exceedance probabilities on a log scale (grey), the true tail (dashed), a Gaussian fitted to the whole sample (orange) and the generalised Pareto distribution fitted by maximum likelihood to the excesses over the threshold t (blue). The ink diamond is z_q, the score the fit says is exceeded with probability q. Right: the mean excess above each threshold with a 95% band; it is close to linear where the generalised Pareto approximation holds. Drag the threshold in either panel.`}
+      caption={
+        <>
+          {`${n.toLocaleString('en-GB')} draws from a ${TAIL_SOURCES[source].label}. Left: the largest 10% of the sample as exceedance probabilities on a log scale (grey), the true tail (dashed), a Gaussian fitted to the whole sample (orange) and the generalised Pareto distribution fitted by maximum likelihood to the excesses over the threshold t (blue). `}
+          The ink diamond is <Tex>{'z_q'}</Tex>
+          {`, the score the fit says is exceeded with probability q. Right: the mean excess above each threshold with a 95% band; it is close to linear where the generalised Pareto approximation holds. Drag the threshold in either panel.`}
+        </>
+      }
       controls={
         <>
           <Select label="scores" value={source} options={SOURCES} onChange={(v) => set({ source: v })} />
@@ -182,20 +191,45 @@ export function TailFit() {
       }
       readouts={[
         { label: 'threshold t (quantile)', value: `${formatNumber(threshold)} (${formatNumber(100 * level)}%)` },
-        { label: 'excesses N_t', value: String(fit?.exceedances ?? 0) },
+        {
+          label: (
+            <>
+              excesses <Tex>{'N_t'}</Tex>
+            </>
+          ),
+          value: String(fit?.exceedances ?? 0),
+        },
         {
           label: 'shape ξ: fitted, true',
           value: `${fit ? formatNumber(fit.xi) : 'n/a'}, ${formatNumber(TAIL_SOURCES[source].xi)}`,
         },
         { label: 'scale σ', value: fit ? formatNumber(fit.sigma) : 'n/a' },
         {
-          label: 'z_q from the tail fit (95% interval)',
+          label: (
+            <>
+              <Tex>{'z_q'}</Tex> from the tail fit (95% interval)
+            </>
+          ),
           value: fit
             ? `${formatNumber(fit.zq)} (${formatNumber(fit.interval[0])} to ${formatNumber(fit.interval[1])})`
             : 'too few excesses',
         },
-        { label: 'true z_q', value: formatNumber(truth) },
-        { label: 'Gaussian z_q', value: fit ? formatNumber(fit.gaussian) : 'n/a' },
+        {
+          label: (
+            <>
+              true <Tex>{'z_q'}</Tex>
+            </>
+          ),
+          value: formatNumber(truth),
+        },
+        {
+          label: (
+            <>
+              Gaussian <Tex>{'z_q'}</Tex>
+            </>
+          ),
+          value: fit ? formatNumber(fit.gaussian) : 'n/a',
+        },
         { label: 'empirical (1 − q) quantile', value: formatNumber(empirical) },
       ]}
     >

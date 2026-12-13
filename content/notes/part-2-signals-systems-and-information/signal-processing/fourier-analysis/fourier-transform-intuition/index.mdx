@@ -1,0 +1,173 @@
+---
+title: 'Fourier transform intuition: winding a signal around a circle'
+kind: concept
+summary: 'Wind a signal $g(t)$ around the origin at $f$ turns per second and take the centre of mass of the wound-up graph. It moves far out only when $f$ is a frequency in the signal. Without the averaging it is the Fourier transform $\hat g(f) = \int g(t)\, e^{-2\pi i f t}\,dt$.'
+tags: [signal-processing, fourier, intuition, worked-example]
+aliases: [winding machine, centre of mass of the wound-up graph, almost-Fourier transform, Fourier transform as winding]
+requires: [eulers-formula]
+related: [fourier-transform, fourier-series, fourier-epicycles, discrete-fourier-transform, spectral-leakage-and-windows, time-frequency-uncertainty, frequency-response]
+references: [sanderson2018]
+status: draft
+updated: 2026-12-13
+---
+
+import { RemoveTheWhine } from './RemoveTheWhine'
+import { SumOfTones } from './SumOfTones'
+import { WindingMachine } from './WindingMachine'
+
+<Callout variant="credit" title="Provenance: Sanderson (2018)">
+This note presents Grant Sanderson's explanation of the Fourier transform, not mine. The winding-machine picture, the
+reading of the transform as a centre of mass, the "almost-Fourier transform" and the order of the ideas are all his,
+from the 3Blue1Brown video "But what is the Fourier Transform? A visual introduction" <Cite id="sanderson2018" />. Only
+the interactive figures are new. They let you run the machine yourself: wind a signal at any frequency, watch the centre
+of mass, and sweep the frequency. The video is the complete version: [watch the
+video](https://www.youtube.com/watch?v=spUNpyF58BY).
+</Callout>
+
+<Definition>
+The Fourier transform of a signal $g(t)$, with time $t$ in seconds, is
+
+$$
+\hat g(f) = \int g(t)\, e^{-2\pi i f t}\,dt,
+$$
+
+one complex number for each frequency $f$ in hertz (Hz, cycles per second). Read geometrically, $g(t)\,e^{-2\pi i f t}$
+is the graph of $g$ wound clockwise around the origin of the complex plane at $f$ turns per second. Over an interval of
+length $T$ seconds, the integral is $T$ times the centre of mass of the wound-up graph <Cite id="sanderson2018" />. The
+centre of mass moves far from the origin when $f$ equals a frequency present in $g$, and stays near it otherwise.
+</Definition>
+
+## Intuition
+
+### Mixed tones
+
+A pure tone is a sinusoid such as $\cos(2\pi \cdot 3t)$, which completes 3 cycles per second (3 Hz). A sound with
+several tones is their pointwise sum. At each instant a microphone records one number, the air pressure, which is the
+sum of the tones' values at that instant. The recording keeps no record of which tones were added. The Fourier transform
+recovers the frequencies of the tones from the sum alone; Sanderson compares the task to unmixing paint
+<Cite id="sanderson2018" />.
+
+### Winding the graph
+
+Take a signal $g(t)$ recorded for $0 \le t < T$. Instead of drawing it against a time axis, wrap it around the origin.
+At time $t$, put a point at distance $g(t)$ from the origin, in the direction of a hand that starts pointing right and
+turns clockwise at $f$ turns per second. As $t$ runs from 0 to $T$ the points trace the wound-up graph.
+
+Two frequencies are at play. The signal has its own frequency, 3 Hz for $\cos(2\pi \cdot 3t)$. The winding frequency $f$
+is free to choose: it sets how fast the graph is wound, one full turn every $1/f$ seconds.
+
+### The centre of mass
+
+The centre of mass of the wound-up graph is the average of its points. For most winding frequencies the peaks and
+troughs of the signal land all around the circle, they balance, and the centre of mass stays near the origin. When $f$
+equals the signal's frequency, every peak lands at the same angle and every trough at the opposite angle. The graph is
+lopsided and the centre of mass moves out. Plotting the $x$-coordinate of the centre of mass against $f$ gives what
+Sanderson calls the almost-Fourier transform <Cite id="sanderson2018" />.
+
+<WindingMachine />
+
+For the shifted tone $1 + \cos(2\pi \cdot 3t)$ the curve has two spikes. The spike at $f = 3$ Hz comes from the tone.
+The spike at $f = 0$ comes from the shift. At zero winding frequency the graph is not wound at all: every point lies on
+the positive real axis, at distance $g(t)$, and the centre of mass is the mean of the signal, 1. A zero-mean tone such
+as $\cos(2\pi \cdot 3t)$ has no spike at $f = 0$.
+
+## Details
+
+### From the picture to the formula
+
+Each part of the picture is one piece of the formula.
+
+**Rotation.** By <NoteLink to="eulers-formula">Euler's formula</NoteLink>, $e^{i\theta} = \cos\theta + i\sin\theta$ is
+the point at angle $\theta$ on the unit circle. The point $e^{-2\pi i f t}$ sits at angle $-2\pi f t$. It starts at 1
+when $t = 0$ and turns clockwise, $f$ full turns per second. The minus sign in the exponent makes the turn clockwise.
+
+**Scaling by the signal.** Multiplying the unit vector by $g(t)$ stretches it to length $\abs{g(t)}$, and a negative
+$g(t)$ flips it to the opposite direction. The wound-up graph is the set of points $g(t)\,e^{-2\pi i f t}$ for
+$0 \le t < T$.
+
+**Averaging.** Take $N$ evenly spaced times $t_n = nT/N$, for $n = 0, 1, \dots, N - 1$. The centre of mass of the
+wound-up points at those times is
+
+$$
+\frac{1}{N}\sum_{n=0}^{N-1} g(t_n)\, e^{-2\pi i f t_n}.
+$$
+
+**Integral.** As $N$ grows, the average of the samples becomes the integral over the interval divided by its length:
+
+$$
+\frac{1}{T}\int_0^T g(t)\, e^{-2\pi i f t}\,dt.
+$$
+
+This is the almost-Fourier transform. Its real part is the curve in the figure above.
+
+**Dropping $1/T$.** The Fourier transform leaves out the division by $T$:
+
+$$
+\hat g(f) = \int_0^T g(t)\, e^{-2\pi i f t}\,dt.
+$$
+
+Without the division, a frequency that persists for longer gives a larger value. For the shifted 3 Hz tone, the centre
+of mass at $f = 3$ Hz stays at about 0.5 whatever the duration, so $\abs{\hat g(3)}$ grows as $0.5\,T$: 0.5 for $T = 1$
+s and 5 for $T = 10$ s. Winding frequencies near 3 Hz get more time to balance out, so the peak also narrows. Its width
+at half height is 1.12 Hz for $T = 1$ s, 0.59 Hz for $T = 2$ s and 0.13 Hz for $T = 10$ s, close to $1.2/T$. Turn off
+"divide by $T$" in the figure above and change the duration to see both effects. The theory takes the interval to
+$(-\infty, \infty)$, which gives the transform of the <NoteLink to="fourier-transform" /> note.
+
+**Worked example.** Wind $g(t) = 1 + \cos(2\pi \cdot 3t)$ at $f = 3$ Hz over a whole number of its periods. Expand
+$e^{-2\pi i \cdot 3t} = \cos(2\pi \cdot 3t) - i\sin(2\pi \cdot 3t)$ and multiply out. The centre of mass is the average
+of four terms. The average of $\cos(2\pi \cdot 3t)$ over whole periods is 0, and so is the average of
+$\sin(2\pi \cdot 3t)$. The average of $\cos(2\pi \cdot 3t)\sin(2\pi \cdot 3t) = \tfrac12\sin(2\pi \cdot 6t)$ is 0. The
+average of $\cos^2(2\pi \cdot 3t) = \tfrac12 + \tfrac12\cos(2\pi \cdot 6t)$ is $\tfrac12$. The centre of mass is
+therefore $\tfrac12$, a real number. The figure's opening duration, 4.5 s, holds 13.5 periods, not a whole number, and
+its centre of mass at 3 Hz is $0.501 - 0.024i$.
+
+### The centre of mass is a complex number
+
+The almost-Fourier transform in the figure plots the real part of the centre of mass. The imaginary part, its
+$y$-coordinate, carries the rest. A tone $\sin(2\pi \cdot 3t)$ puts its peaks a quarter turn away from those of
+$\cos(2\pi \cdot 3t)$, and its centre of mass at $f = 3$ Hz is $-\tfrac12 i$, with a real part of 0. The magnitude of
+the centre of mass says how much of the frequency $f$ the signal contains. Its angle, the phase, says where in time the
+peaks of that component sit. The "plot" control in the figure switches between the real part, both parts and the
+magnitude.
+
+### Sums of tones
+
+The transform of a sum is the sum of the transforms, because the average of a sum of wound-up graphs is the sum of their
+averages. A mix of a 2 Hz and a 3 Hz tone therefore gives a spike at 2 Hz and a spike at 3 Hz, each the spike its tone
+would give alone. This linearity is what unmixes the tones.
+
+<SumOfTones />
+
+### Sampled signals
+
+A recording is a list of $N$ samples taken $f_s = N/T$ times per second, and the transform of a recording is the sum in
+the averaging step. At the winding frequencies $f = k/T$, for integers $k$, the angle $2\pi f t_n$ equals $2\pi k n/N$,
+and the sum is the <Gloss name="dft" />:
+
+$$
+X[k] = \sum_{n=0}^{N-1} g(t_n)\, e^{-2\pi i k n/N}.
+$$
+
+So $X[k]/N$ is the centre of mass of the wound-up samples at $f = k/T$, and $X[k]/f_s$ approximates $\hat g(k/T)$. The
+figures in this note sample at $f_s = 200$ per second. See the <NoteLink to="discrete-fourier-transform" /> for the
+transform of sampled signals.
+
+### Filtering
+
+An unwanted high tone in a recording, a whine, is a spike in its transform at the whine's frequency. Setting the
+transform to zero around that frequency and applying the inverse transform, which rebuilds a signal from its transform,
+gives the recording without the whine <Cite id="sanderson2018" />. The inverse transform is in the
+<NoteLink to="fourier-transform" /> note. In the figure the recording is sampled, so the transform is the DFT and the
+inverse is the inverse DFT.
+
+<RemoveTheWhine />
+
+## Pitfalls
+
+- **The real part is not the whole transform.** A tone whose peaks fall a quarter period from $t = 0$ shows almost
+  nothing in the real part and a spike in the imaginary part. The magnitude shows every tone whatever its phase.
+- **A finite recording gives peaks, not spikes.** Over $T$ seconds a pure tone's peak has width about $1/T$, with
+  ripples on each side. The ripples are <NoteLink to="spectral-leakage-and-windows">spectral leakage</NoteLink>, and the
+  trade between duration and width is <NoteLink to="time-frequency-uncertainty">time-frequency uncertainty</NoteLink>.
+- **Conventions differ.** Some texts wind anticlockwise, with $e^{+2\pi i f t}$, or use angular frequency
+  $\omega = 2\pi f$ in radians per second; see the <NoteLink to="fourier-transform" /> note.

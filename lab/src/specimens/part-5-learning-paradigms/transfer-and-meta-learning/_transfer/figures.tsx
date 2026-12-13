@@ -14,10 +14,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import type { AdaptationMethod, AdaptationRun, ContinualMethod, ContinualRun, MamlRun, Shift } from './runs'
 import { fmt } from './shared'

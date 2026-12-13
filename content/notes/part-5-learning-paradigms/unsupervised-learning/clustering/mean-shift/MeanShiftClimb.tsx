@@ -3,17 +3,17 @@ import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { estimateBandwidth, meanShiftAlgorithm, meanShiftCentres } from 'omai-engine/cluster'
@@ -173,7 +173,7 @@ export function MeanShiftClimb() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Select label="data" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
+            <Select label="data" width="auto" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
             <Choice label="kernel" value={kernel} options={KERNELS} onChange={(v) => set({ kernel: v })} />
             <NumberField
               label="bandwidth h"

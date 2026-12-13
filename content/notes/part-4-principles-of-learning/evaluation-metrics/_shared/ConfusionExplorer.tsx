@@ -103,15 +103,7 @@ export function ConfusionExplorer({
             max={0.5}
             step={0.01}
           />
-          <NumberField
-            label="separation d"
-            value={d}
-            onChange={(v) => set({ d: v })}
-            min={0}
-            max={4}
-            step={0.1}
-            slider={false}
-          />
+          <NumberField label="separation d" value={d} onChange={(v) => set({ d: v })} min={0} max={4} step={0.1} />
           <NumberField label="threshold t" value={t} onChange={(v) => set({ t: v })} min={-3} max={6} step={0.05} />
         </>
       }

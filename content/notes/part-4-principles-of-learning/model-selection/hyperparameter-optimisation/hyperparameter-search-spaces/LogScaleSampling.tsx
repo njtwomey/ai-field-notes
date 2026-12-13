@@ -73,7 +73,6 @@ export function LogScaleSampling() {
             min={1}
             max={200}
             integer
-            slider={false}
             ladder={[5, 10, 20, 50, 100]}
           />
           <NumberField
@@ -84,15 +83,7 @@ export function LogScaleSampling() {
             max={2}
             step={0.25}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

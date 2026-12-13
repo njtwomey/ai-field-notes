@@ -78,7 +78,7 @@ export function MarginalLikelihood() {
         y: LOG_NOISE,
         ramp: palette.sequential,
         range: surface.range,
-        label: 'ln p(y | θ)',
+        label: '$\\ln p(y \\mid \\theta)$',
       }),
     [surface],
   )
@@ -86,8 +86,8 @@ export function MarginalLikelihood() {
     (fig: Figure) =>
       cartesian([raster], {
         figure: fig,
-        x: { label: 'log₁₀ ℓ', limits: ELL_RANGE },
-        y: { label: 'log₁₀ σ_n', limits: NOISE_RANGE },
+        x: { label: '$\\log_{10} \\ell$', limits: ELL_RANGE },
+        y: { label: '$\\log_{10} \\sigma_n$', limits: NOISE_RANGE },
       }),
     [raster],
   )
@@ -116,7 +116,7 @@ export function MarginalLikelihood() {
           ]),
           points([{ name: 'data', x: data.x, y: data.y, colour: t.tab1 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$y$', limits: Y_RANGE } },
       )
     },
     [fit, data, t],
@@ -127,11 +127,11 @@ export function MarginalLikelihood() {
       width="fill"
       height="auto"
       title="The marginal likelihood as a function of length-scale and noise"
-      caption="Left: ln p(y | ℓ, σ_n) for 20 points drawn from a GP with ℓ = 1 and noise sd 0.25, over log₁₀ ℓ (horizontal) and log₁₀ σ_n (vertical), with σ_f = 1. Drag the point to choose the hyperparameters; the right panel shows the resulting posterior. The bottom left explains the data as a rapidly varying function with no noise; the right side explains it as a flat function with large noise. The marginal likelihood prefers the setting in between, where the data-fit and complexity terms balance. Some seeds give two local maxima, one for each explanation."
+      caption="Left: $\ln p(y \mid \ell, \sigma_n)$ for 20 points drawn from a GP with $\ell = 1$ and noise sd 0.25, over $\log_{10} \ell$ (horizontal) and $\log_{10} \sigma_n$ (vertical), with $\sigma_f = 1$. Drag the point to choose the hyperparameters; the right panel shows the resulting posterior. The bottom left explains the data as a rapidly varying function with no noise; the right side explains it as a flat function with large noise. The marginal likelihood prefers the setting in between, where the data-fit and complexity terms balance. Some seeds give two local maxima, one for each explanation."
       controls={
         <>
           <NumberField
-            label="length-scale ℓ"
+            label="length-scale $\ell$"
             value={10 ** state.logEll}
             onChange={(v) => set({ logEll: snap(Math.log10(v), ELL_RANGE) })}
             min={10 ** ELL_RANGE[0]}
@@ -139,7 +139,7 @@ export function MarginalLikelihood() {
             log
           />
           <NumberField
-            label="noise sd σ_n"
+            label="noise sd $\sigma_n$"
             value={10 ** state.logNoise}
             onChange={(v) => set({ logNoise: snap(Math.log10(v), NOISE_RANGE) })}
             min={10 ** NOISE_RANGE[0]}
@@ -161,11 +161,11 @@ export function MarginalLikelihood() {
         </>
       }
       readouts={[
-        { label: 'ln p(y | θ)', value: formatNumber(fit.lml.value) },
-        { label: 'data fit −½yᵀK⁻¹y', value: formatNumber(fit.lml.dataFit) },
-        { label: 'complexity −½ln|K|', value: formatNumber(fit.lml.complexity) },
+        { label: '$\\ln p(y \\mid \\theta)$', value: formatNumber(fit.lml.value) },
+        { label: 'data fit $-\\frac{1}{2} y^\\top K^{-1} y$', value: formatNumber(fit.lml.dataFit) },
+        { label: 'complexity $-\\frac{1}{2} \\ln |K|$', value: formatNumber(fit.lml.complexity) },
         {
-          label: 'grid maximum at ℓ, σ_n',
+          label: 'grid maximum at $\\ell, \\sigma_n$',
           value: `${fmtPow(LOG_ELL[surface.best.j])}, ${fmtPow(LOG_NOISE[surface.best.i])}`,
         },
       ]}

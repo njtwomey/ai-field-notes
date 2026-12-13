@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cohenKappaScore } from 'omai-engine/metrics'
 import { contentStage } from '@/workers/stage'
@@ -57,7 +57,7 @@ export function PrequentialEstimates() {
   const series = useMemo(
     () => [
       { key: 'cumulative' as const, name: 'prequential, all examples', colour: t.tab0 },
-      { key: 'fading' as const, name: `prequential, fading factor α = ${alpha}`, colour: t.tab1 },
+      { key: 'fading' as const, name: `prequential, fading factor $\\alpha$ = ${alpha}`, colour: t.tab1 },
       { key: 'windowed' as const, name: `prequential, last ${width} examples`, colour: t.tab2 },
     ],
     [alpha, width, t],
@@ -97,7 +97,7 @@ export function PrequentialEstimates() {
         ],
         {
           figure: f,
-          x: { label: 'examples t', limits: [0, LENGTH] },
+          x: { label: 'examples $t$', limits: [0, LENGTH] },
           y: { label: 'error rate', limits: [0, 1] },
         },
       )
@@ -131,7 +131,7 @@ export function PrequentialEstimates() {
         <>
           <Select label="drift" value={drift} options={DRIFTS} onChange={(v) => set({ drift: v as Drift })} />
           <NumberField
-            label="fading factor α"
+            label="fading factor $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.5}
@@ -140,7 +140,7 @@ export function PrequentialEstimates() {
             ladder={[0.95, 0.99, 0.999]}
           />
           <NumberField
-            label="window W (examples)"
+            label="window $W$ (examples)"
             value={width}
             onChange={(v) => set({ window: v })}
             min={10}
@@ -173,10 +173,10 @@ export function PrequentialEstimates() {
           ? [
               ...series.map((s, i) => ({ label: `mean gap: ${s.name}`, value: formatNumber(summary.gaps[i] ?? 0) })),
               { label: 'mean gap: holdout set', value: formatNumber(summary.holdoutGap) },
-              { label: 'prequential accuracy p', value: formatNumber(summary.temporal.accuracy) },
-              { label: 'Cohen κ', value: formatNumber(summary.kappa) },
-              { label: 'persistent classifier p_per', value: formatNumber(summary.temporal.persistent) },
-              { label: 'κ_per', value: formatNumber(summary.temporal.kappaTemporal) },
+              { label: 'prequential accuracy $p$', value: formatNumber(summary.temporal.accuracy) },
+              { label: 'Cohen $\\kappa$', value: formatNumber(summary.kappa) },
+              { label: 'persistent classifier $p_{\\mathrm{per}}$', value: formatNumber(summary.temporal.persistent) },
+              { label: '$\\kappa_{\\mathrm{per}}$', value: formatNumber(summary.temporal.kappaTemporal) },
             ]
           : [{ label: 'status', value: 'running…' }]
       }

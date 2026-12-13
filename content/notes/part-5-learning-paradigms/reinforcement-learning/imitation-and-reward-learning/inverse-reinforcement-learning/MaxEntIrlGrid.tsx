@@ -72,7 +72,7 @@ export function MaxEntIrlGrid() {
           values: study.reward,
           range,
           ramp,
-          label: 'true r',
+          label: 'true $r$',
           outlined: MUD,
           marks,
           paths: study.demos,
@@ -90,7 +90,7 @@ export function MaxEntIrlGrid() {
           values: now.reward,
           range,
           ramp,
-          label: 'learnt r',
+          label: 'learnt $r$',
           outlined: MUD,
           marks,
           arrows: modeActions(now.policy),
@@ -111,7 +111,7 @@ export function MaxEntIrlGrid() {
             { name: 'true mud weight', x: [0, n - 1], y: [mudWeight, mudWeight], colour: t.tab3, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'iteration', limits: [0, Math.max(1, n - 1)] }, y: { label: 'weight θ' } },
+        { figure: fig, x: { label: 'iteration', limits: [0, Math.max(1, n - 1)] }, y: { label: 'weight $\\theta$' } },
       )
     },
     [study, n, goalWeight, mudWeight, t],
@@ -122,7 +122,7 @@ export function MaxEntIrlGrid() {
       width="fill"
       height="auto"
       title="Maximum-entropy inverse reinforcement learning on a gridworld"
-      caption="Left: the true reward r(s) = θ_goal · [s is the goal] + θ_mud · [s is mud] (mud cells outlined) and the expert's demonstrations from S, 40 steps each. The expert is soft-optimal: it picks each move with probability proportional to exp Q(s, a), so it wanders but prefers high-value moves. A move slips sideways with probability 0.1. Middle: the reward recovered by maximum-entropy IRL after k gradient steps, with the most likely move of its maximum-entropy policy. Right: the two recovered weights against the true ones (dashed). Each step moves θ by the learning rate times the gap between the demonstrations' discounted feature counts and the counts the current policy expects. Drag the goal; step through the iterations with the player or drag the vertical line."
+      caption="Left: the true reward $r(s) = \theta_{\mathrm{goal}} \cdot [s$ is the goal$] + \theta_{\mathrm{mud}} \cdot [s$ is mud$]$ (mud cells outlined) and the expert's demonstrations from S, 40 steps each. The expert is soft-optimal: it picks each move with probability proportional to $\exp Q(s, a)$, so it wanders but prefers high-value moves. A move slips sideways with probability 0.1. Middle: the reward recovered by maximum-entropy IRL after $k$ gradient steps, with the most likely move of its maximum-entropy policy. Right: the two recovered weights against the true ones (dashed). Each step moves $\theta$ by the learning rate times the gap between the demonstrations' discounted feature counts and the counts the current policy expects. Drag the goal; step through the iterations with the player or drag the vertical line."
       controls={
         <>
           <NumberField
@@ -215,7 +215,7 @@ export function MaxEntIrlGrid() {
               min={0}
               max={Math.max(1, n - 1)}
               step={1}
-              label="k"
+              label="$k$"
             />
           }
         />

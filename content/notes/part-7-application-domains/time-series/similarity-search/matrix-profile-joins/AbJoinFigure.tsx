@@ -86,12 +86,12 @@ export function AbJoinFigure() {
       cartesian(
         [
           lines([
-            { name: 'P_AB: each A subsequence to its nearest in B', x: r.idx, y: r.ab, colour: tk.tab0, width: 2 },
-            { name: 'P_BA: each B subsequence to its nearest in A', x: r.idx, y: r.ba, colour: tk.tab3, width: 2 },
+            { name: '$P_{AB}$: each A subsequence to its nearest in B', x: r.idx, y: r.ab, colour: tk.tab0, width: 2 },
+            { name: '$P_{BA}$: each B subsequence to its nearest in A', x: r.idx, y: r.ba, colour: tk.tab3, width: 2 },
           ]),
           points([
-            { name: 'shared (min of P_AB)', x: [r.shared], y: [r.ab[r.shared]], colour: tk.tab1, size: 9 },
-            { name: 'novel (max of P_BA)', x: [r.novelFound], y: [r.ba[r.novelFound]], colour: tk.tab2, size: 9 },
+            { name: 'shared (min of $P_{AB}$)', x: [r.shared], y: [r.ab[r.shared]], colour: tk.tab1, size: 9 },
+            { name: 'novel (max of $P_{BA}$)', x: [r.novelFound], y: [r.ba[r.novelFound]], colour: tk.tab2, size: 9 },
           ]),
         ],
         {
@@ -108,11 +108,11 @@ export function AbJoinFigure() {
       width="fill"
       height="auto"
       title="Joining two series"
-      caption="Two series of smooth noise. Both contain the same bump-and-dip pattern at different places; only B also contains a sawtooth. Bottom: the two AB-join profiles. P_AB gives, for each length-m subsequence of A, the z-normalised distance to its nearest subsequence of B; P_BA is the reverse. The minimum of P_AB is the pattern the two series share, and its index points to the copy in B. The maximum of P_BA is the subsequence of B least like anything in A: the novel sawtooth. The two joins are not symmetric: P_AB never sees the sawtooth, because no subsequence of A needs it as a neighbour."
+      caption="Two series of smooth noise. Both contain the same bump-and-dip pattern at different places; only B also contains a sawtooth. Bottom: the two AB-join profiles. $P_{AB}$ gives, for each length-$m$ subsequence of A, the z-normalised distance to its nearest subsequence of B; $P_{BA}$ is the reverse. The minimum of $P_{AB}$ is the pattern the two series share, and its index points to the copy in B. The maximum of $P_{BA}$ is the subsequence of B least like anything in A: the novel sawtooth. The two joins are not symmetric: $P_{AB}$ never sees the sawtooth, because no subsequence of A needs it as a neighbour."
       controls={
         <>
           <NumberField
-            label="subsequence length m"
+            label="subsequence length $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={16}
@@ -125,10 +125,10 @@ export function AbJoinFigure() {
       }
       readouts={[
         { label: 'shared pattern planted at', value: `A ${r.planted.a}, B ${r.planted.b}` },
-        { label: 'min of P_AB at', value: `A ${r.shared} → B ${r.match}` },
+        { label: 'min of $P_{AB}$ at', value: `A ${r.shared} → B ${r.match}` },
         { label: 'its distance', value: formatNumber(r.ab[r.shared]) },
         { label: 'novel pattern planted at', value: `B ${r.novel}` },
-        { label: 'max of P_BA at', value: `B ${r.novelFound}` },
+        { label: 'max of $P_{BA}$ at', value: `B ${r.novelFound}` },
       ]}
     >
       <div className="space-y-4">

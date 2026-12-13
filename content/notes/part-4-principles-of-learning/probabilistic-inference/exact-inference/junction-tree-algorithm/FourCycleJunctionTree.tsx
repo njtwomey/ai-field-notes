@@ -1,4 +1,4 @@
-import { Choice, FigureFrame, useParams } from 'omai-render/react'
+import { FigureFrame, useParams, Choice } from 'omai-render/react'
 import { MathText } from '@/components/content/MathText'
 import { link, variable } from '@/components/diagram/components'
 import { Diagram } from '@/components/diagram/Diagram'

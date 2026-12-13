@@ -7,10 +7,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -249,7 +249,6 @@ export function ThresholdCurves() {
               min={0}
               max={8}
               ladder={[1, 2, 3, 4, 6]}
-              slider={false}
             />
           )}
           <NumberField
@@ -260,7 +259,6 @@ export function ThresholdCurves() {
             max={2000}
             integer
             ladder={[0, 20, 200, 1000]}
-            slider={false}
           />
           <NumberField
             label="labels per class m (left)"
@@ -270,7 +268,6 @@ export function ThresholdCurves() {
             max={64}
             integer
             ladder={[1, 2, 4, 16, 64]}
-            slider={false}
           />
           <NumberField
             label="repeats"
@@ -280,7 +277,6 @@ export function ThresholdCurves() {
             max={400}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>

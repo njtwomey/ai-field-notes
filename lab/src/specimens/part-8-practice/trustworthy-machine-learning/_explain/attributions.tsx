@@ -9,15 +9,15 @@ import { useCallback, useMemo, useState } from 'react'
 import { bars, cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import {

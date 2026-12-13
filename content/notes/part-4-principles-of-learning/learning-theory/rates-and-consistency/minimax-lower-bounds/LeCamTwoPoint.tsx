@@ -112,7 +112,6 @@ export function LeCamTwoPoint() {
             max={M_MAX}
             integer
             ladder={[10, 50, 100, 400]}
-            slider={false}
           />
         </>
       }

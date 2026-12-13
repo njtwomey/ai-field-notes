@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 type Family = 'openai' | 'meta' | 'other'
@@ -167,6 +167,15 @@ const QUANTITIES: { value: Quantity; label: string }[] = [
   { value: 'ratio', label: 'tokens per parameter' },
   { value: 'context', label: 'context length' },
 ]
+type Side = 'right' | 'left' | 'bottom'
+/**
+ * Where each model's name sits against its dot: right by default; below for LLaMA 65B (Chinchilla's name runs up to
+ * it and Llama 2 70B sits beside it) and DeepSeek-V3 (at the right edge, level with Llama 3 405B in tokens and
+ * context), left for Llama 3 405B.
+ */
+const LABEL_SIDE: Partial<Record<string, Side>> = { llama: 'bottom', llama3: 'left', deepseek3: 'bottom' }
+const SIDES: readonly Side[] = ['right', 'left', 'bottom']
+
 const FAMILY_NAMES: Record<Family, string> = {
   openai: 'OpenAI',
   meta: 'Meta',
@@ -206,17 +215,31 @@ export function DecoderLineage() {
             name: FAMILY_NAMES[f],
             x: ms.map((m) => m.date),
             y: ms.map((m) => valueOf(m, values.quantity) ?? 1),
-            labels: ms.map((m) => m.label),
-            labelPosition: 'right' as const,
             colour: colour[f],
             size: 9,
           }
         })
         .filter((s) => s.x.length > 0)
+      const shown = MODELS.filter((m) => valueOf(m, values.quantity) !== null)
+      const names = SIDES.flatMap((side) => {
+        const ms = shown.filter((m) => (LABEL_SIDE[m.id] ?? 'right') === side)
+        return ms.length === 0
+          ? []
+          : [
+              {
+                x: ms.map((m) => m.date),
+                y: ms.map((m) => valueOf(m, values.quantity) ?? 1),
+                labels: ms.map((m) => m.label),
+                labelPosition: side,
+                symbol: 'none',
+              },
+            ]
+      })
       const v = chosen === undefined ? null : valueOf(chosen, values.quantity)
       return cartesian(
         [
           points(sets),
+          points(names),
           ...(chosen !== undefined && v !== null
             ? [points([{ name: 'chosen model', x: [chosen.date], y: [v], colour: t.fg, symbol: 'diamond', size: 14 }])]
             : []),

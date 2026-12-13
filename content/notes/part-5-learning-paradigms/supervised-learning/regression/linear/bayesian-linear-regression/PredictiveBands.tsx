@@ -105,7 +105,6 @@ export function PredictiveBands() {
             min={1}
             max={MAX_POINTS}
             step={1}
-            slider={false}
           />
           <NumberField
             label="bumps"
@@ -115,7 +114,6 @@ export function PredictiveBands() {
             min={1}
             max={12}
             step={1}
-            slider={false}
           />
           <NumberField
             label="prior precision α"
@@ -124,7 +122,6 @@ export function PredictiveBands() {
             min={10 ** -3}
             max={10 ** 3}
             log
-            slider={false}
           />
           <NumberField
             label="noise precision β"
@@ -133,7 +130,6 @@ export function PredictiveBands() {
             min={10 ** -1}
             max={10 ** 3}
             log
-            slider={false}
           />
           <NumberField
             label="seed"
@@ -143,7 +139,6 @@ export function PredictiveBands() {
             min={1}
             max={20}
             step={1}
-            slider={false}
           />
           <Button variant="outline" size="sm" onClick={maximise}>
             Maximise evidence

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
@@ -121,7 +121,13 @@ export function ContinuousControlVisualizer() {
       cartesian(
         [
           lines([
-            { name: 'forward distance x(t)', x: results.timeIndices, y: results.forwardX, colour: t.tab0, width: 2.5 },
+            {
+              name: 'forward distance $x(t)$',
+              x: results.timeIndices,
+              y: results.forwardX,
+              colour: t.tab0,
+              width: 2.5,
+            },
           ]),
           points([
             { name: 'locomotion phase steps', x: results.timeIndices, y: results.forwardX, colour: t.tab0, size: 3 },
@@ -130,7 +136,7 @@ export function ContinuousControlVisualizer() {
         {
           figure: fig,
           title: 'Forward body displacement over time',
-          x: { label: 'simulation time step t (delta_t = 0.05s)', limits: [0, 60] },
+          x: { label: 'simulation time step $t$ ($\\Delta t$ = 0.05 s)', limits: [0, 60] },
           y: { label: 'forward displacement x (meters)', limits: [0, 12] },
         },
       ),
@@ -142,7 +148,7 @@ export function ContinuousControlVisualizer() {
       width="fill"
       height="auto"
       title="Continuous control locomotion benchmarks: state dimensions, forward velocity, and torque penalty"
-      caption="Evaluating continuous control locomotion benchmarks across the MuJoCo suite. The reward function balances forward progress against energy expenditure: r = v_forward - c_ctrl ||a||². A coordinated policy achieves steady forward velocity (v_x > 3 m/s) with modest torque effort, maximizing return. In contrast, uncoordinated motor chattering expends high torque with negligible forward displacement, and causes unstable systems like Hopper to collapse."
+      caption="Evaluating continuous control locomotion benchmarks across the MuJoCo suite. The reward function balances forward progress against energy expenditure: $r = v_{\mathrm{forward}} - c_{\mathrm{ctrl}} \|a\|^2$. A coordinated policy achieves steady forward velocity ($v_x > 3$ m/s) with modest torque effort, maximizing return. In contrast, uncoordinated motor chattering expends high torque with negligible forward displacement, and causes unstable systems like Hopper to collapse."
       controls={
         <>
           <Select
@@ -158,7 +164,7 @@ export function ContinuousControlVisualizer() {
             onChange={(v) => set({ policyCoordination: v })}
           />
           <NumberField
-            label="torque penalty coefficient c_ctrl"
+            label="torque penalty coefficient $c_{\mathrm{ctrl}}$"
             value={state.ctrlPenalty}
             onChange={(v) => set({ ctrlPenalty: v })}
             min={0.01}

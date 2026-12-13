@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'imputation_strategies' | 'grud_decay' | 'lookahead_leakage'
 
@@ -88,7 +88,7 @@ export function TimeSeriesGapsVisualizer() {
           currGamma < 20
             ? 'Long gap: Imputation memory has faded; GRU-D state relies almost entirely on global empirical mean'
             : 'Short gap: Recent measurement carries dominant weight in continuous hidden state update',
-        axisXLabel: 'Elapsed Inactivity Duration (Steps delta_t)',
+        axisXLabel: 'Elapsed Inactivity Duration (Steps $\\delta_t$)',
         axisYLabel: 'Weight Contribution to State Update (%)',
         xRange: [-0.5, 12.5] as [number, number],
         yRange: [0, 105] as [number, number],
@@ -184,7 +184,7 @@ export function TimeSeriesGapsVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="missing gap length delta_t"
+            label="missing gap length $\delta_t$"
             value={gapDuration}
             onChange={(v) => set({ gapDuration: v })}
             min={2}
@@ -193,7 +193,7 @@ export function TimeSeriesGapsVisualizer() {
             integer
           />
           <NumberField
-            label="max allowed staleness tau_max"
+            label="max allowed staleness $\tau_{\max}$"
             value={stalenessThreshold}
             onChange={(v) => set({ stalenessThreshold: v })}
             min={1}

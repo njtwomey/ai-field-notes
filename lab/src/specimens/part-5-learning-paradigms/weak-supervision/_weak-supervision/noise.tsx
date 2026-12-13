@@ -11,18 +11,18 @@ import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts
 import type { Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   ControlPanel,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import {

@@ -76,7 +76,19 @@ export function LooShortcut() {
             },
             { name: 'ordinary residual', x: [px - 0.02, px - 0.02], y: [py, v.fittedProbe], colour: t.fg, width: 3 },
           ]),
-          points([{ x: [px], y: [py], symbol: 'none', labels: ['moved point'], labelOffset: [8, -12] }]),
+          // The label sits on the side of the point away from the nearer edge, so it is not cut at x = 1.
+          points([
+            px > 0
+              ? {
+                  x: [px],
+                  y: [py],
+                  symbol: 'none',
+                  labels: ['moved point'],
+                  labelPosition: 'left' as const,
+                  labelOffset: [-8, -12],
+                }
+              : { x: [px], y: [py], symbol: 'none', labels: ['moved point'], labelOffset: [8, -12] },
+          ]),
         ],
         {
           figure: fig,
@@ -118,7 +130,6 @@ export function LooShortcut() {
             max={80}
             integer
             ladder={[10, 20, 40]}
-            slider={false}
           />
           <NumberField
             label="log₁₀ penalty λ"
@@ -127,7 +138,6 @@ export function LooShortcut() {
             min={-4}
             max={2}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="moved point, x"
@@ -136,7 +146,6 @@ export function LooShortcut() {
             min={-1}
             max={1}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="moved point, y"
@@ -145,7 +154,6 @@ export function LooShortcut() {
             min={-2.5}
             max={2.5}
             step={0.01}
-            slider={false}
           />
         </>
       }

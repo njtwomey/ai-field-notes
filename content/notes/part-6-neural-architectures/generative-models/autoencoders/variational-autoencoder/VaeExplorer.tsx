@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { ControlPanel, FigureFrame, NumberField, Player, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { ControlPanel, FigureFrame, NumberField, Player, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { AutoencoderKind } from '../_shared/autoencoder-run'
 import type { TrainInput } from '../_shared/autoencoder-run.stage'

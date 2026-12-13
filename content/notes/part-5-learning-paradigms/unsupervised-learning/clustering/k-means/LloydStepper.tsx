@@ -8,10 +8,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { CENTRE_INIT_OPTIONS, initialCentres, type CentreInit, type Vec2 as Point } from '../_shared/centres'

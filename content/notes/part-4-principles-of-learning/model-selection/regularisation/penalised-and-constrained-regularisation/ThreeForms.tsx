@@ -6,11 +6,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -205,7 +205,6 @@ export function ThreeForms() {
             min={1}
             max={999}
             integer
-            slider={false}
           />
           <NumberField
             label="log₁₀ penalty λ"

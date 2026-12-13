@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { compareTrees, type Mechanism, missingSample, rootCurves, surrogateSplit } from '../_shared/missing'
@@ -121,7 +121,6 @@ export function MissingSplits() {
             step={50}
             integer
             ladder={[200, 400, 1000]}
-            slider={false}
           />
           <NumberField
             label="tree depth"

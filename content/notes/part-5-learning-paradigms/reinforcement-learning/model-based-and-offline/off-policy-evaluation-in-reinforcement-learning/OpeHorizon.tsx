@@ -7,10 +7,10 @@ import {
   NumberField,
   ResponsiveChart,
   SeedInput,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -92,7 +92,7 @@ export function OpeHorizon() {
         {
           figure: fig,
           title: 'error of each estimator over the logged datasets',
-          x: { label: 'horizon T (steps)', limits: [1, HORIZON] },
+          x: { label: 'horizon $T$ (steps)', limits: [1, HORIZON] },
           y: { label: 'root mean squared error', scale: 'log', limits },
         },
       ),
@@ -113,11 +113,11 @@ export function OpeHorizon() {
       width="fill"
       height="auto"
       title="Off-policy estimators against the horizon"
-      caption="A five-state chain: from the middle-right state 3, action 1 moves right and action 0 moves left, each slipping the other way with probability 0.2, and every arrival at the right end (state 4) pays 1. The behaviour policy logs trajectories of 30 steps, choosing each action with probability 0.5. The evaluation policy chooses action 1 with probability p. For every horizon T, each estimator uses the first T steps of each of the n logged trajectories, and its root mean squared error is measured against the exact value over many independent datasets (log scale). Trajectory importance sampling weights the whole return by the product of T ratios. The per-decision estimator weights each reward only by the ratios before it, and its weighted form divides by the sum of those weights. The doubly robust estimator subtracts an action-value model fitted by fitted Q evaluation on the same data, or uses the exact action values. The dashed line is the true value, for scale. Drag the vertical line to read the errors at another horizon. With p = 0.8 each ratio has second moment 1.36, so the variance of the trajectory weight grows like 1.36^T."
+      caption="A five-state chain: from the middle-right state 3, action 1 moves right and action 0 moves left, each slipping the other way with probability 0.2, and every arrival at the right end (state 4) pays 1. The behaviour policy logs trajectories of 30 steps, choosing each action with probability 0.5. The evaluation policy chooses action 1 with probability $p$. For every horizon $T$, each estimator uses the first $T$ steps of each of the $n$ logged trajectories, and its root mean squared error is measured against the exact value over many independent datasets (log scale). Trajectory importance sampling weights the whole return by the product of $T$ ratios. The per-decision estimator weights each reward only by the ratios before it, and its weighted form divides by the sum of those weights. The doubly robust estimator subtracts an action-value model fitted by fitted Q evaluation on the same data, or uses the exact action values. The dashed line is the true value, for scale. Drag the vertical line to read the errors at another horizon. With $p = 0.8$ each ratio has second moment 1.36, so the variance of the trajectory weight grows like $1.36^T$."
       controls={
         <>
           <NumberField
-            label="evaluation policy: P(action 1) = p"
+            label="evaluation policy: P(action 1) = $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0.5}
@@ -126,7 +126,7 @@ export function OpeHorizon() {
             ladder={[0.6, 0.8, 0.95]}
           />
           <NumberField
-            label="trajectories per dataset n"
+            label="trajectories per dataset $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={10}

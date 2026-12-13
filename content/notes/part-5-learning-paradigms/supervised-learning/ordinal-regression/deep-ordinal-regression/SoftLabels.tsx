@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { crossEntropy as discreteCrossEntropy } from 'omai-engine/information'
 import { item, softmax, toFlat } from 'omai-engine/tensor'
@@ -127,7 +127,6 @@ export function SoftLabels() {
             min={3}
             max={10}
             step={1}
-            slider={false}
           />
           <NumberField
             label="sharpness α"
@@ -136,7 +135,6 @@ export function SoftLabels() {
             min={0.1}
             max={4}
             step={0.05}
-            slider={false}
           />
           <Choice
             label="distance φ"
@@ -151,7 +149,6 @@ export function SoftLabels() {
             onChange={(v) => set({ y: v })}
             min={1}
             max={10}
-            slider={false}
           />
         </>
       }

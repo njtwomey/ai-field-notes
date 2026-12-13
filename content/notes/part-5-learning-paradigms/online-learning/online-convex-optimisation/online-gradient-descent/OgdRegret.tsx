@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -120,7 +120,7 @@ export function OgdRegret() {
             ? [
                 points([
                   {
-                    name: 'targets z_t',
+                    name: 'targets $z_t$',
                     x: run.targets.map((z) => z[0] ?? 0),
                     y: run.targets.map((z) => z[1] ?? 0),
                     colour: t.muted,
@@ -156,14 +156,14 @@ export function OgdRegret() {
         run
           ? [
               { name: 'constant step', regret: run.constantRegret, colour: learnerColour(t, 'ogd') },
-              { name: 'anytime steps 2/√t', regret: run.anytimeRegret, colour: t.tab1 },
+              { name: 'anytime steps $2/\\sqrt{t}$', regret: run.anytimeRegret, colour: t.tab1 },
               {
-                name: 'bound D²/(2η) + ηG²t/2',
+                name: 'bound $D^2/(2\\eta) + \\eta G^2 t/2$',
                 regret: bounds.constant,
                 colour: learnerColour(t, 'ogd'),
                 dash: 'dashed',
               },
-              { name: 'bound (3/2)DG√t', regret: bounds.anytime, colour: t.tab1, dash: 'dashed' },
+              { name: 'bound $(3/2) D G \\sqrt{t}$', regret: bounds.anytime, colour: t.tab1, dash: 'dashed' },
             ]
           : [],
         { yLimits },
@@ -185,11 +185,11 @@ export function OgdRegret() {
       width="fill"
       height="auto"
       title="Online gradient descent on the unit disc"
-      caption="Each round a target z_t arrives from a cloud of standard deviation 0.3 and the loss is the distance f_t(w) = |w − z_t|, convex with gradients of norm G = 1 on the unit disc (diameter D = 2). Left: the plays of a constant step η (blue) and of the anytime steps η_t = D/(G√t) (orange); the diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres. Right: regret against that point, with each rule's bound dashed. A tiny η crawls towards the median and pays D²/(2η) on the way; a large η keeps jumping after each target and pays ηG²/2 per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
+      caption="Each round a target $z_t$ arrives from a cloud of standard deviation 0.3 and the loss is the distance $f_t(w) = \|w - z_t\|$, convex with gradients of norm $G = 1$ on the unit disc (diameter $D = 2$). Left: the plays of a constant step $\eta$ (blue) and of the anytime steps $\eta_t = D/(G\sqrt{t})$ (orange); the diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres. Right: regret against that point, with each rule's bound dashed. A tiny $\eta$ crawls towards the median and pays $D^2/(2\eta)$ on the way; a large $\eta$ keeps jumping after each target and pays $\eta G^2/2$ per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
       controls={
         <>
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.001}
@@ -198,7 +198,7 @@ export function OgdRegret() {
             ladder={[0.005, 0.02, 0.06, 0.2, 1]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={50}
@@ -212,10 +212,13 @@ export function OgdRegret() {
         </>
       }
       readouts={[
-        { label: 'regret, constant η', value: last(run?.constantRegret) },
-        { label: 'bound D²/(2η) + ηG²T/2', value: formatNumber((D * D) / (2 * eta) + (eta * G * G * rounds) / 2) },
+        { label: 'regret, constant $\\eta$', value: last(run?.constantRegret) },
+        {
+          label: 'bound $D^2/(2\\eta) + \\eta G^2 T/2$',
+          value: formatNumber((D * D) / (2 * eta) + (eta * G * G * rounds) / 2),
+        },
         { label: 'regret, anytime steps', value: last(run?.anytimeRegret) },
-        { label: 'tuned constant η = D/(G√T)', value: formatNumber(D / (G * Math.sqrt(rounds))) },
+        { label: 'tuned constant $\\eta = D/(G\\sqrt{T})$', value: formatNumber(D / (G * Math.sqrt(rounds))) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_3fr]">

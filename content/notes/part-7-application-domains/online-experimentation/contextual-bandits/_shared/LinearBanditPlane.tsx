@@ -8,11 +8,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -123,7 +123,9 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
           lines([
             {
               name:
-                policy === 'linucb' ? 'confidence ellipse ‖θ − θ̂‖_V = α' : 'posterior ellipse, one standard deviation',
+                policy === 'linucb'
+                  ? 'confidence ellipse $\\|\\theta - \\hat{\\theta}\\|_V = \\alpha$'
+                  : 'posterior ellipse, one standard deviation',
               x: ring.map((p) => p[0]),
               y: ring.map((p) => p[1]),
               colour,
@@ -148,25 +150,36 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
             { colour: tk.fg, head: 8, width: 1.5 },
           ),
           points([
-            { name: 'ridge estimate θ̂', x: [hat[0]], y: [hat[1]], colour },
+            // Grey, apart from the ellipses' colour, which the legend would otherwise give to two kinds of mark.
+            { name: 'ridge estimate $\\hat{\\theta}$', x: [hat[0]], y: [hat[1]], colour: tk.muted, size: 9 },
             ...(marked
               ? [
                   {
-                    name: policy === 'linucb' ? 'optimistic θ for the pulled arm' : 'posterior draw θ̃',
+                    name:
+                      policy === 'linucb'
+                        ? 'optimistic $\\theta$ for the pulled arm'
+                        : 'posterior draw $\\tilde{\\theta}$',
                     x: [marked[0]],
                     y: [marked[1]],
                     colour: slotColour(2),
                   },
                 ]
               : []),
-            { name: 'true θ* (drag)', x: [theta[0]], y: [theta[1]], colour: tk.fg, symbol: 'diamond', size: 16 },
+            {
+              name: 'true $\\theta^*$ (drag)',
+              x: [theta[0]],
+              y: [theta[1]],
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'θ₁', limits: RANGE },
-          y: { label: 'θ₂', limits: RANGE },
+          x: { label: '$\\theta_1$', limits: RANGE },
+          y: { label: '$\\theta_2$', limits: RANGE },
         },
       )
     },
@@ -191,7 +204,7 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [0, HORIZON] },
+          x: { label: 'round $t$', limits: [0, HORIZON] },
           y: { label: 'cumulative regret', limits: [0, regretTop[1]] },
         },
       ),
@@ -211,14 +224,14 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
       title={policy === 'linucb' ? 'LinUCB in parameter space' : 'Linear Thompson sampling in parameter space'}
       caption={
         policy === 'linucb'
-          ? 'Five arms (arrows) with rewards xᵀθ* plus Gaussian noise; drag the true θ* (diamond). The ellipse is the confidence set around the ridge estimate θ̂. Each arm’s index is its score at the point of the ellipse furthest in its direction, xᵀθ̂ + α‖x‖_{V⁻¹}; the marked point is that point for the pulled arm. The ellipse shrinks fastest along the directions of pulled arms. With fixed arms, greedy ridge regression (α = 0) often settles on a wrong arm; LinUCB keeps the other directions open until they are ruled out. With arms that change every round, the arms’ own variety explores, and greedy does nearly as well. Right: regret averaged over seeded runs; drag the guide to move through the rounds.'
-          : 'Five arms (arrows) with rewards xᵀθ* plus Gaussian noise; drag the true θ* (diamond). The ellipses are one and two standard deviations of the Gaussian posterior N(θ̂, v²V⁻¹). Each round draws one θ̃ from it (the marked point) and pulls the arm with the largest xᵀθ̃. Early on the draws scatter widely and different arms win; as the posterior shrinks the draws cluster near θ* and the best arm wins nearly always. Right: regret averaged over seeded runs; drag the guide to move through the rounds.'
+          ? 'Five arms (arrows) with rewards $\\mathbf{x}^\\top \\theta^*$ plus Gaussian noise; drag the true $\\theta^*$ (the ink circle). The ellipse is the confidence set around the ridge estimate $\\hat{\\theta}$. Each arm’s index is its score at the point of the ellipse furthest in its direction, $\\mathbf{x}^\\top \\hat{\\theta} + \\alpha \\|\\mathbf{x}\\|_{V^{-1}}$; the marked point is that point for the pulled arm. The ellipse shrinks fastest along the directions of pulled arms. With fixed arms, greedy ridge regression ($\\alpha = 0$) often settles on a wrong arm; LinUCB keeps the other directions open until they are ruled out. With arms that change every round, the arms’ own variety explores, and greedy does nearly as well. Right: regret averaged over seeded runs; drag the guide to move through the rounds.'
+          : 'Five arms (arrows) with rewards $\\mathbf{x}^\\top \\theta^*$ plus Gaussian noise; drag the true $\\theta^*$ (the ink circle). The ellipses are one and two standard deviations of the Gaussian posterior $\\mathcal{N}(\\hat{\\theta}, v^2 V^{-1})$. Each round draws one $\\tilde{\\theta}$ from it (the marked point) and pulls the arm with the largest $\\mathbf{x}^\\top \\tilde{\\theta}$. Early on the draws scatter widely and different arms win; as the posterior shrinks the draws cluster near $\\theta^*$ and the best arm wins nearly always. Right: regret averaged over seeded runs; drag the guide to move through the rounds.'
       }
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="ridge penalty λ"
+              label="ridge penalty $\lambda$"
               value={state.lambda}
               onChange={(v) => set({ lambda: v })}
               min={0.05}
@@ -237,7 +250,7 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
             />
             {policy === 'linucb' ? (
               <NumberField
-                label="confidence radius α"
+                label="confidence radius $\alpha$"
                 value={state.alpha}
                 onChange={(v) => set({ alpha: v })}
                 min={0}
@@ -246,7 +259,7 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
               />
             ) : (
               <NumberField
-                label="posterior scale v"
+                label="posterior scale $v$"
                 value={state.v}
                 onChange={(v) => set({ v })}
                 min={0}
@@ -260,14 +273,17 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
       }
       readouts={[
         {
-          label: policy === 'linucb' ? 'arm scores xᵀθ̂ + bonus' : 'arm scores xᵀθ̃',
+          label:
+            policy === 'linucb'
+              ? 'arm scores $\\mathbf{x}^\\top \\hat{\\theta}$ + bonus'
+              : 'arm scores $\\mathbf{x}^\\top \\tilde{\\theta}$',
           value: scores.join(' | '),
         },
         {
           label: 'pulled arm',
           value: `${current.chosen + 1}${current.chosen === bestArm ? ' (best)' : ` (best is ${bestArm + 1})`}`,
         },
-        { label: 'θ̂', value: `(${formatNumber(hat[0])}, ${formatNumber(hat[1])})` },
+        { label: '$\\hat{\\theta}$', value: `(${formatNumber(hat[0])}, ${formatNumber(hat[1])})` },
         ...POLICIES.map((p) => ({
           label: `${p.label}: regret at T`,
           value: formatNumber(regret.get(p.id)?.at(-1) ?? NaN),

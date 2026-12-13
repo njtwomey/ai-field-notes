@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'gamma_transfer' | 'jpeg_compression' | 'bitdepth_levels'
 
@@ -14,7 +14,7 @@ const MODES: { value: Mode; label: string }[] = [
     value: 'jpeg_compression',
     label: 'Lossy Compression: JPEG Quality Q vs Compression Ratio & Artifacts (Wallace 1991)',
   },
-  { value: 'bitdepth_levels', label: 'Quantization: Bit Depth B vs Gradient False Contouring Levels' },
+  { value: 'bitdepth_levels', label: 'Quantization: Bit Depth $B$ vs Gradient False Contouring Levels' },
 ]
 
 export function DigitalImagesVisualizer() {
@@ -44,7 +44,7 @@ export function DigitalImagesVisualizer() {
         stat3: 'Perceptual Uniformity',
         warning:
           gammaValue > 1.0
-            ? 'sRGB allocates over 50% of 8-bit codes to the darkest 21.4% of physical photons to match human eye sensitivity'
+            ? `Gamma ${gammaValue.toFixed(1)} gives half of the 8-bit codes to the darkest ${midGreyPhysical.toFixed(1)}% of the photon flux, where the eye tells levels apart best`
             : 'Linear luminance: Physically accurate photon flux, but suffers severe dark-region quantization banding in 8-bit',
         axisXLabel: 'Physical Linear Scene Luminance (% Photon Flux)',
         axisYLabel: 'Digital Stored Pixel Value (0 to 255 uint8)',
@@ -75,7 +75,7 @@ export function DigitalImagesVisualizer() {
             : jpegQuality >= 80
               ? 'High-quality JPEG: Artifacts imperceptible; preserves fine texture details for classification'
               : 'Standard web JPEG: Good balance between file size and perceptual quality',
-        axisXLabel: 'JPEG Quality Factor Setting (Q)',
+        axisXLabel: 'JPEG Quality Factor Setting ($Q$)',
         axisYLabel: 'Compression Ratio (:1) / Artifact Index (%)',
         xRange: [5, 100] as [number, number],
         yRange: [0, 60] as [number, number],
@@ -128,7 +128,7 @@ export function DigitalImagesVisualizer() {
             {
               name:
                 visualizerMode === 'gamma_transfer'
-                  ? 'Gamma-Compressed Stored Value V = L^(1/gamma)'
+                  ? 'Gamma-Compressed Stored Value $V = L^{1/\\gamma}$'
                   : visualizerMode === 'jpeg_compression'
                     ? 'File Compression Ratio (:1)'
                     : 'Dynamic Range (6.02 * B dB)',
@@ -159,13 +159,14 @@ export function DigitalImagesVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="digital image property"
             value={visualizerMode}
             options={MODES}
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="gamma exponent value gamma"
+            label="gamma exponent value $\gamma$"
             value={gammaValue}
             onChange={(v) => set({ gammaValue: v })}
             min={1.0}
@@ -173,7 +174,7 @@ export function DigitalImagesVisualizer() {
             step={0.2}
           />
           <NumberField
-            label="JPEG compression quality factor Q"
+            label="JPEG compression quality factor $Q$"
             value={jpegQuality}
             onChange={(v) => set({ jpegQuality: v })}
             min={10}

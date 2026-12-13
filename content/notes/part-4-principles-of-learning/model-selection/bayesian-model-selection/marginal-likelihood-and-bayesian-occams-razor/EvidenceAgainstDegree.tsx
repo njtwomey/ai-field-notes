@@ -145,7 +145,6 @@ export function EvidenceAgainstDegree() {
             max={200}
             integer
             ladder={[10, 20, 50, 100]}
-            slider={false}
           />
           <NumberField
             label="noise σ (known to the model)"
@@ -154,7 +153,6 @@ export function EvidenceAgainstDegree() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="prior precision α of each weight"
@@ -164,18 +162,9 @@ export function EvidenceAgainstDegree() {
             max={100}
             log
             ladder={[0.01, 0.1, 1, 10]}
-            slider={false}
           />
-          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
-          <NumberField
-            label="degree shown"
-            value={degree}
-            onChange={setDegree}
-            min={0}
-            max={9}
-            integer
-            slider={false}
-          />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer />
+          <NumberField label="degree shown" value={degree} onChange={setDegree} min={0} max={9} integer />
         </>
       }
       readouts={[

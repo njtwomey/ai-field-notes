@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import palette from '@design/palette.json'
 import { generate, withCutmix, withMixup } from 'omai-engine/data'
 import { digitGlyphs } from 'omai-engine/datasets'

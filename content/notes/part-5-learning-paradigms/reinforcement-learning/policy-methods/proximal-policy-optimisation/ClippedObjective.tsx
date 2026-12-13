@@ -32,15 +32,15 @@ export function ClippedObjective() {
       cartesian(
         [
           lines([
-            { name: 'clipped, A = +1', x: R, y: curves.pos, colour: tokens.tab0 },
-            { name: 'unclipped r·A, A = +1', x: R, y: R, colour: tokens.tab0, dash: 'dashed' },
-            { name: 'clipped, A = −1', x: R, y: curves.neg, colour: tokens.tab1 },
-            { name: 'unclipped r·A, A = −1', x: R, y: curves.negLine, colour: tokens.tab1, dash: 'dashed' },
+            { name: 'clipped, $A = +1$', x: R, y: curves.pos, colour: tokens.tab0 },
+            { name: 'unclipped $rA$, $A = +1$', x: R, y: R, colour: tokens.tab0, dash: 'dashed' },
+            { name: 'clipped, $A = -1$', x: R, y: curves.neg, colour: tokens.tab1 },
+            { name: 'unclipped $rA$, $A = -1$', x: R, y: curves.negLine, colour: tokens.tab1, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'probability ratio r', limits: [0, 2] },
+          x: { label: 'probability ratio $r$', limits: [0, 2] },
           y: { label: 'objective', limits: [-2, 2] },
         },
       ),
@@ -52,26 +52,26 @@ export function ClippedObjective() {
       width="fill"
       height="auto"
       title="The clipped surrogate objective"
-      caption="One sample's contribution to PPO's objective, min(r A, clip(r, 1 − ε, 1 + ε) A), as a function of the probability ratio r = π_θ(a | s) / π_old(a | s). With a positive advantage the objective rises with r only up to 1 + ε and is flat beyond it, so the gradient stops pushing the action's probability up. With a negative advantage it is flat below 1 − ε. In the opposite directions the unclipped term is the minimum, so a step that made things worse is always corrected. Drag the vertical line to read the gradient at a ratio."
+      caption="One sample's contribution to PPO's objective, $\min(rA, \mathrm{clip}(r, 1 - \varepsilon, 1 + \varepsilon) A)$, as a function of the probability ratio $r = \pi_\theta(a \mid s) / \pi_{\mathrm{old}}(a \mid s)$. With a positive advantage the objective rises with $r$ only up to $1 + \varepsilon$ and is flat beyond it, so the gradient stops pushing the action's probability up. With a negative advantage it is flat below $1 - \varepsilon$. In the opposite directions the unclipped term is the minimum, so a step that made things worse is always corrected. Drag the vertical line to read the gradient at a ratio."
       controls={
         <>
           <NumberField
-            label="clip range ε"
+            label="clip range $\varepsilon$"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0.05}
             max={0.5}
             step={0.01}
           />
-          <NumberField label="ratio r" value={r} onChange={(v) => set({ ratio: v })} min={0} max={2} step={0.01} />
+          <NumberField label="ratio $r$" value={r} onChange={(v) => set({ ratio: v })} min={0} max={2} step={0.01} />
         </>
       }
       readouts={[
         {
-          label: 'objective at r (A = +1, A = −1)',
+          label: 'objective at $r$ ($A = +1$, $A = -1$)',
           value: `${formatNumber(objective(r, 1, eps))}, ${formatNumber(objective(r, -1, eps))}`,
         },
-        { label: 'gradient in r (A = +1, A = −1)', value: `${gradient(1)}, ${gradient(-1)}` },
+        { label: 'gradient in $r$ ($A = +1$, $A = -1$)', value: `${gradient(1)}, ${gradient(-1)}` },
       ]}
     >
       <ResponsiveChart

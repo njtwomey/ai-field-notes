@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, Select } from 'omai-render/react'
 import { applyBank, harmonicTone, melFilterBank, powerSpectrogram } from '../_shared/audio'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
@@ -112,6 +112,7 @@ export function MelSpectrogramView() {
       controls={
         <>
           <Select
+            width="auto"
             label="window length (samples)"
             value={values.size}
             options={SIZES}

@@ -27,22 +27,22 @@ export function CompoundingError() {
         [
           lines([
             {
-              name: 'bound kε',
+              name: 'bound $k\\varepsilon$',
               x: K_AXIS,
               y: K_AXIS.map((i) => Math.min(1, i * eps)),
               colour: t.muted,
               dash: 'dashed',
               width: 1.5,
             },
-            { name: 'exact d_k', x: K_AXIS, y: run.d, colour: t.tab0, width: 2 },
+            { name: 'exact $d_k$', x: K_AXIS, y: run.d, colour: t.tab0, width: 2 },
           ]),
-          points([{ name: 'step k', x: [k], y: [dk], colour: t.fg, symbol: 'diamond', size: 10 }]),
+          points([{ name: 'step $k$', x: [k], y: [dk], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
           title: 'distance between true and imagined state distributions',
-          x: { label: 'steps ahead k', limits: [0, STEPS] },
-          y: { label: 'total variation d_k', limits: [0, 1] },
+          x: { label: 'steps ahead $k$', limits: [0, STEPS] },
+          y: { label: 'total variation $d_k$', limits: [0, 1] },
         },
       ),
     [run, eps, k, dk, t],
@@ -86,11 +86,11 @@ export function CompoundingError() {
       width="fill"
       height="auto"
       title="Compounding model error on a circular track"
-      caption="A robot moves round a track of 20 cells, starting in cell 0. Each step it advances one cell with probability 0.8 and stays put with probability 0.2. The learned model is right except that, with probability ε, it predicts a step backwards, so each of its one-step predictions is exactly ε from the truth in total variation. Left: the exact distance d_k between the true and the modelled distribution of the robot's cell k steps ahead, and the bound kε of the triangle-inequality argument (dashed). The bound is tight at k = 1 and loose later, because the two distributions cannot be further apart than 1. Right: the two distributions at the chosen k. Drag the vertical line to choose k. The readouts give the error in the discounted return of the reward cos(2πs/20), whose largest size is 1, and the bound 2γε/(1 − γ)²."
+      caption="A robot moves round a track of 20 cells, starting in cell 0. Each step it advances one cell with probability 0.8 and stays put with probability 0.2. The learned model is right except that, with probability $\varepsilon$, it predicts a step backwards, so each of its one-step predictions is exactly $\varepsilon$ from the truth in total variation. Left: the exact distance $d_k$ between the true and the modelled distribution of the robot's cell $k$ steps ahead, and the bound $k\varepsilon$ of the triangle-inequality argument (dashed). The bound is tight at $k = 1$ and loose later, because the two distributions cannot be further apart than 1. Right: the two distributions at the chosen $k$. Drag the vertical line to choose $k$. The readouts give the error in the discounted return of the reward $\cos(2\pi s/20)$, whose largest size is 1, and the bound $2\gamma\varepsilon/(1 - \gamma)^2$."
       controls={
         <>
           <NumberField
-            label="one-step model error ε"
+            label="one-step model error $\varepsilon$"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0}
@@ -99,7 +99,7 @@ export function CompoundingError() {
             ladder={[0.01, 0.05, 0.1]}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -110,10 +110,13 @@ export function CompoundingError() {
         </>
       }
       readouts={[
-        { label: 'steps ahead k', value: String(k) },
-        { label: 'd_k (exact) / kε', value: `${formatNumber(dk)} / ${formatNumber(Math.min(1, k * eps))}` },
+        { label: 'steps ahead $k$', value: String(k) },
+        {
+          label: '$d_k$ (exact) / $k\\varepsilon$',
+          value: `${formatNumber(dk)} / ${formatNumber(Math.min(1, k * eps))}`,
+        },
         { label: 'error in the discounted return', value: formatNumber(ret.error) },
-        { label: 'bound 2γε/(1 − γ)²', value: formatNumber(ret.bound) },
+        { label: 'bound $2\\gamma\\varepsilon/(1 - \\gamma)^2$', value: formatNumber(ret.bound) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -128,7 +131,7 @@ export function CompoundingError() {
               min={0}
               max={STEPS}
               step={1}
-              label="steps ahead k"
+              label="steps ahead $k$"
             />
           }
         />

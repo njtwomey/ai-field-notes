@@ -41,7 +41,7 @@ export function AugmentedModel() {
       height="auto"
       exportFormats={[]}
       title="The augmented model behind the bound"
-      caption="Each output dimension d has latent function values f_d at the N latent points and M inducing values u_d at inducing inputs Z. The inducing inputs are variational parameters, not random variables. The latent points X are integrated out under a factorised Gaussian q(X); the double circles are the quantities integrated out."
+      caption="Each output dimension $d$ has latent function values $\mathbf{f}_d$ at the $N$ latent points and $M$ inducing values $\mathbf{u}_d$ at inducing inputs $\mathbf{Z}$. The inducing inputs are variational parameters, not random variables. The latent points $\mathbf{X}$ are integrated out under a factorised Gaussian $q(\mathbf{X})$; the double circles are the quantities integrated out."
     >
       <Diagram spec={spec} ariaLabel="Graphical model of the Bayesian GP-LVM with inducing variables" />
     </FigureFrame>

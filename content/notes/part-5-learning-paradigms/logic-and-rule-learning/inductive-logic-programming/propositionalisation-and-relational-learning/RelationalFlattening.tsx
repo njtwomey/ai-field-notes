@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -78,7 +78,6 @@ export function RelationalFlattening() {
             step={1}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }

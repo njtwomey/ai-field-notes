@@ -7,10 +7,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { epicycle, epicyclicFrequency, SHEAR_EXPONENT, type Potential } from './shear'
@@ -170,7 +170,6 @@ export function EpicycleKick() {
               max={20}
               integer
               ladder={[1, 3, 10]}
-              slider={false}
             />
             <NumberField
               label="RK4 steps per orbit"
@@ -180,7 +179,6 @@ export function EpicycleKick() {
               max={4000}
               integer
               ladder={[50, 200, 400, 1000]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">

@@ -123,7 +123,6 @@ export function ContextShortcut() {
             min={0.5}
             max={8}
             ladder={[1, 2, 3, 4, 6]}
-            slider={false}
           />
           <NumberField
             label="patch side (pixels)"
@@ -133,7 +132,6 @@ export function ContextShortcut() {
             max={24}
             integer
             ladder={[8, 12, 16]}
-            slider={false}
           />
           <NumberField
             label="jitter (pixels)"
@@ -143,7 +141,6 @@ export function ContextShortcut() {
             max={8}
             integer
             ladder={[0, 2, 4, 7]}
-            slider={false}
           />
           <NumberField
             label="seed"
@@ -153,7 +150,6 @@ export function ContextShortcut() {
             max={999}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }

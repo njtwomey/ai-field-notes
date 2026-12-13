@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import type { Fit, Objective, Variant } from '../_shared/invariance'

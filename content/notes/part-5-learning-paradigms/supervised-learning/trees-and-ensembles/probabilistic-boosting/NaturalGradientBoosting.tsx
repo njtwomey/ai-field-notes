@@ -287,7 +287,6 @@ export function NaturalGradientBoosting() {
             max={400}
             integer
             ladder={[40, 80, 200]}
-            slider={false}
           />
           <NumberField
             label="learning rate η"

@@ -26,16 +26,16 @@ export function TweedieLaw() {
           histogram([0], {
             bins: [-yMax / 60, yMax / 60],
             weights: [law.atom / (yMax / 30)],
-            name: `P(Y = 0) = ${formatNumber(law.atom, { digits: 3 })} (bar area)`,
+            name: `$P(Y = 0)$ = ${formatNumber(law.atom, { digits: 3 })} (bar area)`,
             colour: t.tab1,
             opacity: 0.8,
           }),
-          lines([{ name: 'density for y > 0', x: grid, y: law.density, colour: t.tab0, width: 2.5, area: 0.15 }]),
-          lines([{ name: 'mean μ', x: [mu, mu], y: [0, top], colour: t.fg, dash: 'dashed' }]),
+          lines([{ name: 'density for $y > 0$', x: grid, y: law.density, colour: t.tab0, width: 2.5, area: 0.15 }]),
+          lines([{ name: 'mean $\\mu$', x: [mu, mu], y: [0, top], colour: t.fg, dash: 'dashed' }]),
         ],
         {
           figure: fig,
-          x: { label: 'response y', limits: [-yMax / 40, yMax] },
+          x: { label: 'response $y$', limits: [-yMax / 40, yMax] },
           y: { label: 'density', limits: [0, Math.max(top, law.atom / (yMax / 30)) * 1.05] },
         },
       ),
@@ -48,14 +48,14 @@ export function TweedieLaw() {
         [
           lines([
             ...POWERS.map((q, i) => ({
-              name: `p = ${q}`,
+              name: `$p$ = ${q}`,
               x: MU_GRID,
               y: MU_GRID.map((m) => phi * m ** q),
               colour: [t.muted, t.tab2, t.tab3, t.tab4][i],
               width: 1.5,
             })),
             {
-              name: `p = ${formatNumber(p, { digits: 3 })}`,
+              name: `$p$ = ${formatNumber(p, { digits: 3 })}`,
               x: MU_GRID,
               y: MU_GRID.map((m) => phi * m ** p),
               colour: t.tab0,
@@ -66,8 +66,8 @@ export function TweedieLaw() {
         ],
         {
           figure: fig,
-          x: { label: 'mean μ', scale: 'log', limits: [0.1, 10] },
-          y: { label: 'variance φ μ^p', scale: 'log', limits: [phi * 1e-3, phi * 1e3] },
+          x: { label: 'mean $\\mu$', scale: 'log', limits: [0.1, 10] },
+          y: { label: 'variance $\\phi \\mu^p$', scale: 'log', limits: [phi * 1e-3, phi * 1e3] },
         },
       ),
     [phi, p, mu, t],
@@ -78,19 +78,11 @@ export function TweedieLaw() {
       width="fill"
       height="auto"
       title="The Tweedie family"
-      caption={
-        <>
-          Left: the Tweedie law with mean μ, dispersion φ and power 1 &lt; p &lt; 2, a compound Poisson–gamma sum. The
-          bar at zero has area P(Y = 0) = e^(−λ) and the curve is the density of the positive part (both from the
-          engine&apos;s series evaluation). Right: the variance function φ μ^p on log–log axes, a line of slope p; p = 0
-          is the Gaussian, 1 the Poisson, 2 the gamma and 3 the inverse Gaussian. Raising p moves mass to zero and to
-          the right tail at a fixed mean.
-        </>
-      }
+      caption="Left: the Tweedie law with mean $\mu$, dispersion $\phi$ and power $1 < p < 2$, a compound Poisson–gamma sum. The bar at zero has area $P(Y = 0) = e^{-\lambda}$ and the curve is the density of the positive part (both from the engine's series evaluation). Right: the variance function $\phi \mu^p$ on log–log axes, a line of slope $p$; $p = 0$ is the Gaussian, 1 the Poisson, 2 the gamma and 3 the inverse Gaussian. Raising $p$ moves mass to zero and to the right tail at a fixed mean."
       controls={
         <>
           <NumberField
-            label="mean μ"
+            label="mean $\mu$"
             value={mu}
             onChange={(v) => set({ mu: v })}
             min={0.1}
@@ -99,7 +91,7 @@ export function TweedieLaw() {
             ladder={[0.5, 1, 3]}
           />
           <NumberField
-            label="dispersion φ"
+            label="dispersion $\phi$"
             value={phi}
             onChange={(v) => set({ phi: v })}
             min={0.1}
@@ -108,7 +100,7 @@ export function TweedieLaw() {
             ladder={[0.5, 1, 2]}
           />
           <NumberField
-            label="power p"
+            label="power $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={1.05}
@@ -119,10 +111,13 @@ export function TweedieLaw() {
         </>
       }
       readouts={[
-        { label: 'expected claims λ = μ^(2−p)/(φ(2−p))', value: formatNumber(compound.lambda, { digits: 3 }) },
-        { label: 'claim-size shape (2−p)/(p−1)', value: formatNumber(compound.shape, { digits: 3 }) },
-        { label: 'claim-size mean μ/λ', value: formatNumber(mu / compound.lambda, { digits: 3 }) },
-        { label: 'P(Y = 0) = e^(−λ)', value: formatNumber(law.atom, { digits: 3 }) },
+        {
+          label: 'expected claims $\\lambda = \\mu^{2-p}/(\\phi(2-p))$',
+          value: formatNumber(compound.lambda, { digits: 3 }),
+        },
+        { label: 'claim-size shape $(2-p)/(p-1)$', value: formatNumber(compound.shape, { digits: 3 }) },
+        { label: 'claim-size mean $\\mu/\\lambda$', value: formatNumber(mu / compound.lambda, { digits: 3 }) },
+        { label: '$P(Y = 0) = e^{-\\lambda}$', value: formatNumber(law.atom, { digits: 3 }) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

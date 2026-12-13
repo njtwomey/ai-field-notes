@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { Method, PretrainInput, PretrainResult } from './pretrain.stage'
@@ -118,7 +118,7 @@ export function GraphPretraining() {
       width="fill"
       height="auto"
       title="Pre-training a graph encoder without labels"
-      caption={`A graph of 100 nodes in two communities of 50, with edge probability 0.1 inside a community and p_out across, and 32 noisy features per node whose class means differ by μ. A one-layer GCN encoder (16 dimensions) is pre-trained in the worker without labels by the chosen objective: DGI tells real node embeddings from those of a copy with shuffled features; GRACE matches each node across two views made by dropping edges and masking feature columns; GraphMAE hides the features of some nodes and reconstructs them. A logistic-regression probe then gets five labelled nodes per community and is scored on the rest, averaged over ten draws of the labelled nodes. Left: the loss. Right: the frozen embeddings, coloured by community, which the objective never saw. At the defaults, raw features give about 0.57, the untrained encoder 0.72 (the graph alone helps), and pre-training lifts it to 0.80–0.83. Raise p_out to 0.06 and the graph stops carrying the communities: every encoder falls to 0.53–0.64.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A graph of 100 nodes in two communities of 50, with edge probability 0.1 inside a community and $p_{\\mathrm{out}}$ across, and 32 noisy features per node whose class means differ by $\\mu$. A one-layer GCN encoder (16 dimensions) is pre-trained in the worker without labels by the chosen objective: DGI tells real node embeddings from those of a copy with shuffled features; GRACE matches each node across two views made by dropping edges and masking feature columns; GraphMAE hides the features of some nodes and reconstructs them. A logistic-regression probe then gets five labelled nodes per community and is scored on the rest, averaged over ten draws of the labelled nodes. Left: the loss. Right: the frozen embeddings, coloured by community, which the objective never saw. At the defaults, raw features give about 0.57, the untrained encoder 0.72 (the graph alone helps), and pre-training lifts it to 0.80–0.83. Raise $p_{\\mathrm{out}}$ to 0.06 and the graph stops carrying the communities: every encoder falls to 0.53–0.64.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice
@@ -129,7 +129,7 @@ export function GraphPretraining() {
             width="auto"
           />
           <NumberField
-            label="feature signal μ"
+            label="feature signal $\mu$"
             value={mu}
             onChange={(v) => set({ mu: v })}
             min={0}

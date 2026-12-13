@@ -8,11 +8,11 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import palette from '@design/palette.json'

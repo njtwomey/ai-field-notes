@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points, type Curve, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import type { WeightPrior } from 'omai-engine/mixture'
 import { covarianceEllipse } from 'omai-engine/numerics/geometry'

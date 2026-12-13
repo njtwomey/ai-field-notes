@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines } from 'omai-render/charts'
 import { type Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ndtr, ndtri, normalPdf } from 'omai-engine/numerics/special'
@@ -34,7 +34,7 @@ const under = (r: { x: number[]; y: number[] }) => ({ x: r.x, lower: r.x.map(() 
  */
 export function PowerCurves() {
   const tokens = useTokens()
-  const { values, set } = useParams({ effect: 0.4, n: 25, alpha: 0.05, sides: 'two' as Sides })
+  const { values, set } = useParams({ effect: 0.5, n: 50, alpha: 0.05, sides: 'two' as Sides })
   const { effect, n, alpha, sides } = values
 
   const result = useMemo(() => {
@@ -156,7 +156,7 @@ export function PowerCurves() {
                   ),
                 })
               }
-              label="critical value"
+              label="cut-off"
             />
             <DraggableLine
               axis="x"

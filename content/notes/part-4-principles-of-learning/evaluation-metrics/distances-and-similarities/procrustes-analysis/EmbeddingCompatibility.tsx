@@ -138,7 +138,6 @@ export function EmbeddingCompatibility() {
             min={0}
             max={0.6}
             step={0.01}
-            slider={false}
           />
           <Toggle label="align to the old space" value={aligned} onChange={(v) => set({ aligned: v })} />
           <Button variant="outline" size="sm" onClick={() => setDrift(null)} disabled={!drift}>

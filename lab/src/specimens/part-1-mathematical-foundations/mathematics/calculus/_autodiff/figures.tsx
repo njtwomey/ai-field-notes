@@ -29,10 +29,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 

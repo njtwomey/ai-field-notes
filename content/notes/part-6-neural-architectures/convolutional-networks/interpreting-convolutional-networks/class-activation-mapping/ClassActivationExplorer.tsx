@@ -4,7 +4,7 @@ import { softmax, toFlat, type Value } from 'omai-engine/tensor'
 import { Generator } from 'omai-engine/random'
 import { bars, cartesian } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
   classActivationMap,
@@ -195,7 +195,6 @@ export function ClassActivationExplorer() {
             max={600}
             integer
             ladder={[60, 120, 240]}
-            slider={false}
           />
           <NumberField
             label="learning rate"
@@ -204,7 +203,6 @@ export function ClassActivationExplorer() {
             min={0.001}
             max={0.5}
             ladder={[0.005, 0.01, 0.02, 0.05]}
-            slider={false}
           />
           <Select
             label="first object"

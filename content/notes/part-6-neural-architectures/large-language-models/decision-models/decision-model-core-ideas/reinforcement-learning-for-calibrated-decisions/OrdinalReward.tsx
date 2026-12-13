@@ -105,7 +105,6 @@ export function OrdinalReward() {
             max={0.99}
             step={0.01}
             ladder={[0.5, 0.7, 0.9]}
-            slider={false}
           />
         </>
       }

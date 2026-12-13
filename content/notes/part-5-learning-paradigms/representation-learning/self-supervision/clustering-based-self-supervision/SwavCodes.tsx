@@ -151,7 +151,6 @@ export function SwavCodes() {
             min={0.02}
             max={2}
             ladder={[0.05, 0.1, 0.3, 1]}
-            slider={false}
           />
           <NumberField
             label="Sinkhorn iterations"
@@ -161,7 +160,6 @@ export function SwavCodes() {
             max={100}
             integer
             ladder={[3, 10, 30, 100]}
-            slider={false}
           />
           <NumberField label="batch seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

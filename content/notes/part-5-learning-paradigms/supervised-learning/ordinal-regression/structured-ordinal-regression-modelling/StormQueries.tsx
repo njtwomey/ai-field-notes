@@ -8,10 +8,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   type ReadoutItem,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'

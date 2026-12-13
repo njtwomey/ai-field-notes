@@ -8,9 +8,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ctcFrameLogProbs, ctcView } from '../_shared/seq2seq'

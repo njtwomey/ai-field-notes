@@ -9,10 +9,10 @@ import {
   ResponsiveChart,
   SceneView,
   SeedInput,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'

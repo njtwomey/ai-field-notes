@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, type Layer, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -12,6 +11,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { rocAucScore, rocCurve } from 'omai-engine/metrics'
 import { toFlat } from 'omai-engine/tensor'

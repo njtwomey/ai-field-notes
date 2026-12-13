@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'laplacian_blur' | 'exposure_clipping' | 'brisque_compression' | 'perceptual_hash'
 
@@ -50,8 +50,8 @@ export function ImageQualityScreeningVisualizer() {
           currentVariance < threshold
             ? 'High-frequency gradient energy fell below threshold; edge transitions are degraded by defocus or motion blur'
             : 'Sufficient edge sharpness retained; high-frequency edge energy exceeds screening cut-off',
-        axisXLabel: 'Gaussian Blur Kernel Radius (Sigma in Pixels)',
-        axisYLabel: 'Discrete Laplacian Variance Var(∇²I)',
+        axisXLabel: 'Gaussian Blur Kernel Radius ($\\sigma$ in Pixels)',
+        axisYLabel: 'Discrete Laplacian Variance $\\mathrm{Var}(\\nabla^2 I)$',
         xRange: [0, 8.2] as [number, number],
         yRange: [0, 700] as [number, number],
       }
@@ -111,7 +111,7 @@ export function ImageQualityScreeningVisualizer() {
           currBrisque > brisqueCutoff
             ? 'Mean-subtracted contrast-normalized (MSCN) coefficients deviate strongly from natural scene statistics due to 8x8 DCT ringing and blocking'
             : 'Natural scene statistics preserved; spatial correlation and structural gradients remain intact',
-        axisXLabel: 'JPEG Compression Quality Factor (Q)',
+        axisXLabel: 'JPEG Compression Quality Factor ($Q$)',
         axisYLabel: 'BRISQUE No-Reference Distortion Score (Lower is Better)',
         xRange: [5, 100] as [number, number],
         yRange: [0, 100] as [number, number],
@@ -137,7 +137,7 @@ export function ImageQualityScreeningVisualizer() {
           ? 'Perceptual hash collision indicates near-identical visual content (rescaling, cropping, or watermark); deduplicate to prevent leakage'
           : 'Low bit correlation indicates orthogonal image contents; distinct instances retained in the dataset',
         axisXLabel: 'Image Pair Candidate (1-4: Near-Duplicates, 5-10: Distinct Pairs)',
-        axisYLabel: '64-bit DCT pHash Hamming Distance d_H',
+        axisYLabel: '64-bit DCT pHash Hamming Distance $d_H$',
         xRange: [0.5, 10.5] as [number, number],
         yRange: [0, 50] as [number, number],
       }
@@ -162,12 +162,12 @@ export function ImageQualityScreeningVisualizer() {
             {
               name:
                 screeningMetric === 'laplacian_blur'
-                  ? 'Laplacian Spatial Variance Var(∇²I)'
+                  ? 'Laplacian Spatial Variance $\\mathrm{Var}(\\nabla^2 I)$'
                   : screeningMetric === 'exposure_clipping'
                     ? 'Pixel Saturation Clipping Ratio (%)'
                     : screeningMetric === 'brisque_compression'
                       ? 'BRISQUE Distortion Index'
-                      : 'Hamming Bit Distance d_H',
+                      : 'Hamming Bit Distance $d_H$',
               x: results.x,
               y: results.y,
               colour: tk.tab0,
@@ -194,13 +194,14 @@ export function ImageQualityScreeningVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="screening dimension"
             value={screeningMetric}
             options={MODES}
             onChange={(v) => set({ screeningMetric: v })}
           />
           <NumberField
-            label="screening rejection threshold tau"
+            label="screening rejection threshold $\tau$"
             value={threshold}
             onChange={(v) => set({ threshold: v })}
             min={20}

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, ResponsiveChart, Toggle, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 type Fn = { label: string; f: (x: number) => number; df: (x: number) => number }

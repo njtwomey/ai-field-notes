@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Choice, ControlPanel, FigureFrame, Player, usePlayback, useParams } from 'omai-render/react'
+import { ControlPanel, FigureFrame, Player, usePlayback, useParams, Choice } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { Hypothesis, LabelledExample } from 'omai-engine/logic/ilp'
 import type { DiagramEdge, DiagramNode, DiagramSpec, ElementState, Tone } from '@/components/diagram/types'

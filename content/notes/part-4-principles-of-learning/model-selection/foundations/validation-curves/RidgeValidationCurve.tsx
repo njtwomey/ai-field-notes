@@ -200,7 +200,6 @@ export function RidgeValidationCurve() {
             max={LOG_MAX}
             step={0.25}
             format={(v) => v.toFixed(2)}
-            slider={false}
           />
           <NumberField
             label="training points n"
@@ -210,7 +209,6 @@ export function RidgeValidationCurve() {
             max={400}
             integer
             ladder={[30, 60, 200]}
-            slider={false}
           />
           <NumberField
             label="noise σ"

@@ -101,7 +101,6 @@ export function TestSetTails() {
             max={5000}
             integer
             ladder={[100, 300, 1000, 3000]}
-            slider={false}
           />
           <NumberField
             label="deviation t"
@@ -119,15 +118,7 @@ export function TestSetTails() {
             max={0.5}
             step={0.001}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={9999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
         </>
       }
       readouts={[

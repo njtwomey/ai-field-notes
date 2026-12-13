@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
@@ -10,6 +9,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -186,7 +186,6 @@ export function TargetStatistics() {
             max={300}
             integer
             ladder={[30, 60, 150]}
-            slider={false}
           />
           <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={1} max={50} integer />
           <Toggle label="training loss" value={values.showTrain} onChange={(v) => set({ showTrain: v })} />

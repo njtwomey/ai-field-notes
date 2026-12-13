@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -13,6 +12,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -229,7 +229,6 @@ export function SupervisionMap() {
             max={30}
             integer
             ladder={[1, 3, 5, 10, 20]}
-            slider={false}
           />
           <NumberField
             label="threshold τ"
@@ -239,7 +238,6 @@ export function SupervisionMap() {
             max={0.999}
             step={0.005}
             ladder={[0.6, 0.8, 0.9, 0.99]}
-            slider={false}
           />
           <NumberField
             label="flip probability η"
@@ -248,17 +246,8 @@ export function SupervisionMap() {
             min={0}
             max={0.45}
             step={0.01}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           <Choice label="right panel" value={view} options={VIEWS} onChange={(v) => set({ view: v })} width="auto" />
           <div className="w-full">
             <Player controller={walk} stamp={(k) => `round ${k}`} />

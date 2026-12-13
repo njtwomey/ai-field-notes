@@ -9,7 +9,7 @@ import { clauseToString, solve } from 'omai-engine/logic'
 import { foilAlgorithm, foilClause, type FoilCandidate, type FoilLiteral } from 'omai-engine/logic/ilp'
 import { structure, type StructureEdge, type StructureNode } from 'omai-engine/scene'
 import { iterate } from 'omai-engine/trace'
-import { FigureFrame, Player, Select, StructureView, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, Player, StructureView, usePlayback, useTokens, Select } from 'omai-render/react'
 
 type Task = {
   label: string

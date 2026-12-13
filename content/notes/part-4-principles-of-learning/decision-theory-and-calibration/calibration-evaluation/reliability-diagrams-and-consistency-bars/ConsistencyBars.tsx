@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
@@ -117,7 +117,6 @@ export function ConsistencyBars() {
             min={0.4}
             max={2.5}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="cases"
@@ -127,7 +126,6 @@ export function ConsistencyBars() {
             max={5000}
             step={100}
             integer
-            slider={false}
           />
           <NumberField
             label="bins"
@@ -137,7 +135,6 @@ export function ConsistencyBars() {
             max={20}
             step={1}
             integer
-            slider={false}
           />
           <Choice label="binning" value={state.binning} options={BINNINGS} onChange={(v) => set({ binning: v })} />
         </>

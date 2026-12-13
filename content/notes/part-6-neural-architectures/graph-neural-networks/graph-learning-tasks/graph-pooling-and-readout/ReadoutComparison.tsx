@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { bareChart, slotColour } from '../../_shared/graph-drawing'
 import { circleLayout, drawingRange, graphLayers, useSlicedRun, type Drawing } from '../_shared/figure-helpers'
 import { DATA, LARGE, READOUTS, readoutRun, TEST, TRAIN, type Checkpoint, type Setup, type Task } from './readout-run'

@@ -41,7 +41,7 @@ export function DeletionMethodsExplorer() {
         [
           lines([
             {
-              name: 'benchmark p = 2% per column',
+              name: 'benchmark $p$ = 2% per column',
               x: dRange,
               y: benchmarkCurve2,
               colour: t.tab1,
@@ -49,14 +49,14 @@ export function DeletionMethodsExplorer() {
               width: 1.5,
             },
             {
-              name: `current rate p = ${(p * 100).toFixed(0)}% per column`,
+              name: `current rate $p$ = ${(p * 100).toFixed(0)}% per column`,
               x: dRange,
               y: currentCurveY,
               colour: t.tab0,
               width: 2.5,
             },
             {
-              name: 'benchmark p = 10% per column',
+              name: 'benchmark $p$ = 10% per column',
               x: dRange,
               y: benchmarkCurve10,
               colour: t.tab2,
@@ -69,7 +69,7 @@ export function DeletionMethodsExplorer() {
         {
           figure: fig,
           title: 'Complete-case retention vs feature dimensionality',
-          x: { label: 'feature dimension D', limits: [1, 60] },
+          x: { label: 'feature dimension $D$', limits: [1, 60] },
           y: { label: 'complete rows retained (%)', limits: [0, 100] },
         },
       ),
@@ -81,11 +81,11 @@ export function DeletionMethodsExplorer() {
       width="fill"
       height="auto"
       title="Exponential row loss in complete-case analysis"
-      caption="Under independent missingness across features with per-column rate p, the probability of retaining a complete row decays exponentially as (1 − p)^D. Even with a modest 5% missingness rate, scaling to D = 40 features discards over 87% of observations. Pairwise deletion preserves (1 − p)^2 ≈ 90% of records for each bivariate cell, but risks producing non-positive semi-definite covariance matrices."
+      caption="Under independent missingness across features with per-column rate $p$, the probability of retaining a complete row decays exponentially as $(1 - p)^D$. Even with a modest 5% missingness rate, scaling to $D = 40$ features discards over 87% of observations. Pairwise deletion preserves $(1 - p)^2 \approx$ 90% of records for each bivariate cell, but risks producing non-positive semi-definite covariance matrices."
       controls={
         <>
           <NumberField
-            label="missing per feature p"
+            label="missing per feature $p$"
             value={values.missingRate}
             onChange={(v) => set({ missingRate: v })}
             min={0.01}
@@ -93,7 +93,7 @@ export function DeletionMethodsExplorer() {
             step={0.01}
           />
           <NumberField
-            label="feature count D"
+            label="feature count $D$"
             value={values.numFeatures}
             onChange={(v) => set({ numFeatures: v })}
             min={2}
@@ -101,7 +101,7 @@ export function DeletionMethodsExplorer() {
             integer
           />
           <NumberField
-            label="sample size N"
+            label="sample size $N$"
             value={values.totalRows}
             onChange={(v) => set({ totalRows: v })}
             min={100}
@@ -111,10 +111,13 @@ export function DeletionMethodsExplorer() {
         </>
       }
       readouts={[
-        { label: 'complete cases N_cc', value: `${retainedRows} (${(retentionFraction * 100).toFixed(1)}%)` },
+        { label: 'complete cases $N_{cc}$', value: `${retainedRows} (${(retentionFraction * 100).toFixed(1)}%)` },
         { label: 'discarded rows', value: `${N - retainedRows} (${(lostFraction * 100).toFixed(1)}%)` },
-        { label: 'pairwise cell N_jk', value: `${pairwiseRows} (${(pairwiseFraction * 100).toFixed(1)}%)` },
-        { label: 'relative efficiency N_cc / N_jk', value: `${(retentionFraction / pairwiseFraction).toFixed(3)}` },
+        { label: 'pairwise cell $N_{jk}$', value: `${pairwiseRows} (${(pairwiseFraction * 100).toFixed(1)}%)` },
+        {
+          label: 'relative efficiency $N_{cc} / N_{jk}$',
+          value: `${(retentionFraction / pairwiseFraction).toFixed(3)}`,
+        },
       ]}
     >
       <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />

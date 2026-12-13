@@ -317,7 +317,6 @@ export function LqgSpecimen() {
               min={0}
               max={9999}
               integer
-              slider={false}
             />
           </ControlPanel>
           <ControlPanel title="2 · design" columns={3}>
@@ -345,7 +344,6 @@ export function LqgSpecimen() {
               max={5000}
               integer
               ladder={[100, 300, 1000]}
-              slider={false}
             />
           </ControlPanel>
           <ControlPanel title="3 · time t" columns={1}>

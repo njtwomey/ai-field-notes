@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Tensor } from 'omai-engine/tensor'
-import { Controls, Readouts, Select, type ReadoutItem } from 'omai-render/react'
+import { Controls, Readouts, type ReadoutItem, Select } from 'omai-render/react'
 import { TENSOR_MODES, TensorPanel, type TensorMode } from './TensorView'
 
 export type MatrixDecompositionPanelProps = {

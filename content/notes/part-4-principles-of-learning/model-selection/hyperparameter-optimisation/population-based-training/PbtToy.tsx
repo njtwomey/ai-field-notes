@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -165,7 +165,6 @@ export function PbtToy() {
               min={2}
               max={10}
               integer
-              slider={false}
               ladder={[2, 4, 10]}
             />
             <Select label="explore" value={explore} options={EXPLORE} onChange={(v) => set({ explore: v })} />
@@ -176,7 +175,6 @@ export function PbtToy() {
               min={1}
               max={20}
               integer
-              slider={false}
               ladder={[2, 4, 8]}
             />
             <NumberField
@@ -186,18 +184,9 @@ export function PbtToy() {
               min={10}
               max={300}
               integer
-              slider={false}
               ladder={[40, 60, 120]}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </div>
           <Player controller={pb} stamp={(f) => `step ${f}`} />
         </div>

@@ -111,7 +111,7 @@ export function CompareLearners() {
         {
           figure: fig,
           x: { label: 'sparsity exponent', limits: [0, 2.5] },
-          y: { label: 'regret after T rounds', limits: y },
+          y: { label: 'regret after $T$ rounds', limits: y },
         },
       )
     },
@@ -125,7 +125,7 @@ export function CompareLearners() {
       width="fill"
       height="auto"
       title="Four online learners on one logistic stream"
-      caption="Logistic losses on d binary-sign features: feature i is active with probability max(0.01, i^(−sparsity)), and rare features carry larger weights. The generating weights turn by drift quarter turns over the stream. Regret is measured against the logistic fit to the whole stream. Left: cumulative regret at the chosen settings. Right: regret after T rounds for six sparsity exponents, with the same step sizes; drag the vertical line to choose the sparsity shown on the left. Dense features (exponent 0) favour plain online gradient descent and FTRL. Once rare features matter, AdaGrad's per-coordinate steps and the online Newton step's full preconditioner reach their weights quickly and finish with a fraction of the regret. With drift, the fixed comparator is a weak target and the adaptive learners finish below it."
+      caption="Logistic losses on $d$ binary-sign features: feature $i$ is active with probability $\max(0.01, i^{-\mathrm{sparsity}})$, and rare features carry larger weights. The generating weights turn by drift quarter turns over the stream. Regret is measured against the logistic fit to the whole stream. Left: cumulative regret at the chosen settings. Right: regret after $T$ rounds for six sparsity exponents, with the same step sizes; drag the vertical line to choose the sparsity shown on the left. Dense features (exponent 0) favour plain online gradient descent and FTRL. Once rare features matter, AdaGrad's per-coordinate steps and the online Newton step's full preconditioner reach their weights quickly and finish with a fraction of the regret. With drift, the fixed comparator is a weak target and the adaptive learners finish below it."
       controls={
         <>
           <NumberField
@@ -145,7 +145,7 @@ export function CompareLearners() {
             step={0.25}
           />
           <NumberField
-            label="features d"
+            label="features $d$"
             value={dim}
             onChange={(v) => set({ dim: v })}
             min={2}
@@ -155,7 +155,7 @@ export function CompareLearners() {
             ladder={[5, 20, 40]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={200}
@@ -165,7 +165,7 @@ export function CompareLearners() {
             ladder={[500, 2000, 4000]}
           />
           <NumberField
-            label="OGD: η_t = c/√t, c"
+            label="OGD: $\eta_t = c/\sqrt{t}$, $c$"
             value={ogdRate}
             onChange={(v) => set({ ogdRate: v })}
             min={0.01}
@@ -174,7 +174,7 @@ export function CompareLearners() {
             ladder={[0.1, 1, 3]}
           />
           <NumberField
-            label="AdaGrad η"
+            label="AdaGrad $\eta$"
             value={adagradEta}
             onChange={(v) => set({ adagradEta: v })}
             min={0.01}
@@ -183,7 +183,7 @@ export function CompareLearners() {
             ladder={[0.3, 1, 7]}
           />
           <NumberField
-            label="Newton step γ"
+            label="Newton step $\gamma$"
             value={onsGamma}
             onChange={(v) => set({ onsGamma: v })}
             min={0.01}
@@ -192,7 +192,7 @@ export function CompareLearners() {
             ladder={[0.1, 0.3, 1]}
           />
           <NumberField
-            label="FTRL: η_t = c/√t, c"
+            label="FTRL: $\eta_t = c/\sqrt{t}$, $c$"
             value={ftrlRate}
             onChange={(v) => set({ ftrlRate: v })}
             min={0.01}
@@ -209,7 +209,7 @@ export function CompareLearners() {
         { label: 'online Newton step', value: last(run?.ons) },
         { label: 'FTRL', value: last(run?.ftrl) },
         {
-          label: 'comparator |u|₂ (max |uᵢ|)',
+          label: 'comparator $\\|u\\|_2$ ($\\max_i |u_i|$)',
           value: run ? `${formatNumber(run.comparatorNorm)} (${formatNumber(run.comparatorMax)})` : '…',
         },
       ]}

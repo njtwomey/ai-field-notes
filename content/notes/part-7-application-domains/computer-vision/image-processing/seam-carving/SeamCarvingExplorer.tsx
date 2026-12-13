@@ -4,17 +4,17 @@ import { cartesian, heatmap, image, lines as lineLayer } from 'omai-render/chart
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   DraggableLine,
   DraggablePoints,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useOverlay,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {

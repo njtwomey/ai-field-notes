@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { MathText } from '@/components/content/MathText'
 
 type Scenario = 'cardinality' | 'collinear'
 type MeasureKey = 'mdi' | 'mda' | 'dropcol' | 'conditional'
@@ -29,8 +30,8 @@ const SCENARIO_DATA: Record<
     features: [
       {
         id: 'signal',
-        name: 'X_signal (True Binary)',
-        description: 'Ground-truth binary driver (r = 0.72 with Y)',
+        name: '$X_{\\mathrm{signal}}$ (True Binary)',
+        description: 'Ground-truth binary driver ($r = 0.72$ with $Y$)',
         mdiScore: 0.35,
         mdaScore: 0.78,
         dropColScore: 0.75,
@@ -39,7 +40,7 @@ const SCENARIO_DATA: Record<
       },
       {
         id: 'cat_noise',
-        name: 'X_id (Random 80 Levels)',
+        name: '$X_{\\mathrm{id}}$ (Random 80 Levels)',
         description: 'Uniform random ID numbers (pure noise, 0 true signal)',
         mdiScore: 0.55, // SEVERE MDI BIAS! Overfitting in-sample splits
         mdaScore: -0.02,
@@ -49,8 +50,8 @@ const SCENARIO_DATA: Record<
       },
       {
         id: 'cont_noise',
-        name: 'X_noise (Continuous Gaussian)',
-        description: 'White noise N(0,1) offering many threshold cutpoints',
+        name: '$X_{\\mathrm{noise}}$ (Continuous Gaussian)',
+        description: 'White noise $\\mathcal{N}(0, 1)$ offering many threshold cutpoints',
         mdiScore: 0.1,
         mdaScore: 0.01,
         dropColScore: 0.0,
@@ -62,12 +63,12 @@ const SCENARIO_DATA: Record<
   collinear: {
     title: 'Collinear Masking & Redundancy',
     description:
-      'Features X1 and X2 are collinear duplicates (r = 0.95). X3 is an independent secondary predictor. Observe how drop-column conceals collinear drivers.',
+      'Features $X_1$ and $X_2$ are collinear duplicates ($r = 0.95$). $X_3$ is an independent secondary predictor. Observe how drop-column conceals collinear drivers.',
     features: [
       {
         id: 'x1',
-        name: 'X1 (Primary Driver)',
-        description: 'Core linear signal; r = 0.95 correlated with X2',
+        name: '$X_1$ (Primary Driver)',
+        description: 'Core linear signal; $r = 0.95$ correlated with $X_2$',
         mdiScore: 0.42,
         mdaScore: 0.28,
         dropColScore: 0.03, // Drop-column masked by X2!
@@ -76,8 +77,8 @@ const SCENARIO_DATA: Record<
       },
       {
         id: 'x2',
-        name: 'X2 (Collinear Duplicate)',
-        description: 'Duplicate readout of X1 + 5% sensor noise',
+        name: '$X_2$ (Collinear Duplicate)',
+        description: 'Duplicate readout of $X_1$ + 5% sensor noise',
         mdiScore: 0.38,
         mdaScore: 0.24,
         dropColScore: 0.02, // Masked by X1!
@@ -86,8 +87,8 @@ const SCENARIO_DATA: Record<
       },
       {
         id: 'x3',
-        name: 'X3 (Independent Signal)',
-        description: 'Orthogonal secondary feature (r = 0.40 with Y)',
+        name: '$X_3$ (Independent Signal)',
+        description: 'Orthogonal secondary feature ($r = 0.40$ with $Y$)',
         mdiScore: 0.2,
         mdaScore: 0.48,
         dropColScore: 0.45,
@@ -119,7 +120,7 @@ const MEASURE_INFO: Record<
     name: 'MDA (Permutation)',
     subtitle: 'Out-of-Bag / Validation Accuracy Drop',
     computation:
-      'Evaluated on unseen validation data. Shuffles values of feature j across instances and computes performance degradation ΔLoss.',
+      'Evaluated on unseen validation data. Shuffles values of feature $j$ across instances and computes performance degradation $\\Delta$Loss.',
     collinearBehavior:
       'Unbiased by cardinality. However, permuting collinear features generates off-manifold impossible points, which can distort rankings.',
   },
@@ -129,7 +130,7 @@ const MEASURE_INFO: Record<
     computation:
       'The gold standard for marginal necessity: removes column j completely and trains a brand new model from scratch.',
     collinearBehavior:
-      'Exhibits severe collinear masking! When X1 is dropped, X2 effortlessly substitutes for it, making both appear uninformative (score ≈ 0).',
+      'Exhibits severe collinear masking! When $X_1$ is dropped, $X_2$ effortlessly substitutes for it, making both appear uninformative (score $\\approx 0$).',
   },
   conditional: {
     name: 'Conditional Permutation',
@@ -194,7 +195,7 @@ export default function ImportanceComparisonExplorer(): React.ReactElement {
             lineHeight: 1.45,
           }}
         >
-          {currentScenario.description}
+          <MathText text={currentScenario.description} />
         </p>
       </div>
 
@@ -335,9 +336,11 @@ export default function ImportanceComparisonExplorer(): React.ReactElement {
                   }}
                 >
                   <div>
-                    <span style={{ fontWeight: 600, color: feat.isNoise ? '#fda4af' : '#e2e8f0' }}>{feat.name}</span>
+                    <span style={{ fontWeight: 600, color: feat.isNoise ? '#fda4af' : '#e2e8f0' }}>
+                      <MathText text={feat.name} />
+                    </span>
                     <span style={{ fontSize: '0.7rem', color: '#94a3b8', marginLeft: '0.4rem' }}>
-                      ({feat.description})
+                      (<MathText text={feat.description} />)
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -404,7 +407,9 @@ export default function ImportanceComparisonExplorer(): React.ReactElement {
           }}
         >
           <strong style={{ display: 'block', color: '#38bdf8', marginBottom: '0.2rem' }}>How It Works:</strong>
-          <span style={{ color: '#cbd5e1' }}>{measureDetails.computation}</span>
+          <span style={{ color: '#cbd5e1' }}>
+            <MathText text={measureDetails.computation} />
+          </span>
         </div>
         <div
           style={{
@@ -415,7 +420,9 @@ export default function ImportanceComparisonExplorer(): React.ReactElement {
           }}
         >
           <strong style={{ display: 'block', color: '#f59e0b', marginBottom: '0.2rem' }}>Pathology & Pitfalls:</strong>
-          <span style={{ color: '#cbd5e1' }}>{measureDetails.collinearBehavior}</span>
+          <span style={{ color: '#cbd5e1' }}>
+            <MathText text={measureDetails.collinearBehavior} />
+          </span>
         </div>
       </div>
     </div>

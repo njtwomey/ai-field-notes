@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type ClinicalChallenge = 'informative_sampling' | 'immortal_time'
 
@@ -123,6 +123,7 @@ export function ClinicalHealthDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="EHR epidemiological challenge"
             value={values.clinicalChallenge}
             onChange={(v) => set({ clinicalChallenge: v })}

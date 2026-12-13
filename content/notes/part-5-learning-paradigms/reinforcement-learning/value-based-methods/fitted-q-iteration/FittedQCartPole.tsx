@@ -91,8 +91,8 @@ export function FittedQCartPole() {
           : [],
         {
           figure: fig,
-          title: 'return of the greedy policy of Q_k',
-          x: { label: 'iteration k', limits: [1, Math.max(2, K)] },
+          title: 'return of the greedy policy of $Q_k$',
+          x: { label: 'iteration $k$', limits: [1, Math.max(2, K)] },
           y: { label: 'steps balanced (mean return)', limits: [0, MAX_RETURN] },
         },
       ),
@@ -105,7 +105,7 @@ export function FittedQCartPole() {
         [
           lines([
             {
-              name: 'k-step bound (1 − γ^k)/(1 − γ)',
+              name: '$k$-step bound $(1 - \\gamma^k)/(1 - \\gamma)$',
               x: axis,
               y: bound,
               colour: t.muted,
@@ -125,8 +125,8 @@ export function FittedQCartPole() {
         ],
         {
           figure: fig,
-          title: 'fitted value max_a Q_k(s₀, a) of the start states',
-          x: { label: 'iteration k', limits: [1, Math.max(2, K)] },
+          title: 'fitted value $\\max_a Q_k(s_0, a)$ of the start states',
+          x: { label: 'iteration $k$', limits: [1, Math.max(2, K)] },
           y: { label: 'discounted return', limits: [0, 1 / (1 - g)] },
         },
       ),
@@ -138,7 +138,7 @@ export function FittedQCartPole() {
       width="fill"
       height="auto"
       title="Fitted Q-iteration on a batch of random cart-pole play"
-      caption={`A uniformly random policy plays the given number of CartPole-v1 episodes; the batch is the transitions it logs, about 20 to 25 per episode, with reward 1 per step and termination when the pole falls past 12° or the cart leaves the track. Fitted Q-iteration then never touches the environment again: iteration k regresses r + γ max_a' Q_{k−1}(s', a') on the logged state-action pairs, starting from Q_0 = 0. The three regressors are an ensemble of extremely randomised trees on the four state variables and the action, a single regression tree on the same inputs, and a ridge-regularised linear model with a separate weight vector per action. Left: after each iteration the greedy policy of Q_k runs on the real task for ${EVAL_EPISODES} episodes with the same start states (the time limit is 500 steps). Right: the mean of max_a Q_k(s₀, a) over the logged start states, against (1 − γ^k)/(1 − γ), the value of surviving k more steps and the largest value a k-step value can take. The trees' values track the bound because Q_k is a k-step value. The value of a cart-pole state falls off on both sides of upright, which a linear function cannot represent, so the linear model's greedy policy pushes one way and fails faster than random play. Drag the vertical line to read the curves at another iteration. Training runs in the background; the last result stays on screen.`}
+      caption={`A uniformly random policy plays the given number of CartPole-v1 episodes; the batch is the transitions it logs, about 20 to 25 per episode, with reward 1 per step and termination when the pole falls past 12° or the cart leaves the track. Fitted Q-iteration then never touches the environment again: iteration $k$ regresses $r + \\gamma \\max_{a'} Q_{k-1}(s', a')$ on the logged state-action pairs, starting from $Q_0 = 0$. The three regressors are an ensemble of extremely randomised trees on the four state variables and the action, a single regression tree on the same inputs, and a ridge-regularised linear model with a separate weight vector per action. Left: after each iteration the greedy policy of $Q_k$ runs on the real task for ${EVAL_EPISODES} episodes with the same start states (the time limit is 500 steps). Right: the mean of $\\max_a Q_k(s_0, a)$ over the logged start states, against $(1 - \\gamma^k)/(1 - \\gamma)$, the value of surviving $k$ more steps and the largest value a $k$-step value can take. The trees' values track the bound because $Q_k$ is a $k$-step value. The value of a cart-pole state falls off on both sides of upright, which a linear function cannot represent, so the linear model's greedy policy pushes one way and fails faster than random play. Drag the vertical line to read the curves at another iteration. Training runs in the background; the last result stays on screen.`}
       controls={
         <>
           <NumberField
@@ -152,7 +152,7 @@ export function FittedQCartPole() {
             ladder={[25, 100, 200]}
           />
           <NumberField
-            label="iterations K"
+            label="iterations $K$"
             value={iterations}
             onChange={(v) => set({ iterations: v, k: v })}
             min={2}
@@ -162,7 +162,7 @@ export function FittedQCartPole() {
             ladder={[10, 25, 40]}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.8}

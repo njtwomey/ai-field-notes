@@ -9,16 +9,16 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

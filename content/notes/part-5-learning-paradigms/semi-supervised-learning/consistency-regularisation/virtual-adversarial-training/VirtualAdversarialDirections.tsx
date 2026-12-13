@@ -94,7 +94,6 @@ export function VirtualAdversarialDirections() {
             max={5}
             integer
             ladder={[0, 1, 2]}
-            slider={false}
           />
           <Toggle label="add entropy minimisation" value={entropy} onChange={(v) => set({ entropy: v })} />
           <NumberField
@@ -104,7 +103,6 @@ export function VirtualAdversarialDirections() {
             min={0}
             max={30}
             ladder={[0.3, 1, 3]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -114,7 +112,6 @@ export function VirtualAdversarialDirections() {
             max={2000}
             integer
             ladder={[100, 400, 800]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -123,7 +120,6 @@ export function VirtualAdversarialDirections() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

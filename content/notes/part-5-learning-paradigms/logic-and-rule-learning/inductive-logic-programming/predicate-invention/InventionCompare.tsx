@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { solve } from 'omai-engine/logic'
-import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge } from '@/components/diagram/types'
 import { EXTENDED_FEMALE, EXTENDED_PARENT, familyDiagram } from '../_shared/family'
@@ -171,7 +171,6 @@ export function InventionCompare() {
             step={1}
             integer
             ladder={[2, 3, 4]}
-            slider={false}
           />
         </>
       }

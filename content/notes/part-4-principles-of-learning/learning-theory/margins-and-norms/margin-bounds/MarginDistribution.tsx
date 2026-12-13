@@ -222,7 +222,6 @@ export function MarginDistribution() {
             max={1000}
             log
             ladder={[0.001, 0.01, 0.1, 1, 10, 100]}
-            slider={false}
           />
           <NumberField
             label="training points m"
@@ -232,7 +231,6 @@ export function MarginDistribution() {
             max={2000}
             integer
             ladder={[50, 200, 1000]}
-            slider={false}
           />
           <NumberField
             label="margin scale γ"
@@ -242,15 +240,7 @@ export function MarginDistribution() {
             max={0.5}
             step={0.005}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={9999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
         </>
       }
       readouts={[

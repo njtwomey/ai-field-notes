@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points as pointLayer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   DraggablePoints,
   FigureFrame,
@@ -11,6 +10,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import { clusterSeries } from '../../_shared/groups'

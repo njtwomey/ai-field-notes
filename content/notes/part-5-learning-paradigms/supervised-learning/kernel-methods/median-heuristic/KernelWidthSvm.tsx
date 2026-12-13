@@ -6,11 +6,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useColourMode,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { DATA, experiment, FOLDS, GRID, NAMES, BINS, type DataName } from './widths'

@@ -29,7 +29,6 @@ import { band, cartesian, columns, lines, points, polygons } from 'omai-render/c
 import { extentOf, type Figure, padRange, type Range } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   ControlPanel,
   DraggablePoints,
   FigureFrame,
@@ -43,6 +42,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { EM_ITERATIONS, EM_TRUTH, type EmFitInput, type EmFitResult, emModel } from './em-fit'

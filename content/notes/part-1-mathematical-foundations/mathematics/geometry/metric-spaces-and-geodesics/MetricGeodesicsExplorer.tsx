@@ -9,8 +9,8 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -238,7 +238,13 @@ export function MetricGeodesicsExplorer() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Select label="Metric formulation" value={metricKind} onChange={setMetricKind} options={METRICS} />
+            <Select
+              width="fill"
+              label="Metric formulation"
+              value={metricKind}
+              onChange={setMetricKind}
+              options={METRICS}
+            />
             {metricKind === 'conformal' && (
               <>
                 <NumberField

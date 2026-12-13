@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type ModelingFocus = 'delayed_feedback' | 'negative_downsampling'
 
@@ -112,6 +112,7 @@ export function AdvertisingConversionVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="ad data challenge"
             value={values.modelingFocus}
             onChange={(v) => set({ modelingFocus: v })}

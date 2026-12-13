@@ -16,10 +16,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { FitRow } from './fit-row'

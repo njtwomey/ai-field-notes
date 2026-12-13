@@ -5,11 +5,11 @@ import {
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { learnFromFailures, type LffConstraint } from '../_shared/failures'
 import { ANCESTOR_TASK, LAST_TASK } from './tasks'

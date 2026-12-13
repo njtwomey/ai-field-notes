@@ -116,7 +116,6 @@ export function NearestNeighbourLimit() {
             integer
             log
             ladder={[10, 100, 1000, 10000]}
-            slider={false}
           />
           <NumberField
             label="class separation d′"
@@ -134,15 +133,7 @@ export function NearestNeighbourLimit() {
             max={X_RANGE[1]}
             step={0.01}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={9999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
         </>
       }
       readouts={[

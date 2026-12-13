@@ -10,7 +10,6 @@ import { bars, cartesian, lines, points, type Curve, type PointSet } from 'omai-
 import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -21,6 +20,7 @@ import {
   type ReadoutItem,
   useHeldRange,
   TrainControls,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

@@ -5,11 +5,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -207,12 +207,12 @@ export function CorpusCuration() {
       width="fill"
       height="auto"
       title="Curating the pretraining corpus"
-      caption={`An unlabelled pool of ${CONCEPTS} concepts on a ring, each a Gaussian blob of standard deviation 1, with concept k holding round(600 (k + 1)^−α) rows. A curation rule picks a pretraining subset of the given budget. A prototype layer (k-means with the given number of prototypes, the uniform-cluster objective of SwAV and DINO) is pretrained on the subset. Each prototype then takes the majority concept of ${LABELS_PER_CONCEPT} labelled rows per concept, and the probe classifies a balanced test set by nearest prototype. Left: the pool in grey, the first run's subset in colour and its prototypes as ink diamonds. Scores are means over the repeats; the right panel compares the subset's rows per concept with what a random subset takes in expectation. At α = 1.5 a random subset of 200 rows spends half its budget on concept 0, the prototypes crowd the head, and neighbouring tail concepts share prototypes. Hierarchical k-means, which needs no labels, brings the subset close to an even split and lifts the tail recall. The duplicate burst adds ${BURST_ROWS} near-copies of one point to concept 7: a random subset then spends a fifth of its budget on them, while the cluster-based rules cap them.`}
+      caption={`An unlabelled pool of ${CONCEPTS} concepts on a ring, each a Gaussian blob of standard deviation 1, with concept $k$ holding $\\mathrm{round}(600 (k + 1)^{-\\alpha})$ rows. A curation rule picks a pretraining subset of the given budget. A prototype layer (k-means with the given number of prototypes, the uniform-cluster objective of SwAV and DINO) is pretrained on the subset. Each prototype then takes the majority concept of ${LABELS_PER_CONCEPT} labelled rows per concept, and the probe classifies a balanced test set by nearest prototype. Left: the pool in grey, the first run's subset in colour and its prototypes as ink diamonds. Scores are means over the repeats; the right panel compares the subset's rows per concept with what a random subset takes in expectation. At $\\alpha = 1.5$ a random subset of 200 rows spends half its budget on concept 0, the prototypes crowd the head, and neighbouring tail concepts share prototypes. Hierarchical k-means, which needs no labels, brings the subset close to an even split and lifts the tail recall. The duplicate burst adds ${BURST_ROWS} near-copies of one point to concept 7: a random subset then spends a fifth of its budget on them, while the cluster-based rules cap them.`}
       controls={
         <>
           <Select label="curation rule" value={method} options={RULES} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="power-law exponent α"
+            label="power-law exponent $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -229,7 +229,6 @@ export function CorpusCuration() {
             max={800}
             integer
             ladder={[100, 200, 400]}
-            slider={false}
           />
           <NumberField
             label="prototypes"
@@ -248,7 +247,6 @@ export function CorpusCuration() {
             max={30}
             integer
             ladder={[1, 10, 20]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} integer />
         </>

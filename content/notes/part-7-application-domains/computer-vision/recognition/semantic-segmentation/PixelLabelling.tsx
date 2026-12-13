@@ -6,12 +6,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import palette from '@design/palette.json'

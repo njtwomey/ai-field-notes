@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'cartography_map' | 'epoch_trajectories' | 'forgetting_distribution'
 
@@ -70,8 +70,8 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
         stat2,
         stat3,
         warning,
-        axisXLabel: 'Model Confidence mu_i: Mean True-Class Probability (%)',
-        axisYLabel: 'Variability sigma_i: Std Dev of Probability (%)',
+        axisXLabel: 'Model Confidence $\\mu_i$: Mean True-Class Probability (%)',
+        axisYLabel: 'Variability $\\sigma_i$: Std Dev of Probability (%)',
         xRange: [0, 100] as [number, number],
         yRange: [0, 50] as [number, number],
       }
@@ -103,8 +103,8 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
         stat2: 'Ambiguous: oscillates across epochs',
         stat3: 'Label error: resists fit until memorization',
         warning: 'Sudden late memorization of low-probability examples signals overfitting on label noise',
-        axisXLabel: 'Training Epoch e',
-        axisYLabel: 'True-Class Softmax Probability P(y = y_i) [%]',
+        axisXLabel: 'Training Epoch $e$',
+        axisYLabel: 'True-Class Softmax Probability $P(y = y_i)$ [%]',
         xRange: [1, 21] as [number, number],
         yRange: [0, 105] as [number, number],
       }
@@ -198,7 +198,7 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
             onChange={(v) => set({ selectedCohort: v })}
           />
           <NumberField
-            label="training observation epochs E"
+            label="training observation epochs $E$"
             value={values.epochCount}
             onChange={(v) => set({ epochCount: v })}
             min={5}

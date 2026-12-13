@@ -73,11 +73,11 @@ export function IpsClicks() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'true relevance r', x: IDX, y: REL, colour: t.fg }]),
+          lines([{ name: 'true relevance $r$', x: IDX, y: REL, colour: t.fg }]),
           points([
             { name: 'naive click rate', x: IDX, y: one.naive, colour: t.tab0 },
             { name: 'IPS estimate', x: IDX, y: one.ips, colour: t.tab1 },
-            { name: `clipped IPS (τ = ${tau})`, x: IDX, y: one.clipped, colour: t.tab2 },
+            { name: `clipped IPS ($\\tau$ = ${tau})`, x: IDX, y: one.clipped, colour: t.tab2 },
           ]),
         ],
         {
@@ -97,7 +97,7 @@ export function IpsClicks() {
       controls={
         <>
           <NumberField
-            label="position bias η"
+            label="position bias $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0}
@@ -122,7 +122,7 @@ export function IpsClicks() {
             step={0.02}
           />
           <NumberField
-            label="clipping cap τ"
+            label="clipping cap $\tau$"
             value={tau}
             onChange={(v) => set({ tau: v })}
             min={1}
@@ -140,7 +140,7 @@ export function IpsClicks() {
         { label: 'spread IPS', value: formatNumber(spread.ips) },
         { label: 'spread clipped', value: formatNumber(spread.clipped) },
       ]}
-      caption="Ten items are shown in every session, ranked by a logging model that orders them by true relevance plus noise, so the most relevant items usually sit at the top. Clicks follow the position-based model with examination π(k) = k^(−η). The naive click rate estimates π(k)·r, not r, and collapses for items that are usually low in the list. Weighting each click by 1/π(k) removes the bias, at the cost of spread: the readout gives the standard deviation of each estimator over 20 independent logs. Capping weights at τ trades some of the bias back for lower spread."
+      caption="Ten items are shown in every session, ranked by a logging model that orders them by true relevance plus noise, so the most relevant items usually sit at the top. Clicks follow the position-based model with examination $\pi(k) = k^{-\eta}$. The naive click rate estimates $\pi(k) r$, not $r$, and collapses for items that are usually low in the list. Weighting each click by $1/\pi(k)$ removes the bias, at the cost of spread: the readout gives the standard deviation of each estimator over 20 independent logs. Capping weights at $\tau$ trades some of the bias back for lower spread."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

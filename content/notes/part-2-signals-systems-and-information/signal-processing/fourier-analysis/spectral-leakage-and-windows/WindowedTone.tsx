@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rfft } from 'omai-engine/numerics/fourier'
@@ -97,7 +97,13 @@ export function WindowedTone() {
       caption="A cosine analysed with 64 samples. When its frequency falls exactly on a bin, the DFT (points) shows one clean line; anywhere between bins, the window's own spectrum (line) is sampled off its peak and energy leaks into every bin. Tapered windows push the far leakage down by tens of decibels at the price of a wider main lobe. Drag the tone or use the slider."
       controls={
         <>
-          <Select label="window" value={values.taper} options={TAPERS} onChange={(v) => set({ taper: v })} />
+          <Select
+            width="auto"
+            label="window"
+            value={values.taper}
+            options={TAPERS}
+            onChange={(v) => set({ taper: v })}
+          />
           <NumberField
             label="tone frequency (bins)"
             value={values.bin}

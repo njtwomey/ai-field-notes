@@ -2,7 +2,15 @@ import { RotateCcw, StepForward } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
@@ -198,9 +206,7 @@ export function IsingLattice() {
       cartesian(
         [
           lines([{ name: 'Onsager–Yang |m|, infinite lattice', x: CURVE_T, y: CURVE_M, colour: tk.tab2 }]),
-          points([
-            { name: `simulated |m|, last ${WINDOW} sweeps`, x: [T], y: [meanAbsM], colour: tk.fg, size: 9 },
-          ]),
+          points([{ name: `simulated |m|, last ${WINDOW} sweeps`, x: [T], y: [meanAbsM], colour: tk.fg, size: 9 }]),
         ],
         {
           figure: fig,

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ControlPanel, FigureFrame, Select, Toggle, useParams } from 'omai-render/react'
+import { ControlPanel, FigureFrame, Toggle, useParams, Select } from 'omai-render/react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { evaluateFormula, formulaToString, parseFormula, truthTable, type Formula } from 'omai-engine/logic'

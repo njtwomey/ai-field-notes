@@ -61,7 +61,7 @@ export function Ar2Triangle() {
           lines([
             { name: 'stationarity triangle', x: [-2, 0, 2, -2], y: [-1, 1, -1, -1], colour: t.tab0 },
             {
-              name: 'φ₁² + 4φ₂ = 0 (complex roots below)',
+              name: '$\\phi_1^2 + 4\\phi_2 = 0$ (complex roots below)',
               x: PARABOLA_X,
               y: PARABOLA_Y,
               colour: t.tab1,
@@ -70,40 +70,42 @@ export function Ar2Triangle() {
           ]),
           points([
             {
-              name: '(φ₁, φ₂)',
+              name: '$(\\phi_1, \\phi_2)$',
               x: [p1],
               y: [p2],
               colour: t.fg,
               symbol: 'diamond',
               size: 12,
-              labels: ['(φ₁, φ₂)'],
+              labels: ['$(\\phi_1, \\phi_2)$'],
               labelOffset: [8, -10],
               labelColour: t.fg,
             },
           ]),
         ],
-        { figure: fig, x: { label: 'φ₁', limits: X_RANGE }, y: { label: 'φ₂', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$\\phi_1$', limits: X_RANGE }, y: { label: '$\\phi_2$', limits: Y_RANGE } },
       ),
     [p1, p2, t],
   )
   const buildAcf = useCallback(
     (fig: Figure) =>
       cartesian(
-        r.acf ? [histogram(LAGS, { bins: LAG_BINS, weights: r.acf, name: 'ρ(h)', colour: t.tab0, opacity: 1 })] : [],
+        r.acf
+          ? [histogram(LAGS, { bins: LAG_BINS, weights: r.acf, name: '$\\rho(h)$', colour: t.tab0, opacity: 1 })]
+          : [],
         {
           figure: fig,
-          x: { label: 'lag h', limits: [0.5, H + 0.5] },
-          y: { label: 'ρ(h)', limits: [-1, 1] },
+          x: { label: 'lag $h$', limits: [0.5, H + 0.5] },
+          y: { label: '$\\rho(h)$', limits: [-1, 1] },
         },
       ),
     [r, t],
   )
   const buildPath = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'x_t', x: TIMES, y: r.x, colour: t.tab0 }])], {
+      cartesian([lines([{ name: '$x_t$', x: TIMES, y: r.x, colour: t.tab0 }])], {
         figure: fig,
-        x: { label: 't', limits: [1, N] },
-        y: { label: 'x_t', limits: pathY },
+        x: { label: '$t$', limits: [1, N] },
+        y: { label: '$x_t$', limits: pathY },
       }),
     [r, t, pathY],
   )
@@ -116,7 +118,7 @@ export function Ar2Triangle() {
       controls={
         <>
           <NumberField
-            label="φ₁"
+            label="$\phi_1$"
             value={p1}
             onChange={(v) => set({ phi1: v })}
             min={X_RANGE[0]}
@@ -124,7 +126,7 @@ export function Ar2Triangle() {
             step={0.01}
           />
           <NumberField
-            label="φ₂"
+            label="$\phi_2$"
             value={p2}
             onChange={(v) => set({ phi2: v })}
             min={Y_RANGE[0]}
@@ -135,12 +137,12 @@ export function Ar2Triangle() {
         </>
       }
       readouts={[
-        { label: 'roots of 1 − φ₁z − φ₂z²', value: rootText || 'none' },
+        { label: 'roots of $1 - \\phi_1 z - \\phi_2 z^2$', value: rootText || 'none' },
         { label: 'smallest root modulus', value: moduli.length ? formatNumber(Math.min(...moduli)) : '∞' },
         { label: 'stationary', value: stationary ? 'yes' : 'no' },
-        { label: 'ACF period 2π/ω', value: period && stationary ? formatNumber(period) : '—' },
+        { label: 'ACF period $2\\pi/\\omega$', value: period && stationary ? formatNumber(period) : '—' },
       ]}
-      caption="Drag the point, or use the sliders, to set φ₁ and φ₂ in x_t = φ₁x_{t−1} + φ₂x_{t−2} + ε_t. Inside the triangle both roots of 1 − φ₁z − φ₂z² lie outside the unit circle and the process is stationary. Above the dashed parabola the roots are real and the ACF decays as a mix of two exponentials. Below it the roots are complex and the ACF is a damped cosine, so the path shows pseudo-cycles. Outside the triangle the path explodes and no ACF exists."
+      caption="Drag the point, or use the sliders, to set $\phi_1$ and $\phi_2$ in $x_t = \phi_1 x_{t-1} + \phi_2 x_{t-2} + \varepsilon_t$. Inside the triangle both roots of $1 - \phi_1 z - \phi_2 z^2$ lie outside the unit circle and the process is stationary. Above the dashed parabola the roots are real and the ACF decays as a mix of two exponentials. Below it the roots are complex and the ACF is a damped cosine, so the path shows pseudo-cycles. Outside the triangle the path explodes and no ACF exists."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

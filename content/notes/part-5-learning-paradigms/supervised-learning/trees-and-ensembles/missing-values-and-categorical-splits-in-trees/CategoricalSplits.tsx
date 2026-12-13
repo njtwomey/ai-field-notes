@@ -89,7 +89,6 @@ export function CategoricalSplits() {
             step={50}
             integer
             ladder={[100, 300, 1000]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={50} step={1} integer />
         </>

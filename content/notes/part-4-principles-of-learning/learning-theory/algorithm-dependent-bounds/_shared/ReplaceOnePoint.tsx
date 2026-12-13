@@ -14,9 +14,9 @@ import {
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -135,7 +135,6 @@ export function ReplaceOnePoint({ learner = 'least-squares' }: { learner?: Learn
               max={100}
               log
               ladder={[0.001, 0.01, 0.1, 1, 10]}
-              slider={false}
             />
           )}
           <NumberField
@@ -146,17 +145,8 @@ export function ReplaceOnePoint({ learner = 'least-squares' }: { learner?: Learn
             max={200}
             integer
             ladder={[10, 20, 50, 200]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={values.seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

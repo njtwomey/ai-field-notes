@@ -76,10 +76,10 @@ export function CoinBetting() {
       return cartesian(
         run
           ? [
-              points([{ name: 'targets z_t', x: ts, y: run.targets, colour: t.muted, size: 3, opacity: 0.35 }]),
+              points([{ name: 'targets $z_t$', x: ts, y: run.targets, colour: t.muted, size: 3, opacity: 0.35 }]),
               lines([
                 {
-                  name: 'gradient descent, constant η',
+                  name: 'gradient descent, constant $\\eta$',
                   x: ts,
                   y: run.ogdPlays,
                   colour: learnerColour(t, 'ogd'),
@@ -99,8 +99,8 @@ export function CoinBetting() {
           : [],
         {
           figure: fig,
-          x: { label: 'round t', limits: [1, Math.max(2, rounds)] },
-          y: { label: 'play w_t', limits: yPlays },
+          x: { label: 'round $t$', limits: [1, Math.max(2, rounds)] },
+          y: { label: 'play $w_t$', limits: yPlays },
         },
       )
     },
@@ -143,12 +143,12 @@ export function CoinBetting() {
                   opacity: op,
                 },
               ]),
-              points([{ name: 'current η', x: [eta], y: [current], colour: t.fg, symbol: 'diamond', size: 12 }]),
+              points([{ name: 'current $\\eta$', x: [eta], y: [current], colour: t.fg, symbol: 'diamond', size: 12 }]),
             ]
           : [],
         {
           figure: fig,
-          x: { label: 'gradient-descent step size η', scale: 'log', limits: [1e-3, 1e2] },
+          x: { label: 'gradient-descent step size $\\eta$', scale: 'log', limits: [1e-3, 1e2] },
           y: { label: 'regret after T rounds', scale: 'log', limits: [Math.max(1, lo / 2), hi * 2] },
         },
       )
@@ -163,7 +163,7 @@ export function CoinBetting() {
       width="fill"
       height="auto"
       title="Betting on the negative gradient"
-      caption="Absolute losses f_t(w) = |w − z_t| on the whole real line, with targets z_t scattered around a centre (drag the horizontal line, or type it). The gradients are ±1, so G = 1, but no diameter D bounds the comparator. Left: plays of gradient descent with a constant step η from w = 0 (blue), and of the Krichevsky–Trofimov coin bettor (purple), which bets a fraction of its wealth equal to the average past negative gradient. Right: the regret of gradient descent after T rounds for 21 step sizes (the diamond is the current η), against the bettor's regret, which has no step size to choose, and its guarantee (dashed). Move the centre from 0.3 to 30: the best step size moves by a factor of 100, and the bettor stays within a small factor of the best one at every scale."
+      caption="Absolute losses $f_t(w) = |w - z_t|$ on the whole real line, with targets $z_t$ scattered around a centre (drag the horizontal line, or type it). The gradients are $\pm 1$, so $G = 1$, but no diameter $D$ bounds the comparator. Left: plays of gradient descent with a constant step $\eta$ from $w = 0$ (blue), and of the Krichevsky–Trofimov coin bettor (purple), which bets a fraction of its wealth equal to the average past negative gradient. Right: the regret of gradient descent after $T$ rounds for 21 step sizes (the diamond is the current $\eta$), against the bettor's regret, which has no step size to choose, and its guarantee (dashed). Move the centre from 0.3 to 30: the best step size moves by a factor of 100, and the bettor stays within a small factor of the best one at every scale."
       controls={
         <>
           <NumberField
@@ -175,7 +175,7 @@ export function CoinBetting() {
             step={0.1}
           />
           <NumberField
-            label="gradient-descent η"
+            label="gradient-descent $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.001}
@@ -192,7 +192,7 @@ export function CoinBetting() {
             step={0.1}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={50}
@@ -202,7 +202,7 @@ export function CoinBetting() {
             ladder={[200, 1000, 5000]}
           />
           <NumberField
-            label="initial wealth ε"
+            label="initial wealth $\varepsilon$"
             value={initialWealth}
             onChange={(v) => set({ initialWealth: v })}
             min={0.01}
@@ -218,7 +218,7 @@ export function CoinBetting() {
         { label: 'regret, gradient descent', value: last(run?.ogdRegret) },
         { label: 'regret, coin bettor', value: last(run?.coinRegret) },
         {
-          label: 'oracle-tuned rate |u|G√T',
+          label: 'oracle-tuned rate $|u| G \\sqrt{T}$',
           value: run ? formatNumber(Math.abs(run.comparator) * Math.sqrt(rounds)) : '…',
         },
         { label: 'KT guarantee', value: sweep ? formatNumber(sweep.bound) : '…' },

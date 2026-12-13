@@ -9,15 +9,15 @@ import { cartesian, heatmap, lines, points, type Layer, type PointSet, columns }
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

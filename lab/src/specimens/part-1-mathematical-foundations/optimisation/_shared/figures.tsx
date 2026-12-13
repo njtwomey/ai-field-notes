@@ -35,7 +35,6 @@ import { iterate, type Algorithm } from 'omai-engine/trace'
 import { cartesian, heatmap, lines, points, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggablePoints,
   DraggableLine,
@@ -44,12 +43,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
   type ReadoutItem,
   useSettled,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 

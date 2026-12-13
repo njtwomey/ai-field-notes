@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, rug } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rootMeanSquaredError } from 'omai-engine/metrics'
 import { cubicSpline, interp, pchip } from 'omai-engine/numerics/interpolate'
@@ -117,7 +117,6 @@ export function ResampleGaps() {
             min={0.05}
             max={2}
             ladder={[0.1, 0.25, 0.5, 1]}
-            slider={false}
           />
           <NumberField
             label="samples"
@@ -127,7 +126,6 @@ export function ResampleGaps() {
             max={200}
             integer
             ladder={[20, 40, 100]}
-            slider={false}
           />
           <NumberField
             label="noise sd"
@@ -137,15 +135,7 @@ export function ResampleGaps() {
             max={0.5}
             step={0.01}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

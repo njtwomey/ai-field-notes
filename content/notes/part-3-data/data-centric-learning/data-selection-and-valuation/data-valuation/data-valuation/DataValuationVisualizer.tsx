@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'valuation_distribution' | 'loo_vs_shapley' | 'influence_test'
 
@@ -53,7 +53,7 @@ export function DataValuationVisualizer() {
             ? 'Heavy label contamination: negative Shapley tail drags down optimization'
             : 'Clear valuation separation: high-value anchors separate sharply from noise',
         axisXLabel: 'Dataset Centile Rank (1: Highest Value, 100: Lowest Value)',
-        axisYLabel: 'Data Shapley Marginal Contribution phi_i (x 10^-3)',
+        axisYLabel: 'Data Shapley Marginal Contribution $\\phi_i$ ($\\times 10^{-3}$)',
         xRange: [0, 102] as [number, number],
         yRange: [-65, 85] as [number, number],
       }
@@ -81,7 +81,7 @@ export function DataValuationVisualizer() {
           duplicateCount > 1
             ? 'CRITICAL LOO FLAW: Leave-One-Out assigns 0 value to critical data whenever duplicates exist'
             : 'Single copy: LOO and Shapley coincide',
-        axisXLabel: 'Identical Duplicate Copies Present (k)',
+        axisXLabel: 'Identical Duplicate Copies Present ($k$)',
         axisYLabel: 'Assigned Value per Copy',
         xRange: [0.5, 5.5] as [number, number],
         yRange: [-1, 12] as [number, number],
@@ -103,7 +103,7 @@ export function DataValuationVisualizer() {
         stat3: 'Approximation: iHVP via LiSSA',
         warning: 'Harmful training samples often reveal subtle misclassifications or opposing class artifacts',
         axisXLabel: 'Ranked Training Exemplar (1-5: Helpful, 6-10: Harmful)',
-        axisYLabel: 'Loss Influence I_loss(z_train, z_test)',
+        axisYLabel: 'Loss Influence $I_{\\mathrm{loss}}(z_{\\mathrm{train}}, z_{\\mathrm{test}})$',
         xRange: [0.5, 10.5] as [number, number],
         yRange: [-10, 11] as [number, number],
       }
@@ -180,7 +180,7 @@ export function DataValuationVisualizer() {
             integer
           />
           <NumberField
-            label="identical duplicate exemplar copies k"
+            label="identical duplicate exemplar copies $k$"
             value={duplicateCount}
             onChange={(v) => set({ duplicateCount: v })}
             min={1}

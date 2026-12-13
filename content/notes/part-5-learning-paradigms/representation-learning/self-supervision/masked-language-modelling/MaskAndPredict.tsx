@@ -5,11 +5,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -240,7 +240,6 @@ export function MaskAndPredict() {
             max={2000}
             integer
             ladder={[100, 250, 500, 1000]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -249,7 +248,6 @@ export function MaskAndPredict() {
             min={1e-4}
             max={0.1}
             ladder={[0.005, 0.01, 0.02, 0.05]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>

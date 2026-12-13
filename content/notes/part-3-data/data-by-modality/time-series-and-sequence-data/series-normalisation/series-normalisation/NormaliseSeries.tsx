@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { standardScaler } from 'omai-engine/learn/preprocessing'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { tensor, toFlat } from 'omai-engine/tensor'
@@ -111,17 +111,8 @@ export function NormaliseSeries() {
             max={60}
             integer
             ladder={[12, 24, 48]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={SERIES.map((s, k) => ({

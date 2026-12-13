@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, interpolateColours } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -266,7 +266,6 @@ export function SharpeningCoverage() {
               max={64}
               integer
               ladder={[2, 4, 8, 16, 32, 64]}
-              slider={false}
             />
             <NumberField
               label="learning rate"
@@ -276,7 +275,6 @@ export function SharpeningCoverage() {
               max={1}
               log
               ladder={[0.03, 0.1, 0.3]}
-              slider={false}
             />
             <NumberField
               label="steps"
@@ -286,7 +284,6 @@ export function SharpeningCoverage() {
               max={300}
               integer
               ladder={[40, 80, 160, 300]}
-              slider={false}
             />
             <NumberField
               label="KL weight β"
@@ -295,7 +292,6 @@ export function SharpeningCoverage() {
               min={0}
               max={1}
               ladder={[0, 0.01, 0.1, 0.5]}
-              slider={false}
             />
             <NumberField
               label="coverage density"
@@ -304,17 +300,8 @@ export function SharpeningCoverage() {
               min={0.05}
               max={0.9}
               ladder={[0.1, 0.25, 0.5]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </div>
           <Player
             controller={playback}

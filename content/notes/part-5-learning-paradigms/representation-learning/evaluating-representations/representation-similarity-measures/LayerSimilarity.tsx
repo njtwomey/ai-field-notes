@@ -3,17 +3,17 @@ import { cartesian, heatmap, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -183,13 +183,14 @@ export function LayerSimilarity() {
       width="fill"
       height="auto"
       title="Similarity indices between the layers of two networks"
-      caption={`Two networks with four tanh layers of 16 units are trained with Adam on the same 240 two-moons points; network B starts from another initialisation or is left untrained. Each layer is a 240 × 16 activation matrix (240 × 2 for the input and the logits). Left: the chosen index between layer i of network A (rows, input at the bottom) and layer j of network B (columns). Linear CKA, RBF CKA and Procrustes split the layers into an early block that still resembles the input and a late block that resembles the logits. At the defaults, mean CCA gives the input a similarity of 0.91 to 1.00 with every tanh layer, because a linear map of each recovers the two input coordinates almost exactly, and rates the two logit layers at 0.53, because it weights their low-variance direction as much as the class direction. Drag the diamond to pick a pair of layers. Right: all five indices for the pair, with network B's layer as trained (grey) and after the chosen transformation (blue). Rotation, isotropic scaling and a shift change none of them; stretching one unit changes every index except mean CCA, and a random invertible linear map leaves only mean CCA exactly unchanged.${
+      caption={`Two networks with four tanh layers of 16 units are trained with Adam on the same 240 two-moons points; network B starts from another initialisation or is left untrained. Each layer is a 240 × 16 activation matrix (240 × 2 for the input and the logits). Left: the chosen index between layer i of network A (rows, input at the bottom) and layer j of network B (columns). Linear CKA, RBF CKA and Procrustes split the layers into an early block that still resembles the input and a late block that resembles the logits. At the defaults, mean CCA gives the input a similarity of 0.91 to 1.00 with every tanh layer, because a linear map of each recovers the two input coordinates almost exactly, and rates the two logit layers at 0.53, because it weights their low-variance direction as much as the class direction. Drag the white circle to pick a pair of layers. Right: all five indices for the pair, with network B's layer as trained (grey) and after the chosen transformation (blue). Rotation, isotropic scaling and a shift change none of them; stretching one unit changes every index except mean CCA, and a random invertible linear map leaves only mean CCA exactly unchanged.${
         stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''
       }${job.phase === 'error' ? ` (The run failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Select label="left panel" value={measure} options={MEASURES} onChange={(v) => set({ measure: v })} />
           <Select
+            width="auto"
             label="transform B's layer"
             value={change}
             options={TRANSFORMS}

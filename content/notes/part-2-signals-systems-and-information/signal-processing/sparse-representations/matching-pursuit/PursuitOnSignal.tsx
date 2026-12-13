@@ -5,7 +5,6 @@ import { eye, toFlat } from 'omai-engine/tensor'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
@@ -13,6 +12,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { pursuitSteps, type PursuitStep } from './pursuitSteps'

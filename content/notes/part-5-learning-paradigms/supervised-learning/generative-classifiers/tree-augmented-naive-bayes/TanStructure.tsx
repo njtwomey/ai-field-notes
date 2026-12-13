@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FigureFrame, Player, Select, useParams, usePlayback } from 'omai-render/react'
+import { FigureFrame, Player, useParams, usePlayback, Select } from 'omai-render/react'
 import { MathText } from '@/components/content/MathText'
 import { link, variable } from '@/components/diagram/components'
 import { Diagram } from '@/components/diagram/Diagram'

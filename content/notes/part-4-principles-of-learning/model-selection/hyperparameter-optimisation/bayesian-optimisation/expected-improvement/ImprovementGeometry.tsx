@@ -161,7 +161,6 @@ export function ImprovementGeometry() {
             onChange={(v) => set({ xi: v })}
             min={0}
             max={1}
-            slider={false}
             ladder={[0, 0.05, 0.1, 0.25]}
           />
         </>

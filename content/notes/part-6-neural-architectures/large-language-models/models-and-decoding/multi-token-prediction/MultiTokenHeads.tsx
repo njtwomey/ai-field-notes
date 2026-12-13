@@ -101,7 +101,6 @@ export function MultiTokenHeads() {
             step={1}
             integer
             ladder={[2, 4, 6]}
-            slider={false}
           />
           <NumberField
             label="number of heads K"
@@ -112,7 +111,6 @@ export function MultiTokenHeads() {
             step={1}
             integer
             ladder={[1, 2, 4, 8]}
-            slider={false}
           />
         </>
       }

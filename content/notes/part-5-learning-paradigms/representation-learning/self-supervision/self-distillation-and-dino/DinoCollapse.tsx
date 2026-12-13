@@ -79,7 +79,7 @@ export function DinoCollapse() {
         [
           lines([
             {
-              name: 'uniform output, log K',
+              name: 'uniform output, $\\log K$',
               x: [0, end],
               y: [UNIFORM, UNIFORM],
               colour: t.muted,
@@ -130,7 +130,7 @@ export function DinoCollapse() {
         {
           figure: fig,
           title: 'prototype picked by the final teacher',
-          x: { label: 'prototype k', limits: [-0.5, PROTOTYPES - 0.5] },
+          x: { label: 'prototype $k$', limits: [-0.5, PROTOTYPES - 0.5] },
           y: { label: 'share of points', limits: [0, 1] },
           legend: false,
         },
@@ -143,27 +143,25 @@ export function DinoCollapse() {
       width="fill"
       height="auto"
       title="Centring and sharpening keep DINO from collapsing"
-      caption={`256 points in four Gaussian blobs. Student and teacher are the same network (two hidden layers of 32 ReLU units, ${PROTOTYPES} outputs); each training step jitters every point twice (Gaussian noise of sd 0.4) to make two views, and the student is trained with Adam to match, on one view, the teacher's centred and sharpened softmax on the other. The student temperature is 0.1; the teacher follows the student as a moving average with rate λ. Left: the mean entropy of the teacher's output per point, and the entropy of its output averaged over all points. Right: how the points split among the outputs under the final teacher. With centring and a teacher temperature of 0.04 the four blobs take four different outputs: each point's output is nearly one-hot (entropy near 0) and the average output is spread over four (entropy near log 4). Without centring every point takes the same output and both entropies fall to 0. With centring but a teacher temperature of 0.2, above the student's, every output becomes uniform and the per-point entropy rises to log 8.`}
+      caption={`256 points in four Gaussian blobs. Student and teacher are the same network (two hidden layers of 32 ReLU units, ${PROTOTYPES} outputs); each training step jitters every point twice (Gaussian noise of sd 0.4) to make two views, and the student is trained with Adam to match, on one view, the teacher's centred and sharpened softmax on the other. The student temperature is 0.1; the teacher follows the student as a moving average with rate $\\lambda$. Left: the mean entropy of the teacher's output per point, and the entropy of its output averaged over all points. Right: how the points split among the outputs under the final teacher. With centring and a teacher temperature of 0.04 the four blobs take four different outputs: each point's output is nearly one-hot (entropy near 0) and the average output is spread over four (entropy near log 4). Without centring every point takes the same output and both entropies fall to 0. With centring but a teacher temperature of 0.2, above the student's, every output becomes uniform and the per-point entropy rises to log 8.`}
       controls={
         <>
           <Toggle label="centring" value={centring} onChange={(v) => set({ centring: v })} />
           <NumberField
-            label="teacher temperature τ_t"
+            label="teacher temperature $\tau_t$"
             value={teacherTemperature}
             onChange={(v) => set({ teacherTemperature: v })}
             min={0.01}
             max={1}
             ladder={[0.04, 0.1, 0.2]}
-            slider={false}
           />
           <NumberField
-            label="teacher momentum λ"
+            label="teacher momentum $\lambda$"
             value={momentum}
             onChange={(v) => set({ momentum: v })}
             min={0}
             max={0.999}
             ladder={[0.9, 0.99, 0.996]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -173,7 +171,6 @@ export function DinoCollapse() {
             max={2000}
             integer
             ladder={[200, 400, 800]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -182,7 +179,6 @@ export function DinoCollapse() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>

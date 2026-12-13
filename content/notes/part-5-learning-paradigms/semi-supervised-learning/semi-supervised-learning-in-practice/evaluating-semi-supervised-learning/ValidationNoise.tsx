@@ -74,7 +74,6 @@ export function ValidationNoise() {
             min={0.5}
             max={0.99}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="true gap Δ"
@@ -84,7 +83,6 @@ export function ValidationNoise() {
             max={0.1}
             step={0.001}
             ladder={[0.005, 0.01, 0.02, 0.05]}
-            slider={false}
           />
           <NumberField
             label="correlation of the two models’ errors ρ"
@@ -93,7 +91,6 @@ export function ValidationNoise() {
             min={0}
             max={0.95}
             step={0.05}
-            slider={false}
           />
         </>
       }

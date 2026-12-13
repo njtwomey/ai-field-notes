@@ -174,7 +174,7 @@ export function HyperbandBrackets() {
       width="fill"
       height="auto"
       title="Hyperband's brackets and the hedge they buy"
-      caption="The table lists Hyperband's brackets for the maximum budget R and reduction factor η: bracket s starts n₀ configurations at budget R/η^s and runs successive halving, so each bracket spends about (s_max + 1)R. Its last two columns come from one run over a seeded family of learning curves at the chosen crossing κ: the final loss of the configuration each bracket returns, and whether the bracket's own best configuration reached its last rung. The chart averages over 20 seeds: each coloured line is one bracket repeated s_max + 1 times, which costs about as much as one Hyperband run; the ink line is Hyperband. The most aggressive bracket wins when early rankings hold (small κ) and collapses when curves cross; Hyperband is never the best and never far from it."
+      caption="The table lists Hyperband's brackets for the maximum budget R and reduction factor η: bracket s starts n₀ configurations at budget R/ηˢ and runs successive halving, so each bracket spends about (sₘₐₓ + 1)R. Its last two columns come from one run over a seeded family of learning curves at the chosen crossing κ: the final loss of the configuration each bracket returns, and whether the bracket's own best configuration reached its last rung. The chart averages over 20 seeds: each coloured line is one bracket repeated sₘₐₓ + 1 times, which costs about as much as one Hyperband run; the ink line is Hyperband. The most aggressive bracket wins when early rankings hold (small κ) and collapses when curves cross; Hyperband is never the best and never far from it."
       controls={
         <>
           <NumberField
@@ -185,7 +185,6 @@ export function HyperbandBrackets() {
             max={81}
             integer
             ladder={[9, 27, 81]}
-            slider={false}
           />
           <NumberField
             label="reduction factor η"
@@ -195,7 +194,6 @@ export function HyperbandBrackets() {
             max={4}
             integer
             ladder={[2, 3, 4]}
-            slider={false}
           />
           <NumberField
             label="crossing κ (this run)"
@@ -212,21 +210,12 @@ export function HyperbandBrackets() {
             min={0}
             max={0.1}
             ladder={[0, 0.01, 0.03]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'brackets s_max + 1', value: String(sMax + 1) },
+        { label: 'brackets sₘₐₓ + 1', value: String(sMax + 1) },
         { label: 'configurations started', value: String(configurations) },
         {
           label: 'total budget (resumed)',
@@ -247,7 +236,7 @@ export function HyperbandBrackets() {
           <TableHeader>
             <TableRow>
               <TableHead>bracket s</TableHead>
-              <TableHead>rungs n_i @ r_i</TableHead>
+              <TableHead>rungs nᵢ @ rᵢ</TableHead>
               <TableHead className="text-right">budget</TableHead>
               <TableHead className="text-right">resumed</TableHead>
               <TableHead className="text-right">returns (this run)</TableHead>

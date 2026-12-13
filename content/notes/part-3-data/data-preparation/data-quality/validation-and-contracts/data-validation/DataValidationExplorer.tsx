@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Select } from 'omai-render/react'
 
 type SchemaAnomaly = 'none' | 'type_mismatch' | 'duplicate_keys'
 

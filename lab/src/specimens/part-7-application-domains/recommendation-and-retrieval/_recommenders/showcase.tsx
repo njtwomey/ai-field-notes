@@ -13,10 +13,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'

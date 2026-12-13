@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'maup_scale' | 'ecological_fallacy' | 'dasymetric_error'
 
@@ -60,8 +60,8 @@ export function ArealAggregationVisualizer() {
         stat2: `Aggregated r = ${activeInflatedR.toFixed(2)}`,
         stat3: `Retained variance: ${activeVar.toFixed(0)}%`,
         insight: 'MAUP scale effect: coarse spatial averaging inflates correlation while erasing within-zone variance',
-        axisXLabel: 'Spatial Aggregation Units K (64=blocks, 2=states)',
-        axisYLabel: 'Aggregated Correlation r (%) & Variance (%)',
+        axisXLabel: 'Spatial Aggregation Units $K$ (64=blocks, 2=states)',
+        axisYLabel: 'Aggregated Correlation $r$ (%) & Variance (%)',
         xRange: [0, 68] as [number, number],
         yRange: [0, 105] as [number, number],
       }
@@ -88,8 +88,8 @@ export function ArealAggregationVisualizer() {
         stat2: 'Group-level slope: β_macro = +0.80',
         stat3: 'Individual slope: β_micro = -0.45',
         insight: 'Simpson paradox in space: ecological correlation does not reflect individual behavior',
-        axisXLabel: 'Sociodemographic Feature X (Group Mean)',
-        axisYLabel: 'Outcome Metric Y',
+        axisXLabel: 'Sociodemographic Feature $X$ (Group Mean)',
+        axisYLabel: 'Outcome Metric $Y$',
         xRange: [5, 85] as [number, number],
         yRange: [0, 95] as [number, number],
       }
@@ -131,7 +131,7 @@ export function ArealAggregationVisualizer() {
             {
               name:
                 mode === 'maup_scale'
-                  ? 'Observed Areal Correlation r (%)'
+                  ? 'Observed Areal Correlation $r$ (%)'
                   : mode === 'ecological_fallacy'
                     ? 'Ecological Macro Trend (Between-Zone Centroids)'
                     : 'Uniform Areal Weighting Disaggregation Error (%)',
@@ -173,9 +173,15 @@ export function ArealAggregationVisualizer() {
       title="Areal Aggregation: The Modifiable Areal Unit Problem and Ecological Fallacy"
       controls={
         <>
-          <Select label="areal aggregation analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="areal aggregation analysis"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
-            label="aggregation zones K / ecological grouping parameter / ancillary fidelity (%)"
+            label="aggregation zones $K$ / ecological grouping parameter / ancillary fidelity (%)"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={2}
@@ -184,7 +190,7 @@ export function ArealAggregationVisualizer() {
             integer
           />
           <NumberField
-            label="underlying individual correlation r_0 / unpopulated land proportion"
+            label="underlying individual correlation $r_0$ / unpopulated land proportion"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={1}

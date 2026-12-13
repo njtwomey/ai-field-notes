@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'bbox_formats' | 'mask_compression' | 'keypoint_loss'
 
@@ -154,6 +154,7 @@ export function ImageAnnotationFormatsVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="annotation format perspective"
             value={visualizerMode}
             options={MODES}

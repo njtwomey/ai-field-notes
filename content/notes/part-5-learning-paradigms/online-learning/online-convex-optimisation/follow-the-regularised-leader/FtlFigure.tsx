@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -80,8 +80,8 @@ export function FtlFigure() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [1, T] },
-          y: { label: 'decision w_t', limits: [-1.05, 1.05] },
+          x: { label: 'round $t$', limits: [1, T] },
+          y: { label: 'decision $w_t$', limits: [-1.05, 1.05] },
         },
       ),
     [result, tokens],
@@ -93,13 +93,13 @@ export function FtlFigure() {
           lines([
             { name: 'FTL', x: ROUNDS, y: result.regretFtl, colour: tokens.tab1 },
             { name: 'FTRL', x: ROUNDS, y: result.regretFtrl, colour: tokens.tab0 },
-            { name: 'FTRL bound 1/(2η) + ηt', x: ROUNDS, y: bound, colour: tokens.fg, dash: 'dashed' },
+            { name: 'FTRL bound $1/(2\\eta) + \\eta t$', x: ROUNDS, y: bound, colour: tokens.fg, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [1, T] },
-          y: { label: 'regret against best fixed w', limits: regretRange },
+          x: { label: 'round $t$', limits: [1, T] },
+          y: { label: 'regret against best fixed $w$', limits: regretRange },
         },
       ),
     [result, bound, regretRange, tokens],
@@ -110,16 +110,23 @@ export function FtlFigure() {
       width="fill"
       height="auto"
       title="Following the leader, with and without a regulariser"
-      caption="Linear losses f_t(w) = z_t w on the interval [−1, 1]. With alternating gradients (z₁ = ½, then −1, +1, …) the leader flips every round to the end that the next loss punishes, and FTL's regret grows by 1 per round. FTRL with ψ(w) = w²/2 plays −ηS_t, a damped version of the same decision, and its regret stays under the bound 1/(2η) + ηt. A large η makes FTRL behave like FTL; a tiny η makes it sit at 0. On random signs the leader rarely switches and FTL does well."
+      caption="Linear losses $f_t(w) = z_t w$ on the interval [−1, 1]. With alternating gradients ($z_1 = \frac{1}{2}$, then −1, +1, …) the leader flips every round to the end that the next loss punishes, and FTL's regret grows by 1 per round. FTRL with $\psi(w) = w^2/2$ plays $-\eta S_t$, a damped version of the same decision, and its regret stays under the bound $1/(2\eta) + \eta t$. A large $\eta$ makes FTRL behave like FTL; a tiny $\eta$ makes it sit at 0. On random signs the leader rarely switches and FTL does well."
       controls={
         <>
           <Choice
-            label="gradients z_t"
+            label="gradients $z_t$"
             value={values.sequence}
             options={SEQUENCES}
             onChange={(v) => set({ sequence: v })}
           />
-          <NumberField label="learning rate η" value={eta} onChange={(v) => set({ eta: v })} min={0.001} max={10} log />
+          <NumberField
+            label="learning rate $\eta$"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0.001}
+            max={10}
+            log
+          />
           {values.sequence === 'random' && (
             <NumberField
               label="seed"

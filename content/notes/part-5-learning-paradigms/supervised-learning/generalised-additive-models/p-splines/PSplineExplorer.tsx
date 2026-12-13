@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
   crossProduct,
@@ -17,9 +17,9 @@ import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 type Order = '1' | '2' | '3'
 const ORDER_OPTIONS = [
-  { value: '1' as const, label: 'd = 1' },
-  { value: '2' as const, label: 'd = 2' },
-  { value: '3' as const, label: 'd = 3' },
+  { value: '1' as const, label: '$d = 1$' },
+  { value: '2' as const, label: '$d = 2$' },
+  { value: '3' as const, label: '$d = 3$' },
 ]
 const N = 100
 const GRID = toFlat(linspace(0, 1, 201))
@@ -71,9 +71,11 @@ export function PSplineExplorer() {
             },
             { name: 'P-spline fit', x: GRID, y: curve, colour: tk.tab0 },
           ]),
-          points([{ name: 'coefficients β_k', x: centres, y: fit.coef, colour: tk.fg, symbol: 'diamond', size: 16 }]),
+          points([
+            { name: 'coefficients $\\beta_k$', x: centres, y: fit.coef, colour: tk.fg, symbol: 'diamond', size: 16 },
+          ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-0.25, 1.25] }, y: { label: 'y', limits: [-1.5, 3.5] } },
+        { figure: fig, x: { label: '$x$', limits: [-0.25, 1.25] }, y: { label: '$y$', limits: [-1.5, 3.5] } },
       ),
     [data, d, polyCurve, curve, centres, fit, tk],
   )
@@ -83,18 +85,11 @@ export function PSplineExplorer() {
       width="fill"
       height="auto"
       title="A P-spline and its polynomial limit"
-      caption={
-        <>
-          One hundred points from sin(2πx) + 2x² plus noise, fitted with p cubic B-splines on equally spaced knots and a
-          d-th order difference penalty on their coefficients (dark markers, placed at each B-spline&apos;s peak). As λ
-          grows the coefficients are forced onto a polynomial of degree d − 1 in k, and the fit tends to the dashed
-          least-squares polynomial of degree d − 1. The sums Σ xᵏ(ŷ − y) are zero for every k below d, whatever λ and p.
-        </>
-      }
+      caption="One hundred points from $\sin(2\pi x) + 2x^2$ plus noise, fitted with $p$ cubic B-splines on equally spaced knots and a $d$-th order difference penalty on their coefficients (dark markers, placed at each B-spline's peak). As $\lambda$ grows the coefficients are forced onto a polynomial of degree $d - 1$ in $k$, and the fit tends to the dashed least-squares polynomial of degree $d - 1$. The sums $\sum x^k(\hat{y} - y)$ are zero for every $k$ below $d$, whatever $\lambda$ and $p$."
       controls={
         <>
           <NumberField
-            label="basis functions p"
+            label="basis functions $p$"
             value={values.p}
             onChange={(v) => set({ p: v })}
             min={8}
@@ -109,7 +104,7 @@ export function PSplineExplorer() {
             onChange={(v) => set({ order: v })}
           />
           <NumberField
-            label="log₁₀ λ"
+            label="$\log_{10} \lambda$"
             value={values.logLambda}
             onChange={(v) => set({ logLambda: v })}
             min={-4}
@@ -124,7 +119,7 @@ export function PSplineExplorer() {
         { label: 'edf', value: formatNumber(fit.edf) },
         { label: 'max |fit − polynomial|', value: formatNumber(gap) },
         {
-          label: 'Σ xᵏ(ŷ − y), k = 0, 1, 2',
+          label: '$\\sum x^k(\\hat{y} - y)$, $k$ = 0, 1, 2',
           value: [0, 1, 2].map((k) => formatNumber(Math.abs(moment(k)) < 1e-6 ? 0 : moment(k))).join(', '),
         },
       ]}

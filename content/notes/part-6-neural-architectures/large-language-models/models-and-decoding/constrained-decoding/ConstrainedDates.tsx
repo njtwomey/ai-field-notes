@@ -169,7 +169,6 @@ export function ConstrainedDates() {
               step={1}
               integer
               ladder={[2, 3, 4, 5]}
-              slider={false}
             />
             <NumberField
               label="sample seed"
@@ -179,7 +178,6 @@ export function ConstrainedDates() {
               max={999}
               step={1}
               integer
-              slider={false}
             />
             <NumberField
               label="samples in the study"
@@ -190,7 +188,6 @@ export function ConstrainedDates() {
               step={100}
               integer
               ladder={[500, 1000, 2000]}
-              slider={false}
             />
           </div>
           <Player controller={playback} stamp={(k) => `token ${k + 1} of ${count}`} />

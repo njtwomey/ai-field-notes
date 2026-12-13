@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { bars, cartesian } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'

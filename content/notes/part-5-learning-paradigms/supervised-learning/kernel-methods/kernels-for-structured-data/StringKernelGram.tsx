@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { FAMILY, STRINGS, type StringKernelName, stringStudy } from '../_shared/structuredKernels'
 

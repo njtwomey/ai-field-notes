@@ -21,12 +21,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
   type ReadoutItem,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { directionField, nullclines, type Segments } from '@lab/drawing/fields'

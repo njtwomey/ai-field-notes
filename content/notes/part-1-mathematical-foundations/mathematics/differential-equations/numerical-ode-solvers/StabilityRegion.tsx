@@ -18,10 +18,10 @@ import {
   FigureFrame,
   inBox,
   ResponsiveChart,
-  Select,
   useColourMode,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { bdfAmplification, bdfRegion, type BdfMethod } from '../_shared/multistep-stability'
@@ -112,6 +112,7 @@ export function StabilityRegion() {
       height="auto"
       controls={
         <Select
+          width="auto"
           label="solver"
           value={method}
           options={STABILITY_METHODS.map((m) => ({ value: m.value, label: m.label }))}

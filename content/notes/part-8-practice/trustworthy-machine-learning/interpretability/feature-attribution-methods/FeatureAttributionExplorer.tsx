@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { interventionalValue, kernelShap, lime, shapleyValues, type PredictFunction } from 'omai-engine/explain'
 import { expit } from 'omai-engine/numerics/special'

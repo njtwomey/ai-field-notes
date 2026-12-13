@@ -9,9 +9,9 @@ import {
   orthogonalMatchingPursuit,
 } from 'omai-engine/optim'
 import { item, matmul, norm, sub, toFlat } from 'omai-engine/tensor'
-import { cartesian, histogram, type Layer, lines, points } from 'omai-render/charts'
+import { cartesian, columns, type Layer, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cosineSignal, dictionary, I, M, makeTruth, split, type DictId } from './mixture'
 
@@ -30,11 +30,11 @@ const METHODS: { value: Method; label: string }[] = [
   { value: 'iht', label: 'iterative hard thresholding' },
 ]
 
-/** Bars of width w centred at the positions xs (empty bins between them). */
+/** Bars of width w centred at the positions xs; negative heights hang below zero. */
 const barsAt = (xs: readonly number[], ys: readonly number[], w: number, name: string, colour: string): Layer =>
-  histogram(xs, { bins: xs.flatMap((x) => [x - w / 2, x + w / 2]), weights: [...ys], name, colour, opacity: 0.85 })
+  columns([{ x: xs, height: ys, width: w, name, colour, opacity: 0.85 }])
 
-/** A range that covers every value and zero (bar layers do not count their negative heights). */
+/** A range that covers every value and zero. */
 const rangeOf = (vs: readonly number[]): Range => niceRange(padRange(extentOf([0, ...vs]) ?? [-1, 1], 0.04))
 
 function code(D: number[][], y: number[], method: Method, s: number, steps: number, lambda: number): number[] {
@@ -195,8 +195,8 @@ export function SolverComparison() {
       caption="A signal of 64 samples made of a few cosines and a few spikes (grey dots), approximated over the spikes, the cosines of the orthonormal DCT, or both together (128 atoms). Top: the approximation (dashed) and its cosine part (orange line) and spike part (blue stems). Bottom: the coefficients each solver finds, cosines in orange and spikes in blue, with the true coefficients as black dots. Over one basis alone the code is dense; over the union, every method separates the two parts when the signal has few enough atoms, and fails in its own way when it has too many or when the penalty or step budget is wrong."
       controls={
         <>
-          <Select label="dictionary" value={dict} onChange={(v) => set({ dict: v })} options={DICTS} />
-          <Select label="method" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <Select width="auto" label="dictionary" value={dict} onChange={(v) => set({ dict: v })} options={DICTS} />
+          <Select width="auto" label="method" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
           {(method === 'omp' || method === 'iht') && (
             <NumberField
               label="non-zeros s"

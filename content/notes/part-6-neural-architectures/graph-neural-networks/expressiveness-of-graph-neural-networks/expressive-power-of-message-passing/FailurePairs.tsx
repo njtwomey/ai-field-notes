@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { randomWalkPositionalEncoding, triangles, type Graph } from 'omai-engine/graph'
 import { GCNConv, ginConv, globalPool, mlp, Tanh } from 'omai-engine/nn'

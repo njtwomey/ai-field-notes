@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -78,11 +78,11 @@ export function DecompositionExplorer() {
       cartesian(
         [
           lines([
-            { name: 'data y_t', x: TIMES, y: r.y, colour: tk.tab0, width: 2 },
+            { name: 'data $y_t$', x: TIMES, y: r.y, colour: tk.tab0, width: 2 },
             { name: 'trend (2×12 moving average)', x: INNER, y: r.trend, colour: tk.fg, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'month t', limits: X_LIMITS }, y: { label: 'y_t', limits: dataRange } },
+        { figure: fig, x: { label: 'month $t$', limits: X_LIMITS }, y: { label: '$y_t$', limits: dataRange } },
       ),
     [r, tk, dataRange],
   )
@@ -90,8 +90,8 @@ export function DecompositionExplorer() {
     (fig: Figure) =>
       cartesian([lines([{ name: 'seasonal', x: TIMES, y: r.seasonal, colour: tk.tab1, width: 2 }])], {
         figure: fig,
-        x: { label: 'month t', limits: X_LIMITS },
-        y: { label: state.form === 'additive' ? 'S_t' : 'S_t (ratio)', limits: seasonalRange },
+        x: { label: 'month $t$', limits: X_LIMITS },
+        y: { label: state.form === 'additive' ? '$S_t$' : '$S_t$ (ratio)', limits: seasonalRange },
       }),
     [r, tk, seasonalRange, state.form],
   )
@@ -101,7 +101,7 @@ export function DecompositionExplorer() {
         [histogram(INNER, { bins: INNER_BINS, weights: r.rem, name: 'remainder', colour: tk.tab2, opacity: 1 })],
         {
           figure: fig,
-          x: { label: 'month t', limits: X_LIMITS },
+          x: { label: 'month $t$', limits: X_LIMITS },
           y: { label: 'remainder', limits: remRange },
         },
       ),

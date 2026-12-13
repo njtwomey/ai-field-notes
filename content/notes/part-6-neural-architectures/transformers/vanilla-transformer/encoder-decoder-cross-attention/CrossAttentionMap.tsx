@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, Toggle, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { crossAttentionWeights, PADDED, PAIRS, type PairId } from '../_shared/translation-attention'
 
@@ -88,7 +88,13 @@ export function CrossAttentionMap() {
       }
       controls={
         <>
-          <Select label="pair" value={values.pair} options={PAIR_OPTIONS} onChange={(v) => set({ pair: v })} />
+          <Select
+            label="pair"
+            width="auto"
+            value={values.pair}
+            options={PAIR_OPTIONS}
+            onChange={(v) => set({ pair: v })}
+          />
           <NumberField
             label="position weight"
             value={values.position}

@@ -50,7 +50,6 @@ export function SelfConsistency() {
             min={0.05}
             max={0.95}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="distinct wrong answers m"
@@ -59,7 +58,6 @@ export function SelfConsistency() {
             min={1}
             max={5}
             integer
-            slider={false}
           />
           <NumberField
             label="chains sampled k"

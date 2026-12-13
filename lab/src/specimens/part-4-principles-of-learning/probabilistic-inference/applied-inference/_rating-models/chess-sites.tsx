@@ -9,7 +9,6 @@ import { band, cartesian, histogram, lines, points, type Band, type Curve } from
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -20,6 +19,7 @@ import {
   usePlayback,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { histogram as binCounts } from 'omai-engine/stats'

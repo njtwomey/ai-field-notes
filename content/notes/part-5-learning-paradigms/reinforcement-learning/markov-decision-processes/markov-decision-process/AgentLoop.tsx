@@ -70,7 +70,7 @@ export function AgentLoop() {
             kinds: task.kinds,
             values: run.values,
             range: RANGE,
-            label: 'v_π',
+            label: '$v_\\pi$',
             route,
           }),
           ...(next
@@ -112,7 +112,7 @@ export function AgentLoop() {
               opacity: 0.35,
             })),
             {
-              name: 'v_π(start)',
+              name: '$v_\\pi$(start)',
               x: [0, longest],
               y: [value, value],
               colour: t.fg,
@@ -125,7 +125,7 @@ export function AgentLoop() {
         ],
         {
           figure: fg,
-          x: { label: 'step t', limits: [0, longest] },
+          x: { label: 'step $t$', limits: [0, longest] },
           y: { label: 'discounted return so far' },
         },
       )
@@ -143,12 +143,12 @@ export function AgentLoop() {
       height="auto"
       title="The agent–environment loop"
       caption={
-        'Left: the 4 × 3 gridworld of Russell and Norvig. At each step the agent (diamond) observes its cell S_t and chooses a move A_t (black arrow): the best move under the optimal action values, or a uniformly random one with probability ε. The world moves it ahead, or sideways with the noise probability, or not at all when a wall or the edge is in the way, and pays the reward R_{t+1}: +1 for entering the goal G, −1 for the trap T (both end the episode) and the step reward otherwise. The orange arrows trace the cells visited. Colour is v_π, the expected discounted return from each cell under this policy. Right: the discounted return collected so far, for the episode on the left (orange) and for other episodes with the same policy (blue). The final returns scatter around v_π(start) (dashed). Step through the episode with the player; change the seed for another one.'
+        'Left: the 4 × 3 gridworld of Russell and Norvig. At each step the agent (diamond) observes its cell $S_t$ and chooses a move $A_t$ (black arrow): the best move under the optimal action values, or a uniformly random one with probability $\\varepsilon$. The world moves it ahead, or sideways with the noise probability, or not at all when a wall or the edge is in the way, and pays the reward $R_{t+1}$: +1 for entering the goal G, −1 for the trap T (both end the episode) and the step reward otherwise. The orange arrows trace the cells visited. Colour is $v_\\pi$, the expected discounted return from each cell under this policy. Right: the discounted return collected so far, for the episode on the left (orange) and for other episodes with the same policy (blue). The final returns scatter around $v_\\pi$(start) (dashed). Step through the episode with the player; change the seed for another one.'
       }
       controls={
         <>
           <NumberField
-            label="exploration ε"
+            label="exploration $\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0}
@@ -164,7 +164,7 @@ export function AgentLoop() {
             step={0.02}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -204,12 +204,12 @@ export function AgentLoop() {
         </>
       }
       readouts={[
-        { label: 'state S_t', value: cell(here) },
-        { label: 'action A_t', value: current ? ACTION_NAMES[current.action] : 'episode over' },
+        { label: 'state $S_t$', value: cell(here) },
+        { label: 'action $A_t$', value: current ? ACTION_NAMES[current.action] : 'episode over' },
         { label: 'last move', value: previous ? previous.outcome : '–' },
-        { label: 'last reward R_t', value: previous ? formatNumber(previous.reward) : '–' },
+        { label: 'last reward $R_t$', value: previous ? formatNumber(previous.reward) : '–' },
         { label: 'return so far', value: formatNumber(episode.returns[k]) },
-        { label: 'v_π(start)', value: formatNumber(value) },
+        { label: '$v_\\pi$(start)', value: formatNumber(value) },
         { label: `mean final return (${count})`, value: formatNumber(meanReturn) },
       ]}
     >

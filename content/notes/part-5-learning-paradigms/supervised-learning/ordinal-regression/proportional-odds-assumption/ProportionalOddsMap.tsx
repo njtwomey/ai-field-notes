@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FigureFrame, Select, useParams, type ReadoutItem } from 'omai-render/react'
+import { FigureFrame, useParams, type ReadoutItem, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MAP_CAPTION, negativeShare } from '../_shared/mapText'
 import { OrdinalDataControls } from '../_shared/OrdinalDataControls'

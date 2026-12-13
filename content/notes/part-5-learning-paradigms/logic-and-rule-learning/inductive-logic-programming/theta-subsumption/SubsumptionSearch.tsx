@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { ilp, parseClause, type Term } from 'omai-engine/logic'
-import { FigureFrame, Player, Select, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, Player, usePlayback, useParams, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 import { showTerm } from '../../_shared/prolog-text'

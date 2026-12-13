@@ -2,16 +2,16 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, contours, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   inBox,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { inverseLink, type LinkName } from '../_shared/glm'
@@ -77,7 +77,9 @@ export function IrlsContour() {
             { name: `iterates 0 to ${k}`, x: b0s.slice(0, k + 1), y: b1s.slice(0, k + 1), colour: t.tab1, width: 2.5 },
           ]),
           points([
-            { x: b0s, y: b1s, colour: t.tab1, size: 6 },
+            // Later iterates grey like their path; the ones reached so far orange like theirs.
+            ...(k + 1 < b0s.length ? [{ x: b0s.slice(k + 1), y: b1s.slice(k + 1), colour: t.muted, size: 5 }] : []),
+            { x: b0s.slice(0, k + 1), y: b1s.slice(0, k + 1), colour: t.tab1, size: 6 },
             ...(step
               ? [
                   {

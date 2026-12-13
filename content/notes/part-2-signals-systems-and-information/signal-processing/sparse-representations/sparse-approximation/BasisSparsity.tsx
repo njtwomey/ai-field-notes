@@ -9,9 +9,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rowBaselines } from '../_shared/rows'
@@ -212,6 +212,7 @@ export function BasisSparsity() {
             options={(Object.keys(SIGNALS) as SignalId[]).map((id) => ({ value: id, label: SIGNALS[id].label }))}
           />
           <Select
+            width="auto"
             label="approximate in"
             value={basis}
             onChange={(v) => set({ basis: v })}

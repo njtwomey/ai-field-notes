@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, useHeldRange, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
 import { D, H, SEEDS, simulateNormStack, T } from '../_shared/norm-stack'
@@ -55,7 +55,7 @@ export function NormGradients() {
       controls={
         <>
           <Choice label="depth L" value={values.depth} options={DEPTH_OPTIONS} onChange={(v) => set({ depth: v })} />
-          <Choice label="show" value={values.view} options={VIEWS} onChange={(v) => set({ view: v })} />
+          <Choice label="show" width="auto" value={values.view} options={VIEWS} onChange={(v) => set({ view: v })} />
         </>
       }
       readouts={[

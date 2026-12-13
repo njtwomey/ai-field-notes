@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -228,7 +228,6 @@ export function OptimismStudy() {
             max={200}
             integer
             ladder={[20, 50, 100, 200]}
-            slider={false}
           />
           <NumberField label="noise σ" value={noise} onChange={(x) => set({ noise: x })} min={0.1} max={2} step={0.1} />
           <NumberField
@@ -239,17 +238,8 @@ export function OptimismStudy() {
             max={5000}
             integer
             ladder={[100, 500, 2000]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(x) => set({ seed: x })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(x) => set({ seed: x })} min={1} max={999} integer />
         </>
       }
       readouts={readouts}

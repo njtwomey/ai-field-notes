@@ -36,11 +36,11 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 

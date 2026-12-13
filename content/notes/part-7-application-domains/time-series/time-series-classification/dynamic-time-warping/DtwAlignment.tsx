@@ -47,7 +47,8 @@ export function DtwAlignment() {
   }, [values.warp, values.r])
 
   const surface = useMemo(
-    () => heatmap(res.z, { x: INDEX, y: INDEX, smooth: 'cells', ramp: palette.sequential, label: '−log₁₀ cost' }),
+    () =>
+      heatmap(res.z, { x: INDEX, y: INDEX, smooth: 'cells', ramp: palette.sequential, label: '$-\\log_{10}$ cost' }),
     [res.z],
   )
   const buildCost = useCallback(
@@ -65,8 +66,8 @@ export function DtwAlignment() {
         ],
         {
           figure: fig,
-          x: { label: 'i (series a)', limits: [-0.5, N - 0.5] },
-          y: { label: 'j (series b)', limits: [-0.5, N - 0.5] },
+          x: { label: '$i$ (series $a$)', limits: [-0.5, N - 0.5] },
+          y: { label: '$j$ (series $b$)', limits: [-0.5, N - 0.5] },
         },
       )
     },
@@ -86,8 +87,8 @@ export function DtwAlignment() {
         [
           segments(links, { colour: t.muted, width: 1 }),
           lines([
-            { name: 'a', x: INDEX, y: res.a, colour: t.tab0 },
-            { name: 'b (shifted down)', x: INDEX, y: res.b.map((v) => v - shift), colour: t.tab1 },
+            { name: '$a$', x: INDEX, y: res.a, colour: t.tab0 },
+            { name: '$b$ (shifted down)', x: INDEX, y: res.b.map((v) => v - shift), colour: t.tab1 },
           ]),
         ],
         { figure: fig, x: { show: false, limits: [0, N - 1] }, y: { show: false, limits: pairRange } },
@@ -100,9 +101,9 @@ export function DtwAlignment() {
       cartesian(
         [
           lines([
-            { name: 'envelope of b', x: INDEX, y: res.upper, colour: t.tab1, dash: 'dashed' },
-            { name: 'envelope of b', x: INDEX, y: res.lower, colour: t.tab1, dash: 'dashed' },
-            { name: 'a', x: INDEX, y: res.a, colour: t.tab0 },
+            { name: 'envelope of $b$', x: INDEX, y: res.upper, colour: t.tab1, dash: 'dashed' },
+            { name: 'envelope of $b$', x: INDEX, y: res.lower, colour: t.tab1, dash: 'dashed' },
+            { name: '$a$', x: INDEX, y: res.a, colour: t.tab0 },
           ]),
         ],
         { figure: fig, x: { show: false, limits: [0, N - 1] }, y: { show: false, limits: envelopeRange } },
@@ -126,7 +127,7 @@ export function DtwAlignment() {
             step={0.01}
           />
           <NumberField
-            label="window half-width r"
+            label="window half-width $r$"
             value={values.r}
             onChange={(v) => set({ r: v })}
             min={0}
@@ -139,10 +140,10 @@ export function DtwAlignment() {
       readouts={[
         { label: 'Euclidean', value: formatNumber(res.euclid) },
         { label: 'DTW, no window', value: formatNumber(res.full.distance) },
-        { label: 'DTW, window r', value: formatNumber(res.windowed.distance) },
-        { label: 'LB_Keogh, window r', value: formatNumber(res.lb) },
+        { label: 'DTW, window $r$', value: formatNumber(res.windowed.distance) },
+        { label: 'LB_Keogh, window $r$', value: formatNumber(res.lb) },
       ]}
-      caption="Series b is series a with its time axis bent. Left: the cost of matching a_i with b_j (log scale, dark = cheap), the optimal warping path, and the Sakoe–Chiba window of half-width r that the path must stay within. Right, top: the matched points joined. Right, bottom: LB_Keogh wraps b in an envelope r steps wide and charges a only where it leaves the envelope, a cheap lower bound on the windowed DTW distance. A window of 0 forces the diagonal path, which is the Euclidean distance."
+      caption="Series $b$ is series $a$ with its time axis bent. Left: the cost of matching $a_i$ with $b_j$ (log scale, dark = cheap), the optimal warping path, and the Sakoe–Chiba window of half-width $r$ that the path must stay within. Right, top: the matched points joined. Right, bottom: LB_Keogh wraps $b$ in an envelope $r$ steps wide and charges $a$ only where it leaves the envelope, a cheap lower bound on the windowed DTW distance. A window of 0 forces the diagonal path, which is the Euclidean distance."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={1} build={buildCost} />

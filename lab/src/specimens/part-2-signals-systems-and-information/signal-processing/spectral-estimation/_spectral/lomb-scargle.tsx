@@ -14,11 +14,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useDeferredValue, useMemo } from 'react'
 import { gridSamples, lombScargleGrid, spectralWindow, type UnevenSampling, unevenSinusoid } from './spectral-data'

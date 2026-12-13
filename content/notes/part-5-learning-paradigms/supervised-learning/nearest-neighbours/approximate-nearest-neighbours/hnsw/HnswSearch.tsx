@@ -37,13 +37,13 @@ export function HnswSearch() {
   }, [])
   const run = useMemo(() => search(graph, query, values.ef), [graph, query, values.ef])
   const last = run.steps.length - 1
-  // The step shown jumps to the end of the search whenever the query or ef changes: a new query shows its whole search.
+  // A new query or ef rewinds the walk-through to its first step, the entry point on the top layer.
   const pb = usePlayback(last + 1, { fps: 60 })
   const { pause, seek } = pb
   useEffect(() => {
     pause()
-    seek(last)
-  }, [run, last, pause, seek])
+    seek(0)
+  }, [run, pause, seek])
   const shown = Math.min(pb.frame, last)
   const step = run.steps[shown]
   const layer = step.layer

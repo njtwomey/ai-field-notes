@@ -8,7 +8,6 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import { band, cartesian, lines, type Band, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
@@ -17,6 +16,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'
@@ -237,7 +237,6 @@ export function SkillTrackingSpecimen() {
                 min={1}
                 max={5000}
                 integer
-                slider={false}
               />
             )}
             {path === 'step' && (

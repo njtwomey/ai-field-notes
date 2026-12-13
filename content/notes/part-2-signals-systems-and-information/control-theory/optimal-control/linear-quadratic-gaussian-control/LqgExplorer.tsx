@@ -6,10 +6,10 @@ import {
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { control } from 'omai-engine/dynamics'
@@ -232,18 +232,21 @@ export function LqgExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="Disturbances & cost" columns={3}>
             <Select
+              width="auto"
               label="Noise level"
               value={values.noise}
               options={NOISE_SCALES}
               onChange={(v) => set({ noise: v })}
             />
             <Select
+              width="fill"
               label="Control penalty R"
               value={values.penalty}
               options={R_SCALES}
               onChange={(v) => set({ penalty: v })}
             />
             <Select
+              width="auto"
               label="Filter noise mismatch log₁₀(V̂/V)"
               value={values.mismatch}
               options={MISMATCHES}

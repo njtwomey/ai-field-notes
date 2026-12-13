@@ -248,7 +248,7 @@ export function KalmanTracking() {
               : []),
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x', limits: BOX.x }, y: { label: 'y', limits: BOX.y } },
+        { figure: fig, aspect: 'equal', x: { label: '$x$', limits: BOX.x }, y: { label: '$y$', limits: BOX.y } },
       )
     },
     [tracks, ellipses, current, smoothing, t, tk],
@@ -262,7 +262,7 @@ export function KalmanTracking() {
             ...(spread.smoother ? [{ name: 'smoother', ...spread.smoother, colour: tk.tab2 }] : []),
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T + 1] }, y: { label: 'position sd', limits: [0, 10] } },
+        { figure: fig, x: { label: '$t$', limits: [0, T + 1] }, y: { label: 'position sd', limits: [0, 10] } },
       ),
     [spread, tk],
   )
@@ -272,11 +272,11 @@ export function KalmanTracking() {
         [
           points([{ name: 'NIS', ...nisNow, colour: tk.tab0 }]),
           lines([
-            { name: 'χ²₂ 97.5%', x: [1, T], y: [NIS_BAND[1], NIS_BAND[1]], colour: tk.muted, dash: 'dashed' },
-            { name: 'χ²₂ 2.5%', x: [1, T], y: [NIS_BAND[0], NIS_BAND[0]], colour: tk.muted, dash: 'dashed' },
+            { name: '$\\chi^2_2$ 97.5%', x: [1, T], y: [NIS_BAND[1], NIS_BAND[1]], colour: tk.muted, dash: 'dashed' },
+            { name: '$\\chi^2_2$ 2.5%', x: [1, T], y: [NIS_BAND[0], NIS_BAND[0]], colour: tk.muted, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T + 1] }, y: { label: 'NIS', limits: [0, 15] } },
+        { figure: fig, x: { label: '$t$', limits: [0, T + 1] }, y: { label: 'NIS', limits: [0, 15] } },
       ),
     [nisNow, tk],
   )
@@ -310,7 +310,7 @@ export function KalmanTracking() {
           </ControlPanel>
           <ControlPanel title="2 · filter's model" columns={2}>
             <NumberField
-              label="process noise q"
+              label="process noise $q$"
               value={q}
               onChange={(v) => set({ q: v })}
               min={0.001}
@@ -318,7 +318,7 @@ export function KalmanTracking() {
               step={0.001}
             />
             <NumberField
-              label="measurement sd σ"
+              label="measurement sd $\sigma$"
               value={sd}
               onChange={(v) => set({ sd: v })}
               min={0.1}
@@ -334,7 +334,7 @@ export function KalmanTracking() {
           </ControlPanel>
         </div>
       }
-      caption={`The target moves at nearly constant velocity (true q = ${TRUE_Q}, true σ = ${TRUE_SD}); the sliders set the filter's own model. Left: the true track (dashed), the measurements (faint until the filter reaches them), the prior position ellipse at the start, the filter mean, and at the played step the predicted (dashed) and updated (solid) 95% position ellipses. Drag the current measurement to see the update follow it. After step ${T} the player runs the RTS smoother backwards: the smoothed track and, at its current step, the filtered (dashed) and smoothed (solid) ellipses. Top right: the position uncertainty √(P_xx + P_yy) of the filter and the smoother; it grows through the dropout (steps 16–25). Bottom right: the normalised innovation squared at each step with the χ²₂ 95% band. With the true noise the average NIS and NEES sit in or near their bands (one simulated track); shrink q and they climb out of them (the filter is overconfident and lags), raise σ and they fall below (underconfident).`}
+      caption={`The target moves at nearly constant velocity (true $q$ = ${TRUE_Q}, true $\\sigma$ = ${TRUE_SD}); the sliders set the filter's own model. Left: the true track (dashed), the measurements (faint until the filter reaches them), the prior position ellipse at the start, the filter mean, and at the played step the predicted (dashed) and updated (solid) 95% position ellipses. Drag the current measurement to see the update follow it. After step ${T} the player runs the RTS smoother backwards: the smoothed track and, at its current step, the filtered (dashed) and smoothed (solid) ellipses. Top right: the position uncertainty $\\sqrt{P_{xx} + P_{yy}}$ of the filter and the smoother; it grows through the dropout (steps 16–25). Bottom right: the normalised innovation squared at each step with the $\\chi^2_2$ 95% band. With the true noise the average NIS and NEES sit in or near their bands (one simulated track); shrink $q$ and they climb out of them (the filter is overconfident and lags), raise $\\sigma$ and they fall below (underconfident).`}
     >
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">

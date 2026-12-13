@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, type Layer, points, columns } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { convolve } from 'omai-engine/numerics/convolution'
 import { idct as trigIdct } from 'omai-engine/numerics/fourier'
@@ -79,7 +79,8 @@ export function MfccEnvelope() {
   const ks = r.mfcc.map((_, k) => k)
   const bandX = useHeld(idx)
   const bandY = useHeld([...r.logMel, ...r.rebuilt])
-  const coefX = useHeld([-0.5, ks.length - 0.5])
+  // One bar per coefficient from k = 0: no nice-number rounding, which ran the axis from −10.
+  const coefX: Range = [-0.5, ks.length - 0.5]
   const coefY = useHeld([0, ...r.mfcc])
 
   const left = useCallback(
@@ -119,7 +120,7 @@ export function MfccEnvelope() {
       return cartesian(bars, {
         figure: fig,
         x: { label: 'cepstral index k', limits: coefX },
-        y: { label: 'c_k', limits: coefY },
+        y: { label: 'cₖ', limits: coefY },
       })
     },
     [r, ks, values.keep, coefX, coefY, tk],

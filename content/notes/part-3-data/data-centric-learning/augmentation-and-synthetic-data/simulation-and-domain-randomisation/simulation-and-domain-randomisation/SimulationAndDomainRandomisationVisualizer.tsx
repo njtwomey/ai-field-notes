@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'randomization_breadth' | 'adversarial_alignment' | 'ablation_synergy'
 
@@ -79,7 +79,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
         stat3: 'Gradient Reversal Layer (GRL)',
         warning: 'Adversarial feature alignment forces latent space to be invariant to sim vs real origin',
         axisXLabel: 'Domain Adaptation Steps (% of Training)',
-        axisYLabel: 'Empirical Domain Discrepancy (d_H) [%]',
+        axisYLabel: 'Empirical Domain Discrepancy ($d_{\\mathcal{H}}$) [%]',
         xRange: [0, 100] as [number, number],
         yRange: [0, 90] as [number, number],
       }

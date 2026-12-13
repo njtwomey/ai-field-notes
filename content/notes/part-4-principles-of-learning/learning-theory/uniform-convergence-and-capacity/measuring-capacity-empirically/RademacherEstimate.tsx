@@ -10,10 +10,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
@@ -159,7 +159,6 @@ export function RademacherEstimate() {
             max={12}
             integer
             ladder={[4, 8, 10, 12]}
-            slider={false}
           />
           <NumberField
             label="sign draws K"
@@ -170,17 +169,8 @@ export function RademacherEstimate() {
             integer
             log
             ladder={[100, 1000, 10_000]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

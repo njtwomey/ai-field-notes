@@ -110,7 +110,6 @@ export function BoostingLosses() {
             step={10}
             integer
             ladder={[50, 100, 300]}
-            slider={false}
           />
           <NumberField
             label="seed"

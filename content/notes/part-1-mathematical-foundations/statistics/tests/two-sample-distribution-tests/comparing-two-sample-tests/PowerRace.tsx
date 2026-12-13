@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
@@ -11,6 +10,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'

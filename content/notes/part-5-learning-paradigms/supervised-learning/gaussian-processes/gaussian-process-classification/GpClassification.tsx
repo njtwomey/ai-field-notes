@@ -50,7 +50,7 @@ export function GpClassification() {
             { name: 'latent mean', x: GRID, y: r.mean, colour: t.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'latent f(x)', limits: F_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'latent $f(x)$', limits: F_RANGE } },
       ),
     [r, t],
   )
@@ -60,12 +60,12 @@ export function GpClassification() {
         [
           lines([
             { name: 'true p(y = 1 | x)', x: GRID, y: GRID.map(trueProb), colour: t.muted, dash: 'dashed' },
-            { name: 'plug-in σ(mean)', x: GRID, y: r.mean.map((v: number) => item(expit(v))), colour: t.tab2 },
+            { name: 'plug-in $\\sigma$(mean)', x: GRID, y: r.mean.map((v: number) => item(expit(v))), colour: t.tab2 },
             { name: 'averaged probability', x: GRID, y: r.averaged, colour: t.tab0 },
           ]),
           points([{ name: 'labels', x: data.x, y: data.t, colour: t.tab1 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'p(y = 1 | x)', limits: P_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$p(y = 1 \\mid x)$', limits: P_RANGE } },
       ),
     [r, data, t],
   )
@@ -75,11 +75,11 @@ export function GpClassification() {
       width="fill"
       height="auto"
       title="Gaussian process classification with the Laplace approximation"
-      caption="Binary labels (0 or 1) drawn with probability given by the dashed curve. Left: the Laplace posterior over the latent function f, its mean and ±2 sd. Right: the predicted probability of class 1. The plug-in curve squashes the latent mean through the sigmoid; the averaged curve integrates the sigmoid over the latent posterior. Averaging pulls predictions toward 0.5 where the latent function is uncertain, far from the data and between classes. A large signal sd σ_f lets the latent function grow large and the plug-in probability saturate."
+      caption="Binary labels (0 or 1) drawn with probability given by the dashed curve. Left: the Laplace posterior over the latent function $f$, its mean and $\pm 2$ sd. Right: the predicted probability of class 1. The plug-in curve squashes the latent mean through the sigmoid; the averaged curve integrates the sigmoid over the latent posterior. Averaging pulls predictions toward 0.5 where the latent function is uncertain, far from the data and between classes. A large signal sd $\sigma_f$ lets the latent function grow large and the plug-in probability saturate."
       controls={
         <>
           <NumberField
-            label="training points N"
+            label="training points $N$"
             value={state.n}
             onChange={(n) => set({ n })}
             min={12}
@@ -88,7 +88,7 @@ export function GpClassification() {
             integer
           />
           <NumberField
-            label="length-scale ℓ"
+            label="length-scale $\ell$"
             value={ell}
             onChange={(v) =>
               set({ logEll: Math.min(ELL_RANGE[1], Math.max(ELL_RANGE[0], Math.round(Math.log10(v) * 100) / 100)) })
@@ -98,7 +98,7 @@ export function GpClassification() {
             log
           />
           <NumberField
-            label="signal sd σ_f"
+            label="signal sd $\sigma_f$"
             value={state.sf}
             onChange={(sf) => set({ sf })}
             min={0.3}

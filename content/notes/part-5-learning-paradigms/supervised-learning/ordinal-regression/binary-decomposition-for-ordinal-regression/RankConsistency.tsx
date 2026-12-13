@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { MathText } from '@/components/content/MathText'
@@ -114,7 +114,6 @@ export function RankConsistency() {
             min={30}
             max={600}
             step={10}
-            slider={false}
           />
           <NumberField
             label="slope spread δ"
@@ -123,17 +122,8 @@ export function RankConsistency() {
             min={0}
             max={1.2}
             step={0.05}
-            slider={false}
           />
-          <NumberField
-            label="query x"
-            value={state.at}
-            onChange={(v) => set({ at: v })}
-            min={-3}
-            max={3}
-            step={0.02}
-            slider={false}
-          />
+          <NumberField label="query x" value={state.at} onChange={(v) => set({ at: v })} min={-3} max={3} step={0.02} />
         </>
       }
       readouts={[

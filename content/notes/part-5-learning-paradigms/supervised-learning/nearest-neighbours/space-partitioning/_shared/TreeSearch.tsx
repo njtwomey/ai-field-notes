@@ -20,10 +20,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'

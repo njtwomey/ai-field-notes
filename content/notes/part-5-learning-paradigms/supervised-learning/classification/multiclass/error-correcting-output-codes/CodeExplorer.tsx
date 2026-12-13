@@ -7,9 +7,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import {
@@ -153,7 +153,6 @@ export function CodeExplorer() {
             max={7}
             step={1}
             integer
-            slider={false}
           />
           <Select label="code shown" value={state.chosen} options={CODES} onChange={(v) => set({ chosen: v })} />
           <NumberField
@@ -163,7 +162,6 @@ export function CodeExplorer() {
             min={0}
             max={0.5}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="random code length, L"
@@ -173,7 +171,6 @@ export function CodeExplorer() {
             max={40}
             step={1}
             integer
-            slider={false}
           />
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>

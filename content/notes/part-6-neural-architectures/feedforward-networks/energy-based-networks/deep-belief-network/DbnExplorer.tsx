@@ -7,13 +7,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -122,7 +122,8 @@ export function DbnExplorer() {
     return tiles(img, H1, 7, 5, Math.min(8, H1))
   }, [shot, H1])
   const wMax = useMemo(() => (shot ? Math.max(...shot.weights.map(Math.abs)) || 1 : 1), [shot])
-  const samples = useMemo(() => (shot ? tiles(shot.samples, shot.samples.length / 35, 7, 5, 8) : null), [shot])
+  // Four samples a row: one row of eight is a strip about 7 pixels tall, too short for the chart's padding.
+  const samples = useMemo(() => (shot ? tiles(shot.samples, shot.samples.length / 35, 7, 5, 4) : null), [shot])
 
   const fieldLayer = useMemo(() => {
     if (!fields) return null
@@ -219,7 +220,6 @@ export function DbnExplorer() {
 
   const training = job.phase === 'running' ? 'training… ' + Math.round(100 * job.progress) + '%' : null
   const fieldsAspect = fields ? fields.x.length / fields.y.length : 2
-  const samplesAspect = samples ? samples.x.length / samples.y.length : 3
 
   return (
     <FigureFrame
@@ -246,7 +246,6 @@ export function DbnExplorer() {
               step={10}
               integer
               ladder={[20, 30, 50]}
-              slider={false}
             />
             <NumberField
               label="Pixel flip noise"
@@ -256,7 +255,6 @@ export function DbnExplorer() {
               max={0.25}
               step={0.05}
               ladder={[0, 0.1, 0.2]}
-              slider={false}
             />
           </ControlPanel>
           <ControlPanel title="Fine-tune & inspection" columns={2} collapsible={false}>
@@ -269,7 +267,6 @@ export function DbnExplorer() {
               step={1}
               integer
               ladder={[1, 2, 5]}
-              slider={false}
             />
             <Player
               controller={pb}
@@ -307,7 +304,7 @@ export function DbnExplorer() {
         </Panel>
         <Panel title="Samples (ancestral top-down)">
           <div role="img" aria-label="Samples drawn from the stack, as 5 by 7 images">
-            <ResponsiveChart className="min-w-0" aspect={samplesAspect} build={buildSamples} />
+            <ResponsiveChart className="min-w-0" aspect={1.5} build={buildSamples} />
           </div>
         </Panel>
         <Panel title="Fine-tune from few labels">

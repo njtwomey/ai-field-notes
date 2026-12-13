@@ -10,10 +10,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { guideLine } from '../_shared/rows'
@@ -211,7 +211,7 @@ export function SparseDenoising() {
       caption="The clean signal (dashed) is three cosines and two spikes: five atoms of a dictionary of 64 cosines and 64 spikes. Top left: the noisy samples and the reconstruction. Top right: the coefficients found (bars) and the true ones (dots). Bottom left: how strongly each atom correlates with the noisy signal; for the lasso, drag the horizontal line to set λ, and with the line above the tallest bar every coefficient is zero. Bottom right: the reconstruction error across λ (or across s for hard thresholding), with the current setting marked; the dashed line is the error of the noisy signal itself. The exact fit of basis pursuit uses 64 atoms and reproduces the noise. As λ grows the lasso drops atoms until about the five true ones remain, but it also shrinks every kept coefficient towards zero, so its error climbs again. Hard thresholding at s = 5 keeps the five true atoms at full size and has the smallest error."
       controls={
         <>
-          <Select label="method" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <Select width="auto" label="method" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
           {method === 'lasso' && (
             <NumberField
               label="λ"

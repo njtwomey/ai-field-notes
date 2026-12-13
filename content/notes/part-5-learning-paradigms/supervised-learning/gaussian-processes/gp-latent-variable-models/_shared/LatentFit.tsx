@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
@@ -11,6 +10,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { loopData, LOOP_N } from './data'
@@ -89,7 +89,13 @@ export function LatentFit({ variant }: { variant: 'gplvm' | 'back-constrained' }
   const raster = useMemo(() => {
     const p = predictor(Y, snap)
     const sd = axis.map((b) => axis.map((a) => p.sd([a, b]) / snap.sf))
-    return heatmap(sd, { x: axis, y: axis, ramp: palette.sequential, range: [0, 1], label: 'posterior sd ÷ σ_f' })
+    return heatmap(sd, {
+      x: axis,
+      y: axis,
+      ramp: palette.sequential,
+      range: [0, 1],
+      label: 'posterior sd ÷ $\\sigma_f$',
+    })
   }, [axis, snap])
 
   const build = useCallback(
@@ -110,7 +116,7 @@ export function LatentFit({ variant }: { variant: 'gplvm' | 'back-constrained' }
           points([{ name: 'latent points', x: snap.X.map((p) => p[0]), y: snap.X.map((p) => p[1]), colour: t.tab1 }]),
           ...(moves.length > 0 ? [vectorField(moves, { colour: t.fg, head: 6, width: 1.5 })] : []),
         ],
-        { figure: fig, x: { label: 'x₁', limits: lim }, y: { label: 'x₂', limits: lim } },
+        { figure: fig, x: { label: '$x_1$', limits: lim }, y: { label: '$x_2$', limits: lim } },
       )
     },
     [raster, snap, prev, k, fit.lim, t],
@@ -126,8 +132,8 @@ export function LatentFit({ variant }: { variant: 'gplvm' | 'back-constrained' }
       title={isGplvm ? 'Fitting a GP-LVM to a closed curve' : 'Free and back-constrained latent points'}
       caption={
         isGplvm
-          ? 'Forty points on a closed curve in four dimensions; the two largest-variance coordinates trace a figure of eight and the third separates its branches. Play or step through the optimisation. Iteration 0 is the initialisation. With PCA, the curve crosses itself at the centre, placing points n = 0 and n = 20 together although they are about 1.3 apart in the data. The GP-LVM pushes them apart, and to do so it tears the loop into arcs: a long line in the curve order joins two points that are neighbours in the data. From a random start the optimiser stops in a worse local optimum. The heatmap is the posterior standard deviation of the mapping as a fraction of σ_f: dark where no data constrain it.'
-          : 'The same curve, started from random latent points. Play or step through the optimisation. Free latent points end in a tangle: neighbours on the curve (joined by the lines) sit far apart in the latent space, because nothing in the GP-LVM likelihood keeps them together. The back-constrained model sets X = K_bc A, a smooth kernel map of the data with γ = 4, and optimises A. Points close in the data stay close in the latent space, and the loop comes out whole. Its log posterior is lower: the constraint trades likelihood for local distance preservation.'
+          ? 'Forty points on a closed curve in four dimensions; the two largest-variance coordinates trace a figure of eight and the third separates its branches. Play or step through the optimisation. Iteration 0 is the initialisation. With PCA, the curve crosses itself at the centre, placing points $n = 0$ and $n = 20$ together although they are about 1.3 apart in the data. The GP-LVM pushes them apart, and to do so it tears the loop into arcs: a long line in the curve order joins two points that are neighbours in the data. From a random start the optimiser stops in a worse local optimum. The heatmap is the posterior standard deviation of the mapping as a fraction of $\\sigma_f$: dark where no data constrain it.'
+          : 'The same curve, started from random latent points. Play or step through the optimisation. Free latent points end in a tangle: neighbours on the curve (joined by the lines) sit far apart in the latent space, because nothing in the GP-LVM likelihood keeps them together. The back-constrained model sets $\\mathbf{X} = \\mathbf{K}_{\\mathrm{bc}} \\mathbf{A}$, a smooth kernel map of the data with $\\gamma = 4$, and optimises $\\mathbf{A}$. Points close in the data stay close in the latent space, and the loop comes out whole. Its log posterior is lower: the constraint trades likelihood for local distance preservation.'
       }
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -162,9 +168,9 @@ export function LatentFit({ variant }: { variant: 'gplvm' | 'back-constrained' }
         </div>
       }
       readouts={[
-        { label: 'ln p(Y | X) + ln p(X)', value: formatNumber(snap.logPost) },
-        { label: 'length-scale ℓ', value: formatNumber(snap.ell) },
-        { label: 'noise sd σ_n', value: formatNumber(snap.sn) },
+        { label: '$\\ln p(\\mathbf{Y} \\mid \\mathbf{X}) + \\ln p(\\mathbf{X})$', value: formatNumber(snap.logPost) },
+        { label: 'length-scale $\\ell$', value: formatNumber(snap.ell) },
+        { label: 'noise sd $\\sigma_n$', value: formatNumber(snap.sn) },
         { label: 'largest gap between curve neighbours ÷ median gap', value: formatNumber(largestGap(snap.X)) },
         ...(isGplvm ? [{ label: 'latent distance, points 0 and 20', value: formatNumber(crossing) }] : []),
       ]}

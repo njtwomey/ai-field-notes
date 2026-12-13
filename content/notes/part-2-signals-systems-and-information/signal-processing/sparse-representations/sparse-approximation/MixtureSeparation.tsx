@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { orthogonalMatchingPursuitAlgorithm, type PursuitState } from 'omai-engine/optim'
 import { iterate } from 'omai-engine/trace'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, columns, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -84,13 +84,7 @@ export function MixtureSeparation() {
         [
           points([{ name: 'signal', x: I, y: truth.clean, colour: tk.muted, size: 4 }]),
           lines([{ name: 'cosine part', x: I, y: view.smooth, colour: tk.tab1, width: 2.5 }]),
-          histogram(I, {
-            bins: I.flatMap((i) => [i - 0.2, i + 0.2]),
-            weights: view.spk,
-            name: 'spike part',
-            colour: tk.tab0,
-            opacity: 0.85,
-          }),
+          columns([{ x: I, height: view.spk, width: 0.4, name: 'spike part', colour: tk.tab0, opacity: 0.85 }]),
           lines([{ name: 'approximation', x: I, y: view.approx, colour: tk.fg, width: 1, dash: 'dashed' }]),
         ],
         { figure: fig, x: { label: 'sample i', limits: [-0.5, M - 0.5] }, y: { label: 'value', limits: signalRange } },

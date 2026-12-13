@@ -245,7 +245,6 @@ export function HopfieldComparisonExplorer() {
               step={1}
               integer
               ladder={[2, 4, 7, 10]}
-              slider={false}
             />
             <NumberField
               label="Cued digit"
@@ -256,7 +255,6 @@ export function HopfieldComparisonExplorer() {
               step={1}
               integer
               ladder={[0, 1, 4, 7]}
-              slider={false}
             />
             <NumberField
               label="Noise flip prob"
@@ -266,7 +264,6 @@ export function HopfieldComparisonExplorer() {
               max={0.5}
               step={0.05}
               ladder={[0.05, 0.15, 0.3]}
-              slider={false}
             />
             <NumberField
               label="Inverse temp β"
@@ -276,7 +273,6 @@ export function HopfieldComparisonExplorer() {
               max={5}
               step={0.1}
               ladder={[0.1, 0.5, 1.0, 2.0]}
-              slider={false}
             />
           </ControlPanel>
           <Player controller={pb} stamp={(k) => 'Classical sweeps ' + k} />

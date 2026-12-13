@@ -101,7 +101,10 @@ Notes are encyclopedia entries. Every sentence carries information and stands on
   `contours`, `vectorField`, …). `Tex` and `Derivation` set maths; the site `Diagram`
   (`@/components/diagram/Diagram`) draws architecture and graphical-model diagrams.
 - One `useParams` per figure, with `NumberField`, `Select`, `Choice` and `Toggle` in `controls`. `useParams` infers
-  literal types, so cast unions and flags (`link: 'logit' as Link`, `show: false as boolean`).
+  literal types, so cast unions and flags (`link: 'logit' as Link`, `show: false as boolean`). `Choice` and `Select`
+  size to their labels (a long-labelled `Choice` becomes a dropdown); leave their `width` unset unless a figure needs
+  otherwise. Bounded `NumberField`s keep their slider (no `slider={false}`). Symbols in chart text (titles, legend
+  names, axis titles, labels, option names) are `$…$` TeX, not Unicode or raw underscores.
 - Bind any parameter with a natural place on the chart (a point, threshold, centroid, vector tip) to a handle in the
   chart's `overlay`, by default: `DraggableLine` for a threshold, `DraggablePoints` with `constrain` (`chain`, `onGrid`,
   `inBox`, `onGraph`, `onCircle`) for points. Distribution parameters stay on fields. Say in the caption what can be

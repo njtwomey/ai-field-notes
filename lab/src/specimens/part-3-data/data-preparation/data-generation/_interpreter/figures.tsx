@@ -9,7 +9,7 @@ import { toArray } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
-import { FigureFrame, NumberField, ResponsiveChart, Select, Toggle, useJob, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useJob, useTokens, Select } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import { entryParams, PRELUDE_REFERENCE, type ProgramInput, type ProgramResult } from './program'
 

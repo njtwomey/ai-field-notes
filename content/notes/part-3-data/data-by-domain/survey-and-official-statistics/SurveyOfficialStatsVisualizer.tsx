@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type EstimationMethod = 'unweighted' | 'horvitz_thompson'
 
@@ -124,6 +124,7 @@ export function SurveyOfficialStatsVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="estimator type"
             value={values.estimationMethod}
             onChange={(v) => set({ estimationMethod: v })}
@@ -146,7 +147,7 @@ export function SurveyOfficialStatsVisualizer() {
           value: `${results.estimatedMean.toFixed(1)}k USD (${results.biasError > 0.1 ? 'Biased' : 'Unbiased'})`,
         },
         { label: 'Estimation Bias Delta', value: `${results.biasError.toFixed(2)}k USD` },
-        { label: 'Design Weight Ratio (w_U / w_R)', value: `${(results.wA / results.wB).toFixed(2)}x` },
+        { label: 'Design Weight Ratio ($w_U / w_R$)', value: `${(results.wA / results.wB).toFixed(2)}x` },
       ]}
     >
       <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />

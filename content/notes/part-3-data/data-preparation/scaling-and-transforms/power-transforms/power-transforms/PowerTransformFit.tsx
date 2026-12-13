@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, density, histogram } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { normal } from 'omai-engine/dists'
 import { powerTransformer, standardScaler } from 'omai-engine/learn/preprocessing'

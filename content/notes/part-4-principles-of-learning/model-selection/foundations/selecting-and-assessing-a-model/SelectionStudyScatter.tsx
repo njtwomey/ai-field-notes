@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { SelectionInput, SelectionStudy } from './selection-study.stage'
@@ -189,7 +189,6 @@ export function SelectionStudyScatter() {
             max={1000}
             integer
             ladder={[50, 100, 200, 500]}
-            slider={false}
           />
           <Select label="learner" value={learner} options={LEARNERS} onChange={(l) => set({ learner: l })} />
         </>

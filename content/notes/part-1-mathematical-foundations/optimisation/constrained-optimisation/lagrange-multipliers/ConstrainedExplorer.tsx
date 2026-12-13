@@ -335,6 +335,8 @@ export function ConstrainedExplorer({
     [a, t, value, fLabel, tLabel, tRange, fRange, problem.goal, tokens],
   )
 
+  // The optimiser stops within about 1e-8 of the answer; print that round-off as 0.
+  const snap = (v: number) => (Math.abs(v) < 1e-6 ? 0 : v)
   const readouts: ReadoutItem[] = [
     { label: '(x, y)', value: `(${formatNumber(px)}, ${formatNumber(py)})` },
     { label: fLabel, value: formatNumber(value) },
@@ -350,7 +352,7 @@ export function ConstrainedExplorer({
       ? [
           {
             label: problem.goal === 'min' ? 'minimum' : 'maximum',
-            value: `${formatNumber(a.best.value)} at ${tSymbol} = ${formatT(a.best.t)}`,
+            value: `${formatNumber(snap(a.best.value))} at ${tSymbol} = ${formatT(snap(a.best.t))}`,
           },
         ]
       : []),

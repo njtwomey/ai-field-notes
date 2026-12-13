@@ -5,7 +5,7 @@ import { Generator, keyFromPath } from 'omai-engine/random'
 import { div, eye, maximum, norm, toArray, toFlat } from 'omai-engine/tensor'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 const N = 128
@@ -154,7 +154,7 @@ export function FewSamples() {
             ladder={[2, 5, 10, 15]}
           />
           <Choice label="sampling" value={sampling} onChange={(v) => set({ sampling: v })} options={SAMPLINGS} />
-          <Select label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <Select width="auto" label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={9999} integer />
         </>
       }

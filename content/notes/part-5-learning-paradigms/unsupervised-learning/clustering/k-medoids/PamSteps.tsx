@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points, type Curve, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, Player, ResponsiveChart, Select, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, useParams, usePlayback, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { DISSIMILARITY_OPTIONS, pamTrace, WORKED, WORKED_NAMES, type Dissimilarity } from '../_shared/medoids'
 
@@ -111,6 +111,7 @@ export function PamSteps() {
         <div className="flex w-full flex-col gap-3">
           <Select
             label="dissimilarity"
+            width="auto"
             value={values.metric}
             options={DISSIMILARITY_OPTIONS}
             onChange={(v) => set({ metric: v })}

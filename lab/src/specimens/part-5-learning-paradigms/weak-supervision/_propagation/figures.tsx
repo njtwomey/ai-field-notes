@@ -14,7 +14,6 @@ import { iterate } from 'omai-engine/trace'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   FigureFrame,
@@ -24,6 +23,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { MathText } from '@/components/content/MathText'
 
 type TransformType = 'simplex' | 'alr' | 'clr'
 
@@ -70,9 +71,9 @@ export const CompositionalSimplexExplorer: React.FC = () => {
           <label className="mb-1 block font-medium text-foreground">Projection Geometry:</label>
           <div className="flex flex-col gap-1.5">
             {[
-              { id: 'simplex', label: '1. Ternary Simplex Triangle (S^3)' },
-              { id: 'alr', label: '2. Additive Log-Ratio: alr(x) in R^2' },
-              { id: 'clr', label: '3. Centered Log-Ratio: clr(x) in R^3' },
+              { id: 'simplex', label: '1. Ternary Simplex Triangle ($S^3$)' },
+              { id: 'alr', label: '2. Additive Log-Ratio: $\\mathrm{alr}(x) \\in \\mathbb{R}^2$' },
+              { id: 'clr', label: '3. Centered Log-Ratio: $\\mathrm{clr}(x) \\in \\mathbb{R}^3$' },
             ].map((opt) => (
               <button
                 key={opt.id}
@@ -83,7 +84,7 @@ export const CompositionalSimplexExplorer: React.FC = () => {
                     : 'border-transparent bg-muted/40 text-muted-foreground hover:bg-muted'
                 }`}
               >
-                {opt.label}
+                <MathText text={opt.label} />
               </button>
             ))}
           </div>

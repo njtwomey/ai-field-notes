@@ -115,7 +115,6 @@ export function WeightedLogisticFit() {
             max={100}
             step={1}
             integer
-            slider={false}
           />
           <Toggle
             label="misspecified (σ = 0.5)"

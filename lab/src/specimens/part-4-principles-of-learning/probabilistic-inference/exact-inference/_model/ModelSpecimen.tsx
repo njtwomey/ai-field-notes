@@ -8,7 +8,7 @@ import { graphStructure } from 'omai-engine/message-passing'
 import { children, dag, markovBlanket } from 'omai-engine/pgm'
 import { toFactorGraph, toStructure } from 'omai-engine/probprog/model'
 import type { Structure } from 'omai-engine/scene'
-import { Choice, FigureFrame, Select, StructureView, type ReadoutItem } from 'omai-render/react'
+import { FigureFrame, StructureView, type ReadoutItem, Choice, Select } from 'omai-render/react'
 import { MODELS } from './models'
 
 type Key = keyof typeof MODELS
@@ -33,8 +33,7 @@ function expansion(key: Key) {
     )
   }
   // Deterministic auxiliaries (the mixture's selected means x#n) are looked through to the variables behind them.
-  const parentsOf = (v: string): string[] =>
-    (direct.get(v) ?? []).flatMap((p) => (isAux(p) ? parentsOf(p) : [p]))
+  const parentsOf = (v: string): string[] => (direct.get(v) ?? []).flatMap((p) => (isAux(p) ? parentsOf(p) : [p]))
   const names = graph.variables.map((v) => v.name).filter((v) => !isAux(v))
   const model = dag(
     names.flatMap((c) => parentsOf(c).map((p): [string, string] => [p, c])),
@@ -63,12 +62,17 @@ export function ModelSpecimen() {
   const ex = useMemo(() => expansion(which), [which])
   const drawn = useMemo(() => graphStructure(ex.graph), [ex])
   const [picked, setPicked] = useState<{ which: Key; variable: string } | null>(null)
-  const current = picked && picked.which === which && ex.latent.includes(picked.variable) ? picked.variable : ex.entry.focus
+  const current =
+    picked && picked.which === which && ex.latent.includes(picked.variable) ? picked.variable : ex.entry.focus
   const blanket = useMemo(() => {
     const parents = ex.model.nodes.find((n) => n.name === current)?.parents ?? []
     const kids = children(ex.model, current)
     const all = markovBlanket(ex.model, current)
-    return { parents: [...parents], children: kids, coParents: all.filter((v) => !parents.includes(v) && !kids.includes(v)) }
+    return {
+      parents: [...parents],
+      children: kids,
+      coParents: all.filter((v) => !parents.includes(v) && !kids.includes(v)),
+    }
   }, [ex, current])
   // Drawn: the variable, its blanket, the factors of the variable and of its children, and the auxiliaries between.
   const overlay = useMemo(() => {
@@ -77,7 +81,10 @@ export function ModelSpecimen() {
     const auxiliaries = [current, ...blanket.children].flatMap((v) => (ex.direct.get(v) ?? []).filter(ex.isAux))
     const active = [...keep, ...factors, ...auxiliaries, ...auxiliaries.map((a) => `factor:${a}`)]
     const on = new Set(active)
-    return { active, edges: drawn.edges.filter((e) => on.has(e.from) && on.has(e.to)).map((e) => ({ from: e.from, to: e.to })) }
+    return {
+      active,
+      edges: drawn.edges.filter((e) => on.has(e.from) && on.has(e.to)).map((e) => ({ from: e.from, to: e.to })),
+    }
   }, [current, blanket, ex, drawn])
   const list = (xs: readonly string[]) => (xs.length ? xs.join(', ') : '—')
   const readouts: ReadoutItem[] = [
@@ -86,9 +93,7 @@ export function ModelSpecimen() {
     { label: 'children', value: list(blanket.children) },
     { label: 'co-parents', value: list(blanket.coParents) },
   ]
-  const choose = (
-    <Choice label="model" value={which} onChange={(v: Key) => setWhich(v)} options={OPTIONS} />
-  )
+  const choose = <Choice label="model" value={which} onChange={(v: Key) => setWhich(v)} options={OPTIONS} />
   return (
     <>
       <FigureFrame

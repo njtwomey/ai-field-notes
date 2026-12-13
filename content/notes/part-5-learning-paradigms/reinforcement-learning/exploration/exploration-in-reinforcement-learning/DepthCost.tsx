@@ -31,13 +31,19 @@ export function DepthCost() {
       cartesian(
         [
           lines([
-            { name: 'uniformly random (p = 1/2)', x: ns, y: series.random, colour: t.tab0, width: 2 },
-            { name: `ε-greedy, greedy action left (p = ε/2)`, x: ns, y: series.greedy, colour: t.tab3, width: 2 },
+            { name: 'uniformly random ($p = 1/2$)', x: ns, y: series.random, colour: t.tab0, width: 2 },
+            {
+              name: '$\\varepsilon$-greedy, greedy action left ($p = \\varepsilon/2$)',
+              x: ns,
+              y: series.greedy,
+              colour: t.tab3,
+              width: 2,
+            },
             { name: 'directed: always right', x: ns, y: series.directed, colour: t.tab2, width: 2 },
           ]),
           points([
             {
-              name: 'chain length N',
+              name: 'chain length $N$',
               x: [n, n, n],
               y: [series.random[n - 1], series.greedy[n - 1], series.directed[n - 1]],
               colour: t.fg,
@@ -48,7 +54,7 @@ export function DepthCost() {
         ],
         {
           figure: fig,
-          x: { label: 'chain length N', limits: [1, MAX_N] as [number, number] },
+          x: { label: 'chain length $N$', limits: [1, MAX_N] as [number, number] },
           y: { label: 'expected steps to the first reward', scale: 'log', limits: [1, top] as [number, number] },
         },
       ),
@@ -60,10 +66,10 @@ export function DepthCost() {
       width="fill"
       height="auto"
       title="Dithering against depth"
-      caption={`A chain of N states: "right" moves one state on, "left" returns to the start, and the only reward is at the right end. A behaviour that moves right with probability p needs (p^−N − 1)/(1 − p) steps on average to reach it. Uniformly random actions (p = 1/2) need 2^(N+1) − 2 steps. ε-greedy whose greedy action is "left", which is what it learns from the small rewards of resting, moves right with probability ε/2 and needs far more. A directed explorer that goes right on purpose needs N steps. Drag the vertical line to choose N; the y axis is logarithmic.`}
+      caption={`A chain of $N$ states: "right" moves one state on, "left" returns to the start, and the only reward is at the right end. A behaviour that moves right with probability $p$ needs $(p^{-N} - 1)/(1 - p)$ steps on average to reach it. Uniformly random actions ($p = 1/2$) need $2^{N+1} - 2$ steps. $\\varepsilon$-greedy whose greedy action is "left", which is what it learns from the small rewards of resting, moves right with probability $\\varepsilon/2$ and needs far more. A directed explorer that goes right on purpose needs $N$ steps. Drag the vertical line to choose $N$; the y axis is logarithmic.`}
       controls={
         <NumberField
-          label="ε"
+          label="$\varepsilon$"
           value={epsilon}
           onChange={(v) => set({ epsilon: v })}
           min={0.01}
@@ -73,9 +79,9 @@ export function DepthCost() {
         />
       }
       readouts={[
-        { label: 'N', value: String(n) },
+        { label: '$N$', value: String(n) },
         { label: 'random', value: formatNumber(series.random[n - 1]) },
-        { label: 'ε-greedy', value: formatNumber(series.greedy[n - 1]) },
+        { label: '$\\varepsilon$-greedy', value: formatNumber(series.greedy[n - 1]) },
         { label: 'directed', value: String(n) },
       ]}
     >
@@ -91,7 +97,7 @@ export function DepthCost() {
             min={1}
             max={MAX_N}
             step={1}
-            label="chain length N"
+            label="chain length $N$"
           />
         }
       />

@@ -9,7 +9,7 @@ import {
   type Database,
   type Term,
 } from 'omai-engine/logic'
-import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { FigureFrame, useParams, Select } from 'omai-render/react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 

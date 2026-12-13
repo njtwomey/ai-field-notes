@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { bars, cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggablePoints, FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { DraggablePoints, FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
   neighbourPairs,

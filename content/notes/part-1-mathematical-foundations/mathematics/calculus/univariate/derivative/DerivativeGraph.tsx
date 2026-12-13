@@ -7,9 +7,9 @@ import {
   FigureFrame,
   onGraph,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { expit } from 'omai-engine/numerics/special'

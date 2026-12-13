@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type ScaleMode = 'ordinal_monotonic' | 'circular_periodic'
 
@@ -85,7 +85,7 @@ export function MeasurementScalesVisualizer() {
             ? [
                 lines([
                   {
-                    name: 'Transformed Values f(x)',
+                    name: 'Transformed Values $f(x)$',
                     x: results.xValues,
                     y: results.yValues,
                     colour: t.tab0,
@@ -126,7 +126,7 @@ export function MeasurementScalesVisualizer() {
           y: {
             label:
               values.scaleMode === 'ordinal_monotonic'
-                ? 'Transformed Score f(x) = x^k'
+                ? 'Transformed Score $f(x) = x^k$'
                 : 'Distance to Reference Hour (hours)',
             limits: values.scaleMode === 'ordinal_monotonic' ? [0, 100] : [0, 24],
           },
@@ -150,7 +150,7 @@ export function MeasurementScalesVisualizer() {
             onChange={(v) => set({ scaleMode: v })}
           />
           <NumberField
-            label="distortion exponent (k in x^k) / target hour of day (h)"
+            label="distortion exponent ($k$ in $x^k$) / target hour of day ($h$)"
             value={values.parameter}
             onChange={(v) => set({ parameter: v })}
             min={0.2}

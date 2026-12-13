@@ -14,13 +14,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { DoubleDescentInput, DoubleDescentResult, FeatureKind } from './double-descent-study'

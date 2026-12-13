@@ -105,7 +105,6 @@ export function RejectBand() {
             min={0.01}
             max={0.5}
             step={0.005}
-            slider={false}
           />
           <NumberField
             label="class separation"
@@ -114,7 +113,6 @@ export function RejectBand() {
             min={0.5}
             max={4}
             step={0.1}
-            slider={false}
           />
         </>
       }

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, polygons, type Polygon } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import {
   groupKFold,
   kFold,

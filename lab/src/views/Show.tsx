@@ -1,6 +1,6 @@
 /** `Show` and `QuickFigure`: an object's registered view as a panel, or in a standard figure. */
 import type { ReactNode } from 'react'
-import { FigureFrame, NumberField, Select, Toggle, useParams, type FigureFrameProps } from 'omai-render/react'
+import { FigureFrame, NumberField, Toggle, useParams, type FigureFrameProps, Select } from 'omai-render/react'
 import { defaultOptions, kindOf, viewFor } from './registry'
 
 function Missing({ value }: { value: unknown }) {

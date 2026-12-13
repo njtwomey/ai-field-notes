@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'ct_windowing' | 'multispectral' | 'wsi_pyramid' | 'depth_sensing'
 
@@ -160,7 +160,7 @@ export function SpecialisedImagingDataVisualizer() {
             ? 'Quadratic disparity error σ_Z ∝ Z² and 1/Z² optical power decay cause catastrophic depth degradation at long ranges'
             : 'Sub-centimeter range precision maintained; active illumination signal-to-noise ratio is well within calibrated sensor bounds',
         axisXLabel: 'Target Standoff Distance Z (Meters)',
-        axisYLabel: 'Range Uncertainty σ_Z (Millimeters mm)',
+        axisYLabel: 'Range Uncertainty $\\sigma_Z$ (Millimeters mm)',
         xRange: [0.3, 10.5] as [number, number],
         yRange: [0, Math.max(...depthErrorsMm) * 1.15] as [number, number],
       }
@@ -197,7 +197,7 @@ export function SpecialisedImagingDataVisualizer() {
                     ? 'Photosynthetic Canopy Reflectance Spectrum (%)'
                     : imagingMode === 'wsi_pyramid'
                       ? 'Extractable Image Patches Across Slide'
-                      : 'Depth Range Uncertainty σ_Z (mm)',
+                      : 'Depth Range Uncertainty $\\sigma_Z$ (mm)',
               x: results.x,
               y: results.y,
               colour: tk.tab0,
@@ -224,6 +224,7 @@ export function SpecialisedImagingDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="specialised modality"
             value={imagingMode}
             options={MODES}

@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { RESPONSE_FAMILIES, meanCurve, responseAt, type LinkName, type ResponseFamily } from '../_shared/glm'

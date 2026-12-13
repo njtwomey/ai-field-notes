@@ -196,7 +196,6 @@ export function NestedFolds() {
       max={max}
       integer
       ladder={ladder ?? false}
-      slider={false}
     />
   )
   const perFold = result?.perFold ?? []

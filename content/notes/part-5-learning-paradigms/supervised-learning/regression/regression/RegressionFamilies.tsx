@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -11,6 +10,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {

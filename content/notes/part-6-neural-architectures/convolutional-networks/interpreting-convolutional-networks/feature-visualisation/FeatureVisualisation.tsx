@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -123,7 +123,6 @@ export function FeatureVisualisation() {
             max={600}
             integer
             ladder={[60, 120, 240]}
-            slider={false}
           />
           <NumberField
             label="learning rate"
@@ -132,7 +131,6 @@ export function FeatureVisualisation() {
             min={0.001}
             max={0.5}
             ladder={[0.005, 0.01, 0.02, 0.05]}
-            slider={false}
           />
           <Select label="unit to maximise" value={unit} options={UNITS} onChange={(v) => set({ unit: v })} />
           <NumberField
@@ -143,7 +141,6 @@ export function FeatureVisualisation() {
             max={500}
             integer
             ladder={[50, 150, 300]}
-            slider={false}
           />
           <NumberField
             label="step size η"
@@ -152,7 +149,6 @@ export function FeatureVisualisation() {
             min={0.001}
             max={1}
             ladder={[0.01, 0.05, 0.1]}
-            slider={false}
           />
           <NumberField
             label="L2 weight λ"
@@ -161,7 +157,6 @@ export function FeatureVisualisation() {
             min={0}
             max={5}
             ladder={[0, 0.05, 0.2, 1]}
-            slider={false}
           />
           <NumberField
             label="jitter (pixels)"

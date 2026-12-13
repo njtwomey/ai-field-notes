@@ -32,11 +32,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   type ReadoutItem,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 

@@ -190,7 +190,6 @@ export function AugmentationShortcuts() {
             max={256}
             integer
             ladder={[16, 64, 256]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} integer />
         </>

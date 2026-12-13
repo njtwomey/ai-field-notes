@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { SIZE, gradients, testImage, type Image } from '../_shared/image'
 import { IMAGE_ASPECT, imageChart, imageLayer } from '../_shared/image-chart'
 

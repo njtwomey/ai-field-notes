@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { localFit, loessFit, type Degree } from '../_shared/loess'
@@ -125,15 +125,7 @@ export function LoessExplorer() {
       }
       controls={
         <>
-          <NumberField
-            label="x₀"
-            value={state.x0}
-            onChange={(v) => set({ x0: v })}
-            min={0}
-            max={1}
-            step={0.005}
-            slider={false}
-          />
+          <NumberField label="x₀" value={state.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
           <NumberField
             label="span α"
             value={state.span}
@@ -141,13 +133,13 @@ export function LoessExplorer() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <Choice
             label="local polynomial"
             value={state.degree}
             options={DEGREES}
             onChange={(v) => set({ degree: v })}
+            width="auto"
           />
           <Toggle label="outliers" value={state.outliers} onChange={(v) => set({ outliers: v })} />
           <Toggle label="robustness iterations" value={state.robustOn} onChange={(v) => set({ robustOn: v })} />

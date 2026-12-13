@@ -12,9 +12,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -317,7 +317,6 @@ export function AssumptionMethods() {
             min={0}
             max={CASES[key].noiseMax}
             ladder={[1 / 2, 1, 2, 3].map((f) => CASES[key].noise * f)}
-            slider={false}
           />
           <NumberField
             label="graph kernel width σ"
@@ -326,7 +325,6 @@ export function AssumptionMethods() {
             min={0.01}
             max={1}
             ladder={[0.05, 0.1, 0.2, 0.4]}
-            slider={false}
           />
           <Select label="assumption used" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />

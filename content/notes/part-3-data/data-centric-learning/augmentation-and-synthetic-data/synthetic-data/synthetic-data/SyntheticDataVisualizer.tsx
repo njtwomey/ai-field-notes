@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'model_collapse' | 'tstr_utility' | 'privacy_tradeoff'
 
@@ -58,8 +58,8 @@ export function SyntheticDataVisualizer() {
             : g >= 2
               ? 'Early model collapse: long-tail rare concepts and minority expressions erased'
               : 'Uncontaminated distribution: full support coverage maintained',
-        axisXLabel: 'Latent Semantic Data Manifold Coordinate x',
-        axisYLabel: 'Probability Density Distribution p_g(x) [%]',
+        axisXLabel: 'Latent Semantic Data Manifold Coordinate $x$',
+        axisYLabel: 'Probability Density Distribution $p_g(x)$ [%]',
         xRange: [-4.2, 4.2] as [number, number],
         yRange: [0, 230] as [number, number],
       }
@@ -108,7 +108,7 @@ export function SyntheticDataVisualizer() {
             : dpEpsilon > 6.0
               ? 'Weak privacy protection: memorization permits training record reconstruction'
               : 'Balanced DP regime: provable privacy guarantees with robust downstream utility',
-        axisXLabel: 'Differential Privacy Parameter Epsilon',
+        axisXLabel: 'Differential Privacy Parameter $\\varepsilon$',
         axisYLabel: 'Utility & Re-Identification Risk (%)',
         xRange: [0, 10.5] as [number, number],
         yRange: [0, 105] as [number, number],
@@ -138,7 +138,7 @@ export function SyntheticDataVisualizer() {
             {
               name:
                 visualizerMode === 'model_collapse'
-                  ? 'Recursive Generation Density p_g(x)'
+                  ? 'Recursive Generation Density $p_g(x)$'
                   : visualizerMode === 'tstr_utility'
                     ? 'Calibrated Generator TSTR Accuracy'
                     : 'Statistical Downstream Utility',
@@ -177,7 +177,7 @@ export function SyntheticDataVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="recursive synthetic training generation g (0: Real Data)"
+            label="recursive synthetic training generation $g$ (0: Real Data)"
             value={recursiveGen}
             onChange={(v) => set({ recursiveGen: v })}
             min={0}
@@ -186,7 +186,7 @@ export function SyntheticDataVisualizer() {
             integer
           />
           <NumberField
-            label="differential privacy epsilon budget"
+            label="differential privacy $\varepsilon$ budget"
             value={dpEpsilon}
             onChange={(v) => set({ dpEpsilon: v })}
             min={0.5}

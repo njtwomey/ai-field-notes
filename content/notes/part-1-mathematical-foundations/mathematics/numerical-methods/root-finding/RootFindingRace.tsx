@@ -11,9 +11,9 @@ import {
   inBox,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 
 type FnId = 'sqrt2' | 'cosx' | 'double'

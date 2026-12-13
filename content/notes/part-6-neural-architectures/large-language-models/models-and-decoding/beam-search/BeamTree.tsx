@@ -127,7 +127,6 @@ export function BeamTree() {
               step={1}
               integer
               ladder={[1, 2, 3, 4]}
-              slider={false}
             />
             <NumberField
               label="length penalty α"
@@ -137,7 +136,6 @@ export function BeamTree() {
               max={2}
               step={0.1}
               ladder={[0, 0.6, 1]}
-              slider={false}
             />
           </div>
           <Player controller={playback} stamp={(k) => `step ${k} of ${trace.length - 1}`} />

@@ -7,10 +7,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'

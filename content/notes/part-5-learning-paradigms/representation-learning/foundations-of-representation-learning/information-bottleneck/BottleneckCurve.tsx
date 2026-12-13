@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -56,14 +56,14 @@ export function BottleneckCurve() {
         [
           lines([
             {
-              name: 'I(Z; Y) = I(X; Y)',
+              name: '$I(Z; Y) = I(X; Y)$',
               x: [0, xMax],
               y: [sweep.information, sweep.information],
               colour: t.muted,
               dash: 'dashed',
             },
             {
-              name: 'I(Z; Y) = I(X; Z)',
+              name: '$I(Z; Y) = I(X; Z)$',
               x: [0, sweep.information],
               y: [0, sweep.information],
               colour: t.muted,
@@ -71,12 +71,14 @@ export function BottleneckCurve() {
             },
             { name: 'optimal codes', x: sweep.compression, y: sweep.relevance, colour: t.tab0, width: 2 },
           ]),
-          points([{ name: `β = ${formatNumber(beta)}`, x: [ix], y: [iy], colour: t.fg, symbol: 'diamond', size: 11 }]),
+          points([
+            { name: `$\\beta$ = ${formatNumber(beta)}`, x: [ix], y: [iy], colour: t.fg, symbol: 'diamond', size: 11 },
+          ]),
         ],
         {
           figure: fig,
-          x: { label: 'compression I(X; Z) (bits)', limits: [0, xMax] },
-          y: { label: 'relevance I(Z; Y) (bits)', limits: [0, yMax] },
+          x: { label: 'compression $I(X; Z)$ (bits)', limits: [0, xMax] },
+          y: { label: 'relevance $I(Z; Y)$ (bits)', limits: [0, yMax] },
         },
       ),
     [sweep, beta, ix, iy, xMax, yMax, t],
@@ -91,14 +93,14 @@ export function BottleneckCurve() {
             y: encoder.map((_, z) => z + 1),
             ramp: palette.sequential,
             range: [0, 1],
-            label: 'q(z | x)',
+            label: '$q(z \\mid x)$',
             cellText: (v, row, col) => `q(z = ${row + 1} | x = ${col + 1}) = ${formatNumber(v)}`,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'input x' },
-          y: { label: 'code z' },
+          x: { label: 'input $x$' },
+          y: { label: 'code $z$' },
         },
       ),
     [encoder],
@@ -110,7 +112,7 @@ export function BottleneckCurve() {
         [
           lines(
             Array.from({ length: LABELS }, (_, y) => ({
-              name: `p(y = ${y + 1} | x)`,
+              name: `$p(y = ${y + 1} \\mid x)$`,
               x: XS,
               y: sweep.conditional.map((row) => row[y]),
               colour: [t.tab1, t.tab2, t.tab3][y],
@@ -121,8 +123,8 @@ export function BottleneckCurve() {
         ],
         {
           figure: fig,
-          x: { label: 'input x', limits: [0.5, INPUTS + 0.5] },
-          y: { label: 'p(y | x)', limits: [0, 1] },
+          x: { label: 'input $x$', limits: [0.5, INPUTS + 0.5] },
+          y: { label: '$p(y \\mid x)$', limits: [0, 1] },
         },
       ),
     [sweep, t],
@@ -132,12 +134,12 @@ export function BottleneckCurve() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The information curve and the code at one β"
-      caption={`X takes ${INPUTS} equally likely values, x = 1, …, ${INPUTS}, and Y three values, with p(y | x) proportional to exp(−(x − cᵧ)² / 2w²) for centres cᵧ = 2.5, 6.5 and 10.5 and width w. For each β on a grid of 61 values from 1 to 100, the engine's information bottleneck iterates the self-consistent equations to convergence, starting from the code found at the previous β. Left: the compression and relevance of each optimal code, in bits. No code lies above the dashed line I(Z; Y) = I(X; Y) or the dotted line I(Z; Y) = I(X; Z). Below the critical β, where the code that ignores X stops being a local minimum, the optimal code sits at the origin. Above it the curve rises with slope 1/β at each operating point, and it flattens once the allowed code values are used up. Right: the encoder q(z | x) at the chosen β, with code values that predict Y identically merged and the rest ordered by the inputs they hold, above the label conditional it compresses. The code first splits the inputs into a left and a right half, then adds a middle value, then a fourth; soft assignments near the boundaries harden as β grows. Drag the diamond along the curve to choose β.`}
+      title="The information curve and the code at one $\beta$"
+      caption={`$X$ takes ${INPUTS} equally likely values, $x$ = 1, …, ${INPUTS}, and $Y$ three values, with $p(y \\mid x)$ proportional to $\\exp(-(x - c_y)^2 / 2w^2)$ for centres $c_y$ = 2.5, 6.5 and 10.5 and width $w$. For each $\\beta$ on a grid of 61 values from 1 to 100, the engine's information bottleneck iterates the self-consistent equations to convergence, starting from the code found at the previous $\\beta$. Left: the compression and relevance of each optimal code, in bits. No code lies above the dashed line $I(Z; Y) = I(X; Y)$ or the dotted line $I(Z; Y) = I(X; Z)$. Below the critical $\\beta$, where the code that ignores $X$ stops being a local minimum, the optimal code sits at the origin. Above it the curve rises with slope $1/\\beta$ at each operating point, and it flattens once the allowed code values are used up. Right: the encoder $q(z \\mid x)$ at the chosen $\\beta$, with code values that predict $Y$ identically merged and the rest ordered by the inputs they hold, above the label conditional it compresses. The code first splits the inputs into a left and a right half, then adds a middle value, then a fourth; soft assignments near the boundaries harden as $\\beta$ grows. Drag the diamond along the curve to choose $\\beta$.`}
       controls={
         <>
           <NumberField
-            label="β"
+            label="$\beta$"
             value={beta}
             onChange={(v) => set({ step: nearestStep(v) })}
             min={1}
@@ -146,7 +148,7 @@ export function BottleneckCurve() {
             ladder={[1, 1.5, 2, 3, 5, 10, 20, 50, 100]}
           />
           <NumberField
-            label="label width w"
+            label="label width $w$"
             value={width}
             onChange={(v) => set({ width: v })}
             min={1}
@@ -163,12 +165,12 @@ export function BottleneckCurve() {
         </>
       }
       readouts={[
-        { label: 'β', value: formatNumber(beta) },
-        { label: 'critical β', value: formatNumber(sweep.criticalBeta) },
-        { label: 'I(X; Z)', value: `${formatNumber(ix)} bits` },
-        { label: 'I(Z; Y)', value: `${formatNumber(iy)} bits` },
-        { label: 'I(X; Y)', value: `${formatNumber(sweep.information)} bits` },
-        { label: 'effective code values 2^I(X; Z)', value: formatNumber(2 ** ix) },
+        { label: '$\\beta$', value: formatNumber(beta) },
+        { label: 'critical $\\beta$', value: formatNumber(sweep.criticalBeta) },
+        { label: '$I(X; Z)$', value: `${formatNumber(ix)} bits` },
+        { label: '$I(Z; Y)$', value: `${formatNumber(iy)} bits` },
+        { label: '$I(X; Y)$', value: `${formatNumber(sweep.information)} bits` },
+        { label: 'effective code values $2^{I(X; Z)}$', value: formatNumber(2 ** ix) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

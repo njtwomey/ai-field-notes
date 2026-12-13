@@ -8,11 +8,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
@@ -267,7 +267,6 @@ export function ConstrainedClustering() {
               max={400}
               integer
               ladder={[0, 10, 30, 100, 200]}
-              slider={false}
             />
             <NumberField
               label="PCK-means cost per broken constraint w"
@@ -276,18 +275,9 @@ export function ConstrainedClustering() {
               min={0.01}
               max={100}
               ladder={[0.5, 2, 10]}
-              slider={false}
             />
             <Select label="two clicks add a" value={click} options={CLICKS} onChange={(v) => set({ click: v })} />
-            <NumberField
-              label="data seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
             <Button
               variant="outline"
               size="sm"

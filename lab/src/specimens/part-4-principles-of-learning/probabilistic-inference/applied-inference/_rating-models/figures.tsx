@@ -9,7 +9,6 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import { band, cartesian, lines, points, type Band, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -20,6 +19,7 @@ import {
   useTokens,
   type ReadoutItem,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { generate } from 'omai-engine/data'

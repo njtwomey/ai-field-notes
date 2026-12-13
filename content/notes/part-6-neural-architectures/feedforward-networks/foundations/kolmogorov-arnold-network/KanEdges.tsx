@@ -162,7 +162,6 @@ export function KanEdges() {
             step={10}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField
             label="training points"
@@ -173,7 +172,6 @@ export function KanEdges() {
             step={10}
             integer
             ladder={[100, 200, 400]}
-            slider={false}
           />
           <NumberField
             label="seed"

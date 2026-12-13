@@ -12,9 +12,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { dequantise, quantisationError, quantise, quantParams } from 'omai-engine/nn'

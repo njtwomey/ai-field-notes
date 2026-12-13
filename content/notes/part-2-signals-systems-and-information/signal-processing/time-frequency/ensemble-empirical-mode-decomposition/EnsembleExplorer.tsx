@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ceemdan, eemd, emd, type Decomposition } from '../_shared/emd'

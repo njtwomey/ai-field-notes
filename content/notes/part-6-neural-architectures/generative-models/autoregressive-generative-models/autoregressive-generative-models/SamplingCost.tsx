@@ -1,8 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
-import { formatNumber } from 'omai-render/theme'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 
 const SIDES = [32, 64, 128, 256, 512, 1024]
 const LOG_SIDES = SIDES.map(Math.log2)
@@ -57,7 +56,7 @@ export function SamplingCost() {
             ticks: { interval: 1 },
             format: (v) => (Number.isInteger(v) ? String(2 ** v) : ''),
           },
-          y: { label: 'sequential network evaluations', scale: 'log', limits: [1, 5e6] },
+          y: { label: 'sequential network evaluations', scale: 'log', limits: [1, 1e7] },
         },
       ),
     [curves, at, values.side],
@@ -69,9 +68,19 @@ export function SamplingCost() {
       title="Sequential steps to sample one image"
       caption="The number of network evaluations that must run one after another to sample one s × s colour image (log scale). A model over colour values takes three per pixel; a model over whole pixels one per pixel; a transformer over the tokens of a tokeniser that shrinks each side by 16 one per token; MaskGIT a fixed number of parallel rounds. Choose the side to read the counts. Training cost does not follow these lines: with masking, every model computes all its conditionals in one parallel pass."
       controls={
-        <Choice label="image side s" value={values.side} options={CHOICES} onChange={(v) => set({ side: v })} />
+        <Choice
+          label="image side s"
+          value={values.side}
+          options={CHOICES}
+          onChange={(v) => set({ side: v })}
+          width="auto"
+        />
       }
-      readouts={FAMILIES.map((f) => ({ label: f.name, value: formatNumber(Math.max(1, f.steps(values.side))) }))}
+      // Exact counts: formatNumber's four significant digits would print 65,536 as 65540.
+      readouts={FAMILIES.map((f) => ({
+        label: f.name,
+        value: Math.max(1, f.steps(values.side)).toLocaleString('en-GB'),
+      }))}
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

@@ -1,5 +1,5 @@
 import { type Dispatch, type SetStateAction } from 'react'
-import { Choice, NumberField } from 'omai-render/react'
+import { NumberField, Choice } from 'omai-render/react'
 import { SHAPE_OPTIONS, type DataSpec } from './ordinal'
 import { CELLS, type FillMode, type Resolution } from './useOrdinalData'
 
@@ -43,7 +43,6 @@ export function OrdinalDataControls({
         min={3}
         max={10}
         ladder={[3, 5, 7, 10]}
-        slider={false}
       />
       <NumberField
         label="noise σ"
@@ -53,15 +52,7 @@ export function OrdinalDataControls({
         max={0.8}
         step={0.02}
       />
-      <NumberField
-        label="seed"
-        integer
-        value={spec.seed}
-        onChange={(seed) => update({ seed })}
-        min={1}
-        max={100}
-        slider={false}
-      />
+      <NumberField label="seed" integer value={spec.seed} onChange={(seed) => update({ seed })} min={1} max={100} />
       <NumberField
         label="training points per class"
         integer
@@ -71,7 +62,6 @@ export function OrdinalDataControls({
         max={100}
         step={10}
         ladder={[10, 30, 50, 100]}
-        slider={false}
       />
       <Choice label="map resolution" value={resolution} onChange={setResolution} options={RESOLUTION_OPTIONS} />
       {fill && setFill && <Choice label="fill" value={fill} onChange={setFill} options={FILL_OPTIONS} />}

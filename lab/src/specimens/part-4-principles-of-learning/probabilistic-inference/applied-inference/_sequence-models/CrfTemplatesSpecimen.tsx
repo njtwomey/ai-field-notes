@@ -32,18 +32,18 @@ import { cartesian, heatmap, lines } from 'omai-render/charts'
 import { extentOf, padRange, type Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
   type ReadoutItem,
   TrainControls,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { TRAIN, type CrfTemplatesInput, type CrfTemplatesResult, type Optimiser } from './crf-templates'
@@ -776,7 +776,6 @@ function TrainingFigure({
                   min={0.001}
                   max={10}
                   ladder={[0.05, 0.2, 1]}
-                  slider={false}
                 />
                 <NumberField
                   label="c₂ (L2)"
@@ -785,7 +784,6 @@ function TrainingFigure({
                   min={0}
                   max={10}
                   ladder={[0.001, 0.01, 0.1]}
-                  slider={false}
                 />
               </>
             ) : (
@@ -796,7 +794,6 @@ function TrainingFigure({
                 min={0.01}
                 max={10000}
                 ladder={[1, 10, 100]}
-                slider={false}
               />
             )}
             {v.optimiser === 'l2sgd' ? (
@@ -808,7 +805,6 @@ function TrainingFigure({
                 max={1000}
                 integer
                 ladder={[10, 40, 100]}
-                slider={false}
               />
             ) : (
               <NumberField
@@ -819,7 +815,6 @@ function TrainingFigure({
                 max={2000}
                 integer
                 ladder={[50, 150, 300]}
-                slider={false}
               />
             )}
           </Row>

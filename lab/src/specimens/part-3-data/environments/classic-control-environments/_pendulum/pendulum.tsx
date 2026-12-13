@@ -4,7 +4,7 @@
  * an LQR from the linearised `pendulumModel` (`lqrAgent`) or random torques, in the shared gym trainer (../_gym).
  */
 import { useMemo } from 'react'
-import { Choice, ControlPanel, NumberField, useParams } from 'omai-render/react'
+import { ControlPanel, NumberField, useParams, Choice } from 'omai-render/react'
 import type { GymSetup } from '../_gym/gym-run'
 import { GymTrainer, useTrainingRun } from '../_gym/trainer'
 

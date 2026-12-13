@@ -5,7 +5,7 @@
  * linearised `cartPoleModel` (`lqrAgent`) and `randomAgent`.
  */
 import { useMemo } from 'react'
-import { Choice, ControlPanel, NumberField, Toggle, useParams } from 'omai-render/react'
+import { ControlPanel, NumberField, Toggle, useParams, Choice } from 'omai-render/react'
 import type { GymSetup } from '../_gym/gym-run'
 import { GymTrainer, useTrainingRun } from '../_gym/trainer'
 

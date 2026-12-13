@@ -118,7 +118,6 @@ export function DetectionPr() {
             max={40}
             step={1}
             integer
-            slider={false}
             format={(v) => String(v)}
           />
         </>

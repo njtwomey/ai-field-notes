@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type ModelComparison = 'observed_vs_true' | 'forecast_distortion'
 
@@ -160,6 +160,7 @@ export function RetailDemandVisualizer() {
             step={1}
           />
           <Select
+            width="auto"
             label="forecasting perspective"
             value={values.modelComparison}
             onChange={(v) => set({ modelComparison: v })}

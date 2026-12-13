@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -10,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { boundary, contour, penalty, quadratic, solve, type Vec } from './geometry'

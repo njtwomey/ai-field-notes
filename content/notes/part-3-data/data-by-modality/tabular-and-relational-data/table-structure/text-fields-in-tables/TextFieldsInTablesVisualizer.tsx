@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'dimensionality_dilution' | 'latency_frontier' | 'hashing_collision'
 
@@ -43,7 +43,7 @@ export function TextFieldsInTablesVisualizer() {
           currProb < 10
             ? 'Severe feature dilution: High-dimensional text embeddings drown out structured numerical signals in tree split search'
             : 'Balanced representation: Structured features retain sufficient split candidate exposure',
-        axisXLabel: 'Text Feature Representation Dimensionality (D_text)',
+        axisXLabel: 'Text Feature Representation Dimensionality ($D_{\\mathrm{text}}$)',
         axisYLabel: 'Probability of Selecting Native Tabular Column (%)',
         xRange: [10, 800] as [number, number],
         yRange: [0, 100] as [number, number],
@@ -171,7 +171,7 @@ export function TextFieldsInTablesVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="native tabular columns D_tab"
+            label="native tabular columns $D_{\mathrm{tab}}$"
             value={tabularFeatures}
             onChange={(v) => set({ tabularFeatures: v })}
             min={5}
@@ -179,7 +179,7 @@ export function TextFieldsInTablesVisualizer() {
             step={5}
           />
           <NumberField
-            label="text embedding dimensions D_text"
+            label="text embedding dimensions $D_{\mathrm{text}}$"
             value={textDimensions}
             onChange={(v) => set({ textDimensions: v })}
             min={16}

@@ -26,9 +26,9 @@ import {
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 import { reassignedGrid } from '../_shared/compute'

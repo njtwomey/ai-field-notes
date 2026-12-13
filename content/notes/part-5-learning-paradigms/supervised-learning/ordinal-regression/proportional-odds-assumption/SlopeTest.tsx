@@ -93,7 +93,6 @@ export function SlopeTest() {
             min={-0.6}
             max={0.6}
             step={0.02}
-            slider={false}
           />
           <NumberField
             label="sample size n"
@@ -103,7 +102,6 @@ export function SlopeTest() {
             min={100}
             max={2000}
             step={50}
-            slider={false}
           />
         </>
       }

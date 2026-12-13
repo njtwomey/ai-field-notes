@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
-import { extentOf, type Figure, padRange } from 'omai-render/figure'
+import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -12,6 +11,7 @@ import {
   usePlayback,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { vmd } from '../_shared/emd'
@@ -46,20 +46,32 @@ const SIGNALS: { value: SignalName; label: string }[] = [
 const slotColour = (t: Tokens, k: number): string =>
   [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
 
+/** A tick step of 1, 2 or 5 times a power of ten, the nearest to x. */
+const tickStep = (x: number): number => {
+  const e = 10 ** Math.floor(Math.log10(x))
+  const f = x / e
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e
+}
+
 /** One mode on its own small chart. */
 function ModePlot({ k, y }: { k: number; y: ArrayLike<number> }) {
   const tokens = useTokens()
   const yy = useMemo(() => Array.from(y), [y])
-  const range = useHeldRange(padRange(extentOf(yy) ?? [-1, 1], 0.05))
+  // A symmetric range in whole steps of about half the amplitude, ticked at every step: left to itself a chart this
+  // short took one tick step wider than the data and labelled only 0.
+  const [, top] = useHeldRange([0, Math.max(1e-9, ...yy.map(Math.abs))])
+  const step = tickStep(top / 2)
+  const reach = Math.ceil(top / step - 1e-9) * step
+  const range: [number, number] = [-reach, reach]
   const build = useCallback(
     (fig: Figure) =>
       cartesian([lines([{ name: `mode ${k + 1}`, x: TIME, y: yy, colour: slotColour(tokens, k) }])], {
         figure: fig,
         legend: false,
         x: { limits: [0, N - 1] },
-        y: { limits: range },
+        y: { limits: range, ticks: { interval: step } },
       }),
-    [k, yy, range, tokens],
+    [k, yy, range, step, tokens],
   )
   return <ResponsiveChart aspect={360 / 150} narrowAspect={2.4} build={build} />
 }
@@ -170,7 +182,13 @@ export function VmdExplorer() {
       playback={walk}
       controls={
         <>
-          <Choice label="signal" value={values.signal} onChange={(v) => set({ signal: v })} options={SIGNALS} />
+          <Choice
+            label="signal"
+            value={values.signal}
+            onChange={(v) => set({ signal: v })}
+            options={SIGNALS}
+            width="auto"
+          />
           <NumberField
             label="modes K"
             value={values.K}

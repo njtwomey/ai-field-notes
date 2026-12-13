@@ -53,7 +53,6 @@ export function NatarajanOrdinal() {
             max={10}
             integer
             ladder={[3, 5, 8, 10]}
-            slider={false}
           />
           <div className="w-full">
             <Player

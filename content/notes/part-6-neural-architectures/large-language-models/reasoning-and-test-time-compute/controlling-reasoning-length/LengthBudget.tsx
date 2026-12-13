@@ -142,7 +142,6 @@ export function LengthBudget() {
             step={1}
             integer
             ladder={[512, 2048, 8192, 32768]}
-            slider={false}
           />
           <NumberField
             label="share of hard problems"
@@ -161,7 +160,6 @@ export function LengthBudget() {
             step={50}
             integer
             ladder={[250, 500, 1000]}
-            slider={false}
           />
           <NumberField
             label="hard median need"
@@ -172,7 +170,6 @@ export function LengthBudget() {
             step={100}
             integer
             ladder={[2000, 4000, 8000, 16000]}
-            slider={false}
           />
           <NumberField
             label="overthinking factor κ, accuracy-only"

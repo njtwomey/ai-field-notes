@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { lines } from 'omai-render/charts'
-import { DraggablePoints, FigureFrame, NumberField, Player, Select, useParams, useTokens } from 'omai-render/react'
+import { DraggablePoints, FigureFrame, NumberField, Player, useParams, useTokens, Select } from 'omai-render/react'
 import { BoundaryMap } from '../_shared/BoundaryMap'
 import {
   circle,
@@ -91,7 +91,6 @@ export function ConsistencyBoundary() {
             min={0}
             max={100}
             ladder={[1, 10, 30]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -101,7 +100,6 @@ export function ConsistencyBoundary() {
             max={2000}
             integer
             ladder={[200, 600, 1200]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -110,7 +108,6 @@ export function ConsistencyBoundary() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

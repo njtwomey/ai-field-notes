@@ -239,7 +239,6 @@ export function PythagoreanProblem() {
               min={1}
               max={150}
               ladder={[20, 80, 120]}
-              slider={false}
             />
             <NumberField
               label="relative tolerance"
@@ -249,7 +248,6 @@ export function PythagoreanProblem() {
               max={1e-4}
               log
               ladder={[1e-6, 1e-8, 1e-10, 1e-11, 1e-12]}
-              slider={false}
             />
             <NumberField
               label="offset δ of copy B"
@@ -259,7 +257,6 @@ export function PythagoreanProblem() {
               max={0.1}
               log
               ladder={[1e-9, 1e-6, 1e-3]}
-              slider={false}
             />
             <NumberField
               label="softening length ε"
@@ -268,7 +265,6 @@ export function PythagoreanProblem() {
               min={0}
               max={0.5}
               ladder={[0, 0.01, 0.1]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">

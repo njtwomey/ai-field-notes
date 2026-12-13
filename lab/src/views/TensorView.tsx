@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { isTensor, toFlat, type Tensor } from 'omai-engine/tensor'
 import { bars, cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Controls, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { Controls, NumberField, ResponsiveChart, useTokens, Select } from 'omai-render/react'
 import { formatValue } from './format'
 import { registerKind, registerView } from './registry'
 

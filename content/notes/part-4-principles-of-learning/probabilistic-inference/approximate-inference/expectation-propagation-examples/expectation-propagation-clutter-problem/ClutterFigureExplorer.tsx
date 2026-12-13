@@ -53,7 +53,7 @@ export function ClutterFigureExplorer() {
     (fig: Figure) => {
       const shown: Curve[] = [
         ...(i >= 0
-          ? [{ name: `factor t_${i}(θ)`, x: THETA, y: curves.factor, colour: t.tab3, dash: 'dashed' as const }]
+          ? [{ name: `factor of site ${i + 1}`, x: THETA, y: curves.factor, colour: t.tab3, dash: 'dashed' as const }]
           : []),
         ...(curves.cavity ? [{ name: 'cavity q∖i', x: THETA, y: curves.cavity, colour: t.tab2 }] : []),
         ...(curves.tilted
@@ -133,7 +133,7 @@ export function ClutterFigureExplorer() {
         </>
       }
       readouts={[
-        { label: 'Current site x_i', value: i >= 0 ? formatNumber(x[i]) : '—' },
+        { label: 'current site xᵢ', value: i >= 0 ? formatNumber(x[i]) : '—' },
         { label: 'EP posterior μ ± σ', value: `${formatNumber(q.mean)} ± ${formatNumber(Math.sqrt(q.variance))}` },
         { label: 'Exact posterior μ ± σ', value: `${formatNumber(walk.exact.mean)} ± ${formatNumber(walk.exact.sd)}` },
         {
@@ -141,7 +141,7 @@ export function ClutterFigureExplorer() {
           value: `${formatNumber(details.logEvidence)} / ${formatNumber(walk.exact.logEvidence)}`,
         },
       ]}
-      caption="Shaded area: exact multimodal posterior over θ. Curves show the EP Gaussian posterior (blue solid), the cavity distribution with site i excluded (slot 2), the scaled likelihood factor for observation x_i (dashed), and the moment-matched tilted distribution (slot 1). Ticks along the axis mark sampled data points."
+      caption="Shaded area: the exact multimodal posterior over θ. Curves: the EP Gaussian posterior (blue), the cavity distribution with site i removed (green), the scaled likelihood factor of the observation xᵢ (ochre, dashed) and the moment-matched tilted distribution (orange, dashed). Ticks along the axis mark the data. At the opening step q is still the prior."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

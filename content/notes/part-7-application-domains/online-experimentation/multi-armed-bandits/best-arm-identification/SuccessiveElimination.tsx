@@ -117,7 +117,8 @@ export function SuccessiveElimination() {
   const samples = result.eliminated.reduce((a, b) => a + b, 0)
   const correct = means[result.winner] === best
 
-  const boundsX = useHeldRange(fitRange(result.rounds, [0, 1], 0.04))
+  // Rounds start at 0: only the far end is fitted (padding both ends put the axis start at −2000).
+  const boundsX = useHeldRange([0, fitRange(result.rounds, [0, 1], 0.04)[1]])
   const buildBounds = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -214,8 +215,9 @@ export function SuccessiveElimination() {
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-        <ResponsiveChart aspect={480 / 280} build={buildBounds} />
+        <ResponsiveChart className="min-w-0" aspect={480 / 280} build={buildBounds} />
         <ResponsiveChart
+          className="min-w-0"
           aspect={240 / 280}
           build={buildArms}
           overlay={

@@ -2,14 +2,14 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, rug, type Curve } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { splineFeatures } from 'omai-engine/learn/preprocessing'

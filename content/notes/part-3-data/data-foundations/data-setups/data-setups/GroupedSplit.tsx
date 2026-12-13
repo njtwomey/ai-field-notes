@@ -100,7 +100,6 @@ export function GroupedSplit() {
             max={100}
             integer
             ladder={[10, 30, 60]}
-            slider={false}
           />
           <NumberField
             label="rows per group"
@@ -110,7 +109,6 @@ export function GroupedSplit() {
             max={50}
             integer
             ladder={[2, 10, 30]}
-            slider={false}
           />
           <NumberField
             label="spread of rows within a group"
@@ -128,17 +126,8 @@ export function GroupedSplit() {
             max={25}
             integer
             ladder={[1, 5, 15]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

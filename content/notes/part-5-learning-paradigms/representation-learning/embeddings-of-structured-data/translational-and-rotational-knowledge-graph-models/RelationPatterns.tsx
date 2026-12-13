@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { PatternsInput, PatternsResult } from './patterns.stage'
@@ -126,8 +126,8 @@ export function RelationPatterns() {
           figure: fig,
           title: 'RotatE phases, one point per coordinate',
           aspect: 'equal',
-          x: { label: 'cos θ', limits: [-1.3, 1.3] },
-          y: { label: 'sin θ', limits: [-1.3, 1.3] },
+          x: { label: '$\\cos \\theta$', limits: [-1.3, 1.3] },
+          y: { label: '$\\sin \\theta$', limits: [-1.3, 1.3] },
         },
       )
     },
@@ -146,7 +146,7 @@ export function RelationPatterns() {
       width="fill"
       height="auto"
       title="Which relations a translation can express"
-      caption={`A synthetic kinship graph (five families over three generations${result ? `, ${result.entities} people, ${result.train} training triples and ${result.test} held out` : ''}) with six relations. TransE (blue) and RotatE (orange) are trained in the worker with the same dimension, loss, negatives and steps. Left: filtered mean reciprocal rank on the held-out triples of each relation, heads and tails. Spouse and sibling are symmetric, and TransE can fit a symmetric relation only by shrinking its translation towards zero, which makes spouses and siblings nearly coincide; it scores far lower on them than RotatE. Right: RotatE's learned rotation for a relation, one point e^{iθ} per complex coordinate, labelled by coordinate. A symmetric relation puts every phase at 0 or π (on the horizontal axis); child is the inverse of parent, so its phases mirror parent's (θ against −θ).${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A synthetic kinship graph (five families over three generations${result ? `, ${result.entities} people, ${result.train} training triples and ${result.test} held out` : ''}) with six relations. TransE (blue) and RotatE (orange) are trained in the worker with the same dimension, loss, negatives and steps. Left: filtered mean reciprocal rank on the held-out triples of each relation, heads and tails. Spouse and sibling are symmetric, and TransE can fit a symmetric relation only by shrinking its translation towards zero, which makes spouses and siblings nearly coincide; it scores far lower on them than RotatE. Right: RotatE's learned rotation for a relation, one point $e^{i\\theta}$ per complex coordinate, labelled by coordinate. A symmetric relation puts every phase at 0 or $\\pi$ (on the horizontal axis); child is the inverse of parent, so its phases mirror parent's ($\\theta$ against $-\\theta$).${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Select
@@ -180,7 +180,7 @@ export function RelationPatterns() {
             ladder={[200, 600, 1200, 3000]}
           />
           <NumberField
-            label="loss shift γ"
+            label="loss shift $\gamma$"
             value={margin}
             onChange={(v) => set({ margin: v })}
             min={0.5}

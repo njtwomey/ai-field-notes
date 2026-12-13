@@ -86,7 +86,6 @@ export function ComputeOptimal() {
             min={19}
             max={25}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="log₁₀ parameters N"
@@ -95,7 +94,6 @@ export function ComputeOptimal() {
             min={7}
             max={12}
             step={0.01}
-            slider={false}
           />
         </>
       }

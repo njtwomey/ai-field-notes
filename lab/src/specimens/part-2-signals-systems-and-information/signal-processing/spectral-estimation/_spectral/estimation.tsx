@@ -9,7 +9,6 @@ import { cartesian, band, bars, lines, points, referenceLines } from 'omai-rende
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   DraggablePoints,
@@ -17,13 +16,14 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo, useState } from 'react'
 import {

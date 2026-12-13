@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'piano_roll_grid' | 'tokenization_density' | 'dtw_tempo_alignment'
 
@@ -167,6 +167,7 @@ export function SymbolicMusicDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="symbolic representation perspective"
             value={values.visualizerMode}
             onChange={(v) => set({ visualizerMode: v })}

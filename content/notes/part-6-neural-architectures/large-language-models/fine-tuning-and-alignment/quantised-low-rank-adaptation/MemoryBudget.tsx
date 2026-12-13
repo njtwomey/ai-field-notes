@@ -2,15 +2,15 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, polygons, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slotColour } from '../../../_shared/axis-helpers'
@@ -264,7 +264,6 @@ export function MemoryBudget() {
               max={1024}
               integer
               ladder={[8, 16, 64, 256]}
-              slider={false}
             />
             <Select
               label="adapted layers"
@@ -282,7 +281,6 @@ export function MemoryBudget() {
               max={256}
               integer
               ladder={[1, 4, 8, 16, 32]}
-              slider={false}
             />
             <NumberField
               label="sequence length s (tokens)"
@@ -292,7 +290,6 @@ export function MemoryBudget() {
               max={131072}
               integer
               ladder={[512, 1024, 2048, 4096, 8192, 32768]}
-              slider={false}
             />
             <Toggle label="gradient checkpointing" value={checkpointing} onChange={(v) => set({ checkpointing: v })} />
             <Choice label="logits" value={logits} options={LOGIT_OPTIONS} onChange={(v) => set({ logits: v })} />
@@ -321,7 +318,6 @@ export function MemoryBudget() {
               max={1e12}
               log
               ladder={[1e6, 2.52e6, 1e7, 1e8, 1e9]}
-              slider={false}
             />
             <NumberField
               label="epochs"
@@ -331,7 +327,6 @@ export function MemoryBudget() {
               max={100}
               integer
               ladder={[1, 2, 3, 5]}
-              slider={false}
             />
             <NumberField
               label="model FLOP utilisation"
@@ -340,7 +335,6 @@ export function MemoryBudget() {
               min={0.01}
               max={1}
               ladder={[0.2, 0.3, 0.4, 0.5]}
-              slider={false}
             />
             <Select
               label="accelerator (dense bf16)"
@@ -355,7 +349,6 @@ export function MemoryBudget() {
               min={0.01}
               max={100}
               ladder={[1, 2, 3, 4]}
-              slider={false}
             />
           </ControlPanel>
         </div>

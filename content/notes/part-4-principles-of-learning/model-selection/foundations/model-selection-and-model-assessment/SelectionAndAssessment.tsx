@@ -123,7 +123,6 @@ export function SelectionAndAssessment() {
             integer
             log
             ladder={[10, 20, 50, 200]}
-            slider={false}
           />
           <NumberField
             label="test points"
@@ -134,7 +133,6 @@ export function SelectionAndAssessment() {
             integer
             log
             ladder={[20, 100, 500]}
-            slider={false}
           />
           <NumberField
             label="replicate problems"

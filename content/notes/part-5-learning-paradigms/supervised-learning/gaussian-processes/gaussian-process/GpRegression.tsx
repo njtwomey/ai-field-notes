@@ -8,10 +8,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -129,7 +129,7 @@ export function GpRegression() {
           lines(curves),
           points([{ name: 'training data', x: data.map((p) => p[0]), y: data.map((p) => p[1]), colour: t.tab1 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'f(x)', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$f(x)$', limits: Y_RANGE } },
       )
     },
     [draws, many, r, data, t],
@@ -140,12 +140,12 @@ export function GpRegression() {
       width="fill"
       height="auto"
       title="Gaussian process regression"
-      caption="Drag the training points. The solid line is the posterior mean, the dashed lines are two posterior standard deviations of f either side of it, and the light curves are functions drawn from the posterior; the draws field sets how many. Near the data the band narrows to about the noise level; far from it the band returns to the prior's ±2σ_f and the mean returns to zero. A short length-scale lets the function turn quickly and forget the data within a short distance. Matérn 1/2 gives rough, continuous but nowhere-differentiable samples; the periodic kernel (period 3) repeats the data."
+      caption="Drag the training points. The solid line is the posterior mean, the dashed lines are two posterior standard deviations of $f$ either side of it, and the light curves are functions drawn from the posterior; the draws field sets how many. Near the data the band narrows to about the noise level; far from it the band returns to the prior's $\pm 2\sigma_f$ and the mean returns to zero. A short length-scale lets the function turn quickly and forget the data within a short distance. Matérn 1/2 gives rough, continuous but nowhere-differentiable samples; the periodic kernel (period 3) repeats the data."
       controls={
         <>
           <Select label="kernel" value={state.name} options={KERNEL_OPTIONS} onChange={(name) => set({ name })} />
           <NumberField
-            label="signal sd σ_f"
+            label="signal sd $\sigma_f$"
             value={state.sf}
             onChange={(sf) => set({ sf })}
             min={0.2}
@@ -153,7 +153,7 @@ export function GpRegression() {
             step={0.05}
           />
           <NumberField
-            label="noise sd σ_n"
+            label="noise sd $\sigma_n$"
             value={state.sn}
             onChange={(sn) => set({ sn })}
             min={0.01}
@@ -175,7 +175,7 @@ export function GpRegression() {
             integer
           />
           <NumberField
-            label="length-scale ℓ"
+            label="length-scale $\ell$"
             value={state.ell}
             onChange={(v) => set({ ell: v })}
             min={0.06}
@@ -202,7 +202,7 @@ export function GpRegression() {
       }
       readouts={[
         { label: 'mean posterior sd over the plot', value: formatNumber(r.meanSd) },
-        { label: 'prior sd σ_f', value: formatNumber(state.sf) },
+        { label: 'prior sd $\\sigma_f$', value: formatNumber(state.sf) },
       ]}
     >
       <ResponsiveChart

@@ -17,15 +17,15 @@ import { matmul, tensor, toArray, toFlat, transpose } from 'omai-engine/tensor'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'

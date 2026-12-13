@@ -27,10 +27,10 @@ import {
   FigureFrame,
   NumberField,
   Player,
-  Select,
   StructureView,
   useParams,
   usePlayback,
+  Select,
 } from 'omai-render/react'
 import { PRESETS, type PresetName } from './programs'
 

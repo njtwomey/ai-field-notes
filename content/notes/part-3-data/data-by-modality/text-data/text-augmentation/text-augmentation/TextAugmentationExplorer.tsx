@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item as tensorItem } from 'omai-engine/tensor'

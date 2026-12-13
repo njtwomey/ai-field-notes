@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { rmse, smooth, type Seasonality } from '../_shared/smoothing'
@@ -77,10 +77,14 @@ export function HoltWintersExplorer() {
           ]),
           lines([
             { name: 'one-step forecast', x: TRAIN_T.slice(M), y: r.fit.fitted.slice(M), colour: t.tab0, width: 2 },
-            { name: 'forecast from t = 72', x: TEST_T, y: r.fit.forecast, colour: t.tab1, width: 2 },
+            { name: 'forecast from $t = 72$', x: TEST_T, y: r.fit.forecast, colour: t.tab1, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'month t', limits: [0, TRAIN + TEST + 1] }, y: { label: 'y_t', limits: yRange } },
+        {
+          figure: fig,
+          x: { label: 'month $t$', limits: [0, TRAIN + TEST + 1] },
+          y: { label: '$y_t$', limits: yRange },
+        },
       ),
     [data, r, t, yRange],
   )
@@ -94,7 +98,7 @@ export function HoltWintersExplorer() {
       width="fill"
       height="auto"
       title="Holt–Winters forecasting"
-      caption="Six years of monthly data with a linear trend and a seasonal swing proportional to the level (grey), and two held-out years (large points). The blue line is the one-step-ahead forecast over the training years, shown after the first year, which only initialises the states. The orange line forecasts the held-out years from the end of the training data. α, β* and γ set how fast the level, slope and seasonal states adapt; φ < 1 damps the trend. Additive seasonality underestimates the swing at the end of the series, where the level is highest; multiplicative seasonality scales it."
+      caption="Six years of monthly data with a linear trend and a seasonal swing proportional to the level (grey), and two held-out years (large points). The blue line is the one-step-ahead forecast over the training years, shown after the first year, which only initialises the states. The orange line forecasts the held-out years from the end of the training data. $\alpha$, $\beta^*$ and $\gamma$ set how fast the level, slope and seasonal states adapt; $\phi < 1$ damps the trend. Additive seasonality underestimates the swing at the end of the series, where the level is highest; multiplicative seasonality scales it."
       controls={
         <>
           <Choice
@@ -103,10 +107,10 @@ export function HoltWintersExplorer() {
             options={SEASONALITIES}
             onChange={(v) => set({ seasonality: v })}
           />
-          {field('level α', alpha, (v) => set({ alpha: v }), 0.01, 1)}
-          {field('slope β*', beta, (v) => set({ beta: v }), 0, 1)}
-          {field('season γ', gamma, (v) => set({ gamma: v }), 0, 1)}
-          {field('damping φ', phi, (v) => set({ phi: v }), 0.8, 1)}
+          {field('level $\\alpha$', alpha, (v) => set({ alpha: v }), 0.01, 1)}
+          {field('slope $\\beta^*$', beta, (v) => set({ beta: v }), 0, 1)}
+          {field('season $\\gamma$', gamma, (v) => set({ gamma: v }), 0, 1)}
+          {field('damping $\\phi$', phi, (v) => set({ phi: v }), 0.8, 1)}
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
         </>
       }

@@ -84,7 +84,6 @@ export function CrpsExplorer() {
             min={0.1}
             max={3}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="observation y"
@@ -93,7 +92,6 @@ export function CrpsExplorer() {
             min={-3.5}
             max={3.5}
             step={0.05}
-            slider={false}
           />
         </>
       }

@@ -16,13 +16,13 @@ import {
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   NumberField,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 

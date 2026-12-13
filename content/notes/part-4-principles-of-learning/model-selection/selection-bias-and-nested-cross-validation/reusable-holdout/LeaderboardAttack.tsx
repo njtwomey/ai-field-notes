@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -142,7 +142,6 @@ export function LeaderboardAttack() {
             max={20000}
             integer
             ladder={[1000, 4000, 10000]}
-            slider={false}
           />
           <NumberField
             label="submissions k"
@@ -152,7 +151,6 @@ export function LeaderboardAttack() {
             max={5000}
             integer
             ladder={[200, 1000, 3000]}
-            slider={false}
           />
           <NumberField
             label="Ladder step η"
@@ -161,18 +159,9 @@ export function LeaderboardAttack() {
             min={0.0001}
             max={0.2}
             ladder={[0.005, 0.01, 0.02, 0.05]}
-            slider={false}
           />
           <Select label="third leaderboard" value={third} options={THIRDS} onChange={(v) => set({ third: v })} />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={readouts}

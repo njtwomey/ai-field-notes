@@ -200,7 +200,6 @@ export function AnomalyKinds() {
             min={0}
             max={N - PERIOD}
             integer
-            slider={false}
           />
           <NumberField
             label="median window w (hours, odd)"

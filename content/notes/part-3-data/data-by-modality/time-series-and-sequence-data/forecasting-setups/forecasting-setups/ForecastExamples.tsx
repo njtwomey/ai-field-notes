@@ -84,7 +84,6 @@ export function ForecastExamples() {
             max={60}
             integer
             ladder={[12, 24, 48]}
-            slider={false}
           />
           <NumberField
             label="horizon H"
@@ -94,7 +93,6 @@ export function ForecastExamples() {
             max={24}
             integer
             ladder={[1, 6, 12]}
-            slider={false}
           />
           <NumberField
             label="stride between origins"
@@ -104,7 +102,6 @@ export function ForecastExamples() {
             max={24}
             integer
             ladder={[1, 3, 12]}
-            slider={false}
           />
           <NumberField
             label="forecast origin"
@@ -113,7 +110,6 @@ export function ForecastExamples() {
             min={1}
             max={T - 1}
             integer
-            slider={false}
           />
         </>
       }

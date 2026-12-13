@@ -58,12 +58,12 @@ export function SesExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'observations y_t', x: TIMES, y: data.y, colour: t.muted, size: 4 }]),
+          points([{ name: 'observations $y_t$', x: TIMES, y: data.y, colour: t.muted, size: 4 }]),
           lines([
-            { name: 'true level μ_t', x: TIMES, y: data.mu, colour: t.fg, width: 2 },
-            { name: 'SES forecast ŷ_{t|t−1}', x: TIMES, y: r.fit.fitted, colour: t.tab0, width: 2 },
+            { name: 'true level $\\mu_t$', x: TIMES, y: data.mu, colour: t.fg, width: 2 },
+            { name: 'SES forecast $\\hat{y}_{t \\mid t-1}$', x: TIMES, y: r.fit.fitted, colour: t.tab0, width: 2 },
             {
-              name: 'forecast ŷ_{T+h|T}',
+              name: 'forecast $\\hat{y}_{T+h \\mid T}$',
               x: AHEAD,
               y: AHEAD.map(() => r.fit.level),
               colour: t.tab0,
@@ -72,7 +72,7 @@ export function SesExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T + H + 1] }, y: { label: 'y_t', limits: yRange } },
+        { figure: fig, x: { label: '$t$', limits: [0, T + H + 1] }, y: { label: '$y_t$', limits: yRange } },
       ),
     [data, r, t, yRange],
   )
@@ -83,12 +83,12 @@ export function SesExplorer() {
           histogram(WEIGHT_LAGS, {
             bins: LAG_BINS,
             weights: r.weights,
-            name: 'weight on y_{T−j}',
+            name: 'weight on $y_{T-j}$',
             colour: t.tab1,
             opacity: 1,
           }),
         ],
-        { figure: fig, x: { label: 'lag j', limits: [-0.5, 15.5] }, y: { label: 'weight', limits: [0, 1] } },
+        { figure: fig, x: { label: 'lag $j$', limits: [-0.5, 15.5] }, y: { label: 'weight', limits: [0, 1] } },
       ),
     [r, t],
   )
@@ -98,11 +98,11 @@ export function SesExplorer() {
       width="fill"
       height="auto"
       title="Simple exponential smoothing"
-      caption="Data from a local-level model: a random-walk level μ_t with step variance q, observed with unit-variance noise. The solid line is the one-step-ahead SES forecast, which is the previous smoothed level; the dashed line is the flat forecast beyond the data. A small α averages over a long window and lags the level; α near 1 copies the last observation and follows the noise. The lower chart shows the weights α(1 − α)^j that the current level puts on past observations. The error-minimising α scatters around the steady-state Kalman gain for the same q; with 120 points the scatter is wide, and it narrows for longer series."
+      caption="Data from a local-level model: a random-walk level $\mu_t$ with step variance $q$, observed with unit-variance noise. The solid line is the one-step-ahead SES forecast, which is the previous smoothed level; the dashed line is the flat forecast beyond the data. A small $\alpha$ averages over a long window and lags the level; $\alpha$ near 1 copies the last observation and follows the noise. The lower chart shows the weights $\alpha(1 - \alpha)^j$ that the current level puts on past observations. The error-minimising $\alpha$ scatters around the steady-state Kalman gain for the same $q$; with 120 points the scatter is wide, and it narrows for longer series."
       controls={
         <>
           <NumberField
-            label="smoothing α"
+            label="smoothing $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -110,7 +110,7 @@ export function SesExplorer() {
             step={0.01}
           />
           <NumberField
-            label="signal-to-noise q"
+            label="signal-to-noise $q$"
             value={q}
             onChange={(v) => set({ logQ: Math.min(1, Math.max(-3, Math.log10(v))) })}
             min={0.001}
@@ -121,9 +121,9 @@ export function SesExplorer() {
         </>
       }
       readouts={[
-        { label: 'one-step RMSE at α', value: formatNumber(r.error) },
-        { label: 'best α on this series', value: formatNumber(data.best) },
-        { label: 'Kalman steady-state α for q', value: formatNumber(kalmanAlpha(q)) },
+        { label: 'one-step RMSE at $\\alpha$', value: formatNumber(r.error) },
+        { label: 'best $\\alpha$ on this series', value: formatNumber(data.best) },
+        { label: 'Kalman steady-state $\\alpha$ for $q$', value: formatNumber(kalmanAlpha(q)) },
       ]}
     >
       <div className="space-y-3">

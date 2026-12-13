@@ -29,7 +29,6 @@ import {
 import { cartesian, histogram, lines, points, polygons, type Polygon } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   DraggablePoints,
@@ -37,12 +36,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   StructureView,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

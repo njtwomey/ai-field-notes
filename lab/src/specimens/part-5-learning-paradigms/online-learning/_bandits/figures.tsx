@@ -21,7 +21,6 @@ import { iterate } from 'omai-engine/trace'
 import { cartesian, histogram, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   FigureFrame,
@@ -32,6 +31,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 

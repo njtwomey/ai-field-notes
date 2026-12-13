@@ -286,7 +286,6 @@ export function SelectAndAssess() {
             max={999}
             integer
             ladder={[56, 1, 2, 3]}
-            slider={false}
           />
           <div className="w-full">
             <Player controller={playback} stamp={(k) => `${k + 1}. ${STEPS[k]}`} />

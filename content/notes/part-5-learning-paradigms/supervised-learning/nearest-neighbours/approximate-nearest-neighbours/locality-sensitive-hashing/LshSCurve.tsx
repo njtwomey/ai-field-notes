@@ -24,9 +24,15 @@ export function LshSCurve() {
         [
           lines([
             { name: 'one hash', x: ANGLES, y: ANGLES.map((a) => 1 - a / 180), colour: t.muted, dash: 'dashed' },
-            { name: `k = ${k}, L = 1`, x: ANGLES, y: ANGLES.map((a) => retrieve(a, k, 1)), colour: t.tab1, width: 2 },
             {
-              name: `k = ${k}, L = ${L}`,
+              name: `$k$ = ${k}, $L = 1$`,
+              x: ANGLES,
+              y: ANGLES.map((a) => retrieve(a, k, 1)),
+              colour: t.tab1,
+              width: 2,
+            },
+            {
+              name: `$k$ = ${k}, $L$ = ${L}`,
               x: ANGLES,
               y: ANGLES.map((a) => retrieve(a, k, L)),
               colour: t.tab0,
@@ -36,7 +42,7 @@ export function LshSCurve() {
         ],
         {
           figure: fig,
-          x: { label: 'angle θ between query and point (degrees)', limits: X_RANGE },
+          x: { label: 'angle $\\theta$ between query and point (degrees)', limits: X_RANGE },
           y: { label: 'probability of retrieval', limits: Y_RANGE },
         },
       ),
@@ -53,11 +59,11 @@ export function LshSCurve() {
       width="fill"
       height="auto"
       title="Locality-sensitive hashing: amplification by AND and OR"
-      caption="Random-hyperplane hashing: one bit collides for a pair at angle θ with probability 1 − θ/180°. A key of k bits (AND) collides with probability (1 − θ/180°)^k; L independent tables (OR) retrieve the pair with probability 1 − (1 − (1 − θ/180°)^k)^L. Raising k moves the S-curve left and makes it steeper; raising L moves it right. Drag the near and far lines to set the angles a query must separate."
+      caption="Random-hyperplane hashing: one bit collides for a pair at angle $\theta$ with probability $1 - \theta/180°$. A key of $k$ bits (AND) collides with probability $(1 - \theta/180°)^k$; $L$ independent tables (OR) retrieve the pair with probability $1 - (1 - (1 - \theta/180°)^k)^L$. Raising $k$ moves the S-curve left and makes it steeper; raising $L$ moves it right. Drag the near and far lines to set the angles a query must separate."
       controls={
         <>
           <NumberField
-            label="bits per key k"
+            label="bits per key $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -65,7 +71,15 @@ export function LshSCurve() {
             step={1}
             integer
           />
-          <NumberField label="tables L" value={L} onChange={(v) => set({ L: v })} min={1} max={100} step={1} integer />
+          <NumberField
+            label="tables $L$"
+            value={L}
+            onChange={(v) => set({ L: v })}
+            min={1}
+            max={100}
+            step={1}
+            integer
+          />
           <NumberField
             label="near angle (°)"
             value={near}
@@ -80,8 +94,8 @@ export function LshSCurve() {
       readouts={[
         { label: 'P(retrieve near)', value: formatNumber(retrieve(near, k, L)) },
         { label: 'P(retrieve far)', value: formatNumber(retrieve(far, k, L)) },
-        { label: 'ρ = ln(1/p₁)/ln(1/p₂)', value: Number.isFinite(rho) ? formatNumber(rho) : '–' },
-        { label: 'knee where p^k = 1/L (°)', value: formatNumber(threshold) },
+        { label: '$\\rho = \\ln(1/p_1)/\\ln(1/p_2)$', value: Number.isFinite(rho) ? formatNumber(rho) : '–' },
+        { label: 'knee where $p^k = 1/L$ (°)', value: formatNumber(threshold) },
       ]}
     >
       <ResponsiveChart

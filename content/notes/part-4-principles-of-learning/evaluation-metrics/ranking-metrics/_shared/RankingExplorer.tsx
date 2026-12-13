@@ -95,7 +95,6 @@ export function RankingExplorer() {
             max={START.length}
             step={1}
             integer
-            slider={false}
             format={(v) => String(v)}
           />
           <NumberField
@@ -106,7 +105,6 @@ export function RankingExplorer() {
             max={5}
             step={1}
             integer
-            slider={false}
             format={(v) => String(v)}
           />
           <Button variant="outline" size="sm" onClick={() => setGrades([...grades].sort((a, b) => b - a))}>

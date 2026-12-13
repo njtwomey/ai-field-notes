@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { backwardEuler, euler, explicitRk, MIDPOINT, rk4 } from 'omai-engine/dynamics/ode'

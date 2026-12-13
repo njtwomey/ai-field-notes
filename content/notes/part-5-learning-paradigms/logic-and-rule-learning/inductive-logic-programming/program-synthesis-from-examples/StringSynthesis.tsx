@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -109,7 +109,6 @@ export function StringSynthesis() {
             step={1}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
           <Select label="ranking" value={state.ranking} options={RANKINGS} onChange={(v) => set({ ranking: v })} />
         </>

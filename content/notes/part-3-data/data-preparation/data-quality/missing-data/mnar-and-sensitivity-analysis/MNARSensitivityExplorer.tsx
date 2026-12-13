@@ -71,7 +71,7 @@ export function MNARSensitivityExplorer() {
         [
           lines([
             {
-              name: 'null effect line (Δ = 0)',
+              name: 'null effect line ($\\Delta = 0$)',
               x: results.deltaGrid,
               y: results.zeroLine,
               colour: t.tab2,
@@ -95,7 +95,7 @@ export function MNARSensitivityExplorer() {
               opacity: 0.45,
             },
             {
-              name: 'delta-adjusted point estimate Δ(δ)',
+              name: '$\\delta$-adjusted point estimate $\\Delta(\\delta)$',
               x: results.deltaGrid,
               y: results.effectCurve,
               colour: t.tab0,
@@ -109,8 +109,8 @@ export function MNARSensitivityExplorer() {
         {
           figure: fig,
           title: 'Adjusted treatment effect vs dropout penalty',
-          x: { label: 'unobserved dropout shift δ (units)', limits: [-3.0, 1.0] },
-          y: { label: 'adjusted treatment effect Δ(δ)', limits: [-1.5, 3.0] },
+          x: { label: 'unobserved dropout shift $\\delta$ (units)', limits: [-3.0, 1.0] },
+          y: { label: 'adjusted treatment effect $\\Delta(\\delta)$', limits: [-1.5, 3.0] },
         },
       ),
     [results, t],
@@ -121,11 +121,11 @@ export function MNARSensitivityExplorer() {
       width="fill"
       height="auto"
       title="Tipping-point sensitivity analysis under MNAR departures"
-      caption="Evaluating the robustness of a treatment effect under non-ignorable dropout. Under baseline MAR (δ = 0), the effect is positive and statistically significant (p < 0.05). As the hypothetical deficit δ among dropouts grows more severe, the adjusted effect shrinks linearly: Δ(δ) = Δ_MAR + p_mis · δ. The tipping point marks the exact degree of negative selection required before the confidence interval covers zero."
+      caption="Evaluating the robustness of a treatment effect under non-ignorable dropout. Under baseline MAR ($\delta = 0$), the effect is positive and statistically significant ($p < 0.05$). As the hypothetical deficit $\delta$ among dropouts grows more severe, the adjusted effect shrinks linearly: $\Delta(\delta) = \Delta_{\mathrm{MAR}} + p_{\mathrm{mis}} \delta$. The tipping point marks the exact degree of negative selection required before the confidence interval covers zero."
       controls={
         <>
           <NumberField
-            label="dropout offset δ"
+            label="dropout offset $\delta$"
             value={values.delta}
             onChange={(v) => set({ delta: v })}
             min={-3.0}
@@ -144,13 +144,13 @@ export function MNARSensitivityExplorer() {
       }
       readouts={[
         { label: 'baseline MAR effect', value: `+${results.baseEffect.toFixed(2)}` },
-        { label: 'adjusted effect Δ(δ)', value: `${results.currentEffect.toFixed(2)}` },
+        { label: 'adjusted effect $\\Delta(\\delta)$', value: `${results.currentEffect.toFixed(2)}` },
         { label: '95% CI bound', value: `[${results.currentLower.toFixed(2)}, ${results.currentUpper.toFixed(2)}]` },
         {
           label: 'statistical significance',
           value: isSignificantlyPositive ? 'p < 0.05 (significant)' : 'not significant (covers 0)',
         },
-        { label: 'tipping point δ*', value: `${results.deltaTipSig.toFixed(2)} units` },
+        { label: 'tipping point $\\delta^*$', value: `${results.deltaTipSig.toFixed(2)} units` },
       ]}
     >
       <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />

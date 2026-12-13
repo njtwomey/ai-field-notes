@@ -115,7 +115,6 @@ export function WindowLayout() {
             max={150}
             integer
             ladder={[20, 40, 80]}
-            slider={false}
           />
           <NumberField
             label="stride s"
@@ -125,17 +124,8 @@ export function WindowLayout() {
             max={150}
             integer
             ladder={[5, 20, 40]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

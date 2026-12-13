@@ -13,12 +13,12 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { IdInput, IdModel, IdResult, Noise } from './identification-fit'
@@ -265,17 +265,8 @@ export function IdentificationSpecimen() {
               max={5000}
               integer
               ladder={[200, 600, 2000]}
-              slider={false}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={0}
-              max={9999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
           </ControlPanel>
           <ControlPanel title="2 · models" columns={3}>
             <NumberField
@@ -295,7 +286,6 @@ export function IdentificationSpecimen() {
               max={30}
               integer
               ladder={[6, 10, 15]}
-              slider={false}
             />
             <NumberField
               label="PEM iterations"
@@ -305,7 +295,6 @@ export function IdentificationSpecimen() {
               max={200}
               integer
               ladder={[10, 30, 100]}
-              slider={false}
             />
           </ControlPanel>
         </div>

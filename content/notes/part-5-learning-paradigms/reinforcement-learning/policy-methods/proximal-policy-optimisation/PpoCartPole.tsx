@@ -145,15 +145,7 @@ export function PpoCartPole() {
             integer
             ladder={[5000, 10000, 15000, 30000, 60000]}
           />
-          <NumberField
-            label="seed"
-            value={values.seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           <Toggle label="also train without clipping" value={values.compare} onChange={(v) => set({ compare: v })} />
         </>
       }

@@ -1,14 +1,14 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type AggregationLens = 'dawid_skene' | 'soft_labels' | 'glad_curve'
 
 const AGGREGATION_LENS_OPTIONS: { value: AggregationLens; label: string }[] = [
   { value: 'dawid_skene', label: 'Dawid-Skene Probabilistic Weighting vs Majority Vote' },
   { value: 'soft_labels', label: 'Soft Label Target Distribution (Preserving Ambiguity)' },
-  { value: 'glad_curve', label: 'GLAD: Expertise (α) and Instance Difficulty (β)' },
+  { value: 'glad_curve', label: 'GLAD: Expertise ($\\alpha$) and Instance Difficulty ($\\beta$)' },
 ]
 
 export function AnnotatorAggregationVisualizer() {
@@ -115,7 +115,7 @@ export function AnnotatorAggregationVisualizer() {
                 ? 'Annotator Identifier (1-2: Senior Experts, 3: Average, 4-5: Noisy Crowd)'
                 : aggregationLens === 'soft_labels'
                   ? 'Model Predicted Probability for Class 1 (%)'
-                  : 'Annotator Expertise Score (α)',
+                  : 'Annotator Expertise Score ($\\alpha$)',
             limits:
               aggregationLens === 'dawid_skene'
                 ? [0.5, 5.5]
@@ -126,7 +126,7 @@ export function AnnotatorAggregationVisualizer() {
           y: {
             label:
               aggregationLens === 'dawid_skene'
-                ? 'Inferred Voting Weight w_m = ln(p / (1 - p))'
+                ? 'Inferred Voting Weight $w_m = \\ln(p / (1 - p))$'
                 : aggregationLens === 'soft_labels'
                   ? 'Cross-Entropy Training Loss'
                   : 'Probability of Correct Annotation (%)',
@@ -161,7 +161,7 @@ export function AnnotatorAggregationVisualizer() {
             step={0.05}
           />
           <NumberField
-            label="instance intrinsic difficulty (beta)"
+            label="instance intrinsic difficulty ($\beta$)"
             value={values.difficulty}
             onChange={(v) => set({ difficulty: v })}
             min={0.2}

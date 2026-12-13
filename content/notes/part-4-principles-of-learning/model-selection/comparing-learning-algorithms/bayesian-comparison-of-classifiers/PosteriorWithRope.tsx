@@ -157,16 +157,7 @@ export function PosteriorWithRope() {
       caption="One simulated data set of n rows from the circle problem: learner A is a depth-4 tree on the inputs, B the same tree on rotated inputs with added noise, so B is worse when the noise is positive and equal to A when it is 0. The solid curve is the posterior of the mean difference in accuracy from the Bayesian correlated t-test on the 100 fold differences of 10 repeats of 10-fold cross-validation, with correlation ρ = 1/10. The shaded area is its mass inside the region of practical equivalence (rope); drag the line at its right edge to resize it. The solid vertical line is the true mean difference, A's minus B's expected accuracy when trained on 9n/10 rows, estimated from 200 fresh training sets scored on 2000 fresh rows (Monte Carlo error about 0.004). The dashed curve sets ρ = 0, treating the 100 differences as independent: it is far narrower than the evidence supports."
       controls={
         <>
-          <NumberField
-            label="rows n"
-            value={n}
-            onChange={setN}
-            min={60}
-            max={600}
-            integer
-            ladder={[100, 200, 400]}
-            slider={false}
-          />
+          <NumberField label="rows n" value={n} onChange={setN} min={60} max={600} integer ladder={[100, 200, 400]} />
           <NumberField
             label="noise on B's inputs"
             value={handicap}
@@ -174,7 +165,6 @@ export function PosteriorWithRope() {
             min={0}
             max={1}
             ladder={[0, 0.15, 0.4]}
-            slider={false}
           />
           <NumberField
             label="rope half-width"
@@ -183,9 +173,8 @@ export function PosteriorWithRope() {
             min={0}
             max={MAX_ROPE}
             ladder={[0, 0.01, 0.02]}
-            slider={false}
           />
-          <NumberField label="data set" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="data set" value={seed} onChange={setSeed} min={1} max={999} integer />
         </>
       }
       readouts={[

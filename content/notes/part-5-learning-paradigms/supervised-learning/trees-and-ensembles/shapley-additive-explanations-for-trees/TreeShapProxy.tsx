@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { SHAP_FEATURES, type ShapInput, type ShapResult } from '../_shared/tree-shap'
@@ -12,7 +12,7 @@ const METHOD_OPTIONS: { value: Method; label: string }[] = [
   { value: 'path', label: METHODS[0] },
   { value: 'interventional', label: METHODS[1] },
 ]
-const SHORT = ['x₁', 'x₂', 'x₃']
+const SHORT = ['$x_1$', '$x_2$', '$x_3$']
 const featureTick = (v: number) => SHORT[Math.round(v)] ?? ''
 
 /**
@@ -58,8 +58,8 @@ export function TreeShapProxy() {
       const m = method === 'path' ? 0 : 1
       const axes = {
         figure: fig,
-        x: { label: 'feature value x_j', limits: [-3, 3] as [number, number] },
-        y: { label: `SHAP value φ_j, ${METHODS[m]}` },
+        x: { label: 'feature value $x_j$', limits: [-3, 3] as [number, number] },
+        y: { label: `SHAP value $\\phi_j$, ${METHODS[m]}` },
       }
       if (run === undefined || run.x.length === 0) return cartesian([], axes)
       return cartesian(
@@ -85,7 +85,7 @@ export function TreeShapProxy() {
       const axes = {
         figure: fig,
         x: { label: '', limits: [-0.5, 2.5] as [number, number], format: featureTick, ticks: { interval: 1 } },
-        y: { label: 'mean |φ_j|' },
+        y: { label: 'mean $|\\phi_j|$' },
       }
       if (run === undefined) return cartesian([], axes)
       return cartesian(
@@ -111,11 +111,11 @@ export function TreeShapProxy() {
       width="fill"
       height="auto"
       title="SHAP values of a forest that uses a proxy"
-      caption={`The target is y = 2 max(0, x₁) + x₃ + noise, so x₂ never enters it; x₂ has correlation ρ = ${rho} with x₁. A random forest of ${trees} trees (omai's randomForestRegressor) is fitted to ${n} rows, trying ${maxFeatures} of the 3 features at each split. Left: SHAP dependence plots for 150 training rows, each feature's SHAP value against its own value. Right: the mean absolute SHAP value of each feature, path-dependent (omai's ensembleTreeShap) and interventional (exact Shapley values against 80 background rows). With all three features tried at each split, the trees split on x₁ and x₂ gets almost no credit. Trying one feature at a time forces some splits onto x₂, and because the trees use it, both kinds of SHAP value credit it: SHAP explains the model, not the data-generating process.${status}`}
+      caption={`The target is $y = 2 \\max(0, x_1) + x_3$ + noise, so $x_2$ never enters it; $x_2$ has correlation $\\rho$ = ${rho} with $x_1$. A random forest of ${trees} trees (omai's randomForestRegressor) is fitted to ${n} rows, trying ${maxFeatures} of the 3 features at each split. Left: SHAP dependence plots for 150 training rows, each feature's SHAP value against its own value. Right: the mean absolute SHAP value of each feature, path-dependent (omai's ensembleTreeShap) and interventional (exact Shapley values against 80 background rows). With all three features tried at each split, the trees split on $x_1$ and $x_2$ gets almost no credit. Trying one feature at a time forces some splits onto $x_2$, and because the trees use it, both kinds of SHAP value credit it: SHAP explains the model, not the data-generating process.${status}`}
       controls={
         <>
           <NumberField
-            label="correlation ρ of x₂ with x₁"
+            label="correlation $\rho$ of $x_2$ with $x_1$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0}
@@ -168,11 +168,11 @@ export function TreeShapProxy() {
           value: run ? formatNumber(run.splitShare[j]) : '…',
         })),
         ...METHODS.map((name, k) => ({
-          label: `${name}: base value v(∅)`,
+          label: `${name}: base value $v(\\emptyset)$`,
           value: run ? formatNumber(run.base[k]) : '…',
         })),
         ...METHODS.map((name, k) => ({
-          label: `${name}: largest |Σφ − (f − v(∅))|`,
+          label: `${name}: largest $|\\sum \\phi - (f - v(\\emptyset))|$`,
           value: run ? run.efficiencyGap[k].toExponential(1) : '…',
         })),
       ]}

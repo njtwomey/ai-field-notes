@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'fingerprint_collision' | 'conformational_energy' | 'information_tradeoff'
 
@@ -12,7 +12,7 @@ const MODES: { value: Mode; label: string }[] = [
   },
   {
     value: 'conformational_energy',
-    label: '3D Conformers: Lennard-Jones Potential & SE(3) Invariance vs Distance r (Gilmer 2017)',
+    label: '3D Conformers: Lennard-Jones Potential & SE(3) Invariance vs Distance $r$ (Gilmer 2017)',
   },
   {
     value: 'information_tradeoff',
@@ -59,7 +59,7 @@ export function MolecularRepresentationsVisualizer() {
         stat2: `${baseSubstructures} sub-environments extracted`,
         stat3: `${activeCollision.toFixed(1)}% collision rate`,
         insight: `Bit vector sparsity: ${(100 - activeDensity).toFixed(1)}% zeros`,
-        axisXLabel: 'Extracted Substructures M',
+        axisXLabel: 'Extracted Substructures $M$',
         axisYLabel: 'Rate / Vector Density (%)',
         xRange: [0, 205] as [number, number],
         yRange: [0, 100] as [number, number],
@@ -92,8 +92,8 @@ export function MolecularRepresentationsVisualizer() {
         stat2: `Well depth = ${epsilon.toFixed(2)} kcal/mol`,
         stat3: 'V(RQ + t) = V(R)',
         insight: 'SE(3) invariant scalar energy, SE(3) equivariant forces',
-        axisXLabel: 'Interatomic Distance r (Å)',
-        axisYLabel: 'Potential V(r) (kcal/mol) & Force (arb)',
+        axisXLabel: 'Interatomic Distance $r$ (Å)',
+        axisYLabel: 'Potential $V(r)$ (kcal/mol) & Force (arb)',
         xRange: [2.5, 8.2] as [number, number],
         yRange: [-3, 8] as [number, number],
       }
@@ -130,7 +130,7 @@ export function MolecularRepresentationsVisualizer() {
                 mode === 'fingerprint_collision'
                   ? 'Hash Bit Collision Probability (%)'
                   : mode === 'conformational_energy'
-                    ? 'Lennard-Jones Potential V(r) (kcal/mol)'
+                    ? 'Lennard-Jones Potential $V(r)$ (kcal/mol)'
                     : 'Conformational Spatial Awareness (%)',
               x: results.x,
               y: results.y1,
@@ -170,9 +170,15 @@ export function MolecularRepresentationsVisualizer() {
       title="Molecular Representations: Fingerprint Bit Collisions, 3D Potentials, and Modality Trade-offs"
       controls={
         <>
-          <Select label="representation analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="representation analysis"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
-            label="fingerprint bit length B / equilibrium radius r_0 / feature dimension"
+            label="fingerprint bit length $B$ / equilibrium radius $r_0$ / feature dimension"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={512}
@@ -181,7 +187,7 @@ export function MolecularRepresentationsVisualizer() {
             integer
           />
           <NumberField
-            label="ECFP radius r (1=ECFP2, 2=ECFP4, 3=ECFP6) / well depth epsilon / model complexity"
+            label="ECFP radius $r$ (1=ECFP2, 2=ECFP4, 3=ECFP6) / well depth $\varepsilon$ / model complexity"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={1}

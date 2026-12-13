@@ -94,7 +94,6 @@ export function PercentageAsymmetry() {
             max={300}
             step={1}
             integer
-            slider={false}
             format={(v) => String(v)}
           />
           <NumberField
@@ -104,7 +103,6 @@ export function PercentageAsymmetry() {
             min={0.1}
             max={1}
             step={0.05}
-            slider={false}
           />
         </>
       }

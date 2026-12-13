@@ -12,7 +12,6 @@ import type { Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
   Backdrop,
-  Choice,
   ControlPanel,
   cx,
   DraggableLine,
@@ -20,13 +19,14 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   useOverlay,
   useParams,
   usePlayback,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { pca } from 'omai-engine/decomposition'

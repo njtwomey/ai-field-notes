@@ -60,7 +60,6 @@ export function EllaForwardTransfer() {
             step={1}
             integer
             ladder={[2, 6, 20]}
-            slider={false}
           />
           <NumberField
             label="earlier tasks"
@@ -71,7 +70,6 @@ export function EllaForwardTransfer() {
             step={1}
             integer
             ladder={[10, 20, 40]}
-            slider={false}
           />
           <NumberField
             label="noise standard deviation"
@@ -89,17 +87,8 @@ export function EllaForwardTransfer() {
             max={1}
             log
             ladder={[0.01, 0.05, 0.2]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={99}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} integer />
         </>
       }
       readouts={[

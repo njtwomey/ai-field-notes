@@ -12,11 +12,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { bijectors, type Distribution } from 'omai-engine/dists'
 import { transformed } from 'omai-engine/dists/compose'

@@ -3,16 +3,16 @@ import { cartesian, heatmap, lines, points, type Layer } from 'omai-render/chart
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { dependencyField, gatedKernels, rasterMask, type Architecture } from '../_shared/masked-convolution'
 import {

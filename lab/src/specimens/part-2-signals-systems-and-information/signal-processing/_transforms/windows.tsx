@@ -8,7 +8,7 @@ import { rfft } from 'omai-engine/numerics/fourier'
 import { absComplex, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 import { amplitudeSpectrum, db, fmt, range } from './common'
 

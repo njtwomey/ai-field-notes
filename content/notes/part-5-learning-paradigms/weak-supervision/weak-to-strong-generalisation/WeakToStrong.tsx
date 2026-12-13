@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -169,15 +169,7 @@ export function WeakToStrong() {
       caption={`Two moons, 600 inputs with noise 0.12 (omai-engine moons), split into a transfer set of 300 and a test set of 300. The weak supervisor is a logistic regression on the raw inputs (omai-engine linearModel) fitted to a separate set of true labels; it labels the transfer set. The strong model's pretraining is stood in for by a Laplacian eigenmap of all 600 inputs (omai-engine spectralEmbedding, 8 neighbours), learnt without labels. Fine-tuning fits a logistic head on the first k coordinates, to the supervisor's labels (naive), with the auxiliary confidence loss at weight α (ten refits, each mixing the supervisor's labels with the student's own predictions hardened at the supervisor's class share), or to the true labels (the strong ceiling). Left: test accuracy against k; drag the vertical line to choose k. Right: the chosen student's test predictions, its mistakes as ink diamonds, and the supervisor's linear boundary. With the defaults the supervisor scores 0.87. At k = 3 the head cannot represent the supervisor's boundary and the naive student scores 0.957, above its own ceiling of 0.95. At k = 4 the ceiling is 0.993 and the naive student recovers a third of the gap (0.91); the confidence loss recovers 84% (0.973). At k = 9 the head can copy the supervisor, agrees with it on 99% of test points and recovers 5%. Other seeds change the numbers, and on some the confidence loss hurts.`}
       controls={
         <>
-          <NumberField
-            label="coordinates k"
-            value={k}
-            onChange={(v) => set({ k: v })}
-            min={1}
-            max={MAX_K}
-            integer
-            slider={false}
-          />
+          <NumberField label="coordinates k" value={k} onChange={(v) => set({ k: v })} min={1} max={MAX_K} integer />
           <NumberField
             label="supervisor's true labels"
             value={weakLabels}
@@ -186,7 +178,6 @@ export function WeakToStrong() {
             max={300}
             integer
             ladder={[10, 30, 100, 300]}
-            slider={false}
           />
           <NumberField
             label="confidence weight α"
@@ -196,17 +187,8 @@ export function WeakToStrong() {
             max={0.95}
             step={0.05}
             ladder={[0.25, 0.5, 0.75]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           <Choice
             label="right panel"
             value={student}

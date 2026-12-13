@@ -8,10 +8,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -150,7 +150,6 @@ export function ExtendedIsolationFigure() {
             max={99}
             step={1}
             integer
-            slider={false}
           />
           <Toggle label="first tree's cuts" value={values.showCuts} onChange={(v) => set({ showCuts: v })} />
         </>

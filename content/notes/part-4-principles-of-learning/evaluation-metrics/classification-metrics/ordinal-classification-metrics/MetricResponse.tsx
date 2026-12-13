@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -11,6 +10,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -66,7 +66,7 @@ export function MetricResponse() {
           lines([
             { name: 'accuracy', x: DISTANCES, y: series.accuracy, colour: tk.tab0, width: 2 },
             { name: 'quadratic weighted kappa', x: DISTANCES, y: series.qwk, colour: tk.tab1, width: 2 },
-            { name: "Kendall's τ_b", x: DISTANCES, y: series.tau, colour: tk.tab2, width: 2 },
+            { name: "Kendall's tau-b", x: DISTANCES, y: series.tau, colour: tk.tab2, width: 2 },
             { name: 'MAE', x: DISTANCES, y: series.mae, colour: tk.tab3, width: 2, dash: 'dashed' },
           ]),
         ],
@@ -113,15 +113,7 @@ export function MetricResponse() {
       controls={
         <>
           <Choice label="class shares" value={prior} options={PRIOR_OPTIONS} onChange={(v) => set({ prior: v })} />
-          <NumberField
-            label="error rate"
-            value={rate}
-            onChange={(v) => set({ rate: v })}
-            min={0}
-            max={1}
-            step={0.01}
-            slider={false}
-          />
+          <NumberField label="error rate" value={rate} onChange={(v) => set({ rate: v })} min={0} max={1} step={0.01} />
           <NumberField
             label="error distance d"
             value={distance}
@@ -130,7 +122,6 @@ export function MetricResponse() {
             max={4}
             step={1}
             integer
-            slider={false}
           />
           <Toggle label="predict the majority class" value={majority} onChange={(v) => set({ majority: v })} />
         </>
@@ -139,9 +130,9 @@ export function MetricResponse() {
         { label: 'accuracy', value: show(scores.accuracy) },
         { label: 'MAE', value: show(scores.mae) },
         { label: 'macro-MAE', value: show(scores.macroMae) },
-        { label: 'linear κ_w', value: show(scores.linearKappa) },
+        { label: 'linear weighted κ', value: show(scores.linearKappa) },
         { label: 'QWK', value: show(scores.quadraticKappa) },
-        { label: 'Kendall τ_b', value: show(scores.kendallTauB) },
+        { label: "Kendall's tau-b", value: show(scores.kendallTauB) },
         { label: 'Spearman ρ', value: show(scores.spearman) },
       ]}
     >

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled, Choice } from 'omai-render/react'
 import { kNeighboursClassifier, requireVerb } from 'omai-engine/learn'
 import { crossValidate, groupKFold, kFold, splitIndices } from 'omai-engine/learn/model-selection'
 import { accuracyScore } from 'omai-engine/metrics'
@@ -160,7 +160,6 @@ export function RecordOrSubject() {
             max={80}
             integer
             ladder={[15, 30, 60]}
-            slider={false}
           />
           <NumberField
             label="rows per entity"
@@ -170,7 +169,6 @@ export function RecordOrSubject() {
             max={12}
             integer
             ladder={[1, 3, 6, 10]}
-            slider={false}
           />
           <NumberField
             label="spread of an entity’s rows"
@@ -179,7 +177,6 @@ export function RecordOrSubject() {
             min={0.02}
             max={1.5}
             step={0.02}
-            slider={false}
           />
           <NumberField
             label="neighbours k"
@@ -189,7 +186,6 @@ export function RecordOrSubject() {
             max={15}
             integer
             ladder={[1, 5, 9]}
-            slider={false}
           />
           <NumberField
             label="datasets drawn"
@@ -199,7 +195,6 @@ export function RecordOrSubject() {
             max={40}
             integer
             ladder={[6, 12, 24]}
-            slider={false}
           />
           <Choice label="folds drawn" value={shown} options={SHOWN} onChange={(s) => set({ shown: s })} />
         </>

@@ -18,11 +18,11 @@ import {
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 import { amplitudeSpectrum, db, fmt, range, stems } from './common'

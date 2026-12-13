@@ -10,7 +10,6 @@ import { linspace, toArray, toFlat } from 'omai-engine/tensor'
 import { cartesian, histogram, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
@@ -18,6 +17,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'

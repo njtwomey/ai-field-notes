@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, checkpoints, sampleBeta, type Rand } from '../_shared/bandits'
@@ -173,7 +173,7 @@ export function NonStationary() {
             { name: 'arm 2 mean', x: means.t, y: means.arm2, colour: t.fg, width: 2, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'round t', limits: [0, HORIZON] }, y: { label: 'mean', limits: [0, 1] } },
+        { figure: fig, x: { label: 'round $t$', limits: [0, HORIZON] }, y: { label: 'mean', limits: [0, 1] } },
       ),
     [means, t],
   )
@@ -187,7 +187,7 @@ export function NonStationary() {
       })
       return cartesian(curves.length > 0 ? [lines(curves)] : [], {
         figure: fig,
-        x: { label: 'round t', limits: [0, HORIZON] },
+        x: { label: 'round $t$', limits: [0, HORIZON] },
         y: { label: 'dynamic regret', limits: regretY },
       })
     },
@@ -199,7 +199,7 @@ export function NonStationary() {
       width="fill"
       height="auto"
       title="Forgetting in a changing bandit"
-      caption={`Two Bernoulli arms whose means swap at change points, or drift smoothly (top). Bottom: cumulative dynamic regret, measured against the best arm at each round, averaged over ${RUNS} seeded runs. UCB1 and Thompson sampling accumulate evidence for ever, so after each swap they keep pulling the formerly best arm until the new data outweigh the old; their regret jumps at every change. Discounted UCB weights a reward observed s rounds ago by γ^s, with memory 1/(1 − γ); sliding-window UCB uses only the last τ rounds. Too long a memory reacts slowly; too short a memory keeps re-exploring even when nothing changes.`}
+      caption={`Two Bernoulli arms whose means swap at change points, or drift smoothly (top). Bottom: cumulative dynamic regret, measured against the best arm at each round, averaged over ${RUNS} seeded runs. UCB1 and Thompson sampling accumulate evidence for ever, so after each swap they keep pulling the formerly best arm until the new data outweigh the old; their regret jumps at every change. Discounted UCB weights a reward observed $s$ rounds ago by $\\gamma^s$, with memory $1/(1 - \\gamma)$; sliding-window UCB uses only the last $\\tau$ rounds. Too long a memory reacts slowly; too short a memory keeps re-exploring even when nothing changes.`}
       controls={
         <>
           <Choice label="change" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
@@ -221,7 +221,7 @@ export function NonStationary() {
             step={0.01}
           />
           <NumberField
-            label="discount memory 1/(1 − γ)"
+            label="discount memory $1/(1 - \gamma)$"
             value={values.memory}
             onChange={(v) => set({ memory: v })}
             min={20}
@@ -231,7 +231,7 @@ export function NonStationary() {
             ladder={[50, 100, 300, 1000]}
           />
           <NumberField
-            label="window τ"
+            label="window $\tau$"
             value={values.windowSize}
             onChange={(v) => set({ windowSize: v })}
             min={20}
@@ -256,8 +256,8 @@ export function NonStationary() {
           label: `${p.label}: regret`,
           value: formatNumber(results.get(p.id)?.regret.at(-1) ?? NaN),
         })),
-        { label: 'tuned window 2√(T ln T / Υ)', value: formatNumber(tunedTau) },
-        { label: 'tuned memory 4√(T / Υ)', value: formatNumber(tunedMemory) },
+        { label: 'tuned window $2\\sqrt{T \\ln T / \\Upsilon}$', value: formatNumber(tunedTau) },
+        { label: 'tuned memory $4\\sqrt{T / \\Upsilon}$', value: formatNumber(tunedMemory) },
       ]}
     >
       <div className="flex flex-col gap-2">

@@ -1,146 +1,216 @@
 ---
 title: 'Image preprocessing'
 kind: concept
-summary: 'Image preprocessing brings images to the size and value range a model expects: resizing with a chosen interpolation, cropping or padding to an aspect ratio, normalising each channel and tiling images too large to process whole.'
-tags: [data, computer-vision, image-processing, preprocessing]
-aliases: [image preprocessing, image resizing, image normalization, image tiling]
-requires: []
-related: [digital-images, image-augmentation, image-filtering, image-pyramids-and-scale-space]
+summary: 'Image preprocessing brings images to the size and value range a model expects: resizing with an anti-aliasing filter, squishing, cropping or letterboxing to an aspect ratio, normalising each channel, and tiling images too large to process whole.'
+tags: [data, computer-vision, image-processing, preprocessing, worked-example]
+aliases: [image preprocessing, image resizing, image normalization, image tiling, letterboxing, anti-aliased resizing]
+requires: [digital-images]
+related:
+  [
+    image-augmentation,
+    aliasing,
+    sampling-theorem,
+    image-filtering,
+    image-pyramids-and-scale-space,
+    feature-scaling,
+    object-detection,
+    multiple-instance-learning,
+  ]
 references: [deng2009, parmar2022, gonzalez2018]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-13
 ---
 
-import { ImagePreprocessingVisualizer } from './ImagePreprocessingVisualizer'
+import { DownsamplingAliasing } from './DownsamplingAliasing'
+import { FitToShape } from './FitToShape'
+import { TilingOverlap } from './TilingOverlap'
 
 <Definition>
-**Image preprocessing** is the canonical sequence of spatial resampling, geometric transformation, photometric
-normalization, and tiling operations applied to raw digital images to conform them to the input dimensions, aspect
-ratios, and numerical distributions expected by computer vision models <Cite id="gonzalez2018" />. Proper preprocessing
-prepares arbitrary camera inputs for neural tensor operations while preventing spatial aliasing, aspect ratio
-distortion, and numerical gradient instability.
+**Image preprocessing** is the fixed sequence of operations that turns a stored image into the input array a vision
+model expects: resampling to the input size, fitting the image to the input's aspect ratio by squishing, cropping or
+padding, converting pixel values to floating point and standardising each channel, and cutting images too large for
+memory into tiles <Cite id="gonzalez2018" />.
 </Definition>
 
-In deep computer vision, convolutional neural networks (CNNs) and Vision Transformers (ViTs) require rectangular batched
-tensor inputs of fixed spatial dimensions (typically $224 \times 224$, $384 \times 384$, or $640 \times 640$). Yet
-real-world datasets arrive with heterogeneous resolutions, arbitrary aspect ratios, and raw 8-bit integer ranges
-($[0, 255]$).
+A <Gloss name="cnn" /> or <Gloss name="vit" /> takes a batch of arrays of one fixed shape, such as
+$3 \times 224 \times 224$ (channels, height, width). Stored images come in many sizes and aspect ratios, with 8-bit
+values in $\{0, \dots, 255\}$. Preprocessing closes that gap. Each step changes the pixels in a way the model sees, so
+the same steps must run at training and at inference. A model trained on one preprocessing and served with another
+receives inputs from a different distribution.
 
-Standardizing these inputs requires choosing appropriate interpolation filters to prevent downsampling aliasing,
-selecting an aspect ratio strategy (cropping, stretching, or letterboxing), standardizing per-channel intensity
-distributions, and tiling gigapixel images into overlapping patches.
-
-<ImagePreprocessingVisualizer />
+The steps below follow the usual order: resizing, fitting the aspect ratio, normalising values, and tiling for images
+too large to resize.
 
 ## Resizing and interpolation
 
-Resizing maps continuous pixel coordinates $(x, y)$ from a source grid of size $H_{\text{src}} \times W_{\text{src}}$ to
-a target grid $H_{\text{dst}} \times W_{\text{dst}}$ via mathematical interpolation:
+Resizing maps an image of $H \times W$ pixels to $H' \times W'$ pixels. Each output pixel $(i, j)$, with row
+$i \in \{0, \dots, H' - 1\}$ and column $j \in \{0, \dots, W' - 1\}$, takes the value of the source at the position
+its centre maps to:
 
-### Interpolation algorithms
+$$
+x = \left(j + \tfrac{1}{2}\right) \frac{W}{W'} - \tfrac{1}{2}, \qquad y = \left(i + \tfrac{1}{2}\right) \frac{H}{H'} - \tfrac{1}{2}.
+$$
 
-- **Nearest neighbor:** Assigns the intensity of the closest discrete source pixel. Extremely fast, but creates jagged,
-  pixelated staircasing during upsampling and severe high-frequency aliasing during downsampling.
-- **Bilinear interpolation:** Computes a weighted average of the $2 \times 2$ pixel neighborhood enclosing the
-  fractional coordinate. Standard choice for general resizing.
-- **Bicubic interpolation:** Fits cubic polynomials over a $4 \times 4$ pixel neighborhood. Produces smoother curves and
-  sharper edges than bilinear interpolation at modest compute cost.
-- **Area (Box) interpolation:** Computes the exact pixel area overlap between destination and source pixels. **Mandatory
-  when downsampling by large factors ($K > 2$)**, as it integrates all source pixels within the destination footprint,
-  preventing fine lines from vanishing.
+The position $(x, y)$ is in source pixels and is rarely a whole number. An interpolation kernel decides how the source
+pixels near it are combined:
 
-### The aliased resizing problem
+- **Nearest neighbour** copies the source pixel closest to $(x, y)$. It invents no new values, which suits label masks,
+  and it produces blocky edges when enlarging.
+- **Bilinear** interpolation takes a weighted mean of the $2 \times 2$ source pixels around $(x, y)$, with weights
+  falling linearly with distance along each axis.
+- **Bicubic** interpolation fits a cubic through the $4 \times 4$ pixels around $(x, y)$. It keeps edges sharper than
+  bilinear interpolation and can overshoot slightly beside them.
+- **Area averaging** sets each output pixel to the mean of the source pixels its footprint covers. Shrinking by a
+  whole factor $k$ makes each output pixel the mean of a $k \times k$ block.
 
-Parmar, Zhang, and Zhu demonstrated that standard computer vision frameworks (such as OpenCV and older versions of
-PyTorch `torch.nn.functional.interpolate`) historically implemented bilinear downsampling without proper anti-aliasing
-low-pass filters <Cite id="parmar2022" />.
+### Aliasing when shrinking
 
-Without anti-aliasing, downsampling an image by $4\times$ or $8\times$ samples isolated spatial points, folding
-high-frequency texture energy back into low-frequency feature maps. This creates severe **moiré interference patterns**
-and causes evaluation discrepancies across libraries (e.g., models trained on Pillow failing on OpenCV). Modern
-frameworks resolve this by enabling explicit anti-aliasing filters (`antialias=True` in torchvision).
+Enlarging an image only has to fill in values between samples. Shrinking also has to discard detail. A grid with one
+sample per pixel holds patterns of up to $\tfrac{1}{2}$ cycle per pixel, the grid's Nyquist limit (the
+<NoteLink to="sampling-theorem" />). Shrinking by a factor $k$ spaces the output samples $k$ source pixels apart, so
+the output holds patterns of up to $\tfrac{1}{2k}$ cycle per source pixel. A finer pattern does not vanish when it is
+sampled on the coarser grid. It reappears as a false pattern of lower frequency, an effect called
+<NoteLink to="aliasing" />, which shows on images as moiré: broad stripes or rings that the scene does not contain.
+
+Nearest-neighbour sampling picks one source pixel per output pixel and ignores the other $k^2 - 1$, so every fine
+pattern aliases. Bilinear interpolation without a filter reads only the $2 \times 2$ pixels nearest $(x, y)$ whatever
+the factor, so beyond $k = 2$ it also ignores most source pixels and aliases. The cure is to remove the detail the
+output cannot hold before sampling: a low-pass filter with a cutoff near $\tfrac{1}{2k}$ cycle per pixel, then
+sampling. A Gaussian blur with a standard deviation $\sigma$ that grows with $k$ is one such filter; scikit-image's
+`resize` uses $\sigma = (k - 1)/2$ source pixels by default. Area averaging is a box filter of width $k$. A box filter
+passes part of the band above the cutoff, so area averaging removes most aliasing but not all of it. A stronger filter
+removes more aliasing and also blurs detail the output could have held.
+
+The figure below shrinks a zone plate, a test image of concentric rings whose local frequency grows linearly with the
+distance $r$ from the centre. With $R$ the radius at which the rings reach $\tfrac{1}{2}$ cycle per pixel, the local
+frequency at radius $r$ is $r / (2R)$ cycles per pixel. After shrinking by $k$, the rings inside radius $R / k$ are
+coarse enough for the output, and the rings outside it are not. An ideal result keeps the inner rings at full contrast
+and turns the outside flat grey. At $k = 4$, nearest-neighbour sampling fills the outside with phantom copies of the
+zone plate, while a Gaussian blur before bilinear sampling leaves the outside nearly flat at the cost of some contrast
+inside the ring.
+
+<DownsamplingAliasing />
+
+Library defaults differ. Parmar, Zhang and Zhu showed that the bilinear resizing of several widely used libraries
+aliased when shrinking, unlike that of Pillow, and that the choice of resizing function alone changed
+<Gloss name="fid" /> scores markedly <Cite id="parmar2022" />. Torchvision's `resize` takes
+`antialias=True` to filter before sampling. A model must be served with the same resizing function it was trained with.
 
 ## Cropping, padding and aspect ratio
 
-Real-world images span diverse aspect ratios—from $16:9$ horizontal panoramas to $9:16$ vertical smartphone captures.
-Because neural networks typically require fixed-size square tensors, practitioners employ three distinct aspect ratio
-strategies:
+The aspect ratio of an image is $a = W / H$. A 1920 × 1080 photograph has $a = 16/9 \approx 1.78$ and a model input of
+224 × 224 has $a' = 1$. Three strategies fit an image to a target of a different aspect ratio. Each gives up something
+different.
 
-### 1. Anisotropic squishing (Direct stretching)
+- **Squishing** resizes the two axes independently, by $s_x = W' / W$ and $s_y = H' / H$. The whole scene survives and
+  its geometry distorts: a circle becomes an ellipse whose height is $s_y / s_x = a / a'$ times its width. Objects
+  whose shape carries the label, such as round cells or road signs, change shape.
+- **Cropping** resizes by one factor until the image covers the target, then keeps a window of the target's aspect
+  ratio, usually the centre. Proportions survive and the edges are lost: a share $1 - \min(a/a', a'/a)$ of the source
+  pixels is discarded, with any object that lies there.
+- **Letterboxing** resizes by one factor until the whole image fits inside the target, then fills the remaining border
+  with a constant value. Proportions and content both survive. A share $1 - \min(a/a', a'/a)$ of the output holds
+  padding instead of image, so the scene is drawn with fewer pixels. Object detectors often letterbox, because a
+  cropped object yields no box and a squished one yields a box of the wrong shape.
 
-The image is resized directly to the target square ($H_{\text{dst}} \times W_{\text{dst}}$) without preserving aspect
-ratio.
-- **Consequence:** Geometric distortion. Circular objects (such as traffic signs or cell nuclei) deform into vertical or
-  horizontal ellipses, altering spatial aspect-ratio priors.
+Cropping and letterboxing lose the same share, $1 - \min(a/a', a'/a)$: cropping loses it from the scene and
+letterboxing spends it on padding. Squishing loses nothing from the scene and distorts it by the factor $a / a'$
+instead.
 
-### 2. Center cropping (Rescale and crop)
+### Worked example: 1920 × 1080 to 224 × 224
 
-The image is rescaled uniformly until its shorter edge matches the target size, and the center
-$H_{\text{dst}} \times W_{\text{dst}}$ patch is cropped.
-- **Consequence:** Preserves natural geometry and object proportions, but **discards peripheral image content**. In a
-  $16:9$ landscape image, center-cropping to a square discards $43.7\%$ of the pixels, potentially removing objects
-  located near the frame borders.
+The source has $a = 16/9$ and the target has $a' = 1$.
 
-### 3. Letterbox padding
+1. **Squish.** The scale factors are $s_x = 224 / 1920 \approx 0.117$ and $s_y = 224 / 1080 \approx 0.207$. A ball 100
+   pixels across becomes about 11.7 pixels wide and 20.7 pixels tall, an ellipse $16/9 \approx 1.78$ times as tall as
+   it is wide.
+2. **Centre crop.** Scaling the shorter side to 224 multiplies both axes by $224 / 1080 \approx 0.207$, giving
+   $398 \times 224$ pixels. Keeping the central 224 columns discards 174 of 398 columns, about 43.7% of the image
+   ($1 - 9/16 = 43.75\%$ before rounding to whole pixels).
+3. **Letterbox.** Scaling the longer side to 224 multiplies both axes by $224 / 1920 \approx 0.117$, giving
+   $224 \times 126$ pixels. The remaining 98 rows, 49 above and 49 below, are padding: $98 / 224 = 43.75\%$ of the
+   output.
 
-The image is rescaled uniformly until its longer edge matches the target dimension, and the remaining canvas borders are
-filled with a neutral constant value (e.g., gray or black padding):
-- **Consequence:** Preserves both geometry and the complete field of view. Standard practice in object detection
-  pipelines (such as YOLO) where preserving all peripheral bounding boxes is critical.
+The figure below runs the three strategies on a 16:9 scene. Its opening state is the square target of the worked
+example at 64 × 64 pixels.
+
+<FitToShape />
+
+Whichever strategy is used, annotations must move with the pixels. A bounding box, mask or keypoint is mapped by the
+same scale factors and offsets as the image, and a box that a crop cuts must be clipped or dropped.
 
 ## Per-channel normalisation
 
-Raw pixel values are stored as unsigned 8-bit integers ($[0, 255]$). Feeding raw integers into neural networks causes
-large activation magnitudes, leading to vanishing or exploding gradients.
+Image files store each channel as an integer in $\{0, \dots, 255\}$. Normalisation converts each value $x_c$ of
+channel $c$ in two steps:
 
-### Scaling and standardization
-
-1. **Floating-point scaling:** Divide by $255.0$ to map values to the continuous interval $[0.0, 1.0]$.
-2. **Channel-wise standardization:** Subtract channel means $\mu_c$ and divide by standard deviations $\sigma_c$:
-   $$
-   x_{\text{norm}}[c] = \frac{x[c] - \mu_c}{\sigma_c}
-   $$
-
-### ImageNet standard statistics
-
-Models pretrained on ImageNet (Deng et al. 2009 <Cite id="deng2009" />) utilize standardized channel statistics computed
-across millions of natural images:
+1. Divide by 255, which maps the values to $[0, 1]$.
+2. Subtract a channel mean $\mu_c$ and divide by a channel standard deviation $\sigma_c$:
 
 $$
-\boldsymbol{\mu} = [0.485, 0.456, 0.406], \quad \boldsymbol{\sigma} = [0.229, 0.224, 0.225]
+\tilde{x}_c = \frac{x_c / 255 - \mu_c}{\sigma_c}.
 $$
 
-Standardization centers feature activations around zero, ensuring that input tensors match the weight initialization
-distributions assumed by deep neural layers.
+After the second step each channel has mean near 0 and standard deviation near 1 over the data the statistics came
+from, the same <NoteLink to="feature-scaling" /> applied to tabular features. Weight initialisations assume inputs of
+roughly that scale. Raw values in $\{0, \dots, 255\}$ have a standard deviation in the tens, so they make the first
+layer's activations tens to hundreds of times larger than the initialisation assumes.
+
+Models pretrained on <Gloss name="imagenet" /> <Cite id="deng2009" /> are conventionally used with the channel
+statistics of its training images, for red, green and blue in that order:
+
+$$
+\muvec = (0.485, 0.456, 0.406), \qquad \sigmavec = (0.229, 0.224, 0.225).
+$$
+
+A pretrained model expects the statistics it was trained with, whatever the statistics of the new data. Some model
+families use other constants, such as $\mu_c = \sigma_c = 0.5$, which maps $[0, 1]$ to $[-1, 1]$.
 
 ## Tiling large images
 
-In specialized domains—such as histopathological Whole Slide Images (WSI, $100{,}000 \times 100{,}000$ pixels) and
-satellite orthomosaics ($20{,}000 \times 20{,}000$ pixels)—images cannot be loaded into GPU memory or downsampled whole
-without destroying microscopic cellular or architectural details.
+Some images are too large to resize without destroying the detail a model needs. A whole-slide image in
+histopathology can exceed $100{,}000 \times 100{,}000$ pixels, and the cells that carry the diagnosis are tens of
+pixels across. Shrinking such an image to 224 × 224 removes the cells. Such images are cut into tiles instead, each
+processed at full resolution.
 
-Processing gigapixel images requires **patch tiling**:
+Square tiles of side $p$ pixels are placed at a stride $s = p - o$, so neighbouring tiles share a band $o$ pixels wide,
+the overlap. Along an axis of $L > p$ pixels this takes
 
-1. **Tiling grid with overlap:** Slicing the large canvas into discrete tiles (e.g., $512 \times 512$ or
-   $1024 \times 1024$ pixels) with an **overlap stride** (typically $20\text{--}50\%$ overlap). Overlap ensures that
-   objects split across tile boundaries are captured intact within an adjacent tile.
-2. **Padding outer boundaries:** Right and bottom border tiles that exceed the image perimeter are padded with white or
-   edge reflection.
-3. **Inference and spatial reassembly:**
-   - For classification: Tile-level feature vectors are pooled via Multiple Instance Learning (MIL) or attention
-     aggregation to predict slide-level diagnoses.
-   - For detection: Predicted bounding box coordinates are mapped back to global canvas coordinates, followed by global
-     **Non-Maximum Suppression (NMS)** across tile seams to merge duplicate detections.
+$$
+n = \left\lceil \frac{L - p}{s} \right\rceil + 1
+$$
+
+tiles, and the last tile, which may run past the edge, is padded. On a large image the tile count, and with it the
+compute, grows by a factor of about $(p / s)^2$ over tiles without overlap. An overlap of half a tile, $o = p/2$,
+quadruples it.
+
+Overlap buys whole objects. Without overlap, an object that straddles a seam appears in two tiles as two pieces, and a
+detector may miss it or report it twice. With overlap $o$, every object no wider than $o$ lies whole in some tile.
+Along one axis, take an object spanning $[u, u + d]$ with $d \le o$, and the last tile start $t s$ at or before $u$.
+Then $u < (t + 1) s$, so $u + d < (t + 1) s + o = t s + p$, and the object lies inside the tile $[t s, t s + p]$.
+
+The figure below tiles a stand-in for a whole-slide image. At the opening tile size of 96 pixels, no overlap cuts 11
+of the 64 cells, and an overlap of 16 pixels leaves every cell whole in some tile, at the cost of 3 more tiles than
+the 12 needed without overlap.
+
+<TilingOverlap />
+
+The tile outputs are then combined:
+
+- **Classification** of a whole slide pools features or scores of its tiles, for instance by
+  <NoteLink to="multiple-instance-learning" /> (<Gloss name="mil" />) with attention over tiles.
+- **Segmentation** averages the overlapping predictions, or keeps only the central part of each tile, where the model
+  saw the most context.
+- **Detection** maps each tile's boxes back to image coordinates and runs <Gloss name="nms" /> across tiles, so that an
+  object found in two overlapping tiles is reported once (<NoteLink to="object-detection" />).
 
 ## Pitfalls
 
-- **Downsampling without anti-aliasing:** Resampling fine textures (such as brick walls, fabric weaves, or wire fences)
-  using naive bilinear interpolation induces severe moiré patterns that confuse feature extractors. Always enable
-  anti-aliasing (`antialias=True`).
-- **Asymmetric training-inference normalization:** Training a model with ImageNet mean/std normalization but omitting
-  normalization during production serving causes catastrophic inference failure due to distribution shift.
-- **Bounding box desynchronization:** Applying cropping, padding, or resizing to training images without simultaneously
-  applying the exact geometric affine transformation to annotation coordinates (bounding boxes, segmentation polygons,
-  keypoints).
-- **Neglecting overlap when tiling:** Extracting non-overlapping tiles from gigapixel images splits cells, pedestrians,
-  and vehicles directly along cut lines, creating false false-negative detection errors.
+- **Shrinking without a filter.** Nearest-neighbour or unfiltered bilinear resizing by a factor above 2 aliases fine
+  textures such as fabric, brickwork or fences into moiré that the model learns from or is confused by.
+- **Different preprocessing at training and at inference.** A different resizing library, interpolation kernel,
+  aspect-ratio strategy or normalisation at inference changes the inputs the model sees, and accuracy drops with no
+  error raised.
+- **Annotations left behind.** Cropping, padding or resizing the image without applying the same map to its boxes,
+  masks and keypoints misaligns the labels.
+- **Tiles without overlap.** Seams cut objects in pieces, so objects on tile boundaries are missed or counted twice.

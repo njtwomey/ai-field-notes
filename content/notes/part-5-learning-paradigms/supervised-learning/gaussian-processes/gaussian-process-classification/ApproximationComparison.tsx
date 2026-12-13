@@ -41,7 +41,7 @@ export function ApproximationComparison() {
         // Both edges of the ±2 sd band as one curve, broken by a NaN, so the legend has one entry for them.
         curves.push(
           {
-            name: `${label} ± 2 sd`,
+            name: `${label} $\\pm 2$ sd`,
             x: [...GRID, NaN, ...GRID],
             y: [...fit.mean.map((m, i) => m + 2 * fit.sd[i]), NaN, ...fit.mean.map((m, i) => m - 2 * fit.sd[i])],
             colour: colour[key],
@@ -53,8 +53,8 @@ export function ApproximationComparison() {
       }
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'x', limits: X_RANGE },
-        y: { label: 'latent f(x)', limits: F_RANGE },
+        x: { label: '$x$', limits: X_RANGE },
+        y: { label: 'latent $f(x)$', limits: F_RANGE },
       })
     },
     [r, colour],
@@ -64,12 +64,12 @@ export function ApproximationComparison() {
       cartesian(
         [
           lines([
-            { name: 'true p(y = 1 | x)', x: GRID, y: TRUE_P, colour: t.muted, dash: 'dashed' },
+            { name: 'true $p(y = 1 \\mid x)$', x: GRID, y: TRUE_P, colour: t.muted, dash: 'dashed' },
             ...METHODS.map(({ key, label }) => ({ name: label, x: GRID, y: r[key].probability, colour: colour[key] })),
           ]),
           points([{ name: 'labels', x: data.x, y: data.t, colour: t.fg, size: 4 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'p(y = 1 | x)', limits: P_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$p(y = 1 \\mid x)$', limits: P_RANGE } },
       ),
     [r, data, colour, t],
   )
@@ -79,11 +79,11 @@ export function ApproximationComparison() {
       width="fill"
       height="auto"
       title="Laplace, expectation propagation and variational approximations"
-      caption="One probit GP classifier, three Gaussian approximations to its latent posterior, with the kernel held fixed. Left: the approximate posterior mean of f and ±2 sd for each. Right: the predicted probability Φ(μ/√(1 + s²)) and the true class probability (dashed). EP and the variational Gaussian almost coincide. The Laplace mean is closer to zero and its band narrower, most visibly with a large signal sd σ_f, where the true posterior is most skewed. The readouts are the approximate log marginal likelihoods (Laplace, EP) and the evidence lower bound (variational)."
+      caption="One probit GP classifier, three Gaussian approximations to its latent posterior, with the kernel held fixed. Left: the approximate posterior mean of $f$ and $\pm 2$ sd for each. Right: the predicted probability $\Phi(\mu/\sqrt{1 + s^2})$ and the true class probability (dashed). EP and the variational Gaussian almost coincide. The Laplace mean is closer to zero and its band narrower, most visibly with a large signal sd $\sigma_f$, where the true posterior is most skewed. The readouts are the approximate log marginal likelihoods (Laplace, EP) and the evidence lower bound (variational)."
       controls={
         <>
           <NumberField
-            label="training points N"
+            label="training points $N$"
             value={state.n}
             onChange={(n) => set({ n })}
             min={12}
@@ -92,7 +92,7 @@ export function ApproximationComparison() {
             integer
           />
           <NumberField
-            label="length-scale ℓ"
+            label="length-scale $\ell$"
             value={ell}
             onChange={(v) =>
               set({ logEll: Math.min(ELL_RANGE[1], Math.max(ELL_RANGE[0], Math.round(Math.log10(v) * 100) / 100)) })
@@ -102,7 +102,7 @@ export function ApproximationComparison() {
             log
           />
           <NumberField
-            label="signal sd σ_f"
+            label="signal sd $\sigma_f$"
             value={state.sf}
             onChange={(sf) => set({ sf })}
             min={0.3}

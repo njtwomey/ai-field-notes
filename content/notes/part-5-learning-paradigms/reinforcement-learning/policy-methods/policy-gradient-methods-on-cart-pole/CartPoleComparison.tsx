@@ -187,15 +187,7 @@ export function CartPoleComparison() {
             integer
             ladder={[1, 3, 5, 10]}
           />
-          <NumberField
-            label="first seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="first seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
           {METHODS.map(({ key, label }) => (
             <Toggle
               key={key}

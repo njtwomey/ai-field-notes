@@ -112,15 +112,7 @@ export function ScaleInvariance() {
       caption="The estimate is g·(s + a·interference + b·noise): a separated signal played back at gain g. SNR compares it with the reference as is, so a wrong gain counts as error and SNR peaks near g = 1. SI-SDR first finds the scale α that best fits the reference to the estimate and measures the error against αs, so it does not change with g at all. Drag the gain line, or raise the interference and noise to see both fall. SIR and SAR split the SI-SDR error into the interference part and the rest."
       controls={
         <>
-          <NumberField
-            label="gain g"
-            value={gain}
-            onChange={(v) => set({ gain: v })}
-            min={0.05}
-            max={2}
-            step={0.01}
-            slider={false}
-          />
+          <NumberField label="gain g" value={gain} onChange={(v) => set({ gain: v })} min={0.05} max={2} step={0.01} />
           <NumberField
             label="interference level a"
             value={interference}
@@ -128,7 +120,6 @@ export function ScaleInvariance() {
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="noise level b"
@@ -137,7 +128,6 @@ export function ScaleInvariance() {
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
         </>
       }

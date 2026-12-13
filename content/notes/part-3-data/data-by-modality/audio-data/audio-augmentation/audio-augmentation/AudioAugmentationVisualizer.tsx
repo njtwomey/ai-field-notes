@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'snr_mixing' | 'specaugment' | 'speed_perturbation'
 
@@ -160,6 +160,7 @@ export function AudioAugmentationVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="augmentation strategy"
             value={values.visualizerMode}
             onChange={(v) => set({ visualizerMode: v })}

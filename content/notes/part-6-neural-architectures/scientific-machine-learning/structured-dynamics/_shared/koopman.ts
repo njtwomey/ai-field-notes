@@ -16,8 +16,8 @@ export const DICTIONARIES: readonly {
   /** The positions of x₁ and x₂ among the observables. */
   readonly read: readonly [number, number]
 }[] = [
-  { value: 'states', label: 'x₁, x₂ (plain DMD)', names: ['x₁', 'x₂'], read: [0, 1] },
-  { value: 'slow', label: 'x₁, x₂, x₁²', names: ['x₁', 'x₂', 'x₁²'], read: [0, 1] },
+  { value: 'states', label: '$x_1, x_2$ (plain DMD)', names: ['x₁', 'x₂'], read: [0, 1] },
+  { value: 'slow', label: '$x_1, x_2, x_1^2$', names: ['x₁', 'x₂', 'x₁²'], read: [0, 1] },
   { value: 'poly2', label: 'monomials up to degree 2', names: polynomialLibrary(2, 2).names, read: [1, 2] },
   { value: 'poly3', label: 'monomials up to degree 3', names: polynomialLibrary(2, 3).names, read: [1, 2] },
 ]

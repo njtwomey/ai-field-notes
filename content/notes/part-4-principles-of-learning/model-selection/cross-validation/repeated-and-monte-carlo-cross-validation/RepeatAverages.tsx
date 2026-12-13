@@ -5,11 +5,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { kNeighboursClassifier, requireVerb } from 'omai-engine/learn'
 import { crossValidate, kFold, repeated, shuffleSplit, type Splitter } from 'omai-engine/learn/model-selection'
@@ -143,7 +143,6 @@ export function RepeatAverages() {
             max={300}
             integer
             ladder={[40, 60, 120, 240]}
-            slider={false}
           />
           <NumberField
             label="neighbours k"
@@ -153,7 +152,6 @@ export function RepeatAverages() {
             max={25}
             integer
             ladder={[1, 5, 15]}
-            slider={false}
           />
           <NumberField
             label="analysts (independent runs)"
@@ -163,17 +161,8 @@ export function RepeatAverages() {
             max={20}
             integer
             ladder={[3, 6, 12]}
-            slider={false}
           />
-          <NumberField
-            label="dataset"
-            value={seed}
-            onChange={(x) => set({ seed: x })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="dataset" value={seed} onChange={(x) => set({ seed: x })} min={1} max={999} integer />
         </>
       }
       readouts={[

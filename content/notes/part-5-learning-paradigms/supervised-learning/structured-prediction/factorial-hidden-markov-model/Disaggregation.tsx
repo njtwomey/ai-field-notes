@@ -73,7 +73,7 @@ export function Disaggregation() {
       width="fill"
       height="auto"
       title="One meter, several appliances"
-      caption="The meter reads only the total power. Each appliance is a two-state hidden chain, and the factorial HMM infers which appliances are on. Exact inference runs forward–backward over all 2^M combinations; structured mean field runs one forward–backward per appliance against the others' expected power. With more appliances and more noise, combinations with similar totals (a kettle against a heater plus a microwave) become hard to tell apart, and mean field can lock onto the wrong one."
+      caption="The meter reads only the total power. Each appliance is a two-state hidden chain, and the factorial HMM infers which appliances are on. Exact inference runs forward–backward over all $2^M$ combinations; structured mean field runs one forward–backward per appliance against the others' expected power. With more appliances and more noise, combinations with similar totals (a kettle against a heater plus a microwave) become hard to tell apart, and mean field can lock onto the wrong one."
       controls={
         <>
           <NumberField
@@ -86,7 +86,7 @@ export function Disaggregation() {
             integer
           />
           <NumberField
-            label="meter noise σ (W)"
+            label="meter noise $\sigma$ (W)"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={10}
@@ -98,9 +98,9 @@ export function Disaggregation() {
         </>
       }
       readouts={[
-        { label: 'joint states Kᴹ', value: K ** M },
-        { label: 'exact cost per step K²ᴹ', value: K ** (2 * M) },
-        { label: 'mean-field cost per step and sweep M·K²', value: M * K * K },
+        { label: 'joint states $K^M$', value: K ** M },
+        { label: 'exact cost per step $K^{2M}$', value: K ** (2 * M) },
+        { label: 'mean-field cost per step and sweep $M K^2$', value: M * K * K },
         { label: 'exact accuracy', value: `${formatNumber(100 * r.exactAccuracy)}%` },
         { label: 'mean-field accuracy', value: `${formatNumber(100 * r.mfAccuracy)}%` },
       ]}

@@ -158,7 +158,7 @@ export function InterleavingPower() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ total users', limits: [LOGN[0], LOGN[LOGN.length - 1]] },
+          x: { label: '$\\log_{10}$ total users', limits: [LOGN[0], LOGN[LOGN.length - 1]] },
           y: { label: 'power', limits: [0, 1] },
         },
       ),
@@ -170,7 +170,7 @@ export function InterleavingPower() {
       width="fill"
       height="auto"
       title="How much traffic each design needs"
-      caption="Ranker A orders ten documents by quality; ranker B shows the same documents but reverses the order of the top few. Users differ in how much they click (a Gamma activity factor with the given coefficient of variation) and examine rank k with probability k^(−η). The A/B test compares clicks per session between two groups of users; interleaving shows every user one team-draft list and counts whose documents got more clicks. Quantities are computed exactly for a fixed sample of 400 users, and the chart shows each design's power at the 5% level against the total number of users. Heterogeneous users inflate the A/B test's noise, and weak position bias makes clicks per session almost blind to order; interleaving is largely immune to both because each user compares the two rankers directly."
+      caption="Ranker A orders ten documents by quality; ranker B shows the same documents but reverses the order of the top few. Users differ in how much they click (a Gamma activity factor with the given coefficient of variation) and examine rank $k$ with probability $k^{-\eta}$. The A/B test compares clicks per session between two groups of users; interleaving shows every user one team-draft list and counts whose documents got more clicks. Quantities are computed exactly for a fixed sample of 400 users, and the chart shows each design's power at the 5% level against the total number of users. Heterogeneous users inflate the A/B test's noise, and weak position bias makes clicks per session almost blind to order; interleaving is largely immune to both because each user compares the two rankers directly."
       controls={
         <>
           <NumberField
@@ -192,7 +192,7 @@ export function InterleavingPower() {
             step={0.1}
           />
           <NumberField
-            label="position bias η"
+            label="position bias $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.2}

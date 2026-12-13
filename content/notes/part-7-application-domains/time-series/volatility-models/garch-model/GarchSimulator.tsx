@@ -65,12 +65,12 @@ export function GarchSimulator() {
       cartesian(
         [
           lines([
-            { name: 'return r_t', x: TIME, y: sim.r, colour: t.tab0 },
-            { name: '±2σ_t', x: TIME, y: band, colour: t.tab1 },
-            { name: '±2σ_t', x: TIME, y: band.map((v) => -v), colour: t.tab1 },
+            { name: 'return $r_t$', x: TIME, y: sim.r, colour: t.tab0 },
+            { name: '$\\pm 2\\sigma_t$', x: TIME, y: band, colour: t.tab1 },
+            { name: '$\\pm 2\\sigma_t$', x: TIME, y: band.map((v) => -v), colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [1, T] }, y: { label: 'r_t', limits: [-top, top] } },
+        { figure: fig, x: { label: '$t$', limits: [1, T] }, y: { label: '$r_t$', limits: [-top, top] } },
       ),
     [sim, band, top, t],
   )
@@ -80,10 +80,10 @@ export function GarchSimulator() {
       cartesian(
         [
           lines([
-            { name: 'ACF of r_t', x: LAGS, y: sim.acfR, colour: t.tab0 },
-            { name: 'ACF of r_t²', x: LAGS, y: sim.acfR2, colour: t.tab1 },
+            { name: 'ACF of $r_t$', x: LAGS, y: sim.acfR, colour: t.tab0 },
+            { name: 'ACF of $r_t^2$', x: LAGS, y: sim.acfR2, colour: t.tab1 },
             {
-              name: '±1.96/√T',
+              name: '$\\pm 1.96/\\sqrt{T}$',
               x: [1, MAX_LAG, NaN, 1, MAX_LAG],
               y: [bound, bound, NaN, -bound, -bound],
               colour: t.muted,
@@ -93,7 +93,7 @@ export function GarchSimulator() {
         ],
         {
           figure: fig,
-          x: { label: 'lag k', limits: [1, MAX_LAG] },
+          x: { label: 'lag $k$', limits: [1, MAX_LAG] },
           y: { label: 'autocorrelation', limits: [-0.2, acfTop[1]] },
         },
       ),
@@ -113,7 +113,7 @@ export function GarchSimulator() {
       controls={
         <>
           <NumberField
-            label="persistence α + β"
+            label="persistence $\alpha + \beta$"
             value={values.persistence}
             onChange={(v) => set({ persistence: v })}
             min={0}
@@ -122,7 +122,7 @@ export function GarchSimulator() {
             format={(v) => v.toFixed(3)}
           />
           <NumberField
-            label="reaction α"
+            label="reaction $\alpha$"
             value={values.alphaParam}
             onChange={(v) => set({ alphaParam: v })}
             min={0}
@@ -142,12 +142,12 @@ export function GarchSimulator() {
         </>
       }
       readouts={[
-        { label: 'α, β, ω', value: `${alpha.toFixed(2)}, ${beta.toFixed(3)}, ${omega.toFixed(3)}` },
+        { label: '$\\alpha, \\beta, \\omega$', value: `${alpha.toFixed(2)}, ${beta.toFixed(3)}, ${omega.toFixed(3)}` },
         { label: 'half-life of a variance shock', value: `${halfLife} steps` },
         { label: 'kurtosis: theory', value: kurtosis },
         { label: 'kurtosis: this sample', value: formatNumber(sim.kurtosis) },
       ]}
-      caption="Returns r_t = σ_t ε_t with σ_t² = ω + α r_{t−1}² + β σ_{t−1}² and Gaussian ε_t. ω is set to 1 − α − β so that the unconditional variance is 1 in every setting. The persistence α + β sets how long a burst of volatility lasts; α sets how sharply σ_t reacts to one large return. The lower panel shows the sample autocorrelation of the returns (near zero) and of the squared returns (positive and slowly decaying). At α = 0 the variance is constant and both autocorrelations vanish."
+      caption="Returns $r_t = \sigma_t \varepsilon_t$ with $\sigma_t^2 = \omega + \alpha r_{t-1}^2 + \beta \sigma_{t-1}^2$ and Gaussian $\varepsilon_t$. $\omega$ is set to $1 - \alpha - \beta$ so that the unconditional variance is 1 in every setting. The persistence $\alpha + \beta$ sets how long a burst of volatility lasts; $\alpha$ sets how sharply $\sigma_t$ reacts to one large return. The lower panel shows the sample autocorrelation of the returns (near zero) and of the squared returns (positive and slowly decaying). At $\alpha = 0$ the variance is constant and both autocorrelations vanish."
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 240} narrowAspect={1.8} build={buildReturns} />

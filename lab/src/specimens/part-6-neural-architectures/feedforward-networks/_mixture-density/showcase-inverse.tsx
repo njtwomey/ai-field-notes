@@ -14,9 +14,9 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { colourScale, sequentialRamp } from 'omai-render/theme'
 import { TrainBar, useWorkerRun } from '../../_shared/worker-run'

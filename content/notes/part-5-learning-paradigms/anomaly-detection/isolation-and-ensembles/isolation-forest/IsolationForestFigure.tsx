@@ -109,7 +109,6 @@ export function IsolationForestFigure() {
             max={200}
             step={1}
             integer
-            slider={false}
           />
           <NumberField
             label="subsample size ψ"
@@ -119,7 +118,6 @@ export function IsolationForestFigure() {
             max={256}
             step={4}
             integer
-            slider={false}
           />
           <NumberField
             label="seed"
@@ -129,7 +127,6 @@ export function IsolationForestFigure() {
             max={30}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

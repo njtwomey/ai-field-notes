@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -158,18 +158,9 @@ export function KernelRegressionExplorer() {
             max={0.5}
             step={0.005}
             ladder={[0.02, 0.05, 0.1, 0.2]}
-            slider={false}
           />
           <Select label="kernel" value={p.kernel} options={KERNELS} onChange={(v) => set({ kernel: v })} />
-          <NumberField
-            label="x₀"
-            value={p.x0}
-            onChange={(v) => set({ x0: v })}
-            min={0}
-            max={1}
-            step={0.005}
-            slider={false}
-          />
+          <NumberField label="x₀" value={p.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
           <NumberField
             label="points n"
             integer
@@ -178,7 +169,6 @@ export function KernelRegressionExplorer() {
             min={20}
             max={400}
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField label="seed" integer value={p.seed} onChange={(v) => set({ seed: v })} min={0} />
           <Toggle label="local linear" value={p.localLinear} onChange={(v) => set({ localLinear: v })} />

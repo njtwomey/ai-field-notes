@@ -107,7 +107,17 @@ export function PsisAgainstExactLoo() {
           points([{ name: 'data', x: v.xs.slice(0, last), y: v.ys.slice(0, last), colour: tk.tab0 }]),
           lines([{ name: 'posterior mean', x: GRID_X, y: v.curve, colour: tk.tab1, opacity }]),
           points([
-            { x: [ox], y: [oy], symbol: 'none', labels: ['moved point'], labelOffset: [8, -12], labelColour: tk.fg },
+            // The label sits on the side of the point away from the nearer edge, so it is not cut at x = 1.
+            {
+              x: [ox],
+              y: [oy],
+              symbol: 'none',
+              labels: ['moved point'],
+              labelColour: tk.fg,
+              ...(ox > 0
+                ? { labelPosition: 'left' as const, labelOffset: [-8, -12] as const }
+                : { labelOffset: [8, -12] as const }),
+            },
           ]),
         ],
         {
@@ -175,7 +185,6 @@ export function PsisAgainstExactLoo() {
             max={12}
             integer
             ladder={[1, 3, 5, 9]}
-            slider={false}
           />
           <NumberField
             label="prior precision α of each weight"
@@ -185,7 +194,6 @@ export function PsisAgainstExactLoo() {
             max={100}
             log
             ladder={[0.01, 0.1, 1, 10]}
-            slider={false}
           />
           <NumberField
             label="data points n"
@@ -195,7 +203,6 @@ export function PsisAgainstExactLoo() {
             max={200}
             integer
             ladder={[15, 30, 100]}
-            slider={false}
           />
           <NumberField
             label="noise σ (known to the model)"
@@ -204,7 +211,6 @@ export function PsisAgainstExactLoo() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="posterior draws S"
@@ -214,11 +220,10 @@ export function PsisAgainstExactLoo() {
             max={8000}
             integer
             ladder={[500, 2000, 8000]}
-            slider={false}
           />
-          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
-          <NumberField label="moved point x" value={ox} onChange={setOx} min={-1} max={1} step={0.01} slider={false} />
-          <NumberField label="moved point y" value={oy} onChange={setOy} min={-3} max={3} step={0.01} slider={false} />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer />
+          <NumberField label="moved point x" value={ox} onChange={setOx} min={-1} max={1} step={0.01} />
+          <NumberField label="moved point y" value={oy} onChange={setOy} min={-3} max={3} step={0.01} />
         </>
       }
       readouts={[

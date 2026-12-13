@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { stft } from '../_shared/audio'
 import { Generator } from 'omai-engine/random'
@@ -128,7 +128,13 @@ export function SpectralSubtraction() {
       caption="A gliding harmonic tone in white noise; the first 0.3 s is noise only and gives the noise estimate. Top: the noisy spectrogram. Bottom: after enhancement. Plain subtraction (α = 1, no floor) leaves isolated random peaks wherever the noise happened to exceed its average: musical noise. Over-subtraction and a spectral floor suppress them at the cost of thinning the signal. The Wiener rule with a decision-directed a priori SNR smooths the gain over time and gives much less musical noise. The readouts compare magnitudes with the clean signal's."
       controls={
         <>
-          <Select label="method" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <Select
+            width="auto"
+            label="method"
+            value={values.method}
+            options={METHODS}
+            onChange={(v) => set({ method: v })}
+          />
           <NumberField
             label="input SNR (dB)"
             value={values.snrDb}

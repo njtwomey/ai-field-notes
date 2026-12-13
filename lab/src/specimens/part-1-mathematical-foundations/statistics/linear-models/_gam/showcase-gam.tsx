@@ -15,7 +15,6 @@ import { extentOf, type Figure, padRange, type Range } from 'omai-render/figure'
 import { live, tex } from 'omai-render/maths'
 import { workerStage } from 'omai-render/producer'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   Equation,
@@ -23,13 +22,14 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { formatValue } from '@lab/views/format'

@@ -60,7 +60,9 @@ export function TrpoUpdate() {
         [
           contours(reward, { x: AXIS, y: AXIS, levels: [0.2, 0.4, 0.6, 0.8, 0.9], colour: t.muted, width: 1 }),
           contours(kl, { x: AXIS, y: AXIS, levels: [delta], colour: t.tab2, width: 2, labels: false }),
-          lines([{ name: 'quadratic KL = δ', x: ellipse.x, y: ellipse.y, colour: t.tab2, dash: 'dashed' }]),
+          lines([
+            { name: 'quadratic $\\mathrm{KL} = \\delta$', x: ellipse.x, y: ellipse.y, colour: t.tab2, dash: 'dashed' },
+          ]),
           ...cg.map((f, i) =>
             lines([
               {
@@ -78,13 +80,13 @@ export function TrpoUpdate() {
           ...(accepted.length
             ? [points([{ name: 'accepted step', ...xy(accepted), colour: t.fg, symbol: 'diamond', size: 13 }])]
             : []),
-          points([{ name: 'θ_old', x: [old[0]], y: [old[1]], colour: t.fg, size: 9 }]),
+          points([{ name: '$\\theta_{\\mathrm{old}}$', x: [old[0]], y: [old[1]], colour: t.fg, size: 9 }]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'θ₁ (logit of arm 1)', limits: [-LIM, LIM] },
-          y: { label: 'θ₂ (logit of arm 2)', limits: [-LIM, LIM] },
+          x: { label: '$\\theta_1$ (logit of arm 1)', limits: [-LIM, LIM] },
+          y: { label: '$\\theta_2$ (logit of arm 2)', limits: [-LIM, LIM] },
         },
       ),
     [reward, kl, delta, ellipse, cg, rejected, accepted, old, t],
@@ -96,12 +98,12 @@ export function TrpoUpdate() {
       width="fill"
       height="auto"
       title="One TRPO update on a three-armed bandit"
-      caption="A softmax policy over three arms paying 1, 0 and 0.5, with logits (θ₁, θ₂, 0). Grey lines are contours of the expected reward, so the surrogate rises towards the bottom right. The solid green curve is the exact trust region KL(π_old ‖ π_θ) = δ and the dashed green ellipse its quadratic approximation ½ ΔᵀFΔ = δ. Drag the old policy θ_old and step through the update: conjugate gradients first return the gradient direction (orange), then the natural gradient F⁻¹g (blue), scaled to the ellipse; the line search shrinks that step by 0.8 until the exact KL is within δ and the surrogate improves. Far from the uniform policy, or with a large δ, the ellipse misjudges the exact region and the full step is rejected."
+      caption="A softmax policy over three arms paying 1, 0 and 0.5, with logits $(\theta_1, \theta_2, 0)$. Grey lines are contours of the expected reward, so the surrogate rises towards the bottom right. The solid green curve is the exact trust region $\mathrm{KL}(\pi_{\mathrm{old}} \| \pi_\theta) = \delta$ and the dashed green ellipse its quadratic approximation $\frac{1}{2} \Delta^\top F \Delta = \delta$. Drag the old policy $\theta_{\mathrm{old}}$ and step through the update: conjugate gradients first return the gradient direction (orange), then the natural gradient $F^{-1} g$ (blue), scaled to the ellipse; the line search shrinks that step by 0.8 until the exact KL is within $\delta$ and the surrogate improves. Far from the uniform policy, or with a large $\delta$, the ellipse misjudges the exact region and the full step is rejected."
       playback={playback}
       controls={
         <>
           <NumberField
-            label="trust-region radius δ"
+            label="trust-region radius $\delta$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0.01}
@@ -115,9 +117,12 @@ export function TrpoUpdate() {
         </>
       }
       readouts={[
-        { label: 'π_old', value: p.map((v) => formatNumber(v)).join(', ') },
-        { label: 'gradient g', value: fmt(trace.gradient) },
-        { label: 'natural direction F⁻¹g, scale β', value: `${fmt(trace.direction)}, ${formatNumber(trace.stepSize)}` },
+        { label: '$\\pi_{\\mathrm{old}}$', value: p.map((v) => formatNumber(v)).join(', ') },
+        { label: 'gradient $g$', value: fmt(trace.gradient) },
+        {
+          label: 'natural direction $F^{-1} g$, scale $\\beta$',
+          value: `${fmt(trace.direction)}, ${formatNumber(trace.stepSize)}`,
+        },
         { label: 'exact KL at this point', value: frame.kl === undefined ? '–' : formatNumber(frame.kl) },
         {
           label: 'surrogate gain at this point',

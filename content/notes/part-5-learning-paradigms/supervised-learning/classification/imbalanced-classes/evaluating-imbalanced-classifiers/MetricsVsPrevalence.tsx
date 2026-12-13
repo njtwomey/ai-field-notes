@@ -72,7 +72,6 @@ export function MetricsVsPrevalence() {
             min={0.5}
             max={4}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="threshold t"

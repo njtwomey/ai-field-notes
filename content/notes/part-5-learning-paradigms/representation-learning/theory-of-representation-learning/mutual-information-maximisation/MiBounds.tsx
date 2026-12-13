@@ -67,8 +67,8 @@ export function MiBounds() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'true I', x: [0, 8], y: [0, 8], colour: t.fg, dash: 'dashed' }]),
-          referenceLines({ y: [{ value: logN, label: 'log N' }] }, { colour: t.muted, dash: 'dashed' }),
+          lines([{ name: 'true $I$', x: [0, 8], y: [0, 8], colour: t.fg, dash: 'dashed' }]),
+          referenceLines({ y: [{ value: logN, label: '$\\log N$' }] }, { colour: t.muted, dash: 'dashed' }),
           band(
             ESTIMATORS.map((_, k) => ({
               x: GRID,
@@ -90,7 +90,7 @@ export function MiBounds() {
         ],
         {
           figure: fig,
-          x: { label: 'true mutual information I (nats)', limits: [0, 8] },
+          x: { label: 'true mutual information $I$ (nats)', limits: [0, 8] },
           y: { label: 'estimate (nats)', limits: [-2, 10] },
         },
       ),
@@ -102,24 +102,23 @@ export function MiBounds() {
       width="fill"
       height="auto"
       title="Lower bounds on mutual information against the truth"
-      caption={`Pairs (x, y) are standard Gaussians with correlation ρ, chosen so the true mutual information I = −½ log(1 − ρ²) runs along the x-axis. Every estimator uses the optimal critic, the exact log density ratio, so all of its error comes from having N samples. Lines are means over ${REPEATS} batches of N pairs; bands are ± one standard deviation. InfoNCE stays below log N (horizontal line) at any I. NWJ is right on average, but its spread grows like e^I. Drag the vertical line to read the estimates at one value of I; change N to move the InfoNCE ceiling.`}
+      caption={`Pairs $(x, y)$ are standard Gaussians with correlation $\\rho$, chosen so the true mutual information $I = -\\frac{1}{2} \\log(1 - \\rho^2)$ runs along the x-axis. Every estimator uses the optimal critic, the exact log density ratio, so all of its error comes from having $N$ samples. Lines are means over ${REPEATS} batches of $N$ pairs; bands are ± one standard deviation. InfoNCE stays below $\\log N$ (horizontal line) at any $I$. NWJ is right on average, but its spread grows like $e^I$. Drag the vertical line to read the estimates at one value of $I$; change $N$ to move the InfoNCE ceiling.`}
       controls={
         <>
           <NumberField
-            label="batch size N"
+            label="batch size $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={4}
             max={512}
             integer
             ladder={[16, 64, 256, 512]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'log N', value: formatNumber(logN) },
+        { label: '$\\log N$', value: formatNumber(logN) },
         ...ESTIMATORS.map((name, k) => ({
           label: `${name} at I = ${formatNumber(mi)}`,
           value: `${formatNumber(here.mean[k])} ± ${formatNumber(here.sd[k])}`,
@@ -138,7 +137,7 @@ export function MiBounds() {
             min={0}
             max={8}
             step={0.1}
-            label="I"
+            label="$I$"
           />
         }
       />

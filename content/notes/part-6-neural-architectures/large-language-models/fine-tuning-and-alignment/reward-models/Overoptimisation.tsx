@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -202,7 +202,6 @@ export function Overoptimisation() {
             integer
             log
             ladder={[100, 300, 1000, 3000, 10000]}
-            slider={false}
           />
           <NumberField
             label="label noise T"
@@ -211,7 +210,6 @@ export function Overoptimisation() {
             min={0.1}
             max={5}
             ladder={[0.25, 0.5, 1, 2, 3]}
-            slider={false}
           />
           <NumberField
             label="best of n"
@@ -222,17 +220,8 @@ export function Overoptimisation() {
             integer
             log
             ladder={[1, 4, 16, 64, 256, 1024]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={

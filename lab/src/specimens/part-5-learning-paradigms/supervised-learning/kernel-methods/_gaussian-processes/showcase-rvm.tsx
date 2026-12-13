@@ -16,11 +16,11 @@ import {
   Player,
   Readouts,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { f3 } from './incremental'

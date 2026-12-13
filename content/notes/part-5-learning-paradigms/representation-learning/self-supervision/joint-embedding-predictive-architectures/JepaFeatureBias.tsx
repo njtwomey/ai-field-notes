@@ -81,28 +81,26 @@ export function JepaFeatureBias() {
       width="fill"
       height="auto"
       title="Predicting embeddings ignores what cannot be predicted"
-      caption={`Two views of an image share each feature's signal and add their own noise. Object shape has shared variance 1 and noise variance 0.1, so the target view's shape is almost fully predictable from the context view (regression coefficient ρ = ${formatNumber(rho[0] ?? 0)}). Pixel texture has larger variance but is mostly noise (ρ = ${formatNumber(rho[1] ?? 0)}). Each curve is the gain of a depth-L linear encoder on one feature under gradient flow from a small start, on a log time axis; dashed lines are the limits, ρ^(L/(L+1)) for reconstruction and ρ^L for embedding prediction. Reconstruction grows the high-variance texture first and keeps a large gain on it. Embedding prediction keeps the texture gain near zero and spends the encoder on shape, more so the deeper the encoder; from depth 3 its shape gain also doubles before the texture gain. Change the texture's noise to move its ρ, and the depth to see the order change.`}
+      caption={`Two views of an image share each feature's signal and add their own noise. Object shape has shared variance 1 and noise variance 0.1, so the target view's shape is almost fully predictable from the context view (regression coefficient $\\rho$ = ${formatNumber(rho[0] ?? 0)}). Pixel texture has larger variance but is mostly noise ($\\rho$ = ${formatNumber(rho[1] ?? 0)}). Each curve is the gain of a depth-$L$ linear encoder on one feature under gradient flow from a small start, on a log time axis; dashed lines are the limits, $\\rho^{L/(L+1)}$ for reconstruction and $\\rho^L$ for embedding prediction. Reconstruction grows the high-variance texture first and keeps a large gain on it. Embedding prediction keeps the texture gain near zero and spends the encoder on shape, more so the deeper the encoder; from depth 3 its shape gain also doubles before the texture gain. Change the texture's noise to move its $\\rho$, and the depth to see the order change.`}
       controls={
         <>
           <NumberField
-            label="encoder depth L"
+            label="encoder depth $L$"
             value={depth}
             onChange={(v) => set({ depth: v })}
             min={1}
             max={6}
             integer
             ladder={[1, 2, 3, 4]}
-            slider={false}
           />
           <NumberField
-            label="initial gain ε"
+            label="initial gain $\varepsilon$"
             value={init}
             onChange={(v) => set({ init: v })}
             min={0.001}
             max={0.2}
             log
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField
             label="texture shared variance"
@@ -123,7 +121,7 @@ export function JepaFeatureBias() {
         </>
       }
       readouts={[
-        { label: 'texture ρ', value: formatNumber(rho[1] ?? 0) },
+        { label: 'texture $\\rho$', value: formatNumber(rho[1] ?? 0) },
         { label: 'texture share of the gain, MAE', value: formatNumber(share(run.maeLimit)) },
         { label: 'texture share of the gain, JEPA', value: formatNumber(share(run.jepaLimit)) },
         { label: 'doubles first, MAE', value: first(run.maeDoublingTime) },

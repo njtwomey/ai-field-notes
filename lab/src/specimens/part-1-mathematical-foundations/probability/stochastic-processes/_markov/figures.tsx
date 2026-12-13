@@ -26,12 +26,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   usePlayback,
   useTokens,
   type ReadoutItem,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -477,7 +477,6 @@ export function ChainSpecimen() {
             max={5000}
             step={1}
             integer
-            slider={false}
             ladder={[40, 80, 400, 2000]}
           />
           <NumberField
@@ -861,7 +860,6 @@ export function MixingSpecimen() {
             onChange={(e) => set({ epsilon: e })}
             min={0.001}
             max={0.999}
-            slider={false}
             ladder={[0.1, 0.25]}
           />
         </>

@@ -11,7 +11,6 @@ import { toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   FigureFrame,
@@ -22,6 +21,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 import { amplitudeSpectrum, db, fmt, range, rows, stems } from './common'

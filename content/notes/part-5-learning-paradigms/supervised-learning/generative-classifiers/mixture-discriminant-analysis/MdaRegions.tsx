@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { MDA_VIEW, type MdaDataset, mdaStudy } from '../_shared/mda'
@@ -34,7 +34,8 @@ export function MdaRegions() {
       const byClass = [0, 1].map((c) => study.x.filter((_, i) => study.y[i] === c))
       return cartesian(
         [
-          heatmap(z, { x: gx, y: gy, ramp, range: [0, 1], centre: 0.5, label: 'P(class 1 | x)' }),
+          // No colour bar or legend in a third of the width: they left a plot of 40 px. The caption gives the key.
+          heatmap(z, { x: gx, y: gy, ramp, range: [0, 1], centre: 0.5, colourBar: false }),
           points([
             {
               name: 'class 0',
@@ -67,6 +68,7 @@ export function MdaRegions() {
         ],
         {
           figure: fig,
+          legend: false,
           aspect: 'equal',
           x: { label: 'x₁', limits: view.x },
           y: { label: 'x₂', limits: view.y },
@@ -78,14 +80,13 @@ export function MdaRegions() {
   const buildLda = useMemo(() => panel(study.surfaces.lda, false), [panel, study])
   const buildQda = useMemo(() => panel(study.surfaces.qda, false), [panel, study])
   const buildMda = useMemo(() => panel(study.surfaces.mda, true), [panel, study])
-  const aspect = (view.x[1] - view.x[0]) / (view.y[1] - view.y[0])
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="One Gaussian per class against a mixture per class"
-      caption="200 training points from two classes. Shading is each model's posterior probability of class 1; the neutral colour is the decision boundary. LDA fits one Gaussian per class with a shared covariance, QDA one Gaussian per class with its own covariance, and MDA a mixture of Gaussians per class whose subclasses share one covariance (diamonds: the fitted subclass means). With one subclass per class MDA is LDA. On the moons and the stripes neither LDA nor QDA can bend its boundary enough, and MDA approaches the Bayes error with two to four subclasses. On XOR, QDA already succeeds: each class's two blobs form one elongated cloud whose covariance points the right way. Test errors use 4,000 fresh points."
+      caption="200 training points from two classes: class 0 blue circles, class 1 orange squares. Shading is each model's posterior probability of class 1, from blue (0) through the neutral colour (0.5, the decision boundary) to red (1). LDA fits one Gaussian per class with a shared covariance, QDA one Gaussian per class with its own covariance, and MDA a mixture of Gaussians per class whose subclasses share one covariance (diamonds: the fitted subclass means). With one subclass per class MDA is LDA. On the moons and the stripes neither LDA nor QDA can bend its boundary enough, and MDA approaches the Bayes error with two to four subclasses. On XOR, QDA already succeeds: each class's two blobs form one elongated cloud whose covariance points the right way. Test errors use 4,000 fresh points."
       controls={
         <>
           <Select
@@ -129,15 +130,15 @@ export function MdaRegions() {
       <div className="grid gap-4 md:grid-cols-3">
         <div className="min-w-0">
           <p className="mb-1 text-center text-xs text-muted-foreground">LDA</p>
-          <ResponsiveChart aspect={aspect} build={buildLda} />
+          <ResponsiveChart square build={buildLda} />
         </div>
         <div className="min-w-0">
           <p className="mb-1 text-center text-xs text-muted-foreground">QDA</p>
-          <ResponsiveChart aspect={aspect} build={buildQda} />
+          <ResponsiveChart square build={buildQda} />
         </div>
         <div className="min-w-0">
           <p className="mb-1 text-center text-xs text-muted-foreground">MDA</p>
-          <ResponsiveChart aspect={aspect} build={buildMda} />
+          <ResponsiveChart square build={buildMda} />
         </div>
       </div>
     </FigureFrame>

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens, Choice } from 'omai-render/react'
 import { packingCosts, packSequences, type PackingMethod } from 'omai-engine/nn'
 import { attentionMask } from '../_shared/packing'
 
@@ -125,7 +125,6 @@ export function DocumentPacking() {
             max={rows.length}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

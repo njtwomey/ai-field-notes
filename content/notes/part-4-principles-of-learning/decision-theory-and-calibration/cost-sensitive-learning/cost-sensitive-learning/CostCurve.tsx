@@ -97,7 +97,6 @@ export function CostCurve() {
             max={50}
             step={1}
             integer
-            slider={false}
           />
           <NumberField
             label="false-negative cost c₀₁"
@@ -107,7 +106,6 @@ export function CostCurve() {
             max={200}
             step={1}
             integer
-            slider={false}
           />
           <NumberField
             label="base rate P(j = 1)"
@@ -116,7 +114,6 @@ export function CostCurve() {
             min={0.01}
             max={0.5}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="class separation"
@@ -125,7 +122,6 @@ export function CostCurve() {
             min={0.5}
             max={5}
             step={0.1}
-            slider={false}
           />
         </>
       }

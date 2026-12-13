@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { conv1d, receptiveFieldSize } from 'omai-engine/nn'
 import { fromStorage, full, pad, toFlat, type Value } from 'omai-engine/tensor'

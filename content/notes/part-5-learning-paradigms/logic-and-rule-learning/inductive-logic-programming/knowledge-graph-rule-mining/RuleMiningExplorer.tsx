@@ -97,7 +97,6 @@ export function RuleMiningExplorer() {
             step={1}
             integer
             ladder={[1, 2, 3, 4]}
-            slider={false}
           />
           <NumberField
             label="least PCA confidence"

@@ -3,7 +3,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -11,6 +10,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
@@ -183,7 +183,6 @@ export function PretextGallery() {
             min={0.05}
             max={1.5}
             ladder={[0.1, 0.3, 0.6]}
-            slider={false}
           />
         </>
       }

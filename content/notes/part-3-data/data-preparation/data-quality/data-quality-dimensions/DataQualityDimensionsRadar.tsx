@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Select } from 'omai-render/react'
 
 const DOMAIN_PRESETS = {
   clinical: {

@@ -74,7 +74,6 @@ export function OccamDensities() {
             max={200}
             integer
             ladder={[4, 16, 64]}
-            slider={false}
           />
           <NumberField
             label="observed mean ȳ"
@@ -83,7 +82,6 @@ export function OccamDensities() {
             min={RANGE[0]}
             max={RANGE[1]}
             step={0.05}
-            slider={false}
           />
         </>
       }

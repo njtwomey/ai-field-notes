@@ -8,10 +8,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { initialNmfFactors, nmfAlgorithm, pca, type NmfLoss, type NmfSolver } from 'omai-engine/decomposition'
 import { keyFromPath } from 'omai-engine/random'

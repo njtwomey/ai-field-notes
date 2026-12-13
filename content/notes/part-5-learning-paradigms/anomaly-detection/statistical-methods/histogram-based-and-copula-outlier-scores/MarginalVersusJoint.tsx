@@ -8,9 +8,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { hbos as hbosDetector } from 'omai-engine/anomaly'
 import { covarianceEstimator, squaredMahalanobis } from 'omai-engine/covariance'

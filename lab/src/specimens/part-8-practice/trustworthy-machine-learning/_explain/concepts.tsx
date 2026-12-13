@@ -9,14 +9,14 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { conceptActivationVector, directionalDerivatives, tcav, type TcavResult } from 'omai-engine/explain'
 import { slot } from '@lab/kit/plot/data'

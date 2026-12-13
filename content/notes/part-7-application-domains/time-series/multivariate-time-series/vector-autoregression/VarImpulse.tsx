@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { eigvals } from 'omai-engine/numerics/linalg'
@@ -21,8 +21,8 @@ const HORIZONS = Array.from({ length: H + 1 }, (_, i) => i)
 type Shock = '0' | '1'
 type Kind = 'raw' | 'orth'
 const SHOCKS: { value: Shock; label: string }[] = [
-  { value: '0', label: 'y₁' },
-  { value: '1', label: 'y₂' },
+  { value: '0', label: '$y_1$' },
+  { value: '1', label: '$y_2$' },
 ]
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'orth', label: 'orthogonalised' },
@@ -83,11 +83,11 @@ export function VarImpulse() {
       cartesian(
         [
           lines([
-            { name: 'response of y₁', x: HORIZONS, y: result.r1, colour: tk.tab0, width: 2 },
-            { name: 'response of y₂', x: HORIZONS, y: result.r2, colour: tk.tab1, width: 2 },
+            { name: 'response of $y_1$', x: HORIZONS, y: result.r1, colour: tk.tab0, width: 2 },
+            { name: 'response of $y_2$', x: HORIZONS, y: result.r2, colour: tk.tab1, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'horizon h', limits: [0, H] }, y: { label: 'response', limits: yRange } },
+        { figure: fig, x: { label: 'horizon $h$', limits: [0, H] }, y: { label: 'response', limits: yRange } },
       ),
     [result, tk, yRange],
   )
@@ -107,7 +107,7 @@ export function VarImpulse() {
           ]),
           points([
             {
-              name: 'eigenvalues of A',
+              name: 'eigenvalues of $A$',
               x: result.eigs.map((p) => p[0]),
               y: result.eigs.map((p) => p[1]),
               colour: tk.fg,
@@ -142,15 +142,15 @@ export function VarImpulse() {
       width="fill"
       height="auto"
       title="Impulse responses of a two-variable VAR(1)"
-      caption="The sliders set the coefficient matrix A of y_t = A y_{t−1} + u_t and the correlation ρ between the two errors (each with variance 1). The left panel shows how y₁ and y₂ respond over h steps to a one-standard-deviation shock in the chosen equation. The orthogonalised response uses the Cholesky factor of the error covariance, with y₁ ordered first, so a shock to y₁ also moves y₂ at h = 0 by ρ. The right panel shows the eigenvalues of A. Inside the unit circle the responses die out; complex eigenvalues make them oscillate; an eigenvalue outside the circle makes them explode."
+      caption="The sliders set the coefficient matrix $A$ of $y_t = A y_{t-1} + u_t$ and the correlation $\rho$ between the two errors (each with variance 1). The left panel shows how $y_1$ and $y_2$ respond over $h$ steps to a one-standard-deviation shock in the chosen equation. The orthogonalised response uses the Cholesky factor of the error covariance, with $y_1$ ordered first, so a shock to $y_1$ also moves $y_2$ at $h = 0$ by $\rho$. The right panel shows the eigenvalues of $A$. Inside the unit circle the responses die out; complex eigenvalues make them oscillate; an eigenvalue outside the circle makes them explode."
       controls={
         <>
-          {coef('a₁₁', state.a11, (v) => set({ a11: v }), -1, 1.2)}
-          {coef('a₁₂ (effect of y₂ on y₁)', state.a12, (v) => set({ a12: v }), -1, 1)}
-          {coef('a₂₁ (effect of y₁ on y₂)', state.a21, (v) => set({ a21: v }), -1, 1)}
-          {coef('a₂₂', state.a22, (v) => set({ a22: v }), -1, 1.2)}
+          {coef('$a_{11}$', state.a11, (v) => set({ a11: v }), -1, 1.2)}
+          {coef('$a_{12}$ (effect of $y_2$ on $y_1$)', state.a12, (v) => set({ a12: v }), -1, 1)}
+          {coef('$a_{21}$ (effect of $y_1$ on $y_2$)', state.a21, (v) => set({ a21: v }), -1, 1)}
+          {coef('$a_{22}$', state.a22, (v) => set({ a22: v }), -1, 1.2)}
           <NumberField
-            label="error correlation ρ"
+            label="error correlation $\rho$"
             value={state.rho}
             onChange={(v) => set({ rho: v })}
             min={-0.9}
@@ -163,7 +163,7 @@ export function VarImpulse() {
         </>
       }
       readouts={[
-        { label: 'eigenvalues of A', value: eigText },
+        { label: 'eigenvalues of $A$', value: eigText },
         { label: 'largest modulus', value: formatNumber(result.radius) },
         { label: 'VAR', value: stable ? 'stable' : 'not stable' },
       ]}

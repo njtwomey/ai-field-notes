@@ -43,7 +43,7 @@ export function BlockingAndMatching() {
             { name: 'non-matches (U)', x: densityCurves.xs, y: densityCurves.densityU, colour: t.tab0, width: 2 },
             { name: 'matches (M)', x: densityCurves.xs, y: densityCurves.densityM, colour: t.tab1, width: 2 },
             {
-              name: 'T_λ boundary',
+              name: '$T_\\lambda$ boundary',
               x: [lowerBound, lowerBound],
               y: [0, 0.25],
               colour: t.tab0,
@@ -51,7 +51,7 @@ export function BlockingAndMatching() {
               width: 2,
             },
             {
-              name: 'T_μ boundary',
+              name: '$T_\\mu$ boundary',
               x: [upperBound, upperBound],
               y: [0, 0.25],
               colour: t.tab1,
@@ -63,7 +63,7 @@ export function BlockingAndMatching() {
         {
           figure: fig,
           title: 'distributions of match weight for non-matches and matches',
-          x: { label: 'Fellegi-Sunter match weight R', limits: [-18, 22] },
+          x: { label: 'Fellegi-Sunter match weight $R$', limits: [-18, 22] },
           y: { label: 'density', limits: [0, 0.25] },
         },
       ),
@@ -75,11 +75,11 @@ export function BlockingAndMatching() {
       width="fill"
       height="auto"
       title="Candidate blocking and the Fellegi-Sunter decision rule"
-      caption="Topological blocking reduces the N(N−1)/2 search space to candidate pairs within a window w of sorted keys. Candidate pairs are scored by their Fellegi-Sunter log-weight R = ∑ w_k. Two decision thresholds split pairs into non-matches (R ≤ T_λ), clerical review (T_λ < R < T_μ), and definite matches (R ≥ T_μ). Drag the threshold handles to balance automated classification against clerical review burden."
+      caption="Topological blocking reduces the $N(N-1)/2$ search space to candidate pairs within a window $w$ of sorted keys. Candidate pairs are scored by their Fellegi-Sunter log-weight $R = \sum_k w_k$. Two decision thresholds split pairs into non-matches ($R \le T_\lambda$), clerical review ($T_\lambda < R < T_\mu$), and definite matches ($R \ge T_\mu$). Drag the threshold handles to balance automated classification against clerical review burden."
       controls={
         <>
           <NumberField
-            label="blocking window w"
+            label="blocking window $w$"
             value={values.windowSize}
             onChange={(v) => set({ windowSize: v })}
             min={1}
@@ -97,7 +97,7 @@ export function BlockingAndMatching() {
             integer
           />
           <NumberField
-            label="lower threshold T_λ"
+            label="lower threshold $T_\lambda$"
             value={values.tLower}
             onChange={(v) => set({ tLower: v })}
             min={-10}
@@ -105,7 +105,7 @@ export function BlockingAndMatching() {
             step={0.5}
           />
           <NumberField
-            label="upper threshold T_μ"
+            label="upper threshold $T_\mu$"
             value={values.tUpper}
             onChange={(v) => set({ tUpper: v })}
             min={0}
@@ -117,8 +117,8 @@ export function BlockingAndMatching() {
       readouts={[
         { label: 'pair reduction', value: `${(reductionRatio * 100).toFixed(1)}%` },
         { label: 'pair completeness', value: `${(pairCompleteness * 100).toFixed(1)}%` },
-        { label: 'lower threshold T_λ', value: lowerBound.toFixed(1) },
-        { label: 'upper threshold T_μ', value: upperBound.toFixed(1) },
+        { label: 'lower threshold $T_\\lambda$', value: lowerBound.toFixed(1) },
+        { label: 'upper threshold $T_\\mu$', value: upperBound.toFixed(1) },
       ]}
     >
       <ResponsiveChart
@@ -134,7 +134,7 @@ export function BlockingAndMatching() {
               min={-10}
               max={5}
               step={0.5}
-              label="T_λ"
+              label="$T_\lambda$"
             />
             <DraggableLine
               axis="x"
@@ -143,7 +143,7 @@ export function BlockingAndMatching() {
               min={0}
               max={15}
               step={0.5}
-              label="T_μ"
+              label="$T_\mu$"
             />
           </>
         }

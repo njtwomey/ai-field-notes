@@ -14,13 +14,13 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { linspace, toFlat } from 'omai-engine/tensor'

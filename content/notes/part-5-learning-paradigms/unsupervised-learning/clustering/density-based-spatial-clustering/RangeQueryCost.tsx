@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import { COST_DATA_OPTIONS, COST_DIMS, COST_SIZES, LEAF_SIZE, type CostData } from '../_shared/range-query-cost'
 import type { CostInput, CostResult } from './range-query-cost.stage'

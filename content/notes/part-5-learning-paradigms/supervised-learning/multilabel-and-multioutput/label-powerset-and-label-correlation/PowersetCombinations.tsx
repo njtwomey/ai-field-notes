@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -57,14 +57,14 @@ export function PowersetCombinations() {
       const sizes = run ? run.sizes : []
       const curves: Curve[] = [
         {
-          name: 'possible combinations 2^L',
+          name: 'possible combinations $2^L$',
           x: sizes,
           y: sizes.map((L) => 2 ** L),
           colour: t.muted,
           dash: 'dashed',
         },
         {
-          name: 'training rows n',
+          name: 'training rows $n$',
           x: sizes,
           y: sizes.map(() => (run ? run.input.n : 0)),
           colour: t.fg,
@@ -89,7 +89,7 @@ export function PowersetCombinations() {
       ]
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'number of labels L', limits: [2, 20] },
+        x: { label: 'number of labels $L$', limits: [2, 20] },
         y: { label: 'count (log scale)', scale: 'log', limits: [1, 2e6] },
       })
     },
@@ -134,7 +134,7 @@ export function PowersetCombinations() {
             ? [
                 points([
                   {
-                    name: `RAkEL, k = ${kAt}`,
+                    name: `RAkEL, $k$ = ${kAt}`,
                     x: [kAt],
                     y: [valueOf(chosen)],
                     colour: t.fg,
@@ -147,7 +147,7 @@ export function PowersetCombinations() {
         ],
         {
           figure: fig,
-          x: { label: 'RAkEL subset size k', limits: [1, Math.max(2, L)] },
+          x: { label: 'RAkEL subset size $k$', limits: [1, Math.max(2, L)] },
           y: { label: METRICS.find((m) => m.value === metric)?.label ?? metric },
         },
       )
@@ -161,11 +161,11 @@ export function PowersetCombinations() {
       width="fill"
       height="auto"
       title="Label combinations and the label powerset"
-      caption={`Random multilabel data in the style of scikit-learn's make_multilabel_classification: each row draws a Poisson number of labels (mean ${formatNumber(meanLabels)}) from label frequencies of its own, and twenty word counts from those labels' word distributions. Left: among ${n} rows, the number of distinct label combinations (blue) and of combinations seen only once (orange) as the number of labels L grows, against the 2^L possible combinations (dashed) and the number of rows (dotted). Beyond a few labels most combinations occur once or never, so a label powerset has many classes with one example each. Right: ${labels} labels, ${n} training rows and 1000 held-out rows. Binary relevance (dashed blue) and the label powerset (dashed amber) are flat lines; the green curve is RAkEL with ${labels} random subsets of k labels each, every subset a label powerset and every label decided by the vote of the subsets that contain it. Drag the vertical line, or type a value, to choose k. RAkEL with k = 1 is binary relevance and with k = L the label powerset; in between it reaches most of the powerset's subset accuracy with a lower Hamming loss than either end. Every classifier is multinomial naive Bayes.${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
+      caption={`Random multilabel data in the style of scikit-learn's make_multilabel_classification: each row draws a Poisson number of labels (mean ${formatNumber(meanLabels)}) from label frequencies of its own, and twenty word counts from those labels' word distributions. Left: among ${n} rows, the number of distinct label combinations (blue) and of combinations seen only once (orange) as the number of labels $L$ grows, against the $2^L$ possible combinations (dashed) and the number of rows (dotted). Beyond a few labels most combinations occur once or never, so a label powerset has many classes with one example each. Right: ${labels} labels, ${n} training rows and 1000 held-out rows. Binary relevance (dashed blue) and the label powerset (dashed amber) are flat lines; the green curve is RAkEL with ${labels} random subsets of $k$ labels each, every subset a label powerset and every label decided by the vote of the subsets that contain it. Drag the vertical line, or type a value, to choose $k$. RAkEL with $k = 1$ is binary relevance and with $k = L$ the label powerset; in between it reaches most of the powerset's subset accuracy with a lower Hamming loss than either end. Every classifier is multinomial naive Bayes.${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
-            label="RAkEL subset size k"
+            label="RAkEL subset size $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -175,7 +175,7 @@ export function PowersetCombinations() {
           />
           <Choice label="metric" value={metric} options={METRICS} onChange={(v) => set({ metric: v })} width="auto" />
           <NumberField
-            label="labels L (right)"
+            label="labels $L$ (right)"
             value={labels}
             onChange={(v) => set({ labels: v, k: Math.min(k, v) })}
             min={3}
@@ -184,7 +184,7 @@ export function PowersetCombinations() {
             ladder={[4, 8, 10]}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={100}
@@ -232,7 +232,7 @@ export function PowersetCombinations() {
               min={1}
               max={labels}
               step={1}
-              label="subset size k"
+              label="subset size $k$"
             />
           }
         />

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { brentq } from 'omai-engine/numerics/roots'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -154,7 +154,6 @@ export function CalibrationMaps() {
             max={3000}
             step={10}
             integer
-            slider={false}
           />
           <NumberField
             label="seed"
@@ -164,7 +163,6 @@ export function CalibrationMaps() {
             max={30}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

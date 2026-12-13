@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -206,7 +206,6 @@ export function OpenSetContamination() {
             max={0.999}
             log
             ladder={[0.001, 0.01, 0.05]}
-            slider={false}
           />
           <NumberField
             label="labels per class"
@@ -216,17 +215,8 @@ export function OpenSetContamination() {
             max={50}
             integer
             ladder={[2, 4, 10]}
-            slider={false}
           />
-          <NumberField
-            label="data seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

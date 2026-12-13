@@ -6,6 +6,15 @@ import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { B_CRIT, DISC_INNER, DISC_OUTER, discImage, rayTable } from './blackHole'
 
+/**
+ * No light is the page colour and the brightest light the strongest contrast with it: the sequential blues run from
+ * pale to dark, so the dark theme takes them in reverse.
+ */
+const lightRamp = (tk: { readonly bg: string; readonly mode: 'light' | 'dark' }): string[] => [
+  tk.bg,
+  ...(tk.mode === 'dark' ? [...palette.sequential].reverse() : palette.sequential),
+]
+
 /** The image spans [−HALF, HALF] in impact-parameter units. */
 const HALF = 24
 
@@ -50,12 +59,12 @@ export function ThinDisc() {
         x: v.x,
         y: v.y,
         smooth: 'cells',
-        ramp: palette.sequential,
+        ramp: lightRamp(tk),
         range: [0, top],
         colourBar: false,
-        label: root ? '√(I / I_peak)' : 'I / I_peak',
+        label: root ? '√(I / peak I)' : 'I / peak I',
       }),
-    [shown, v.x, v.y, top, root],
+    [shown, v.x, v.y, top, root, tk],
   )
   const build = useCallback(
     (fig: Figure) =>
@@ -110,7 +119,6 @@ export function ThinDisc() {
             max={400}
             integer
             ladder={[100, 200, 300]}
-            slider={false}
           />
           <Toggle label="show the secondary image" value={secondary} onChange={(x) => set({ secondary: x })} />
           <Toggle

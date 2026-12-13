@@ -11,12 +11,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 import { f3 } from '../_gaussian-processes/incremental'

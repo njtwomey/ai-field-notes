@@ -197,7 +197,6 @@ export function MdnExplorer() {
               step={1}
               integer
               ladder={[1, 2, 3, 5]}
-              slider={false}
             />
             <NumberField
               label="Hidden width"
@@ -208,7 +207,6 @@ export function MdnExplorer() {
               step={4}
               integer
               ladder={[12, 20, 32]}
-              slider={false}
             />
             <NumberField
               label="Noise level σ"
@@ -227,7 +225,6 @@ export function MdnExplorer() {
               step={100}
               integer
               ladder={[500, 1000, 1500]}
-              slider={false}
             />
           </ControlPanel>
           <Player

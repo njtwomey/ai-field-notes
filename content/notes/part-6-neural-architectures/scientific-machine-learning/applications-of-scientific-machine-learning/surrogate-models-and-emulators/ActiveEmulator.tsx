@@ -8,10 +8,10 @@ import {
   NumberField,
   onGraph,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { type Design, fitEmulator, initialDesign, OMEGA_RANGE, oscillatorAmplitude } from '../_shared/emulator'
 

@@ -10,7 +10,7 @@ import { keyFromPath, normal } from 'omai-engine/random'
 import { type Tensor, tensor, toFlat } from 'omai-engine/tensor'
 import { treeModel } from 'omai-engine/trees'
 
-export const SHAP_FEATURES = ['x₁ (cause)', 'x₂ (proxy of x₁)', 'x₃ (cause)']
+export const SHAP_FEATURES = ['$x_1$ (cause)', '$x_2$ (proxy of $x_1$)', '$x_3$ (cause)']
 
 /** The regression function: x₂ never enters it. */
 export const shapTruth = (x: readonly number[]) => 2 * Math.max(0, x[0]) + x[2]

@@ -29,17 +29,27 @@ export function LossGeometry() {
         [
           lines([{ x: [-2.5, 2.5], y: [0.8, 0.8], colour: t.muted, width: 1 }]),
           points([
-            { name: 'heavily ordered dish v', x: [sv], y: [0.8], colour: t.tab0 },
-            { name: 'lightly ordered dish l', x: [sl], y: [0.8], colour: t.tab1 },
-            { name: 'never-ordered dish n', x: [sn], y: [0.8], colour: t.tab2 },
+            { name: 'heavily ordered dish $v$', x: [sv], y: [0.8], colour: t.tab0 },
+            { name: 'lightly ordered dish $l$', x: [sl], y: [0.8], colour: t.tab1 },
+            { name: 'never-ordered dish $n$', x: [sn], y: [0.8], colour: t.tab2 },
           ]),
           lines([
-            { name: 'margin γ₂ below v (for l)', x: [sv - g2, sv], y: [0.55, 0.55], colour: t.tab1 },
-            { name: 'margin γ₁ below v (for n)', x: [sv - g1, sv], y: [0.4, 0.4], colour: t.tab2 },
-            { name: 'margin γ₁ below l (for n)', x: [sl - g1, sl], y: [0.25, 0.25], colour: t.tab2, dash: 'dashed' },
+            { name: 'margin $\\gamma_2$ below $v$ (for $l$)', x: [sv - g2, sv], y: [0.55, 0.55], colour: t.tab1 },
+            { name: 'margin $\\gamma_1$ below $v$ (for $n$)', x: [sv - g1, sv], y: [0.4, 0.4], colour: t.tab2 },
+            {
+              name: 'margin $\\gamma_1$ below $l$ (for $n$)',
+              x: [sl - g1, sl],
+              y: [0.25, 0.25],
+              colour: t.tab2,
+              dash: 'dashed',
+            },
           ]),
         ],
-        { figure: fig, x: { label: 'score s = z_u · z_dish', limits: [-2.5, 2.5] }, y: { limits: [0, 1] } },
+        {
+          figure: fig,
+          x: { label: 'score $s = z_u \\cdot z_{\\mathrm{dish}}$', limits: [-2.5, 2.5] },
+          y: { limits: [0, 1] },
+        },
       ),
     [sv, sl, sn, g1, g2, t],
   )
@@ -52,7 +62,7 @@ export function LossGeometry() {
       controls={
         <>
           <NumberField
-            label="negative margin γ₁"
+            label="negative margin $\gamma_1$"
             value={g1}
             onChange={(v) => set({ g1: v })}
             min={0.1}
@@ -60,7 +70,7 @@ export function LossGeometry() {
             step={0.05}
           />
           <NumberField
-            label="low-rank margin γ₂"
+            label="low-rank margin $\gamma_2$"
             value={g2}
             onChange={(v) => set({ g2: v })}
             min={0}
@@ -68,7 +78,7 @@ export function LossGeometry() {
             step={0.05}
           />
           <NumberField
-            label="low-rank weight λ"
+            label="low-rank weight $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -78,12 +88,12 @@ export function LossGeometry() {
         </>
       }
       readouts={[
-        { label: '(u,v) vs n', value: formatNumber(negV) },
-        { label: 'λ × (u,v) vs l', value: formatNumber(lambda * lowV) },
-        { label: '(u,l) vs n', value: formatNumber(negL) },
+        { label: '$(u, v)$ vs $n$', value: formatNumber(negV) },
+        { label: '$\\lambda \\times (u, v)$ vs $l$', value: formatNumber(lambda * lowV) },
+        { label: '$(u, l)$ vs $n$', value: formatNumber(negL) },
         { label: 'total loss', value: formatNumber(total) },
       ]}
-      caption="Scores of three dishes for one user on a line: a dish ordered often (v), a dish ordered rarely (l) and a dish never ordered (n). Bars show the margin each score must clear: l must sit at least γ₂ below v, and n at least γ₁ below both v and l. Any item inside a bar adds a hinge term. Drag the three scores; with γ₂ < γ₁ the loss is zero only for the order v > l > n with gaps, so heavily ordered dishes rank above lightly ordered ones, which rank above the rest. After Liu et al. (2019)."
+      caption="Scores of three dishes for one user on a line: a dish ordered often ($v$), a dish ordered rarely ($l$) and a dish never ordered ($n$). Bars show the margin each score must clear: $l$ must sit at least $\gamma_2$ below $v$, and $n$ at least $\gamma_1$ below both $v$ and $l$. Any item inside a bar adds a hinge term. Drag the three scores; with $\gamma_2 < \gamma_1$ the loss is zero only for the order $v > l > n$ with gaps, so heavily ordered dishes rank above lightly ordered ones, which rank above the rest. After Liu et al. (2019)."
     >
       <ResponsiveChart
         aspect={720 / 260}

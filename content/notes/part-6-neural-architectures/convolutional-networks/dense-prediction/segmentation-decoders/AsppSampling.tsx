@@ -3,7 +3,6 @@ import { receptiveField } from 'omai-engine/nn'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   DraggablePoints,
   FigureFrame,
@@ -12,6 +11,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { dilatedTapCoverage } from '../_shared/detection'

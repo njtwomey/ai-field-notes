@@ -8,11 +8,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useColourMode,
   useJob,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import type { ModularOperation } from 'omai-engine/datasets'

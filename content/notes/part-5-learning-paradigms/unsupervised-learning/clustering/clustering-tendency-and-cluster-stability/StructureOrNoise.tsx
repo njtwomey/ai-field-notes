@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { hopkinsStatistic } from 'omai-engine/cluster'
 import { iris } from 'omai-engine/datasets'

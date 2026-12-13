@@ -76,12 +76,12 @@ export function NetmfConvergence() {
       const hi = Math.max(...all)
       return cartesian(
         [
-          lines([{ name: 'y = x', x: [lo, hi], y: [lo, hi], colour: t.muted, dash: 'dashed' }]),
+          lines([{ name: '$y = x$', x: [lo, hi], y: [lo, hi], colour: t.muted, dash: 'dashed' }]),
           ...(c && c.closed.length > 0
             ? [
                 points([
                   {
-                    name: 'walk statistic log M̂',
+                    name: 'walk statistic $\\log \\hat{M}$',
                     x: c.closedSeen,
                     y: c.empirical,
                     colour: t.tab0,
@@ -89,7 +89,7 @@ export function NetmfConvergence() {
                     opacity: stale ? 0.25 : 0.55,
                   },
                   {
-                    name: 'skip-gram dot product zᵀc',
+                    name: 'skip-gram dot product $z^\\top c$',
                     x: c.closed,
                     y: c.dots,
                     colour: t.tab1,
@@ -104,7 +104,7 @@ export function NetmfConvergence() {
           figure: fig,
           title: 'every pair of members',
           aspect: 'equal',
-          x: { label: 'closed form log M' },
+          x: { label: 'closed form $\\log M$' },
           y: { label: 'estimate' },
         },
       )
@@ -161,11 +161,11 @@ export function NetmfConvergence() {
       width="fill"
       height="auto"
       title="DeepWalk estimates a matrix that NetMF writes down"
-      caption={`Zachary's karate club. DeepWalk samples walks from every member and fits skip-gram with b negatives; NetMF computes the matrix M = vol(G)/(bT) (P + … + P^T) D⁻¹ directly. Left: for every pair of members, the closed-form log M (horizontal) against the same quantity estimated from the walks' co-occurrence counts (blue) and against the trained dot product of the node and context vectors (orange). Points on the dashed line agree exactly. More walks per node pull the blue points onto the line: with one walk per node about a fifth of the pairs are never seen and the correlation is 0.85; with 40 it is 0.99. Right: the NetMF embedding (the top d singular vectors of the truncated log M, scaled) coloured by faction, and the DeepWalk node vectors rotated and scaled onto it (triangles, joined to their NetMF partners); both show coordinates 1 and 2. The truncated logarithm sets every entry below 1 to 0: two thirds of the entries at b = 1, and almost all at b = 5, where the NetMF embedding loses the factions.${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The fit failed: ${String(job.error)}.)` : ''}`}
+      caption={`Zachary's karate club. DeepWalk samples walks from every member and fits skip-gram with $b$ negatives; NetMF computes the matrix $M = \\mathrm{vol}(G)/(bT) \\, (P + \\dots + P^T) D^{-1}$ directly. Left: for every pair of members, the closed-form $\\log M$ (horizontal) against the same quantity estimated from the walks' co-occurrence counts (blue) and against the trained dot product of the node and context vectors (orange). Points on the dashed line agree exactly. More walks per node pull the blue points onto the line: with one walk per node about a fifth of the pairs are never seen and the correlation is 0.85; with 40 it is 0.99. Right: the NetMF embedding (the top $d$ singular vectors of the truncated $\\log M$, scaled) coloured by faction, and the DeepWalk node vectors rotated and scaled onto it (triangles, joined to their NetMF partners); both show coordinates 1 and 2. The truncated logarithm sets every entry below 1 to 0: two thirds of the entries at $b = 1$, and almost all at $b = 5$, where the NetMF embedding loses the factions.${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The fit failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
-            label="window T"
+            label="window $T$"
             value={span}
             onChange={(v) => set({ window: v })}
             min={1}
@@ -174,7 +174,7 @@ export function NetmfConvergence() {
             ladder={[1, 2, 5, 10]}
           />
           <NumberField
-            label="negatives b"
+            label="negatives $b$"
             value={negatives}
             onChange={(v) => set({ negatives: v })}
             min={1}
@@ -201,7 +201,7 @@ export function NetmfConvergence() {
             ladder={[10, 20, 40, 80]}
           />
           <NumberField
-            label="dimension d"
+            label="dimension $d$"
             value={dimension}
             onChange={(v) => set({ dimension: v })}
             min={2}
@@ -223,7 +223,7 @@ export function NetmfConvergence() {
           value: c ? formatNumber(c.dotCorrelation, { digits: 3 }) : '—',
         },
         {
-          label: 'share of M set to 0 by the truncated log',
+          label: 'share of $M$ set to 0 by the truncated log',
           value: c ? formatNumber(c.truncated, { digits: 2 }) : '—',
         },
         {

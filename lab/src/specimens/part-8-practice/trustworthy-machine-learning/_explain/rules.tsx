@@ -13,10 +13,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { generate } from 'omai-engine/data'
 import { moons } from 'omai-engine/datasets'

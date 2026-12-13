@@ -213,7 +213,6 @@ export function PreferenceLosses() {
             min={0}
             max={0.45}
             ladder={[0, 0.05, 0.1, 0.2]}
-            slider={false}
           />
           <NumberField
             label="learning rate"
@@ -223,7 +222,6 @@ export function PreferenceLosses() {
             max={1}
             log
             ladder={[0.01, 0.05, 0.1]}
-            slider={false}
           />
           <NumberField
             label="steps"
@@ -233,7 +231,6 @@ export function PreferenceLosses() {
             max={2000}
             integer
             ladder={[100, 300, 500, 1000]}
-            slider={false}
           />
         </>
       }

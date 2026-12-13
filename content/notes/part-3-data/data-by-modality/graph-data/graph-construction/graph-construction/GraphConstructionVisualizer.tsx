@@ -1,18 +1,18 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'knn_topology' | 'epsilon_rbf' | 'bipartite_projection'
 
 const MODES: { value: Mode; label: string }[] = [
   {
     value: 'knn_topology',
-    label: 'k-NN Topology: Giant Component vs Oversmoothing (Tenenbaum 2000, Kipf 2017)',
+    label: '$k$-NN Topology: Giant Component vs Oversmoothing (Tenenbaum 2000, Kipf 2017)',
   },
   {
     value: 'epsilon_rbf',
-    label: 'Similarity Thresholds: Epsilon Radius vs Gaussian RBF Bandwidth (von Luxburg 2007)',
+    label: 'Similarity Thresholds: $\\varepsilon$ Radius vs Gaussian RBF Bandwidth (von Luxburg 2007)',
   },
   {
     value: 'bipartite_projection',
@@ -87,7 +87,7 @@ export function GraphConstructionVisualizer() {
         stat3: `Weight at d=1.5: ${currRbf.toFixed(1)}% (Eps: ${currEps}%)`,
         warning:
           'Epsilon graphs produce non-uniform degree distributions in variable-density data (dense regions explode in edges while sparse regions isolate); continuous RBF kernels soften boundary discontinuities',
-        axisXLabel: 'Metric Feature Distance Between Node Pair ||x_i - x_j||',
+        axisXLabel: 'Metric Feature Distance Between Node Pair $\\|x_i - x_j\\|$',
         axisYLabel: 'Constructed Edge Adjacency Weight (%)',
         xRange: [0, 5.2] as [number, number],
         yRange: [-5, 105] as [number, number],
@@ -133,7 +133,7 @@ export function GraphConstructionVisualizer() {
                 graphMode === 'knn_topology'
                   ? 'Algebraic Connectivity / Fiedler Eigenvalue (x100)'
                   : graphMode === 'epsilon_rbf'
-                    ? 'Hard Epsilon Neighborhood Step Function (%)'
+                    ? 'Hard $\\varepsilon$ Neighborhood Step Function (%)'
                     : 'Original Bipartite Edge Count (x10)',
               x: results.x,
               y: results.baseline,
@@ -174,13 +174,14 @@ export function GraphConstructionVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="graph construction perspective"
             value={graphMode}
             options={MODES}
             onChange={(v) => set({ graphMode: v })}
           />
           <NumberField
-            label="nearest neighbors k / distance radius epsilon / hub degree"
+            label="nearest neighbors $k$ / distance radius $\varepsilon$ / hub degree"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={1}
@@ -189,7 +190,7 @@ export function GraphConstructionVisualizer() {
             integer
           />
           <NumberField
-            label="cluster separation / RBF bandwidth sigma / user count"
+            label="cluster separation / RBF bandwidth $\sigma$ / user count"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={1}

@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { decodeFlops, decodeStep, H100, kvBytesPerToken, MODELS, parameterCounts } from '../_shared/transformer-cost'

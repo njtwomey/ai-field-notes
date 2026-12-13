@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Choice, FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { entropy } from 'omai-engine/information'
 import { item, softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
@@ -190,7 +190,6 @@ export function ContractTrace() {
             max={4}
             step={0.05}
             ladder={[1, 2.179]}
-            slider={false}
           />
         </>
       }

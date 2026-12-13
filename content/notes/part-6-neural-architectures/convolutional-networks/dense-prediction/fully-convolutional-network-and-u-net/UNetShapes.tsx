@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode } from '@/components/diagram/types'
 import { layerCost } from 'omai-engine/nn'
-import { Choice, FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 /** One input channel and two classes, as in the original U-Net. */

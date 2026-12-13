@@ -13,9 +13,9 @@ import {
   NumberField,
   onGrid,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -183,7 +183,7 @@ export function PhaseTransition() {
       caption="Left: the share of trials in which an s-sparse vector of length n = 64 is recovered exactly from m Gaussian measurements, for each δ = m/n and ρ = s/m (colour bar: 0 never, 1 always). The grid fills column by column. The solid contour marks a 50% success rate; the dashed line is m = 2s, above which some s-sparse vectors share their measurements with another, so no method recovers every one; a typical one can still be recovered. Drag the point to pick a cell; right: its first trial, the true entries (dots) and the recovered ones (bars). Switch to basis pursuit: its boundary lies higher, most clearly at large δ, where it crosses the dashed line."
       controls={
         <>
-          <Select label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <Select width="auto" label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
           <NumberField
             label="trials per cell"
             value={trials}

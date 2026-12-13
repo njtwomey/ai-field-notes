@@ -72,17 +72,8 @@ export function NextTokenSampler() {
             min={0.1}
             max={10 ** 0.5}
             log
-            slider={false}
           />
-          <NumberField
-            label="top-k"
-            value={state.k}
-            onChange={(k) => set({ k })}
-            min={1}
-            max={V}
-            integer
-            slider={false}
-          />
+          <NumberField label="top-k" value={state.k} onChange={(k) => set({ k })} min={1} max={V} integer />
           <NumberField
             label="top-p"
             value={state.topP}
@@ -90,7 +81,6 @@ export function NextTokenSampler() {
             min={0.05}
             max={1}
             step={0.01}
-            slider={false}
           />
         </>
       }

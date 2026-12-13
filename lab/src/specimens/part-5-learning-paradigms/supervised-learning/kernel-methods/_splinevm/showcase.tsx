@@ -13,11 +13,11 @@ import {
   Player,
   Readouts,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { divergingRamp, interpolateColours } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

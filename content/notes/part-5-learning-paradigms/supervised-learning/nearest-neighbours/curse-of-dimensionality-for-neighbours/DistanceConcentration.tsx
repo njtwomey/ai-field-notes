@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cdist } from 'omai-engine/numerics/geometry'
 import { Generator } from 'omai-engine/random'
@@ -15,9 +15,9 @@ const BINS = 30
 
 type Norm = '1' | '2' | 'inf'
 const NORMS = [
-  { value: '1', label: 'L1' },
-  { value: '2', label: 'L2' },
-  { value: 'inf', label: 'L∞' },
+  { value: '1', label: '$L_1$' },
+  { value: '2', label: '$L_2$' },
+  { value: 'inf', label: '$L_\\infty$' },
 ] as const
 const METRIC = { '1': 'cityblock', '2': 'euclidean', inf: 'chebyshev' } as const
 
@@ -70,7 +70,7 @@ export function DistanceConcentration() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'log₁₀ d' }, y: { label: '(max − min) / min', scale: 'log' } },
+        { figure: fig, x: { label: '$\\log_{10} d$' }, y: { label: '$(\\max - \\min) / \\min$', scale: 'log' } },
       ),
     [sim, chosen, t],
   )
@@ -107,11 +107,11 @@ export function DistanceConcentration() {
       width="fill"
       height="auto"
       title="Distances concentrate as dimension grows"
-      caption="Points uniform in the unit cube [0, 1]^d. Left: the relative contrast (farthest − nearest) / nearest distance from a random query, averaged over 10 queries, against log₁₀ d on a logarithmic scale. It falls roughly like 1/√d. Right: the distances from one query at the chosen d, divided by their mean. In two dimensions they spread from near 0 to twice the mean; in a thousand dimensions nearly every point is at almost the same distance, so the nearest neighbour is barely nearer than the farthest. The L1 norm keeps somewhat more contrast than L2, and L∞ less."
+      caption="Points uniform in the unit cube $[0, 1]^d$. Left: the relative contrast (farthest − nearest) / nearest distance from a random query, averaged over 10 queries, against $\log_{10} d$ on a logarithmic scale. It falls roughly like $1/\sqrt{d}$. Right: the distances from one query at the chosen $d$, divided by their mean. In two dimensions they spread from near 0 to twice the mean; in a thousand dimensions nearly every point is at almost the same distance, so the nearest neighbour is barely nearer than the farthest. The $L_1$ norm keeps somewhat more contrast than $L_2$, and $L_\infty$ less."
       controls={
         <>
           <NumberField
-            label="dimension d"
+            label="dimension $d$"
             value={values.dimIndex}
             onChange={(v) => set({ dimIndex: v })}
             min={0}
@@ -124,7 +124,7 @@ export function DistanceConcentration() {
             ladder={DIMS.map((_, i) => i)}
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={50}
@@ -136,7 +136,7 @@ export function DistanceConcentration() {
         </>
       }
       readouts={[
-        { label: 'd', value: String(chosen.d) },
+        { label: '$d$', value: String(chosen.d) },
         { label: 'relative contrast', value: formatNumber(chosen.contrast) },
         { label: 'nearest / mean', value: formatNumber(Math.min(...scaled)) },
       ]}

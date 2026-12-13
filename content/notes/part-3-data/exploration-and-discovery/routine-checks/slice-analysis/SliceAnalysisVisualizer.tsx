@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type AnalysisModeOption = 'disparity' | 'shrinkage' | 'simpsons'
 
@@ -133,7 +133,7 @@ export function SliceAnalysisVisualizer() {
               analysisMode === 'disparity'
                 ? 'Data Slices (1: Majority A, 2: Majority B, 3: Small Enterprise, 4: Intersectional Cohort)'
                 : analysisMode === 'shrinkage'
-                  ? 'Subgroup Sample Size (N)'
+                  ? 'Subgroup Sample Size ($N$)'
                   : 'Demographic Group (1: Group Alpha, 2: Group Beta)',
             limits: (analysisMode === 'disparity'
               ? [0.5, 4.5]
@@ -170,7 +170,7 @@ export function SliceAnalysisVisualizer() {
             onChange={(v) => set({ analysisMode: v })}
           />
           <NumberField
-            label="thin subgroup sample size (N_c)"
+            label="thin subgroup sample size ($N_c$)"
             value={thinSampleSize}
             onChange={(v) => set({ thinSampleSize: v })}
             min={5}
@@ -210,7 +210,7 @@ export function SliceAnalysisVisualizer() {
           : []),
         ...(analysisMode === 'shrinkage'
           ? [
-              { label: 'Raw Slice Mean (N=15)', value: '24.0% (Uncertain)' },
+              { label: 'Raw Slice Mean ($N = 15$)', value: '24.0% (Uncertain)' },
               { label: 'Empirical Bayes Shrunk Mean', value: `${results.s4Error.toFixed(1)}%` },
               { label: 'Shrinkage toward Prior', value: `-${results.gap.toFixed(1)}% pts` },
             ]

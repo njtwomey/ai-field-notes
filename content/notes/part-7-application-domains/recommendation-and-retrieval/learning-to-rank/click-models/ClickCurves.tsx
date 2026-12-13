@@ -35,12 +35,12 @@ export function ClickCurves() {
       cartesian(
         [
           lines([
-            { name: 'examination, position-based π(k)', x: RANKS, y: pbmExam, colour: t.tab0 },
+            { name: 'examination, position-based $\\pi(k)$', x: RANKS, y: pbmExam, colour: t.tab0 },
             { name: 'examination, cascade', x: RANKS, y: cascadeExam, colour: t.tab1 },
-            { name: 'relevance r_k', x: RANKS, y: r, colour: t.tab2, dash: 'dashed' },
+            { name: 'relevance $r_k$', x: RANKS, y: r, colour: t.tab2, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'rank k', limits: [1, K] }, y: { label: 'probability', limits: [0, 1] } },
+        { figure: fig, x: { label: 'rank $k$', limits: [1, K] }, y: { label: 'probability', limits: [0, 1] } },
       ),
     [pbmExam, cascadeExam, r, t],
   )
@@ -53,7 +53,7 @@ export function ClickCurves() {
       controls={
         <>
           <NumberField
-            label="position-bias exponent η"
+            label="position-bias exponent $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0}
@@ -84,7 +84,7 @@ export function ClickCurves() {
         { label: 'expected clicks, position-based', value: formatNumber(clicksPbm) },
         { label: 'expected clicks, cascade', value: formatNumber(clicksCascade) },
       ]}
-      caption="A ranked list of ten results whose relevance decays with rank (dashed). The position-based model assumes examination depends only on rank, π(k) = k^(−η). The cascade model assumes the user reads from the top and stops at the first click, so reaching rank k requires skipping everything above it. Make the top results more relevant and the cascade's examination curve drops faster, because users stop earlier; the position-based curve does not react to relevance at all."
+      caption="A ranked list of ten results whose relevance decays with rank (dashed). The position-based model assumes examination depends only on rank, $\pi(k) = k^{-\eta}$. The cascade model assumes the user reads from the top and stops at the first click, so reaching rank $k$ requires skipping everything above it. Make the top results more relevant and the cascade's examination curve drops faster, because users stop earlier; the position-based curve does not react to relevance at all."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

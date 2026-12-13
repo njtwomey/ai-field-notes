@@ -150,7 +150,6 @@ export function BiasSquare() {
             min={0}
             max={6}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="outlier standard deviation"
@@ -159,7 +158,6 @@ export function BiasSquare() {
             min={1.5}
             max={8}
             step={0.1}
-            slider={false}
           />
         </>
       }

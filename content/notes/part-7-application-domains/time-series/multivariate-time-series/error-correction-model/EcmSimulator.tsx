@@ -69,11 +69,11 @@ export function EcmSimulator() {
       cartesian(
         [
           lines([
-            { name: 'x_t', x: TIMES, y: charts.sim.x, colour: tk.tab0, width: 2 },
-            { name: 'y_t', x: TIMES, y: charts.sim.y, colour: tk.tab1, width: 2 },
+            { name: '$x_t$', x: TIMES, y: charts.sim.x, colour: tk.tab0, width: 2 },
+            { name: '$y_t$', x: TIMES, y: charts.sim.y, colour: tk.tab1, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T - 1] }, y: { label: 'level', limits: levelRange } },
+        { figure: fig, x: { label: '$t$', limits: [0, T - 1] }, y: { label: 'level', limits: levelRange } },
       ),
     [charts, tk, levelRange],
   )
@@ -85,8 +85,8 @@ export function EcmSimulator() {
             ...(charts.others
               ? [{ name: 'gaps of further draws', ...charts.others, colour: tk.tab2, width: 1, opacity: 0.45 }]
               : []),
-            { name: 'gap y_t − x_t', x: TIMES, y: charts.sim.gap, colour: tk.tab2, width: 2 },
-            { name: '±2 sd of the gap', ...charts.bands, colour: tk.tab3, width: 2, dash: 'dashed' as const },
+            { name: 'gap $y_t - x_t$', x: TIMES, y: charts.sim.gap, colour: tk.tab2, width: 2 },
+            { name: '$\\pm 2$ sd of the gap', ...charts.bands, colour: tk.tab3, width: 2, dash: 'dashed' as const },
             {
               name: 'equilibrium',
               x: [0, T - 1],
@@ -98,7 +98,7 @@ export function EcmSimulator() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T - 1] }, y: { label: 'gap', limits: gapRange } },
+        { figure: fig, x: { label: '$t$', limits: [0, T - 1] }, y: { label: 'gap', limits: gapRange } },
       ),
     [charts, tk, gapRange],
   )
@@ -107,11 +107,11 @@ export function EcmSimulator() {
       width="fill"
       height="auto"
       title="Error correction between two random walks"
-      caption="Both series take a Gaussian step each period. In addition, y corrects by α_y times the previous gap y − x, and x by α_x times the same gap. With α_y = α_x = 0 the two are independent random walks and drift apart. With any correction the gap is stationary, so the series are cointegrated with β = 1: they wander together. The gap follows an AR(1) with coefficient 1 + α_y − α_x, so either series, or both, can do the correcting. The lower panel repeats the simulation: the bold line is the gap of the pair above, the light lines are the gaps of further independent draws (the draws slider sets how many), and the dashed curves are ±2 standard deviations of the gap. When |1 + α_y − α_x| < 1 the band levels off; otherwise it widens as √t."
+      caption="Both series take a Gaussian step each period. In addition, $y$ corrects by $\alpha_y$ times the previous gap $y - x$, and $x$ by $\alpha_x$ times the same gap. With $\alpha_y = \alpha_x = 0$ the two are independent random walks and drift apart. With any correction the gap is stationary, so the series are cointegrated with $\beta = 1$: they wander together. The gap follows an AR(1) with coefficient $1 + \alpha_y - \alpha_x$, so either series, or both, can do the correcting. The lower panel repeats the simulation: the bold line is the gap of the pair above, the light lines are the gaps of further independent draws (the draws slider sets how many), and the dashed curves are $\pm 2$ standard deviations of the gap. When $|1 + \alpha_y - \alpha_x| < 1$ the band levels off; otherwise it widens as $\sqrt{t}$."
       controls={
         <>
           <NumberField
-            label="adjustment of y, α_y"
+            label="adjustment of $y$, $\alpha_y$"
             value={state.alphaY}
             onChange={(v) => set({ alphaY: v })}
             min={-1}
@@ -120,7 +120,7 @@ export function EcmSimulator() {
             format={(v) => v.toFixed(2)}
           />
           <NumberField
-            label="adjustment of x, α_x"
+            label="adjustment of $x$, $\alpha_x$"
             value={state.alphaX}
             onChange={(v) => set({ alphaX: v })}
             min={0}

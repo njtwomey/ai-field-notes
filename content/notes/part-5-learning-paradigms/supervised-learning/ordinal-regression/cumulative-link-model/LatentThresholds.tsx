@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams } from 'omai-render/react'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MathText } from '@/components/content/MathText'
 import { classAxis, classBars, useClassColors } from '../_shared/classColor'
@@ -91,7 +91,6 @@ export function LatentThresholds() {
             min={-5}
             max={5}
             step={0.1}
-            slider={false}
           />
           <Choice label="link" value={state.link} options={LINKS} onChange={(v) => set({ link: v })} />
           {theta.map((t, j) => (

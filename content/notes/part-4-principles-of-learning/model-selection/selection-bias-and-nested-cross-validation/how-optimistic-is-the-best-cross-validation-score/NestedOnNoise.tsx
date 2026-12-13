@@ -106,7 +106,6 @@ export function NestedOnNoise() {
             max={100}
             integer
             ladder={[1, 10, 30, 100]}
-            slider={false}
           />
           <NumberField
             label="rows n"
@@ -116,7 +115,6 @@ export function NestedOnNoise() {
             max={200}
             integer
             ladder={[30, 50, 100, 200]}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -126,17 +124,8 @@ export function NestedOnNoise() {
             max={30}
             integer
             ladder={[5, 10, 20]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={state.seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       caption="Each replicate draws n rows with labels that are a fair coin, exactly half of each class, independent of 2J standard normal features. The search scores J candidates (5-nearest neighbours on one feature pair each) by stratified 5-fold cross-validation and keeps the best. Orange: the best cross-validation accuracy, the number a tuning run reports. Green: the nested estimate, whose outer 5-fold loop scores the whole search on rows it never saw. The thin segment joins the two estimates from the same data set. Every classifier has true accuracy 0.5 (dashed). The orange points rise with J and stay above 0.5; the green points scatter around 0.5 at every J. With J = 1 there is nothing to select and the two estimates agree on average."

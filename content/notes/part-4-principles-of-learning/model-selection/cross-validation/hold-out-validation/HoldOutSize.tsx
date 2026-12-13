@@ -143,7 +143,6 @@ export function HoldOutSize() {
             max={400}
             integer
             ladder={[30, 60, 120, 240]}
-            slider={false}
           />
           <NumberField
             label="polynomial degree"
@@ -153,7 +152,6 @@ export function HoldOutSize() {
             max={9}
             integer
             ladder={[1, 3, 5, 7]}
-            slider={false}
           />
           <NumberField
             label="noise σ"
@@ -162,7 +160,6 @@ export function HoldOutSize() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="datasets drawn"
@@ -172,7 +169,6 @@ export function HoldOutSize() {
             max={1000}
             integer
             ladder={[100, 200, 500]}
-            slider={false}
           />
           <NumberField
             label="validation fraction"
@@ -181,7 +177,6 @@ export function HoldOutSize() {
             min={0.1}
             max={0.9}
             step={0.1}
-            slider={false}
           />
         </>
       }

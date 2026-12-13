@@ -79,15 +79,7 @@ export function AngularMargins() {
             step={5}
             format={(v) => v.toFixed(0)}
           />
-          <NumberField
-            label="CosFace margin m"
-            value={mCos}
-            onChange={setMCos}
-            min={0}
-            max={0.8}
-            step={0.05}
-            slider={false}
-          />
+          <NumberField label="CosFace margin m" value={mCos} onChange={setMCos} min={0} max={0.8} step={0.05} />
           <NumberField label="ArcFace margin m (radians)" value={mArc} onChange={setMArc} min={0} max={1} step={0.05} />
         </>
       }

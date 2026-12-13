@@ -3,13 +3,13 @@ import palette from '@design/palette.json'
 import { cartesian } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { cellNear, gridAxes, gridLayers, onFreeCell } from '../_shared/grid-draw'
@@ -17,7 +17,7 @@ import { N_STATES, randomWalkMatrix, ROOMS, successorMatrix, successorTd } from 
 
 type Source = 'exact' | 'td'
 const SOURCES: { value: Source; label: string }[] = [
-  { value: 'exact', label: 'exact (I − γP)⁻¹' },
+  { value: 'exact', label: 'exact $(I - \\gamma P)^{-1}$' },
   { value: 'td', label: 'TD estimate' },
 ]
 const P = randomWalkMatrix()
@@ -75,7 +75,7 @@ export function SuccessorRooms() {
           values: row,
           range: [0, topExcept(row, start)],
           ramp: palette.sequential,
-          label: 'M(s, s′)',
+          label: "$M(s, s')$",
           marks: [{ cell: start, text: 's' }],
         }),
         { figure: fig, ...gridAxes(ROOMS) },
@@ -89,7 +89,7 @@ export function SuccessorRooms() {
           values: column,
           range: [0, topExcept(column, goal)],
           ramp: palette.sequential,
-          label: 'v(s) = M(s, g)',
+          label: '$v(s) = M(s, g)$',
           marks: [{ cell: goal, text: 'g' }],
         }),
         { figure: fig, ...gridAxes(ROOMS) },
@@ -102,11 +102,11 @@ export function SuccessorRooms() {
       width="fill"
       height="auto"
       title="Successor representation of a random walk in four rooms"
-      caption={`The policy is the uniform random walk over the four moves, and nothing ends the walk. Left: row s of the successor matrix M = (I − γP)⁻¹, the expected discounted number of visits to each cell s′ from the start s (drag s). The row sums to 1/(1 − γ); the colour scale stops at the largest entry other than s itself. Right: column g of M, which is the value v = Mr of the reward vector r that pays 1 in cell g and 0 elsewhere (drag g). Moving g reads a new column of the same matrix, so the values for a new reward cost no new learning. With the TD estimate, M is learnt along one random walk by moving row M(s, ·) towards e_s + γM(s′, ·) after each step.`}
+      caption={`The policy is the uniform random walk over the four moves, and nothing ends the walk. Left: row $s$ of the successor matrix $M = (I - \\gamma P)^{-1}$, the expected discounted number of visits to each cell $s'$ from the start $s$ (drag $s$). The row sums to $1/(1 - \\gamma)$; the colour scale stops at the largest entry other than $s$ itself. Right: column $g$ of $M$, which is the value $v = Mr$ of the reward vector $r$ that pays 1 in cell $g$ and 0 elsewhere (drag $g$). Moving $g$ reads a new column of the same matrix, so the values for a new reward cost no new learning. With the TD estimate, $M$ is learnt along one random walk by moving row $M(s, \\cdot)$ towards $e_s + \\gamma M(s', \\cdot)$ after each step.`}
       controls={
         <>
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -128,7 +128,7 @@ export function SuccessorRooms() {
                 ladder={[10000, 50000, 200000]}
               />
               <NumberField
-                label="step size α"
+                label="step size $\alpha$"
                 value={alpha}
                 onChange={(v) => set({ alpha: v })}
                 min={0.005}
@@ -151,14 +151,14 @@ export function SuccessorRooms() {
       }
       readouts={[
         {
-          label: 'sum of row s (1/(1 − γ))',
+          label: 'sum of row $s$ ($1/(1 - \\gamma)$)',
           value: `${formatNumber(row.reduce((a, b) => a + b, 0))} (${formatNumber(1 / (1 - gamma))})`,
         },
-        { label: 'M(s, s): discounted returns to s', value: formatNumber(row[start] ?? 0) },
-        { label: 'v(s) = M(s, g)', value: formatNumber(row[goal] ?? 0) },
+        { label: '$M(s, s)$: discounted returns to $s$', value: formatNumber(row[start] ?? 0) },
+        { label: '$v(s) = M(s, g)$', value: formatNumber(row[goal] ?? 0) },
         ...(tdError === undefined
           ? []
-          : [{ label: 'TD error, relative to the exact M', value: formatNumber(tdError) }]),
+          : [{ label: 'TD error, relative to the exact $M$', value: formatNumber(tdError) }]),
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

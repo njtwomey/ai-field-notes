@@ -94,11 +94,11 @@ export function MfFigure() {
       width="fill"
       height="auto"
       title="Filling in a ratings matrix"
-      caption="Twelve users rate sixteen items on a 1–5 scale. The true ratings come from two hidden taste dimensions plus noise. Markers show which ratings were used for training and which were held out; every other cell is predicted by r̂ = mean + w_u · v_i. Step through ALS sweeps with the arrows. Rank 1 underfits; a high rank with little regularisation fits the training ratings closely and predicts the held-out ones worse. A large λ shrinks every prediction towards the mean."
+      caption="Twelve users rate sixteen items on a 1–5 scale. The true ratings come from two hidden taste dimensions plus noise. Markers show which ratings were used for training and which were held out; every other cell is predicted by $\hat{r}$ = mean + $w_u \cdot v_i$. Step through ALS sweeps with the arrows. Rank 1 underfits; a high rank with little regularisation fits the training ratings closely and predicts the held-out ones worse. A large $\lambda$ shrinks every prediction towards the mean."
       controls={
         <>
           <NumberField
-            label="latent dimensions d"
+            label="latent dimensions $d$"
             value={rank}
             onChange={(v) => set({ rank: v })}
             min={1}
@@ -108,7 +108,7 @@ export function MfFigure() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="regularisation λ"
+            label="regularisation $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.05}

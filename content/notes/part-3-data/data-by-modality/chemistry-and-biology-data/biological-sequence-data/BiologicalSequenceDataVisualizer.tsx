@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'kmer_explosion' | 'homology_leakage' | 'alignment_substitution'
 
@@ -58,8 +58,8 @@ export function BiologicalSequenceDataVisualizer() {
         stat2: `DNA: ${activeVocabDNA.toLocaleString()} words (${dnaSparsity.toFixed(0)}% sparse)`,
         stat3: `Protein: ${activeVocabProtein.toLocaleString()} words`,
         insight: `Protein k-mer sparsity: ${proteinSparsity.toFixed(1)}% empty`,
-        axisXLabel: 'k-mer Length k',
-        axisYLabel: 'log10(Vocabulary Dimension |Σ|^k)',
+        axisXLabel: '$k$-mer Length $k$',
+        axisYLabel: '$\\log_{10}$(Vocabulary Dimension $|\\Sigma|^k$)',
         xRange: [0.8, 6.2] as [number, number],
         yRange: [0, 8] as [number, number],
       }
@@ -133,7 +133,7 @@ export function BiologicalSequenceDataVisualizer() {
             {
               name:
                 mode === 'kmer_explosion'
-                  ? 'DNA |Σ|^k Dimension (log10)'
+                  ? 'DNA $|\\Sigma|^k$ Dimension ($\\log_{10}$)'
                   : mode === 'homology_leakage'
                     ? 'Random Train-Test Split (Homology Leaked AUC %)'
                     : 'BLOSUM62 Dynamic Alignment Score (%)',
@@ -145,7 +145,7 @@ export function BiologicalSequenceDataVisualizer() {
             {
               name:
                 mode === 'kmer_explosion'
-                  ? 'Protein |Σ|^k Dimension (log10)'
+                  ? 'Protein $|\\Sigma|^k$ Dimension ($\\log_{10}$)'
                   : mode === 'homology_leakage'
                     ? 'Cluster Split by Identity (Unleaked AUC %)'
                     : 'Observed Sequence Identity (%)',
@@ -175,9 +175,15 @@ export function BiologicalSequenceDataVisualizer() {
       title="Biological Sequences: k-mer Dimensionality, Homology Leakage, and Alignment Dynamics"
       controls={
         <>
-          <Select label="sequence analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="sequence analysis"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
-            label="k-mer length k / sequence length scale / identity threshold (%)"
+            label="$k$-mer length $k$ / sequence length scale / identity threshold (%)"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={1}
@@ -186,7 +192,7 @@ export function BiologicalSequenceDataVisualizer() {
             integer
           />
           <NumberField
-            label="protein sequence length L / gap open penalty / test homology depth"
+            label="protein sequence length $L$ / gap open penalty / test homology depth"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={100}

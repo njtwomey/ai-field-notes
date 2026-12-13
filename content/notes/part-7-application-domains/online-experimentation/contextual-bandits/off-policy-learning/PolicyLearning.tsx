@@ -5,10 +5,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -83,14 +83,14 @@ export function PolicyLearning() {
       return cartesian(
         [
           lines([
-            { name: 'true value V(π_θ)', x: THETAS, y: truth, colour: tk.fg, width: 2, dash: 'dashed' },
+            { name: 'true value $V(\\pi_\\theta)$', x: THETAS, y: truth, colour: tk.fg, width: 2, dash: 'dashed' },
             { name: 'IPS', x: THETAS, y: curves.ips, colour: tk.tab0, width: 2 },
             { name: 'SNIPS', x: THETAS, y: curves.snips, colour: tk.tab1, width: 2 },
             { name: 'IPS − 1 standard error', x: THETAS, y: curves.pessimistic, colour: tk.tab2, width: 2 },
           ]),
           points([
             {
-              name: 'learned θ',
+              name: 'learned $\\theta$',
               x: learned,
               y: learned.map(thresholdValue),
               colour: tk.fg,
@@ -99,7 +99,7 @@ export function PolicyLearning() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'threshold θ', limits: [0, 1] }, y: { label: 'value', limits: yRange } },
+        { figure: fig, x: { label: 'threshold $\\theta$', limits: [0, 1] }, y: { label: 'value', limits: yRange } },
       )
     },
     [truth, curves, picks, yRange, tk],
@@ -109,12 +109,17 @@ export function PolicyLearning() {
       width="fill"
       height="auto"
       title="Learning a policy from logs"
-      caption="Policies π_θ play arm 1 for contexts x below θ and arm 2 above; the best threshold is 0.4375. Logs come from a policy that mostly plays poor arms and explores with probability ε. Each curve estimates V(π_θ) from the same log, and learning picks its maximiser (diamonds on the true curve, dashed). With few rows or small ε the IPS curve is jagged and its peak is often a spike of luck. Shift the rewards by c, which changes nothing about which policy is best: the IPS curve tilts and its maximiser moves, because the average weight differs between policies. SNIPS is unchanged by the shift. The pessimistic curve subtracts one standard error, which steers away from policies whose estimate rests on few heavily weighted rows."
+      caption="Policies $\pi_\theta$ play arm 1 for contexts $x$ below $\theta$ and arm 2 above; the best threshold is 0.4375. Logs come from a policy that mostly plays poor arms and explores with probability $\varepsilon$. Each curve estimates $V(\pi_\theta)$ from the same log, and learning picks its maximiser (diamonds on the true curve, dashed). With few rows or small $\varepsilon$ the IPS curve is jagged and its peak is often a spike of luck. Shift the rewards by $c$, which changes nothing about which policy is best: the IPS curve tilts and its maximiser moves, because the average weight differs between policies. SNIPS is unchanged by the shift. The pessimistic curve subtracts one standard error, which steers away from policies whose estimate rests on few heavily weighted rows."
       controls={
         <>
-          <Select label="logged rows n" value={state.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />
+          <Select
+            label="logged rows $n$"
+            value={state.size}
+            options={SIZE_OPTIONS}
+            onChange={(v) => set({ size: v })}
+          />
           <NumberField
-            label="logging exploration ε"
+            label="logging exploration $\varepsilon$"
             value={state.eps}
             onChange={(v) => set({ eps: v })}
             min={0.02}
@@ -122,7 +127,7 @@ export function PolicyLearning() {
             step={0.01}
           />
           <NumberField
-            label="reward shift c"
+            label="reward shift $c$"
             value={state.shift}
             onChange={(v) => set({ shift: v })}
             min={-1}
@@ -141,17 +146,17 @@ export function PolicyLearning() {
         </>
       }
       readouts={[
-        { label: 'best θ, value', value: `0.4375, ${formatNumber(BEST_VALUE)}` },
+        { label: 'best $\\theta$, value', value: `0.4375, ${formatNumber(BEST_VALUE)}` },
         {
-          label: 'IPS: θ, true value',
+          label: 'IPS: $\\theta$, true value',
           value: `${formatNumber(picks.ips)}, ${formatNumber(thresholdValue(picks.ips))}`,
         },
         {
-          label: 'SNIPS: θ, true value',
+          label: 'SNIPS: $\\theta$, true value',
           value: `${formatNumber(picks.snips)}, ${formatNumber(thresholdValue(picks.snips))}`,
         },
         {
-          label: 'pessimistic: θ, true value',
+          label: 'pessimistic: $\\theta$, true value',
           value: `${formatNumber(picks.pessimistic)}, ${formatNumber(thresholdValue(picks.pessimistic))}`,
         },
         { label: 'IPS estimate at its maximiser', value: formatNumber(Math.max(...curves.ips)) },

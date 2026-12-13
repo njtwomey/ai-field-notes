@@ -143,7 +143,6 @@ export function EvidenceAgainstCrossValidation() {
             max={300}
             integer
             ladder={[15, 30, 100, 300]}
-            slider={false}
           />
           <NumberField
             label="polynomial degree"
@@ -153,18 +152,9 @@ export function EvidenceAgainstCrossValidation() {
             max={15}
             integer
             ladder={[5, 9, 12]}
-            slider={false}
           />
-          <NumberField
-            label="noise σ"
-            value={noise}
-            onChange={setNoise}
-            min={0.05}
-            max={1}
-            step={0.05}
-            slider={false}
-          />
-          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="noise σ" value={noise} onChange={setNoise} min={0.05} max={1} step={0.05} />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer />
         </>
       }
       readouts={[

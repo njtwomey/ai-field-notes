@@ -70,9 +70,9 @@ export function LambdaSweep() {
             { name: 'true curve', x: GRID, y: GRID.map(truth), colour: t.muted, dash: 'dashed', width: 1 },
             { name: 'smoothing spline', x: GRID, y: curve, colour: t.tab1 },
           ]),
-          points([{ name: 'estimate at x₀', x: [p.x0], y: [estimate], colour: t.fg, symbol: 'diamond', size: 10 }]),
+          points([{ name: 'estimate at $x_0$', x: [p.x0], y: [estimate], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       ),
     [data, curve, estimate, p.x0, t],
   )
@@ -93,7 +93,12 @@ export function LambdaSweep() {
             },
           ]),
         ],
-        { figure: fig, legend: false, x: { label: 'log₁₀ λ', limits: [-8, 1] }, y: { label: 'GCV(λ)' } },
+        {
+          figure: fig,
+          legend: false,
+          x: { label: '$\\log_{10} \\lambda$', limits: [-8, 1] },
+          y: { label: 'GCV($\\lambda$)' },
+        },
       ),
     [sweep, t],
   )
@@ -104,13 +109,13 @@ export function LambdaSweep() {
       return cartesian(
         [
           lines([
-            { name: 'weight of yⱼ at x₀', x: s.x, y: s.y, colour: t.tab1, width: 1.5 },
+            { name: 'weight of $y_j$ at $x_0$', x: s.x, y: s.y, colour: t.tab1, width: 1.5 },
             ...(p.silverman
               ? [{ name: "Silverman's kernel", x: GRID, y: approx, colour: t.tab3, dash: 'dashed' as const }]
               : []),
           ]),
         ],
-        { figure: fig, legend: false, x: { label: 'xⱼ', limits: [0, 1] }, y: { label: 'weight' } },
+        { figure: fig, legend: false, x: { label: '$x_j$', limits: [0, 1] }, y: { label: 'weight' } },
       )
     },
     [data, weights, approx, p.silverman, t],
@@ -121,36 +126,18 @@ export function LambdaSweep() {
       width="fill"
       height="auto"
       title="Sweeping the smoothing parameter"
-      caption={
-        <>
-          A cubic smoothing spline of noisy sin(2πx), computed exactly by Reinsch's algorithm. Drag the line in the
-          lower left panel to change log₁₀ λ; the diamond there marks the generalised cross-validation (GCV) minimum.
-          Drag the line in the upper panel to move the target x₀. The lower right panel shows the weight each response
-          gets in the fitted value at x₀, a row of the smoother matrix. In the interior it follows Silverman's
-          equivalent kernel (dashed), with negative side lobes and a width that grows as λ^(1/4). At the ends of the
-          data the weights become one-sided and taller.
-        </>
-      }
+      caption="A cubic smoothing spline of noisy $\sin(2\pi x)$, computed exactly by Reinsch's algorithm. Drag the line in the lower left panel to change $\log_{10} \lambda$; the diamond there marks the generalised cross-validation (GCV) minimum. Drag the line in the upper panel to move the target $x_0$. The lower right panel shows the weight each response gets in the fitted value at $x_0$, a row of the smoother matrix. In the interior it follows Silverman's equivalent kernel (dashed), with negative side lobes and a width that grows as $\lambda^{1/4}$. At the ends of the data the weights become one-sided and taller."
       controls={
         <>
           <NumberField
-            label="log₁₀ λ"
+            label="$\log_{10} \lambda$"
             value={p.logLambda}
             onChange={(v) => set({ logLambda: v })}
             min={-8}
             max={1}
             step={0.05}
-            slider={false}
           />
-          <NumberField
-            label="x₀"
-            value={p.x0}
-            onChange={(v) => set({ x0: v })}
-            min={0}
-            max={1}
-            step={0.005}
-            slider={false}
-          />
+          <NumberField label="$x_0$" value={p.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
           <NumberField
             label="points n"
             integer
@@ -159,7 +146,6 @@ export function LambdaSweep() {
             min={10}
             max={200}
             ladder={[30, 60, 120]}
-            slider={false}
           />
           <NumberField label="seed" integer value={p.seed} onChange={(v) => set({ seed: v })} min={0} />
           <Toggle label="Silverman's kernel" value={p.silverman} onChange={(v) => set({ silverman: v })} />
@@ -168,10 +154,10 @@ export function LambdaSweep() {
       readouts={[
         { label: 'effective df', value: formatNumber(fit.degreesOfFreedom) },
         { label: 'GCV', value: formatNumber(fit.gcv) },
-        { label: 'GCV choice log₁₀ λ', value: formatNumber(SWEEP[sweep.best]) },
+        { label: 'GCV choice $\\log_{10} \\lambda$', value: formatNumber(SWEEP[sweep.best]) },
         { label: 'df at the GCV choice', value: formatNumber(sweep.df[sweep.best]) },
         { label: 'equivalent bandwidth h', value: formatNumber(h) },
-        { label: 'sum of weights at x₀', value: formatNumber(weights.reduce((s, w) => s + w, 0)) },
+        { label: 'sum of weights at $x_0$', value: formatNumber(weights.reduce((s, w) => s + w, 0)) },
       ]}
     >
       <div className="flex flex-col gap-2">
@@ -179,14 +165,22 @@ export function LambdaSweep() {
           aspect={720 / 260}
           narrowAspect={1.3}
           build={buildFit}
-          overlay={<DraggableLine axis="x" value={p.x0} onChange={setX0} min={0} max={1} step={0.005} label="x₀" />}
+          overlay={<DraggableLine axis="x" value={p.x0} onChange={setX0} min={0} max={1} step={0.005} label="$x_0$" />}
         />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <ResponsiveChart
             aspect={360 / 220}
             build={buildSweep}
             overlay={
-              <DraggableLine axis="x" value={p.logLambda} onChange={setLog} min={-8} max={1} step={0.05} label="λ" />
+              <DraggableLine
+                axis="x"
+                value={p.logLambda}
+                onChange={setLog}
+                min={-8}
+                max={1}
+                step={0.05}
+                label="$\lambda$"
+              />
             }
           />
           <ResponsiveChart aspect={360 / 220} build={buildKernel} />

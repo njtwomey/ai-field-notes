@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { CONFIGS, LABEL_COUNTS, REPEATS, summarise, TEST_POINTS } from './protocol-study'
@@ -132,7 +132,6 @@ export function EvaluationProtocol() {
             max={CONFIGS.length}
             integer
             ladder={[1, 2, 3, CONFIGS.length]}
-            slider={false}
           />
           <Select
             label="hyperparameters picked on"
@@ -140,15 +139,7 @@ export function EvaluationProtocol() {
             options={VALIDATIONS}
             onChange={(v) => set({ validation: v })}
           />
-          <NumberField
-            label="data seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

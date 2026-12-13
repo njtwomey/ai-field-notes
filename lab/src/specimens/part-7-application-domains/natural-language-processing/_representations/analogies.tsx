@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, histogram, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { offsetAnalogy } from './compute'
 import type { Model } from './showcase'
 

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'drain_template' | 'variable_extraction' | 'session_windowing'
 
@@ -186,7 +186,13 @@ export function LogParsingVisualizer() {
       title="Log Parsing: Drain Tree Templates, Parameter Extraction, and Sessionizing"
       controls={
         <>
-          <Select label="log parsing regime" value={logMode} options={MODES} onChange={(v) => set({ logMode: v })} />
+          <Select
+            width="fill"
+            label="log parsing regime"
+            value={logMode}
+            options={MODES}
+            onChange={(v) => set({ logMode: v })}
+          />
           <NumberField
             label="similarity threshold tau (%) / parameter value / idle timeout (min)"
             value={param1}

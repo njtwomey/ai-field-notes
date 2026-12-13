@@ -62,14 +62,14 @@ export function OnsRegret() {
         run
           ? [
               {
-                name: 'online gradient descent, η_t = D/(G√t)',
+                name: 'online gradient descent, $\\eta_t = D/(G\\sqrt{t})$',
                 regret: run.ogdRegret,
                 colour: learnerColour(t, 'ogd'),
                 opacity,
               },
               { name: 'online Newton step', regret: run.onsRegret, colour: learnerColour(t, 'ons'), opacity },
               {
-                name: 'online Newton step, theoretical γ and ε',
+                name: 'online Newton step, theoretical $\\gamma$ and $\\varepsilon$',
                 regret: run.theoryRegret,
                 colour: learnerColour(t, 'ons'),
                 dash: 'dashed',
@@ -90,11 +90,11 @@ export function OnsRegret() {
       width="fill"
       height="auto"
       title="Logarithmic regret on exp-concave losses"
-      caption="Online least squares: x_t uniform on the unit sphere in d dimensions, y_t = ⟨w*, x_t⟩ + noise clipped to [−1, 1], loss f_t(w) = (⟨w, x_t⟩ − y_t)² over the unit ball. Every loss is 1/8-exp-concave with gradients of norm at most G = 4, and D = 2. The online Newton step (green) preconditions by A_t = εI + Σ g_s g_sᵀ; online gradient descent (blue) takes the anytime steps D/(G√t). With rounds on a log axis, the Newton step's regret grows along a straight line (order d log T), while gradient descent's bends upwards (order √T on noisy labels). The dashed curve uses the theoretical γ = 1/64 and ε = 1024: it carries the guarantee but takes steps so short that it trails both for thousands of rounds. Set the noise to 0 and both learners have small regret: the separation needs a sequence that keeps the learner moving."
+      caption="Online least squares: $x_t$ uniform on the unit sphere in $d$ dimensions, $y_t = \langle w^*, x_t \rangle$ + noise clipped to [−1, 1], loss $f_t(w) = (\langle w, x_t \rangle - y_t)^2$ over the unit ball. Every loss is 1/8-exp-concave with gradients of norm at most $G = 4$, and $D = 2$. The online Newton step (green) preconditions by $A_t = \varepsilon I + \sum_s g_s g_s^\top$; online gradient descent (blue) takes the anytime steps $D/(G\sqrt{t})$. With rounds on a log axis, the Newton step's regret grows along a straight line (order $d \log T$), while gradient descent's bends upwards (order $\sqrt{T}$ on noisy labels). The dashed curve uses the theoretical $\gamma = 1/64$ and $\varepsilon = 1024$: it carries the guarantee but takes steps so short that it trails both for thousands of rounds. Set the noise to 0 and both learners have small regret: the separation needs a sequence that keeps the learner moving."
       controls={
         <>
           <NumberField
-            label="γ"
+            label="$\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.005}
@@ -103,7 +103,7 @@ export function OnsRegret() {
             ladder={[1 / 64, 0.1, 0.5, 2]}
           />
           <NumberField
-            label="ε"
+            label="$\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0.01}
@@ -112,7 +112,7 @@ export function OnsRegret() {
             ladder={[0.1, 1, 1024]}
           />
           <NumberField
-            label="dimension d"
+            label="dimension $d$"
             value={dim}
             onChange={(v) => set({ dim: v })}
             min={1}
@@ -122,7 +122,7 @@ export function OnsRegret() {
             ladder={[1, 3, 10]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={100}
@@ -146,8 +146,8 @@ export function OnsRegret() {
       readouts={[
         { label: 'online Newton step', value: last(run?.onsRegret) },
         { label: 'online gradient descent', value: last(run?.ogdRegret) },
-        { label: 'Newton step, theoretical γ, ε', value: last(run?.theoryRegret) },
-        { label: 'guarantee 4(GD + 1/α)(d log(1 + T/64) + 1)', value: formatNumber(bound) },
+        { label: 'Newton step, theoretical $\\gamma, \\varepsilon$', value: last(run?.theoryRegret) },
+        { label: 'guarantee $4(GD + 1/\\alpha)(d \\log(1 + T/64) + 1)$', value: formatNumber(bound) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={360 / 300} build={build} />

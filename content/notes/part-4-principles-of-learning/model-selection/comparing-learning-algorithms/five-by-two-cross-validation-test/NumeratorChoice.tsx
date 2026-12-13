@@ -84,16 +84,7 @@ export function NumeratorChoice() {
       caption={`One simulated data set of n rows from the circle problem (learner A a depth-4 tree on the inputs, B the same tree on rotated inputs with added noise). Five replications of 2-fold cross-validation give ten differences in accuracy. Dietterich's statistic puts the first of them, 1.1, over a denominator built from all ten; each point puts a different difference in the numerator, which is the same test after relabelling the replications and folds. The dashed lines are the two-sided 5% critical values of t with 5 degrees of freedom, ±${fmt(view.critical)}. The combined F test sums all ten squared differences, so it gives one verdict.`}
       controls={
         <>
-          <NumberField
-            label="rows n"
-            value={n}
-            onChange={setN}
-            min={60}
-            max={600}
-            integer
-            ladder={[100, 200, 400]}
-            slider={false}
-          />
+          <NumberField label="rows n" value={n} onChange={setN} min={60} max={600} integer ladder={[100, 200, 400]} />
           <NumberField
             label="noise on B's inputs"
             value={handicap}
@@ -101,9 +92,8 @@ export function NumeratorChoice() {
             min={0}
             max={1}
             ladder={[0, 0.3, 0.5]}
-            slider={false}
           />
-          <NumberField label="data set" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="data set" value={seed} onChange={setSeed} min={1} max={999} integer />
         </>
       }
       readouts={[

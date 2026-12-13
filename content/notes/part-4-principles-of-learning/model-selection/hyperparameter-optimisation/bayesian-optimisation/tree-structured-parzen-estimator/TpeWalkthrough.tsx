@@ -157,7 +157,6 @@ export function TpeWalkthrough() {
               onChange={(x) => set({ gamma: x })}
               min={0.01}
               max={1}
-              slider={false}
               ladder={[0.1, 0.15, 0.25, 0.5]}
             />
             <NumberField
@@ -167,7 +166,6 @@ export function TpeWalkthrough() {
               min={1}
               max={500}
               integer
-              slider={false}
               ladder={[1, 4, 24, 100]}
             />
             <NumberField
@@ -177,7 +175,6 @@ export function TpeWalkthrough() {
               min={1}
               max={100}
               integer
-              slider={false}
               ladder={[20, 30, 60]}
             />
             <NumberField
@@ -187,7 +184,6 @@ export function TpeWalkthrough() {
               min={0}
               max={99}
               integer
-              slider={false}
               ladder={[1, 2, 3, 4]}
             />
           </div>

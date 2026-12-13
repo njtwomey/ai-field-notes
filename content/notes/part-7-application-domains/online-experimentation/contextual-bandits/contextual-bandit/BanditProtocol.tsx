@@ -54,7 +54,7 @@ export function BanditProtocol() {
       height="auto"
       exportFormats={[]}
       title="One round of a contextual bandit"
-      caption="The environment reveals a context. The policy picks an arm, possibly at random with probability p_t, and only that arm's reward is observed. The learner updates its estimates before the next context arrives. Logging the context, arm, propensity p_t and reward makes the round reusable for evaluating other policies offline."
+      caption="The environment reveals a context. The policy picks an arm, possibly at random with probability $p_t$, and only that arm's reward is observed. The learner updates its estimates before the next context arrives. Logging the context, arm, propensity $p_t$ and reward makes the round reusable for evaluating other policies offline."
     >
       <Diagram
         spec={spec}

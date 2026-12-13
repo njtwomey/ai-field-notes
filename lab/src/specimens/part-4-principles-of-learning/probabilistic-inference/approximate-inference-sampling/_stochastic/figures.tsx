@@ -8,14 +8,20 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { filtering } from 'omai-engine/dynamics'
 import { foldIn, keyFromPath, normal } from 'omai-engine/random'
-import { hmcKernel, metropolisHastings, nutsKernel, type HMCInfo, type HMCState, type MCMCKernel } from 'omai-engine/sampling'
+import {
+  hmcKernel,
+  metropolisHastings,
+  nutsKernel,
+  type HMCInfo,
+  type HMCState,
+  type MCMCKernel,
+} from 'omai-engine/sampling'
 import { toFlat } from 'omai-engine/tensor'
 import { band, cartesian, heatmap, histogram, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { workerStage } from 'omai-render/producer'
 import {
   chainChartsOf,
-  Choice,
   DraggableLine,
   DraggablePoints,
   FigureFrame,
@@ -27,6 +33,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { autocorrelationView, ecdfView, energyView, essView, pairView, rankView, traceView } from 'omai-render/views'
@@ -65,7 +72,10 @@ import {
 
 const f3 = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? formatNumber(v, { digits: 3 }) : '—')
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-const inBox = (p: readonly number[], box: Box): P2 => [clamp(p[0] ?? 0, box.x[0], box.x[1]), clamp(p[1] ?? 0, box.y[0], box.y[1])]
+const inBox = (p: readonly number[], box: Box): P2 => [
+  clamp(p[0] ?? 0, box.x[0], box.x[1]),
+  clamp(p[1] ?? 0, box.y[0], box.y[1]),
+]
 type Tokens = ReturnType<typeof useTokens>
 
 const createWorker = () => new Worker(new URL('./stochastic.worker.ts', import.meta.url), { type: 'module' })
@@ -84,7 +94,7 @@ function useStudy<R>(input: StochasticJob) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
   )
@@ -114,7 +124,10 @@ function StartHandle({ at, box, onChange, t }: { at: P2; box: Box; onChange: (p:
 /** Positions [n][2] as x and y lists, a non-finite point dropped whole. */
 function xy(rows: readonly (readonly number[])[]) {
   const ok = (r: readonly number[]) => Number.isFinite(r[0]) && Number.isFinite(r[1])
-  return { x: rows.map((r) => (ok(r) ? (r[0] ?? 0) : Number.NaN)), y: rows.map((r) => (ok(r) ? (r[1] ?? 0) : Number.NaN)) }
+  return {
+    x: rows.map((r) => (ok(r) ? (r[0] ?? 0) : Number.NaN)),
+    y: rows.map((r) => (ok(r) ? (r[1] ?? 0) : Number.NaN)),
+  }
 }
 
 // ── Random-walk Metropolis on a banana ──────────────────────────────────────────────────────────────────────────────
@@ -130,7 +143,11 @@ export function MetropolisBanana() {
   const chain = useMemo(() => {
     const propose = (key: Parameters<typeof normal>[0], x: Float64Array) => {
       const z = normal(key, [2]).data
-      return { proposal: [(x[0] ?? 0) + v.scale * (z[0] ?? 0), (x[1] ?? 0) + v.scale * (z[1] ?? 0)], logForward: 0, logBackward: 0 }
+      return {
+        proposal: [(x[0] ?? 0) + v.scale * (z[0] ?? 0), (x[1] ?? 0) + v.scale * (z[1] ?? 0)],
+        logForward: 0,
+        logBackward: 0,
+      }
     }
     const kernel = metropolisHastings(BANANA, propose, { name: 'random-walk Metropolis' })
     const key = keyFromPath(0, 'lab/mh-banana')
@@ -146,7 +163,12 @@ export function MetropolisBanana() {
       state = next.state
       path.push(Array.from(state.position))
     }
-    return { path: xy(path), rejected: xy(rejected), rate: accepted / v.steps, iact: iact(path.slice(1).map((p) => p[1] ?? 0)) }
+    return {
+      path: xy(path),
+      rejected: xy(rejected),
+      rate: accepted / v.steps,
+      iact: iact(path.slice(1).map((p) => p[1] ?? 0)),
+    }
   }, [v.scale, v.steps, v.sx, v.sy])
   const sweep = useStudy<BananaSweep>({ kind: 'banana-sweep' })
   const buildChain = useCallback(
@@ -157,7 +179,12 @@ export function MetropolisBanana() {
           points([{ name: 'rejected proposals', ...chain.rejected, colour: slot(t, 3), size: 4, opacity: 0.6 }]),
           lines([{ name: 'chain', ...chain.path, colour: slot(t, 1), width: 1 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: BANANA_BOX.x }, y: { label: 'y', limits: BANANA_BOX.y }, legend: false },
+        {
+          figure: fig,
+          x: { label: 'x', limits: BANANA_BOX.x },
+          y: { label: 'y', limits: BANANA_BOX.y },
+          legend: false,
+        },
       ),
     [surface, chain, t],
   )
@@ -173,7 +200,13 @@ export function MetropolisBanana() {
                   { name: 'ESS per step (y)', x: SCALES, y: s.ess, colour: slot(t, 1), markers: true },
                 ]
               : []),
-            { name: '0.234', x: [SCALES[0] ?? 0.03, SCALES.at(-1) ?? 10], y: [0.234, 0.234], colour: t.muted, dash: 'dashed' as const },
+            {
+              name: '0.234',
+              x: [SCALES[0] ?? 0.03, SCALES.at(-1) ?? 10],
+              y: [0.234, 0.234],
+              colour: t.muted,
+              dash: 'dashed' as const,
+            },
           ]),
         ],
         {
@@ -199,10 +232,25 @@ export function MetropolisBanana() {
       controls={
         <Controls>
           <Row label="1 · proposal">
-            <NumberField label="proposal scale σ" value={v.scale} onChange={(scale) => set({ scale })} min={0.03} max={10} ladder={[0.1, 0.6, 2.4]} slider={false} />
+            <NumberField
+              label="proposal scale σ"
+              value={v.scale}
+              onChange={(scale) => set({ scale })}
+              min={0.03}
+              max={10}
+              ladder={[0.1, 0.6, 2.4]}
+            />
           </Row>
           <Row label="2 · run">
-            <NumberField label="steps" value={v.steps} onChange={(steps) => set({ steps })} min={100} max={5000} step={100} integer />
+            <NumberField
+              label="steps"
+              value={v.steps}
+              onChange={(steps) => set({ steps })}
+              min={100}
+              max={5000}
+              step={100}
+              integer
+            />
           </Row>
         </Controls>
       }
@@ -219,7 +267,15 @@ export function MetropolisBanana() {
           aspect={1.1}
           build={buildSweep}
           overlay={
-            <DraggableLine axis="x" value={v.scale} min={0.03} max={10} onChange={(scale) => set({ scale: Number(scale.toPrecision(3)) })} label={`σ = ${f3(v.scale)}`} colour={t.fg} />
+            <DraggableLine
+              axis="x"
+              value={v.scale}
+              min={0.03}
+              max={10}
+              onChange={(scale) => set({ scale: Number(scale.toPrecision(3)) })}
+              label={`σ = ${f3(v.scale)}`}
+              colour={t.fg}
+            />
           }
         />
       </div>
@@ -285,7 +341,14 @@ export function GibbsZigZag() {
       controls={
         <Controls>
           <Row label="1 · target">
-            <NumberField label="correlation ρ" value={v.rho} onChange={(rho) => set({ rho })} min={-0.99} max={0.99} step={0.01} />
+            <NumberField
+              label="correlation ρ"
+              value={v.rho}
+              onChange={(rho) => set({ rho })}
+              min={-0.99}
+              max={0.99}
+              step={0.01}
+            />
           </Row>
           <div className="w-full">
             <Player controller={pb} stamp={(f) => `2 · sweep ${f}`} />
@@ -309,7 +372,10 @@ export function GibbsZigZag() {
 /** The chain charts of a record, one at a time under a choice, with R̂ and the bulk ESS of each quantity. */
 function ChainCharts({ result, running }: { result: ChainRecord | null; running: boolean }) {
   const [chart, setChart] = useState('trace')
-  const available = useMemo(() => (result ? chainChartsOf(result.record).filter((c) => c !== 'table') : ['trace']), [result])
+  const available = useMemo(
+    () => (result ? chainChartsOf(result.record).filter((c) => c !== 'table') : ['trace']),
+    [result],
+  )
   const which = available.includes(chart) ? chart : 'trace'
   const build = useCallback(
     (fig: Figure) => {
@@ -364,10 +430,25 @@ export function GibbsChains() {
       controls={
         <Controls>
           <Row label="1 · target">
-            <NumberField label="correlation ρ" value={v.rho} onChange={(rho) => set({ rho })} min={0} max={0.995} step={0.005} />
+            <NumberField
+              label="correlation ρ"
+              value={v.rho}
+              onChange={(rho) => set({ rho })}
+              min={0}
+              max={0.995}
+              step={0.005}
+            />
           </Row>
           <Row label="2 · run">
-            <NumberField label="sweeps" value={v.steps} onChange={(steps) => set({ steps })} min={100} max={5000} step={100} integer />
+            <NumberField
+              label="sweeps"
+              value={v.steps}
+              onChange={(steps) => set({ steps })}
+              min={100}
+              max={5000}
+              step={100}
+              integer
+            />
           </Row>
         </Controls>
       }
@@ -390,22 +471,52 @@ export function BlockGibbs() {
   const lags = useMemo(() => Array.from({ length: ACF_LAGS + 1 }, (_, k) => k), [])
   const buildTrace = useCallback(
     (fig: Figure) =>
-      cartesian([lines(r ? r.map((s, k) => ({ name: s.name, x: iterations.slice(0, s.trace.length), y: s.trace, colour: slot(t, k), width: 1 })) : [])], {
-        figure: fig,
-        x: { label: 'sweep', limits: [1, TRACE_SHOWN] },
-        y: { label: 'x₀ (chain 1)', limits: [-4, 4] },
-        legend: true,
-      }),
+      cartesian(
+        [
+          lines(
+            r
+              ? r.map((s, k) => ({
+                  name: s.name,
+                  x: iterations.slice(0, s.trace.length),
+                  y: s.trace,
+                  colour: slot(t, k),
+                  width: 1,
+                }))
+              : [],
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'sweep', limits: [1, TRACE_SHOWN] },
+          y: { label: 'x₀ (chain 1)', limits: [-4, 4] },
+          legend: true,
+        },
+      ),
     [r, iterations, t],
   )
   const buildAcf = useCallback(
     (fig: Figure) =>
-      cartesian([lines(r ? r.map((s, k) => ({ name: s.name, x: lags.slice(0, s.acf.length), y: s.acf, colour: slot(t, k), markers: true })) : [])], {
-        figure: fig,
-        x: { label: 'lag', limits: [0, ACF_LAGS] },
-        y: { label: 'autocorrelation of x₀', limits: [-0.2, 1] },
-        legend: true,
-      }),
+      cartesian(
+        [
+          lines(
+            r
+              ? r.map((s, k) => ({
+                  name: s.name,
+                  x: lags.slice(0, s.acf.length),
+                  y: s.acf,
+                  colour: slot(t, k),
+                  markers: true,
+                }))
+              : [],
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'lag', limits: [0, ACF_LAGS] },
+          y: { label: 'autocorrelation of x₀', limits: [-0.2, 1] },
+          legend: true,
+        },
+      ),
     [r, lags, t],
   )
   const readouts: ReadoutItem[] = r
@@ -424,18 +535,43 @@ export function BlockGibbs() {
       controls={
         <Controls>
           <Row label="1 · target">
-            <NumberField label="correlation of x₀ and x₁ ρ" value={v.rho} onChange={(rho) => set({ rho })} min={0} max={0.995} step={0.005} />
-            <NumberField label="correlation of each with x₂" value={v.c} onChange={(c) => set({ c })} min={0} max={0.6} step={0.05} />
+            <NumberField
+              label="correlation of x₀ and x₁ ρ"
+              value={v.rho}
+              onChange={(rho) => set({ rho })}
+              min={0}
+              max={0.995}
+              step={0.005}
+            />
+            <NumberField
+              label="correlation of each with x₂"
+              value={v.c}
+              onChange={(c) => set({ c })}
+              min={0}
+              max={0.6}
+              step={0.05}
+            />
           </Row>
           <Row label="2 · run">
-            <NumberField label="sweeps per chain" value={v.steps} onChange={(steps) => set({ steps })} min={200} max={4000} step={100} integer />
+            <NumberField
+              label="sweeps per chain"
+              value={v.steps}
+              onChange={(steps) => set({ steps })}
+              min={200}
+              max={4000}
+              step={100}
+              integer
+            />
           </Row>
         </Controls>
       }
       readouts={readouts}
       caption={`A trivariate Gaussian target, zero mean and unit variances; four chains per sampler of omai-engine's blockedGibbs with Gaussian conditional blocks for two partitions (${BLOCK_SAMPLERS.map((b) => b.name).join('; ')}). Left: the first ${TRACE_SHOWN} sweeps of x₀ in chain 1 for each sampler. Right: the autocorrelation of x₀. With ρ near 1 the single-site chain wanders and its autocorrelation decays over tens of lags, while the block chain's falls almost at once. The Rao–Blackwellised estimate averages E[x₀ | the coordinates outside its block]: for the block sampler that is a multiple of x₂, which varies far less than x₀ itself. ESS and MCSE are omai-engine/sampling's ess and mcse.`}
     >
-      <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-[3fr_2fr]" style={{ opacity: study.running && r ? 0.6 : 1 }}>
+      <div
+        className="grid w-full grid-cols-1 gap-3 md:grid-cols-[3fr_2fr]"
+        style={{ opacity: study.running && r ? 0.6 : 1 }}
+      >
         <ResponsiveChart aspect={1.5} build={buildTrace} />
         <ResponsiveChart aspect={1.1} build={buildAcf} />
       </div>
@@ -464,7 +600,12 @@ type Step = {
 
 export function HmcTrajectories() {
   const t = useTokens()
-  const { values: v, set } = useParams({ target: 'banana' as TargetName, sampler: 'HMC' as SamplerName, eps: 0.25, L: 20 })
+  const { values: v, set } = useParams({
+    target: 'banana' as TargetName,
+    sampler: 'HMC' as SamplerName,
+    eps: 0.25,
+    L: 20,
+  })
   const spec = targetSpec(v.target)
   const [starts, setStarts] = useState<Record<TargetName, P2>>(() => ({
     banana: targetSpec('banana').start,
@@ -481,7 +622,16 @@ export function HmcTrajectories() {
     const key = keyFromPath(0, 'lab/hmc-trajectories')
     let state = kernel.init(spec.fromPlot(start))
     const steps: Step[] = [
-      { sample: start, trajectory: [], energies: [], energyError: Number.NaN, accepted: true, divergent: false, treeDepth: 0, acceptance: Number.NaN },
+      {
+        sample: start,
+        trajectory: [],
+        energies: [],
+        energyError: Number.NaN,
+        accepted: true,
+        divergent: false,
+        treeDepth: 0,
+        acceptance: Number.NaN,
+      },
     ]
     for (let i = 0; i < ITERATIONS; i++) {
       const tr = kernel.step(foldIn(key, i), state)
@@ -559,7 +709,8 @@ export function HmcTrajectories() {
           : []
       return cartesian([lines(curves)], {
         figure: fig,
-        title: v.sampler === 'NUTS' ? 'NUTS keeps no trajectory (an engine gap)' : i === 0 ? 'no trajectory yet' : undefined,
+        title:
+          v.sampler === 'NUTS' ? 'NUTS keeps no trajectory (an engine gap)' : i === 0 ? 'no trajectory yet' : undefined,
         x: { label: 'leapfrog step', ...(curves.length ? {} : { limits: [0, 1] }) },
         y: { label: 'H', ...(curves.length ? {} : { limits: [0, 1] }) },
         legend: false,
@@ -586,11 +737,28 @@ export function HmcTrajectories() {
       controls={
         <Controls>
           <Row label="1 · target">
-            <Choice label="target" value={v.target} onChange={(target: TargetName) => set({ target })} options={[...TARGET_NAMES]} />
+            <Choice
+              label="target"
+              value={v.target}
+              onChange={(target: TargetName) => set({ target })}
+              options={[...TARGET_NAMES]}
+            />
           </Row>
           <Row label="2 · sampler">
-            <Choice label="sampler" value={v.sampler} onChange={(sampler: SamplerName) => set({ sampler })} options={SAMPLERS} />
-            <NumberField label="step size ε" value={v.eps} onChange={(eps) => set({ eps })} min={0.01} max={1.5} step={0.01} />
+            <Choice
+              label="sampler"
+              value={v.sampler}
+              onChange={(sampler: SamplerName) => set({ sampler })}
+              options={SAMPLERS}
+            />
+            <NumberField
+              label="step size ε"
+              value={v.eps}
+              onChange={(eps) => set({ eps })}
+              min={0.01}
+              max={1.5}
+              step={0.01}
+            />
             {v.sampler === 'HMC' && (
               <NumberField label="leapfrog steps L" value={v.L} onChange={(L) => set({ L })} min={1} max={80} integer />
             )}
@@ -608,7 +776,12 @@ export function HmcTrajectories() {
           aspect={1.4}
           build={buildPath}
           overlay={
-            <StartHandle at={start} box={spec.box} onChange={(p) => setStarts((s) => ({ ...s, [v.target]: p }))} t={t} />
+            <StartHandle
+              at={start}
+              box={spec.box}
+              onChange={(p) => setStarts((s) => ({ ...s, [v.target]: p }))}
+              t={t}
+            />
           }
         />
         <ResponsiveChart aspect={2.6} narrowAspect={1.8} build={buildEnergy} />
@@ -679,11 +852,29 @@ export function WarmupAdaptation() {
           ? [
               points([
                 { name: 'acceptance (whole run)', x: r.iteration, y: r.accept, colour: t.muted, size: 3, opacity: 0.4 },
-                { name: 'acceptance statistic', x: r.iteration.slice(0, i), y: r.accept.slice(0, i), colour: slot(t, 0), size: 4 },
+                {
+                  name: 'acceptance statistic',
+                  x: r.iteration.slice(0, i),
+                  y: r.accept.slice(0, i),
+                  colour: slot(t, 0),
+                  size: 4,
+                },
               ]),
               lines([
-                { name: 'running mean (whole run)', x: r.iteration, y: r.runningMean, colour: t.muted, width: 1, opacity: 0.5 },
-                { name: 'running mean (warmup)', x: r.iteration.slice(0, i), y: r.runningMean.slice(0, i), colour: slot(t, 1) },
+                {
+                  name: 'running mean (whole run)',
+                  x: r.iteration,
+                  y: r.runningMean,
+                  colour: t.muted,
+                  width: 1,
+                  opacity: 0.5,
+                },
+                {
+                  name: 'running mean (warmup)',
+                  x: r.iteration.slice(0, i),
+                  y: r.runningMean.slice(0, i),
+                  colour: slot(t, 1),
+                },
                 { name: 'δ', x: [0, N], y: [v.delta, v.delta], colour: t.muted, dash: 'dashed' },
                 { name: 'end of warmup', x: [w, w], y: [0, 1], colour: t.muted, dash: 'dashed' },
               ]),
@@ -717,18 +908,50 @@ export function WarmupAdaptation() {
       controls={
         <Controls>
           <Row label="1 · target">
-            <Choice label="target" value={v.target} onChange={(target: TargetName) => set({ target })} options={[...TARGET_NAMES]} />
+            <Choice
+              label="target"
+              value={v.target}
+              onChange={(target: TargetName) => set({ target })}
+              options={[...TARGET_NAMES]}
+            />
           </Row>
           <Row label="2 · sampler">
-            <Choice label="sampler" value={v.sampler} onChange={(sampler: SamplerName) => set({ sampler })} options={['NUTS', 'HMC']} />
+            <Choice
+              label="sampler"
+              value={v.sampler}
+              onChange={(sampler: SamplerName) => set({ sampler })}
+              options={['NUTS', 'HMC']}
+            />
             {v.sampler === 'HMC' && (
               <NumberField label="leapfrog steps L" value={v.L} onChange={(L) => set({ L })} min={1} max={40} integer />
             )}
           </Row>
           <Row label="3 · adaptation">
-            <NumberField label="initial step size ε₀" value={v.eps0} onChange={(eps0) => set({ eps0 })} min={0.01} max={2} step={0.01} />
-            <NumberField label="target acceptance δ" value={v.delta} onChange={(delta) => set({ delta })} min={0.5} max={0.95} step={0.01} />
-            <NumberField label="warmup steps" value={v.warmup} onChange={(warmup) => set({ warmup })} min={20} max={300} step={10} integer />
+            <NumberField
+              label="initial step size ε₀"
+              value={v.eps0}
+              onChange={(eps0) => set({ eps0 })}
+              min={0.01}
+              max={2}
+              step={0.01}
+            />
+            <NumberField
+              label="target acceptance δ"
+              value={v.delta}
+              onChange={(delta) => set({ delta })}
+              min={0.5}
+              max={0.95}
+              step={0.01}
+            />
+            <NumberField
+              label="warmup steps"
+              value={v.warmup}
+              onChange={(warmup) => set({ warmup })}
+              min={20}
+              max={300}
+              step={10}
+              integer
+            />
           </Row>
           <div className="w-full">
             <Player controller={pb} stamp={(f) => `4 · iteration ${f}`} />
@@ -763,7 +986,9 @@ export function LangevinBias() {
     (fig: Figure) =>
       cartesian(
         [
-          ...(r ? [histogram(r.ula, { bins: EDGES, density: true, name: 'ULA draws', colour: slot(t, 0), opacity: 0.6 })] : []),
+          ...(r
+            ? [histogram(r.ula, { bins: EDGES, density: true, name: 'ULA draws', colour: slot(t, 0), opacity: 0.6 })]
+            : []),
           lines([
             ...(r ? [{ name: 'MALA draws', x: centres, y: malaDensity, colour: slot(t, 1), markers: true }] : []),
             { name: 'target N(0, 1)', x: DENSITY_X, y: DENSITY_Y, colour: t.fg, width: 2 },
@@ -785,10 +1010,22 @@ export function LangevinBias() {
                   { name: 'MALA variance', x: H_GRID, y: c.m, colour: slot(t, 1), markers: true },
                 ]
               : []),
-            { name: 'target variance 1', x: [H_GRID[0] ?? 0.05, H_GRID.at(-1) ?? 1.5], y: [1, 1], colour: t.muted, dash: 'dashed' as const },
+            {
+              name: 'target variance 1',
+              x: [H_GRID[0] ?? 0.05, H_GRID.at(-1) ?? 1.5],
+              y: [1, 1],
+              colour: t.muted,
+              dash: 'dashed' as const,
+            },
           ]),
         ],
-        { figure: fig, title: c ? undefined : 'sweeping step sizes…', x: { label: 'step size h', limits: [0, 1.55] }, y: { label: 'variance' }, legend: true },
+        {
+          figure: fig,
+          title: c ? undefined : 'sweeping step sizes…',
+          x: { label: 'step size h', limits: [0, 1.55] },
+          y: { label: 'variance' },
+          legend: true,
+        },
       ),
     [c, t],
   )
@@ -815,7 +1052,18 @@ export function LangevinBias() {
         <ResponsiveChart
           aspect={1.2}
           build={buildVariance}
-          overlay={<DraggableLine axis="x" value={v.h} min={0.05} max={1.5} step={0.05} onChange={(h) => set({ h })} label={`h = ${f3(v.h)}`} colour={t.fg} />}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={v.h}
+              min={0.05}
+              max={1.5}
+              step={0.05}
+              onChange={(h) => set({ h })}
+              label={`h = ${f3(v.h)}`}
+              colour={t.fg}
+            />
+          }
         />
       </div>
     </FigureFrame>
@@ -836,11 +1084,33 @@ export function Diagnostics() {
       controls={
         <Controls>
           <Row label="1 · chains">
-            <NumberField label="chains" value={v.chains} onChange={(chains) => set({ chains })} min={1} max={8} integer />
-            <NumberField label="steps per chain" value={v.steps} onChange={(steps) => set({ steps })} min={50} max={5000} step={50} integer />
+            <NumberField
+              label="chains"
+              value={v.chains}
+              onChange={(chains) => set({ chains })}
+              min={1}
+              max={8}
+              integer
+            />
+            <NumberField
+              label="steps per chain"
+              value={v.steps}
+              onChange={(steps) => set({ steps })}
+              min={50}
+              max={5000}
+              step={50}
+              integer
+            />
           </Row>
           <Row label="2 · proposal">
-            <NumberField label="proposal scale σ" value={v.scale} onChange={(scale) => set({ scale })} min={0.05} max={3} step={0.05} />
+            <NumberField
+              label="proposal scale σ"
+              value={v.scale}
+              onChange={(scale) => set({ scale })}
+              min={0.05}
+              max={3}
+              step={0.05}
+            />
           </Row>
         </Controls>
       }
@@ -893,7 +1163,13 @@ export function ParticleFilter() {
               ]),
             ]
           : [],
-        { figure: fig, title: r ? undefined : 'filtering…', x: { label: 't', limits: [0, PF_T - 1] }, y: { label: 'x' }, legend: true },
+        {
+          figure: fig,
+          title: r ? undefined : 'filtering…',
+          x: { label: 't', limits: [0, PF_T - 1] },
+          y: { label: 'x' },
+          legend: true,
+        },
       ),
     [r, at, t],
   )
@@ -905,10 +1181,18 @@ export function ParticleFilter() {
           ? [
               lines([
                 { name: 'ESS', x: TIMES, y: r.ess, colour: slot(t, 0) },
-                { name: 'threshold', x: [0, PF_T - 1], y: [v.threshold * v.N, v.threshold * v.N], colour: t.muted, dash: 'dashed' },
+                {
+                  name: 'threshold',
+                  x: [0, PF_T - 1],
+                  y: [v.threshold * v.N, v.threshold * v.N],
+                  colour: t.muted,
+                  dash: 'dashed',
+                },
                 { name: 't', x: [at, at], y: [0, v.N], colour: t.fg, width: 1 },
               ]),
-              points([{ name: 'resampled after', x: rx, y: rx.map((k) => r.ess[k] ?? 0), colour: slot(t, 1), size: 6 }]),
+              points([
+                { name: 'resampled after', x: rx, y: rx.map((k) => r.ess[k] ?? 0), colour: slot(t, 1), size: 6 },
+              ]),
             ]
           : [],
         { figure: fig, x: { label: 't', limits: [0, PF_T - 1] }, y: { label: 'ESS', limits: [0, v.N] }, legend: true },
@@ -932,9 +1216,29 @@ export function ParticleFilter() {
       controls={
         <Controls>
           <Row label="1 · filter">
-            <NumberField label="particles N" value={v.N} onChange={(N) => set({ N })} min={20} max={3000} step={10} integer />
-            <Choice label="resampling" value={v.scheme} onChange={(scheme: filtering.Resampling) => set({ scheme })} options={[...RESAMPLING]} />
-            <NumberField label="resample when ESS / N <" value={v.threshold} onChange={(threshold) => set({ threshold })} min={0} max={1} step={0.05} />
+            <NumberField
+              label="particles N"
+              value={v.N}
+              onChange={(N) => set({ N })}
+              min={20}
+              max={3000}
+              step={10}
+              integer
+            />
+            <Choice
+              label="resampling"
+              value={v.scheme}
+              onChange={(scheme: filtering.Resampling) => set({ scheme })}
+              options={[...RESAMPLING]}
+            />
+            <NumberField
+              label="resample when ESS / N <"
+              value={v.threshold}
+              onChange={(threshold) => set({ threshold })}
+              min={0}
+              max={1}
+              step={0.05}
+            />
           </Row>
           <div className="w-full">
             <Player controller={pb} stamp={(f) => `2 · time t = ${f}`} />

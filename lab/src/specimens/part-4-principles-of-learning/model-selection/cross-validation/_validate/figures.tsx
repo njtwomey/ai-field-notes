@@ -28,11 +28,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import type { NestedInput, NestedRun } from './nested-study'

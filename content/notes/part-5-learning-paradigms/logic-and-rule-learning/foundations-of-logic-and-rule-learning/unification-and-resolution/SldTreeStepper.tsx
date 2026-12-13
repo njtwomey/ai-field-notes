@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { tidyTree } from 'omai-render/layout'
-import { FigureFrame, Player, Select, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, Player, usePlayback, useParams, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec, Tone } from '@/components/diagram/types'
 import { showBindings, showClause, showTerm } from '../../_shared/prolog-text'

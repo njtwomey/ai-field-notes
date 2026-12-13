@@ -96,7 +96,8 @@ export function KnnRegions() {
       ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
       range: RANGE,
       centre: 0.5,
-      label: 'fraction of neighbours in class 1',
+      // A short label in two lines: the colour bar takes the width of its longest line from the panel.
+      label: 'share in\nclass 1',
     })
   }, [pre, values.k, mode])
 
@@ -144,7 +145,7 @@ export function KnnRegions() {
       width="fill"
       height="auto"
       title="k-nearest neighbours: decision regions and the choice of k"
-      caption="Each class is a mixture of six Gaussian bumps; 100 training points per class. Left: shading is the fraction of the k nearest training points in class 1, and the classifier predicts class 1 where it exceeds one half. With k = 1 every training point owns a cell and training error is zero. Large k averages over a wide neighbourhood and smooths away real structure. Right: training and test error against k, with the Bayes error of the true mixture. Drag the line labelled k, or use the slider."
+      caption="Each class is a mixture of six Gaussian bumps; 100 training points per class. Left: shading (blue 0 to red 1) is the share of the k nearest training points that are in class 1, and the classifier predicts class 1 where it exceeds one half. With k = 1 every training point owns a cell and training error is zero. Large k averages over a wide neighbourhood and smooths away real structure. Right: training and test error against k, with the Bayes error of the true mixture. Drag the line labelled k, or use the slider."
       controls={
         <>
           <NumberField

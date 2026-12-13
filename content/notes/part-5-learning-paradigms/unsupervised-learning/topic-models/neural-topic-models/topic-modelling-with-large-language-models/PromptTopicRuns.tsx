@@ -49,31 +49,51 @@ export function PromptTopicRuns() {
   const span: [number, number] = [0.5, values.runs + 0.5]
 
   const buildSims = useCallback(
-    (fig: Figure) =>
-      cartesian(
+    (fig: Figure) => {
+      const between = histogram(sims.between, {
+        bins: BINS,
+        density: true,
+        name: 'pairs from different topics',
+        colour: t.tab1,
+        opacity: 0.6,
+      })
+      const within = histogram(sims.within, {
+        bins: BINS,
+        density: true,
+        name: 'pairs from the same topic',
+        colour: t.tab0,
+        opacity: 0.6,
+      })
+      const top = Math.max(between.extent.y?.[1] ?? 1, within.extent.y?.[1] ?? 1)
+      // The two threshold names, on the outer side of their lines so that close thresholds do not overprint.
+      const lowFirst = values.newTopic <= values.merge
+      const names = [
+        { x: values.newTopic, label: 'new-topic threshold', side: lowFirst ? 'left' : 'right' },
+        { x: values.merge, label: 'merge threshold', side: lowFirst ? 'right' : 'left' },
+      ] as const
+      return cartesian(
         [
-          histogram(sims.between, {
-            bins: BINS,
-            density: true,
-            name: 'pairs from different topics',
-            colour: t.tab1,
-            opacity: 0.6,
-          }),
-          histogram(sims.within, {
-            bins: BINS,
-            density: true,
-            name: 'pairs from the same topic',
-            colour: t.tab0,
-            opacity: 0.6,
-          }),
+          between,
+          within,
+          points(
+            names.map((n) => ({
+              x: [n.x],
+              y: [top * 1.1],
+              labels: [n.label],
+              labelPosition: n.side,
+              labelColour: t.fg,
+              symbol: 'none',
+            })),
+          ),
         ],
         {
           figure: fig,
           x: { label: 'cosine similarity of two documents', limits: [-0.4, 1] },
-          y: { label: 'density' },
+          y: { label: 'density', limits: [0, top * 1.25] },
         },
-      ),
-    [sims, t],
+      )
+    },
+    [sims, values.newTopic, values.merge, t],
   )
 
   const buildCounts = useCallback(
@@ -208,7 +228,6 @@ export function PromptTopicRuns() {
                 min={-0.2}
                 max={0.95}
                 step={0.01}
-                label="new-topic threshold"
               />
               <DraggableLine
                 axis="x"
@@ -217,7 +236,6 @@ export function PromptTopicRuns() {
                 min={0}
                 max={0.99}
                 step={0.01}
-                label="merge threshold"
               />
             </>
           }

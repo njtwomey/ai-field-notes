@@ -199,7 +199,6 @@ export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
             max={400}
             integer
             ladder={[60, 100, 200, 300]}
-            slider={false}
           />
           <NumberField
             label="repeats r of 10-fold CV"
@@ -209,7 +208,6 @@ export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
             max={10}
             integer
             ladder={[1, 5, 10]}
-            slider={false}
           />
           <NumberField
             label="noise on B's inputs"
@@ -218,7 +216,6 @@ export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
             min={0}
             max={1}
             ladder={[0, 0.3, 0.6]}
-            slider={false}
           />
           <NumberField
             label="simulated data sets"
@@ -228,7 +225,6 @@ export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
             max={1000}
             integer
             ladder={[40, 100, 300]}
-            slider={false}
           />
         </>
       }

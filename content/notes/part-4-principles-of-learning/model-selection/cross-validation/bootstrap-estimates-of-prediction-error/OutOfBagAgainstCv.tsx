@@ -107,7 +107,6 @@ export function OutOfBagAgainstCv() {
             max={400}
             integer
             ladder={[50, 100, 200, 400]}
-            slider={false}
           />
           <NumberField
             label="trees B"
@@ -117,7 +116,6 @@ export function OutOfBagAgainstCv() {
             max={200}
             integer
             ladder={[10, 30, 100]}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -127,7 +125,6 @@ export function OutOfBagAgainstCv() {
             max={30}
             integer
             ladder={[4, 6, 16]}
-            slider={false}
           />
         </>
       }

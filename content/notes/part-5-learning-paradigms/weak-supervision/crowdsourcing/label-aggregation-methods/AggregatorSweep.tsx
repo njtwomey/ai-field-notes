@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -155,7 +155,6 @@ export function AggregatorSweep() {
               min={1}
               max={9}
               integer
-              slider={false}
             />
           ) : (
             <NumberField
@@ -165,7 +164,6 @@ export function AggregatorSweep() {
               min={0}
               max={0.8}
               step={0.1}
-              slider={false}
             />
           )}
           <NumberField
@@ -175,7 +173,6 @@ export function AggregatorSweep() {
             min={0}
             max={0.5}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="classes K"
@@ -184,7 +181,6 @@ export function AggregatorSweep() {
             min={2}
             max={6}
             integer
-            slider={false}
           />
           <NumberField
             label="skill"
@@ -194,17 +190,8 @@ export function AggregatorSweep() {
             max={20}
             step={0.5}
             ladder={[1, 4, 10]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

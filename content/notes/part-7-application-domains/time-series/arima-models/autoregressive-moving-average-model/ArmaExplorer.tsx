@@ -20,7 +20,7 @@ function correlogram(fig: Figure, t: Tokens, label: string, sample: number[], tr
         : []),
       lines([
         {
-          name: '±1.96/√n',
+          name: '$\\pm 1.96/\\sqrt{n}$',
           x: [0.5, H + 0.5, Number.NaN, 0.5, H + 0.5],
           y: [band, band, Number.NaN, -band, -band],
           colour: t.muted,
@@ -28,7 +28,7 @@ function correlogram(fig: Figure, t: Tokens, label: string, sample: number[], tr
         },
       ]),
     ],
-    { figure: fig, x: { label: 'lag h', limits: [0.5, H + 0.5] }, y: { label, limits: [-1, 1] } },
+    { figure: fig, x: { label: 'lag $h$', limits: [0.5, H + 0.5] }, y: { label, limits: [-1, 1] } },
   )
 }
 
@@ -63,10 +63,10 @@ export function ArmaExplorer() {
 
   const buildPath = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'x_t', x: r.t, y: r.x, colour: t.tab0 }])], {
+      cartesian([lines([{ name: '$x_t$', x: r.t, y: r.x, colour: t.tab0 }])], {
         figure: fig,
-        x: { label: 't', limits: xRange },
-        y: { label: 'x_t', limits: yRange },
+        x: { label: '$t$', limits: xRange },
+        y: { label: '$x_t$', limits: yRange },
       }),
     [r, t, xRange, yRange],
   )
@@ -84,12 +84,12 @@ export function ArmaExplorer() {
       title="ARMA(2, 2) explorer"
       controls={
         <>
-          {field('φ₁', phi1, (v) => set({ phi1: v }), -1.9, 1.9)}
-          {field('φ₂', phi2, (v) => set({ phi2: v }), -0.95, 0.95)}
-          {field('θ₁', theta1, (v) => set({ theta1: v }), -1.5, 1.5)}
-          {field('θ₂', theta2, (v) => set({ theta2: v }), -0.95, 0.95)}
+          {field('$\\phi_1$', phi1, (v) => set({ phi1: v }), -1.9, 1.9)}
+          {field('$\\phi_2$', phi2, (v) => set({ phi2: v }), -0.95, 0.95)}
+          {field('$\\theta_1$', theta1, (v) => set({ theta1: v }), -1.5, 1.5)}
+          {field('$\\theta_2$', theta2, (v) => set({ theta2: v }), -0.95, 0.95)}
           <NumberField
-            label="length n"
+            label="length $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={50}
@@ -110,7 +110,7 @@ export function ArmaExplorer() {
           value: `${Number.isFinite(maModulus) ? formatNumber(maModulus) : '∞'} (${invertible ? 'invertible' : 'not invertible'})`,
         },
       ]}
-      caption="The sliders set x_t = φ₁x_{t−1} + φ₂x_{t−2} + ε_t + θ₁ε_{t−1} + θ₂ε_{t−2} with unit-variance Gaussian noise. Bars are the sample ACF and PACF of the simulated path; dots are the model's theoretical values; dashed lines are the ±1.96/√n band for white noise. With θ₁ = θ₂ = 0 (pure AR) the PACF cuts off after the last non-zero φ. With φ₁ = φ₂ = 0 (pure MA) the ACF cuts off after the last non-zero θ. A mixed model tails off in both. Outside the stationarity region the path explodes and the theoretical values are undefined."
+      caption="The sliders set $x_t = \phi_1 x_{t-1} + \phi_2 x_{t-2} + \varepsilon_t + \theta_1 \varepsilon_{t-1} + \theta_2 \varepsilon_{t-2}$ with unit-variance Gaussian noise. Bars are the sample ACF and PACF of the simulated path; dots are the model's theoretical values; dashed lines are the $\pm 1.96/\sqrt{n}$ band for white noise. With $\theta_1 = \theta_2 = 0$ (pure AR) the PACF cuts off after the last non-zero $\phi$. With $\phi_1 = \phi_2 = 0$ (pure MA) the ACF cuts off after the last non-zero $\theta$. A mixed model tails off in both. Outside the stationarity region the path explodes and the theoretical values are undefined."
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildPath} />

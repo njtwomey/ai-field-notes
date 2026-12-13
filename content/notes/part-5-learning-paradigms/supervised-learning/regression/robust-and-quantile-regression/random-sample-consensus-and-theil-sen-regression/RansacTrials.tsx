@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
@@ -10,6 +9,7 @@ import {
   useParams,
   usePlayback,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { CLEAN_LINE, type OutlierKind, outlierLine, ransacTrace } from '../_shared/consensus'
@@ -152,7 +152,6 @@ export function RansacTrials() {
             step={1}
             integer
             ladder={[10, 50, 100, 500]}
-            slider={false}
           />
           <NumberField
             label="stop probability p"

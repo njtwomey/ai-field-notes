@@ -7,10 +7,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -137,15 +137,7 @@ export function ResidualStages() {
               onChange={(v) => set({ codewords: v })}
             />
             <NumberField label="stages D" value={levels} onChange={(v) => set({ levels: v })} min={1} max={5} integer />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </ControlPanel>
           <Player controller={playback} stamp={(s) => `stage ${s + 1} of ${levels}`} />
         </div>

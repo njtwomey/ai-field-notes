@@ -113,7 +113,6 @@ export function TeacherStudent() {
             min={0}
             max={0.9999}
             ladder={[0, 0.9, 0.97, 0.99, 0.999]}
-            slider={false}
           />
           <NumberField
             label="consistency weight λ"
@@ -122,7 +121,6 @@ export function TeacherStudent() {
             min={0}
             max={200}
             ladder={[10, 30, 100]}
-            slider={false}
           />
           <NumberField
             label="input noise sd σ"
@@ -131,7 +129,6 @@ export function TeacherStudent() {
             min={0}
             max={0.5}
             ladder={[0.05, 0.1, 0.2]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -141,7 +138,6 @@ export function TeacherStudent() {
             max={2000}
             integer
             ladder={[200, 600, 1200]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -150,7 +146,6 @@ export function TeacherStudent() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

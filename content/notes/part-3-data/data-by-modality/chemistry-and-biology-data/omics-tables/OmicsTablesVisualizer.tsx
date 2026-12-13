@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'mean_variance' | 'batch_correction' | 'fdr_selection'
 
@@ -194,7 +194,7 @@ export function OmicsTablesVisualizer() {
       title="Omics Tables: Count Dispersion, Batch Confounding, and Multiple Hypothesis Testing"
       controls={
         <>
-          <Select label="omics analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select width="fill" label="omics analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField
             label="dispersion scale α (x0.05) / batch shift delta / FDR target q (%)"
             value={param1}

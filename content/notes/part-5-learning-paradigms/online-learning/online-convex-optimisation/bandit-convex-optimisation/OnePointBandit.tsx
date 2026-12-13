@@ -64,9 +64,9 @@ export function OnePointBandit() {
         run
           ? [
               points([
-                { name: 'targets c_t', x: ts, y: run.targets.slice(0, n), colour: t.muted, size: 3, opacity: 0.4 },
+                { name: 'targets $c_t$', x: ts, y: run.targets.slice(0, n), colour: t.muted, size: 3, opacity: 0.4 },
                 {
-                  name: 'played y_t = x_t ± δ',
+                  name: 'played $y_t = x_t \\pm \\delta$',
                   x: ts,
                   y: run.plays.slice(0, n),
                   colour: learnerColour(t, 'bandit'),
@@ -76,7 +76,7 @@ export function OnePointBandit() {
               ]),
               lines([
                 {
-                  name: 'bandit centre x_t',
+                  name: 'bandit centre $x_t$',
                   x: ts,
                   y: run.centres.slice(0, n),
                   colour: learnerColour(t, 'bandit'),
@@ -146,13 +146,15 @@ export function OnePointBandit() {
                   opacity: op,
                 },
               ]),
-              points([{ name: 'current δ', x: [delta], y: [current], colour: t.fg, symbol: 'diamond', size: 12 }]),
+              points([
+                { name: 'current $\\delta$', x: [delta], y: [current], colour: t.fg, symbol: 'diamond', size: 12 },
+              ]),
             ]
           : [],
         {
           figure: fig,
-          x: { label: 'exploration radius δ', scale: 'log', limits: [0.01, 0.8] },
-          y: { label: 'mean regret after T rounds', limits: y },
+          x: { label: 'exploration radius $\\delta$', scale: 'log', limits: [0.01, 0.8] },
+          y: { label: 'mean regret after $T$ rounds', limits: y },
         },
       )
     },
@@ -166,11 +168,11 @@ export function OnePointBandit() {
       width="fill"
       height="auto"
       title="Gradient descent from one loss value per round"
-      caption="Quadratic losses f_t(x) = (x − c_t)² on [−1, 1], with targets c_t scattered around a centre (drag the horizontal line). The bandit learner keeps a centre x_t, plays y_t = x_t + δu_t with u_t = ±1 at random, sees only f_t(y_t), and steps on the one-point estimate f_t(y_t)u_t/δ. Top left: the first 300 rounds; the played points sit δ above or below the centre, and the full-information learner (blue) is shown for comparison. Top right: regret against the best fixed point, the bandit's averaged over 20 runs. Bottom: the bandit's regret after T rounds against δ, at the current η. A small δ makes the estimate's variance, of order (f/δ)², swamp the step; a large δ pays the exploration cost δ² in every round, because the played point is never the centre."
+      caption="Quadratic losses $f_t(x) = (x - c_t)^2$ on [−1, 1], with targets $c_t$ scattered around a centre (drag the horizontal line). The bandit learner keeps a centre $x_t$, plays $y_t = x_t + \delta u_t$ with $u_t = \pm 1$ at random, sees only $f_t(y_t)$, and steps on the one-point estimate $f_t(y_t) u_t / \delta$. Top left: the first 300 rounds; the played points sit $\delta$ above or below the centre, and the full-information learner (blue) is shown for comparison. Top right: regret against the best fixed point, the bandit's averaged over 20 runs. Bottom: the bandit's regret after $T$ rounds against $\delta$, at the current $\eta$. A small $\delta$ makes the estimate's variance, of order $(f/\delta)^2$, swamp the step; a large $\delta$ pays the exploration cost $\delta^2$ in every round, because the played point is never the centre."
       controls={
         <>
           <NumberField
-            label="exploration radius δ"
+            label="exploration radius $\delta$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0.01}
@@ -179,7 +181,7 @@ export function OnePointBandit() {
             ladder={[0.03, 0.1, 0.3]}
           />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.0001}
@@ -188,7 +190,7 @@ export function OnePointBandit() {
             ladder={[0.001, 0.003, 0.01]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={300}

@@ -182,7 +182,6 @@ export function HyperSine() {
             step={1}
             integer
             ladder={[8, 32, 64, 128]}
-            slider={false}
           />
           <NumberField
             label="points per task"
@@ -193,7 +192,6 @@ export function HyperSine() {
             step={1}
             integer
             ladder={[10, 20, 40]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -204,7 +202,6 @@ export function HyperSine() {
             step={10}
             integer
             ladder={[200, 500, 1000]}
-            slider={false}
           />
           <NumberField
             label="learning rate (Adam)"
@@ -214,7 +211,6 @@ export function HyperSine() {
             max={0.05}
             step={0.0005}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField
             label="seed"

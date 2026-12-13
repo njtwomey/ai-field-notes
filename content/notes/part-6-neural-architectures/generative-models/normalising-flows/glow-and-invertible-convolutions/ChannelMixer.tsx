@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { bijectors } from 'omai-engine/dists'
 import { slogdet } from 'omai-engine/numerics/linalg'

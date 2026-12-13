@@ -45,7 +45,7 @@ export function GroupLassoPaths() {
         const g = GROUP_OF_COLUMN[j]
         const noise = g > 3
         return {
-          name: noise ? 'x₂, x₃ (no effect)' : GROUPED_FEATURES[g].name + (g < 3 ? ' dummies' : ''),
+          name: noise ? '$x_2, x_3$ (no effect)' : g < 3 ? `${GROUPED_FEATURES[g].name} dummies` : '$x_1$',
           x: logs,
           y: coef[j],
           colour: groupColour(t, g),
@@ -59,7 +59,7 @@ export function GroupLassoPaths() {
     (coef: number[][]) => (fig: Figure) =>
       cartesian([lines(curvesOf(coef))], {
         figure: fig,
-        x: { label: 'log₁₀ α', limits: xLimits },
+        x: { label: '$\\log_{10} \\alpha$', limits: xLimits },
         y: { label: 'coefficient', limits: [yLimits[0], yLimits[1]] },
       }),
     [curvesOf, xLimits, yLimits],
@@ -76,7 +76,7 @@ export function GroupLassoPaths() {
       onChange={(x) => set({ index: nearest(logs, x) })}
       min={xLimits[0]}
       max={xLimits[1]}
-      label="α"
+      label="$\alpha$"
     />
   )
 
@@ -85,11 +85,11 @@ export function GroupLassoPaths() {
       width="fill"
       height="auto"
       title="Whole groups against single columns"
-      caption="One regression with three categorical features one-hot encoded against their first level (A with 4 levels, B with 3, C with 5) and three continuous features. A, C and x₁ have effects; B, x₂ and x₃ do not. Left: the group-lasso path with weights √p_g; right: the lasso path on the same penalty grid. Drag the vertical line in either panel to move α. The group lasso brings every dummy column of a feature into the model at the same α. The lasso admits columns one at a time, so over long stretches of the path it keeps some levels of A or C and sets the others equal to the reference level."
+      caption="One regression with three categorical features one-hot encoded against their first level (A with 4 levels, B with 3, C with 5) and three continuous features. A, C and $x_1$ have effects; B, $x_2$ and $x_3$ do not. Left: the group-lasso path with weights $\sqrt{p_g}$; right: the lasso path on the same penalty grid. Drag the vertical line in either panel to move $\alpha$. The group lasso brings every dummy column of a feature into the model at the same $\alpha$. The lasso admits columns one at a time, so over long stretches of the path it keeps some levels of A or C and sets the others equal to the reference level."
       controls={
         <>
           <NumberField
-            label="rows n"
+            label="rows $n$"
             integer
             value={values.n}
             onChange={(v) => set({ n: v })}
@@ -99,7 +99,7 @@ export function GroupLassoPaths() {
             ladder={[40, 80, 120, 250, 500, 1000]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}
@@ -107,7 +107,7 @@ export function GroupLassoPaths() {
             step={0.1}
           />
           <NumberField
-            label="penalty α"
+            label="penalty $\alpha$"
             integer
             value={k}
             onChange={(v) => set({ index: v })}

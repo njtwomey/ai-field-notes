@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Choice,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { type Distribution, logNormal, normal } from 'omai-engine/dists'
 import { pinball } from 'omai-engine/losses'
@@ -31,7 +39,17 @@ const DIST_OPTIONS: { value: Dist; label: string }[] = [
 
 /** Expected pinball loss E[rho_tau(Y - q)], by a Riemann sum of the loss against a density given on Y_GRID. */
 const expectedLoss = (density: number[], tau: number, q: number) =>
-  DY * item(dot(pinball(Y_GRID.map(() => q), Y_GRID, { tau, reduction: 'none' }), density))
+  DY *
+  item(
+    dot(
+      pinball(
+        Y_GRID.map(() => q),
+        Y_GRID,
+        { tau, reduction: 'none' },
+      ),
+      density,
+    ),
+  )
 
 /** A top that only grows (aifn `hold: 'union'` on an axis from 0). */
 function useHeldTop(peak: number): number {
@@ -67,7 +85,11 @@ export function PinballExplorer() {
           lines([{ name: 'expected pinball loss', x: Q_GRID, y: curve, colour: t.tab0, width: 2 }]),
           points([{ name: 'minimum: the τ-quantile', x: [best], y: [lossAtBest], colour: t.fg, size: 9 }]),
         ],
-        { figure: fig, x: { label: 'forecast q', limits: [2, 26] }, y: { label: 'expected loss', limits: [0, lossTop * 1.05] } },
+        {
+          figure: fig,
+          x: { label: 'forecast q', limits: [2, 26] },
+          y: { label: 'expected loss', limits: [0, lossTop * 1.05] },
+        },
       ),
     [curve, best, lossAtBest, t, lossTop],
   )
@@ -76,7 +98,16 @@ export function PinballExplorer() {
       cartesian(
         [
           lines([{ name: 'density of Y', x: Y_GRID, y: density, colour: t.tab1, width: 2 }]),
-          band([{ name: 'P(Y ≤ q)', x: below.x, lower: below.x.map(() => 0), upper: below.y, colour: t.tab1, opacity: 0.25 }]),
+          band([
+            {
+              name: 'P(Y ≤ q)',
+              x: below.x,
+              lower: below.x.map(() => 0),
+              upper: below.y,
+              colour: t.tab1,
+              opacity: 0.25,
+            },
+          ]),
         ],
         { figure: fig, x: { label: 'y', limits: [2, 26] }, y: { label: 'density', limits: [0, densityTop * 1.05] } },
       ),

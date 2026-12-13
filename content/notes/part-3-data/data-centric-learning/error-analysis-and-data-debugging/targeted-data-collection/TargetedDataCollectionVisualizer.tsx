@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'collection_efficiency' | 'shortcut_attenuation' | 'flywheel_yield'
 
@@ -167,7 +167,7 @@ export function TargetedDataCollectionVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="rare slice natural prevalence pi_k (%)"
+            label="rare slice natural prevalence $\pi_k$ (%)"
             value={values.slicePrevalence}
             onChange={(v) => set({ slicePrevalence: v })}
             min={0.5}

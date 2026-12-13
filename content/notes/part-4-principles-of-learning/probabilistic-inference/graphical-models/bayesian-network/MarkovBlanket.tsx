@@ -1,4 +1,4 @@
-import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { FigureFrame, useParams, Select } from 'omai-render/react'
 import { link, variable } from '@/components/diagram/components'
 import { Diagram } from '@/components/diagram/Diagram'
 

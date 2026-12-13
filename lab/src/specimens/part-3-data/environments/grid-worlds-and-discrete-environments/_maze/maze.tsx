@@ -13,18 +13,18 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { worldView } from 'omai-render/gym'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
   SceneView,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { divergingRamp, interpolateColours } from 'omai-render/theme'
 

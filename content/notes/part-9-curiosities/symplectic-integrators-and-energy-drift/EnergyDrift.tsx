@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, type Layer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
@@ -10,6 +9,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useKeptPlayback } from '../_shared/figure'
@@ -192,7 +192,6 @@ export function EnergyDrift() {
               min={0.001}
               max={0.5}
               ladder={[0.01, 0.02, 0.05, 0.1, 0.2]}
-              slider={false}
             />
             <NumberField
               label="periods"
@@ -202,7 +201,6 @@ export function EnergyDrift() {
               max={1000}
               integer
               ladder={[10, 100, 200, 500, 1000]}
-              slider={false}
             />
             <Choice label="symplectic method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
             <Toggle label="log |H − H₀|" value={logScale} onChange={(v) => set({ logScale: v })} />

@@ -120,7 +120,6 @@ export function GpOrdinal() {
             min={0.2}
             max={3}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="noise σ"
@@ -129,7 +128,6 @@ export function GpOrdinal() {
             min={0.05}
             max={1}
             step={0.01}
-            slider={false}
           />
         </>
       }

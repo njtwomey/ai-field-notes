@@ -6,10 +6,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { beamSearchAlgorithm, decodingAlgorithm, type BeamState, type DecodeState } from 'omai-engine/nn'
@@ -256,7 +256,6 @@ export function DecodingStrategiesExplorer() {
                   max={1.8}
                   step={0.1}
                   ladder={[0.5, 0.8, 1.0, 1.2]}
-                  slider={false}
                 />
                 <NumberField
                   label="Nucleus top-p"
@@ -266,7 +265,6 @@ export function DecodingStrategiesExplorer() {
                   max={1.0}
                   step={0.05}
                   ladder={[0.5, 0.8, 0.9, 1.0]}
-                  slider={false}
                 />
                 <NumberField
                   label="Top-k (0 = off)"
@@ -277,7 +275,6 @@ export function DecodingStrategiesExplorer() {
                   step={2}
                   integer
                   ladder={[0, 4, 10]}
-                  slider={false}
                 />
               </>
             )}
@@ -291,7 +288,6 @@ export function DecodingStrategiesExplorer() {
                 step={1}
                 integer
                 ladder={[2, 3, 5]}
-                slider={false}
               />
             )}
           </div>

@@ -7,9 +7,9 @@ import {
   Player,
   Readouts,
   ResponsiveChart,
-  Select,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { weibull } from 'omai-engine/dists'
@@ -328,7 +328,7 @@ export function CoxExplorer() {
       caption="Interactive exploration of the Cox semiparametric model. In 'Survival curves' view, compare non-parametric Kaplan–Meier step curves, semiparametric Cox survival predictions (Breslow baseline), and true Weibull curves across treatment arms. In 'Partial likelihood' view, observe Newton's optimization steps on ℓ(β) and examine how Breslow vs Efron tie approximations diverge when event times are tied."
       controls={
         <>
-          <Select label="Explorer view" value={view} onChange={setView} options={VIEWS} />
+          <Select width="auto" label="Explorer view" value={view} onChange={setView} options={VIEWS} />
           <NumberField
             label="Treatment log HR β₁"
             value={treatmentBeta}
@@ -337,8 +337,9 @@ export function CoxExplorer() {
             step={0.1}
             onChange={setTreatmentBeta}
           />
-          <Select label="Ties handling" value={tiesMethod} onChange={setTiesMethod} options={TIES} />
+          <Select width="auto" label="Ties handling" value={tiesMethod} onChange={setTiesMethod} options={TIES} />
           <Select
+            width="auto"
             label="Round times"
             value={roundTies ? 'yes' : 'no'}
             onChange={(v) => setRoundTies(v === 'yes')}

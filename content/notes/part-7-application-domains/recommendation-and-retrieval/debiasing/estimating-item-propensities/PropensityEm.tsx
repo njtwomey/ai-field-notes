@@ -96,7 +96,11 @@ export function PropensityEm() {
             { name: `EM (model B), iteration ${iteration}`, x: ITEMS, y: normalise(s.beta), colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'item', limits: [1, 5] }, y: { label: 'per-user propensity π̂', limits: [0, 0.5] } },
+        {
+          figure: fig,
+          x: { label: 'item', limits: [1, 5] },
+          y: { label: 'per-user propensity $\\hat{\\pi}$', limits: [0, 0.5] },
+        },
       ),
     [base, s, iteration, t],
   )
@@ -111,7 +115,7 @@ export function PropensityEm() {
             ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
             centre: 0,
             range: [-1.2, 1.2],
-            label: 'ln E[r_ui]',
+            label: '$\\ln \\mathbb{E}[r_{ui}]$',
           }),
         ],
         { figure: fig, x: { label: 'item' }, y: { label: 'user' } },
@@ -125,11 +129,11 @@ export function PropensityEm() {
       height="auto"
       title="Exposure baseline and latent relevance"
       playback={playback}
-      caption="Left: the per-user item propensity π̂_ui = β_i / Σ_j β_j from the rank-1 Poisson fit (IPF) and from Gamma–Poisson EM. Right: the logarithm of the posterior mean relevance E[r_ui], so 0 means average relevance. User 3's six clicks on item 5 are attributed to relevance (E[r] > 1), and the other users' few clicks on item 5 to low relevance, so EM raises item 5's exposure baseline. A large shrinkage a forces every r_ui towards 1 and recovers IPF; a small a lets pairwise relevance absorb more. The player steps through the EM iterations from the IPF start."
+      caption="Left: the per-user item propensity $\hat{\pi}_{ui} = \beta_i / \sum_j \beta_j$ from the rank-1 Poisson fit (IPF) and from Gamma–Poisson EM. Right: the logarithm of the posterior mean relevance $\mathbb{E}[r_{ui}]$, so 0 means average relevance. User 3's six clicks on item 5 are attributed to relevance ($\mathbb{E}[r] > 1$), and the other users' few clicks on item 5 to low relevance, so EM raises item 5's exposure baseline. A large shrinkage $a$ forces every $r_{ui}$ towards 1 and recovers IPF; a small $a$ lets pairwise relevance absorb more. The player steps through the EM iterations from the IPF start."
       controls={
         <>
           <NumberField
-            label="shrinkage a"
+            label="shrinkage $a$"
             value={a}
             onChange={(v) => set({ a: v })}
             min={0.25}
@@ -145,9 +149,9 @@ export function PropensityEm() {
       readouts={[
         { label: 'marginal log-likelihood, IPF', value: formatNumber(marginalLogLik(base, a)) },
         { label: 'at this iteration', value: formatNumber(marginalLogLik(s, a)) },
-        { label: 'E[r] for user 3, item 5', value: formatNumber(Er[2][4]) },
+        { label: '$\\mathbb{E}[r]$ for user 3, item 5', value: formatNumber(Er[2][4]) },
         {
-          label: 'π̂ for item 5, IPF → EM',
+          label: '$\\hat{\\pi}$ for item 5, IPF → EM',
           value: `${formatNumber(normalise(base.beta)[4])} → ${formatNumber(normalise(s.beta)[4])}`,
         },
       ]}

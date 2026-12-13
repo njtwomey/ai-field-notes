@@ -44,7 +44,6 @@ export function GpOrdinalMap() {
             min={0.2}
             max={2.5}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="noise σ of the likelihood"
@@ -53,7 +52,6 @@ export function GpOrdinalMap() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
           <OrdinalDataControls
             spec={spec}

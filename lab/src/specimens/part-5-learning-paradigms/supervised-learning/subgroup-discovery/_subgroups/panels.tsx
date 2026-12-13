@@ -13,11 +13,11 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   Toggle,
   useOverlay,
   useTokens,
   type ReadoutItem,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'

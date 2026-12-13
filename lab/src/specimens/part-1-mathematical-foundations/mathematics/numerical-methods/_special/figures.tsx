@@ -18,7 +18,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { live, tex } from 'omai-render/maths'
-import { Equation, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Equation, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 
 /** n evenly spaced points from lo to hi, as numbers. */

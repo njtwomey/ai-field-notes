@@ -84,7 +84,6 @@ export function StagewiseAgainstLasso() {
           min={0.01}
           max={20}
           ladder={[0.05, 0.2, 1, 5]}
-          slider={false}
         />
       }
       readouts={[

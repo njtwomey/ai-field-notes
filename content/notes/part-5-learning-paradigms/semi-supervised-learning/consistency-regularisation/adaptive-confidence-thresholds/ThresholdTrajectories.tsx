@@ -7,9 +7,9 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { BLOB_NAMES, BoundaryMap, classColour } from '../_shared/BoundaryMap'
 import type { ConfidenceThresholdRule } from '../_shared/consistency-training'
@@ -198,7 +198,6 @@ export function ThresholdTrajectories() {
             min={0}
             max={0.9999}
             ladder={[0.9, 0.99, 0.999]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -208,7 +207,6 @@ export function ThresholdTrajectories() {
             max={2000}
             integer
             ladder={[100, 300, 600]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -217,7 +215,6 @@ export function ThresholdTrajectories() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <div className="w-full">

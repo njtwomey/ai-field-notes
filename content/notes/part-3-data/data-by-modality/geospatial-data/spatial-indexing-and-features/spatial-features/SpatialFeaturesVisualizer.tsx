@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'spatial_autocorrelation' | 'buffered_cv' | 'distance_decay'
 
@@ -12,11 +12,11 @@ const MODES: { value: Mode; label: string }[] = [
   },
   {
     value: 'buffered_cv',
-    label: 'Spatial Cross-Validation: Buffer Exclusion Radius vs Generalization R² (Tobler 1970)',
+    label: 'Spatial Cross-Validation: Buffer Exclusion Radius vs Generalization $R^2$ (Tobler 1970)',
   },
   {
     value: 'distance_decay',
-    label: 'Neighbourhood Weighting: Distance Decay Kernels W_ij vs Separation d',
+    label: 'Neighbourhood Weighting: Distance Decay Kernels $W_{ij}$ vs Separation $d$',
   },
 ]
 
@@ -63,8 +63,8 @@ export function SpatialFeaturesVisualizer() {
         stat2: `Nugget = ${nugget}%, Sill = ${sill}`,
         stat3: `Moran's I = +${activeMoranI.toFixed(2)}`,
         insight: 'Observations closer than spatial range a violate independent identical distribution (i.i.d.)',
-        axisXLabel: 'Spatial Separation Lag h (km)',
-        axisYLabel: 'Semivariance γ(h) & Spatial Correlation ρ(h) (%)',
+        axisXLabel: 'Spatial Separation Lag $h$ (km)',
+        axisYLabel: 'Semivariance $\\gamma(h)$ & Spatial Correlation $\\rho(h)$ (%)',
         xRange: [-2, 105] as [number, number],
         yRange: [0, 105] as [number, number],
       }
@@ -98,7 +98,7 @@ export function SpatialFeaturesVisualizer() {
         stat3: `Buffered CV: R² = ${activeHonest.toFixed(1)}%`,
         insight: `Spatial leakage inflates apparent score by +${(88.0 - activeHonest).toFixed(1)}% R²`,
         axisXLabel: 'Spatial Exclusion Buffer Radius (km)',
-        axisYLabel: 'Cross-Validation Performance R² (%)',
+        axisYLabel: 'Cross-Validation Performance $R^2$ (%)',
         xRange: [-2, 65] as [number, number],
         yRange: [45, 100] as [number, number],
       }
@@ -124,8 +124,8 @@ export function SpatialFeaturesVisualizer() {
         stat2: `Exponential γ = ${gammaScale}`,
         stat3: 'Tobler First Law: near things related',
         insight: 'Inverse power decay emphasizes hyper-local neighbors; exponential decays smoothly',
-        axisXLabel: 'Euclidean / Network Distance d (km)',
-        axisYLabel: 'Spatial Weight W_ij (% of peak)',
+        axisXLabel: 'Euclidean / Network Distance $d$ (km)',
+        axisYLabel: 'Spatial Weight $W_{ij}$ (% of peak)',
         xRange: [0, 55] as [number, number],
         yRange: [0, 105] as [number, number],
       }
@@ -141,10 +141,10 @@ export function SpatialFeaturesVisualizer() {
             {
               name:
                 mode === 'spatial_autocorrelation'
-                  ? 'Spherical Semivariance γ(h) (%)'
+                  ? 'Spherical Semivariance $\\gamma(h)$ (%)'
                   : mode === 'buffered_cv'
-                    ? 'Naive Random k-fold CV (Autocorrelation Leaked R² %)'
-                    : 'Inverse Distance Power Decay W_ij ~ d^(-α)',
+                    ? 'Naive Random $k$-fold CV (Autocorrelation Leaked $R^2$ %)'
+                    : 'Inverse Distance Power Decay $W_{ij} \\sim d^{-\\alpha}$',
               x: results.x,
               y: results.y1,
               colour: t.tab0,
@@ -153,10 +153,10 @@ export function SpatialFeaturesVisualizer() {
             {
               name:
                 mode === 'spatial_autocorrelation'
-                  ? 'Spatial Autocorrelation Function ρ(h) (%)'
+                  ? 'Spatial Autocorrelation Function $\\rho(h)$ (%)'
                   : mode === 'buffered_cv'
-                    ? 'Spatial Buffered Block CV (Honest Generalization R² %)'
-                    : 'Negative Exponential Distance Decay W_ij ~ exp(-γd)',
+                    ? 'Spatial Buffered Block CV (Honest Generalization $R^2$ %)'
+                    : 'Negative Exponential Distance Decay $W_{ij} \\sim \\exp(-\\gamma d)$',
               x: results.x,
               y: results.y2,
               colour: t.tab1,
@@ -183,9 +183,15 @@ export function SpatialFeaturesVisualizer() {
       title="Spatial Features: Autocorrelation, Semivariance, and Buffered Cross-Validation"
       controls={
         <>
-          <Select label="spatial feature analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="spatial feature analysis"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
-            label="variogram spatial range a (km) / buffer radius r (km) / decay parameter"
+            label="variogram spatial range $a$ (km) / buffer radius $r$ (km) / decay parameter"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={10}
@@ -194,7 +200,7 @@ export function SpatialFeaturesVisualizer() {
             integer
           />
           <NumberField
-            label="Moran I autocorrelation scale / nugget effect / kernel power alpha"
+            label="Moran $I$ autocorrelation scale / nugget effect / kernel power $\alpha$"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={1}

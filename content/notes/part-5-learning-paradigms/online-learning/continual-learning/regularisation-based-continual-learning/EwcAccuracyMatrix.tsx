@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FigureFrame, NumberField, Select, useJob, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useJob, useParams, Select } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import type { RunResult, Scenario } from '../_shared/continual'
 import { AccuracyMatrix, percent, points100 } from '../_shared/AccuracyMatrix'
@@ -51,7 +51,7 @@ export function EwcAccuracyMatrix() {
       width="fill"
       height="auto"
       title="Fine-tuning against elastic weight consolidation"
-      caption="A 64-64-10 tanh network (omai-engine mlp, trained by fit with Adam, minibatches of 32) learns five tasks made from the 8×8 handwritten digits, one after another. Each cell is the test accuracy (%) on the task of its column after training on the task of its row: the diagonal is the task just learnt, the lower triangle the old tasks. Domain-incremental: every task is all ten digits with the 64 pixels shuffled by a fixed permutation of its own (permuted digits, after permuted MNIST). Task- and class-incremental: five tasks of two digits each, predicted among the task's two output units or among all ten. Online EWC adds (λ/2) Σ F_i (θ_i − θ*_i)², with F the running sum of each task's diagonal Fisher (labels sampled from the model on 200 training rows) and θ* the weights after the last task. At the defaults (domain-incremental, λ = 10, seed 1) the final average accuracy ACC is 49% for fine-tuning and 69% for EWC. At λ = 1000 EWC keeps the first task at 92% but learns tasks 3 to 5 to only 46%, 17% and 19%. In the task-incremental stream both stay near 99%: two-digit tasks with their own output units leave little to forget. In the class-incremental stream both end at 20%, with every old task at 0%."
+      caption="A 64-64-10 tanh network (omai-engine mlp, trained by fit with Adam, minibatches of 32) learns five tasks made from the 8×8 handwritten digits, one after another. Each cell is the test accuracy (%) on the task of its column after training on the task of its row: the diagonal is the task just learnt, the lower triangle the old tasks. Domain-incremental: every task is all ten digits with the 64 pixels shuffled by a fixed permutation of its own (permuted digits, after permuted MNIST). Task- and class-incremental: five tasks of two digits each, predicted among the task's two output units or among all ten. Online EWC adds $(\lambda/2) \sum_i F_i (\theta_i - \theta^*_i)^2$, with $F$ the running sum of each task's diagonal Fisher (labels sampled from the model on 200 training rows) and $\theta^*$ the weights after the last task. At the defaults (domain-incremental, $\lambda = 10$, seed 1) the final average accuracy ACC is 49% for fine-tuning and 69% for EWC. At $\lambda = 1000$ EWC keeps the first task at 92% but learns tasks 3 to 5 to only 46%, 17% and 19%. In the task-incremental stream both stay near 99%: two-digit tasks with their own output units leave little to forget. In the class-incremental stream both end at 20%, with every old task at 0%."
       controls={
         <>
           <Select
@@ -61,7 +61,7 @@ export function EwcAccuracyMatrix() {
             onChange={(v) => set({ scenario: v as Scenario })}
           />
           <NumberField
-            label="penalty strength λ"
+            label="penalty strength $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.1}

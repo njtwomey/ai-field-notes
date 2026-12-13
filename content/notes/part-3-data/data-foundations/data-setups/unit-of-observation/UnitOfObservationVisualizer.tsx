@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type PlotView = 'effective_n' | 'design_effect'
 
 const PLOT_VIEW_OPTIONS: { value: PlotView; label: string }[] = [
-  { value: 'effective_n', label: 'Effective Sample Size (N_eff) vs Correlation' },
-  { value: 'design_effect', label: 'Kish Design Effect (Deff = 1 + (m - 1)*rho)' },
+  { value: 'effective_n', label: 'Effective Sample Size ($N_{\\mathrm{eff}}$) vs Correlation' },
+  { value: 'design_effect', label: 'Kish Design Effect ($\\mathrm{Deff} = 1 + (m - 1)\\rho$)' },
 ]
 
 export function UnitOfObservationVisualizer() {
@@ -64,7 +64,7 @@ export function UnitOfObservationVisualizer() {
             ? [
                 lines([
                   {
-                    name: 'Effective Sample Size N_eff',
+                    name: 'Effective Sample Size $N_{\\mathrm{eff}}$',
                     x: results.rhoGrid,
                     y: results.neffCurve,
                     colour: t.tab0,
@@ -107,11 +107,16 @@ export function UnitOfObservationVisualizer() {
           title: 'Clustered Dependence vs Statistical Information Content',
           x: {
             label:
-              values.plotView === 'effective_n' ? 'Intra-Class Correlation (rho)' : 'Cluster Size m (Rows per Entity)',
+              values.plotView === 'effective_n'
+                ? 'Intra-Class Correlation ($\\rho$)'
+                : 'Cluster Size $m$ (Rows per Entity)',
             limits: values.plotView === 'effective_n' ? [0, 0.52] : [1, 51],
           },
           y: {
-            label: values.plotView === 'effective_n' ? 'Effective Sample Size (N_eff)' : 'Design Effect (Deff)',
+            label:
+              values.plotView === 'effective_n'
+                ? 'Effective Sample Size ($N_{\\mathrm{eff}}$)'
+                : 'Design Effect (Deff)',
             limits: values.plotView === 'effective_n' ? [0, 10500] : [1, 15],
           },
         },
@@ -134,7 +139,7 @@ export function UnitOfObservationVisualizer() {
             onChange={(v) => set({ plotView: v })}
           />
           <NumberField
-            label="cluster size m (average rows recorded per independent entity)"
+            label="cluster size $m$ (average rows recorded per independent entity)"
             value={values.clusterSize}
             onChange={(v) => set({ clusterSize: v })}
             min={1}
@@ -143,7 +148,7 @@ export function UnitOfObservationVisualizer() {
             integer
           />
           <NumberField
-            label="intra-class correlation rho (within-cluster dependence)"
+            label="intra-class correlation $\rho$ (within-cluster dependence)"
             value={values.icc}
             onChange={(v) => set({ icc: v })}
             min={0.0}
@@ -153,7 +158,7 @@ export function UnitOfObservationVisualizer() {
         </>
       }
       readouts={[
-        { label: 'Nominal Row Count (N)', value: '10,000 rows' },
+        { label: 'Nominal Row Count ($N$)', value: '10,000 rows' },
         { label: 'Unique Entities (K)', value: `${results.numEntities} entities` },
         {
           label: 'Effective Sample Size',

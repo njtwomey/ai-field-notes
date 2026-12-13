@@ -5006,3 +5006,59 @@ compose by hand, and would read from the engine if it returned them:
 ### engine-sweep-3 (2026-12-12)
 
 No missing methods. Observation for the owner: `relevanceVectorMachine` (omai-engine/gp) defaults to scikit-learn's Gamma(1e-6, 1e-6) hyperpriors and threshold 1e4, under which the update (gamma + 2 lambda1)/(coef^2 + 2 lambda2) holds an unneeded precision at a finite value (about 1e3 on noisy sinc data) and keeps 42 of 50 bumps; Tipping's flat priors (all four set to 0) with threshold 1e6 keep 6. relevance-vector-machine (RvmFit.tsx via gaussian-processes/_shared/relevance-vector.ts) passes the flat setting explicitly. A documented "tipping" preset, or a note in the JSDoc, would save the next caller the search.
+
+### render pass (2026-12-13)
+
+- [ ] **`fitLinear` throws on separable binary data when `alpha` is 0** (`omai-engine/linear`, 0.1.15): with
+  `alpha: 0` it also builds the Wald table (`glmCovariance` → `bread` → `pinv`), and when the fit runs off to
+  infinity the working weights overflow and `pinv` throws `input has a non-finite entry`, so the solution and its
+  `path` never come back. Expected: the fit returns (with `converged: false`) and the table is left out or filled with
+  NaN when the working weights are not finite. Repro: x = [-2, -1, 0, 1, 2], y = [0, 0, 0, 1, 1], binomial,
+  `link: 'cloglog'`, `solver: 'irls'`, `maxIter: 12`, `tol: 1e-10`, start intercept 0, coef 0 (also logit from
+  intercept 3, coef -3). Site workaround: `alpha: Number.MIN_VALUE` in `irls` of
+  `content/notes/part-5-learning-paradigms/supervised-learning/generalised-linear-models/_shared/glm.ts` (iterates
+  identical to 12 significant figures where 0.1.15 did not throw). Crashed IrlsContour on
+  iteratively-reweighted-least-squares with the separable data selected.
+
+### beta-calibration (2026-12-13)
+
+- [ ] **learn.plattScaling: plain maximum-likelihood targets.** `plattScaling` always fits Platt's smoothed targets
+  (N₊ + 1)/(N₊ + 2) and 1/(N₋ + 2), computed from the summed weights. Logistic calibration as Kull, Silva Filho and
+  Flach compare it (AISTATS 2017) is the plain maximum-likelihood fit on the 0/1 labels, and in a density-weighted fit
+  (each score cell entered once as a positive and once as a negative, weighted by its probability mass) the smoothing
+  depends on the scale of the weights. The beta-calibration note's "best logistic map" therefore uses
+  `linearModel({ family: 'binomial' })` with weights instead (`classifier-calibration/_shared/betaScores.ts`,
+  `bestLogisticMap`). Sketch:
+
+  ```ts
+  plattScaling(scores, labels, { weights, targets: 'platt' | 'labels' }) // default 'platt' (today's behaviour)
+  ```
+
+### image-preprocessing (2026-12-13)
+
+- [ ] **`signal/image.resize`: area averaging and more interpolation kernels.** `resize` takes `order: 0 | 1` with an
+  optional Gaussian pre-filter. Missing: area averaging (OpenCV's `INTER_AREA`, Pillow's `BOX`: each output pixel the
+  exact area-weighted mean of the source pixels under it, for any factor, not only integers), bicubic (Keys, a = −0.5
+  or −0.75) and Lanczos-3, the kernels Pillow scales by the factor when shrinking (its anti-aliasing). Sketch:
+
+  ```ts
+  resize(x, outputShape, { kernel: 'nearest' | 'linear' | 'area' | 'cubic' | 'lanczos3', antiAliasing: 'gaussian' | 'kernel' | false })
+  // 'kernel': stretch the interpolation kernel by the shrink factor (Pillow, torchvision antialias=True)
+  ```
+
+  Stand-in `areaAverage` (integer factors only, `reshape` then `mean`) in
+  `content/notes/part-3-data/data-by-modality/image-data/image-preprocessing/_shared/preprocess.ts`. Used by
+  image-preprocessing (DownsamplingAliasing).
+- [ ] **`vision`: fitting an image to a target shape.** `centerCrop(x, [h, w], { shift? })`, `letterbox(x, [h, w], {
+  fill, align: 'centre' | 'top-left' })` returning `{ image, scale, offset }` (so boxes and keypoints can be mapped with
+  `scaleBoxes` and back), and `resizeShorterSide(x, side)`, as torchvision's `CenterCrop`, `Resize(int)` and YOLO's
+  letterbox. Stand-in `fitToShape` (composed from `resize`, `slice` and `pad`) in the same file. Used by
+  image-preprocessing (FitToShape).
+- [ ] **`vision`: sliding tiles with overlap.** `tileGrid(width, height, { tile, overlap, edge: 'pad' | 'shift' })`
+  returning the tile boxes, the per-pixel coverage count and the padding, plus `stitchTiles` that merges per-tile
+  outputs (average or crop to the tile centres), as SAHI and whole-slide pipelines do. `anyResolutionGrid` covers
+  InternVL's non-overlapping grids only. Stand-in `tileStarts` and `tiling` in the same file. Used by
+  image-preprocessing (TilingOverlap).
+- [ ] **A zone-plate test image** (`datasets` or `vision`): `zonePlate(size, { maxFrequency })`, the circular chirp
+  0.5 + 0.5 cos(π r² / (2R)) whose local frequency r / (2R) shows aliasing of any resampler at a glance. Built inline
+  as `zonePlate` in the same file.

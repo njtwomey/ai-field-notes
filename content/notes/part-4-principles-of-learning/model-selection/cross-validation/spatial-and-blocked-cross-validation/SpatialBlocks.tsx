@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -11,6 +10,7 @@ import {
   useJob,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -208,7 +208,6 @@ export function SpatialBlocks() {
             min={0.02}
             max={0.4}
             ladder={[0.03, 0.1, 0.2, 0.3]}
-            slider={false}
           />
           <Choice label="map shows" value={values.map} options={MAPS} onChange={(m) => set({ map: m })} />
           <NumberField
@@ -219,7 +218,6 @@ export function SpatialBlocks() {
             max={10}
             integer
             ladder={BLOCKS}
-            slider={false}
           />
           <NumberField
             label="buffer radius r (map)"
@@ -228,7 +226,6 @@ export function SpatialBlocks() {
             min={0}
             max={0.5}
             ladder={RADII}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -238,7 +235,6 @@ export function SpatialBlocks() {
             max={20}
             integer
             ladder={[2, 6, 12]}
-            slider={false}
           />
           <Toggle label="coordinates as features" value={coords} onChange={(b) => set({ coords: b })} />
         </>

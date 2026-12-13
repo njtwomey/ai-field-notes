@@ -93,7 +93,7 @@ export function AdaBoostDiagram() {
       height="auto"
       exportFormats={[]}
       title="The rounds of AdaBoost"
-      caption="Each round fits a weak learner to the currently weighted data, scores it by its weighted error and gives it the vote α_m. The weights of the points it misclassifies are multiplied by e^α_m before the next round, so the next learner concentrates on them. The final classifier is the sign of the α-weighted vote."
+      caption="Each round fits a weak learner to the currently weighted data, scores it by its weighted error and gives it the vote $\alpha_m$. The weights of the points it misclassifies are multiplied by $e^{\alpha_m}$ before the next round, so the next learner concentrates on them. The final classifier is the sign of the $\alpha$-weighted vote."
     >
       <Diagram
         spec={spec}

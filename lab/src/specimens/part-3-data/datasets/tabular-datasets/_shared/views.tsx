@@ -27,10 +27,10 @@ import {
   ColumnOrder,
   FigureFrame,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 

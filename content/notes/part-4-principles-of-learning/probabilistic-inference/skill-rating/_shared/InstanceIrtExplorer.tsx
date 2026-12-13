@@ -3,14 +3,14 @@ import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   Backdrop,
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useOverlay,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kNearest } from 'omai-engine/numerics/spatial'

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, segments } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, Player, ResponsiveChart, Select, usePlayback, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { dtw, dtwAlgorithm, dtwAlignment, lbKeogh, lbKim } from 'omai-engine/signal'
 import { maximumFilter, minimumFilter } from 'omai-engine/signal/image'
@@ -39,8 +39,8 @@ const unwarped = (x: number[], y: number[], cost: Cost) =>
   dtw(x, y, { stepPattern: 'symmetric1', window: 0, cost: cost === 'squared' ? 'squared' : 'euclidean' }).distance
 
 const COST_OPTIONS: { value: Cost; label: string }[] = [
-  { value: 'squared', label: 'squared Euclidean (L₂²)' },
-  { value: 'absolute', label: 'absolute difference (L₁)' },
+  { value: 'squared', label: 'squared Euclidean ($L_2^2$)' },
+  { value: 'absolute', label: 'absolute difference ($L_1$)' },
 ]
 
 export function DtwAlignmentExplorer() {
@@ -91,7 +91,7 @@ export function DtwAlignmentExplorer() {
       smooth: 'cells',
       ramp: palette.sequential,
       range: [0, top],
-      label: 'log₁₀(1 + D)',
+      label: '$\\log_{10}(1 + D)$',
     })
   }, [table, n, top])
 
@@ -141,8 +141,8 @@ export function DtwAlignmentExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'j (index into y)', limits: [-0.5, n - 0.5] },
-          y: { label: 'i (index into x)', limits: [-0.5, n - 0.5] },
+          x: { label: '$j$ (index into $y$)', limits: [-0.5, n - 0.5] },
+          y: { label: '$i$ (index into $x$)', limits: [-0.5, n - 0.5] },
         },
       )
     },
@@ -158,10 +158,10 @@ export function DtwAlignmentExplorer() {
       return cartesian(
         [
           lines([
-            { name: 'x', x: idx, y: x, colour: t.tab1 },
-            { name: 'y', x: idx, y: yv.map((v) => v - 3), colour: t.tab2 },
-            { name: 'envelope of y (upper)', x: idx, y: env.upper, colour: t.muted, dash: 'dashed', width: 1 },
-            { name: 'envelope of y (lower)', x: idx, y: env.lower, colour: t.muted, dash: 'dashed', width: 1 },
+            { name: '$x$', x: idx, y: x, colour: t.tab1 },
+            { name: '$y$', x: idx, y: yv.map((v) => v - 3), colour: t.tab2 },
+            { name: 'envelope of $y$ (upper)', x: idx, y: env.upper, colour: t.muted, dash: 'dashed', width: 1 },
+            { name: 'envelope of $y$ (lower)', x: idx, y: env.lower, colour: t.muted, dash: 'dashed', width: 1 },
           ]),
           segments(
             links.map(([i, j]) => ({ from: [i, x[i]] as const, to: [j, yv[j] - 3] as const })),
@@ -171,7 +171,7 @@ export function DtwAlignmentExplorer() {
         {
           figure: fig,
           x: { label: 'sample index', limits: [-0.5, n - 0.5] },
-          y: { label: 'value (y shifted down by 3)', limits: [-5, 2] },
+          y: { label: 'value ($y$ shifted down by 3)', limits: [-5, 2] },
         },
       )
     },
@@ -188,7 +188,7 @@ export function DtwAlignmentExplorer() {
       controls={
         <>
           <NumberField
-            label="Series length n"
+            label="Series length $n$"
             value={n}
             onChange={setN}
             min={20}
@@ -207,7 +207,7 @@ export function DtwAlignmentExplorer() {
             ladder={[1.0, 1.6, 2.2]}
           />
           <NumberField
-            label="Band half-width w"
+            label="Band half-width $w$"
             value={windowWidth}
             onChange={setWindowWidth}
             min={0}
@@ -224,12 +224,12 @@ export function DtwAlignmentExplorer() {
       }
       readouts={[
         { label: 'DTW distance', value: fmt(result.distance) },
-        { label: 'Euclidean distance (w=0)', value: fmt(euclid) },
+        { label: 'Euclidean distance ($w = 0$)', value: fmt(euclid) },
         { label: 'LB_Keogh', value: fmt(keogh) },
         { label: 'LB_Kim', value: fmt(lbKim(x, yv)) },
         { label: 'Optimal path length', value: String(result.path.length) },
       ]}
-      caption="Left: log₁₀(1 + D) accumulated cost table, constrained within the Sakoe–Chiba band |i − j| ≤ w, and the optimal warping path. Right: original series x (top) and nonlinearly warped series y (offset downwards) joined by alignment segments, alongside y's envelope used by LB_Keogh."
+      caption="Left: $\log_{10}(1 + D)$ accumulated cost table, constrained within the Sakoe–Chiba band $|i - j| \le w$, and the optimal warping path. Right: original series $x$ (top) and nonlinearly warped series $y$ (offset downwards) joined by alignment segments, alongside $y$'s envelope used by LB_Keogh."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildTable} />

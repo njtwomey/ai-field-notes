@@ -112,7 +112,6 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
             max={1}
             step={0.1}
             format={(v) => v.toFixed(1)}
-            slider={false}
           />
           <Toggle label="show scaled basis functions" value={state.showBasis} onChange={(v) => set({ showBasis: v })} />
           <NumberField label="seed" integer value={state.seed} onChange={(v) => set({ seed: v })} min={0} />
@@ -125,7 +124,6 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
               min={1}
               max={10}
               ladder={[1, 3, 5, 10]}
-              slider={false}
             />
           )}
         </>

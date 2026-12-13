@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { contentStage } from '@/workers/stage'
 import { SEVERITIES, type Shift, SHIFTS, type StreamOrder, type TtaStudy } from '../_shared/test-time-adaptation'
@@ -136,7 +136,6 @@ export function TentAdaptation() {
             step={1}
             integer
             ladder={[8, 32, 64, 128]}
-            slider={false}
           />
           <NumberField
             label="Tent learning rate"
@@ -146,7 +145,6 @@ export function TentAdaptation() {
             max={1}
             log
             ladder={[0.01, 0.03, 0.1]}
-            slider={false}
           />
           <NumberField
             label="passes over the stream"
@@ -157,17 +155,8 @@ export function TentAdaptation() {
             step={1}
             integer
             ladder={[1, 3, 10]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={99}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} integer />
         </>
       }
       readouts={[

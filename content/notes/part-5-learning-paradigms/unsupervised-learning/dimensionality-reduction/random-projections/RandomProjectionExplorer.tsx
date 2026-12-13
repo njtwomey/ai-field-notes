@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { pdist } from 'omai-engine/numerics/geometry'
 import { johnsonLindenstraussDim, randomProjectionMatrix } from 'omai-engine/numerics/linalg'

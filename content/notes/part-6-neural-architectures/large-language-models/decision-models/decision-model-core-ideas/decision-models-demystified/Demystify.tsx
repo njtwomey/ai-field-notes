@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, Toggle, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
 

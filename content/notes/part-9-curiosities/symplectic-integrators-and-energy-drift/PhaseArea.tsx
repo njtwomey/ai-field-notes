@@ -94,7 +94,6 @@ export function PhaseArea() {
               min={0.001}
               max={1}
               ladder={[0.1, 0.2, 0.3, 0.5]}
-              slider={false}
             />
             <NumberField
               label="steps"
@@ -104,7 +103,6 @@ export function PhaseArea() {
               max={200}
               integer
               ladder={[10, 20, 50, 100]}
-              slider={false}
             />
           </div>
           <div className="flex flex-col gap-1">

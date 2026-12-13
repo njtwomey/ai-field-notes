@@ -9,7 +9,6 @@ import { keyFromPath } from 'omai-engine/random'
 import { cartesian, lines, points as pointLayer } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -20,6 +19,7 @@ import {
   usePlayback,
   useTokens,
   type ReadoutItem,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'
@@ -183,7 +183,7 @@ export function ShatteringSpecimen() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <span className="text-muted-foreground text-xs font-medium">1 · points and class</span>
+            <span className="text-xs font-medium text-muted-foreground">1 · points and class</span>
             <NumberField
               label="points"
               value={v.count}

@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { item, mean } from 'omai-engine/tensor'
 import { quantile } from 'omai-engine/stats'
 import type { FieldArrow } from 'omai-render/charts'
-import { ControlPanel, DraggableLine, NumberField, Select, Toggle } from 'omai-render/react'
+import { ControlPanel, DraggableLine, NumberField, Toggle, Select } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import type { SvfmLossSettings, SvfmRun, SvfmRunOptions } from './svfm-types'
 

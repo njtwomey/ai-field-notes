@@ -25,11 +25,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { add, logsumexp, neg, ravel, softmax, tensor, toArray, toFlat } from 'omai-engine/tensor'

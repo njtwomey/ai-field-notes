@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { consult, solve } from 'omai-engine/logic'
-import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { FigureFrame, useParams, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge } from '@/components/diagram/types'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'

@@ -17,10 +17,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo, useState } from 'react'
 import { fmt, range, stems } from './common'

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { bars, cartesian, type Curve, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { MlKnnInput, MlKnnResult } from './mlknn.stage'

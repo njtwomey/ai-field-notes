@@ -2,7 +2,6 @@ import { useCallback } from 'react'
 import { cartesian, histogram, type Layer, lines } from 'omai-render/charts'
 import { type Figure, niceRange } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { binomial, exponential, poisson } from 'omai-engine/dists'

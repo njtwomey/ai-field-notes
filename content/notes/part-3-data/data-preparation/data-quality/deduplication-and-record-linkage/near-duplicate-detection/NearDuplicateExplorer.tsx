@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { keyFromPath } from 'omai-engine/random'
 import {
@@ -161,7 +161,7 @@ export function NearDuplicateExplorer() {
         {
           figure: fig,
           title: 'LSH candidate selection probability',
-          x: { label: 'similarity s', limits: [0, 1] },
+          x: { label: 'similarity $s$', limits: [0, 1] },
           y: { label: 'probability of candidate collision', limits: [0, 1] },
         },
       ),
@@ -173,14 +173,14 @@ export function NearDuplicateExplorer() {
       width="fill"
       height="auto"
       title="Near-duplicate detection with MinHash and SimHash"
-      caption="Compare two texts using k-shingles and hashing. MinHash estimates Jaccard similarity via the fraction of matching minimum hashes across K permutations. SimHash compresses token vectors into a 64-bit fingerprint where Hamming distance reflects cosine similarity. The S-curve shows the LSH candidate collision probability 1 − (1 − s^r)^b (with r = 4 rows per band). Drag the threshold handle to set the boundary between duplicates and distinct texts."
+      caption="Compare two texts using $k$-shingles and hashing. MinHash estimates Jaccard similarity via the fraction of matching minimum hashes across $K$ permutations. SimHash compresses token vectors into a 64-bit fingerprint where Hamming distance reflects cosine similarity. The S-curve shows the LSH candidate collision probability $1 - (1 - s^r)^b$ (with $r = 4$ rows per band). Drag the threshold handle to set the boundary between duplicates and distinct texts."
       controls={
         <>
           <Select label="example" value={values.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
           <Select label="method" value={values.method} options={METHOD_OPTIONS} onChange={(v) => set({ method: v })} />
           <Select label="shingle unit" value={values.unit} options={UNIT_OPTIONS} onChange={(v) => set({ unit: v })} />
           <NumberField
-            label="shingle length k"
+            label="shingle length $k$"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -189,7 +189,7 @@ export function NearDuplicateExplorer() {
             integer
           />
           <NumberField
-            label="hashes / bits K"
+            label="hashes / bits $K$"
             value={values.K}
             onChange={(v) => set({ K: v })}
             min={4}
@@ -209,7 +209,7 @@ export function NearDuplicateExplorer() {
         </>
       }
       readouts={[
-        { label: 'true Jaccard J', value: stats.jaccard.toFixed(3) },
+        { label: 'true Jaccard $J$', value: stats.jaccard.toFixed(3) },
         {
           label: values.method === 'minhash' ? 'MinHash estimate' : 'SimHash similarity',
           value: activeSimilarity.toFixed(3),

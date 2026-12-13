@@ -8,10 +8,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useColourMode,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -142,7 +142,6 @@ export function OneClassSvmExplorer() {
             max={0.5}
             step={0.01}
             format={fmt}
-            slider={false}
           />
           <NumberField
             label="kernel width γ"
@@ -152,7 +151,6 @@ export function OneClassSvmExplorer() {
             max={10}
             log
             format={(v) => formatNumber(v)}
-            slider={false}
           />
           <NumberField
             label="data seed"
@@ -162,7 +160,6 @@ export function OneClassSvmExplorer() {
             max={20}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

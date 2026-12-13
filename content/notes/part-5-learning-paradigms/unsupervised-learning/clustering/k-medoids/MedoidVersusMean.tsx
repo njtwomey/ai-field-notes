@@ -7,9 +7,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { DISSIMILARITY_OPTIONS, medoidsAndMeans, twoBlobs, type Dissimilarity, type Vec2 } from '../_shared/medoids'
@@ -117,6 +117,7 @@ export function MedoidVersusMean() {
         <>
           <Select
             label="dissimilarity"
+            width="auto"
             value={values.metric}
             options={DISSIMILARITY_OPTIONS}
             onChange={(v) => set({ metric: v })}

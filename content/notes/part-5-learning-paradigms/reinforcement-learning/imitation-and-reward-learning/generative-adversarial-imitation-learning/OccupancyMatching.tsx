@@ -63,7 +63,7 @@ export function OccupancyMatching() {
           values: study.expertOccupancy,
           range: [0, top],
           ramp: palette.sequential,
-          label: 'expert ρ',
+          label: 'expert $\\rho$',
           outlined: MUD,
           marks,
         }),
@@ -80,7 +80,7 @@ export function OccupancyMatching() {
           values: now.occupancy,
           range: [0, top],
           ramp: palette.sequential,
-          label: 'policy ρ',
+          label: 'policy $\\rho$',
           outlined: MUD,
           marks,
           arrows: modeActions(now.policy),
@@ -98,7 +98,7 @@ export function OccupancyMatching() {
           values: now.reward,
           range: [0, 3],
           ramp: palette.sequential,
-          label: '−log(1 − D)',
+          label: '$-\\log(1 - D)$',
           outlined: MUD,
           marks,
         }),
@@ -132,11 +132,11 @@ export function OccupancyMatching() {
       width="fill"
       height="auto"
       title="Adversarial imitation matches occupancy measures"
-      caption="The expert acts soft-optimally on the 5 × 5 grid (goal reward 2, mud −2, moves slip with probability 0.1) and the learner never sees that reward. Left: the expert's discounted state occupancy. Middle left: the learner's occupancy after k rounds and its most likely moves; it starts uniform. Each round sets the discriminator to its optimum D = ρ_E / (ρ_E + ρ_π) for the current occupancies, rewards the learner with −log(1 − D) (middle right, averaged over the learner's actions) and takes one policy step of size η towards that reward. Bottom: the Jensen–Shannon divergence between the two state-action occupancies and the learner's true return as a share of the expert's. At convergence the reward is log 2 ≈ 0.69 in every cell: it carries no information about the task. From a step size of about 0.8 upwards the rounds oscillate instead of settling. Drag the goal; step through the rounds with the player or drag the vertical line."
+      caption="The expert acts soft-optimally on the 5 × 5 grid (goal reward 2, mud −2, moves slip with probability 0.1) and the learner never sees that reward. Left: the expert's discounted state occupancy. Middle left: the learner's occupancy after $k$ rounds and its most likely moves; it starts uniform. Each round sets the discriminator to its optimum $D = \rho_E / (\rho_E + \rho_\pi)$ for the current occupancies, rewards the learner with $-\log(1 - D)$ (middle right, averaged over the learner's actions) and takes one policy step of size $\eta$ towards that reward. Bottom: the Jensen–Shannon divergence between the two state-action occupancies and the learner's true return as a share of the expert's. At convergence the reward is $\log 2 \approx 0.69$ in every cell: it carries no information about the task. From a step size of about 0.8 upwards the rounds oscillate instead of settling. Drag the goal; step through the rounds with the player or drag the vertical line."
       controls={
         <>
           <NumberField
-            label="policy step η"
+            label="policy step $\eta$"
             value={step}
             onChange={(v) => set({ step: v })}
             min={0.05}

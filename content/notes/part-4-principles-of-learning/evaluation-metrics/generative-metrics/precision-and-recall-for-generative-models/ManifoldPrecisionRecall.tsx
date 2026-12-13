@@ -56,7 +56,6 @@ export function ManifoldPrecisionRecall() {
       max={max}
       step={1}
       integer
-      slider={false}
       format={(v) => String(v)}
     />
   )
@@ -76,7 +75,6 @@ export function ManifoldPrecisionRecall() {
             min={0}
             max={3}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="generated spread"
@@ -85,7 +83,6 @@ export function ManifoldPrecisionRecall() {
             min={0.2}
             max={1.8}
             step={0.05}
-            slider={false}
           />
           {intField('generated outliers', outliers, 20, 0, (v) => set({ outliers: v }))}
           {intField('neighbours k', k, 10, 1, (v) => set({ k: v }))}

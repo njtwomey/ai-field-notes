@@ -59,7 +59,7 @@ export function GaeBiasVariance() {
         ],
         {
           figure: fig,
-          x: { label: 'λ', limits: [0, 1] },
+          x: { label: '$\\lambda$', limits: [0, 1] },
           y: { label: 'per step, gradient term', limits: { kind: 'auto', includeZero: true } },
         },
       ),
@@ -70,15 +70,23 @@ export function GaeBiasVariance() {
       cartesian(
         [
           lines([
-            { name: 'λ = 0', x: steps, y: estimates.zero, colour: t.tab1, markers: true },
-            { name: `λ = ${formatNumber(lambda)}`, x: steps, y: estimates.chosen, colour: t.tab0, markers: true },
-            { name: 'λ = 1', x: steps, y: estimates.one, colour: t.tab2, markers: true },
+            { name: '$\\lambda = 0$', x: steps, y: estimates.zero, colour: t.tab1, markers: true },
+            {
+              name: `$\\lambda$ = ${formatNumber(lambda)}`,
+              x: steps,
+              y: estimates.chosen,
+              colour: t.tab0,
+              markers: true,
+            },
+            { name: '$\\lambda = 1$', x: steps, y: estimates.one, colour: t.tab2, markers: true },
           ]),
-          points([{ name: 'true A(s, a)', x: steps, y: ep.trueAdvantage, colour: t.fg, symbol: 'diamond', size: 10 }]),
+          points([
+            { name: 'true $A(s, a)$', x: steps, y: ep.trueAdvantage, colour: t.fg, symbol: 'diamond', size: 10 },
+          ]),
         ],
         {
           figure: fig,
-          x: { label: 'step t of the episode', limits: { kind: 'auto' } },
+          x: { label: 'step $t$ of the episode', limits: { kind: 'auto' } },
           y: { label: 'advantage estimate', limits: { kind: 'auto', includeZero: true } },
         },
       ),
@@ -89,12 +97,12 @@ export function GaeBiasVariance() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="How λ trades bias for variance"
-      caption="A random walk of nine cells: each move goes one or two cells left or right, leaving on the left pays −1 and on the right +1, and the policy moves right with probability 0.6 (γ = 0.95). The critic is the true value plus a fixed random error in each cell, of the standard deviation set below. Left: over the sampled episodes, the squared bias and the variance of each step's contribution Â_t ∂ log π(A_t)/∂θ to the policy gradient, against λ. Drag the vertical line to choose λ. With an exact critic the bias is zero for every λ and λ = 0 is best; the larger the critic's error, the larger the best λ. Right: one episode's GAE estimates at λ = 0, the chosen λ and λ = 1 against the true advantages (diamonds). λ = 1 adds the critic's error in V(S_t) to every estimate, a shift that cancels in the gradient."
+      title="How $\lambda$ trades bias for variance"
+      caption="A random walk of nine cells: each move goes one or two cells left or right, leaving on the left pays −1 and on the right +1, and the policy moves right with probability 0.6 ($\gamma = 0.95$). The critic is the true value plus a fixed random error in each cell, of the standard deviation set below. Left: over the sampled episodes, the squared bias and the variance of each step's contribution $\hat{A}_t \, \partial \log \pi(A_t)/\partial\theta$ to the policy gradient, against $\lambda$. Drag the vertical line to choose $\lambda$. With an exact critic the bias is zero for every $\lambda$ and $\lambda = 0$ is best; the larger the critic's error, the larger the best $\lambda$. Right: one episode's GAE estimates at $\lambda = 0$, the chosen $\lambda$ and $\lambda = 1$ against the true advantages (diamonds). $\lambda = 1$ adds the critic's error in $V(S_t)$ to every estimate, a shift that cancels in the gradient."
       controls={
         <>
           <NumberField
-            label="λ"
+            label="$\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: snap(v) })}
             min={0}
@@ -126,21 +134,13 @@ export function GaeBiasVariance() {
             max={episodes - 1}
             integer
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'λ with the lowest error', value: formatNumber(best) },
+        { label: '$\\lambda$ with the lowest error', value: formatNumber(best) },
         {
-          label: 'squared bias, variance at λ',
+          label: 'squared bias, variance at $\\lambda$',
           value: `${formatNumber(study.bias2[Math.round(lambda * 40)])}, ${formatNumber(study.variance[Math.round(lambda * 40)])}`,
         },
         { label: 'true policy gradient', value: formatNumber(study.gradient) },
@@ -158,7 +158,7 @@ export function GaeBiasVariance() {
               min={0}
               max={1}
               step={0.01}
-              label="λ"
+              label="$\lambda$"
             />
           }
         />

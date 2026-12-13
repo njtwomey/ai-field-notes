@@ -135,7 +135,6 @@ export function SpeculativeDecodingExplorer() {
               step={1}
               integer
               ladder={[4, 5, 6]}
-              slider={false}
             />
             <NumberField
               label="Draft n-gram order"
@@ -146,7 +145,6 @@ export function SpeculativeDecodingExplorer() {
               step={1}
               integer
               ladder={[1, 2, 3]}
-              slider={false}
             />
             <NumberField
               label="Lookahead window γ"
@@ -157,7 +155,6 @@ export function SpeculativeDecodingExplorer() {
               step={1}
               integer
               ladder={[2, 4, 6]}
-              slider={false}
             />
             <NumberField
               label="Sampling temperature"
@@ -167,7 +164,6 @@ export function SpeculativeDecodingExplorer() {
               max={1.5}
               step={0.1}
               ladder={[0.7, 1.0, 1.2]}
-              slider={false}
             />
           </div>
           <Player controller={playback} stamp={(k) => `round ${k} of ${steps.length - 1}`} />

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points, columns } from 'omai-render/charts'
+import { bars, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -101,16 +101,10 @@ export function DemonstrationLookup() {
       cartesian(
         keys.length
           ? [
-              columns([
-                {
-                  x: keys,
-                  height: [...(step?.attention ?? [])],
-                  width: 0.7,
-                  name: 'induction head attention',
-                  colour: t.tab0,
-                  opacity: 1,
-                },
-              ]),
+              bars(
+                keys.map((v) => `${v} ${name(tokens[v] ?? 0)}`),
+                [{ name: 'induction head attention', values: [...(step?.attention ?? [])], colour: t.tab0 }],
+              ),
             ]
           : [],
         {
@@ -118,9 +112,8 @@ export function DemonstrationLookup() {
           title: `induction head reading from position ${position - 1} (${name(step?.input ?? 0)})`,
           x: {
             label: 'key position and token',
-            limits: [-0.5, keys.length - 0.5],
+            // A category axis: every key is named under its bar (interval 0 skips no label).
             ticks: { interval: 0, fontFamily: 'monospace' },
-            format: (v: number) => (Number.isInteger(v) ? `${v} ${name(tokens[v] ?? 0)}` : ''),
           },
           y: { label: 'attention weight', limits: [0, 1] },
         },
@@ -189,7 +182,6 @@ export function DemonstrationLookup() {
               min={2}
               max={last}
               step={2}
-              label="chosen label"
               onChange={(v) => set({ picked: Math.min(last, Math.max(2, 2 * Math.round(v / 2))) })}
             />
           }

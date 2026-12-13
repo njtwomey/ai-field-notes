@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'hmm_map_matching' | 'douglas_peucker' | 'stay_point_detection'
 
@@ -12,11 +12,11 @@ const MODES: { value: Mode; label: string }[] = [
   },
   {
     value: 'douglas_peucker',
-    label: 'Trajectory Simplification: Douglas-Peucker Epsilon vs Point Retention (Zheng 2015)',
+    label: 'Trajectory Simplification: Douglas-Peucker $\\varepsilon$ vs Point Retention (Zheng 2015)',
   },
   {
     value: 'stay_point_detection',
-    label: 'Stay-Point Discovery: Spatial Radius D_max vs Dwell Time T_min',
+    label: 'Stay-Point Discovery: Spatial Radius $D_{\\max}$ vs Dwell Time $T_{\\min}$',
   },
 ]
 
@@ -88,7 +88,7 @@ export function TrajectoryDataVisualizer() {
         stat2: `Points retained: ${activeRetain.toFixed(1)}%`,
         stat3: `Compression ratio: ${(100 / activeRetain).toFixed(1)}x`,
         insight: 'Douglas-Peucker compresses linear vertices while guaranteeing max perpendicular deviation ≤ ε',
-        axisXLabel: 'Simplification Tolerance ε (m)',
+        axisXLabel: 'Simplification Tolerance $\\varepsilon$ (m)',
         axisYLabel: 'Points Retained (%) & Deviation Bound (m)',
         xRange: [0, 55] as [number, number],
         yRange: [0, 105] as [number, number],
@@ -134,7 +134,7 @@ export function TrajectoryDataVisualizer() {
             {
               name:
                 mode === 'hmm_map_matching'
-                  ? 'HMM Emission Probability p(z|r) (%)'
+                  ? 'HMM Emission Probability $p(z \\mid r)$ (%)'
                   : mode === 'douglas_peucker'
                     ? 'Retained Trajectory Points (%)'
                     : 'Stay-Point Discovery Confidence (%)',
@@ -146,7 +146,7 @@ export function TrajectoryDataVisualizer() {
             {
               name:
                 mode === 'hmm_map_matching'
-                  ? 'HMM Route Transition Probability p(r_k|r_j) (%)'
+                  ? 'HMM Route Transition Probability $p(r_k \\mid r_j)$ (%)'
                   : mode === 'douglas_peucker'
                     ? 'Maximum Perpendicular Distance Error Bound (m)'
                     : 'Observed Spatial Wandering Envelope (m)',
@@ -177,13 +177,14 @@ export function TrajectoryDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="trajectory processing analysis"
             value={mode}
             options={MODES}
             onChange={(v) => set({ mode: v })}
           />
           <NumberField
-            label="GPS measurement noise sigma_z (m) / tolerance epsilon (m) / radius D_max (m)"
+            label="GPS measurement noise $\sigma_z$ (m) / tolerance $\varepsilon$ (m) / radius $D_{\max}$ (m)"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={5}
@@ -192,7 +193,7 @@ export function TrajectoryDataVisualizer() {
             integer
           />
           <NumberField
-            label="network discrepancy scale beta (m) / path length / min duration T_min (min)"
+            label="network discrepancy scale $\beta$ (m) / path length / min duration $T_{\min}$ (min)"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={10}

@@ -6,11 +6,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { crossValPredict, leaveOneOut } from 'omai-engine/learn/model-selection'
 import { meanSquaredError } from 'omai-engine/metrics'
@@ -164,7 +164,6 @@ export function GcvAgainstLoo() {
             max={120}
             integer
             ladder={[20, 40, 80]}
-            slider={false}
           />
           <NumberField
             label="noise σ"
@@ -173,17 +172,8 @@ export function GcvAgainstLoo() {
             min={0.05}
             max={1}
             step={0.05}
-            slider={false}
           />
-          <NumberField
-            label="dataset"
-            value={seed}
-            onChange={(x) => set({ seed: x })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="dataset" value={seed} onChange={(x) => set({ seed: x })} min={1} max={999} integer />
           <NumberField
             label="log₁₀ penalty λ shown"
             value={values.logLambda}
@@ -191,7 +181,6 @@ export function GcvAgainstLoo() {
             min={-5}
             max={2}
             step={0.25}
-            slider={false}
           />
         </>
       }

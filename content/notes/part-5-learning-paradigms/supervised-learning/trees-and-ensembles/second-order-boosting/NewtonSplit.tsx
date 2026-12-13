@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,13 +9,14 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { logLossDerivatives, MAX_ROUNDS, moonsMidBoost, newtonLeaf, newtonScan, splitAt } from '../_shared/second-order'
 
 const FEATURES = [
-  { value: '0', label: 'x₁' },
-  { value: '1', label: 'x₂' },
+  { value: '0', label: '$x_1$' },
+  { value: '1', label: '$x_2$' },
 ] as const
 type Feature = (typeof FEATURES)[number]['value']
 const LIMITS: Record<Feature, [number, number]> = { '0': [-1.8, 2.8], '1': [-1.3, 1.8] }
@@ -99,7 +99,7 @@ export function NewtonSplit() {
         [
           lines([
             {
-              name: 'gain − γ',
+              name: 'gain $- \\gamma$',
               x: stats.scan.thresholds,
               y: stats.scan.gains.map((v) => v - gamma),
               colour: t.tab2,
@@ -133,7 +133,7 @@ export function NewtonSplit() {
       width="fill"
       height="auto"
       title="Second-order split gain on the log loss"
-      caption="Two hundred two-moons points, partway through boosting: omai's gradient boosting classifier has fitted the chosen number of depth-2 rounds, and the next tree's root split is being searched on one feature. Left: each row's gradient g = p − y of the log loss (coloured by class) and its Hessian h = p(1 − p) (grey), both from automatic differentiation of the loss. Right: the gain ½[G_L²/(H_L + λ) + G_R²/(H_R + λ) − G²/(H + λ)] − γ of every threshold. At round 0 every p is the base rate, all Hessians equal 0.25 and the gain ranks splits as least squares on the gradients does. After a few rounds the confidently classified rows have small Hessians, and a split that isolates a few confidently wrong rows gains a large leaf value. Raising λ or the minimum Hessian per leaf removes those spikes; γ lowers the whole curve, and no split is made where it falls below zero. Untick the exact Hessians to see the first-order ranking. Drag the threshold line."
+      caption="Two hundred two-moons points, partway through boosting: omai's gradient boosting classifier has fitted the chosen number of depth-2 rounds, and the next tree's root split is being searched on one feature. Left: each row's gradient $g = p - y$ of the log loss (coloured by class) and its Hessian $h = p(1 - p)$ (grey), both from automatic differentiation of the loss. Right: the gain $\frac{1}{2}[G_L^2/(H_L + \lambda) + G_R^2/(H_R + \lambda) - G^2/(H + \lambda)] - \gamma$ of every threshold. At round 0 every $p$ is the base rate, all Hessians equal 0.25 and the gain ranks splits as least squares on the gradients does. After a few rounds the confidently classified rows have small Hessians, and a split that isolates a few confidently wrong rows gains a large leaf value. Raising $\lambda$ or the minimum Hessian per leaf removes those spikes; $\gamma$ lowers the whole curve, and no split is made where it falls below zero. Untick the exact Hessians to see the first-order ranking. Drag the threshold line."
       controls={
         <>
           <NumberField
@@ -147,7 +147,7 @@ export function NewtonSplit() {
           />
           <Choice label="feature" value={feature} options={FEATURES} onChange={(v) => set({ feature: v })} />
           <NumberField
-            label="L2 penalty λ"
+            label="L2 penalty $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -156,7 +156,7 @@ export function NewtonSplit() {
             ladder={[0, 0.1, 1, 10]}
           />
           <NumberField
-            label="leaf penalty γ"
+            label="leaf penalty $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}
@@ -177,14 +177,14 @@ export function NewtonSplit() {
         </>
       }
       readouts={[
-        { label: 'G_L, H_L', value: `${formatNumber(here.GL)}, ${formatNumber(here.HL)}` },
-        { label: 'G_R, H_R', value: `${formatNumber(here.GR)}, ${formatNumber(here.HR)}` },
+        { label: '$G_L, H_L$', value: `${formatNumber(here.GL)}, ${formatNumber(here.HL)}` },
+        { label: '$G_R, H_R$', value: `${formatNumber(here.GR)}, ${formatNumber(here.HR)}` },
         {
-          label: 'leaf values w_L, w_R',
+          label: 'leaf values $w_L, w_R$',
           value: `${formatNumber(newtonLeaf(here.GL, here.HL, lambda))}, ${formatNumber(newtonLeaf(here.GR, here.HR, lambda))}`,
         },
-        { label: 'no split: w', value: formatNumber(newtonLeaf(here.GL + here.GR, H, lambda)) },
-        { label: 'gain − γ here', value: Number.isNaN(here.gain) ? 'blocked' : formatNumber(here.gain) },
+        { label: 'no split: $w$', value: formatNumber(newtonLeaf(here.GL + here.GR, H, lambda)) },
+        { label: 'gain $- \\gamma$ here', value: Number.isNaN(here.gain) ? 'blocked' : formatNumber(here.gain) },
         { label: 'best threshold', value: best ? formatNumber(best.threshold) : 'none' },
       ]}
     >

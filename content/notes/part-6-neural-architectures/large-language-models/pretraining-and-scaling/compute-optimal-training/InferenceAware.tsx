@@ -92,7 +92,6 @@ export function InferenceAware() {
             min={20}
             max={25}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="log₁₀ tokens served over the model's life"
@@ -101,7 +100,6 @@ export function InferenceAware() {
             min={9}
             max={15}
             step={0.1}
-            slider={false}
           />
         </>
       }

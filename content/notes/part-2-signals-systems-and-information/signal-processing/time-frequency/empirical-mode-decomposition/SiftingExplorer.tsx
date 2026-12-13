@@ -3,7 +3,6 @@ import { cartesian, type Curve, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
   chain,
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -11,11 +10,12 @@ import {
   onGrid,
   type ReadoutItem,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { emd, findExtrema, RILLING, rillingStats, sdCriterion, sift, type StopRule } from '../_shared/emd'

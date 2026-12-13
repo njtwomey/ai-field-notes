@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { FigureFrame, NumberField, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Toggle, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { drawMap, drawView, prepareCanvas } from '../_shared/render'
 import { useGame } from '../_shared/useGame'

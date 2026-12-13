@@ -59,7 +59,7 @@ export function RandomWalkFan() {
             },
             { name: 'mean', x: TIMES, y: r.mean, colour: t.fg, width: 2, dash: 'dashed' },
             {
-              name: 'mean ± 2 sd',
+              name: 'mean $\\pm$ 2 sd',
               x: [...TIMES, Number.NaN, ...TIMES],
               y: [...r.upper, Number.NaN, ...r.lower],
               colour: t.tab1,
@@ -68,7 +68,7 @@ export function RandomWalkFan() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T + 1] }, y: { label: 'x_t', limits: yRange } },
+        { figure: fig, x: { label: '$t$', limits: [0, T + 1] }, y: { label: '$x_t$', limits: yRange } },
       ),
     [r, t, many, yRange],
   )
@@ -79,12 +79,12 @@ export function RandomWalkFan() {
       width="fill"
       height="auto"
       title="From AR(1) to a random walk"
-      caption="Sample paths of x_t = δ + φx_{t−1} + ε_t, all started at x_0 = 0, with unit-variance Gaussian shocks, drawn as light lines; the paths slider sets how many. The dashed lines are the mean and the mean ± 2 standard deviations at each t. For φ < 1 the band stops widening at ±2/√(1 − φ²) and the paths keep returning to the mean: the process forgets its start. At φ = 1 the process is a random walk, the band widens as √t and never stabilises, and a drift δ adds a straight-line trend δt."
+      caption="Sample paths of $x_t = \delta + \phi x_{t-1} + \varepsilon_t$, all started at $x_0 = 0$, with unit-variance Gaussian shocks, drawn as light lines; the paths slider sets how many. The dashed lines are the mean and the mean $\pm$ 2 standard deviations at each $t$. For $\phi < 1$ the band stops widening at $\pm 2/\sqrt{1 - \phi^2}$ and the paths keep returning to the mean: the process forgets its start. At $\phi = 1$ the process is a random walk, the band widens as $\sqrt{t}$ and never stabilises, and a drift $\delta$ adds a straight-line trend $\delta t$."
       controls={
         <>
-          <NumberField label="φ" value={phi} onChange={(v) => set({ phi: v })} min={0} max={1} step={0.01} />
+          <NumberField label="$\phi$" value={phi} onChange={(v) => set({ phi: v })} min={0} max={1} step={0.01} />
           <NumberField
-            label="drift δ"
+            label="drift $\delta$"
             value={drift}
             onChange={(v) => set({ drift: v })}
             min={-0.3}
@@ -104,9 +104,9 @@ export function RandomWalkFan() {
         </>
       }
       readouts={[
-        { label: 'sd of x₁₀', value: formatNumber(r.sd10) },
-        { label: 'sd of x₂₀₀', value: formatNumber(r.sdEnd) },
-        { label: 'limiting sd 1/√(1 − φ²)', value: limit },
+        { label: 'sd of $x_{10}$', value: formatNumber(r.sd10) },
+        { label: 'sd of $x_{200}$', value: formatNumber(r.sdEnd) },
+        { label: 'limiting sd $1/\\sqrt{1 - \\phi^2}$', value: limit },
       ]}
     >
       <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={build} />

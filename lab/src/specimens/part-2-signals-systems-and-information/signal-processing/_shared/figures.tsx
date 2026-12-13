@@ -30,12 +30,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 import { noise } from '../_transforms/common'

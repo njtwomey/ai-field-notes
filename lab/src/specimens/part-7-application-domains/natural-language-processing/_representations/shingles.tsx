@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { keyFromPath } from 'omai-engine/random'
 import { lshCollisionProbability } from 'omai-engine/sketches'
 import {

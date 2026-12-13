@@ -125,7 +125,6 @@ export function SyncByCrossCorrelation() {
             min={0}
             max={25}
             integer
-            slider={false}
           />
           <NumberField
             label="noise sd of the second sensor"
@@ -135,15 +134,7 @@ export function SyncByCrossCorrelation() {
             max={40}
             step={0.5}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

@@ -26,9 +26,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useTokens,
+  Select,
 } from 'omai-render/react'
 
 const fmt = (v: number | null | undefined, digits = 3) =>
@@ -369,6 +369,7 @@ export function HigherOrderDerivativesExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="1 · Smooth Function Selection" columns={3}>
             <Select
+              width="auto"
               label="Function f(x)"
               value={funcName}
               onChange={(v) => {

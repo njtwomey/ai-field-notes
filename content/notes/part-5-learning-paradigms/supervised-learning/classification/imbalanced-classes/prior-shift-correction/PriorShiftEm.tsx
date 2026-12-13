@@ -118,7 +118,6 @@ export function PriorShiftEm() {
             min={0.05}
             max={0.5}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="deployment prior"
@@ -127,7 +126,6 @@ export function PriorShiftEm() {
             min={0.01}
             max={0.5}
             step={0.01}
-            slider={false}
           />
           <NumberField
             label="separation d"
@@ -136,7 +134,6 @@ export function PriorShiftEm() {
             min={0.5}
             max={4}
             step={0.1}
-            slider={false}
           />
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>

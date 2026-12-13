@@ -6,9 +6,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -149,7 +149,6 @@ export function MulticlassReductions({ initial = 'ovr-argmax' }: { initial?: Met
             max={20}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

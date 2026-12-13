@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, referenceLines, type Layer, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   Player,
   ResponsiveChart,
@@ -10,6 +9,7 @@ import {
   usePlayback,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { toFlat } from 'omai-engine/tensor'

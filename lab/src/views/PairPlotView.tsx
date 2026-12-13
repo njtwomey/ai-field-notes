@@ -3,7 +3,7 @@ import { gaussianKde, histogramBinEdges, pearson } from 'omai-engine/stats'
 import { linspace, toFlat } from 'omai-engine/tensor'
 import { cartesian, histogram, lines, points, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Brush, Controls, Readouts, ResponsiveChart, Select, Toggle, useTokens, type DataRect } from 'omai-render/react'
+import { Brush, Controls, Readouts, ResponsiveChart, Toggle, useTokens, type DataRect, Select } from 'omai-render/react'
 import { divergingRamp, sampleRamp } from 'omai-render/theme'
 import {
   isTabularData,

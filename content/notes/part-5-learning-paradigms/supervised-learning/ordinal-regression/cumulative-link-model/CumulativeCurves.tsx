@@ -70,7 +70,6 @@ export function CumulativeCurves() {
           min={-6}
           max={6}
           step={0.05}
-          slider={false}
         />
       }
       readouts={probs.map((p, k) => ({ label: `P(y = ${k + 1})`, value: formatNumber(p) }))}

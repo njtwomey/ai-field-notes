@@ -162,7 +162,6 @@ export function SubsetSearch() {
             max={400}
             integer
             ladder={[20, 40, 100, 400]}
-            slider={false}
           />
           <NumberField
             label="neighbour correlation ρ"
@@ -180,7 +179,6 @@ export function SubsetSearch() {
             max={999}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
         </>
       }

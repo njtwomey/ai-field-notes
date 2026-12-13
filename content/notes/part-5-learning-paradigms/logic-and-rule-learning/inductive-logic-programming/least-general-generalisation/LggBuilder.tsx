@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { parseClause, parseProgram, parseTerm, type Term } from 'omai-engine/logic'
 import { reduceClause } from 'omai-engine/logic/ilp'
-import { FigureFrame, Player, Select, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, Player, usePlayback, useParams, Select } from 'omai-render/react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { showClause, showTerm } from '../../_shared/prolog-text'

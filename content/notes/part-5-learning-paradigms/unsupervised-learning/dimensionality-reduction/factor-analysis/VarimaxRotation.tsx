@@ -7,9 +7,9 @@ import {
   NumberField,
   onCircle,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { rotationCriterion } from 'omai-engine/decomposition'
 import { factorRotationStudy, logLikelihoodAt, rotateTwo, type RotationData } from '../_shared/factor-rotation'
@@ -21,6 +21,7 @@ const DATA = [
 const VIEW: [number, number] = [-1.15, 1.15]
 const REACH = 1.1
 const RAD = Math.PI / 180
+const SIDES = ['right', 'left', 'top', 'bottom'] as const
 /** Angles of the criterion curve, in degrees: V(θ) repeats every 90°, so half a turn shows both orders of the factors. */
 const GRID = Array.from({ length: 181 }, (_, i) => i)
 const UNIT = {
@@ -28,6 +29,42 @@ const UNIT = {
   y: Array.from({ length: 121 }, (_, i) => Math.sin((2 * Math.PI * i) / 120)),
 }
 const wrap = (deg: number, period: number) => ((deg % period) + period) % period
+
+type Side = 'right' | 'left' | 'top' | 'bottom'
+/** Pixels per unit of loading in a typical panel, and the size of a label character and line, for label placement. */
+const PX = 120
+const CHAR = 6.5
+const LINE = 13
+type Box = [number, number, number, number]
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
+
+/**
+ * A side of its dot for each variable's name: the outward side first, then the other side, above and below, taking the
+ * first box that covers no other dot or placed name (the least covered one when every side is taken).
+ */
+function labelSides(xs: readonly number[], ys: readonly number[], names: readonly string[]): Side[] {
+  const dots: Box[] = xs.map((x, i) => [x * PX - 4, ys[i]! * PX - 4, x * PX + 4, ys[i]! * PX + 4])
+  const placed: Box[] = []
+  return names.map((name, i) => {
+    const X = xs[i]! * PX
+    const Y = ys[i]! * PX
+    const w = CHAR * name.length + 2
+    const box: Record<Side, Box> = {
+      right: [X + 5, Y - LINE / 2, X + 5 + w, Y + LINE / 2],
+      left: [X - 5 - w, Y - LINE / 2, X - 5, Y + LINE / 2],
+      top: [X - w / 2, Y + 5, X + w / 2, Y + 5 + LINE],
+      bottom: [X - w / 2, Y - 5 - LINE, X + w / 2, Y - 5],
+    }
+    const order: Side[] = X >= 0 ? ['right', 'left', 'top', 'bottom'] : ['left', 'right', 'top', 'bottom']
+    const cost = (s: Side) =>
+      dots.reduce((a, d, j) => a + (j === i ? 0 : overlap(box[s], d)), 0) +
+      placed.reduce((a, b) => a + overlap(box[s], b), 0)
+    const side = order.find((s) => cost(s) === 0) ?? order.reduce((a, b) => (cost(b) < cost(a) ? b : a))
+    placed.push(box[side])
+    return side
+  })
+}
 const axis = (deg: number) => {
   const c = Math.cos(deg * RAD) * REACH
   const s = Math.sin(deg * RAD) * REACH
@@ -53,6 +90,11 @@ export function VarimaxRotation() {
       unrotated: rotationCriterion(s.loadings, 'varimax'),
       best: rotationCriterion(s.varimax, 'varimax'),
       likelihoodAtZero: logLikelihoodAt(s, 0),
+      sides: labelSides(
+        s.loadings.map((w) => w[0]!),
+        s.loadings.map((w) => w[1]!),
+        s.names,
+      ),
     }
   }, [fig.data])
   const turned = useMemo(() => rotateTwo(study.loadings, theta * RAD), [study, theta])
@@ -80,23 +122,39 @@ export function VarimaxRotation() {
               name: 'variables',
               x: study.loadings.map((w) => w[0]),
               y: study.loadings.map((w) => w[1]),
-              labels: study.names,
-              labelOffset: [6, -8],
-              labelColour: t.fg,
               colour: t.fg,
               size: 7,
             },
           ]),
-          points([
-            {
-              x: [a1.x[1], a2.x[1]],
-              y: [a1.y[1], a2.y[1]],
-              labels: ['factor 1', 'factor 2'],
+          points(
+            SIDES.flatMap((side) => {
+              const idx = study.sides.flatMap((s, i) => (s === side ? [i] : []))
+              return idx.length === 0
+                ? []
+                : [
+                    {
+                      x: idx.map((i) => study.loadings[i]![0]!),
+                      y: idx.map((i) => study.loadings[i]![1]!),
+                      labels: idx.map((i) => study.names[i]!),
+                      labelPosition: side,
+                      labelColour: t.fg,
+                      symbol: 'none',
+                    },
+                  ]
+            }),
+          ),
+          points(
+            [a1, a2].map((a, k) => ({
+              x: [a.x[1]!],
+              y: [a.y[1]!],
+              labels: [`factor ${k + 1}`],
               symbol: 'none',
-              labelOffset: [6, -12],
+              // Toward the centre when the end is on the right, so the name stays inside the panel.
+              labelPosition: (a.x[1]! > 0.2 ? 'left' : 'right') as Side,
+              labelOffset: [0, -12] as [number, number],
               labelColour: t.fg,
-            },
-          ]),
+            })),
+          ),
         ],
         {
           figure: f,
@@ -177,7 +235,7 @@ export function VarimaxRotation() {
       caption={`Each dot is a variable at its two loadings as the fit returns them (axes at θ = 0), on standardised data, so every dot lies inside the unit circle. Drag the blue handle on the circle, or type θ, to turn the factor axes; the bars are the loadings on the turned axes. The right panel is the raw varimax criterion against the angle: its maxima, 90° apart, are the axes of omai's varimax rotation (dashed). The log-likelihood readout is the same at every angle, so the data cannot choose a rotation. On mtcars the unrotated first factor loads between 0.51 and 0.96 in absolute value on every measurement; varimax turns the axes by 46.5° and raises V from 0.102 to 0.166, separating a transmission factor (am, gear, drat, wt) from an engine factor (hp, qsec, vs, carb). The block data are 400 draws from two factors with four variables each.`}
       controls={
         <>
-          <Select label="data" value={fig.data} options={DATA} onChange={(v) => set({ data: v })} />
+          <Select label="data" width="auto" value={fig.data} options={DATA} onChange={(v) => set({ data: v })} />
           <NumberField
             label="axis angle θ (degrees)"
             value={theta}

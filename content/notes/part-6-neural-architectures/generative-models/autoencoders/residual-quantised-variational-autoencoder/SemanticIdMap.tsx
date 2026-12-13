@@ -9,10 +9,10 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { keyFromPath } from 'omai-engine/random'
@@ -267,15 +267,7 @@ export function SemanticIdMap() {
               options={FOCUS}
               onChange={(v) => set({ focus2: v })}
             />
-            <NumberField
-              label="seed"
-              value={seed}
-              onChange={(v) => set({ seed: v })}
-              min={1}
-              max={999}
-              integer
-              slider={false}
-            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </ControlPanel>
           <div className="flex flex-wrap gap-3">
             {toggles.map((k, d) => (

@@ -1,15 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type GeometryOption = 'linear' | 'parabolic' | 'circular' | 'sinusoidal'
 
 const GEOMETRY_OPTIONS: { value: GeometryOption; label: string }[] = [
-  { value: 'linear', label: 'Linear Monotone (Y = X)' },
-  { value: 'parabolic', label: 'Parabolic Symmetry (Y = X^2, Pearson = 0)' },
-  { value: 'circular', label: 'Circular Manifold (X^2 + Y^2 = 1)' },
-  { value: 'sinusoidal', label: 'Sinusoidal Wave (Y = sin(2πX))' },
+  { value: 'linear', label: 'Linear Monotone ($Y = X$)' },
+  { value: 'parabolic', label: 'Parabolic Symmetry ($Y = X^2$, Pearson = 0)' },
+  { value: 'circular', label: 'Circular Manifold ($X^2 + Y^2 = 1$)' },
+  { value: 'sinusoidal', label: 'Sinusoidal Wave ($Y = \\sin(2\\pi X)$)' },
 ]
 
 export function DependenceMeasuresVisualizer() {
@@ -99,8 +99,8 @@ export function DependenceMeasuresVisualizer() {
       cartesian([points([{ name: 'Bivariate Observations', x: results.x, y: results.y, colour: t.tab0, size: 7 }])], {
         figure: fig,
         title: 'Joint Distribution Geometry',
-        x: { label: 'Feature Variable X', limits: [-3.0, 3.0] },
-        y: { label: 'Feature Variable Y', limits: [-3.0, 3.0] },
+        x: { label: 'Feature Variable $X$', limits: [-3.0, 3.0] },
+        y: { label: 'Feature Variable $Y$', limits: [-3.0, 3.0] },
       }),
     [results, t],
   )
@@ -130,8 +130,8 @@ export function DependenceMeasuresVisualizer() {
         </>
       }
       readouts={[
-        { label: 'Pearson Correlation (r)', value: results.pearson },
-        { label: 'Spearman Rank (ρ)', value: results.spearman },
+        { label: 'Pearson Correlation ($r$)', value: results.pearson },
+        { label: 'Spearman Rank ($\\rho$)', value: results.spearman },
         {
           label: (
             <span className="inline-flex items-center gap-1.5">

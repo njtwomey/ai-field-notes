@@ -15,9 +15,9 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { TrainBar, useWorkerRun } from '../../_shared/worker-run'
 import { TrainingCurves } from './curves'

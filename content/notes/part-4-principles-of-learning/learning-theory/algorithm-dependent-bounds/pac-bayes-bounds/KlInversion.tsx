@@ -54,7 +54,6 @@ export function KlInversion() {
           integer
           log
           ladder={[1000, 10000, 100000]}
-          slider={false}
         />
       }
       readouts={[

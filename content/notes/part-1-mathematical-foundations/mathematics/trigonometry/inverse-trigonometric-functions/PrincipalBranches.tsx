@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, type Layer, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { grid } from '../_shared/geometry'
 

@@ -132,7 +132,6 @@ export function BestOfNVersusVoting() {
             max={10}
             step={1}
             integer
-            slider={false}
           />
           <NumberField
             label="samples N"
@@ -143,7 +142,6 @@ export function BestOfNVersusVoting() {
             step={1}
             integer
             ladder={[1, 8, 64, 1024]}
-            slider={false}
           />
         </>
       }

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, type Layer, lines, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import type { MarginsInput, MarginsRun } from '../../_shared/boosting.stage'
@@ -135,7 +135,6 @@ export function BoostingMargins() {
             max={4}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
           <NumberField
             label="rounds T"
@@ -145,17 +144,8 @@ export function BoostingMargins() {
             max={2000}
             integer
             ladder={[100, 300, 1000]}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={9999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
         </>
       }
       readouts={[

@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggablePoints,
   FigureFrame,
   inBox,
@@ -10,6 +9,7 @@ import {
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { classify2, directionField, formatEig, integrate, type Mat2 } from '../_shared/ode'

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { melFilterBank, type MelNorm } from '../_shared/audio'
 
@@ -84,7 +84,13 @@ export function MelBank() {
             step={250}
             integer
           />
-          <Select label="normalisation" value={values.norm} options={NORMS} onChange={(v) => set({ norm: v })} />
+          <Select
+            width="auto"
+            label="normalisation"
+            value={values.norm}
+            options={NORMS}
+            onChange={(v) => set({ norm: v })}
+          />
         </>
       }
       readouts={[

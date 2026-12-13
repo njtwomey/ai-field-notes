@@ -7,11 +7,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
@@ -213,7 +213,6 @@ export function BoltzmannLearning() {
             max={1}
             log
             ladder={[0.05, 0.1, 0.25, 0.5, 1]}
-            slider={false}
           />
           <NumberField
             label="display temperature T"

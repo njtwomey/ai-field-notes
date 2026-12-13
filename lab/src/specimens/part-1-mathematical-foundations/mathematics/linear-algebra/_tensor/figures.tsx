@@ -34,7 +34,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { live, tex } from 'omai-render/maths'
-import { Equation, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Equation, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 
 /** The rows of a 2-D tensor as numbers. */

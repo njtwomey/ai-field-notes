@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { FigureFrame, Player, Select, Toggle, usePlayback, useParams } from 'omai-render/react'
+import { FigureFrame, Player, Toggle, usePlayback, useParams, Select } from 'omai-render/react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge } from '@/components/diagram/types'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'

@@ -107,7 +107,11 @@ export function DeepSurvCurves() {
   const buildSurface = useCallback(
     (fig: Figure) => {
       // surface is row-major over x1 (outer) and x2 (inner); heatmap row j is y = x2[j] (row 0 at the bottom).
-      const s = r?.surface ?? []
+      // The Cox partial likelihood fixes the log risk only up to a constant, so the network's surface is drawn less its
+      // mean; uncentred, an offset of about 5 hid the saddle under one colour.
+      const raw = r?.surface ?? []
+      const mean = raw.length > 0 ? raw.reduce((a, b) => a + b, 0) / raw.length : 0
+      const s = raw.map((v) => v - mean)
       const rows = GRID.map((_, j) => GRID.map((_, i) => s[i * 21 + j] ?? Number.NaN))
       const m = Math.max(0.5, ...s.map(Math.abs))
       return cartesian(
@@ -119,13 +123,15 @@ export function DeepSurvCurves() {
                 ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
                 range: [-m, m],
                 centre: 0,
-                label: 'network log risk',
+                label: 'log risk − mean',
               }),
             ]
           : [],
         {
           figure: fig,
           aspect: 'equal',
+          // Keep the square of features and shrink the box beside the colour bar, rather than widen x₂ to ±2.5.
+          adjustable: 'box',
           x: { label: 'x₁', limits: [-1.05, 1.05] },
           y: { label: 'x₂', limits: [-1.05, 1.05] },
         },
@@ -146,7 +152,7 @@ export function DeepSurvCurves() {
       width="fill"
       height="auto"
       title="A DeepSurv network on an interaction"
-      caption={`${values.n} simulated subjects with two features uniform on [−1, 1] and log hazard ratio 1.5 x₁x₂ (Weibull shape 1.5): neither feature has a main effect, so a linear Cox model fits coefficients near zero and predicts nearly the same curve for everyone. A multilayer perceptron with two hidden layers of ${values.hidden} ReLU units, trained by full-batch Adam on the negative Cox partial log-likelihood for ${values.epochs} epochs, recovers the interaction. Left: survival of two subjects from the network (solid, with Breslow's baseline on its scores), linear Cox (dashed) and the truth (dotted). Right: the network's log risk over the feature square; the true log risk 1.5 x₁x₂ is a saddle, positive where x₁ and x₂ share a sign.${status}`}
+      caption={`${values.n} simulated subjects with two features uniform on [−1, 1] and log hazard ratio 1.5 x₁x₂ (Weibull shape 1.5): neither feature has a main effect, so a linear Cox model fits coefficients near zero and predicts nearly the same curve for everyone. A multilayer perceptron with two hidden layers of ${values.hidden} ReLU units, trained by full-batch Adam on the negative Cox partial log-likelihood for ${values.epochs} epochs, recovers the interaction. Left: survival of two subjects from the network (solid, with Breslow's baseline on its scores), linear Cox (dashed) and the truth (dotted). Right: the network's log risk over the feature square, less its mean (the Cox partial likelihood fixes log risk only up to a constant); the true log risk 1.5 x₁x₂ is a saddle, positive where x₁ and x₂ share a sign.${status}`}
       controls={
         <>
           <NumberField

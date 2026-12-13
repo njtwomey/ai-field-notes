@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'spectral_signatures' | 'atmospheric_scattering' | 'temporal_compositing'
 
@@ -12,7 +12,7 @@ const MODES: { value: Mode; label: string }[] = [
   },
   {
     value: 'atmospheric_scattering',
-    label: 'Atmospheric Correction: Rayleigh Scattering Path Radiance ~ lambda^(-4) (Drusch 2012)',
+    label: 'Atmospheric Correction: Rayleigh Scattering Path Radiance $\\sim \\lambda^{-4}$ (Drusch 2012)',
   },
   {
     value: 'temporal_compositing',
@@ -96,8 +96,8 @@ export function RemoteSensingImageryVisualizer() {
         stat2: `NDVI = ${ndvi >= 0 ? '+' : ''}${ndvi.toFixed(2)}`,
         stat3: `NDWI = ${ndwi >= 0 ? '+' : ''}${ndwi.toFixed(2)}`,
         insight: 'The steep 700-800 nm red-edge separates photosynthetically active chlorophyll from bare ground',
-        axisXLabel: 'Spectral Wavelength λ (nm)',
-        axisYLabel: 'Surface Reflectance ρ (%)',
+        axisXLabel: 'Spectral Wavelength $\\lambda$ (nm)',
+        axisYLabel: 'Surface Reflectance $\\rho$ (%)',
         xRange: [420, 2250] as [number, number],
         yRange: [0, 95] as [number, number],
       }
@@ -125,7 +125,7 @@ export function RemoteSensingImageryVisualizer() {
         stat2: 'Blue (490 nm): ~60% atmospheric haze',
         stat3: 'NIR (842 nm): < 10% atmospheric haze',
         insight: 'Level-2A BOA surface reflectance correction removes wavelength-dependent Rayleigh path radiance',
-        axisXLabel: 'Spectral Wavelength λ (nm)',
+        axisXLabel: 'Spectral Wavelength $\\lambda$ (nm)',
         axisYLabel: 'Path Radiance Fraction (%) & Relative Scattering',
         xRange: [380, 1650] as [number, number],
         yRange: [0, 90] as [number, number],
@@ -212,7 +212,13 @@ export function RemoteSensingImageryVisualizer() {
       title="Remote Sensing Imagery: Spectral Profiles, Atmospheric Scattering, and Seasonal Phenology"
       controls={
         <>
-          <Select label="remote sensing analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <Select
+            width="fill"
+            label="remote sensing analysis"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
           <NumberField
             label="land cover target (1=Vegetation, 2=Soil, 3=Water, 4=Snow) / aerosol optical depth / DOY scale"
             value={param1}
@@ -223,7 +229,7 @@ export function RemoteSensingImageryVisualizer() {
             integer
           />
           <NumberField
-            label="vegetation canopy density (%) / solar zenith angle theta_s / cloud cover threshold (%)"
+            label="vegetation canopy density (%) / solar zenith angle $\theta_s$ / cloud cover threshold (%)"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={10}

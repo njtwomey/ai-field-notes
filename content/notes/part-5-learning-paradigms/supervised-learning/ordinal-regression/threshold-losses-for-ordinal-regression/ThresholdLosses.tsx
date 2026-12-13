@@ -2,13 +2,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MathText } from '@/components/content/MathText'
@@ -109,7 +109,6 @@ export function ThresholdLosses() {
             min={1}
             max={5}
             step={1}
-            slider={false}
           />
           <Choice label="surrogate" value={state.kind} options={SURROGATES} onChange={(v) => set({ kind: v })} />
         </>

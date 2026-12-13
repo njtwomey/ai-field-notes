@@ -1,21 +1,21 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type DiscoveryLens = 'v_structure' | 'lingam' | 'notears'
 
 const DISCOVERY_LENS_OPTIONS: { value: DiscoveryLens; label: string }[] = [
   { value: 'v_structure', label: 'PC Algorithm: Collider (v-Structure) Conditioning' },
-  { value: 'lingam', label: 'LiNGAM: Non-Gaussian Residual Asymmetry (X → Y vs Y → X)' },
+  { value: 'lingam', label: 'LiNGAM: Non-Gaussian Residual Asymmetry ($X \\to Y$ vs $Y \\to X$)' },
   { value: 'notears', label: 'NOTEARS: Continuous Acyclicity & Sparsity Pruning' },
 ]
 
 type ColliderConditioned = 'unconditioned' | 'conditioned'
 
 const COLLIDER_CONDITIONED_OPTIONS: { value: ColliderConditioned; label: string }[] = [
-  { value: 'unconditioned', label: 'Unconditioned: P(X1, X2) (Marginally Independent)' },
-  { value: 'conditioned', label: 'Conditioned on Z: P(X1, X2 | Z = z) (Induced Collider Bias)' },
+  { value: 'unconditioned', label: 'Unconditioned: $P(X_1, X_2)$ (Marginally Independent)' },
+  { value: 'conditioned', label: 'Conditioned on $Z$: $P(X_1, X_2 \\mid Z = z)$ (Induced Collider Bias)' },
 ]
 
 export function CausalDiscoveryVisualizer() {
@@ -139,19 +139,19 @@ export function CausalDiscoveryVisualizer() {
           x: {
             label:
               discoveryLens === 'v_structure'
-                ? 'Variable X1'
+                ? 'Variable $X_1$'
                 : discoveryLens === 'lingam'
-                  ? 'Target Variable Y (Reverse Predictor)'
-                  : 'L1 Regularisation Penalty (λ)',
+                  ? 'Target Variable $Y$ (Reverse Predictor)'
+                  : 'L1 Regularisation Penalty ($\\lambda$)',
             limits: discoveryLens === 'notears' ? [0, 0.85] : [-3.0, 3.0],
           },
           y: {
             label:
               discoveryLens === 'v_structure'
-                ? 'Variable X2'
+                ? 'Variable $X_2$'
                 : discoveryLens === 'lingam'
-                  ? 'Reverse Residual ε_X (Conditioned on Y)'
-                  : 'Learned Adjacency Matrix Weight (W_ij)',
+                  ? 'Reverse Residual $\\varepsilon_X$ (Conditioned on $Y$)'
+                  : 'Learned Adjacency Matrix Weight ($W_{ij}$)',
             limits: discoveryLens === 'notears' ? [0, 1.6] : [-3.0, 3.0],
           },
         },
@@ -174,13 +174,13 @@ export function CausalDiscoveryVisualizer() {
             onChange={(v) => set({ discoveryLens: v })}
           />
           <Select
-            label="conditioning state on collider Z"
+            label="conditioning state on collider $Z$"
             value={state.colliderConditioned}
             options={COLLIDER_CONDITIONED_OPTIONS}
             onChange={(v) => set({ colliderConditioned: v })}
           />
           <NumberField
-            label="L1 regularisation penalty lambda"
+            label="L1 regularisation penalty $\lambda$"
             value={state.sparsityWeight}
             onChange={(v) => set({ sparsityWeight: v })}
             min={0.05}

@@ -7,10 +7,10 @@ import {
   NumberField,
   onGraph,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { brierScoreLoss, logLoss } from 'omai-engine/metrics'
@@ -89,7 +89,6 @@ export function HonestPenalty() {
             min={0}
             max={10}
             integer
-            slider={false}
           />
           <Select label="penalty" value={rule} options={RULES} onChange={(r) => set({ rule: r })} />
         </>

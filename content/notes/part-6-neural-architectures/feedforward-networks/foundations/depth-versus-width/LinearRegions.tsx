@@ -83,7 +83,6 @@ export function LinearRegions() {
             step={1}
             integer
             ladder={[4, 8, 16, 32]}
-            slider={false}
           />
           <NumberField
             label="hidden layers L"

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, ResponsiveChart, useColourMode, useParams } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useColourMode, useParams, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { analytic, chirp, db, spectrogram, wignerVille } from '../_shared/tf'
 

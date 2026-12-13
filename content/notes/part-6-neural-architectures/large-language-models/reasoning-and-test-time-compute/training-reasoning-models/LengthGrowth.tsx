@@ -144,7 +144,6 @@ export function LengthGrowth() {
             step={10}
             integer
             ladder={[50, 100, 200, 500, 1000]}
-            slider={false}
           />
           <NumberField
             label="learning rate"
@@ -154,7 +153,6 @@ export function LengthGrowth() {
             max={1}
             step={0.001}
             ladder={[0.01, 0.02, 0.05, 0.1, 0.2]}
-            slider={false}
           />
           <NumberField
             label="group size G"
@@ -165,7 +163,6 @@ export function LengthGrowth() {
             step={1}
             integer
             ladder={[2, 4, 8, 16, 32]}
-            slider={false}
           />
           <NumberField
             label="penalty per 1k tokens"
@@ -183,7 +180,6 @@ export function LengthGrowth() {
             max={999}
             step={1}
             integer
-            slider={false}
           />
           <div className="w-full">
             <Player controller={pb} stamp={(f) => `step ${f}`} />

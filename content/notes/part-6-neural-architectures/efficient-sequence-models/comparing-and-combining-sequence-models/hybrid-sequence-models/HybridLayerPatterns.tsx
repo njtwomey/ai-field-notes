@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, Tone } from '@/components/diagram/types'
-import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { kvCacheMemory } from '../../_shared/attention-costs'
 

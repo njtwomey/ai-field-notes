@@ -25,12 +25,12 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   SpaceControls,
   Toggle,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { slot } from '@lab/kit/plot/data'
 

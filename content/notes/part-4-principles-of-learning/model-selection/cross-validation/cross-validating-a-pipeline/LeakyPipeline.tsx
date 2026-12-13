@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens, useSettled } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { defineEstimator, pipeline, requireVerb, type Estimator } from 'omai-engine/learn'
 import { crossValidate, kFold } from 'omai-engine/learn/model-selection'
@@ -138,7 +138,6 @@ export function LeakyPipeline() {
             max={25}
             integer
             ladder={[2, 5, 10, 20]}
-            slider={false}
           />
           <NumberField
             label="replicate data sets"
@@ -148,7 +147,6 @@ export function LeakyPipeline() {
             max={100}
             integer
             ladder={[10, 30, 60]}
-            slider={false}
           />
         </>
       }

@@ -25,9 +25,9 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { lttb, minMaxDecimate } from '@lab/drawing/decimate'
 

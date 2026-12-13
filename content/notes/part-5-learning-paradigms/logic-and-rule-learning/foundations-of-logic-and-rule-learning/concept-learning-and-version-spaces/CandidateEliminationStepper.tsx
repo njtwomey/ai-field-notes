@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, Player, ResponsiveChart, Select, usePlayback, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, usePlayback, useParams, useTokens, Select } from 'omai-render/react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import {

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'within_vs_between' | 'attrition_dynamics' | 'splitting_paradigms'
 
@@ -164,6 +164,7 @@ export function PanelDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="panel analysis perspective"
             value={visualizerMode}
             options={MODES}

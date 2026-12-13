@@ -79,7 +79,6 @@ export function DraftAcceptance() {
             min={0}
             max={2.5}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="draft temperature"
@@ -88,7 +87,6 @@ export function DraftAcceptance() {
             min={10 ** -0.5}
             max={10 ** 0.5}
             log
-            slider={false}
           />
           <NumberField
             label="draft length γ"
@@ -97,7 +95,6 @@ export function DraftAcceptance() {
             min={1}
             max={10}
             integer
-            slider={false}
           />
           <NumberField
             label="draft cost c"
@@ -107,7 +104,6 @@ export function DraftAcceptance() {
             max={1}
             step={0.01}
             ladder={[0.02, 0.05, 0.2]}
-            slider={false}
           />
         </>
       }

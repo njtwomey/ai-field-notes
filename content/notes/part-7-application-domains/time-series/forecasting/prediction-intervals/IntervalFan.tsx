@@ -2,13 +2,13 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -191,7 +191,7 @@ export function IntervalFan() {
       cartesian([lines(curves)], {
         figure: fig,
         x: { label: 'time relative to forecast origin', limits: [-SHOWN + 1, H] },
-        y: { label: 'y', limits: yRange },
+        y: { label: '$y$', limits: yRange },
       }),
     [curves, yRange],
   )
@@ -200,11 +200,11 @@ export function IntervalFan() {
       width="fill"
       height="auto"
       title="Prediction intervals for an AR(1)"
-      caption="An AR(1) series y_t = φ y_{t−1} + ε_t with unit-variance shocks is observed up to time 0 and forecast 20 steps ahead. The analytic interval assumes Gaussian shocks and has half-width z times the standard deviation √((1 − φ^{2h})/(1 − φ²)), which grows with h and levels off at the stationary standard deviation. The bootstrap interval simulates 1000 future paths by resampling the model's residuals and takes their quantiles; the light lines are further paths drawn the same way, and the paths slider sets how many. Coverage is measured on 2000 fresh futures from the true process. With Student t shocks the Gaussian interval over-covers at 80% and under-covers at 99%, most clearly at short horizons, where one shock dominates the error; the bootstrap follows the shock distribution."
+      caption="An AR(1) series $y_t = \phi y_{t-1} + \varepsilon_t$ with unit-variance shocks is observed up to time 0 and forecast 20 steps ahead. The analytic interval assumes Gaussian shocks and has half-width $z$ times the standard deviation $\sqrt{(1 - \phi^{2h})/(1 - \phi^2)}$, which grows with $h$ and levels off at the stationary standard deviation. The bootstrap interval simulates 1000 future paths by resampling the model's residuals and takes their quantiles; the light lines are further paths drawn the same way, and the paths slider sets how many. Coverage is measured on 2000 fresh futures from the true process. With Student t shocks the Gaussian interval over-covers at 80% and under-covers at 99%, most clearly at short horizons, where one shock dominates the error; the bootstrap follows the shock distribution."
       controls={
         <>
           <NumberField
-            label="AR coefficient φ"
+            label="AR coefficient $\phi$"
             value={state.phi}
             onChange={(v) => set({ phi: v })}
             min={0}

@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -117,7 +117,6 @@ export function AmbiguitySweep() {
             min={3}
             max={10}
             integer
-            slider={false}
           />
           <NumberField
             label="points per class"
@@ -127,7 +126,6 @@ export function AmbiguitySweep() {
             max={200}
             integer
             ladder={[20, 40, 100]}
-            slider={false}
           />
           <NumberField
             label="cluster spread"
@@ -136,17 +134,8 @@ export function AmbiguitySweep() {
             min={0.3}
             max={2}
             step={0.1}
-            slider={false}
           />
-          <NumberField
-            label="seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={0}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={999} integer />
         </>
       }
       readouts={[

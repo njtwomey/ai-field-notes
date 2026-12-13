@@ -145,7 +145,6 @@ export function FitAndErrors() {
             min={0}
             max={MAX_DEGREE}
             integer
-            slider={false}
           />
           <NumberField
             label="training points n"
@@ -155,7 +154,6 @@ export function FitAndErrors() {
             max={200}
             integer
             ladder={[10, 20, 50, 100]}
-            slider={false}
           />
           <NumberField
             label="noise σ"

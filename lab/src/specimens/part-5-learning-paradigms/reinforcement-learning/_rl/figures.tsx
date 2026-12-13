@@ -24,7 +24,6 @@ import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { worldView } from 'omai-render/gym'
 import {
-  Choice,
   ControlPanel,
   DraggableLine,
   FigureFrame,
@@ -32,11 +31,12 @@ import {
   Player,
   ResponsiveChart,
   SceneView,
-  Select,
   useJob,
   usePlayback,
   useParams,
   useTokens,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { divergingRamp, interpolateColours, sequentialRamp, type Tokens } from 'omai-render/theme'
 import { slot } from '@lab/kit/plot/data'

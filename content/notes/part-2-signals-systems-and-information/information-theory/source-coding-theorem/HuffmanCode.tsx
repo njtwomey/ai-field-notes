@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { entropy, expectedLength, huffman, kraftSum, shannonCode } from 'omai-engine/information'
 import { item } from 'omai-engine/tensor'
@@ -80,6 +80,7 @@ export function HuffmanCode() {
       caption="Each symbol gets a binary codeword; no codeword is a prefix of another, so a stream of codewords decodes without separators. Bars: Huffman's code lengths. Diamonds: the ideal lengths −log₂ p, which only an entropy-achieving code would use. Circles: Shannon's rounded-up lengths ⌈−log₂ p⌉. For the dyadic distribution every probability is a power of 1/2 and Huffman meets the entropy exactly."
       controls={
         <Select
+          width="auto"
           label="distribution"
           value={values.preset}
           options={PRESET_OPTIONS}

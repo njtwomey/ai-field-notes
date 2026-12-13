@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { FigureFrame, useParams, Select } from 'omai-render/react'
 
 type PipelineDesign = 'valid' | 'global_clean' | 'manual_test_clean'
 

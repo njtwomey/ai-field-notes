@@ -181,7 +181,6 @@ export function NextTokenBeliefs() {
             max={4}
             integer
             ladder={[1, 2, 3]}
-            slider={false}
           />
           <NumberField
             label="training steps"
@@ -191,7 +190,6 @@ export function NextTokenBeliefs() {
             max={1000}
             integer
             ladder={[30, 60, 120, 240]}
-            slider={false}
           />
           <NumberField
             label="Adam step size"
@@ -200,7 +198,6 @@ export function NextTokenBeliefs() {
             min={1e-4}
             max={0.1}
             ladder={[0.003, 0.01, 0.03]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>

@@ -3,7 +3,6 @@ import palette from '@design/palette.json'
 import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   Player,
@@ -13,6 +12,7 @@ import {
   useParams,
   useTokens,
   useSettled,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
@@ -116,6 +116,8 @@ export function DecisionBoundary() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
+        // Keep the grid's ranges and shrink the box beside the colour bar, so the background fills the plot.
+        adjustable: 'box',
         x: { label: 'x₁', limits: xl },
         y: { label: 'x₂', limits: yl },
       })
@@ -132,16 +134,23 @@ export function DecisionBoundary() {
       height="auto"
       title="A multilayer perceptron learns a decision boundary"
       playback={pb}
-      caption="The background is the network's predicted probability of class 1 at each point of the plane (blue near 0, red near 1) and the black line is its 0.5 contour, the decision boundary. Play the run to watch the boundary bend as training proceeds. With no hidden layer the network is logistic regression and the boundary is a straight line. One hidden layer of a few ReLU units gives a boundary made of a few straight segments; more units and layers let it follow the moons, the rings and the spirals. Tanh units give smooth boundaries."
+      caption="The background is the network's predicted probability of class 1 at each point of the plane (blue near 0, red near 1) and the solid line is its 0.5 contour, the decision boundary. Play the run to watch the boundary bend as training proceeds. With no hidden layer the network is logistic regression and the boundary is a straight line. One hidden layer of a few ReLU units gives a boundary made of a few straight segments; more units and layers let it follow the moons, the rings and the spirals. Tanh units give smooth boundaries."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
-            <Choice label="data" value={values.dataset} options={DATASETS} onChange={(v) => set({ dataset: v })} />
+            <Choice
+              label="data"
+              value={values.dataset}
+              options={DATASETS}
+              onChange={(v) => set({ dataset: v })}
+              width="auto"
+            />
             <Choice
               label="activation"
               value={values.activation}
               options={ACTIVATIONS}
               onChange={(v) => set({ activation: v })}
+              width="auto"
             />
           </div>
           <div className="flex flex-wrap gap-3">
@@ -173,7 +182,6 @@ export function DecisionBoundary() {
               step={10}
               integer
               ladder={[100, 400, 1000]}
-              slider={false}
             />
             <NumberField
               label="learning rate (Adam)"
@@ -183,7 +191,6 @@ export function DecisionBoundary() {
               max={0.5}
               step={0.001}
               ladder={[0.005, 0.02, 0.1]}
-              slider={false}
             />
             <NumberField
               label="seed"

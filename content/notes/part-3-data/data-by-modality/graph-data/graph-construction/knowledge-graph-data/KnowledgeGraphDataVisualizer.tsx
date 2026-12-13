@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'inverse_leakage' | 'negative_sampling' | 'filtered_mrr'
 
@@ -173,6 +173,7 @@ export function KnowledgeGraphDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="knowledge graph challenge"
             value={kgMode}
             options={MODES}

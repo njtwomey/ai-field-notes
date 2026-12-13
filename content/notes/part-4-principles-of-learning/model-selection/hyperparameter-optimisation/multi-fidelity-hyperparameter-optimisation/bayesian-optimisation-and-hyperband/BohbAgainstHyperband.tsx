@@ -169,7 +169,6 @@ export function BohbAgainstHyperband() {
             max={10}
             integer
             ladder={[2, 4, 6, 8]}
-            slider={false}
           />
           <NumberField
             label="crossing κ"
@@ -186,7 +185,6 @@ export function BohbAgainstHyperband() {
             min={0}
             max={0.05}
             ladder={[0, 0.005, 0.01]}
-            slider={false}
           />
           <NumberField
             label="random fraction ρ"
@@ -195,7 +193,6 @@ export function BohbAgainstHyperband() {
             min={0}
             max={1}
             ladder={[0, 1 / 3, 1]}
-            slider={false}
           />
           <NumberField
             label="Hyperband passes"
@@ -205,7 +202,6 @@ export function BohbAgainstHyperband() {
             max={5}
             integer
             ladder={[1, 2, 3, 5]}
-            slider={false}
           />
           <NumberField
             label="seeds"
@@ -215,7 +211,6 @@ export function BohbAgainstHyperband() {
             max={20}
             integer
             ladder={[4, 8, 16]}
-            slider={false}
           />
         </>
       }

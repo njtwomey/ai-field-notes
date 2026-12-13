@@ -189,7 +189,6 @@ export function SequentialLearning() {
             min={0}
             max={MAX_POINTS}
             step={1}
-            slider={false}
           />
           <NumberField
             label="draws"
@@ -199,7 +198,6 @@ export function SequentialLearning() {
             min={1}
             max={MAX_SAMPLES}
             step={1}
-            slider={false}
           />
           <NumberField
             label="seed"
@@ -209,7 +207,6 @@ export function SequentialLearning() {
             min={1}
             max={20}
             step={1}
-            slider={false}
           />
         </>
       }

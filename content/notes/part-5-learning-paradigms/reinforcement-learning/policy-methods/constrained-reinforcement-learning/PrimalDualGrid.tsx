@@ -137,7 +137,7 @@ export function PrimalDualGrid() {
         [
           markerAt(at, costTop, t.muted),
           lines([
-            { name: 'cost J_c of the iterate', x: ks, y: trace.map((f) => f.cost), colour: t.tab7, width: 1.5 },
+            { name: 'cost $J_c$ of the iterate', x: ks, y: trace.map((f) => f.cost), colour: t.tab7, width: 1.5 },
             {
               name: 'cost of the averaged policy',
               x: ks,
@@ -162,7 +162,7 @@ export function PrimalDualGrid() {
         [
           markerAt(at, 0.8, t.muted),
           lines([
-            { name: 'reward J_r of the iterate', x: ks, y: trace.map((f) => f.reward), colour: t.tab0, width: 1.5 },
+            { name: 'reward $J_r$ of the iterate', x: ks, y: trace.map((f) => f.reward), colour: t.tab0, width: 1.5 },
             {
               name: 'reward of the averaged policy',
               x: ks,
@@ -199,11 +199,11 @@ export function PrimalDualGrid() {
         [
           markerAt(at, lambdaTop, t.muted),
           lines([
-            { name: 'multiplier λ', x: ks, y: trace.map((f) => f.lambda), colour: t.tab1, width: 1.5 },
+            { name: 'multiplier $\\lambda$', x: ks, y: trace.map((f) => f.lambda), colour: t.tab1, width: 1.5 },
             ...(optimum.feasible
               ? [
                   {
-                    name: 'optimal multiplier λ*',
+                    name: 'optimal multiplier $\\lambda^*$',
                     x: [0, iterations],
                     y: [optimum.lambda, optimum.lambda],
                     colour: t.fg,
@@ -216,7 +216,7 @@ export function PrimalDualGrid() {
         {
           figure: fig,
           x: { label: 'iteration', limits: [0, iterations] },
-          y: { label: 'λ', limits: [0, lambdaTop] },
+          y: { label: '$\\lambda$', limits: [0, lambdaTop] },
         },
       ),
     [ks, trace, at, optimum, iterations, lambdaTop, t],
@@ -228,12 +228,12 @@ export function PrimalDualGrid() {
       width="fill"
       height="auto"
       title="Primal-dual policy optimisation on a gridworld with a hazard wall"
-      caption="A 5 × 3 grid: the agent starts bottom left and earns 1 on reaching the goal bottom right (discount 0.9); each move slips sideways with probability 0.1; each step that lands on a red hazard cell costs 1. The short route crosses the hazard in 4 moves, the safe route climbs over the wall in 8. Each iteration evaluates the policy exactly, multiplies its action probabilities by the exponentiated Lagrangian advantage of r − λc, and raises λ when the cost exceeds the limit. Top left: the policy's expected move in each cell (arrows) and its discounted visits (shading) at the iteration shown; step through with the player. Drag the horizontal line on the cost chart to set the limit d. The dotted lines are the constrained optimum from the linear program. For limits between about 0.01 and 0.96 it randomises between two actions in one cell; at the default limit of 0.4 that cell is the start, where it goes up with probability 0.6 and right with probability 0.4. The iterates oscillate around the limit, and the averaged policy (dashed) converges towards it."
+      caption="A 5 × 3 grid: the agent starts bottom left and earns 1 on reaching the goal bottom right (discount 0.9); each move slips sideways with probability 0.1; each step that lands on a red hazard cell costs 1. The short route crosses the hazard in 4 moves, the safe route climbs over the wall in 8. Each iteration evaluates the policy exactly, multiplies its action probabilities by the exponentiated Lagrangian advantage of $r - \lambda c$, and raises $\lambda$ when the cost exceeds the limit. Top left: the policy's expected move in each cell (arrows) and its discounted visits (shading) at the iteration shown; step through with the player. Drag the horizontal line on the cost chart to set the limit $d$. The dotted lines are the constrained optimum from the linear program. For limits between about 0.01 and 0.96 it randomises between two actions in one cell; at the default limit of 0.4 that cell is the start, where it goes up with probability 0.6 and right with probability 0.4. The iterates oscillate around the limit, and the averaged policy (dashed) converges towards it."
       playback={playback}
       controls={
         <>
           <NumberField
-            label="cost limit d"
+            label="cost limit $d$"
             value={limit}
             onChange={(v) => set({ limit: v })}
             min={0}
@@ -242,7 +242,7 @@ export function PrimalDualGrid() {
             ladder={[0.05, 0.2, 0.4, 0.6, 0.9]}
           />
           <NumberField
-            label="policy step η"
+            label="policy step $\eta$"
             value={policyRate}
             onChange={(v) => set({ policyRate: v })}
             min={0.005}
@@ -251,7 +251,7 @@ export function PrimalDualGrid() {
             ladder={[0.01, 0.05, 0.1, 0.5]}
           />
           <NumberField
-            label="dual step η_λ"
+            label="dual step $\eta_\lambda$"
             value={dualRate}
             onChange={(v) => set({ dualRate: v })}
             min={0.01}
@@ -274,11 +274,11 @@ export function PrimalDualGrid() {
         </>
       }
       readouts={[
-        { label: 'λ at this iteration', value: fmt(frame.lambda) },
-        { label: 'reward J_r, cost J_c', value: `${fmt(frame.reward)}, ${fmt(frame.cost)}` },
+        { label: '$\\lambda$ at this iteration', value: fmt(frame.lambda) },
+        { label: 'reward $J_r$, cost $J_c$', value: `${fmt(frame.reward)}, ${fmt(frame.cost)}` },
         { label: 'P(up), P(right) at the start', value: `${fmt(start[0])}, ${fmt(start[1])}` },
         {
-          label: 'optimum: J_r*, λ*, P(up) at the start',
+          label: 'optimum: $J_r^*$, $\\lambda^*$, P(up) at the start',
           value: optimum.feasible
             ? `${fmt(optimum.reward)}, ${fmt(optimum.lambda)}, ${fmt(optimum.policy[START][0])}`
             : 'no policy meets the limit',
@@ -298,7 +298,7 @@ export function PrimalDualGrid() {
               min={0}
               max={1.2}
               step={0.01}
-              label="limit d"
+              label="limit $d$"
               colour={t.fg}
             />
           }

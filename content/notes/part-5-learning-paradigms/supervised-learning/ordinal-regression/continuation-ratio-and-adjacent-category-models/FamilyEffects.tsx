@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, columns, lines, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MathText } from '@/components/content/MathText'
 import { FAMILY_LABELS, fitTable, levelEffects, type Family } from '../_shared/groupedTable'
@@ -130,7 +130,6 @@ export function FamilyEffects() {
       max={999}
       step={1}
       integer
-      slider={false}
     />
   )
 

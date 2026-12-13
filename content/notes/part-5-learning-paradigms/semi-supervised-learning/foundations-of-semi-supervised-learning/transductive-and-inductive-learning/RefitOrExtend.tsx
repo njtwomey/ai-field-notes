@@ -191,7 +191,6 @@ export function RefitOrExtend() {
             min={0.01}
             max={1}
             ladder={[0.1, 0.15, 0.25, 0.4]}
-            slider={false}
           />
           <NumberField
             label="neighbours k"
@@ -201,7 +200,6 @@ export function RefitOrExtend() {
             max={40}
             integer
             ladder={[4, 8, 16]}
-            slider={false}
           />
           <NumberField label="data seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>

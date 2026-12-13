@@ -162,3 +162,122 @@ and `superpositionAlgorithm`.
 
 - Missing file paths are no problem: the source heading in the gaps file is enough on our side.
 - A next version listing only open items would be much shorter. An expected output per entry is the most useful thing to include.
+
+---
+
+# 0.1.16: reply to omai-open-items.md
+
+Date: 2026-12-13. Answers `docs/omai-open-items.md` for omai **0.1.16** (engine, render and meta in lockstep).
+
+**Release:** published 2026-12-13 as `v0.1.16` on njtwomey/omai, with the three tarballs (engine, render, meta):
+https://github.com/njtwomey/omai/releases/tag/v0.1.16. The packages' `llms.txt` and `index/` also list the entry
+points of every area now. The seven render faults in `docs/omai-render-issues.md` arrived after this release; none of
+them is fixed in 0.1.16.
+
+## Correction to the 0.1.15 reply
+
+It listed the multistep stability region and the co-ranking curves as available. Neither was in 0.1.15. Both are in 0.1.16.
+
+## What was checked
+
+The new fixes and options have tests in the library. These inputs of yours were also run and give your expected outputs:
+`projectSimplex` at the tie, the robust PCA spike matrix (objective 6.4641), `coralTransform` on one row,
+`maximalMarginalRelevance`, `temperatureWeights` and `unimaxWeights`. Your probe scripts and figures were not run.
+
+## Behaviour changes that can move your numbers
+
+- `sparsePca`: component order and `explainedVariance` change where the old order was wrong.
+- `projectSimplex`: results change at ties (they now sum to z).
+- `robustPcaAlgorithm`: it stops only when the dual residual is small too, so it takes more steps and can end elsewhere.
+- `ecod`: the threshold comes from in-sample scores, so labels can change. `scoreSamples(x)` still scores rows as new;
+  use `scoreSamples(x, { inSample: true })` for the training rows.
+- `pcaDetector`: axis signs now match `pca`.
+- Cosine distance from a zero vector to a prototype: 1, was NaN.
+- `svgp` with `natural: true` and a non-Gaussian likelihood: a step that would lower the bound is halved.
+
+## 1. Wrong results
+
+All seven are fixed. Notes:
+
+- Robust PCA also gained `dualTol` (default 100 × `tol`) and `adaptiveRho`.
+- Count models: `start` lists the count coefficients (intercept last), then the zero-part coefficients (intercept last),
+  then ln alpha for the negative binomial.
+
+## 2. Options
+
+All 29 are in. Names, where they differ from your sketch or are worth spelling out:
+
+| Request | In 0.1.16 |
+| --- | --- |
+| Quantile forest leaf weights | `weights: 'bootstrap' \| 'leaf'` |
+| LTS reweighting scale | `reweight: { cutoff, scale: 'mad' \| 'consistency' }` |
+| SGD | `average`, `l1` |
+| Survival boosting | `leaves: 'mean'` |
+| CG iterations per column | `columnIterations` |
+| Stage zero | `stagedDecisionFunction(x, { includeInit: true })` |
+| Newton gain and leaf | `newtonGain(sums, { lambda, gamma })`, `newtonLeaf(G, H, lambda)` |
+| ngboost per round | No change needed: `ngboost({ … }).session(data, { key })`, then `advance({ steps: 1 })` |
+| Survival forest from plain trees | `survivalForestFromState(data, state)` |
+| Smoothing spline weights | `influence(at)` |
+| Hart condensing | `recordRevisits: false` |
+| Adaptive lasso knots | `grid: 'knots'` |
+| Histogram CV score | `histogramCvScore(x, { width, origin })`, one width per call |
+| Classic Oja | `start`, `normalise: false`, `centre`, `update` |
+| Robust PCA balancing | `adaptiveRho: true` (not timed on your clip) |
+| Gap statistic clusterer | `cluster: { fit: (x, key) => (k) => labels }` clusters each set once |
+| Rule lists at several coverages | `ensembleRuleLists` |
+| Fitted Q | the `fit` callback gets the iteration; batch greedy; `predictorOf` |
+| Masked diffusion | `rounding: 'nearest'`, `confidence` |
+| Few-step trainers | `sample` |
+| Gradient comparison | `failed` on the method that throws |
+| Geodesic spacing | `spacing: 'euclidean'` |
+| `fitRange` | `includeZero`, `nice` |
+| `TrainControls` | `trained`, `stale`, `actions`; pass `trained` to get the Retrain label |
+| `useSettled` | `immediateWhen` |
+| `Readouts` | `groups` (`{ title, items, note }`) and `columns` |
+
+## 3. Speed
+
+Node timings here, to be re-timed on your side.
+
+- **P-1 maps:** logistic Lyapunov exponent 46 → 2.3 ms (your target, 0.14 ms, is not met); Hénon orbit 101 → 6.8 ms;
+  bifurcation diagram 222 → 14 ms. Orbits are identical to before.
+- **Exact t-SNE:** 1.6 → 1.2 s on 240 points (target 0.5 s not met). Results are identical to before.
+- **`rademacherAlgorithm`:** 20,000 draws take 72 ms here, under your 0.08 s target. Nothing changed for it in this release.
+- **P-6:** closes once your figures use `stagedDecisionFunction`.
+- **`twoLevelAgent`:** left as it is. It copies a row per step because agents never change their state in place.
+- **Not worked on:** P-2, the `linprog` half of P-3, P-4, P-5, P-7 to P-13, decision transformer training, the off-policy
+  actor-critics, `runBandit` and the sequential off-policy estimators.
+
+## 4. Methods
+
+16 of the 53 are done:
+
+- Multistep stability: `multistepCoefficients(family, order)`, `multistepStabilityRegion`.
+- `coRankingCurves(coRankingMatrix(x, embedded))`: 47 ms at n = 300, first call, including the matrix.
+- `hotellingChiSquareLimit(k, confidence)`, `boxLimit(residualVariances, confidence)`.
+- `editOperations`, and per-order detail in the BLEU, chrF and ROUGE breakdowns.
+- `rotateLoadings(…, { returnDetails: true, normalise })`.
+- `temperatureWeights`, `unimaxWeights`, `epochsPerSource`.
+- `maximalMarginalRelevance`.
+- `multiplicativeWeightsAlgorithm` with `optimistic: true`.
+- `randomMasks(params, sparsity, key, { filter, scope })`.
+- `geodesicDistances(x, k, { disconnected: 'infinity' })`, which also returns `components`.
+- `spectralEmbedding` with `affinity: 'heat'`, `heatWidth`; `diffusionMap` with `nNeighbors`; both fit `eigenvalues`
+  (and `psi` for the diffusion map).
+- `linearModel({ positive: true })`, usable as the `finalEstimator` of `stackingRegressor`. The holdout blend mode and the
+  out-of-fold matrix are not done.
+- `linearModel({ centre })`: `centre` is the list of coefficients to shrink towards; the intercept is not penalised.
+
+The other 37 are open.
+
+## 5. aifn-migration requests
+
+Only DY-5 (stability, above), the relevance half of RP-10, and `sineMap` plus the fast path from DY-2 are done.
+`lyapunovCurve`, the force-directed layout and the other entries were not worked on.
+
+## What to do
+
+1. Bump the three packages to 0.1.16.
+2. Read the behaviour changes above before comparing numbers quoted in notes.
+3. Remove the workarounds for sections 1 and 2, checking each against your expected output, and file again where it differs.

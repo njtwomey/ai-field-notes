@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { adasyn, borderlineSmote, type Resampler, smote } from 'omai-engine/learn/preprocessing'
 import { cdist } from 'omai-engine/numerics/geometry'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -139,7 +139,6 @@ export function SmoteExplorer() {
             max={12}
             step={1}
             integer
-            slider={false}
           />
           <NumberField
             label="synthetic points per minority point"
@@ -149,7 +148,6 @@ export function SmoteExplorer() {
             max={5}
             step={1}
             integer
-            slider={false}
           />
           <Select label="method" value={state.method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />

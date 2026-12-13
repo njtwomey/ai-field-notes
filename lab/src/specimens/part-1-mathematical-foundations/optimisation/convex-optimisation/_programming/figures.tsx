@@ -30,7 +30,6 @@ import { cartesian, heatmap, lines, points, vectorField, type Layer } from 'omai
 import type { Figure } from 'omai-render/figure'
 import { tidyTree } from 'omai-render/layout'
 import {
-  Choice,
   ControlPanel,
   DraggablePoints,
   FigureFrame,
@@ -40,13 +39,14 @@ import {
   Player,
   Readouts,
   ResponsiveChart,
-  Select,
   StructureView,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
   type PlaybackController,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { formatValue } from '@lab/views/format'

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type AnalysisType = 'base_rate' | 'delayed_chargeback'
 
@@ -138,6 +138,7 @@ export function FraudSecurityDataVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="fraud data challenge"
             value={values.analysisType}
             onChange={(v) => set({ analysisType: v })}

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, image, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
 import { COPIES, gallery, SIZE, type Operation } from '../_shared/augment'
 
 type View = 'image' | 'mask'
@@ -196,6 +196,7 @@ export function AugmentationGallery() {
       controls={
         <>
           <Select
+            width="auto"
             label="augmentation"
             value={operation}
             options={OPERATIONS}

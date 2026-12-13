@@ -80,14 +80,14 @@ export function PoissonCounts() {
               lines([
                 { name: 'zero', x: X_RANGE, y: [0, 0], colour: t.muted, width: 1 },
                 { name: 'Gaussian GP mean', x: COUNT_GRID, y: r.gaussian.mean, colour: t.tab0, opacity },
-                { name: 'Poisson GP rate e^μ', x: COUNT_GRID, y: summary.poissonRate, colour: t.tab1, opacity },
+                { name: 'Poisson GP rate $e^{\\mu}$', x: COUNT_GRID, y: summary.poissonRate, colour: t.tab1, opacity },
               ]),
               points([{ name: 'counts', x: r.x, y: r.y, colour: t.fg, size: 5 }]),
             ]
           : []
       return cartesian(
         [lines([{ name: 'true rate', x: COUNT_GRID, y: TRUE_RATE, colour: t.muted, dash: 'dashed' }]), ...fits],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'count', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'count', limits: Y_RANGE } },
       )
     },
     [r, summary, stale, t],
@@ -98,11 +98,11 @@ export function PoissonCounts() {
       width="fill"
       height="auto"
       title="Counts with a Poisson likelihood"
-      caption="Counts drawn from a Poisson distribution whose rate e^f(x) (dashed) has log rate f(x) = 1 + sin(x) − 0.1x. The Poisson GP puts the GP prior on the log rate and approximates its posterior by a variational Gaussian; the line is the posterior median rate e^μ and the band its 90% interval, which is skewed and stays positive. The Gaussian GP treats the counts as real numbers with constant noise: its band has the same width where the rate is near 0 as where it is near 7, and it runs below zero."
+      caption="Counts drawn from a Poisson distribution whose rate $e^{f(x)}$ (dashed) has log rate $f(x) = 1 + \sin(x) - 0.1x$. The Poisson GP puts the GP prior on the log rate and approximates its posterior by a variational Gaussian; the line is the posterior median rate $e^{\mu}$ and the band its 90% interval, which is skewed and stays positive. The Gaussian GP treats the counts as real numbers with constant noise: its band has the same width where the rate is near 0 as where it is near 7, and it runs below zero."
       controls={
         <>
           <NumberField
-            label="counts N"
+            label="counts $N$"
             value={state.n}
             onChange={(n) => set({ n })}
             min={10}
@@ -112,7 +112,7 @@ export function PoissonCounts() {
             ladder={[10, 20, 40, 80, 120]}
           />
           <NumberField
-            label="length-scale ℓ"
+            label="length-scale $\ell$"
             value={state.ell}
             onChange={(ell) => set({ ell })}
             min={0.3}

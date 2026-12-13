@@ -45,9 +45,9 @@ import {
   NumberField,
   Readouts,
   ResponsiveChart,
-  Select,
   useColourMode,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import palette from '@design/palette.json'
 import { classifierData, type DatasetKey } from './classifier-data'
@@ -617,7 +617,6 @@ export function ClassifierDashboard() {
       step={step}
       ladder={ladder}
       integer={integer}
-      slider={false}
     />
   )
 

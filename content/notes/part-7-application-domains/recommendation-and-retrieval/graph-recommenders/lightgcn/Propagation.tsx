@@ -91,7 +91,7 @@ export function Propagation() {
       title="What K layers of propagation reach"
       controls={
         <NumberField
-          label="propagation layers K"
+          label="propagation layers $K$"
           value={K}
           onChange={(v) => set({ layers: v })}
           min={0}
@@ -104,7 +104,7 @@ export function Propagation() {
         { label: 'items reaching user 1', value: `${reached} of ${M}` },
         { label: "mean cosine similarity between users' rows", value: formatNumber(similarity) },
       ]}
-      caption="Six users and seven items; markers are observed interactions. Each cell shows the weight with which item i's layer-0 embedding enters user u's final LightGCN embedding, Σ α_k (Â^k)_{u,i} with α_k = 1/(K+1). With K = 1 a user receives only the items they interacted with; with K = 3 also items reached through a path user → item → user → item, which is how user 1 is linked to item 3. Step K up with the arrows: as K grows, every user's weights spread over the whole graph and users become alike (over-smoothing)."
+      caption="Six users and seven items; markers are observed interactions. Each cell shows the weight with which item $i$'s layer-0 embedding enters user $u$'s final LightGCN embedding, $\sum_k \alpha_k (\hat{A}^k)_{u,i}$ with $\alpha_k = 1/(K+1)$. With $K = 1$ a user receives only the items they interacted with; with $K = 3$ also items reached through a path user → item → user → item, which is how user 1 is linked to item 3. Step $K$ up with the arrows: as $K$ grows, every user's weights spread over the whole graph and users become alike (over-smoothing)."
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
     </FigureFrame>

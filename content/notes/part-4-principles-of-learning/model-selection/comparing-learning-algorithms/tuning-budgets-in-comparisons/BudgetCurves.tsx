@@ -120,7 +120,6 @@ export function BudgetCurves() {
             max={400}
             integer
             ladder={[100, 150, 300]}
-            slider={false}
           />
           <NumberField
             label="trials for k-NN"
@@ -130,7 +129,6 @@ export function BudgetCurves() {
             max={POOL}
             integer
             ladder={[1, 5, 30]}
-            slider={false}
           />
           <NumberField
             label="trials for the SVM"
@@ -140,7 +138,6 @@ export function BudgetCurves() {
             max={POOL}
             integer
             ladder={[1, 5, 30]}
-            slider={false}
           />
         </>
       }

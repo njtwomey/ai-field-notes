@@ -435,6 +435,7 @@ part-2-signals-systems-and-information/signal-processing/signals-and-systems:
 part-2-signals-systems-and-information/signal-processing/fourier-analysis:
   - fourier-analysis
   - fourier-series
+  - fourier-transform-intuition
   - fourier-transform
   - discrete-time-fourier-transform
   - discrete-fourier-transform

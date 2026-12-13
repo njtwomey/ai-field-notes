@@ -39,9 +39,16 @@ export function ExpectileValue() {
       cartesian(
         [
           lines([
-            { name: 'mean (τ = 0.5)', x: [0.5, 4.5], y: [mean, mean], colour: t.muted, dash: 'dashed', width: 1.5 },
-            { name: 'largest in-data Q', x: [0.5, 4.5], y: [max, max], colour: t.muted, dash: 'dotted', width: 1.5 },
-            { name: `V at τ = ${tau}`, x: [0.5, 4.5], y: [v, v], colour: t.tab1, width: 2.5 },
+            {
+              name: 'mean ($\\tau = 0.5$)',
+              x: [0.5, 4.5],
+              y: [mean, mean],
+              colour: t.muted,
+              dash: 'dashed',
+              width: 1.5,
+            },
+            { name: 'largest in-data $Q$', x: [0.5, 4.5], y: [max, max], colour: t.muted, dash: 'dotted', width: 1.5 },
+            { name: `$V$ at $\\tau$ = ${tau}`, x: [0.5, 4.5], y: [v, v], colour: t.tab1, width: 2.5 },
           ]),
           points([
             {
@@ -50,7 +57,7 @@ export function ExpectileValue() {
               y: qs,
               colour: t.tab0,
               sizes: COUNTS.map((n) => 4 + 1.6 * n),
-              labels: COUNTS.map((n) => `n = ${n}`),
+              labels: COUNTS.map((n) => `$n$ = ${n}`),
               labelOffset: [14, 0],
             },
             {
@@ -66,9 +73,9 @@ export function ExpectileValue() {
         ],
         {
           figure: fig,
-          title: 'Q(s, a) at one state, and the value V(s) that IQL fits',
+          title: '$Q(s, a)$ at one state, and the value $V(s)$ that IQL fits',
           x: { label: 'action', limits: [0.3, 6] },
-          y: { label: 'Q(s, a)', limits: Q_RANGE },
+          y: { label: '$Q(s, a)$', limits: Q_RANGE },
         },
       ),
     [qs, v, mean, max, tau, unseen, t],
@@ -79,16 +86,16 @@ export function ExpectileValue() {
       cartesian(
         [
           lines([
-            { name: 'V_τ', x: TAU_AXIS, y: curve, colour: t.tab1, width: 2 },
-            { name: 'largest in-data Q', x: [0.5, 1], y: [max, max], colour: t.muted, dash: 'dotted', width: 1.5 },
+            { name: '$V_\\tau$', x: TAU_AXIS, y: curve, colour: t.tab1, width: 2 },
+            { name: 'largest in-data $Q$', x: [0.5, 1], y: [max, max], colour: t.muted, dash: 'dotted', width: 1.5 },
           ]),
           points([{ x: [tau], y: [v], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          title: 'the expectile against τ',
-          x: { label: 'expectile τ', limits: [0.5, 1] },
-          y: { label: 'V_τ(s)', limits: Q_RANGE },
+          title: 'the expectile against $\\tau$',
+          x: { label: 'expectile $\\tau$', limits: [0.5, 1] },
+          y: { label: '$V_\\tau(s)$', limits: Q_RANGE },
         },
       ),
     [curve, max, tau, v, t],
@@ -99,10 +106,10 @@ export function ExpectileValue() {
       width="fill"
       height="auto"
       title="The expectile value of implicit Q-learning"
-      caption="One state with four actions in the dataset, tried 6, 3, 8 and 3 times, and a fifth action that the data never tried. Implicit Q-learning fits V(s) by expectile regression on Q(s, a) over the dataset's pairs, so each in-data action enters with its count. The τ-expectile minimises the squared error weighted by τ above the fit and 1 − τ below it. At τ = 0.5 it is the count-weighted mean, the value of the behaviour policy. As τ grows towards 1 it rises towards the largest in-data Q-value, the value of the best action the data contains. The untried action's Q-value, however large, never enters. Drag the in-data Q-values and the untried one up and down."
+      caption="One state with four actions in the dataset, tried 6, 3, 8 and 3 times, and a fifth action that the data never tried. Implicit Q-learning fits $V(s)$ by expectile regression on $Q(s, a)$ over the dataset's pairs, so each in-data action enters with its count. The $\tau$-expectile minimises the squared error weighted by $\tau$ above the fit and $1 - \tau$ below it. At $\tau = 0.5$ it is the count-weighted mean, the value of the behaviour policy. As $\tau$ grows towards 1 it rises towards the largest in-data Q-value, the value of the best action the data contains. The untried action's Q-value, however large, never enters. Drag the in-data Q-values and the untried one up and down."
       controls={
         <NumberField
-          label="expectile τ"
+          label="expectile $\tau$"
           value={tau}
           onChange={(x) => set({ tau: x })}
           min={0.5}
@@ -112,10 +119,10 @@ export function ExpectileValue() {
         />
       }
       readouts={[
-        { label: 'mean (τ = 0.5)', value: formatNumber(mean) },
+        { label: 'mean ($\\tau = 0.5$)', value: formatNumber(mean) },
         { label: `V at τ = ${tau}`, value: formatNumber(v) },
-        { label: 'largest in-data Q', value: formatNumber(max) },
-        { label: 'untried action Q', value: formatNumber(unseen) },
+        { label: 'largest in-data $Q$', value: formatNumber(max) },
+        { label: 'untried action $Q$', value: formatNumber(unseen) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">

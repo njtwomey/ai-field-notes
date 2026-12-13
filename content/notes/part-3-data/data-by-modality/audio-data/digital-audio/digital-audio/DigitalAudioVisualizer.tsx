@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type VisualizerMode = 'nyquist_aliasing' | 'quantization_sqnr' | 'resampling_comparison'
 
@@ -128,7 +128,7 @@ export function DigitalAudioVisualizer() {
             {
               name:
                 visualizerMode === 'nyquist_aliasing'
-                  ? 'Nyquist Ceiling Reference (f_s / 2)'
+                  ? 'Nyquist Ceiling Reference ($f_s / 2$)'
                   : visualizerMode === 'quantization_sqnr'
                     ? '16-Bit CD Audio Benchmark (98 dB)'
                     : 'Naive Decimation (No Anti-Aliasing)',
@@ -178,13 +178,14 @@ export function DigitalAudioVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="digital audio property"
             value={values.visualizerMode}
             onChange={(v) => set({ visualizerMode: v })}
             options={VISUALIZER_MODE_OPTIONS}
           />
           <NumberField
-            label="sampling rate f_s (kHz)"
+            label="sampling rate $f_s$ (kHz)"
             value={values.sampleRateKhz}
             onChange={(v) => set({ sampleRateKhz: v })}
             min={8}
@@ -192,7 +193,7 @@ export function DigitalAudioVisualizer() {
             step={4}
           />
           <NumberField
-            label="quantization bit depth B (bits)"
+            label="quantization bit depth $B$ (bits)"
             value={values.bitDepth}
             onChange={(v) => set({ bitDepth: v })}
             min={4}

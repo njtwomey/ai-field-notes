@@ -1,12 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type EstimatorMode = 'naive_observational' | 'ips_debiased'
 
 const ESTIMATOR_MODE_OPTIONS: { value: EstimatorMode; label: string }[] = [
-  { value: 'naive_observational', label: 'Naive Observational Difference E[Y | A=1] - E[Y | A=0]' },
+  {
+    value: 'naive_observational',
+    label: 'Naive Observational Difference $\\mathbb{E}[Y \\mid A=1] - \\mathbb{E}[Y \\mid A=0]$',
+  },
   { value: 'ips_debiased', label: 'Causal Inverse Propensity Weighted (IPS / Doubly Robust)' },
 ]
 
@@ -88,7 +91,7 @@ export function ObservationalLoggedDataVisualizer() {
         [
           lines([
             {
-              name: 'Logging Policy Propensity pi_0(A=1 | X)',
+              name: 'Logging Policy Propensity $\\pi_0(A=1 \\mid X)$',
               x: results.xGrid,
               y: results.propensities,
               colour: t.tab0,
@@ -102,8 +105,8 @@ export function ObservationalLoggedDataVisualizer() {
         {
           figure: fig,
           title: 'Logging Policy Treatment Probability by Severity',
-          x: { label: 'Baseline Severity / Risk Score X (1 to 10)', limits: [0.8, 10.2] },
-          y: { label: 'Treatment Assignment Propensity P(A=1 | X)', limits: [0, 1.05] },
+          x: { label: 'Baseline Severity / Risk Score $X$ (1 to 10)', limits: [0.8, 10.2] },
+          y: { label: 'Treatment Assignment Propensity $P(A=1 \\mid X)$', limits: [0, 1.05] },
         },
       ),
     [results, t],
@@ -124,7 +127,7 @@ export function ObservationalLoggedDataVisualizer() {
             onChange={(v) => set({ estimatorMode: v })}
           />
           <NumberField
-            label="logging policy confounding strength gamma (assignment bias)"
+            label="logging policy confounding strength $\gamma$ (assignment bias)"
             value={values.confoundingSeverity}
             onChange={(v) => set({ confoundingSeverity: v })}
             min={0.0}

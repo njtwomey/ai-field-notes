@@ -35,11 +35,11 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import { Body } from './tokens'

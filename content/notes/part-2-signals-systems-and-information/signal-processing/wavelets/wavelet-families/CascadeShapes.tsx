@@ -5,10 +5,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { FILTERS, VANISHING_MOMENTS, cascade, type Family } from '../_shared/wavelets'
 

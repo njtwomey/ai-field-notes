@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'tree_vs_neural' | 'numerical_embeddings' | 'column_interactions'
 
@@ -41,8 +41,8 @@ export function TabularDataVisualizer() {
           rotationAngle > 20
             ? 'Axis rotation destroys GBDT axis-aligned efficiency; neural networks remain rotation-invariant'
             : 'Natural unrotated tabular features strongly favor axis-aligned decision tree splits',
-        axisXLabel: 'Continuous Feature x_1 (e.g. Normalised Age)',
-        axisYLabel: 'Continuous Feature x_2 Decision Boundary (e.g. Income Threshold)',
+        axisXLabel: 'Continuous Feature $x_1$ (e.g. Normalised Age)',
+        axisYLabel: 'Continuous Feature $x_2$ Decision Boundary (e.g. Income Threshold)',
         xRange: [0, 10] as [number, number],
         yRange: [0, 8] as [number, number],
       }
@@ -65,7 +65,7 @@ export function TabularDataVisualizer() {
         stat3: 'Captures multi-modal target jumps',
         warning:
           'Scalar linear projection cannot represent non-monotonic relationships; PLE tokenizes continuous features',
-        axisXLabel: 'Raw Continuous Feature Value x (%)',
+        axisXLabel: 'Raw Continuous Feature Value $x$ (%)',
         axisYLabel: 'Embedded Dimension Activation Response',
         xRange: [0, 100] as [number, number],
         yRange: [-6, 16] as [number, number],
@@ -153,7 +153,7 @@ export function TabularDataVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="coordinate axis rotation theta (degrees)"
+            label="coordinate axis rotation $\theta$ (degrees)"
             value={rotationAngle}
             onChange={(v) => set({ rotationAngle: v })}
             min={0}

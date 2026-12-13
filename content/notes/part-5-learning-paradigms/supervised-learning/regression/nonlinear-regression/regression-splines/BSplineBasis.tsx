@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   DraggableLine,
   FigureFrame,
   NumberField,
@@ -10,6 +9,7 @@ import {
   Toggle,
   useParams,
   useTokens,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -113,7 +113,6 @@ export function BSplineBasis() {
             onChange={(v) => set({ j: v })}
             min={0}
             max={size - 1}
-            slider={false}
           />
           <NumberField
             label="interior knots K"
@@ -123,7 +122,6 @@ export function BSplineBasis() {
             min={1}
             max={8}
             ladder={[1, 3, 5, 8]}
-            slider={false}
           />
           <Toggle label="recursion terms" value={p.recursion} onChange={(v) => set({ recursion: v })} />
           <Toggle label="sum of all functions" value={p.sum} onChange={(v) => set({ sum: v })} />

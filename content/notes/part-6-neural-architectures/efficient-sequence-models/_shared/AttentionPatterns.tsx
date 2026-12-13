@@ -5,7 +5,7 @@ import { keyFromPath } from 'omai-engine/random'
 import { toArray } from 'omai-engine/tensor'
 import { cartesian, heatmap } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, Toggle, useParams } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 export type Pattern = 'full' | 'sliding' | 'dilated' | 'strided' | 'longformer' | 'bigbird'

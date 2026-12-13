@@ -7,10 +7,10 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   usePlayback,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { ksvdAlgorithm, modAlgorithm, sparseEncode } from 'omai-engine/optim'
@@ -285,7 +285,13 @@ export function PatchDictionary() {
             ladder={[16, 24, 36, 48]}
           />
           <NumberField label="atoms per patch s" value={s} onChange={(v) => set({ s: v })} min={1} max={4} integer />
-          <Select label="dictionary update" value={update} onChange={(v) => set({ update: v })} options={UPDATES} />
+          <Select
+            width="auto"
+            label="dictionary update"
+            value={update}
+            onChange={(v) => set({ update: v })}
+            options={UPDATES}
+          />
           <NumberField
             label="rounds"
             value={rounds}

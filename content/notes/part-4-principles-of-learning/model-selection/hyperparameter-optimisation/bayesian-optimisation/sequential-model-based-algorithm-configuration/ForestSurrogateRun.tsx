@@ -6,12 +6,12 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   usePlayback,
   useParams,
   useTokens,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
@@ -261,7 +261,6 @@ export function ForestSurrogateRun() {
                 min={1}
                 max={200}
                 integer
-                slider={false}
                 ladder={[3, 10, 30, 100]}
               />
             )}
@@ -272,7 +271,6 @@ export function ForestSurrogateRun() {
               min={0}
               max={10}
               integer
-              slider={false}
               ladder={[0, 2, 3, 5]}
             />
             <Toggle label="model ln f (log-normal EI)" value={logCost} onChange={(x) => set({ logCost: x })} />
@@ -286,7 +284,6 @@ export function ForestSurrogateRun() {
               min={1}
               max={40}
               integer
-              slider={false}
               ladder={[10, 20, 40]}
             />
             <NumberField
@@ -296,7 +293,6 @@ export function ForestSurrogateRun() {
               min={0}
               max={99}
               integer
-              slider={false}
               ladder={[0, 1, 2, 3]}
             />
           </div>

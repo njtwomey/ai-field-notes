@@ -6,7 +6,7 @@ import { convTranspose } from 'omai-engine/numerics/convolution'
 import { fromStorage, toFlat, type Tensor } from 'omai-engine/tensor'
 import { cartesian, contours, heatmap, segments, type Segment } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 
 /** Image side in pixels: divisible by every stride offered. */

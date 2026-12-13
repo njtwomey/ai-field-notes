@@ -18,10 +18,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useJob,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatValue } from '@lab/views/format'
 import type { AnomalyTask } from './compare.worker'

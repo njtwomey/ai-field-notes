@@ -8,7 +8,6 @@ import { imag, real, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import { extentOf, type Figure, padRange } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
@@ -17,6 +16,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { useCallback, useMemo } from 'react'
 import { coherenceThreshold, coupledPair, crossSpectralDelay } from './spectral-data'

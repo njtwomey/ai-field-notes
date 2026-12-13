@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { bareChart, colouredNodes, divergingColour, segmentsCurve, slotColour } from '../../_shared/graph-drawing'
 import { drawingRange, useSlicedRun } from '../_shared/figure-helpers'
@@ -33,7 +33,15 @@ function moleculeChart(fig: Figure, mol: Molecule, values: readonly number[], ti
   const doubles = segments(2)
   const tone = (v: number) => divergingColour(t.mode, 0.5 + Math.max(-1, Math.min(1, v / LIMIT)) / 2)
   const label = (v: number, value: number) =>
-    `${mol.atoms[v]}${mol.hydrogens[v] ? `H${mol.hydrogens[v] > 1 ? mol.hydrogens[v] : ''}` : ''} ${formatNumber(value)}`
+    `${mol.atoms[v]}${mol.hydrogens[v] ? `H${mol.hydrogens[v] > 1 ? mol.hydrogens[v] : ''}` : ''} ${formatNumber(value, { digits: 2 })}`
+  // Labels point away from the molecule's middle, so two atoms side by side do not write over each other.
+  const cx = mol.pos.reduce((a, p) => a + p[0], 0) / Math.max(1, mol.pos.length)
+  const atoms = colouredNodes(mol.pos, values.map(tone), {
+    name: 'atoms',
+    size: 16,
+    labels: values.map((v, i) => label(i, v)),
+    labelColour: t.fg,
+  }).map((set, i) => ({ ...set, labelPosition: mol.pos[i][0] < cx - 0.1 ? ('left' as const) : ('right' as const) }))
   return bareChart(
     fig,
     [
@@ -41,14 +49,7 @@ function moleculeChart(fig: Figure, mol: Molecule, values: readonly number[], ti
         { name: 'single bond', ...segmentsCurve(singles), colour: t.muted, width: 1.5 },
         ...(doubles.length > 0 ? [{ name: 'double bond', ...segmentsCurve(doubles), colour: t.muted, width: 4 }] : []),
       ]),
-      points(
-        colouredNodes(mol.pos, values.map(tone), {
-          name: 'atoms',
-          size: 16,
-          labels: values.map((v, i) => label(i, v)),
-          labelColour: t.fg,
-        }),
-      ),
+      points(atoms),
     ],
     drawingRange([{ pos: mol.pos, edges: [] }], 0.7),
     { title },

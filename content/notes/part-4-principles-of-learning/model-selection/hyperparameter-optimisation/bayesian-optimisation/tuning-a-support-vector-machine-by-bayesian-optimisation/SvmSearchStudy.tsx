@@ -128,7 +128,6 @@ export function SvmSearchStudy() {
             min={1}
             max={40}
             integer
-            slider={false}
             ladder={[5, 10, 20]}
           />
           <NumberField
@@ -138,7 +137,6 @@ export function SvmSearchStudy() {
             min={INIT + 1}
             max={50}
             integer
-            slider={false}
             ladder={[15, 30, 50]}
           />
           <NumberField
@@ -147,7 +145,6 @@ export function SvmSearchStudy() {
             onChange={(v) => set({ noise: v })}
             min={0}
             max={0.05}
-            slider={false}
             ladder={[0, 0.01, 0.02]}
           />
           <Toggle label="show each seed" value={each} onChange={(v) => set({ each: v })} />

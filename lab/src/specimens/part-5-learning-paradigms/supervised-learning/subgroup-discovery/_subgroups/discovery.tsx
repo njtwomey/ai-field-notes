@@ -13,11 +13,11 @@ import {
   FigureFrame,
   Player,
   ResponsiveChart,
-  Select,
   Tex,
   useParams,
   usePlayback,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { useCallback, useMemo, useState } from 'react'
 import { formatDescription, selectorLanguage, type Description, type LanguageAttribute } from './language'

@@ -12,11 +12,11 @@ import {
   onGrid,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   useTokens,
   useSettled,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useKeptPlayback } from '../_shared/figure'
@@ -357,7 +357,6 @@ export function PointVortices() {
                 min={0.01}
                 max={200}
                 ladder={[2 * Math.PI, 10, 20, 36, 60]}
-                slider={false}
               />
               <Toggle label="follow the vortices" value={follow} onChange={(f) => setCase({ follow: f })} />
             </div>
@@ -370,7 +369,6 @@ export function PointVortices() {
               min={0.0005}
               max={0.1}
               ladder={[0.002, 0.005, 0.01, 0.02, 0.05]}
-              slider={false}
             />
             <Toggle label="tracers" value={values.tracers} onChange={(v) => set({ tracers: v })} />
           </div>

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { MathText } from '@/components/content/MathText'
 
 type FreqScale = 'count' | 'fraction' | 'log'
 
@@ -101,9 +102,9 @@ export const FrequencyEncodingVisualizer: React.FC = () => {
           <label className="mb-1 block font-medium text-foreground">Encoding Format:</label>
           <div className="flex flex-col gap-1.5">
             {[
-              { id: 'fraction', label: 'Normalized Frequency (N_c / N)' },
-              { id: 'count', label: 'Raw Frequency Count (N_c)' },
-              { id: 'log', label: 'Log Count: ln(N_c + 1)' },
+              { id: 'fraction', label: 'Normalized Frequency ($N_c / N$)' },
+              { id: 'count', label: 'Raw Frequency Count ($N_c$)' },
+              { id: 'log', label: 'Log Count: $\\ln(N_c + 1)$' },
             ].map((opt) => (
               <button
                 key={opt.id}
@@ -114,7 +115,7 @@ export const FrequencyEncodingVisualizer: React.FC = () => {
                     : 'border-transparent bg-muted/40 text-muted-foreground hover:bg-muted'
                 }`}
               >
-                {opt.label}
+                <MathText text={opt.label} />
               </button>
             ))}
           </div>

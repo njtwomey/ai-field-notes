@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { MathText } from '@/components/content/MathText'
 
 type CorrectionType = 'naive' | 'lognormal' | 'duan'
 
@@ -128,8 +129,7 @@ export const RetransformationBiasVisualizer: React.FC = () => {
           Retransformation Bias &amp; Smearing Correction Laboratory
         </h3>
         <p className="text-xs text-muted-foreground">
-          Fitting models to transformed responses like $\ln(Y)$ estimates the conditional median upon exponentiation.
-          Observe the Jensen inequality gap and restore the true conditional mean.
+          <MathText text="Fitting models to transformed responses like $\ln(Y)$ estimates the conditional median upon exponentiation. Observe the Jensen inequality gap and restore the true conditional mean." />
         </p>
       </div>
 
@@ -139,8 +139,8 @@ export const RetransformationBiasVisualizer: React.FC = () => {
           <label className="mb-1 block font-medium text-foreground">Retransformation Method:</label>
           <div className="flex flex-col gap-1.5">
             {[
-              { id: 'naive', label: 'Naive: exp(y_hat) (Median)' },
-              { id: 'lognormal', label: 'Log-Normal: exp(y_hat + &sigma;^2/2)' },
+              { id: 'naive', label: 'Naive: $\\exp(\\hat{y})$ (Median)' },
+              { id: 'lognormal', label: 'Log-Normal: $\\exp(\\hat{y} + \\sigma^2/2)$' },
               { id: 'duan', label: "Duan's Non-Parametric Smearing (1983)" },
             ].map((opt) => (
               <button
@@ -152,7 +152,7 @@ export const RetransformationBiasVisualizer: React.FC = () => {
                     : 'border-transparent bg-muted/40 text-muted-foreground hover:bg-muted'
                 }`}
               >
-                {opt.label}
+                <MathText text={opt.label} />
               </button>
             ))}
           </div>
@@ -182,11 +182,15 @@ export const RetransformationBiasVisualizer: React.FC = () => {
           <div>
             <span className="mb-1 block font-semibold text-foreground">Theoretical Correction Factor</span>
             <div className="font-mono text-sm font-bold text-primary">
-              {correction === 'naive'
-                ? '1.000x (No adjustment)'
-                : correction === 'lognormal'
-                  ? `${data.lognormalFactor.toFixed(3)}x (exp(sigma^2/2))`
-                  : `${data.smearingFactor.toFixed(3)}x (Sample E[exp(e)])`}
+              <MathText
+                text={
+                  correction === 'naive'
+                    ? '1.000x (No adjustment)'
+                    : correction === 'lognormal'
+                      ? `${data.lognormalFactor.toFixed(3)}x ($\\exp(\\sigma^2/2)$)`
+                      : `${data.smearingFactor.toFixed(3)}x (sample $\\mathbb{E}[\\exp(e)]$)`
+                }
+              />
             </div>
           </div>
           <span className="mt-2 text-[10px] text-muted-foreground">
@@ -198,17 +202,20 @@ export const RetransformationBiasVisualizer: React.FC = () => {
       {/* Main Scatter & Prediction Curves */}
       <div className="mb-5 rounded-lg border border-border bg-card/50 p-4">
         <div className="mb-2 flex items-center justify-between text-xs">
-          <span className="font-semibold text-foreground">Original Scale ($Y = \exp(\ln Y)$)</span>
+          <span className="font-semibold text-foreground">
+            <MathText text="Original Scale ($Y = \exp(\ln Y)$)" />
+          </span>
           <div className="flex items-center gap-3 text-[11px]">
             <span className="flex items-center gap-1">
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-500"></span> Observations
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block h-0.5 w-4 border-t border-dashed bg-amber-500"></span> Naive Median:
-              $\exp(X\hat{'{'}\beta{'}'})$
+              <span className="inline-block h-0.5 w-4 border-t border-dashed bg-amber-500"></span>{' '}
+              <MathText text="Naive Median: $\exp(X\hat{\beta})$" />
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block h-0.5 w-4 bg-emerald-500"></span> Corrected Mean: $E[Y \mid X]$
+              <span className="inline-block h-0.5 w-4 bg-emerald-500"></span>{' '}
+              <MathText text="Corrected Mean: $\mathbb{E}[Y \mid X]$" />
             </span>
           </div>
         </div>
@@ -256,7 +263,7 @@ export const RetransformationBiasVisualizer: React.FC = () => {
       {/* Aggregate Impact Comparison */}
       <div className="rounded-lg border border-border bg-card/60 p-4">
         <h4 className="mb-2 text-xs font-semibold tracking-wider text-foreground uppercase">
-          Aggregate Portfolio Sum Test ($\sum_{'{'}i=1{'}'}^N Y_i$)
+          <MathText text="Aggregate Portfolio Sum Test ($\sum_{i=1}^N Y_i$)" />
         </h4>
         <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div className="rounded-lg border border-border bg-muted/20 p-3">

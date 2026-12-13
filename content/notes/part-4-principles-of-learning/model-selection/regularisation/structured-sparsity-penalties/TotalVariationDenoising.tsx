@@ -135,7 +135,6 @@ export function TotalVariationDenoising() {
             min={1}
             max={999}
             integer
-            slider={false}
           />
           <NumberField
             label="sparsity weight λ₁ (fused lasso)"

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'cer_wer_cascade' | 'layout_embeddings' | 'key_value_binding'
 
@@ -173,7 +173,13 @@ export function OcrAndLayoutVisualizer() {
       title="OCR and Layout: Recognition Errors, 2D Positional Embeddings, and Form Linking"
       controls={
         <>
-          <Select label="ocr layout dimension" value={ocrMode} options={MODES} onChange={(v) => set({ ocrMode: v })} />
+          <Select
+            width="fill"
+            label="ocr layout dimension"
+            value={ocrMode}
+            options={MODES}
+            onChange={(v) => set({ ocrMode: v })}
+          />
           <NumberField
             label="CER error rate (%) / field width / spatial distance"
             value={param1}

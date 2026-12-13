@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { makeKernel, samples, gram } from '../../_shared/gp'
 import { hgpLogMarginal, hgpPosterior, type Replicate } from '../_shared/hgp'
@@ -130,39 +130,39 @@ export function HgpReplicates() {
           ]),
           lines([
             {
-              name: 'g ± 2 sd',
+              name: '$g \\pm 2$ sd',
               x: GRID,
               y: post.g.mean.map((m, i) => m + 2 * gSd[i]),
               colour: t.muted,
               dash: 'dashed',
             },
             {
-              name: 'g − 2 sd',
+              name: '$g - 2$ sd',
               x: GRID,
               y: post.g.mean.map((m, i) => m - 2 * gSd[i]),
               colour: t.muted,
               dash: 'dashed',
             },
-            { name: 'shared g (mean)', x: GRID, y: post.g.mean, colour: t.fg },
+            { name: 'shared $g$ (mean)', x: GRID, y: post.g.mean, colour: t.fg },
             {
-              name: `f${j + 1} ± 2 sd`,
+              name: `$f_{${j + 1}} \\pm 2$ sd`,
               x: GRID,
               y: fj.mean.map((m, i) => m + 2 * fSd[i]),
               colour: slot,
               dash: 'dashed',
             },
             {
-              name: `f${j + 1} − 2 sd`,
+              name: `$f_{${j + 1}} - 2$ sd`,
               x: GRID,
               y: fj.mean.map((m, i) => m - 2 * fSd[i]),
               colour: slot,
               dash: 'dashed',
             },
-            { name: `replicate f${j + 1} (mean)`, x: GRID, y: fj.mean, colour: slot },
+            { name: `replicate $f_{${j + 1}}$ (mean)`, x: GRID, y: fj.mean, colour: slot },
           ]),
           points([{ name: `replicate ${j + 1} data`, x: DATA[j].x, y: DATA[j].y, colour: slot }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$y$', limits: Y_RANGE } },
       )
     },
     [post, j, t],
@@ -176,7 +176,7 @@ export function HgpReplicates() {
       width="fill"
       height="auto"
       title="Replicates sharing one latent function"
-      caption="Four replicates of one curve, twelve noisy points each; replicate 4 is observed only on [0, 5]. The ink line is the posterior mean of the shared function g (squared exponential kernel k_g), with dashed grey lines two posterior standard deviations either side. The coloured line and band are the posterior of the chosen replicate f_j (Matérn 3/2 deviation kernel k_f). With σ_f = 0 every replicate equals g (complete pooling). A large σ_f relative to σ_n lets f_j follow its own points and shrinks it toward g only where it has no data, as on the right half of replicate 4. The button maximises ln p(ŷ) over all five sliders."
+      caption="Four replicates of one curve, twelve noisy points each; replicate 4 is observed only on [0, 5]. The ink line is the posterior mean of the shared function $g$ (squared exponential kernel $k_g$), with dashed grey lines two posterior standard deviations either side. The coloured line and band are the posterior of the chosen replicate $f_j$ (Matérn 3/2 deviation kernel $k_f$). With $\sigma_f = 0$ every replicate equals $g$ (complete pooling). A large $\sigma_f$ relative to $\sigma_n$ lets $f_j$ follow its own points and shrinks it toward $g$ only where it has no data, as on the right half of replicate 4. The button maximises $\ln p(\hat{y})$ over all five sliders."
       controls={
         <>
           <Choice
@@ -186,7 +186,7 @@ export function HgpReplicates() {
             onChange={(focus) => set({ focus })}
           />
           <NumberField
-            label="shared sd σ_g"
+            label="shared sd $\sigma_g$"
             value={state.sg}
             onChange={(sg) => set({ sg })}
             min={0.1}
@@ -194,7 +194,7 @@ export function HgpReplicates() {
             step={0.01}
           />
           <NumberField
-            label="shared length-scale ℓ_g"
+            label="shared length-scale $\ell_g$"
             value={10 ** state.logEllG}
             onChange={(v) => set({ logEllG: snapLog(v, ELL_G_RANGE) })}
             min={10 ** ELL_G_RANGE[0]}
@@ -202,7 +202,7 @@ export function HgpReplicates() {
             log
           />
           <NumberField
-            label="replicate sd σ_f"
+            label="replicate sd $\sigma_f$"
             value={state.sf}
             onChange={(sf) => set({ sf })}
             min={0}
@@ -210,7 +210,7 @@ export function HgpReplicates() {
             step={0.01}
           />
           <NumberField
-            label="replicate length-scale ℓ_f"
+            label="replicate length-scale $\ell_f$"
             value={10 ** state.logEllF}
             onChange={(v) => set({ logEllF: snapLog(v, ELL_F_RANGE) })}
             min={10 ** ELL_F_RANGE[0]}
@@ -218,7 +218,7 @@ export function HgpReplicates() {
             log
           />
           <NumberField
-            label="noise sd τ^(−1/2)"
+            label="noise sd $\tau^{-1/2}$"
             value={state.sn}
             onChange={(sn) => set({ sn })}
             min={0.02}
@@ -231,9 +231,15 @@ export function HgpReplicates() {
         </>
       }
       readouts={[
-        { label: 'ln p(ŷ)', value: formatNumber(post.logMarginal) },
-        { label: 'shared share σ_g²/(σ_g²+σ_f²+τ⁻¹)', value: formatNumber(s2g / (s2g + s2f + s2n)) },
-        { label: 'weight on own residual σ_f²/(σ_f²+τ⁻¹)', value: formatNumber(s2f / (s2f + s2n)) },
+        { label: '$\\ln p(\\hat{y})$', value: formatNumber(post.logMarginal) },
+        {
+          label: 'shared share $\\sigma_g^2/(\\sigma_g^2+\\sigma_f^2+\\tau^{-1})$',
+          value: formatNumber(s2g / (s2g + s2f + s2n)),
+        },
+        {
+          label: 'weight on own residual $\\sigma_f^2/(\\sigma_f^2+\\tau^{-1})$',
+          value: formatNumber(s2f / (s2f + s2n)),
+        },
       ]}
     >
       <ResponsiveChart aspect={720 / 380} narrowAspect={1.3} build={build} />

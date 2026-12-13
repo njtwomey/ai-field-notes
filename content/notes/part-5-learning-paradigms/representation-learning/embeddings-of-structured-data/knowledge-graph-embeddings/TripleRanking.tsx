@@ -7,9 +7,9 @@ import {
   inBox,
   NumberField,
   ResponsiveChart,
-  Select,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitLineage, LINEAGE, PEOPLE, type Plane, rankTail, RELATIONS, tailMetrics } from '../_shared/family'

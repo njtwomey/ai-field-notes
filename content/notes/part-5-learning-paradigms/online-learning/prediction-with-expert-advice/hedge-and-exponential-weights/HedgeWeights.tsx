@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
-  Choice,
   FigureFrame,
   NumberField,
   ResponsiveChart,
@@ -10,6 +9,7 @@ import {
   useParams,
   useTokens,
   useHeldRange,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { hedgeRegretBound } from 'omai-engine/learn'
@@ -68,7 +68,14 @@ export function HedgeWeights() {
       cartesian(
         [
           lines([
-            { name: 'bound ln N/η + ηt/8', x: xs, y: bound, colour: tokens.muted, dash: 'dashed', width: 1.5 },
+            {
+              name: 'bound $\\ln N/\\eta + \\eta t/8$',
+              x: xs,
+              y: bound,
+              colour: tokens.muted,
+              dash: 'dashed',
+              width: 1.5,
+            },
             { name: 'follow the leader', x: xs, y: ftl.regret, colour: ruleColour(tokens, 'ftl'), width: 2 },
             ...(exp3 === undefined
               ? []
@@ -86,7 +93,7 @@ export function HedgeWeights() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [1, rounds] },
+          x: { label: 'round $t$', limits: [1, rounds] },
           y: { label: 'regret against the best expert so far', limits: regretRange },
         },
       ),
@@ -109,8 +116,8 @@ export function HedgeWeights() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [1, rounds] },
-          y: { label: 'Hedge weight p_t,i', limits: [0, 1] },
+          x: { label: 'round $t$', limits: [1, rounds] },
+          y: { label: 'Hedge weight $p_{t,i}$', limits: [0, 1] },
         },
       ),
     [xs, n, hedge, rounds, tokens],
@@ -121,12 +128,12 @@ export function HedgeWeights() {
       width="fill"
       height="auto"
       title="Hedge's weights and regret"
-      caption="Left: cumulative loss minus the loss of the best single expert over the same rounds, for Hedge, follow the leader and, with bandit feedback on, Exp3; the dashed curve is Hedge's bound at the chosen η. Right: the distribution Hedge plays. With one better expert (loss rates 0.35, 0.45, 0.5, 0.55) the weight moves onto expert 1 and follow the leader does best of all. With fair coins every expert is as good as every other, and the best one in hindsight is ahead only by luck, which no learner can follow. On the alternating sequence (two experts, losses (½, 0), then (0, 1) and (1, 0) in turn) the leader is always the expert about to lose, so follow the leader's regret grows as t/2 while Hedge stays near ½ each. A larger η reacts faster and pays more on noise; η → 0 never learns."
+      caption="Left: cumulative loss minus the loss of the best single expert over the same rounds, for Hedge, follow the leader and, with bandit feedback on, Exp3; the dashed curve is Hedge's bound at the chosen $\eta$. Right: the distribution Hedge plays. With one better expert (loss rates 0.35, 0.45, 0.5, 0.55) the weight moves onto expert 1 and follow the leader does best of all. With fair coins every expert is as good as every other, and the best one in hindsight is ahead only by luck, which no learner can follow. On the alternating sequence (two experts, losses $(\frac{1}{2}, 0)$, then (0, 1) and (1, 0) in turn) the leader is always the expert about to lose, so follow the leader's regret grows as $t/2$ while Hedge stays near $\frac{1}{2}$ each. A larger $\eta$ reacts faster and pays more on noise; $\eta \to 0$ never learns."
       controls={
         <>
           <Choice label="losses" value={sequence} options={SEQUENCES} onChange={(v) => set({ sequence: v })} />
           <NumberField
-            label="learning rate η"
+            label="learning rate $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.002}
@@ -135,7 +142,7 @@ export function HedgeWeights() {
             ladder={[0.02, 0.1, 0.5, 2]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={20}
@@ -160,8 +167,8 @@ export function HedgeWeights() {
         { label: 'Hedge regret', value: formatNumber(hedge.regret[rounds - 1] ?? 0) },
         { label: 'FTL regret', value: formatNumber(ftl.regret[rounds - 1] ?? 0) },
         ...(exp3 === undefined ? [] : [{ label: 'Exp3 regret', value: formatNumber(exp3.regret[rounds - 1] ?? 0) }]),
-        { label: 'bound at T', value: formatNumber(hedgeRegretBound(rounds, n, eta)) },
-        { label: 'tuned η = √(8 ln N / T)', value: formatNumber(tuned) },
+        { label: 'bound at $T$', value: formatNumber(hedgeRegretBound(rounds, n, eta)) },
+        { label: 'tuned $\\eta = \\sqrt{8 \\ln N / T}$', value: formatNumber(tuned) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type AnalysisMode = 'run_to_failure' | 'sensor_drift'
 
@@ -129,6 +129,7 @@ export function IndustrialMaintenanceVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="prognostic data regime"
             value={values.analysisMode}
             onChange={(v) => set({ analysisMode: v })}

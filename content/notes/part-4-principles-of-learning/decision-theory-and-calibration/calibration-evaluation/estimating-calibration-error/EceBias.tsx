@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { histogram as binCounts } from 'omai-engine/stats'
@@ -125,7 +125,6 @@ export function EceBias() {
             min={0.5}
             max={2}
             step={0.05}
-            slider={false}
           />
           <NumberField
             label="cases n"
@@ -135,7 +134,6 @@ export function EceBias() {
             max={3000}
             step={100}
             integer
-            slider={false}
           />
           <NumberField
             label="bins"
@@ -145,7 +143,6 @@ export function EceBias() {
             max={30}
             step={1}
             integer
-            slider={false}
           />
         </>
       }

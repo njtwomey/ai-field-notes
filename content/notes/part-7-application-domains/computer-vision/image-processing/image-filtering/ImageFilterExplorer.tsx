@@ -4,11 +4,11 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
-  Choice,
   Toggle,
   useParams,
   useTokens,
+  Select,
+  Choice,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { IMAGE_ASPECT, imageChart, imageLayer } from '../_shared/image-chart'

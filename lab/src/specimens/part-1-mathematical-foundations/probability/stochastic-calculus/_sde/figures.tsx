@@ -22,19 +22,19 @@ import { add, exp, mul, sub, sum, toFlat, type Value, zerosLike } from 'omai-eng
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
-  Choice,
   ControlPanel,
   FigureFrame,
   NumberField,
   Player,
   ResponsiveChart,
-  Select,
   Toggle,
   useJob,
   usePlayback,
   useParams,
   useTokens,
   useSettled,
+  Choice,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 

@@ -116,7 +116,6 @@ export function GridSearchSurface() {
             min={2}
             max={21}
             integer
-            slider={false}
             ladder={[3, 5, 6, 8, 11]}
           />
           <Toggle label="refine around the winner" value={refine} onChange={(v) => set({ refine: v })} />
@@ -128,15 +127,7 @@ export function GridSearchSurface() {
             max={0.02}
             step={0.001}
           />
-          <NumberField
-            label="noise seed"
-            value={seed}
-            onChange={(v) => set({ seed: v })}
-            min={1}
-            max={999}
-            integer
-            slider={false}
-          />
+          <NumberField label="noise seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[

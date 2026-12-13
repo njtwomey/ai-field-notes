@@ -121,7 +121,6 @@ export function OutOfBagImportance() {
             step={10}
             integer
             ladder={[50, 100, 200]}
-            slider={false}
           />
           <NumberField
             label="values of the ID feature"
@@ -132,7 +131,6 @@ export function OutOfBagImportance() {
             step={1}
             integer
             ladder={[2, 10, 50, 300]}
-            slider={false}
           />
           <NumberField
             label="training rows"
@@ -143,7 +141,6 @@ export function OutOfBagImportance() {
             step={50}
             integer
             ladder={[100, 300, 600]}
-            slider={false}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={50} step={1} integer />
         </>

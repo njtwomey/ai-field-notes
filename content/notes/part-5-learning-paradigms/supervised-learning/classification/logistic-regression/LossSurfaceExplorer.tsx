@@ -184,24 +184,8 @@ export function LossSurfaceExplorer() {
       caption="Left: mean cross-entropy plus the L2 penalty (λ/2)‖w‖² for every (w₁, w₂), bias fixed at 0. The diamond marks the minimum. The arrows at w are the negative gradients, the step gradient descent with η = 1 would take: from the cross-entropy, from the penalty (pointing at the origin), and their sum. At the minimum the first two are equal and opposite, so the sum vanishes. Right: the data, the boundary for your weights and the boundary at the minimum. The arrow is the unit normal w/‖w‖, coloured as class y = 1, toward which it points. The length ‖w‖, in the readout, sets how sharply P(y = 1) changes across the boundary. Drag the dot on the loss surface to move w, or drag the arrow tip to turn the boundary at fixed ‖w‖. Raise λ and the minimum moves toward the origin: a smaller ‖w‖, a softer boundary."
       controls={
         <>
-          <NumberField
-            label="w₁"
-            value={w1}
-            onChange={(v) => set({ w1Param: v })}
-            min={-4}
-            max={4}
-            step={0.1}
-            slider={false}
-          />
-          <NumberField
-            label="w₂"
-            value={w2}
-            onChange={(v) => set({ w2Param: v })}
-            min={-4}
-            max={4}
-            step={0.1}
-            slider={false}
-          />
+          <NumberField label="w₁" value={w1} onChange={(v) => set({ w1Param: v })} min={-4} max={4} step={0.1} />
+          <NumberField label="w₂" value={w2} onChange={(v) => set({ w2Param: v })} min={-4} max={4} step={0.1} />
           <NumberField
             label="L2 penalty λ"
             value={state.lambda}
@@ -209,7 +193,6 @@ export function LossSurfaceExplorer() {
             min={0}
             max={1}
             step={0.01}
-            slider={false}
           />
         </>
       }

@@ -200,7 +200,7 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
             kinds: task.kinds,
             values: V,
             range: RANGE,
-            label: 'V',
+            label: '$V$',
             policy,
           }),
           ...(walls.length > 0
@@ -221,9 +221,14 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
         residualSeries.ks.length > 0
           ? [
               lines([
-                { name: '‖V_k − V_(k−1)‖∞', x: residualSeries.ks, y: residualSeries.change, colour: tokens.tab0 },
                 {
-                  name: 'γ^(k−1) × first change',
+                  name: '$\\|V_k - V_{k-1}\\|_\\infty$',
+                  x: residualSeries.ks,
+                  y: residualSeries.change,
+                  colour: tokens.tab0,
+                },
+                {
+                  name: '$\\gamma^{k-1}$ × first change',
                   x: residualSeries.ks,
                   y: residualSeries.bound,
                   colour: tokens.tab1,
@@ -234,7 +239,7 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
           : [],
         {
           figure: fig,
-          x: { label: 'sweep k', limits: [1, Math.max(2, last)] },
+          x: { label: 'sweep $k$', limits: [1, Math.max(2, last)] },
           y: { label: 'largest change', scale: 'log', limits: logRange },
         },
       ),
@@ -248,13 +253,13 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
       title={vi ? 'Value iteration on a gridworld' : 'Policy iteration on a gridworld'}
       caption={
         vi
-          ? 'Colour is the value table V_k after k sweeps of the Bellman optimality update, starting from V₀ = 0; arrows are the greedy policy with respect to V_k. Terminal cells pay +1 (goal) or −1 (trap) and end the episode; every other move pays the step reward. With noise, a move goes sideways with that probability, split between the two perpendicular directions. Click a cell to add or remove a wall (walls are the dark dots); drag the goal or the trap. Values spread outwards from the terminals one cell per sweep (cells without an arrow have no preferred action yet), and the greedy policy settles long before the values stop changing. Right: the largest change per sweep falls at least as fast as γᵏ. Step through the sweeps with the player, or drag the vertical line to choose k.'
-          : 'Colour is the exact value V^π_k of the k-th policy, found by solving the linear Bellman expectation equations; arrows are π_k. The first policy moves up everywhere. Each step makes the policy greedy with respect to the current values, then re-evaluates it. Terminal cells pay +1 or −1 and end the episode; every other move pays the step reward, and with noise a move goes sideways. Click a cell to add or remove a wall (walls are the dark dots); drag the goal or the trap. Policy iteration stops after a handful of steps, when no action changes. Step through the improvements with the player.'
+          ? 'Colour is the value table $V_k$ after $k$ sweeps of the Bellman optimality update, starting from $V_0 = 0$; arrows are the greedy policy with respect to $V_k$. Terminal cells pay +1 (goal) or −1 (trap) and end the episode; every other move pays the step reward. With noise, a move goes sideways with that probability, split between the two perpendicular directions. Click a cell to add or remove a wall (walls are the dark dots); drag the goal or the trap. Values spread outwards from the terminals one cell per sweep (cells without an arrow have no preferred action yet), and the greedy policy settles long before the values stop changing. Right: the largest change per sweep falls at least as fast as $\\gamma^k$. Step through the sweeps with the player, or drag the vertical line to choose $k$.'
+          : 'Colour is the exact value $V^{\\pi_k}$ of the $k$-th policy, found by solving the linear Bellman expectation equations; arrows are $\\pi_k$. The first policy moves up everywhere. Each step makes the policy greedy with respect to the current values, then re-evaluates it. Terminal cells pay +1 or −1 and end the episode; every other move pays the step reward, and with noise a move goes sideways. Click a cell to add or remove a wall (walls are the dark dots); drag the goal or the trap. Policy iteration stops after a handful of steps, when no action changes. Step through the improvements with the player.'
       }
       controls={
         <>
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -288,8 +293,8 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
       readouts={[
         { label: vi ? 'sweeps to converge' : 'steps to converge', value: String(last) },
         { label: 'shown', value: `k = ${k}` },
-        { label: 'largest change at k', value: k === 0 ? '–' : formatNumber(residual) },
-        { label: 'V at bottom-left', value: formatNumber(V[START]) },
+        { label: 'largest change at $k$', value: k === 0 ? '–' : formatNumber(residual) },
+        { label: '$V$ at bottom-left', value: formatNumber(V[START]) },
         { label: 'action there', value: startAction >= 0 ? ACTION_NAMES[startAction] : '–' },
       ]}
     >
@@ -336,7 +341,7 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
                 min={1}
                 max={Math.max(2, last)}
                 step={1}
-                label="k"
+                label="$k$"
               />
             }
           />

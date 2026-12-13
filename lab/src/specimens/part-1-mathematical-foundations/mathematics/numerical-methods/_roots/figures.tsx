@@ -30,13 +30,13 @@ import {
   Player,
   Readouts,
   ResponsiveChart,
-  Select,
   Toggle,
   useParams,
   usePlayback,
   useTokens,
   type ReadoutItem,
   useHeldRange,
+  Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'

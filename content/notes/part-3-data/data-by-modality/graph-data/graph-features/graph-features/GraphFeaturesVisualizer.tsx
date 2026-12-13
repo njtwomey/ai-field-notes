@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
 
 type Mode = 'centrality_profiles' | 'laplacian_pe' | 'rwpe_return'
 
@@ -16,7 +16,7 @@ const MODES: { value: Mode; label: string }[] = [
   },
   {
     value: 'rwpe_return',
-    label: 'Random Walk PE: Step-k Return Probabilities P^k_ii & Subgraph Motifs',
+    label: 'Random Walk PE: Step-$k$ Return Probabilities $P^k_{ii}$ & Subgraph Motifs',
   },
 ]
 
@@ -86,7 +86,7 @@ export function GraphFeaturesVisualizer() {
         warning:
           'Laplacian eigenvectors provide smooth global coordinate frames, but exhibit sign ambiguity (phi_k = -phi_k); models require SignNet or basis-invariant layers to prevent arbitrary coordinate flips',
         axisXLabel: 'Node Position Along Graph Manifold (1 to 20)',
-        axisYLabel: 'Laplacian Eigenvector Amplitude phi_k(v) (Scaled)',
+        axisYLabel: 'Laplacian Eigenvector Amplitude $\\phi_k(v)$ (Scaled)',
         xRange: [0.5, 20.5] as [number, number],
         yRange: [-40, 40] as [number, number],
       }
@@ -117,8 +117,8 @@ export function GraphFeaturesVisualizer() {
         warning: isOdd
           ? 'Odd walk steps k=3,5 yield strictly zero return on bipartite graphs; non-zero odd returns directly measure local triangle and clique motif densities'
           : 'Even walk steps capture local back-and-forth diffusion rates, encoding local neighborhood volume and node degree',
-        axisXLabel: 'Random Walk Horizon Steps (k in P^k_ii)',
-        axisYLabel: 'Random Walk Return Probability P^k_ii (%)',
+        axisXLabel: 'Random Walk Horizon Steps ($k$ in $P^k_{ii}$)',
+        axisYLabel: 'Random Walk Return Probability $P^k_{ii}$ (%)',
         xRange: [0.5, 16.5] as [number, number],
         yRange: [-2, 60] as [number, number],
       }
@@ -136,7 +136,7 @@ export function GraphFeaturesVisualizer() {
                 featureMode === 'centrality_profiles'
                   ? 'Degree Centrality Distribution (%)'
                   : featureMode === 'laplacian_pe'
-                    ? 'Fundamental Dipole Harmonic (k=1)'
+                    ? 'Fundamental Dipole Harmonic ($k = 1$)'
                     : 'Bipartite Grid Node Return Probability (%)',
               x: results.x,
               y: results.baseline,
@@ -149,7 +149,7 @@ export function GraphFeaturesVisualizer() {
                 featureMode === 'centrality_profiles'
                   ? 'Betweenness Centrality Bottleneck Peak (%)'
                   : featureMode === 'laplacian_pe'
-                    ? 'Selected Eigenvector Wave Harmonic phi_k'
+                    ? 'Selected Eigenvector Wave Harmonic $\\phi_k$'
                     : 'Triangle Clique Node Return Probability (%)',
               x: results.x,
               y: results.y,
@@ -177,13 +177,14 @@ export function GraphFeaturesVisualizer() {
       controls={
         <>
           <Select
+            width="fill"
             label="graph feature modality"
             value={featureMode}
             options={MODES}
             onChange={(v) => set({ featureMode: v })}
           />
           <NumberField
-            label="harmonic index k / probe node ID / walk steps"
+            label="harmonic index $k$ / probe node ID / walk steps"
             value={param1}
             onChange={(v) => set({ param1: v })}
             min={1}
@@ -192,7 +193,7 @@ export function GraphFeaturesVisualizer() {
             integer
           />
           <NumberField
-            label="damping alpha / sign flip toggle / cycle density"
+            label="damping $\alpha$ / sign flip toggle / cycle density"
             value={param2}
             onChange={(v) => set({ param2: v })}
             min={1}

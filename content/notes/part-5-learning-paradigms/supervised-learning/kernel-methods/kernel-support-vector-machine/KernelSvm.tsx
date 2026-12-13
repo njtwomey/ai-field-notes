@@ -6,10 +6,10 @@ import {
   FigureFrame,
   NumberField,
   ResponsiveChart,
-  Select,
   useColourMode,
   useParams,
   useTokens,
+  Select,
 } from 'omai-render/react'
 import { classificationData, decisionField, type Shape, SHAPES, WINDOW } from '../_shared/kernelSvm'
 

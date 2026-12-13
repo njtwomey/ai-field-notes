@@ -117,7 +117,6 @@ export function RepeatedData() {
             max={100}
             step={0.5}
             ladder={[1, 4, 16, 64]}
-            slider={false}
           />
           <NumberField
             label="log₁₀ unique tokens U"
@@ -126,7 +125,6 @@ export function RepeatedData() {
             min={9}
             max={13}
             step={0.1}
-            slider={false}
           />
           <NumberField
             label="log₁₀ compute C (FLOPs)"
@@ -135,7 +133,6 @@ export function RepeatedData() {
             min={19}
             max={25}
             step={0.1}
-            slider={false}
           />
         </>
       }

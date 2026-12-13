@@ -75,7 +75,7 @@ export function AdagradRegret() {
           ? [
               points([
                 {
-                  name: 'best corner u',
+                  name: 'best corner $u$',
                   x: features,
                   y: run.comparator,
                   colour: t.fg,
@@ -103,8 +103,8 @@ export function AdagradRegret() {
           : [],
         {
           figure: fig,
-          x: { label: 'feature i (rarer to the right)', scale: 'log', limits: [1, dim] },
-          y: { label: 'final weight w_T,i', limits: [-1.15, 1.15] },
+          x: { label: 'feature $i$ (rarer to the right)', scale: 'log', limits: [1, dim] },
+          y: { label: 'final weight $w_{T,i}$', limits: [-1.15, 1.15] },
         },
       )
     },
@@ -118,11 +118,11 @@ export function AdagradRegret() {
       width="fill"
       height="auto"
       title="Per-coordinate steps on sparse gradients"
-      caption="Linear losses f_t(w) = ⟨g_t, w⟩ on the box [−1, 1]^d. Coordinate i of g_t is non-zero with probability i^(−exponent), and then −1 with probability p (the sign pull, 0.7 by default) and +1 otherwise, so the best fixed point is the corner u_i = −sign(Σ_t g_t,i). Left: regret of online gradient descent with one step size (by default the best fixed step in hindsight, D₂/√(Σ_t|g_t|²)) and of diagonal AdaGrad with η = D_∞/√2 = √2. Right: each learner's final weights against the corner, features on a log axis. Frequent features (left) are learned by both. A feature seen a handful of times gets one step of size η/|g| = √2 from AdaGrad, which reaches the edge of the box, while online gradient descent moves it by its small global step. Exponent 0 makes every feature dense, and the advantage disappears."
+      caption="Linear losses $f_t(w) = \langle g_t, w \rangle$ on the box $[-1, 1]^d$. Coordinate $i$ of $g_t$ is non-zero with probability $i^{-\mathrm{exponent}}$, and then −1 with probability $p$ (the sign pull, 0.7 by default) and +1 otherwise, so the best fixed point is the corner $u_i = -\operatorname{sign}(\sum_t g_{t,i})$. Left: regret of online gradient descent with one step size (by default the best fixed step in hindsight, $D_2/\sqrt{\sum_t \|g_t\|^2}$) and of diagonal AdaGrad with $\eta = D_\infty/\sqrt{2} = \sqrt{2}$. Right: each learner's final weights against the corner, features on a log axis. Frequent features (left) are learned by both. A feature seen a handful of times gets one step of size $\eta/|g| = \sqrt{2}$ from AdaGrad, which reaches the edge of the box, while online gradient descent moves it by its small global step. Exponent 0 makes every feature dense, and the advantage disappears."
       controls={
         <>
           <NumberField
-            label="features d"
+            label="features $d$"
             value={dim}
             onChange={(v) => set({ dim: v })}
             min={5}
@@ -148,7 +148,7 @@ export function AdagradRegret() {
             step={0.05}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={100}
@@ -167,7 +167,7 @@ export function AdagradRegret() {
             ladder={[0.1, 1, 10]}
           />
           <NumberField
-            label="AdaGrad η"
+            label="AdaGrad $\eta$"
             value={adagradEta}
             onChange={(v) => set({ adagradEta: v })}
             min={0.01}
@@ -180,10 +180,13 @@ export function AdagradRegret() {
       }
       readouts={[
         { label: 'OGD regret', value: last(run?.ogdRegret) },
-        { label: 'OGD bound D₂√(Σ|g_t|²)', value: run ? formatNumber(run.ogdBound) : '…' },
+        { label: 'OGD bound $D_2 \\sqrt{\\sum_t \\|g_t\\|^2}$', value: run ? formatNumber(run.ogdBound) : '…' },
         { label: 'AdaGrad regret', value: last(run?.adagradRegret) },
-        { label: 'AdaGrad bound √2 D_∞ Σ_i|g_1:T,i|', value: run ? formatNumber(run.adagradBound) : '…' },
-        { label: 'OGD step η', value: run ? formatNumber(run.ogdEta) : '…' },
+        {
+          label: 'AdaGrad bound $\\sqrt{2} D_\\infty \\sum_i \\|g_{1:T,i}\\|$',
+          value: run ? formatNumber(run.adagradBound) : '…',
+        },
+        { label: 'OGD step $\\eta$', value: run ? formatNumber(run.ogdEta) : '…' },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
