@@ -1,12 +1,14 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   Toggle,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
 } from 'omai-render/react'
@@ -112,7 +114,7 @@ const T = Array.from({ length: STEPS + 1 }, (_, k) => k * H)
 
 export function MpcHorizon() {
   const tokens = useTokens()
-  const { values, set } = useParams({ horizon: 3, umax: 1, terminal: true as boolean, at: 0 })
+  const { values, set } = useParams({ horizon: 3, umax: 1, terminal: true as boolean })
 
   const mpc = useMemo(
     () => runMpc(values.horizon, values.umax, values.terminal),
@@ -120,7 +122,15 @@ export function MpcHorizon() {
   )
   const sat = useMemo(() => runSaturatedLqr(values.umax), [values.umax])
 
-  const k = values.at
+  // One frame per control step: the plan made at step k, for k = 0 … STEPS − 1.
+  const playback = usePlayback(STEPS, { fps: 60 })
+  const { pause, seek } = playback
+  // A new controller opens at step 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [mpc, pause, seek])
+  const k = playback.frame
   const plan = mpc.plans[k]
   const overshoot = Math.max(0, ...mpc.pos)
 
@@ -130,7 +140,13 @@ export function MpcHorizon() {
         [
           lines([
             { name: 'target', x: [0, STEPS * H], y: [0, 0], colour: tokens.muted },
-            { name: 'MPC', x: T, y: mpc.pos, colour: tokens.tab0 },
+            { name: 'MPC, whole run', x: T, y: mpc.pos, colour: tokens.tab0, opacity: 0.3 },
+            {
+              name: 'MPC, executed to step $k$',
+              x: T.slice(0, k + 1),
+              y: mpc.pos.slice(0, k + 1),
+              colour: tokens.tab0,
+            },
             { name: 'saturated LQR', x: T, y: sat.pos, colour: tokens.tab1, dash: 'dashed' },
             { name: 'plan made at step $k$', x: plan.map((_, j) => (k + j) * H), y: plan, colour: tokens.tab2 },
           ]),
@@ -173,8 +189,9 @@ export function MpcHorizon() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Receding horizon with an input limit"
-      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to $|u| \le u_{\max}$; sample time 0.2 s, stage cost $\text{position}^2 + 0.01 u^2$. At every step MPC solves a quadratic program over the next $N$ inputs, applies the first, and re-plans. The green segment is the plan made at step $k$: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost $x^\top P x$ from the LQR makes even $N = 1$ behave like saturated LQR, and a longer horizon lets the controller brake in time."
+      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to $|u| \le u_{\max}$; sample time 0.2 s, stage cost $\text{position}^2 + 0.01 u^2$. At every step MPC solves a quadratic program over the next $N$ inputs, applies the first, and re-plans. The green segment is the plan made at step $k$: the controller only ever executes its first move. Play to step $k$ through the run and watch the plan recede while the executed trajectory (solid) grows. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost $x^\top P x$ from the LQR makes even $N = 1$ behave like saturated LQR, and a longer horizon lets the controller brake in time."
       controls={
         <>
           <NumberField
@@ -195,15 +212,9 @@ export function MpcHorizon() {
             step={0.05}
           />
           <Toggle label="terminal cost $x^\top P x$" value={values.terminal} onChange={(v) => set({ terminal: v })} />
-          <NumberField
-            label="show plan at step $k$"
-            value={values.at}
-            onChange={(v) => set({ at: v })}
-            min={0}
-            max={STEPS - 1}
-            step={1}
-            integer
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step $k$ = ${f}, $t$ = ${formatNumber(f * H)} s`} />
+          </div>
         </>
       }
       readouts={[

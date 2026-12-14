@@ -1,12 +1,14 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -36,7 +38,10 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'sde', label: '$f - g^2 \\nabla \\log p_t$' },
   { value: 'noscore', label: '$f$ only (no score)' },
 ]
-const snapT = (v: number) => Number((Math.round(v / (5 * H)) * 5 * H).toFixed(4))
+/** Solver steps per frame: the player runs t from T_END back to 0 in STEPS / STRIDE frames. */
+const STRIDE = 2
+const FRAMES = STEPS / STRIDE + 1
+const timeAt = (f: number) => T_END - f * STRIDE * H
 
 /**
  * Forward noising of a two-mode density by dX = −½X dt + dW, and generation by the reverse-time SDE with the exact
@@ -45,7 +50,7 @@ const snapT = (v: number) => Number((Math.round(v / (5 * H)) * 5 * H).toFixed(4)
  */
 export function ReverseDiffusion() {
   const tk = useTokens()
-  const { values: state, set } = useParams({ kind: 'sde' as Kind, t: 1, count: 14 })
+  const { values: state, set } = useParams({ kind: 'sde' as Kind, count: 14 })
 
   const forward = useMemo(() => forwardParticles(sampleMixture(MAX_PATHS, 31), STEPS, 32), [])
   const reverse = useMemo(() => reverseParticles(state.kind, normals(PARTICLES, 33), STEPS, 34), [state.kind])
@@ -63,7 +68,19 @@ export function ReverseDiffusion() {
     ]
   }, [forward, reverse, state.count, tk])
 
-  const k = Math.round((T_END - state.t) / H)
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new reverse drift opens at t = 5, where the reverse run starts.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [reverse, pause, seek])
+  const k = Math.min(playback.frame * STRIDE, reverse.length - 1)
+  const t = timeAt(playback.frame)
+  const seekTime = (v: number) => {
+    pause()
+    seek(Math.round((T_END - v) / (STRIDE * H)))
+  }
   const densityLayers = useMemo(() => {
     const xs = Array.from(reverse[k])
     // Scaled by all the particles, so those outside [−4.5, 4.5] still count in the total.
@@ -76,16 +93,16 @@ export function ReverseDiffusion() {
         name: 'reverse particles',
         colour: tk.tab0,
       }),
-      lines([{ name: 'exact $p_t$', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg }]),
+      lines([{ name: 'exact $p_t$', x: XS, y: XS.map((x) => vpMixture(x, t).p), colour: tk.fg }]),
     ]
-  }, [reverse, k, state.t, tk])
+  }, [reverse, k, t, tk])
 
   const right = useMemo(() => reverse[k].reduce((s, x) => s + (x > -0.25 ? 1 : 0), 0) / PARTICLES, [reverse, k])
   const target = useMemo(() => {
     let s = 0
-    for (const x of XS) if (x > -0.25) s += vpMixture(x, state.t).p * (XS[1] - XS[0])
+    for (const x of XS) if (x > -0.25) s += vpMixture(x, t).p * (XS[1] - XS[0])
     return s
-  }, [state.t])
+  }, [t])
 
   const buildPaths = useCallback(
     (fig: Figure) =>
@@ -110,19 +127,12 @@ export function ReverseDiffusion() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Running a diffusion backwards with the score"
-      caption="Grey: the forward process $dX = -\frac{1}{2} X\,dt + dW$ carries data from a two-mode density (35% near −2, 65% near 1.5) to $\mathcal{N}(0, 1)$ by $t = 5$. Colour: particles drawn from $\mathcal{N}(0, 1)$ at $t = 5$ and moved backwards by the reverse-time SDE, whose drift adds $g^2 \nabla \log p_t$, with the exact score of the noised mixture. The paths field sets how many paths of each kind are drawn, as light lines when there are several. The lower panel shows the reverse particles at the chosen time against the exact $p_t$. Without the score term the reverse particles never find the data: their spread grows instead. Drag the vertical line to move in time."
+      caption="Grey: the forward process $dX = -\frac{1}{2} X\,dt + dW$ carries data from a two-mode density (35% near −2, 65% near 1.5) to $\mathcal{N}(0, 1)$ by $t = 5$. Colour: particles drawn from $\mathcal{N}(0, 1)$ at $t = 5$ and moved backwards by the reverse-time SDE, whose drift adds $g^2 \nabla \log p_t$, with the exact score of the noised mixture. The paths field sets how many paths of each kind are drawn, as light lines when there are several. The lower panel shows the reverse particles at the chosen time against the exact $p_t$. Without the score term the reverse particles never find the data: their spread grows instead. Play to run the reverse particles from $t = 5$ back to $t = 0$, or drag the vertical line to move in time."
       controls={
         <>
           <Choice label="reverse drift" value={state.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
-          <NumberField
-            label="time $t$"
-            value={state.t}
-            onChange={(v) => set({ t: snapT(v) })}
-            min={0}
-            max={T_END}
-            step={H * 5}
-          />
           <NumberField
             label="paths"
             value={state.count}
@@ -132,6 +142,9 @@ export function ReverseDiffusion() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(timeAt(f))}`} />
+          </div>
         </>
       }
       readouts={[
@@ -145,15 +158,7 @@ export function ReverseDiffusion() {
           narrowAspect={1.6}
           build={buildPaths}
           overlay={
-            <DraggableLine
-              axis="x"
-              value={state.t}
-              onChange={(v) => set({ t: snapT(v) })}
-              min={0}
-              max={T_END}
-              step={H * 5}
-              label="$t$"
-            />
+            <DraggableLine axis="x" value={t} onChange={seekTime} min={0} max={T_END} step={H * STRIDE} label="$t$" />
           }
         />
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildDensity} />

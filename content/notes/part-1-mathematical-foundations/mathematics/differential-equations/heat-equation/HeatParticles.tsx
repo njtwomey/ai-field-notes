@@ -2,7 +2,16 @@ import { useCallback, useMemo, useState } from 'react'
 import { cartesian, type Curve, heatmap, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import palette from '@design/palette.json'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator } from 'omai-engine/random'
 import { mean, variance } from 'omai-engine/stats'
@@ -12,8 +21,8 @@ import { item, linspace, toFlat } from 'omai-engine/tensor'
 const D = 0.5
 const DT = 0.01
 const DX = Math.sqrt(2 * D * DT) // 0.1: the step that makes the walk's variance grow like 2Dt
-const FRAME = 5 // walk steps per slider step of 0.05
-const FRAMES = 61
+const FRAME = 2 // walk steps per frame of 0.02
+const FRAMES = 151
 const N = 2000
 const S0 = 0.25
 const LO = -5
@@ -53,8 +62,11 @@ function useHeldTop(peak: number): number {
 
 export function HeatParticles() {
   const tk = useTokens()
-  const { values, set } = useParams({ frame: 10, tracked: 6, c1: -1.5, c2: 1 })
-  const { c1, c2, frame, tracked } = values
+  const { values, set } = useParams({ tracked: 6, c1: -1.5, c2: 1 })
+  const { c1, c2, tracked } = values
+  // The walk is fixed, so moving a bump shifts the particles without restarting the playback.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const frame = playback.frame
   const c = useMemo<[number, number]>(() => [c1, c2], [c1, c2])
   const t = T_GRID[frame]
 
@@ -108,12 +120,18 @@ export function HeatParticles() {
   )
   const buildField = useCallback(
     (fig: Figure) =>
-      cartesian([heatmap(field, { x: X_GRID, y: T_GRID, ramp: palette.sequential, label: 'u' }), lines(paths)], {
-        figure: fig,
-        x: { label: 'x', limits: [LO, HI] },
-        y: { label: 't', limits: [T_GRID[0], T_GRID[T_GRID.length - 1]] },
-      }),
-    [field, paths],
+      cartesian(
+        [
+          heatmap(field, { x: X_GRID, y: T_GRID, ramp: palette.sequential, label: 'u' }),
+          lines([...paths, { name: 'now', x: [LO, HI], y: [t, t], colour: tk.fg, dash: 'dashed' }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x', limits: [LO, HI] },
+          y: { label: 't', limits: [T_GRID[0], T_GRID[T_GRID.length - 1]] },
+        },
+      ),
+    [field, paths, t, tk],
   )
   // Mixture variance: within-bump variance plus the spread of the two centres.
   const predicted = S0 * S0 + 2 * D * t + ((c[0] - c[1]) / 2) ** 2
@@ -123,22 +141,12 @@ export function HeatParticles() {
       title="Random walkers and the heat equation"
       width="fill"
       height="auto"
+      playback={playback}
       controls={
         <>
-          <NumberField
-            label="time t"
-            value={frame}
-            onChange={(v) => set({ frame: v })}
-            min={0}
-            max={FRAMES - 1}
-            integer
-            format={(f) => formatNumber(T_GRID[f])}
-            draftText={(f) => String(T_GRID[f])}
-            parse={(text) => {
-              const v = Number(text)
-              return text.trim() === '' || !Number.isFinite(v) ? null : Math.round(v / (FRAME * DT))
-            }}
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(T_GRID[f])}`} />
+          </div>
           <NumberField label="paths" value={tracked} onChange={(v) => set({ tracked: v })} min={1} max={50} integer />
           <NumberField
             label="bump 1 centre"
@@ -163,7 +171,7 @@ export function HeatParticles() {
         { label: 'particle variance', value: formatNumber(stats.variance) },
         { label: 'predicted variance', value: formatNumber(predicted) },
       ]}
-      caption="2000 particles start in two bumps and take steps of $\pm 0.1$ every 0.01 time units. Left: their histogram at time $t$ against the heat-equation solution with $D = \tfrac12$, the two bumps each widened to variance $0.25^2 + t$. Right: the solution $u(x, t)$ over time as a heat map, with the paths of some walkers as light lines; the paths slider sets how many. Drag the two vertical lines to move the starting bumps; step the time to watch both spread."
+      caption="2000 particles start in two bumps and take steps of $\pm 0.1$ every 0.01 time units. Left: their histogram at time $t$ against the heat-equation solution with $D = \tfrac12$, the two bumps each widened to variance $0.25^2 + t$. Right: the solution $u(x, t)$ over time as a heat map, with the paths of some walkers as light lines and the current time as a dashed line; the paths field sets how many. Play to watch the particles and the solution spread together. Drag the two vertical lines to move the starting bumps."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart

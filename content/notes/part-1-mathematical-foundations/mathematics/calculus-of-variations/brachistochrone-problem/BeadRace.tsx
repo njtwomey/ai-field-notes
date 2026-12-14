@@ -1,18 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggablePoints, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import type { Tokens } from 'omai-render/theme'
 import { interp } from 'omai-engine/numerics/interpolate'
 import { brentq } from 'omai-engine/numerics/roots'
 import { item } from 'omai-engine/tensor'
-import { Button } from '@/components/ui/button'
 
 const G = 9.81
 /** Segments per curve for the time integral; the substitution below makes this accurate to about 1e-6 s. */
 const STEPS = 600
 /** Real seconds per simulated second when playing: a descent of 0.6 s plays over about 2.4 s. */
 const SLOW = 4
+/** Frames per real second; each frame advances the clock by 1/(FPS · SLOW) simulated seconds. */
+const FPS = 60
+const DT = 1 / (FPS * SLOW)
 
 type Vec = [number, number]
 /**
@@ -66,8 +77,7 @@ const slotColour = (t: Tokens, k: number): string =>
 /** A race of frictionless beads from rest at the origin to (L, H) along four curves; the cycloid always wins. */
 export function BeadRace() {
   const [end, setEnd] = useState<Vec>([1, 0.5])
-  const { values, set } = useParams({ t: 0, p: 0.5 })
-  const [playing, setPlaying] = useState(false)
+  const { values, set } = useParams({ p: 0.5 })
   const tokens = useTokens()
   const [L, H] = end
 
@@ -101,28 +111,16 @@ export function BeadRace() {
 
   const longest = Math.max(...r.traces.map((tr) => tr.total))
 
-  // Play at 1/SLOW speed from the current time until every bead has arrived.
-  const setTime = useRef((v: number) => set({ t: v }))
-  setTime.current = (v: number) => set({ t: v })
+  // The clock runs at 1/SLOW speed from 0 until every bead has arrived; a new race opens at t = 0.
+  const playback = usePlayback(Math.ceil(longest / DT) + 1, { fps: FPS })
+  const { pause, seek } = playback
   useEffect(() => {
-    if (!playing) return
-    let frame = 0
-    const start = performance.now()
-    const from = values.t >= longest ? 0 : values.t
-    const tick = (now: number) => {
-      const next = from + (now - start) / 1000 / SLOW
-      setTime.current(Math.min(next, longest))
-      if (next < longest) frame = requestAnimationFrame(tick)
-      else setPlaying(false)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-    // Restart only when play is pressed or the race changes; the time itself is driven by the loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, longest])
+    pause()
+    seek(0)
+  }, [r, pause, seek])
 
   // Plot with y pointing up, so the curves descend on the page.
-  const t = values.t
+  const t = Math.min(playback.frame * DT, longest)
   const pad = 0.05
   const build = useCallback(
     (fig: Figure) =>
@@ -160,18 +158,10 @@ export function BeadRace() {
       width="fill"
       height="auto"
       title="The race to the bottom"
-      caption="Four frictionless beads start from rest at the origin and slide to the same end point: along the straight line, a circular arc that leaves vertically, a power curve $y = H(x/L)^p$, and the cycloid. The cycloid is always fastest. It drops steeply at first, so its bead builds speed early, and that beats the shorter but shallower paths. Press Play (quarter speed) or step the clock with the arrows; drag the end point or change $p$."
+      caption="Four frictionless beads start from rest at the origin and slide to the same end point: along the straight line, a circular arc that leaves vertically, a power curve $y = H(x/L)^p$, and the cycloid. The cycloid is always fastest. It drops steeply at first, so its bead builds speed early, and that beats the shorter but shallower paths. Play to race the beads at quarter speed, or step the clock; drag the end point or change $p$."
+      playback={playback}
       controls={
         <>
-          <NumberField
-            label="time $t$ (s)"
-            value={t}
-            onChange={(v) => set({ t: v })}
-            min={0}
-            max={2.5}
-            step={0.01}
-            format={(v) => `${v.toFixed(2)} s`}
-          />
           <NumberField
             label="power-curve exponent $p$"
             value={values.p}
@@ -180,9 +170,9 @@ export function BeadRace() {
             max={1.5}
             step={0.05}
           />
-          <Button variant="outline" size="sm" onClick={() => setPlaying((v) => !v)}>
-            {playing ? 'Pause' : 'Play'}
-          </Button>
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${Math.min(f * DT, longest).toFixed(3)} s`} />
+          </div>
         </>
       }
       readouts={[
@@ -203,7 +193,6 @@ export function BeadRace() {
                 const [x, y] = pts[0] ?? [L, -H]
                 const nx = Math.min(2, Math.max(0.3, x))
                 setEnd([nx, Math.min(1.2, Math.max(0.2, nx / 4, -y))])
-                setPlaying(false)
               }}
             />
           }

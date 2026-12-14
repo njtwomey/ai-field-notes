@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import palette from '@design/palette.json'
@@ -6,8 +6,10 @@ import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -21,6 +23,10 @@ const WIDTH = 0.06
 const D = 0.02
 const X = toFlat(linspace(0, 1, 201))
 const GRID = toFlat(linspace(0, 1, 51))
+// The player runs t from 0 to T_END in FRAMES − 1 equal steps.
+const T_END = 2
+const FRAMES = 161
+const timeAt = (f: number) => (f * T_END) / (FRAMES - 1)
 
 const bump = (c: number) => (x: number) => Math.exp(-((x - c) ** 2) / (2 * WIDTH * WIDTH))
 
@@ -54,8 +60,16 @@ const EQUATIONS: { value: Equation; label: string }[] = [
 
 export function ClassicThree() {
   const tk = useTokens()
-  const { values, set } = useParams({ equation: 'heat' as Equation, centre: 0.35, time: 0.3 })
-  const { centre, equation, time } = values
+  const { values, set } = useParams({ equation: 'heat' as Equation, centre: 0.35 })
+  const { centre, equation } = values
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new equation opens at t = 0; moving the bump keeps the time.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [equation, pause, seek])
+  const time = timeAt(playback.frame)
   const b = useMemo(() => sineCoefficients(bump(centre)), [centre])
 
   const initial = useMemo(() => X.map(bump(centre)), [centre])
@@ -126,12 +140,15 @@ export function ClassicThree() {
       title="The heat, wave and Laplace equations"
       width="fill"
       height="auto"
+      playback={equation === 'laplace' ? undefined : playback}
       controls={
         <>
           <Choice label="equation" value={equation} options={EQUATIONS} onChange={(v) => set({ equation: v })} />
           <NumberField label="bump position" value={centre} onChange={setCentre} min={0.1} max={0.9} step={0.01} />
           {equation !== 'laplace' && (
-            <NumberField label="time $t$" value={time} onChange={(v) => set({ time: v })} min={0} max={2} step={0.05} />
+            <div className="w-full">
+              <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(timeAt(f))}`} />
+            </div>
           )}
         </>
       }
@@ -143,7 +160,7 @@ export function ClassicThree() {
               { label: '$\\int u \\, dx$', value: formatNumber(area) },
             ]
       }
-      caption={`${captions[equation]} Drag the vertical line or use the slider to move the bump.`}
+      caption={`${captions[equation]}${equation === 'laplace' ? '' : ' Play to run $t$ from 0 to 2.'} Drag the vertical line or use the slider to move the bump.`}
     >
       {equation === 'laplace' && laplace ? (
         <ResponsiveChart aspect={1.9} narrowAspect={1.1} build={buildLaplace} overlay={handle} />

@@ -1,7 +1,16 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
@@ -12,6 +21,9 @@ const ENVIRONMENT_OPTIONS: { value: Environment; label: string }[] = [
   { value: 'frozen_lake', label: 'Frozen Lake (4x4): Stochastic slippery transitions' },
   { value: 'taxi', label: 'Taxi-v3 (5x5): Hierarchical state space (500 states)' },
 ]
+
+/** Frames a move takes in playback, so a short episode still plays for at least a second. */
+const FRAMES_PER_MOVE = 8
 
 type PolicyMode = 'optimal_edge' | 'safe_path' | 'exploratory'
 
@@ -210,6 +222,30 @@ export function GridWorldsVisualizer() {
   const xDomain = state.environment === 'cliff_walking' ? 12 : state.environment === 'frozen_lake' ? 4 : 5
   const yDomain = state.environment === 'cliff_walking' ? 4 : state.environment === 'frozen_lake' ? 4 : 5
 
+  const moves = results.pathX.length - 1
+  const frames = Math.max(60, moves * FRAMES_PER_MOVE + 1)
+  const playback = usePlayback(frames, { fps: 60 })
+  const { pause, seek } = playback
+  // A new episode opens at its start.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [results, pause, seek])
+  const moveAt = (f: number) => Math.min((f / (frames - 1)) * moves, moves)
+  const u = moveAt(playback.frame)
+  const k = Math.floor(u)
+  const agent: [number, number] =
+    k < moves
+      ? [
+          results.pathX[k] + (u - k) * (results.pathX[k + 1] - results.pathX[k]),
+          results.pathY[k] + (u - k) * (results.pathY[k + 1] - results.pathY[k]),
+        ]
+      : [results.pathX[moves], results.pathY[moves]]
+  const walked = {
+    x: [...results.pathX.slice(0, k + 1), agent[0]],
+    y: [...results.pathY.slice(0, k + 1), agent[1]],
+  }
+
   const t = useTokens()
   const build = useCallback(
     (fig: Figure) =>
@@ -218,8 +254,20 @@ export function GridWorldsVisualizer() {
           points([
             { name: 'hazard / cliff barrier cells', x: results.hazardX, y: results.hazardY, colour: t.tab1, size: 7 },
           ]),
-          lines([{ name: 'agent policy trajectory', x: results.pathX, y: results.pathY, colour: t.tab0, width: 2.5 }]),
-          points([{ name: 'visited state coordinates', x: results.pathX, y: results.pathY, colour: t.tab0, size: 4 }]),
+          lines([
+            { name: 'whole episode', x: results.pathX, y: results.pathY, colour: t.tab0, width: 2.5, opacity: 0.25 },
+            { name: 'agent policy trajectory', x: walked.x, y: walked.y, colour: t.tab0, width: 2.5 },
+          ]),
+          points([
+            {
+              name: 'visited state coordinates',
+              x: results.pathX.slice(0, k + 1),
+              y: results.pathY.slice(0, k + 1),
+              colour: t.tab0,
+              size: 4,
+            },
+            { name: 'agent', x: [agent[0]], y: [agent[1]], colour: t.fg, symbol: 'diamond', size: 9 },
+          ]),
         ],
         {
           figure: fig,
@@ -228,15 +276,16 @@ export function GridWorldsVisualizer() {
           y: { label: 'discrete grid row coordinate Y', limits: [-0.5, yDomain - 0.5] },
         },
       ),
-    [state, results, xDomain, yDomain, t],
+    [results, walked, agent, k, xDomain, yDomain, t],
   )
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Discrete grid worlds: state cardinality, stochastic transitions, and path risk"
-      caption="A grid map with hazard cells (orange) and one episode's path (blue), for three environments chosen with the selector, from illustrative paths. In Cliff Walking (4 × 12) the cliff lines the bottom row between start and goal. The path that Q-learning learns hugs the cliff edge and reaches the goal in 13 steps, but a step along the edge can slip into the cliff, which costs $-100$ and returns the agent to the start. The path that SARSA learns, which accounts for its own exploration, goes round by the top row in 17 steps and never falls; an $\epsilon$-greedy walk wanders over the grid. The policy and slip settings apply to Cliff Walking only; Frozen Lake and Taxi show one fixed path."
+      caption="A grid map with hazard cells (orange) and one episode's path (blue), for three environments chosen with the selector, from illustrative paths. In Cliff Walking (4 × 12) the cliff lines the bottom row between start and goal. The path that Q-learning learns hugs the cliff edge and reaches the goal in 13 steps, but a step along the edge can slip into the cliff, which costs $-100$ and returns the agent to the start. The path that SARSA learns, which accounts for its own exploration, goes round by the top row in 17 steps and never falls; an $\epsilon$-greedy walk wanders over the grid. The policy and slip settings apply to Cliff Walking only; Frozen Lake and Taxi show one fixed path. Play to watch the agent (ink diamond) walk the episode, with the whole path faint."
       controls={
         <>
           <Select
@@ -259,6 +308,9 @@ export function GridWorldsVisualizer() {
             max={0.4}
             step={0.05}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `move ${Math.floor(moveAt(f))} of ${moves}`} />
+          </div>
         </>
       }
       readouts={[

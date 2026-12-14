@@ -1,9 +1,23 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 import { Generator } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
+
+/** Steps in an episode, and playback frames per step. */
+const T = 50
+const FRAMES_PER_STEP = 4
+const FRAMES = T * FRAMES_PER_STEP + 1
 
 type Scenario = 'cooperative_spread' | 'predator_prey'
 
@@ -28,7 +42,6 @@ export function MultiAgentEnvironmentsVisualizer() {
 
   const results = useMemo(() => {
     const rng = new Generator(66)
-    const T = 50
 
     // Coordinates of landmarks
     const landmarkX = [-1.5, 0.0, 1.5]
@@ -74,7 +87,7 @@ export function MultiAgentEnvironmentsVisualizer() {
           cur0[1] += (landmarkY[1] - cur0[1]) * 0.08 + item(rng.normal([], 0, 0.05))
           cur1[0] += (landmarkX[1] - cur1[0]) * 0.08 + item(rng.normal([], 0, 0.05))
           cur1[1] += (landmarkY[1] - cur1[1]) * 0.08 + item(rng.normal([], 0, 0.05))
-          cur2[0] += (landmarkX[2] - cur2[2]) * 0.08
+          cur2[0] += (landmarkX[2] - cur2[0]) * 0.08
           cur2[1] += (landmarkY[2] - cur2[1]) * 0.08
 
           // Check collision between agent 0 and 1
@@ -129,10 +142,34 @@ export function MultiAgentEnvironmentsVisualizer() {
     }
   }, [state.scenario, state.coordinationRegime, state.collisionPenalty])
 
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new episode opens at step 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [results, pause, seek])
+  const u = Math.min(playback.frame / FRAMES_PER_STEP, T)
+  const k = Math.floor(u)
+  /** One agent's path up to the current moment, ending at its interpolated position. */
+  const upTo = (xs: number[], ys: number[]) => {
+    const x = k < T ? xs[k] + (u - k) * (xs[k + 1] - xs[k]) : xs[T]
+    const y = k < T ? ys[k] + (u - k) * (ys[k + 1] - ys[k]) : ys[T]
+    return { x: [...xs.slice(0, k + 1), x], y: [...ys.slice(0, k + 1), y] }
+  }
+  const walked = [upTo(results.a0X, results.a0Y), upTo(results.a1X, results.a1Y), upTo(results.a2X, results.a2Y)]
+
   const t = useTokens()
   const build = useCallback(
-    (fig: Figure) =>
-      cartesian(
+    (fig: Figure) => {
+      const colours = [t.tab0, t.tab1, t.tab3]
+      const names = ['agent 1 (blue)', 'agent 2 (orange)', 'agent 3 (amber)']
+      const whole = [
+        [results.a0X, results.a0Y],
+        [results.a1X, results.a1Y],
+        [results.a2X, results.a2Y],
+      ]
+      return cartesian(
         [
           points([
             {
@@ -143,26 +180,26 @@ export function MultiAgentEnvironmentsVisualizer() {
               size: 8,
             },
           ]),
-          lines([{ name: 'agent 1 trajectory (blue)', x: results.a0X, y: results.a0Y, colour: t.tab0, width: 2 }]),
-          lines([{ name: 'agent 2 trajectory (orange)', x: results.a1X, y: results.a1Y, colour: t.tab1, width: 2 }]),
-          lines([{ name: 'agent 3 trajectory (amber)', x: results.a2X, y: results.a2Y, colour: t.tab3, width: 2 }]),
-          points([
-            {
-              name: 'agent current positions',
-              x: [
-                results.a0X[results.a0X.length - 1],
-                results.a1X[results.a1X.length - 1],
-                results.a2X[results.a2X.length - 1],
-              ],
-              y: [
-                results.a0Y[results.a0Y.length - 1],
-                results.a1Y[results.a1Y.length - 1],
-                results.a2Y[results.a2Y.length - 1],
-              ],
-              colour: t.tab0,
-              size: 6,
-            },
+          lines([
+            ...whole.map(([x, y], i) => ({
+              name: `${names[i]} whole path`,
+              x,
+              y,
+              colour: colours[i],
+              width: 2,
+              opacity: 0.25,
+            })),
+            ...walked.map((w, i) => ({ name: `${names[i]} trajectory`, x: w.x, y: w.y, colour: colours[i], width: 2 })),
           ]),
+          points(
+            walked.map((w, i) => ({
+              name: `${names[i]} position`,
+              x: [w.x[w.x.length - 1]],
+              y: [w.y[w.y.length - 1]],
+              colour: colours[i],
+              size: 8,
+            })),
+          ),
         ],
         {
           figure: fig,
@@ -170,16 +207,18 @@ export function MultiAgentEnvironmentsVisualizer() {
           x: { label: 'multi-agent continuous 2D arena space', limits: [-2.5, 2.5] },
           y: { label: 'multi-agent continuous 2D arena space', limits: [-2.5, 2.5] },
         },
-      ),
-    [results, t],
+      )
+    },
+    [results, walked, t],
   )
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Multi-agent reinforcement learning: decentralized execution, credit assignment, and collision avoidance"
-      caption="Paths of three agents (blue, orange, amber) in a two-dimensional arena over 50 steps, with three landmarks (green) and the agents' final positions (blue), from illustrative motion rules; the selectors choose the task and the training regime. In cooperative navigation each landmark should be covered by one agent. Trained with centralised training and decentralised execution (CTDE), each agent heads to its own landmark. As independent learners (IQL), each agent treats the others as part of the environment: two agents head for the same landmark and collide, and a landmark is left uncovered. In predator-prey, CTDE predators close in on fixed points around the centre, while independent predators drift. The collision penalty changes only the readouts."
+      caption="Paths of three agents (blue, orange, amber) in a two-dimensional arena over 50 steps, with three landmarks (green) and each agent's position as a dot in its colour, from illustrative motion rules; the selectors choose the task and the training regime. In cooperative navigation each landmark should be covered by one agent. Trained with centralised training and decentralised execution (CTDE), each agent heads to its own landmark. As independent learners (IQL), each agent treats the others as part of the environment: two agents head for the same landmark and collide, and a landmark is left uncovered. In predator-prey, CTDE predators close in on fixed points around the centre, while independent predators drift. The collision penalty changes only the readouts. Play to watch the agents move together step by step, with their whole paths faint."
       controls={
         <>
           <Select
@@ -202,6 +241,12 @@ export function MultiAgentEnvironmentsVisualizer() {
             max={2.0}
             step={0.1}
           />
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(f) => `step ${Math.min(Math.floor(f / FRAMES_PER_STEP), T)} of ${T}`}
+            />
+          </div>
         </>
       }
       readouts={[

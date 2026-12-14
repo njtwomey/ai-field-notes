@@ -5,7 +5,7 @@ import { normalPdf } from 'omai-engine/numerics/special'
 import { cumsum, item, linspace, toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, useParams, usePlayback, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { costMatrix, hungarian, type Pt } from '../_shared/ot'
 
@@ -61,6 +61,8 @@ const CLOUDS = (() => {
   return { src, tgt, col }
 })()
 const RANGE: [number, number] = [-3.5, 3.5]
+/** The player runs t from 0 to 1 in FRAMES − 1 equal steps. */
+const FRAMES = 121
 
 const VIEWS: { value: View; label: string }[] = [
   { value: 'densities', label: '1-D densities' },
@@ -73,7 +75,9 @@ const VIEWS: { value: View; label: string }[] = [
  */
 export function DisplacementInterpolation() {
   const tokens = useTokens()
-  const { values: state, set } = useParams({ t: 0.5, view: 'densities' as View })
+  const { values: params, set } = useParams({ view: 'densities' as View })
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const state = { view: params.view, t: playback.frame / (FRAMES - 1) }
 
   const oneD = useMemo(() => {
     const q = US.map((_, k) => (1 - state.t) * Q0[k] + state.t * Q1[k])
@@ -147,11 +151,14 @@ export function DisplacementInterpolation() {
       width="fill"
       height="auto"
       title="Displacement interpolation against mixing"
-      caption="Move $t$ from 0 to 1. The displacement interpolant moves every piece of mass along the optimal plan at constant speed: the two bumps of $\mu_0$ slide together and merge into $\mu_1$, and in the two-dimensional view the blob travels and spreads into the ring. The mixture never has mass in between: it fades $\mu_0$ out and $\mu_1$ in, and its spread at $t = 0.5$ is far larger than either end."
+      playback={playback}
+      caption="Play to run $t$ from 0 to 1. The displacement interpolant moves every piece of mass along the optimal plan at constant speed: the two bumps of $\mu_0$ slide together and merge into $\mu_1$, and in the two-dimensional view the blob travels and spreads into the ring. The mixture never has mass in between: it fades $\mu_0$ out and $\mu_1$ in, and its spread at $t = 0.5$ is far larger than either end."
       controls={
         <>
-          <NumberField label="t" value={state.t} onChange={(t) => set({ t })} min={0} max={1} step={0.01} />
           <Choice label="view" value={state.view} options={VIEWS} onChange={(view) => set({ view })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(f / (FRAMES - 1))}`} />
+          </div>
         </>
       }
       readouts={

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, type Curve, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -6,8 +6,10 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -39,6 +41,9 @@ const R = 3
 const RANGE: [number, number] = [-R, R]
 const RING = Array.from({ length: 10 }, (_, k) => (2 * Math.PI * (k + 0.5)) / 10)
 const SPEC = { min: -3, max: 3, step: 0.1 }
+// The player sweeps t over [0, T_END] in FRAMES − 1 equal steps.
+const T_END = 6
+const FRAMES = 241
 
 const ENTRIES = [
   { key: 'a', label: 'a₁₁' },
@@ -50,7 +55,7 @@ type EntryKey = (typeof ENTRIES)[number]['key']
 
 export function PhasePortrait() {
   const tk = useTokens()
-  const { values, set } = useParams({ a: 0, b: 1, c: -1, d: -0.5, time: 1, x0: 2, y0: 0 })
+  const { values, set } = useParams({ a: 0, b: 1, c: -1, d: -0.5, x0: 2, y0: 0 })
   const start = useMemo<[number, number]>(() => [values.x0, values.y0], [values.x0, values.y0])
   const m: Mat2 = useMemo(
     () => [
@@ -68,6 +73,15 @@ export function PhasePortrait() {
     const p = PRESETS[k]
     set({ a: p[0][0], b: p[0][1], c: p[1][0], d: p[1][1] })
   }
+
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new matrix opens at t = 0; dragging x₀ keeps the time.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [m, pause, seek])
+  const time = (playback.frame * T_END) / (FRAMES - 1)
 
   const info = useMemo(() => classify2(m), [m])
   const f = useMemo(
@@ -102,10 +116,7 @@ export function PhasePortrait() {
   }, [f, info, m, tk])
 
   const trajectory = useMemo(() => integrate(f, start, 0, 6, 360, 20), [f, start])
-  const E = useMemo(
-    () => toArray(expm(m.map((row) => row.map((v) => v * values.time)))) as number[][],
-    [m, values.time],
-  )
+  const E = useMemo(() => toArray(expm(m.map((row) => row.map((v) => v * time)))) as number[][], [m, time])
   const xt = useMemo<[number, number]>(
     () => [E[0][0] * start[0] + E[0][1] * start[1], E[1][0] * start[0] + E[1][1] * start[1]],
     [E, start],
@@ -145,6 +156,7 @@ export function PhasePortrait() {
       title="Phase portrait of $\dot x = Ax$"
       width="fill"
       height="auto"
+      playback={playback}
       controls={
         <>
           <Choice
@@ -168,14 +180,9 @@ export function PhasePortrait() {
               step={SPEC.step}
             />
           ))}
-          <NumberField
-            label="time t"
-            value={values.time}
-            onChange={(v) => set({ time: v })}
-            min={0}
-            max={6}
-            step={0.1}
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber((f * T_END) / (FRAMES - 1))}`} />
+          </div>
         </>
       }
       readouts={[
@@ -189,7 +196,7 @@ export function PhasePortrait() {
           value: `[[${formatNumber(E[0][0])}, ${formatNumber(E[0][1])}], [${formatNumber(E[1][0])}, ${formatNumber(E[1][1])}]]`,
         },
       ]}
-      caption="Arrows show the direction of $Ax$ at each point; grey curves are trajectories from a ring of starts, and dashed lines are real eigenvectors. Drag the ink point $x_0$. The coloured point is $e^{At}x_0$ at the chosen time. Change the entries of $A$, or pick a preset, and watch the portrait change type as the eigenvalues cross between real and complex or change sign."
+      caption="Arrows show the direction of $Ax$ at each point; grey curves are trajectories from a ring of starts, and dashed lines are real eigenvectors. Drag the ink point $x_0$. The coloured point is $e^{At}x_0$; play to watch it travel along the trajectory from $x_0$ as $t$ runs from 0 to 6. Change the entries of $A$, or pick a preset, and watch the portrait change type as the eigenvalues cross between real and complex or change sign."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

@@ -1,12 +1,14 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, type Curve, heatmap, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Select,
 } from 'omai-render/react'
@@ -29,7 +31,9 @@ const N = 201
 const GRID = Array.from({ length: N }, (_, i) => -L + (2 * L * i) / (N - 1))
 const DX = GRID[1] - GRID[0]
 const T_MAX = 3
-const FRAME = 0.05
+const FRAME = 0.025
+/** Solver and simulation steps per frame: a step of 0.005. */
+const SUB = 5
 const FRAMES = Math.round(T_MAX / FRAME)
 const PARTICLES = 3000
 const START_SD = 0.15
@@ -47,7 +51,7 @@ const MAP_Y = MAP_ROWS.map((i) => GRID[i])
 
 /**
  * Solve ∂p/∂t = −∂(f p)/∂x + ½σ² ∂²p/∂x² on [−4, 4] with no-flux walls: the engine's Scharfetter–Gummel finite volumes
- * (one cell per grid point) stepped by Crank–Nicolson, ten steps per frame. Returns one density per frame.
+ * (one cell per grid point) stepped by Crank–Nicolson, SUB steps per frame. Returns one density per frame.
  */
 function solveFokkerPlanck(f: (x: number) => number, sigma: number, x0: number): Float64Array[] {
   const evolution = fokkerPlanck(
@@ -55,7 +59,7 @@ function solveFokkerPlanck(f: (x: number) => number, sigma: number, x0: number):
     (x) => gaussPdf(x, x0, START_SD ** 2),
     [-L - DX / 2, L + DX / 2],
     N,
-    { dt: FRAME / 10, tEnd: T_MAX, theta: 0.5, every: 10 },
+    { dt: FRAME / SUB, tEnd: T_MAX, theta: 0.5, every: SUB },
   )
   const flat = Float64Array.from(toFlat(evolution.p))
   return Array.from({ length: evolution.t.length }, (_, k) => flat.subarray(k * N, (k + 1) * N))
@@ -64,7 +68,7 @@ function solveFokkerPlanck(f: (x: number) => number, sigma: number, x0: number):
 /** Euler–Maruyama particles with reflection at ±4, recorded at every frame. */
 function simulateParticles(f: (x: number) => number, sigma: number, x0: number, seed: number): Float64Array[] {
   const rs = new Generator(keyFromPath(0, seed))
-  const sub = 10
+  const sub = SUB
   const h = FRAME / sub
   const sq = sigma * Math.sqrt(h)
   let x = Float64Array.from({ length: PARTICLES }, () => x0 + START_SD * item(rs.normal([])))
@@ -102,13 +106,24 @@ function moments(xs: ArrayLike<number>, weights?: ArrayLike<number>) {
 
 export function ParticlesAndDensity() {
   const tk = useTokens()
-  const { values: state, set } = useParams({ model: 'ou' as Model, t: 0.5, sigma: 1, x0: 2.5, count: 20 })
+  const { values: state, set } = useParams({ model: 'ou' as Model, sigma: 1, x0: 2.5, count: 20 })
 
   const { f, potential } = DRIFTS[state.model]
   const pde = useMemo(() => solveFokkerPlanck(f, state.sigma, state.x0), [f, state.sigma, state.x0])
   const particles = useMemo(() => simulateParticles(f, state.sigma, state.x0, 12), [f, state.sigma, state.x0])
 
-  const frame = Math.round(state.t / FRAME)
+  const playback = usePlayback(FRAMES + 1, { fps: 60 })
+  const { pause, seek } = playback
+  // A new drift opens at t = 0; moving the start or the noise keeps the time.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [state.model, pause, seek])
+  const frame = Math.min(playback.frame, pde.length - 1, particles.length - 1)
+  const seekTime = (v: number) => {
+    pause()
+    seek(Math.round(v / FRAME))
+  }
   const densityLayers = useMemo(() => {
     const xs = Array.from(particles[frame])
     const curves: Curve[] = [{ name: 'Fokker–Planck density', x: GRID, y: Array.from(pde[frame]), colour: tk.fg }]
@@ -182,19 +197,12 @@ export function ParticlesAndDensity() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Particles and the density they follow"
-      caption="Bars: a histogram of 3,000 particles simulated from the SDE $dX = f(X)\,dt + \sigma\,dW$, all released near $x_0$. Line: the density obtained by solving the Fokker–Planck equation numerically from the same start, with no simulation at all. The two agree at every time. With no drift the density spreads as the heat equation dictates; the spring pulls it to a fixed Gaussian; the double well splits it between two wells, and the dashed stationary density $\exp(-2U/\sigma^2)$ is reached slowly when $\sigma$ is small. Below, the numerical density over time and $x$, with the trajectories of some of the particles drawn over it as light lines; the paths field sets how many. Each trajectory is rough, but together they fill the density. Drag the vertical line at $x_0$ to release the particles elsewhere, or the vertical line in the lower panel to move in time."
+      caption="Bars: a histogram of 3,000 particles simulated from the SDE $dX = f(X)\,dt + \sigma\,dW$, all released near $x_0$. Line: the density obtained by solving the Fokker–Planck equation numerically from the same start, with no simulation at all. The two agree at every time. With no drift the density spreads as the heat equation dictates; the spring pulls it to a fixed Gaussian; the double well splits it between two wells, and the dashed stationary density $\exp(-2U/\sigma^2)$ is reached slowly when $\sigma$ is small. Below, the numerical density over time and $x$, with the trajectories of some of the particles drawn over it as light lines; the paths field sets how many. Each trajectory is rough, but together they fill the density. Drag the vertical line at $x_0$ to release the particles elsewhere, Play to run $t$ from 0 to 3, or drag the vertical line in the lower panel to move in time."
       controls={
         <>
           <Select label="drift $f(x)$" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
-          <NumberField
-            label="time $t$"
-            value={state.t}
-            onChange={(v) => set({ t: snap(v, FRAME) })}
-            min={0}
-            max={T_MAX}
-            step={FRAME}
-          />
           <NumberField
             label="noise $\sigma$"
             value={state.sigma}
@@ -220,6 +228,9 @@ export function ParticlesAndDensity() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(TIMES[f] ?? 0)}`} />
+          </div>
         </>
       }
       readouts={[
@@ -253,8 +264,8 @@ export function ParticlesAndDensity() {
           overlay={
             <DraggableLine
               axis="x"
-              value={state.t}
-              onChange={(v) => set({ t: snap(v, FRAME) })}
+              value={TIMES[frame]}
+              onChange={seekTime}
               min={0}
               max={T_MAX}
               step={FRAME}

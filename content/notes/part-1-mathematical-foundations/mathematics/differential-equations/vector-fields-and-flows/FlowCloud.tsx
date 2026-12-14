@@ -1,13 +1,14 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
   FigureFrame,
   inBox,
-  NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Select,
 } from 'omai-render/react'
@@ -29,6 +30,11 @@ const R = 3.5
 const RANGE: [number, number] = [-R, R]
 const SIDE = 0.8
 const H = 0.02
+// The player runs t from 0 to T_END; each frame is STRIDE solver steps.
+const T_END = 6
+const STRIDE = 2
+const FRAMES = Math.round(T_END / H / STRIDE) + 1
+const timeAt = (f: number) => f * STRIDE * H
 
 /** The boundary of a square patch (walked anticlockwise) and a grid of points inside it. */
 function patch([cx, cy]: [number, number]) {
@@ -59,40 +65,52 @@ const CLOUD: [number, number][] = (() => {
 })()
 
 /**
- * Carry every point along the flow for time t with RK4 steps of H (omai-engine's solver on all points at once). Returns
- * the positions after each step: trajectory[k][i] is point i after k steps.
+ * Carry every point along the flow to T_END with RK4 steps of H (omai-engine's solver on all points at once). Returns
+ * the positions at each frame (every STRIDE steps): trajectory[k][i] is point i at time timeAt(k).
  */
-function flow(f: (x: number, y: number) => [number, number], pts: [number, number][], t: number) {
-  const steps = Math.round(t / H)
+function flow(f: (x: number, y: number) => [number, number], pts: [number, number][]) {
+  const steps = (FRAMES - 1) * STRIDE
   const g = (_t: number, z: number[]) => z.flatMap((_, i) => (i % 2 === 0 ? f(z[i], z[i + 1]) : []))
   const { xs } = integrate(g, pts.flat(), 0, steps * H, steps, Infinity)
-  return xs.map((z) => pts.map((_, i): [number, number] => [z[2 * i], z[2 * i + 1]]))
+  return xs.filter((_, k) => k % STRIDE === 0).map((z) => pts.map((_, i): [number, number] => [z[2 * i], z[2 * i + 1]]))
 }
 
 export function FlowCloud() {
   const tk = useTokens()
-  const { values, set } = useParams({ field: 'pendulum' as Field, time: 2 })
+  const { values, set } = useParams({ field: 'pendulum' as Field })
   const [centre, setCentre] = useState<[number, number]>([1, 0.5])
   const { f, div } = FIELDS[values.field]
 
   const arrows = useMemo(() => directionField(f, RANGE, RANGE, 13, 13), [f])
-  const moved = useMemo(() => {
+  // The whole flow to T_END, solved once per field (the cloud) and once per field and start (the patch and its centre).
+  const cloudFlow = useMemo(() => flow(f, CLOUD), [f])
+  const patchFlow = useMemo(() => {
     const p = patch(centre)
-    // One solve for the patch, the cloud and the dragged centre, split afterwards.
-    const all = flow(f, [...p.boundary, ...p.inside, ...CLOUD, centre], values.time)
-    const last = all[all.length - 1]
-    const nb = p.boundary.length
-    const ni = p.inside.length
-    const boundary = last.slice(0, nb)
-    const path: [number, number][] = all.filter((_, k) => k % 5 === 0).map((z) => z[z.length - 1])
+    return { nb: p.boundary.length, frames: flow(f, [...p.boundary, ...p.inside, centre]) }
+  }, [f, centre])
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new field opens at t = 0; dragging the patch keeps the time.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [f, pause, seek])
+  const frame = Math.min(playback.frame, patchFlow.frames.length - 1, cloudFlow.length - 1)
+  const time = timeAt(frame)
+
+  const moved = useMemo(() => {
+    const now = patchFlow.frames[frame]
+    const nb = patchFlow.nb
+    const boundary = now.slice(0, nb)
+    const path: [number, number][] = patchFlow.frames.slice(0, frame + 1).map((z) => z[z.length - 1])
     return {
       boundary,
-      inside: last.slice(nb, nb + ni),
-      cloud: last.slice(nb + ni, nb + ni + CLOUD.length),
+      inside: now.slice(nb, now.length - 1),
+      cloud: cloudFlow[frame],
       path,
       area: Math.abs(item(polygonArea(boundary))),
     }
-  }, [f, centre, values.time])
+  }, [patchFlow, cloudFlow, frame])
 
   const build = useCallback(
     (fig: Figure) => {
@@ -127,13 +145,14 @@ export function FlowCloud() {
     },
     [moved, centre, arrows, tk],
   )
-  const predicted = SIDE * SIDE * Math.exp(div * values.time)
+  const predicted = SIDE * SIDE * Math.exp(div * time)
 
   return (
     <FigureFrame
       title="A flow moves every point at once"
       width="fill"
       height="auto"
+      playback={playback}
       controls={
         <>
           <Select
@@ -142,14 +161,9 @@ export function FlowCloud() {
             options={(Object.keys(FIELDS) as Field[]).map((k) => ({ value: k, label: FIELDS[k].label }))}
             onChange={(v) => set({ field: v })}
           />
-          <NumberField
-            label="time $t$"
-            value={values.time}
-            onChange={(v) => set({ time: v })}
-            min={0}
-            max={6}
-            step={0.1}
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `$t$ = ${formatNumber(timeAt(k))}`} />
+          </div>
         </>
       }
       readouts={[
@@ -157,7 +171,7 @@ export function FlowCloud() {
         { label: 'patch area', value: formatNumber(moved.area) },
         { label: '$0.64 \\cdot \\exp(t \\cdot \\operatorname{div} f)$', value: formatNumber(predicted) },
       ]}
-      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow $\phi_t$ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the ink point to move where the patch starts. The patch area always equals its starting area times $\exp(t \cdot \operatorname{div} f)$: it is preserved where the divergence is 0 and shrinks where it is negative."
+      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow $\phi_t$ of the chosen vector field. Play to run $t$ from 0 to 6 and watch the patch stretch, shear and turn while the centre traces its path. Drag the ink point to move where the patch starts. The patch area always equals its starting area times $\exp(t \cdot \operatorname{div} f)$: it is preserved where the divergence is 0 and shrinks where it is negative."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

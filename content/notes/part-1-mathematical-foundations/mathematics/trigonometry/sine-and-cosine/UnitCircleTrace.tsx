@@ -5,10 +5,10 @@ import {
   DraggableLine,
   DraggablePoints,
   FigureFrame,
-  NumberField,
   onCircle,
+  Player,
   ResponsiveChart,
-  useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -19,15 +19,25 @@ const T = grid(0, TAU, 241)
 const SIN = T.map(Math.sin)
 const COS = T.map(Math.cos)
 const VIEW: [number, number] = [-1.25, 1.25]
-const snap = (v: number) => Math.round(v * 100) / 100
+/** The frame whose angle on the grid T is nearest θ. */
+const frameOf = (theta: number) => Math.round((Math.min(Math.max(theta, 0), TAU) / TAU) * (T.length - 1))
 
 /**
  * The point at angle θ on the unit circle has coordinates (cos θ, sin θ). Left: the circle, with the two coordinates
  * drawn as segments. Right: the same two numbers as functions of θ over one turn.
  */
 export function UnitCircleTrace() {
-  const { values, set } = useParams({ theta: 1 })
-  const { theta } = values
+  // The player sweeps θ over one turn on the grid T; a drag seeks to the nearest grid angle.
+  const playback = usePlayback(T.length, { fps: 60 })
+  const theta = T[playback.frame] ?? 0
+  const { pause, seek } = playback
+  const goTo = useCallback(
+    (v: number) => {
+      pause()
+      seek(frameOf(v))
+    },
+    [pause, seek],
+  )
   const tokens = useTokens()
   const c = Math.cos(theta)
   const s = Math.sin(theta)
@@ -37,11 +47,9 @@ export function UnitCircleTrace() {
   const angleArc = useMemo(() => arc(0.25, 0, theta, 48), [theta])
   // The traced part of each graph, from 0 up to θ.
   const traced = useMemo(() => {
-    const k = T.findIndex((t) => t > theta)
-    const end = k < 0 ? T.length : k
-    const t = [...T.slice(0, end), theta]
-    return { t, sin: t.map(Math.sin), cos: t.map(Math.cos) }
-  }, [theta])
+    const end = playback.frame + 1
+    return { t: T.slice(0, end), sin: SIN.slice(0, end), cos: COS.slice(0, end) }
+  }, [playback.frame])
 
   const buildCircle = useCallback(
     (fig: Figure) =>
@@ -95,16 +103,12 @@ export function UnitCircleTrace() {
       width="fill"
       height="auto"
       title="Sine and cosine from the unit circle"
-      caption="Drag the point around the circle, or drag the vertical line on the graph. The point at angle $\theta$ is $(\cos\theta, \sin\theta)$: the blue segment is its $x$ coordinate, $\cos\theta$, and the orange segment is its $y$ coordinate, $\sin\theta$. The graph plots the two coordinates against $\theta$ over one turn; the bold part is the stretch already swept. Cosine starts at 1 and sine at 0; sine reaches 1 a quarter turn later, at $\theta = \pi/2$, so the sine curve is the cosine curve shifted right by $\pi/2$. Each segment is a leg of a right triangle with hypotenuse 1, so $\cos^2\theta + \sin^2\theta = 1$ at every angle."
+      playback={playback}
+      caption="Play to sweep $\theta$ through one turn, or drag the point around the circle or the vertical line on the graph. The point at angle $\theta$ is $(\cos\theta, \sin\theta)$: the blue segment is its $x$ coordinate, $\cos\theta$, and the orange segment is its $y$ coordinate, $\sin\theta$. The graph plots the two coordinates against $\theta$ over one turn; the bold part is the stretch already swept. Cosine starts at 1 and sine at 0; sine reaches 1 a quarter turn later, at $\theta = \pi/2$, so the sine curve is the cosine curve shifted right by $\pi/2$. Each segment is a leg of a right triangle with hypotenuse 1, so $\cos^2\theta + \sin^2\theta = 1$ at every angle."
       controls={
-        <NumberField
-          label="angle θ (rad)"
-          value={theta}
-          onChange={(v) => set({ theta: v })}
-          min={0}
-          max={TAU}
-          step={0.01}
-        />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `$\\theta$ = ${formatNumber(T[f] ?? 0)} rad`} />
+        </div>
       }
       readouts={[
         { label: 'θ', value: `${formatNumber(theta)} rad = ${formatNumber(toDegrees(theta))}°` },
@@ -125,7 +129,7 @@ export function UnitCircleTrace() {
               constrain={onCircle([0, 0], 1)}
               onChange={(pts) => {
                 const p = pts[0]
-                if (p !== undefined) set({ theta: snap(wrapPositive(Math.atan2(p[1], p[0]))) })
+                if (p !== undefined) goTo(wrapPositive(Math.atan2(p[1], p[0])))
               }}
             />
           }
@@ -137,10 +141,10 @@ export function UnitCircleTrace() {
             <DraggableLine
               axis="x"
               value={theta}
-              onChange={(v) => set({ theta: v })}
+              onChange={goTo}
               min={0}
               max={TAU}
-              step={0.01}
+              step={TAU / (T.length - 1)}
               label="θ"
             />
           }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { rosenbrock as rosenbrockFunction } from 'omai-engine/datasets'
 import { nelderMeadAlgorithm } from 'omai-engine/optim'
@@ -10,9 +10,9 @@ import {
   DraggableLine,
   DraggablePoints,
   FigureFrame,
-  NumberField,
+  Player,
   ResponsiveChart,
-  useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -66,7 +66,6 @@ function decades(values: readonly number[]): Range {
 export function NelderMeadExplorer() {
   const tokens = useTokens()
   const [start, setStart] = useState<Vec>([-1.2, 1])
-  const { values: state, set } = useParams({ iteration: 10 })
 
   const surface = useMemo(() => {
     const x = toFlat(linspace(X_RANGE[0], X_RANGE[1], GRID))
@@ -77,7 +76,14 @@ export function NelderMeadExplorer() {
 
   const history = useMemo(() => nelderMead(start, 0.4), [start])
   const last = history.length - 1
-  const iteration = Math.min(state.iteration, last)
+  const playback = usePlayback(history.length, { fps: 60 })
+  const { pause, seek } = playback
+  // A new start opens at iteration 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [history, pause, seek])
+  const iteration = Math.min(playback.frame, last)
   const bestPath = useMemo(() => history.map((h) => h.simplex[0]), [history])
   const current = history[iteration]
 
@@ -120,24 +126,21 @@ export function NelderMeadExplorer() {
   )
 
   const best = bestPath[iteration]
-  const setIteration = (v: number) => set({ iteration: Math.round(v) })
+  const setIteration = (v: number) => {
+    pause()
+    seek(Math.round(v))
+  }
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Nelder–Mead on the Rosenbrock function"
-      caption="Left: $\log_{10}(f + 0.1)$ for $f(x, y) = (1 - x)^2 + 100(y - x^2)^2$, the simplex at the chosen iteration, and the path of its best vertex. Drag the start point; the first simplex has sides 0.4 along the axes. Right: the best function value per iteration on a log scale; drag the vertical line, or step the slider, to replay. Watch the simplex stretch along the valley with expansions and shrink across it with contractions."
+      caption="Left: $\log_{10}(f + 0.1)$ for $f(x, y) = (1 - x)^2 + 100(y - x^2)^2$, the simplex at the chosen iteration, and the path of its best vertex. Drag the start point; the first simplex has sides 0.4 along the axes. Right: the best function value per iteration on a log scale; play to replay the run, or drag the vertical line. Watch the simplex stretch along the valley with expansions and shrink across it with contractions."
+      playback={playback}
       controls={
-        <NumberField
-          label="iteration"
-          value={iteration}
-          onChange={setIteration}
-          min={0}
-          max={last}
-          step={1}
-          integer
-          format={(v) => String(v)}
-        />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `iteration ${f} of ${last}`} />
+        </div>
       }
       readouts={[
         { label: 'move', value: current.move },

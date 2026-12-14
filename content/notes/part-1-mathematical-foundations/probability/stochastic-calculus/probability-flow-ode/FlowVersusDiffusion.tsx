@@ -1,7 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { T_END, histogram as densityOf, joinPaths, normals, reverseParticles, vpMixture } from '../_shared/sde'
 import { linspace, toFlat } from 'omai-engine/tensor'
@@ -11,7 +20,10 @@ const PARTICLES = 2000
 const H = T_END / STEPS
 const XS = toFlat(linspace(-4.5, 4.5, 181))
 const BINS = 60
-const snapT = (v: number) => Number((Math.round(v / (5 * H)) * 5 * H).toFixed(4))
+/** Solver steps per frame: the player runs t from T_END back to 0 in STEPS / STRIDE frames. */
+const STRIDE = 2
+const FRAMES = STEPS / STRIDE + 1
+const timeAt = (f: number) => T_END - f * STRIDE * H
 
 /**
  * The reverse-time SDE and the probability-flow ODE for the same variance-preserving diffusion, started from the same
@@ -19,7 +31,7 @@ const snapT = (v: number) => Number((Math.round(v / (5 * H)) * 5 * H).toFixed(4)
  */
 export function FlowVersusDiffusion() {
   const tk = useTokens()
-  const { values: state, set } = useParams({ t: 0, count: 12 })
+  const { values: state, set } = useParams({ count: 12 })
   const start = useMemo(() => normals(PARTICLES, 41), [])
   const sde = useMemo(() => reverseParticles('sde', start, STEPS, 42), [start])
   const ode = useMemo(() => reverseParticles('ode', start, STEPS, 42), [start])
@@ -37,7 +49,15 @@ export function FlowVersusDiffusion() {
     ]
   }, [sde, ode, state.count, tk])
 
-  const k = Math.round((T_END - state.t) / H)
+  // The particles are fixed (seeded once), so the player never needs a reset.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  const k = playback.frame * STRIDE
+  const t = timeAt(playback.frame)
+  const seekTime = (v: number) => {
+    pause()
+    seek(Math.round((T_END - v) / (STRIDE * H)))
+  }
   const densityLayers = useMemo(() => {
     const xs = Array.from(sde[k])
     // Scaled by all the particles, so those outside [−4.5, 4.5] still count in the total.
@@ -53,10 +73,10 @@ export function FlowVersusDiffusion() {
       }),
       lines([
         { name: 'ODE particles', x: ho.x, y: ho.y, colour: tk.tab1 },
-        { name: 'exact $p_t$', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg, dash: 'dashed' },
+        { name: 'exact $p_t$', x: XS, y: XS.map((x) => vpMixture(x, t).p), colour: tk.fg, dash: 'dashed' },
       ]),
     ]
-  }, [sde, ode, k, state.t, tk])
+  }, [sde, ode, k, t, tk])
 
   const share = (xs: Float64Array) => xs.reduce((s, x) => s + (x > -0.25 ? 1 : 0), 0) / xs.length
   const buildPaths = useCallback(
@@ -81,18 +101,11 @@ export function FlowVersusDiffusion() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Same marginals, different paths"
-      caption="Particles start from the same $\mathcal{N}(0, 1)$ draws at $t = 5$ and move back to $t = 0$ with the exact score of the noised two-mode density. The reverse-time SDE (drift $f - g^2 \nabla \log p_t$ plus noise) gives rough paths that cross one another; the probability-flow ODE (drift $f - \frac{1}{2} g^2 \nabla \log p_t$, no noise) gives smooth paths that never cross, so each starting point is mapped to one data point. The paths field sets how many particles of each kind are drawn, as light lines when there are several. The lower panel shows that 2,000 particles of each kind have the same density $p_t$ at every time. Drag the vertical line to move in time."
+      caption="Particles start from the same $\mathcal{N}(0, 1)$ draws at $t = 5$ and move back to $t = 0$ with the exact score of the noised two-mode density. The reverse-time SDE (drift $f - g^2 \nabla \log p_t$ plus noise) gives rough paths that cross one another; the probability-flow ODE (drift $f - \frac{1}{2} g^2 \nabla \log p_t$, no noise) gives smooth paths that never cross, so each starting point is mapped to one data point. The paths field sets how many particles of each kind are drawn, as light lines when there are several. The lower panel shows that 2,000 particles of each kind have the same density $p_t$ at every time. Play to run both kinds of particle from $t = 5$ back to $t = 0$, or drag the vertical line to move in time."
       controls={
         <>
-          <NumberField
-            label="time $t$"
-            value={state.t}
-            onChange={(v) => set({ t: snapT(v) })}
-            min={0}
-            max={T_END}
-            step={H * 5}
-          />
           <NumberField
             label="paths"
             value={state.count}
@@ -102,6 +115,9 @@ export function FlowVersusDiffusion() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(timeAt(f))}`} />
+          </div>
         </>
       }
       readouts={[
@@ -115,15 +131,7 @@ export function FlowVersusDiffusion() {
           narrowAspect={1.6}
           build={buildPaths}
           overlay={
-            <DraggableLine
-              axis="x"
-              value={state.t}
-              onChange={(v) => set({ t: snapT(v) })}
-              min={0}
-              max={T_END}
-              step={H * 5}
-              label="$t$"
-            />
+            <DraggableLine axis="x" value={t} onChange={seekTime} min={0} max={T_END} step={H * STRIDE} label="$t$" />
           }
         />
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildDensity} />

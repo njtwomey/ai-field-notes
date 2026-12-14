@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -6,8 +6,10 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -77,6 +79,9 @@ function spec(system: System, gamma: number): Spec {
   }
 }
 
+// The player shows the trajectory in FRAMES − 1 equal slices of the system's duration.
+const FRAMES = 241
+
 const SYSTEMS: { value: System; label: string }[] = [
   { value: 'pendulum', label: 'pendulum' },
   { value: 'double-well', label: 'double well' },
@@ -98,6 +103,17 @@ export function NonlinearPortrait() {
     [s, start],
   )
   const kinds = useMemo(() => s.fixed.map(([x, y]) => classify2(s.jac(x, y))), [s])
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new trajectory (system, damping or start) opens at t = 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [path, pause, seek])
+  // The solver takes 30 steps per time unit; it stops early if the state leaves the bound.
+  const last = Math.min(Math.round((playback.frame / (FRAMES - 1)) * (path.xs.length - 1)), path.xs.length - 1)
+  const traced = useMemo(() => path.xs.slice(0, last + 1), [path, last])
+  const now = path.xs[last]
 
   const build = useCallback(
     (fig: Figure) => {
@@ -105,7 +121,16 @@ export function NonlinearPortrait() {
       const other = s.fixed.filter((_, i) => !isStable(kinds[i].kind))
       return cartesian(
         [
-          lines([{ name: 'trajectory', x: path.xs.map((p) => p[0]), y: path.xs.map((p) => p[1]), colour: tk.tab0 }]),
+          lines([
+            {
+              name: 'whole trajectory',
+              x: path.xs.map((p) => p[0]),
+              y: path.xs.map((p) => p[1]),
+              colour: tk.tab0,
+              opacity: 0.3,
+            },
+            { name: 'trajectory', x: traced.map((p) => p[0]), y: traced.map((p) => p[1]), colour: tk.tab0 },
+          ]),
           points([
             { name: 'stable equilibria', x: stable.map((p) => p[0]), y: stable.map((p) => p[1]), colour: tk.tab1 },
             {
@@ -115,6 +140,7 @@ export function NonlinearPortrait() {
               colour: tk.tab2,
             },
             { name: 'start', x: [start[0]], y: [start[1]], colour: tk.fg },
+            { name: 'state at time t', x: [now[0]], y: [now[1]], colour: tk.fg, symbol: 'diamond', size: 8 },
           ]),
           vectorField(field, { colour: tk.muted, head: 5, width: 1 }),
         ],
@@ -128,7 +154,7 @@ export function NonlinearPortrait() {
         },
       )
     },
-    [path, s, kinds, start, field, system, tk],
+    [path, traced, now, s, kinds, start, field, system, tk],
   )
 
   // Show each distinct equilibrium type once; the pendulum repeats its two types every 2π.
@@ -141,6 +167,7 @@ export function NonlinearPortrait() {
       title="Equilibria of nonlinear systems"
       width="fill"
       height="auto"
+      playback={playback}
       controls={
         <>
           <Choice label="system" value={system} options={SYSTEMS} onChange={(v) => set({ system: v })} />
@@ -154,13 +181,19 @@ export function NonlinearPortrait() {
               step={0.05}
             />
           )}
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(f) => `$t$ = ${formatNumber(((f / (FRAMES - 1)) * (path.xs.length - 1)) / 30)}`}
+            />
+          </div>
         </>
       }
       readouts={shown.map(({ p, k }) => ({
         label: `(${formatNumber(p[0])}, ${formatNumber(p[1])})`,
         value: `${k.kind}; λ = ${formatEig(k.values[0], formatNumber)}, ${formatEig(k.values[1], formatNumber)}`,
       }))}
-      caption="Arrows show the vector field. Drag the ink start point to launch a trajectory. Equilibria are marked on the plot and listed below, each classified by the eigenvalues of the Jacobian there. In the pendulum, lower the damping to zero and the stable spirals become centres; in the double well, starts on either side of the y-axis fall into different minima."
+      caption="Arrows show the vector field. Drag the ink start point to launch a trajectory, and play to watch the state (ink diamond) travel along it. Equilibria are marked on the plot and listed below, each classified by the eigenvalues of the Jacobian there. In the pendulum, lower the damping to zero and the stable spirals become centres; in the double well, starts on either side of the y-axis fall into different minima."
     >
       <ResponsiveChart
         aspect={1.9}

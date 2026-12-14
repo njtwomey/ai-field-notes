@@ -1,7 +1,16 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { eigh } from 'omai-engine/numerics/linalg'
 import { gradientDescentAlgorithm } from 'omai-engine/optim'
@@ -85,15 +94,45 @@ export function ScalingDescent() {
   )
   const converged = run.steps < MAX_STEPS
   const t = useTokens()
+  // Four frames a step, between 90 and 240 frames: a one-step run glides to the minimum, a long one skips steps.
+  const frames = Math.min(240, Math.max(90, run.steps * 4))
+  const playback = usePlayback(frames, { fps: 60 })
+  const { pause, seek } = playback
+  // A new run opens at step 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const stepAt = (f: number) => Math.min((f / (frames - 1)) * run.steps, run.steps)
+  const u = stepAt(playback.frame)
+  const k = Math.floor(u)
+  const head: [number, number] =
+    k < run.steps
+      ? [
+          run.path[k][0] + (u - k) * (run.path[k + 1][0] - run.path[k][0]),
+          run.path[k][1] + (u - k) * (run.path[k + 1][1] - run.path[k][1]),
+        ]
+      : run.path[run.steps]
+  const traced = [...run.path.slice(0, k + 1), head]
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
         [
           lines([
             { name: 'loss contours', x: run.cx, y: run.cy, colour: t.muted, width: 1, opacity: 0.7 },
-            { name: 'gradient descent', x: run.path.map((w) => w[0]), y: run.path.map((w) => w[1]), colour: t.tab0 },
+            {
+              name: 'whole path',
+              x: run.path.map((w) => w[0]),
+              y: run.path.map((w) => w[1]),
+              colour: t.tab0,
+              opacity: 0.3,
+            },
+            { name: 'gradient descent', x: traced.map((w) => w[0]), y: traced.map((w) => w[1]), colour: t.tab0 },
           ]),
-          points([{ name: 'minimum', x: [run.opt[0]], y: [run.opt[1]], colour: t.fg }]),
+          points([
+            { name: 'minimum', x: [run.opt[0]], y: [run.opt[1]], colour: t.fg },
+            { name: 'current iterate', x: [head[0]], y: [head[1]], colour: t.fg, symbol: 'diamond', size: 8 },
+          ]),
         ],
         {
           figure: fig,
@@ -102,15 +141,16 @@ export function ScalingDescent() {
           y: { label: '$w_2$', limits: [-1, 2] },
         },
       ),
-    [run, t],
+    [run, traced, head, t],
   )
   return (
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Gradient descent before and after standardising"
       purpose="Change the scale ratio and correlation of two features and compare gradient descent paths with and without standardisation."
-      caption="Least squares with two features. The second feature is measured in units $s$ times larger than the first, and the two have correlation $\rho$. Gradient descent uses the learning rate $1/\lambda_{\max}$, where $\lambda_{\max}$ is the largest eigenvalue of the Hessian. Unscaled, the contours are long thin ellipses and descent crawls along the valley. Standardised, with $\rho = 0$ they are circles and descent reaches the minimum in one step; correlation alone still stretches them."
+      caption="Least squares with two features. The second feature is measured in units $s$ times larger than the first, and the two have correlation $\rho$. Gradient descent uses the learning rate $1/\lambda_{\max}$, where $\lambda_{\max}$ is the largest eigenvalue of the Hessian. Unscaled, the contours are long thin ellipses and descent crawls along the valley. Standardised, with $\rho = 0$ they are circles and descent reaches the minimum in one step; correlation alone still stretches them. Play to watch the iterate (ink diamond) move along the path; the faint line is the whole path."
       controls={
         <>
           <NumberField
@@ -130,6 +170,9 @@ export function ScalingDescent() {
             step={0.05}
           />
           <Toggle label="standardise features" value={values.standardise} onChange={(v) => set({ standardise: v })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${Math.floor(stepAt(f))} of ${run.steps}`} />
+          </div>
         </>
       }
       readouts={[

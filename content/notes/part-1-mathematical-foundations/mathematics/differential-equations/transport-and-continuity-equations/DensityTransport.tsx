@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, type Curve, heatmap, histogram, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import palette from '@design/palette.json'
@@ -6,8 +6,10 @@ import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Select,
 } from 'omai-render/react'
@@ -46,8 +48,8 @@ const FIELDS: Record<
 }
 
 const H = 0.01
-const PER_FRAME = 5
-const FRAMES = 41
+const PER_FRAME = 2
+const FRAMES = 101
 const T_GRID = toFlat(linspace(0, (FRAMES - 1) * PER_FRAME * H, FRAMES))
 const LO = -4
 const HI = 4
@@ -114,8 +116,16 @@ function useHeldTop(peak: number): number {
 
 export function DensityTransport() {
   const tk = useTokens()
-  const { values, set } = useParams({ field: 'split' as Field, frame: 20, c: 0.2 })
-  const { field, c, frame } = values
+  const { values, set } = useParams({ field: 'split' as Field, c: 0.2 })
+  const { field, c } = values
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new field opens at t = 0; moving the start keeps the time.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [field, pause, seek])
+  const frame = playback.frame
 
   const sim = useMemo(() => {
     // Dense starting grid over ±5 standard deviations, so the moved grid still covers the mass.
@@ -196,7 +206,10 @@ export function DensityTransport() {
       cartesian(
         [
           heatmap(sim.density, { x: X_GRID, y: T_GRID, ramp: palette.sequential, range: [0, 1.5], label: 'p' }),
-          lines(tracks),
+          lines([
+            ...tracks,
+            { name: 'now', x: [LO, HI], y: [T_GRID[frame], T_GRID[frame]], colour: tk.fg, dash: 'dashed' },
+          ]),
         ],
         {
           figure: fig,
@@ -204,7 +217,7 @@ export function DensityTransport() {
           y: { label: 't', limits: [T_GRID[0], T_GRID[T_GRID.length - 1]] },
         },
       ),
-    [sim, tracks],
+    [sim, tracks, frame, tk],
   )
 
   return (
@@ -212,6 +225,7 @@ export function DensityTransport() {
       title="A density carried by a velocity field"
       width="fill"
       height="auto"
+      playback={playback}
       controls={
         <>
           <Select
@@ -220,28 +234,17 @@ export function DensityTransport() {
             options={(Object.keys(FIELDS) as Field[]).map((k) => ({ value: k, label: FIELDS[k].label }))}
             onChange={(v) => set({ field: v })}
           />
-          <NumberField
-            label="time t"
-            value={frame}
-            onChange={(v) => set({ frame: v })}
-            min={0}
-            max={FRAMES - 1}
-            integer
-            format={(fr) => formatNumber(T_GRID[fr])}
-            draftText={(fr) => String(T_GRID[fr])}
-            parse={(text) => {
-              const v = Number(text)
-              return text.trim() === '' || !Number.isFinite(v) ? null : Math.round(v / (PER_FRAME * H))
-            }}
-          />
           <NumberField label="start centre c" value={c} onChange={(v) => set({ c: v })} min={-2} max={2} step={0.05} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(fr) => `$t$ = ${formatNumber(T_GRID[fr])}`} />
+          </div>
         </>
       }
       readouts={[
         { label: 'field', value: FIELDS[field].formula },
         { label: 'total mass', value: formatNumber(mass) },
       ]}
-      caption="Particles start from $\mathcal{N}(c, 0.5^2)$ and each follows $dx/dt = v(x, t)$. Left: their histogram at time $t$, and the density predicted by the continuity equation, computed by moving each point along its characteristic while its log-density falls at rate $\partial v / \partial x$. Right: the density over $x$ and time, with seven characteristics. Heat flow is the deterministic field whose density matches the heat equation: particles spread as if diffusing, but without noise. In heat-flow mode the histogram shows random walkers $dX = dW$ from the same starts instead, and the dotted curve is the heat equation solved on a fixed grid: walkers, grid and characteristics agree. Drag the vertical line to move the start."
+      caption="Particles start from $\mathcal{N}(c, 0.5^2)$ and each follows $dx/dt = v(x, t)$. Left: their histogram at time $t$, and the density predicted by the continuity equation, computed by moving each point along its characteristic while its log-density falls at rate $\partial v / \partial x$. Right: the density over $x$ and time, with seven characteristics and the current time as a dashed line. Play to run $t$ from 0 to 2. Heat flow is the deterministic field whose density matches the heat equation: particles spread as if diffusing, but without noise. In heat-flow mode the histogram shows random walkers $dX = dW$ from the same starts instead, and the dotted curve is the heat equation solved on a fixed grid: walkers, grid and characteristics agree. Drag the vertical line to move the start."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart
