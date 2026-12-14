@@ -88,7 +88,7 @@ export function SmacofStepper() {
             ),
           ),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'y₁', limits: xRange }, y: { label: 'y₂', limits: yRange } },
+        { figure: fig, aspect: 'equal', x: { label: '$y_1$', limits: xRange }, y: { label: '$y_2$', limits: yRange } },
       ),
     [y, data, xRange, yRange, tk],
   )
@@ -101,7 +101,7 @@ export function SmacofStepper() {
         ],
         {
           figure: fig,
-          x: { label: 'dissimilarity δᵢⱼ', limits: [0, 8] },
+          x: { label: 'dissimilarity $\\delta_{ij}$', limits: [0, 8] },
           y: { label: 'embedded distance', limits: [0, 8] },
         },
       ),
@@ -148,7 +148,7 @@ export function SmacofStepper() {
           </div>
         </>
       }
-      caption="Metric MDS of the 150 iris flowers from the Euclidean distances between their four measurements (engine smacofAlgorithm). Left: the configuration after each Guttman transform, coloured by species. Top right: the Shepard diagram, embedded distance against dissimilarity for 800 of the 11 175 pairs; a perfect map puts every pair on the dashed line. Bottom right: the normalised stress, the square root of the stress over the sum of squared dissimilarities. From random seed 1 the stress falls from 0.86 to 0.033 in 300 steps; seed 2 stops in a worse local minimum at 0.043. The classical MDS start begins at 0.042 and reaches 0.033 in about 20 steps."
+      caption="Metric MDS of the 150 iris flowers from the Euclidean distances between their four measurements (engine smacofAlgorithm). Left: the configuration after each Guttman transform, coloured by species; play to step through the transforms from the start. Top right: the Shepard diagram, embedded distance against dissimilarity for 800 of the 11 175 pairs (blue); a perfect map puts every pair on the dashed grey line. Bottom right: the normalised stress (blue, the current step an ink diamond), the square root of the stress over the sum of squared dissimilarities. From random seed 1 the stress falls from 0.86 to 0.033 in 300 steps; seed 2 stops in a worse local minimum at 0.043. The classical MDS start begins at 0.042 and reaches 0.033 in about 20 steps."
       readouts={[
         { label: 'step', value: String(step) },
         { label: 'stress', value: formatNumber(stress) },

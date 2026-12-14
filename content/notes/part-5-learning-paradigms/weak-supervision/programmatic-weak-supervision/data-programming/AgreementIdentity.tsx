@@ -49,8 +49,8 @@ export function AgreementIdentity() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'predicted aᵢaⱼ from true accuracy and coverage', limits: [lo, top] },
-          y: { label: 'observed mean of λᵢλⱼ', limits: [lo, top] },
+          x: { label: 'predicted $a_i a_j$ from true accuracy and coverage', limits: [lo, top] },
+          y: { label: 'observed mean of $\\lambda_i \\lambda_j$', limits: [lo, top] },
         },
       )
     },
@@ -85,7 +85,7 @@ export function AgreementIdentity() {
       width="fill"
       height="auto"
       title="Agreements reveal accuracies, until two functions copy each other"
-      caption="Two thousand balanced binary items labelled by the engine's labellingFunctions generator: each function votes with a coverage drawn uniformly from 0.2 to 0.8 and, when it votes, is right with an accuracy drawn uniformly from the chosen range; copies repeat the first function's votes. Left: for every pair of functions, the observed mean of λᵢλⱼ (votes on the ±1 scale, abstentions 0) against the product aᵢaⱼ that conditional independence predicts, with aᵢ = βᵢ(2αᵢ − 1) from the true coverage βᵢ and accuracy αᵢ. Independent pairs sit on the dashed diagonal up to sampling noise. Pairs of copies (diamonds) agree far more than the product predicts. Right: the label model's accuracy estimates, fitted to the agreements alone, against the truth. With copies present it rates the copied function near-perfect, and its labels fall back towards majority vote."
+      caption="Two thousand balanced binary items labelled by the engine's labellingFunctions generator: each function votes with a coverage drawn uniformly from 0.2 to 0.8 and, when it votes, is right with an accuracy drawn uniformly from the chosen range; copies repeat the first function's votes. Left: for every pair of functions, the observed mean of $\lambda_i \lambda_j$ (votes on the $\pm 1$ scale, abstentions 0) against the product $a_i a_j$ that conditional independence predicts, with $a_i = \beta_i(2\alpha_i - 1)$ from the true coverage $\beta_i$ and accuracy $\alpha_i$. Independent pairs (blue) sit on the dashed diagonal up to sampling noise. Pairs of copies (ink diamonds) agree far more than the product predicts. Right: the label model's accuracy estimates (green), fitted to the agreements alone, against the truth (ink diamonds). With copies present it rates the copied function near-perfect, and its labels fall back towards majority vote."
       controls={
         <>
           <NumberField

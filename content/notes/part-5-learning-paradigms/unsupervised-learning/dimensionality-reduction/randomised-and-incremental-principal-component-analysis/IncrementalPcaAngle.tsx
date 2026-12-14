@@ -90,7 +90,7 @@ export function IncrementalPcaAngle() {
             ladder={[50, 100, 400]}
           />
           <NumberField
-            label="Oja step η"
+            label="Oja step $\eta$"
             value={fig.rate}
             onChange={(rate) => set({ rate })}
             min={0.0001}
@@ -116,7 +116,7 @@ export function IncrementalPcaAngle() {
           value: run.oja.length === run.seen.length ? last(run.oja) : 'diverged',
         },
       ]}
-      caption="2000 rows in 50 dimensions with six planted directions of variance 16, 7.8, 3.8, 1.9, 0.9 and 0.5 plus noise of variance 0.25 in every feature arrive in batches. Each curve is the largest principal angle between an estimate of the top three principal directions and those of PCA on all the rows at once. omai's incrementalPca folds each batch into a running SVD of three components; its estimate after all rows is close to, but not exactly, the batch answer, because the directions it discards at each batch are lost. Oja's subspace rule takes one stochastic step per row: a small η converges slowly to a small error, a large η converges fast to a noisy plateau, and too large an η diverges."
+      caption="2000 rows in 50 dimensions with six planted directions of variance 16, 7.8, 3.8, 1.9, 0.9 and 0.5 plus noise of variance 0.25 in every feature arrive in batches. Each curve (blue for incremental PCA, orange for Oja's rule) is the largest principal angle between an estimate of the top three principal directions and those of PCA on all the rows at once. omai's incrementalPca folds each batch into a running SVD of three components; its estimate after all rows is close to, but not exactly, the batch answer, because the directions it discards at each batch are lost. Oja's subspace rule takes one stochastic step per row: a small $\eta$ converges slowly to a small error, a large $\eta$ converges fast to a noisy plateau, and too large an $\eta$ diverges."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

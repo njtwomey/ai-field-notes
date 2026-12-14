@@ -103,7 +103,7 @@ export function AggregatorSweep() {
         [
           lines([
             {
-              name: 'chance, 1/K',
+              name: 'chance, $1/K$',
               x: [grid[0], grid[grid.length - 1]],
               y: [1 / classes, 1 / classes],
               colour: t.muted,
@@ -143,7 +143,7 @@ export function AggregatorSweep() {
       width="fill"
       height="auto"
       title="Five aggregators on simulated crowds"
-      caption={`Crowds from the engine's crowdLabels generator: ${ITEMS} items with uniform true classes, ${WORKERS} workers, each item labelled by a random subset of them. An honest worker's confusion row for class c is drawn from a Dirichlet with weight 1 + skill on c and 1 elsewhere; spammers answer uniformly at random; adversaries answer the next class, (y + 1) mod K, with the same skill. One crowd is drawn per setting from the same seed, and each aggregator labels it without any gold labels. The dashed line is the accuracy of the Bayes labels under the true confusion matrices, the best any aggregator can reach. Drag the vertical line to read off one setting. With the defaults (5 workers per item, 3 classes, 40% spammers) majority vote labels 0.75 of the items correctly, GLAD 0.83, Dawid–Skene 0.85, the one-coin model 0.86 and MACE 0.87, against 0.89 for the Bayes labels. Add adversaries to see the one-coin model, GLAD and MACE, which spread a worker's errors evenly, fall behind the full confusion matrices: at 20% adversaries and 20% spammers Dawid–Skene keeps 0.92 and majority vote falls to 0.67. Once adversaries are as many as honest workers, every model settles on a relabelling of the classes.`}
+      caption={`Crowds from the engine's crowdLabels generator: ${ITEMS} items with uniform true classes, ${WORKERS} workers, each item labelled by a random subset of them. An honest worker's confusion row for class $c$ is drawn from a Dirichlet with weight 1 + skill on $c$ and 1 elsewhere; spammers answer uniformly at random; adversaries answer the next class, $(y + 1) \\bmod K$, with the same skill. One crowd is drawn per setting from the same seed, and each aggregator labels it without any gold labels. The dashed ink line is the accuracy of the Bayes labels under the true confusion matrices, the best any aggregator can reach. Drag the vertical line to read off one setting. With the defaults (5 workers per item, 3 classes, 40% spammers) majority vote labels 0.75 of the items correctly, GLAD 0.83, Dawid–Skene 0.85, the one-coin model 0.86 and MACE 0.87, against 0.89 for the Bayes labels. Add adversaries to see the one-coin model, GLAD and MACE, which spread a worker's errors evenly, fall behind the full confusion matrices: at 20% adversaries and 20% spammers Dawid–Skene keeps 0.92 and majority vote falls to 0.67. Once adversaries are as many as honest workers, every model settles on a relabelling of the classes.`}
       controls={
         <>
           <Select label="sweep" value={axis} options={AXES} onChange={(v) => set({ axis: v })} />
@@ -175,7 +175,7 @@ export function AggregatorSweep() {
             step={0.1}
           />
           <NumberField
-            label="classes K"
+            label="classes $K$"
             value={classes}
             onChange={(v) => set({ classes: v })}
             min={2}

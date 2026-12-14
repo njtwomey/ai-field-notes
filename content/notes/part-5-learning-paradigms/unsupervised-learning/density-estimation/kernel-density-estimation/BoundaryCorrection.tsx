@@ -50,12 +50,12 @@ export function BoundaryCorrection() {
       width="fill"
       height="auto"
       title="Bias at a boundary"
-      caption="A sample from the exponential distribution with rate 1 (true density dashed, zero below 0), estimated with a Gaussian kernel. Without correction, the kernels of points near 0 spill mass below 0, and the estimate at 0 falls to about half the true value. Reflection adds each kernel's mirror image across 0; renormalisation divides by the share of a kernel that lies above 0. Both restore the level at 0 to within a term of order h times the slope there, which for this density pulls the estimate down by about 0.8h. Widen the bandwidth to see the boundary error grow."
+      caption="A sample from the exponential distribution with rate 1 (true density ink and dashed, zero below 0), estimated with a Gaussian kernel. Without correction (blue), the kernels of points near 0 spill mass below 0, and the estimate at 0 falls to about half the true value. Reflection (orange) adds each kernel's mirror image across 0; renormalisation (green, dashed) divides by the share of a kernel that lies above 0. Both restore the level at 0 to within a term of order $h$ times the slope there, which for this density pulls the estimate down by about $0.8h$. Widen the bandwidth to see the boundary error grow."
       controls={
         <>
-          <NumberField label="bandwidth h" value={h} onChange={(v) => set({ h: v })} min={0.03} max={1} step={0.01} />
+          <NumberField label="bandwidth $h$" value={h} onChange={(v) => set({ h: v })} min={0.03} max={1} step={0.01} />
           <NumberField
-            label="sample size n"
+            label="sample size $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}

@@ -64,7 +64,7 @@ export function AmbiguitySweep() {
         [
           lines([
             {
-              name: 'chance, 1/K',
+              name: 'chance, $1/K$',
               x: [0, 1],
               y: [1 / classes, 1 / classes],
               colour: t.muted,
@@ -92,7 +92,7 @@ export function AmbiguitySweep() {
         ],
         {
           figure: fig,
-          x: { label: 'ambiguity degree ε (probability a distractor joins)', limits: [0, 1] },
+          x: { label: 'ambiguity degree $\\varepsilon$ (probability a distractor joins)', limits: [0, 1] },
           y: { label: 'test accuracy', limits: [0, 1] },
         },
       ),
@@ -106,12 +106,12 @@ export function AmbiguitySweep() {
       width="fill"
       height="auto"
       title="Partial labels: accuracy against the ambiguity degree"
-      caption="K Gaussian clusters on a ring, one class each, from the engine's clusterAssumption generator; 1000 fresh points score each model. Every training point's candidate set holds its true label and some distractors. With 'every wrong label' each wrong class joins independently with probability ε. With 'one fixed partner' only the next class round the ring, (y + 1) mod K, joins, with probability ε. Both settings have ambiguity degree ε. Three linear softmax models are fitted at each ε: the one-against-all logistic loss that treats every candidate as a positive, CLPL, which pushes up the candidates' average score, and PRODEN, which weights each candidate by the model's current belief and refits ten times. Drag the vertical line to read off one ε. With the defaults PRODEN keeps 0.92 accuracy up to ε = 0.5, where the naive loss has fallen to 0.73 and CLPL to 0.80. At ε = 1 with a fixed partner every set is {y, y + 1}, the two labels cannot be told apart, and every method falls to about one half."
+      caption="$K$ Gaussian clusters on a ring, one class each, from the engine's clusterAssumption generator; 1000 fresh points score each model. Every training point's candidate set holds its true label and some distractors. With 'every wrong label' each wrong class joins independently with probability $\varepsilon$. With 'one fixed partner' only the next class round the ring, $(y + 1) \bmod K$, joins, with probability $\varepsilon$. Both settings have ambiguity degree $\varepsilon$. Three linear softmax models are fitted at each $\varepsilon$: the one-against-all logistic loss that treats every candidate as a positive (green), CLPL, which pushes up the candidates' average score (blue), and PRODEN, which weights each candidate by the model's current belief and refits ten times (orange); the dotted line is chance. Drag the vertical line to read off one $\varepsilon$. With the defaults PRODEN keeps 0.92 accuracy up to $\varepsilon = 0.5$, where the naive loss has fallen to 0.73 and CLPL to 0.80. At $\varepsilon = 1$ with a fixed partner every set is $\{y, y + 1\}$, the two labels cannot be told apart, and every method falls to about one half."
       controls={
         <>
           <Select label="distractors" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField
-            label="classes K"
+            label="classes $K$"
             value={classes}
             onChange={(v) => set({ classes: v })}
             min={3}
@@ -139,7 +139,7 @@ export function AmbiguitySweep() {
         </>
       }
       readouts={[
-        { label: 'ε', value: formatNumber(GRID[index]) },
+        { label: '$\\varepsilon$', value: formatNumber(GRID[index]) },
         { label: 'mean set size', value: sweep ? formatNumber(sweep.setSize[index]) : '…' },
         { label: 'naive', value: read(sweep?.naive) },
         { label: 'CLPL', value: read(sweep?.clpl) },

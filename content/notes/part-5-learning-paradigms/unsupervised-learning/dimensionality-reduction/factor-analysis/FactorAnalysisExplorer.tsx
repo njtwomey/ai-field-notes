@@ -81,12 +81,12 @@ export function FactorAnalysisExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          bars(0, run.trueNoise, 'true ψᵢ', tk.fg),
-          bars(1, now.noise, 'Factor Analysis ψᵢ', tk.tab0),
+          bars(0, run.trueNoise, 'true $\\psi_i$', tk.fg),
+          bars(1, now.noise, 'factor analysis $\\psi_i$', tk.tab0),
           bars(
             2,
             FEATURES.map(() => run.ppcaNoise),
-            'PPCA shared σ²',
+            'PPCA shared $\\sigma^2$',
             tk.tab1,
           ),
         ],
@@ -104,7 +104,7 @@ export function FactorAnalysisExplorer() {
       cartesian(
         [
           bars(0, run.trueCommunality, 'true communality', tk.fg),
-          bars(1, now.communality, 'Factor Analysis', tk.tab0),
+          bars(1, now.communality, 'factor analysis', tk.tab0),
           bars(2, run.ppcaCommunality, 'PPCA', tk.tab1),
         ],
         {
@@ -193,7 +193,7 @@ export function FactorAnalysisExplorer() {
         { label: 'PPCA closed-form maximum', value: run.ppcaLl.toFixed(4) },
         { label: 'PPCA shared noise $\\sigma^2$', value: run.ppcaNoise.toFixed(3) },
       ]}
-      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (ink: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic $\sigma^2$). Middle: Communality (variance explained by factors). Bottom: the factor-analysis log-likelihood over omai's SVD-based maximum-likelihood iterations, rising above the maximum of the constrained PPCA model."
+      caption="Eight features generated from two latent factors. The noise variances grow geometrically from 0.05 (feature 1) to the largest noise variance $\psi_d$ set in the controls (feature 8). Top: the noise variance of each feature: the truth (ink), factor analysis at the current iteration (blue) and the shared isotropic $\sigma^2$ of PPCA (orange). Middle: the communality of each feature, the variance its factors explain, in the same colours. Bottom: the factor-analysis log-likelihood per row over omai's SVD-based maximum-likelihood iterations (blue, the current iteration an ink diamond), which rises above the maximum of the constrained PPCA model (grey, dashed). Play or scrub to step through the iterations; the figure opens on the last one."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildNoise} />

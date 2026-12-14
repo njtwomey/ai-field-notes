@@ -112,7 +112,7 @@ export function ComplementaryTraining() {
         {
           figure: fig,
           x: { label: 'training step', limits: [0, last] },
-          y: { label: 'unbiased risk estimate R̂ (training)', limits: [RISK_FLOOR, 2] },
+          y: { label: 'unbiased risk estimate $\\hat{R}$ (training)', limits: [RISK_FLOOR, 2] },
         },
       )
     },
@@ -126,11 +126,11 @@ export function ComplementaryTraining() {
       width="fill"
       height="auto"
       title="Complementary labels: the unbiased risk runs away, gradient ascent holds it"
-      caption={`K Gaussian clusters on a ring of radius 3, one class each, from the engine's clusterAssumption generator. Every training point gets one complementary label drawn uniformly from the K − 1 wrong classes. The same ReLU network (two hidden layers of ${HIDDEN} units) is trained by full-batch Adam from the same start three times: on the ordinary labels with cross-entropy (dashed), on the unbiased complementary-label risk with cross-entropy, and with the gradient-ascent correction, which ascends the negative per-class terms whenever one appears. Left: accuracy on 1000 fresh points. Right: the unbiased risk estimate R̂ on the training set for each network; values below ${RISK_FLOOR} are drawn at ${RISK_FLOOR}. With the defaults the unbiased run drives R̂ below −1000 within 150 steps and its accuracy falls from 0.92 to about 0.87, the corrected run keeps R̂ near zero and ends near 0.90, and ordinary labels hold 0.92.`}
+      caption={`$K$ Gaussian clusters on a ring of radius 3, one class each, from the engine's clusterAssumption generator. Every training point gets one complementary label drawn uniformly from the $K - 1$ wrong classes. The same ReLU network (two hidden layers of ${HIDDEN} units) is trained by full-batch Adam from the same start three times: on the ordinary labels with cross-entropy (grey, dashed), on the unbiased complementary-label risk with cross-entropy (blue), and with the gradient-ascent correction (green), which ascends the negative per-class terms whenever one appears. Left: accuracy on 1000 fresh points. Right: the unbiased risk estimate $\\hat{R}$ on the training set for each network; values below ${RISK_FLOOR} are drawn at ${RISK_FLOOR}. With the defaults the unbiased run drives $\\hat{R}$ below −1000 within 150 steps and its accuracy falls from 0.92 to about 0.87, the corrected run keeps $\\hat{R}$ near zero and ends near 0.90, and ordinary labels hold 0.92.`}
       controls={
         <>
           <NumberField
-            label="classes K"
+            label="classes $K$"
             value={classes}
             onChange={(v) => set({ classes: v })}
             min={3}
@@ -182,7 +182,7 @@ export function ComplementaryTraining() {
         },
         { label: 'final accuracy, unbiased', value: final(run?.unbiased.testAccuracy) },
         { label: 'final accuracy, gradient ascent', value: final(run?.ascent.testAccuracy) },
-        { label: 'final R̂, unbiased run', value: final(run?.unbiased.risk) },
+        { label: 'final $\\hat{R}$, unbiased run', value: final(run?.unbiased.risk) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

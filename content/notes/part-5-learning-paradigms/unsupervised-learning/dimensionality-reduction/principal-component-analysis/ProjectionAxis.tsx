@@ -115,7 +115,12 @@ export function ProjectionAxis() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-5, 5] }, y: { label: 'x₂', limits: [-4, 4] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-5, 5] },
+          y: { label: '$x_2$', limits: [-4, 4] },
+        },
       ),
     [data, fit, tk],
   )
@@ -129,7 +134,7 @@ export function ProjectionAxis() {
           ]),
           points([
             {
-              name: 'current u',
+              name: 'current $u$',
               x: [angle, angle],
               y: [fit.variance, fit.error],
               colour: tk.fg,
@@ -140,7 +145,7 @@ export function ProjectionAxis() {
         ],
         {
           figure: fig,
-          x: { label: 'direction of u (degrees)', limits: [-90, 90] },
+          x: { label: 'direction of $u$ (degrees)', limits: [-90, 90] },
           y: { label: 'per point', limits: [0, data.top] },
         },
       ),
@@ -153,7 +158,7 @@ export function ProjectionAxis() {
       title="Maximum variance is minimum reconstruction error"
       controls={
         <NumberField
-          label="direction of u (degrees)"
+          label="direction of $u$ (degrees)"
           value={angle}
           onChange={(v) => set({ angle: v })}
           min={-90}
@@ -162,7 +167,7 @@ export function ProjectionAxis() {
           format={(v) => `${v}°`}
         />
       }
-      caption="Left: each point is projected onto the line through the origin in direction u; the grey segments are the reconstruction errors. Drag the tip of the arrow u, or the vertical line on the right, or use the slider. Right: the variance of the projections and the mean squared reconstruction error for every direction. They always sum to the total variance, so the direction that maximises one minimises the other: the first principal component."
+      caption="Left: each point (blue) is projected (orange) onto the line through the origin in direction $u$; the grey segments are the reconstruction errors. Drag the tip of the arrow $u$, or the vertical line on the right, or use the slider. Right: the variance of the projections (orange) and the mean squared reconstruction error (green) for every direction, with the current direction as ink diamonds. They always sum to the total variance, so the direction that maximises one minimises the other: the first principal component."
       readouts={[
         { label: 'projected variance uᵀSu', value: formatNumber(fit.variance) },
         { label: 'reconstruction MSE', value: formatNumber(fit.error) },

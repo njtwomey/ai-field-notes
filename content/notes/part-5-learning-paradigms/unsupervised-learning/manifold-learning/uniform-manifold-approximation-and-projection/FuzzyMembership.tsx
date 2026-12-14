@@ -37,15 +37,15 @@ export function FuzzyMembership() {
       const options: PlotOptions = {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: X_RANGE },
-        y: { label: 'x₂', limits: Y_RANGE },
+        x: { label: '$x_1$', limits: X_RANGE },
+        y: { label: '$x_2$', limits: Y_RANGE },
       }
       const base: Layer[] = [
         lines([
-          { name: 'ρ', ...ring(view.rho), colour: tk.fg, width: 1 },
-          { name: 'ρ + σ', ...ring(view.rho + view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
+          { name: '$\\rho_i$', ...ring(view.rho), colour: tk.fg, width: 1 },
+          { name: '$\\rho_i + \\sigma_i$', ...ring(view.rho + view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
         ]),
-        segments(spokes, { name: 'edges to the k − 1 neighbours', colour: tk.tab2, width: 1 }),
+        segments(spokes, { name: 'edges to the $k - 1$ neighbours', colour: tk.tab2, width: 1 }),
         points([
           {
             name: 'dense group',
@@ -89,7 +89,7 @@ export function FuzzyMembership() {
           ),
           points([
             {
-              name: 'w(j | i)',
+              name: '$w(j \\mid i)$',
               x: spots.map((p) => p[0]),
               y: spots.map((p) => p[1]),
               labels: texts,
@@ -97,7 +97,7 @@ export function FuzzyMembership() {
               labelPosition: 'inside',
               labelColour: tk.fg,
             },
-            { name: 'point i', x: [query[0]], y: [query[1]], colour: tk.fg, symbol: 'diamond', size: 12 },
+            { name: 'point $i$', x: [query[0]], y: [query[1]], colour: tk.fg, symbol: 'diamond', size: 12 },
           ]),
         ],
         options,
@@ -114,17 +114,17 @@ export function FuzzyMembership() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'exp(−(d − ρ)/σ)', x: curve.d, y: curve.w, colour: tk.muted }]),
+          lines([{ name: '$\\exp(-(d - \\rho_i)/\\sigma_i)$', x: curve.d, y: curve.w, colour: tk.muted }]),
           points([
             {
-              name: 'w(j | i), from i',
+              name: '$w(j \\mid i)$, from $i$',
               x: view.neighbours.map((v) => v.distance),
               y: view.neighbours.map((v) => v.forward),
               colour: tk.tab2,
               size: 7,
             },
             {
-              name: 'w(i | j), from j',
+              name: '$w(i \\mid j)$, from $j$',
               x: view.neighbours.map((v) => v.distance),
               y: view.neighbours.map((v) => v.backward),
               colour: tk.tab0,
@@ -132,7 +132,7 @@ export function FuzzyMembership() {
               symbol: 'triangle',
             },
             {
-              name: 'fuzzy union wᵢⱼ',
+              name: 'fuzzy union $w_{ij}$',
               x: view.neighbours.map((v) => v.distance),
               y: view.neighbours.map((v) => v.union),
               colour: tk.fg,
@@ -143,7 +143,7 @@ export function FuzzyMembership() {
         ],
         {
           figure: fig,
-          x: { label: 'distance from point i', limits: [0, curve.top] },
+          x: { label: 'distance from point $i$', limits: [0, curve.top] },
           y: { label: 'membership', limits: [0, 1.05] },
         },
       ),
@@ -157,7 +157,7 @@ export function FuzzyMembership() {
       title="One point's fuzzy memberships"
       controls={
         <NumberField
-          label="k (n_neighbors, the point included)"
+          label="$k$ (n_neighbors, the point included)"
           value={state.k}
           onChange={(k) => set({ k })}
           min={3}
@@ -167,12 +167,12 @@ export function FuzzyMembership() {
           ladder={[4, 8, 15, 30]}
         />
       }
-      caption="Drag the diamond, point i. Left: the edges from i to its k − 1 nearest other points, labelled with the memberships w(j | i) that i gives them; the solid circle has radius ρᵢ, the distance to the nearest neighbour, and the dashed one ρᵢ + σᵢ. Right: the memberships against distance. Every point gives its nearest neighbour membership 1 and its memberships sum to log₂ k, so σᵢ is small in the dense group and large in the sparse one. Triangles are the memberships the neighbours give back (0 when i is not among their own neighbours); diamonds are the fuzzy unions a + b − ab that become the graph's edge weights. Memberships from the engine's fuzzySimplicialSet."
+      caption="Drag the ink diamond, point $i$. Left: the edges (green) from $i$ to its $k - 1$ nearest other points, labelled with the memberships $w(j \mid i)$ that $i$ gives them; the solid ink circle has radius $\rho_i$, the distance to the nearest neighbour, and the dashed grey one $\rho_i + \sigma_i$. Right: the memberships against distance (green dots), on the curve $\exp(-(d - \rho_i)/\sigma_i)$ (grey). Every point gives its nearest neighbour membership 1 and its memberships sum to $\log_2 k$, so $\sigma_i$ is small in the dense group (blue) and large in the sparse one (orange). Blue triangles are the memberships the neighbours give back (0 when $i$ is not among their own neighbours); ink diamonds are the fuzzy unions $a + b - ab$ that become the graph's edge weights. Memberships from the engine's fuzzySimplicialSet."
       readouts={[
-        { label: 'ρᵢ', value: formatNumber(view.rho) },
-        { label: 'σᵢ', value: formatNumber(view.sigma) },
-        { label: 'Σⱼ w(j | i)', value: formatNumber(forwardSum) },
-        { label: 'log₂ k', value: formatNumber(Math.log2(state.k)) },
+        { label: '$\\rho_i$', value: formatNumber(view.rho) },
+        { label: '$\\sigma_i$', value: formatNumber(view.sigma) },
+        { label: '$\\sum_j w(j \\mid i)$', value: formatNumber(forwardSum) },
+        { label: '$\\log_2 k$', value: formatNumber(Math.log2(state.k)) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

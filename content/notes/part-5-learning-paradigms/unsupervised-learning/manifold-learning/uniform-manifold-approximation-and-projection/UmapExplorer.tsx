@@ -64,7 +64,7 @@ export function UmapExplorer() {
         index: kept.map(({ t }) => t),
         steps: kept.map(({ state }) => state.y),
         cost: kept.map(({ state }) => state.kl),
-        label: 'KL(P ‖ Q)',
+        label: '$\\mathrm{KL}(P \\parallel Q)$',
       }
     }
     // Every 2nd of 200 UMAP epochs, from the spectral start, with the learning rate decaying linearly from 1.
@@ -85,7 +85,7 @@ export function UmapExplorer() {
       steps: kept.map(({ state }) => state.y),
       // The rate the epoch that reached step t used: α₀ (1 − (t − 1) / epochs), and α₀ at the start.
       cost: kept.map(({ t }) => h.learningRate * (t === 0 ? 1 : 1 - (t - 1) / h.nEpochs)),
-      label: 'Learning Rate α',
+      label: 'learning rate $\\alpha$',
     }
   }, [method, perplexity, neighbours, data])
 
@@ -124,8 +124,8 @@ export function UmapExplorer() {
       cartesian([points(groupedPoints(tk, layout.x, layout.y, data.y, DIGIT_NAMES, { size: 8 }))], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'z₁ (Embedding Dimension 1)', limits },
-        y: { label: 'z₂ (Embedding Dimension 2)', limits },
+        x: { label: '$z_1$ (embedding dimension 1)', limits },
+        y: { label: '$z_2$ (embedding dimension 2)', limits },
       }),
     [layout, data, limits, tk],
   )
@@ -135,7 +135,7 @@ export function UmapExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="UMAP vs t-SNE: Iteration-by-Iteration Manifold Layout"
+      title="UMAP against t-SNE, iteration by iteration"
       purpose="UMAP constructs a fuzzy simplicial set representation of the high-dimensional data and minimises cross-entropy to place points in 2D, while t-SNE minimises Kullback-Leibler divergence between Student-t and Gaussian affinities."
       playback={walk}
       controls={
@@ -144,7 +144,7 @@ export function UmapExplorer() {
             <Select label="Algorithm" value={method} onChange={setMethod} options={METHOD_OPTIONS} />
             {method === 'umap' ? (
               <NumberField
-                label="k Nearest Neighbours (n_neighbors)"
+                label="nearest neighbours $k$ (n_neighbors)"
                 value={neighbours}
                 onChange={setNeighbours}
                 min={3}
@@ -178,7 +178,7 @@ export function UmapExplorer() {
         { label: 'Embedded Data Points', value: String(e.length) },
         { label: 'Input Dimensionality', value: '35D (5×7 pixel glyphs)' },
       ]}
-      caption="35-dimensional noisy handwritten digit glyphs (classes 0 through 7) projected onto 2D. UMAP initializes from a Laplacian spectral layout and anneals its learning rate; t-SNE starts from tiny random positions with early exaggeration to pull clusters apart before expanding into final positions. Use the playback slider to step through the trajectory."
+      caption="128 noisy $5 \times 7$ pixel digit glyphs (16 each of the digits 0 to 7, so 35 dimensions) embedded in two dimensions, coloured by digit. UMAP starts from a spectral layout of its neighbour graph and decays its learning rate linearly over 200 epochs; exact t-SNE starts from tiny random positions, and early exaggeration tightens each cluster before the layout expands. Play or scrub to step through the optimisation; it opens at the first step."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart square build={build} />

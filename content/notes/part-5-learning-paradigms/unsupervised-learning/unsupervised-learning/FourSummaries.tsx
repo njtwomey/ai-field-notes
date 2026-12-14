@@ -159,8 +159,8 @@ export function FourSummaries() {
         title: TITLES[panel],
         legend: false,
         aspect: 'equal',
-        x: { label: 'x₁', limits: BOX },
-        y: { label: 'x₂', limits: BOX },
+        x: { label: '$x_1$', limits: BOX },
+        y: { label: '$x_2$', limits: BOX },
       })
     },
     [s, k, field, read, qx, qy, t, colourOf],
@@ -176,11 +176,11 @@ export function FourSummaries() {
       width="fill"
       height="auto"
       title="One sample, four summaries"
-      caption={`A sample from omai's blob generator: three Gaussian groups centred at (−3, −1), (0, 2) and (3, −0.5) with standard deviations 0.7, 1 and 0.6, and no labels. Each panel fits one omai estimator. k-means (kMeans) places k centres (crosses) and gives every point its nearest one. The kernel density estimate (gaussianKde) is shaded by log density; its kernel covariance is the bandwidth factor squared times the sample covariance. Principal components (pca) give the direction of largest variance (solid line) and the second axis (dashed, ±2 standard deviations). The Gaussian mixture (gaussianMixture, fitted by EM) has k components drawn as 2-standard-deviation ellipses, coloured as the nearest k-means cluster. The ink circle, the drag handle, is a query point; drag it in any panel. At the start it sits at (0.5, −3.5), below the sample. k-means assigns it to cluster 3, at distance 3.96 from that centre; the mixture gives it to the broad component of cluster 1 with responsibility 0.97. Its log density, −11.3, is lower than that of every sample point (the lowest is −5.7), and it lies 3.68 from the first principal axis, which carries 75% of the variance. The groupings assign every point somewhere; the density and the distance from the principal axis flag it as unlike the sample.`}
+      caption={`A sample from omai's blob generator: three Gaussian groups centred at (−3, −1), (0, 2) and (3, −0.5) with standard deviations 0.7, 1 and 0.6, and no labels. Each panel fits one omai estimator. k-means (kMeans) places $k$ centres (crosses) and gives every point its nearest one. The kernel density estimate (gaussianKde) is shaded by log density; its kernel covariance is the bandwidth factor squared times the sample covariance. Principal components (pca) give the direction of largest variance (solid line) and the second axis (dashed, ±2 standard deviations). The Gaussian mixture (gaussianMixture, fitted by EM) has $k$ components drawn as 2-standard-deviation ellipses, coloured as the nearest k-means cluster. The ink diamond, the drag handle, is a query point; drag it in any panel. At the start it sits at (0.5, −3.5), below the sample. k-means assigns it to cluster 3, at distance 3.96 from that centre; the mixture gives it to the broad component of cluster 1 with responsibility 0.97. Its log density, −11.3, is lower than that of every sample point (the lowest is −5.7), and it lies 3.68 from the first principal axis, which carries 75% of the variance. The groupings assign every point somewhere; the density and the distance from the principal axis flag it as unlike the sample.`}
       controls={
         <>
           <NumberField
-            label="points n"
+            label="points $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={30}
@@ -189,7 +189,7 @@ export function FourSummaries() {
             ladder={[60, 150, 600]}
           />
           <NumberField
-            label="clusters and components k"
+            label="clusters and components $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}

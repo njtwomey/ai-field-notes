@@ -11,7 +11,7 @@ const CONFIG_OPTIONS: { value: Config; label: string }[] = [
   { value: 'B', label: 'B' },
 ]
 const SHAPES = ['circle', 'rect', 'triangle']
-const AXES = { aspect: 'equal' as const, x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE } }
+const AXES = { aspect: 'equal' as const, x: { label: '$x_1$', limits: RANGE }, y: { label: '$x_2$', limits: RANGE } }
 
 const accuracy = (f: number[], y: number[]) => f.filter((v, i) => (v > 0.5 ? 1 : 0) === y[i]).length / y.length
 
@@ -46,7 +46,7 @@ export function LabelPropagationLlp() {
         [
           points(
             CONFIGS[config].map((p, k) => ({
-              name: `bag ${k + 1} (π = ${p})`,
+              name: `bag ${k + 1} ($\\pi = ${p}$)`,
               x: data.x1.filter((_, i) => data.bag[i] === k),
               y: data.x2.filter((_, i) => data.bag[i] === k),
               colour: slots[k],
@@ -96,7 +96,7 @@ export function LabelPropagationLlp() {
             onChange={(v) => set({ config: v })}
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={size}
             onChange={(v) => set({ size: v })}
             min={60}
@@ -105,7 +105,7 @@ export function LabelPropagationLlp() {
             integer
           />
           <NumberField
-            label="α (neighbours vs. own bag)"
+            label="$\alpha$ (neighbours vs. own bag)"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}
@@ -113,7 +113,7 @@ export function LabelPropagationLlp() {
             step={0.05}
           />
           <NumberField
-            label="kernel γ"
+            label="kernel $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.02}
@@ -123,7 +123,7 @@ export function LabelPropagationLlp() {
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
-      caption="Three bags of XOR data, following the synthetic set-up of the LP-LLP paper: class 1 sits at corners (0, 0) and (10, 10), class 0 at the other two, and each bag reveals only its proportion of class 1 (configuration A: 0.6, 0.4, 0.5; B: 0.85, 0.25, 0.4). Left: bag membership, which is unrelated to position. Right: the labels LP-LLP assigns after ten rounds of propagation and projection. Configuration B, whose proportions differ more, is recovered almost perfectly; A, whose proportions all lie near one half, is harder. Propagation alone, without the projection step, and the bag-majority rule are shown for comparison. The figure is a sketch of the method, not a reproduction of the paper's tables."
+      caption="Three bags of XOR data, following the synthetic set-up of the LP-LLP paper: class 1 sits at corners (0, 0) and (10, 10), class 0 at the other two, and each bag reveals only its proportion of class 1 (configuration A: 0.6, 0.4, 0.5; B: 0.85, 0.25, 0.4). Left: bag membership, which is unrelated to position. Right: the labels LP-LLP assigns after ten rounds of propagation and projection. Configuration B, whose proportions differ more, is recovered almost perfectly; A, whose proportions all lie near one half, is harder. The readouts compare propagation alone, without the projection step, and the bag-majority rule. The figure is a sketch of the method, not a reproduction of the paper's tables."
       readouts={[
         { label: 'LP-LLP accuracy', value: formatNumber(r.acc) },
         { label: 'propagation only', value: formatNumber(r.unc) },

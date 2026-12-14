@@ -213,7 +213,7 @@ export function NmfGlyphsExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="1 · Data generation" columns={3}>
             <NumberField
-              label="stroke probability p"
+              label="stroke probability $p$"
               value={p}
               onChange={setP}
               min={0.1}
@@ -244,7 +244,7 @@ export function NmfGlyphsExplorer() {
           <ControlPanel title="2 · Factorisation model" columns={3}>
             <Select label="solver algorithm" value={solverKey} onChange={setSolverKey} options={SOLVER_OPTIONS} />
             <NumberField
-              label="rank k (number of parts)"
+              label="rank $k$ (number of parts)"
               value={rank}
               onChange={setRank}
               min={2}
@@ -275,7 +275,7 @@ export function NmfGlyphsExplorer() {
         { label: 'basis rank k', value: String(rank) },
         { label: 'solver', value: solverKey },
       ]}
-      caption="Row 1: Six sample synthetic glyphs composed of horizontal, vertical, and diagonal strokes on a 7 × 7 pixel grid. Row 2: Basis parts (rows of matrix H) recovered by NMF at the active sweep; play from sweep 0 to observe random diffuse noise sharpen cleanly into isolated stroke primitives. Row 3: Principal components from PCA (red: positive, blue: negative), which overlay opposing strokes to minimise global squared error. Bottom: Monotonically decreasing factorisation loss over sweeps."
+      caption="Row 1: six synthetic glyphs made of horizontal, vertical and diagonal strokes on a $7 \times 7$ pixel grid. Row 2: the parts (rows of $H$) NMF has found at the current sweep, up to eight; the figure opens on the last sweep, and playing from sweep 0 shows diffuse noise sharpen into single strokes. Row 3: the principal components of PCA (red positive, blue negative), which overlay opposing strokes to minimise the squared error over the whole image. Bottom: the factorisation objective over the sweeps on a log axis (blue), which decreases at every sweep, with the current sweep as an ink diamond."
     >
       <div className="flex flex-col gap-1">
         <ResponsiveChart aspect={(PANELS * PITCH) / (SIZE + 1.6)} build={buildGlyphs} />

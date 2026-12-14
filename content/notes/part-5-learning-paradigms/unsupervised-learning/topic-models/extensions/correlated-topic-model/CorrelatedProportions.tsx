@@ -41,8 +41,8 @@ export function CorrelatedProportions() {
     (fig: Figure) =>
       cartesian([points([{ name: 'Dirichlet', ...dirPoints, colour: tk.tab0 }])], {
         figure: fig,
-        x: { label: 'θ₁ (Dirichlet)', limits: [0, 1] },
-        y: { label: 'θ₂', limits: [0, 1] },
+        x: { label: '$\\theta_1$ (Dirichlet)', limits: [0, 1] },
+        y: { label: '$\\theta_2$', limits: [0, 1] },
       }),
     [dirPoints, tk],
   )
@@ -50,8 +50,8 @@ export function CorrelatedProportions() {
     (fig: Figure) =>
       cartesian([points([{ name: 'logistic normal', ...lognPoints, colour: tk.tab1 }])], {
         figure: fig,
-        x: { label: 'θ₁ (logistic normal)', limits: [0, 1] },
-        y: { label: 'θ₂', limits: [0, 1] },
+        x: { label: '$\\theta_1$ (logistic normal)', limits: [0, 1] },
+        y: { label: '$\\theta_2$', limits: [0, 1] },
       }),
     [lognPoints, tk],
   )
@@ -63,7 +63,7 @@ export function CorrelatedProportions() {
       controls={
         <>
           <NumberField
-            label="Dirichlet α"
+            label="Dirichlet $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.1}
@@ -71,7 +71,7 @@ export function CorrelatedProportions() {
             step={0.05}
           />
           <NumberField
-            label="logistic-normal correlation ρ"
+            label="logistic-normal correlation $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={-0.95}
@@ -79,7 +79,7 @@ export function CorrelatedProportions() {
             step={0.05}
           />
           <NumberField
-            label="logistic-normal scale s"
+            label="logistic-normal scale $s$"
             value={scale}
             onChange={(v) => set({ scale: v })}
             min={0.2}
@@ -88,11 +88,11 @@ export function CorrelatedProportions() {
           />
         </>
       }
-      caption="Each point is the topic proportions of one simulated document with five topics, plotted as the share of topic 1 against the share of topic 2. Left: a symmetric Dirichlet, as in LDA. Whatever α is, the correlation between two proportions stays at −1/(K − 1) = −0.25: the concentration changes how spread the points are, never how the topics co-occur. Right: the logistic normal of the correlated topic model, with correlation ρ between the log-weights of topics 1 and 2. Positive ρ makes documents that use topic 1 also use topic 2, which the Dirichlet cannot express."
+      caption="Each point is the topic proportions of one simulated document with five topics, plotted as the share of topic 1 against the share of topic 2. Left: a symmetric Dirichlet, as in LDA (blue). Whatever $\alpha$ is, the correlation between two proportions stays at $-1/(K - 1) = -0.25$: the concentration changes how spread the points are, never how the topics co-occur. Right: the logistic normal of the correlated topic model (orange), with correlation $\rho$ between the log-weights of topics 1 and 2. Positive $\rho$ makes documents that use topic 1 also use topic 2, which the Dirichlet cannot express."
       readouts={[
-        { label: 'corr(θ₁, θ₂), Dirichlet', value: formatNumber(corrDir) },
+        { label: 'corr($\\theta_1$, $\\theta_2$), Dirichlet', value: formatNumber(corrDir) },
         { label: 'theory −1/(K − 1)', value: '−0.25' },
-        { label: 'corr(θ₁, θ₂), logistic normal', value: formatNumber(corrLogn) },
+        { label: 'corr($\\theta_1$, $\\theta_2$), logistic normal', value: formatNumber(corrLogn) },
       ]}
     >
       <div className="grid gap-4 lg:grid-cols-2">

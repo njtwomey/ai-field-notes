@@ -30,7 +30,7 @@ const table = (topics: number[][]) =>
     smooth: 'cells',
     ramp: palette.sequential,
     range: [0, 0.4],
-    label: 'P(w | z)',
+    label: '$P(w \\mid z)$',
   })
 const TRUE_TABLE = table(TRUE_TOPICS)
 
@@ -135,9 +135,9 @@ export function PlsaEm() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-2">
-            <NumberField label="topics K" value={k} onChange={(v) => set({ k: v })} min={1} max={8} integer />
+            <NumberField label="topics $K$" value={k} onChange={(v) => set({ k: v })} min={1} max={8} integer />
             <NumberField
-              label="temperature τ"
+              label="temperature $\tau$"
               value={tau}
               onChange={(v) => set({ tau: v })}
               min={0.5}
@@ -165,7 +165,7 @@ export function PlsaEm() {
         { label: 'held-out log-likelihood per word', value: formatNumber(run.held[step]) },
         { label: 'best held-out at iteration', value: String(run.best) },
       ]}
-      caption={`A corpus of ${DOCS} documents over twelve words was drawn from three true topics (top left), each putting 85% of its mass on a block of four words; each document mixes them with weights from a Dirichlet(0.5). EM fits pLSA to ${LENGTH} words per document and is scored on ${HELD_OUT} further words per document drawn from the same mixtures. Play through the iterations: the learned topics (top right, matched to the true ones for display) sharpen into the blocks, and both log-likelihoods rise (bottom). The dashed curve is the engine's KL-divergence NMF from the same start, read as a pLSA fit; it climbs a little faster and levels off at the same value. The dotted line is the held-out log-likelihood of the true model. Raise K to 6: the training curve keeps rising while the held-out curve peaks within about 20 iterations and then falls, which is pLSA overfitting. Lower τ to 0.8 (tempered EM) and the held-out curve stops falling.`}
+      caption={`A corpus of ${DOCS} documents over twelve words was drawn from three true topics (top left), each putting 85% of its mass on a block of four words; each document mixes them with weights from a Dirichlet(0.5). EM fits pLSA to ${LENGTH} words per document and is scored on ${HELD_OUT} further words per document drawn from the same mixtures. Play through the iterations: the learned topics (top right, matched to the true ones for display) sharpen into the blocks, and both log-likelihoods rise (bottom; training blue, held out orange). The green dashed curve is the engine's KL-divergence NMF from the same start, read as a pLSA fit; it climbs a little faster and levels off at the same value. The grey dotted line is the held-out log-likelihood of the true model. Raise $K$ to 6: the training curve keeps rising while the held-out curve peaks within about 20 iterations and then falls, which is pLSA overfitting. Lower $\\tau$ to 0.8 (tempered EM) and the held-out curve stops falling.`}
     >
       {/* The topic matrices side by side, the curves full width below: in a third of the row the four-row legend left a
           50 px plot. */}

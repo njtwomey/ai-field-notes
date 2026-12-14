@@ -61,7 +61,7 @@ export function SnorkelPipeline() {
       height="auto"
       exportFormats={[]}
       title="The Snorkel pipeline"
-      caption="Labelling functions vote or abstain on every unlabelled candidate, filling the label matrix Λ. The label model learns each function's accuracy and the correlations between functions from their agreements alone, and outputs probabilistic labels Ỹ. A discriminative end model trained on Ỹ uses the full features, so it can label points on which every function abstains."
+      caption="Labelling functions vote or abstain on every unlabelled candidate, filling the label matrix $\Lambda$. The label model learns each function's accuracy and the correlations between functions from their agreements alone, and outputs probabilistic labels $\tilde{Y}$. A discriminative end model trained on $\tilde{Y}$ uses the full features, so it can label points on which every function abstains."
     >
       <Diagram
         spec={spec}

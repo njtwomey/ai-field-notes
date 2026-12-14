@@ -175,7 +175,7 @@ export function VarimaxRotation() {
       return cartesian(
         [
           lines([
-            { name: 'varimax criterion V(θ)', x: GRID, y: study.curve, colour: t.tab0, width: 2 },
+            { name: 'varimax criterion $V(\\theta)$', x: GRID, y: study.curve, colour: t.tab0, width: 2 },
             {
               name: 'varimax rotation (engine)',
               x: [stars[0], stars[0]],
@@ -200,8 +200,12 @@ export function VarimaxRotation() {
         {
           figure: f,
           title: 'Varimax criterion against the angle',
-          x: { label: 'angle of the factor axes θ (degrees, mod 180)', limits: [0, 180], ticks: { interval: 45 } },
-          y: { label: 'V(θ)', limits: [0, top] },
+          x: {
+            label: 'angle of the factor axes $\\theta$ (degrees, mod 180)',
+            limits: [0, 180],
+            ticks: { interval: 45 },
+          },
+          y: { label: '$V(\\theta)$', limits: [0, top] },
         },
       )
     },
@@ -232,12 +236,12 @@ export function VarimaxRotation() {
       width="fill"
       height="auto"
       title="Rotating the loadings of a two-factor fit"
-      caption={`Each dot is a variable at its two loadings as the fit returns them (axes at θ = 0), on standardised data, so every dot lies inside the unit circle. Drag the blue handle on the circle, or type θ, to turn the factor axes; the bars are the loadings on the turned axes. The right panel is the raw varimax criterion against the angle: its maxima, 90° apart, are the axes of omai's varimax rotation (dashed). The log-likelihood readout is the same at every angle, so the data cannot choose a rotation. On mtcars the unrotated first factor loads between 0.51 and 0.96 in absolute value on every measurement; varimax turns the axes by 46.5° and raises V from 0.102 to 0.166, separating a transmission factor (am, gear, drat, wt) from an engine factor (hp, qsec, vs, carb). The block data are 400 draws from two factors with four variables each.`}
+      caption={`Each dot is a variable at its two loadings as the fit returns them (axes at $\\theta = 0$), on standardised data, so every dot lies inside the unit circle. Drag the blue handle on the circle, or type $\\theta$, to turn the factor axes; the bars below are the loadings on the turned axes (blue for factor 1, orange for factor 2). The right panel is the raw varimax criterion against the angle, with the current angle as an ink diamond: its maxima, 90° apart, are the axes of omai's varimax rotation (grey, dashed). The log-likelihood readout is the same at every angle, so the data cannot choose a rotation. On mtcars the unrotated first factor loads between 0.51 and 0.96 in absolute value on every measurement; varimax turns the axes by 46.5° and raises $V$ from 0.102 to 0.166, separating a transmission factor (am, gear, drat, wt) from an engine factor (hp, qsec, vs, carb). The block data are 400 draws from two factors with four variables each.`}
       controls={
         <>
           <Select label="data" width="auto" value={fig.data} options={DATA} onChange={(v) => set({ data: v })} />
           <NumberField
-            label="axis angle θ (degrees)"
+            label="axis angle $\theta$ (degrees)"
             value={theta}
             onChange={(v) => set({ theta: v })}
             min={0}
@@ -248,12 +252,12 @@ export function VarimaxRotation() {
         </>
       }
       readouts={[
-        { label: 'θ', value: `${theta.toFixed(1)}°` },
-        { label: 'V(θ)', value: criterion.toFixed(3) },
-        { label: 'V at θ = 0', value: study.unrotated.toFixed(3) },
-        { label: `varimax: θ* = ${study.starDeg.toFixed(1)}°`, value: `V = ${study.best.toFixed(3)}` },
-        { label: 'log-likelihood per row at θ', value: likelihood.toFixed(4) },
-        { label: 'at θ = 0', value: study.likelihoodAtZero.toFixed(4) },
+        { label: '$\\theta$', value: `${theta.toFixed(1)}°` },
+        { label: '$V(\\theta)$', value: criterion.toFixed(3) },
+        { label: '$V$ at $\\theta = 0$', value: study.unrotated.toFixed(3) },
+        { label: `varimax: $\\theta^*$ = ${study.starDeg.toFixed(1)}°`, value: `V = ${study.best.toFixed(3)}` },
+        { label: 'log-likelihood per row at $\\theta$', value: likelihood.toFixed(4) },
+        { label: 'at $\\theta = 0$', value: study.likelihoodAtZero.toFixed(4) },
       ]}
     >
       <div className="grid gap-3 sm:grid-cols-2">

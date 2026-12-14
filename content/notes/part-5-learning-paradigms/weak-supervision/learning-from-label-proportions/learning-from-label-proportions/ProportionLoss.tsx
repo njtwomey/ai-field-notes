@@ -66,8 +66,8 @@ export function ProportionLoss() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_RANGE },
-          y: { label: 'x₂', limits: Y_RANGE },
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
         },
       )
     },
@@ -92,7 +92,7 @@ export function ProportionLoss() {
             integer
           />
           <NumberField
-            label="spread of proportions δ"
+            label="spread of proportions $\delta$"
             value={spread}
             onChange={(v) => set({ spread: v })}
             min={0}
@@ -102,7 +102,7 @@ export function ProportionLoss() {
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
-      caption="Two Gaussian classes are split into bags of equal size. Each bag reveals only its fraction of class 1. Three logistic regressions are fitted to convergence: one matches each bag's mean predicted probability to its proportion (the proportion loss), one gives every instance its bag's proportion as a soft label, and one sees the true labels. When the proportions differ across bags, the proportion loss recovers the oracle's boundary and nearly its Brier score. The soft-label fit finds a similar direction here, because the classes are symmetric, but its probabilities are pulled towards the bag proportions, so its Brier score is worse. As the spread of proportions shrinks, the bags carry less information and the proportion-loss fit weakens; at zero spread every bag says one half, the loss is flat at the starting point and no boundary is learnt."
+      caption="Two Gaussian classes are split into bags of equal size. Each bag reveals only its fraction of class 1. Three logistic regressions are fitted to convergence: one matches each bag's mean predicted probability to its proportion (the proportion loss, green boundary), one gives every instance its bag's proportion as a soft label (yellow), and one sees the true labels (pink). The points are coloured by their true class. When the proportions differ across bags, the proportion loss recovers the oracle's boundary and nearly its Brier score. The soft-label fit finds a similar direction here, because the classes are symmetric, but its probabilities are pulled towards the bag proportions, so its Brier score is worse. As the spread of proportions shrinks, the bags carry less information and the proportion-loss fit weakens; at zero spread every bag says one half, the loss is flat at the starting point and no boundary is learnt."
       readouts={[
         { label: 'bags', value: String(r.bags) },
         {

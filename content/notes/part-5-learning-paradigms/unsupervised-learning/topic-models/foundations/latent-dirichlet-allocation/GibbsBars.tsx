@@ -42,7 +42,7 @@ type Snapshot = { shown: number[][]; ll: number; distance: number }
 
 /** A topic–word table as cells: words across, topics up. */
 const table = (z: number[][]) =>
-  heatmap(z, { x: WORDS, y: TOPICS, smooth: 'cells', ramp: palette.sequential, range: [0, 0.4], label: 'φ' })
+  heatmap(z, { x: WORDS, y: TOPICS, smooth: 'cells', ramp: palette.sequential, range: [0, 0.4], label: '$\\phi$' })
 const TRUE_TABLE = table(TRUE_TOPICS)
 
 export function GibbsBars() {
@@ -92,7 +92,11 @@ export function GibbsBars() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'sweep', limits: [0, SWEEPS] }, y: { label: 'log p(w | z)', limits: llRange } },
+        {
+          figure: fig,
+          x: { label: 'sweep', limits: [0, SWEEPS] },
+          y: { label: '$\\log p(\\mathbf{w} \\mid \\mathbf{z})$', limits: llRange },
+        },
       ),
     [trace, step, llRange, tk],
   )
@@ -106,7 +110,7 @@ export function GibbsBars() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <NumberField
-              label="α (document–topic prior)"
+              label="$\alpha$ (document–topic prior)"
               value={alpha}
               onChange={(v) => set({ alpha: v })}
               min={0.05}
@@ -114,7 +118,7 @@ export function GibbsBars() {
               step={0.05}
             />
             <NumberField
-              label="β (topic–word prior)"
+              label="$\beta$ (topic–word prior)"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0.01}
@@ -126,7 +130,7 @@ export function GibbsBars() {
           <Player controller={walk} stamp={(k) => `sweeps ${k} of ${SWEEPS}`} />
         </div>
       }
-      caption="The vocabulary is nine words on a 3 × 3 grid. The six true topics (left) are the three rows and three columns of the grid. 200 documents of 40 words were generated from them. Starting from random assignments, each sweep resamples every token's topic. Play through the first sweeps: the learned topic–word distributions (middle, matched to the true topics for display) sharpen into bars within about 20 sweeps, and the log-likelihood (right) levels off."
+      caption="The vocabulary is nine words on a $3 \times 3$ grid. The six true topics (left) are the three rows and three columns of the grid. 200 documents of 40 words were generated from them. Starting from random assignments, each sweep resamples every token's topic. Play through the first sweeps: the learned topic–word distributions (middle, matched to the true topics for display) sharpen into bars within about 20 sweeps, and the log-likelihood $\log p(\mathbf{w} \mid \mathbf{z})$ (right) levels off."
       readouts={[
         { label: 'sweeps', value: String(step) },
         { label: 'log p(w | z)', value: formatNumber(now.ll) },

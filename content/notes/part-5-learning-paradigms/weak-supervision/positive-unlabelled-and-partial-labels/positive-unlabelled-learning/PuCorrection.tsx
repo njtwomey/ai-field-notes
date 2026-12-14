@@ -54,13 +54,13 @@ export function PuCorrection() {
       cartesian(
         [
           lines([
-            { name: 'P(y = 1 | x), true', x: GRID, y: r.f, colour: t.tab0 },
-            { name: 'g(x) = P(s = 1 | x), labelled vs unlabelled', x: GRID, y: r.g, colour: t.tab1 },
-            { name: 'g(x) / e₁, Elkan–Noto estimate', x: GRID, y: r.corrected, colour: t.tab2, dash: 'dashed' },
+            { name: '$P(y = 1 \\mid x)$, true', x: GRID, y: r.f, colour: t.tab0 },
+            { name: '$g(x) = P(s = 1 \\mid x)$, labelled vs unlabelled', x: GRID, y: r.g, colour: t.tab1 },
+            { name: '$g(x) / e_1$, Elkan–Noto estimate', x: GRID, y: r.corrected, colour: t.tab2, dash: 'dashed' },
             { name: 'threshold 1/2', x: [...X_RANGE], y: [0.5, 0.5], colour: t.muted, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'probability', limits: [0, 1.02] } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'probability', limits: [0, 1.02] } },
       ),
     [t, r],
   )
@@ -73,7 +73,7 @@ export function PuCorrection() {
       controls={
         <>
           <NumberField
-            label="class prior π"
+            label="class prior $\pi$"
             value={pi}
             onChange={(v) => set({ prior: v })}
             min={0.1}
@@ -81,7 +81,7 @@ export function PuCorrection() {
             step={0.05}
           />
           <NumberField
-            label="label frequency c"
+            label="label frequency $c$"
             value={cv}
             onChange={(v) => set({ c: v })}
             min={0.05}
@@ -89,7 +89,7 @@ export function PuCorrection() {
             step={0.05}
           />
           <NumberField
-            label="class separation Δ"
+            label="class separation $\Delta$"
             value={d}
             onChange={(v) => set({ sep: v })}
             min={0.5}
@@ -98,9 +98,9 @@ export function PuCorrection() {
           />
         </>
       }
-      caption="Positives are N(Δ/2, 1) and negatives N(−Δ/2, 1), with class prior π. Only a fraction c of the positives carries a label, chosen at random. A classifier trained to separate labelled from unlabelled points learns g(x) = c·P(y = 1 | x): the same shape as the true posterior, scaled down by c. Thresholding g at one half misses most positives, or all of them when c < 1/2. Dividing by c restores the posterior. Elkan and Noto estimate c by e₁, the average of g over labelled points; e₁ equals c only when the classes do not overlap, so with overlap it is too small and the corrected curve overshoots."
+      caption="Positives are $\mathcal{N}(\Delta/2, 1)$ and negatives $\mathcal{N}(-\Delta/2, 1)$, with class prior $\pi$. Only a fraction $c$ of the positives carries a label, chosen at random. A classifier trained to separate labelled from unlabelled points learns $g(x) = c\,P(y = 1 \mid x)$ (orange): the same shape as the true posterior (blue), scaled down by $c$. Thresholding $g$ at one half (grey, dashed) misses most positives, or all of them when $c < 1/2$. Dividing by $c$ restores the posterior. Elkan and Noto estimate $c$ by $e_1$, the average of $g$ over labelled points; $e_1$ equals $c$ only when the classes do not overlap, so with overlap it is too small and the corrected curve (green, dashed) overshoots."
       readouts={[
-        { label: 'e₁ (estimate of c)', value: formatNumber(r.e1) },
+        { label: '$e_1$ (estimate of $c$)', value: formatNumber(r.e1) },
         { label: 'true boundary', value: fmt(bayes) },
         { label: 'naive boundary, g = 1/2', value: fmt(naive) },
         { label: 'corrected boundary', value: fmt(fixed) },

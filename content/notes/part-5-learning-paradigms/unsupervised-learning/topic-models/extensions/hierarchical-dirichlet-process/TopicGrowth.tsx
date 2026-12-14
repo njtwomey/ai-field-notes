@@ -145,7 +145,7 @@ export function TopicGrowth() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <NumberField
-              label="document concentration α₀"
+              label="document concentration $\alpha_0$"
               value={alpha0}
               onChange={(v) => set({ alpha0: v })}
               min={0.2}
@@ -153,7 +153,7 @@ export function TopicGrowth() {
               step={0.1}
             />
             <NumberField
-              label="top-level concentration γ"
+              label="top-level concentration $\gamma$"
               value={gamma}
               onChange={(v) => set({ gamma: v })}
               min={0.2}
@@ -174,7 +174,7 @@ export function TopicGrowth() {
           <Player controller={walk} stamp={(k) => `documents D = ${k + 1}`} />
         </div>
       }
-      caption="Documents arrive one at a time under the HDP prior (the Chinese restaurant franchise, no words observed). Left: topics in use (solid) and tables in the franchise, divided by 10 (dashed), against the number of documents, with the expected number of topics given the tables, the sum of γ/(γ + i − 1) over tables i (grey). Right: how many of the documents so far use each topic, in order of first appearance. Early topics are shared by most documents; new topics keep appearing, but ever more slowly. Drag the document line or play through the documents."
+      caption="Documents arrive one at a time under the HDP prior (the Chinese restaurant franchise, no words observed). Left: topics in use (blue) and tables in the franchise, divided by 10 (orange, dashed), against the number of documents, with the expected number of topics given the tables, the sum of $\gamma/(\gamma + i - 1)$ over tables $i$ (grey). Right: how many of the documents so far use each topic, in order of first appearance. Early topics are shared by most documents; new topics keep appearing, but ever more slowly. Drag the document line or play through the documents."
       readouts={[
         { label: 'topics in use', value: String(sim.topics[D - 1]) },
         { label: 'expected given tables', value: formatNumber(expected[D - 1]) },

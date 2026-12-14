@@ -64,7 +64,12 @@ export function IsomapSpiral() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-15, 15] }, y: { label: 'x₃', limits: [-15, 15] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-15, 15] },
+          y: { label: '$x_3$', limits: [-15, 15] },
+        },
       ),
     [data, fit, tk],
   )
@@ -84,7 +89,7 @@ export function IsomapSpiral() {
       title="Isomap unrolls the Swiss roll, until one edge short-circuits it"
       controls={
         <NumberField
-          label="k (neighbours)"
+          label="$k$ (neighbours)"
           value={state.k}
           onChange={(k) => set({ k })}
           min={3}
@@ -94,7 +99,7 @@ export function IsomapSpiral() {
           ladder={[5, 6, 8, 12, 13, 16]}
         />
       }
-      caption="Left: 200 points of the Swiss roll seen end on (the engine's swissRoll, noise 0.2) and their k-nearest-neighbour graph. Right: the one-dimensional Isomap coordinate of each point against its arc length along the roll. With k from 6 to 12 the graph follows the spiral and the points fall on a straight line (correlation 1.000). At k = 13 three edges jump between layers (orange) and the correlation drops to 0.07: the shortest paths cut across the roll. With k of 5 or less the graph falls into pieces."
+      caption="Left: 200 points of the Swiss roll seen end on (the engine's swissRoll, noise 0.2) (blue) and their $k$-nearest-neighbour graph (grey). Right: the one-dimensional Isomap coordinate of each point against its arc length along the roll. With $k$ from 6 to 12 the graph follows the spiral and the points fall on a straight line (correlation 1.000). At $k = 13$ three edges jump between layers (orange) and the correlation drops to 0.07: the shortest paths cut across the roll. With $k$ of 5 or less the graph falls into pieces."
       readouts={[
         { label: 'components', value: String(fit.components) },
         { label: 'edges', value: String(fit.edges) },

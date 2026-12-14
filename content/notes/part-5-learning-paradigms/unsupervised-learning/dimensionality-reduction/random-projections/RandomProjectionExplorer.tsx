@@ -18,9 +18,9 @@ import { slotColour } from '../../_shared/charts'
 import { jlEpsilon } from './jl'
 
 const KINDS = [
-  { value: 'gaussian', label: 'Gaussian N(0, 1/k)' },
-  { value: 'sparse', label: 'sparse ±1/√(sk), s = 1/√d' },
-  { value: 'achlioptas', label: 'Achlioptas ±√(3/k) or 0' },
+  { value: 'gaussian', label: 'Gaussian $\\mathcal{N}(0, 1/k)$' },
+  { value: 'sparse', label: 'sparse $\\pm 1/\\sqrt{sk}$, $s = 1/\\sqrt{d}$' },
+  { value: 'achlioptas', label: 'Achlioptas $\\pm\\sqrt{3/k}$ or 0' },
 ] as const
 
 type MatrixKind = (typeof KINDS)[number]['value']
@@ -119,7 +119,7 @@ export function RandomProjectionExplorer() {
           lines([
             { name: 'median ratio', x: ks, y: rows.map((r) => r.mid), colour: tk.tab0, width: 2 },
             {
-              name: '1 + ε (JL bound)',
+              name: '$1 + \\varepsilon$ (JL bound)',
               x: BOUND_K,
               y: boundEps.map((e) => 1 + e),
               colour: tk.fg,
@@ -127,7 +127,7 @@ export function RandomProjectionExplorer() {
               dash: 'dashed',
             },
             {
-              name: '1 - ε (JL bound)',
+              name: '$1 - \\varepsilon$ (JL bound)',
               x: BOUND_K,
               y: boundEps.map((e) => 1 - e),
               colour: tk.fg,
@@ -147,9 +147,9 @@ export function RandomProjectionExplorer() {
         ],
         {
           figure: fig,
-          title: 'Distance ratio vs target dimension k',
-          x: { label: 'target dimension k', scale: 'log', limits: [1, 1000] },
-          y: { label: '‖Rxᵢ − Rxⱼ‖² / ‖xᵢ − xⱼ‖²', limits: [0, 3] },
+          title: 'Distance ratio against target dimension $k$',
+          x: { label: 'target dimension $k$', scale: 'log', limits: [1, 1000] },
+          y: { label: '$\\lVert R x_i - R x_j \\rVert^2 / \\lVert x_i - x_j \\rVert^2$', limits: [0, 3] },
         },
       ),
     [rows, ks, boundEps, tk],
@@ -160,7 +160,7 @@ export function RandomProjectionExplorer() {
         [
           lines(
             EPSILONS.map((e, i) => ({
-              name: `ε = ${e}`,
+              name: `$\\varepsilon = ${e}$`,
               x: NS,
               y: NS.map((m) => johnsonLindenstraussDimension(Math.round(m), e)),
               colour: slotColour(tk, i + 2),
@@ -169,7 +169,7 @@ export function RandomProjectionExplorer() {
           ),
           points([
             {
-              name: 'current n',
+              name: 'current $n$',
               x: EPSILONS.map(() => n),
               y: EPSILONS.map((e) => johnsonLindenstraussDimension(n, e)),
               colour: tk.fg,
@@ -180,9 +180,9 @@ export function RandomProjectionExplorer() {
         ],
         {
           figure: fig,
-          title: 'Theoretical JL dimension k vs n',
-          x: { label: 'points n', scale: 'log', limits: [10, 1e6] },
-          y: { label: 'JL dimension k', scale: 'log', limits: [10, 1e6] },
+          title: 'JL dimension $k$ against $n$',
+          x: { label: 'points $n$', scale: 'log', limits: [10, 1e6] },
+          y: { label: 'JL dimension $k$', scale: 'log', limits: [10, 1e6] },
         },
       ),
     [n, tk],
@@ -204,8 +204,8 @@ export function RandomProjectionExplorer() {
     (fig: Figure) =>
       cartesian([ratioHistogram], {
         figure: fig,
-        title: `Pairwise ratios at k = ${k}`,
-        x: { label: `ratio at k = ${k}`, limits: HIST_RANGE },
+        title: `Pairwise ratios at $k = ${k}$`,
+        x: { label: `ratio at $k = ${k}$`, limits: HIST_RANGE },
         y: { label: 'density of pairs', limits: [0, countTop[1] * 1.05] },
       }),
     [ratioHistogram, k, countTop],
@@ -216,7 +216,7 @@ export function RandomProjectionExplorer() {
         [
           lines([
             {
-              name: 'largest |ratio − 1|',
+              name: 'largest $|\\text{ratio} - 1|$',
               x: ks,
               y: rows.map((r) => 1 + r.worst),
               colour: tk.tab1,
@@ -224,7 +224,7 @@ export function RandomProjectionExplorer() {
               markers: true,
             },
             {
-              name: '1 + ε (JL)',
+              name: '$1 + \\varepsilon$ (JL)',
               x: BOUND_K,
               y: boundEps.map((e) => 1 + e),
               colour: tk.fg,
@@ -236,8 +236,8 @@ export function RandomProjectionExplorer() {
         {
           figure: fig,
           title: 'Worst-case distortion vs JL bound',
-          x: { label: 'target dimension k', scale: 'log', limits: [1, 1000] },
-          y: { label: '1 + largest |ratio − 1|', limits: [1, 3] },
+          x: { label: 'target dimension $k$', scale: 'log', limits: [1, 1000] },
+          y: { label: '$1 + $ largest $|\\text{ratio} - 1|$', limits: [1, 3] },
         },
       ),
     [rows, ks, boundEps, tk],
@@ -253,7 +253,7 @@ export function RandomProjectionExplorer() {
         <>
           <Select label="random matrix distribution" value={kind} onChange={setKind} options={KIND_OPTIONS} />
           <NumberField
-            label="target dimension k"
+            label="target dimension $k$"
             value={k}
             onChange={setKClamped}
             min={4}
@@ -263,7 +263,7 @@ export function RandomProjectionExplorer() {
             ladder={[20, 50, 100, 200, 400]}
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={n}
             onChange={setN}
             min={20}
@@ -273,7 +273,7 @@ export function RandomProjectionExplorer() {
             ladder={[40, 80, 120]}
           />
           <NumberField
-            label="input dimension d"
+            label="input dimension $d$"
             value={d}
             onChange={setD}
             min={100}
@@ -286,11 +286,14 @@ export function RandomProjectionExplorer() {
       }
       readouts={[
         { label: 'largest |ratio − 1| at k', value: at.maxDistortion.toFixed(3) },
-        { label: 'JL theoretical bound ε', value: Number.isFinite(epsNow) ? epsNow.toFixed(3) : 'none (k < 24 ln n)' },
+        {
+          label: 'JL theoretical bound $\\varepsilon$',
+          value: Number.isFinite(epsNow) ? epsNow.toFixed(3) : 'none (k < 24 ln n)',
+        },
         { label: 'evaluated pairs', value: String(at.ratios.length) },
-        { label: `k for ε = 0.25 (n = ${n})`, value: String(johnsonLindenstraussDimension(n, 0.25)) },
+        { label: `$k$ for $\\varepsilon = 0.25$ ($n = ${n}$)`, value: String(johnsonLindenstraussDimension(n, 0.25)) },
       ]}
-      caption="Top-left: 2.5%–97.5% quantile band (shaded), median, and extremes of squared distance ratios after projection vs before over all pairs, alongside the theoretical 1 ± ε(k, n) envelope (dashed). Drag the vertical handle k to inspect the ratio histogram (bottom-left) and worst-case distortion (bottom-right). Top-right: Theoretical target dimension k as a function of n for ε ∈ {0.1, 0.25, 0.5}, illustrating logarithmic scaling in n."
+      caption="Top left: the ratio of each pair's squared distance after projection to its squared distance before, over all pairs, against the target dimension $k$: the 2.5%–97.5% quantile band (shaded blue), the median (blue line) and the smallest and largest ratios (blue dots), with the Johnson–Lindenstrauss envelope $1 \pm \varepsilon(k, n)$ (ink, dashed). Drag the vertical line to set $k$ for the ratio histogram (bottom left). Bottom right: the worst-case distortion $1 + \max |\text{ratio} - 1|$ (orange) against the bound $1 + \varepsilon$ (ink, dashed). Top right: the target dimension $k$ the lemma requires as a function of $n$ for $\varepsilon \in \{0.1, 0.25, 0.5\}$ (green, yellow, pink), with the current $n$ as ink diamonds; it grows as $\log n$."
     >
       <div className="grid gap-3 md:grid-cols-[3fr_2fr]">
         <ResponsiveChart

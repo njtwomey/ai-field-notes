@@ -58,12 +58,12 @@ export function RandomisedSvdError() {
       const next = run?.spectrum[fig.rank]
       return cartesian(
         [
-          ...(s.length ? [points([{ name: 'singular value σⱼ', x: js, y: s, colour: t.tab0, size: 7 }])] : []),
+          ...(s.length ? [points([{ name: 'singular value $\\sigma_j$', x: js, y: s, colour: t.tab0, size: 7 }])] : []),
           ...(next !== undefined
             ? [
                 points([
                   {
-                    name: 'σₖ₊₁, the best rank-k error',
+                    name: '$\\sigma_{k+1}$, the best rank-$k$ error',
                     x: [fig.rank + 1],
                     y: [next],
                     colour: t.fg,
@@ -76,9 +76,9 @@ export function RandomisedSvdError() {
         ],
         {
           figure: f,
-          title: 'Singular values of A',
-          x: { label: 'index j', limits: [0, SHOWN + 1] },
-          y: { label: 'σⱼ', scale: 'log', limits: [0.5, 50] },
+          title: 'Singular values of $A$',
+          x: { label: 'index $j$', limits: [0, SHOWN + 1] },
+          y: { label: '$\\sigma_j$', scale: 'log', limits: [0.5, 50] },
         },
       )
     },
@@ -111,7 +111,7 @@ export function RandomisedSvdError() {
             ? [
                 points([
                   {
-                    name: 'chosen q',
+                    name: 'chosen $q$',
                     x: [fig.power],
                     y: [mean[fig.power]],
                     colour: t.fg,
@@ -125,8 +125,8 @@ export function RandomisedSvdError() {
         {
           figure: f,
           title: 'Spectral error relative to the optimum',
-          x: { label: 'power iterations q', limits: [-0.2, MAX_POWER + 0.2], ticks: { interval: 1 } },
-          y: { label: '‖A − Ãₖ‖₂ / σₖ₊₁', limits: [0.9, top] },
+          x: { label: 'power iterations $q$', limits: [-0.2, MAX_POWER + 0.2], ticks: { interval: 1 } },
+          y: { label: '$\\lVert A - \\tilde{A}_k \\rVert_2 / \\sigma_{k+1}$', limits: [0.9, top] },
         },
       )
     },
@@ -141,7 +141,7 @@ export function RandomisedSvdError() {
       controls={
         <>
           <NumberField
-            label="target rank k"
+            label="target rank $k$"
             value={fig.rank}
             onChange={(rank) => set({ rank })}
             min={1}
@@ -151,7 +151,7 @@ export function RandomisedSvdError() {
             ladder={[5, 10, 20]}
           />
           <NumberField
-            label="oversampling p"
+            label="oversampling $p$"
             value={fig.oversample}
             onChange={(oversample) => set({ oversample })}
             min={0}
@@ -161,7 +161,7 @@ export function RandomisedSvdError() {
             ladder={[0, 5, 10, 20]}
           />
           <NumberField
-            label="power iterations q"
+            label="power iterations $q$"
             value={fig.power}
             onChange={(power) => set({ power })}
             min={0}
@@ -192,13 +192,13 @@ export function RandomisedSvdError() {
       }
       readouts={[
         { label: 'sketch width k + p', value: String(fig.rank + fig.oversample) },
-        { label: 'σₖ₊₁', value: run ? formatNumber(run.spectrum[fig.rank] ?? Number.NaN) : '–' },
+        { label: '$\\sigma_{k+1}$', value: run ? formatNumber(run.spectrum[fig.rank] ?? Number.NaN) : '–' },
         {
           label: 'mean error ratio at chosen q',
           value: mean.length ? formatNumber(mean[fig.power]) : job.phase === 'running' ? 'sketching…' : '–',
         },
       ]}
-      caption="A is a 150 × 100 matrix with 20 planted singular values decaying by a factor 0.85, plus Gaussian noise of standard deviation 0.1, so its spectrum decays slowly into a noise floor (left). omai's randomizedSvd multiplies A by a Gaussian 100 × (k + p) sketch, runs q power iterations, orthonormalises and takes the exact SVD of the small projected matrix. Right: its spectral error divided by σₖ₊₁, the error of the exact truncated SVD; thin lines are independent sketches, computed in your browser's worker. Drag the vertical line on the left to set k and the one on the right to set q. Without power iterations the error is about twice the optimum on this slowly decaying spectrum, because the noise directions leak into the sketch; one power iteration with five extra columns brings it within 1%."
+      caption="$A$ is a $150 \times 100$ matrix with 20 planted singular values decaying by a factor 0.85, plus Gaussian noise of standard deviation 0.1, so its spectrum (left, blue dots) decays slowly into a noise floor; the ink diamond marks $\sigma_{k+1}$. omai's randomizedSvd multiplies $A$ by a Gaussian $100 \times (k + p)$ sketch, runs $q$ power iterations, orthonormalises and takes the exact SVD of the small projected matrix. Right: its spectral error divided by $\sigma_{k+1}$, the error of the exact truncated SVD (grey, dashed); thin blue lines are independent sketches, computed in your browser's worker, the thick line their mean, and the ink diamond the chosen $q$. Drag the vertical line on the left to set $k$ and the one on the right to set $q$. Without power iterations the error is about twice the optimum on this slowly decaying spectrum, because the noise directions leak into the sketch; one power iteration with five extra columns brings it within 1%."
     >
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <ResponsiveChart

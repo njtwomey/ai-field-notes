@@ -61,11 +61,11 @@ export function BandwidthExplorer() {
       cartesian(
         [
           lines([{ name: 'ISE', x: H_GRID, y: curve, colour: t.tab2, width: 2 }]),
-          pointLayer([{ name: 'current h', x: [h], y: [error], colour: t.fg, symbol: 'diamond', size: 16 }]),
+          pointLayer([{ name: 'current $h$', x: [h], y: [error], colour: t.fg, symbol: 'diamond', size: 16 }]),
         ],
         {
           figure: fig,
-          x: { label: 'bandwidth h', limits: [0, 1.2] },
+          x: { label: 'bandwidth $h$', limits: [0, 1.2] },
           y: { label: 'integrated squared error', limits: errorRange },
         },
       ),
@@ -77,10 +77,17 @@ export function BandwidthExplorer() {
       width="fill"
       height="auto"
       title="Bandwidth controls the bias–variance trade-off"
-      caption="Left: a kernel density estimate (solid) of a sample from a two-component Gaussian mixture (dashed), with the sample as a rug along the bottom. Right: the integrated squared error of the estimate for every bandwidth. Drag the line labelled h on the right, or use the slider. Small h gives a spiky, high-variance estimate; large h blurs the narrow mode. Silverman's rule assumes a single Gaussian and chooses too wide a bandwidth for the narrow mode."
+      caption="Left: a kernel density estimate (blue) of a sample from a two-component Gaussian mixture (orange, dashed), with the sample as a rug along the bottom. Right: the integrated squared error of the estimate for every bandwidth (green), with the current bandwidth as an ink diamond. Drag the line labelled $h$ on the right, or use the slider. Small $h$ gives a spiky, high-variance estimate; large $h$ blurs the narrow mode. Silverman's rule assumes a single Gaussian and chooses too wide a bandwidth for the narrow mode."
       controls={
         <>
-          <NumberField label="bandwidth h" value={h} onChange={(v) => set({ h: v })} min={0.03} max={1.2} step={0.01} />
+          <NumberField
+            label="bandwidth $h$"
+            value={h}
+            onChange={(v) => set({ h: v })}
+            min={0.03}
+            max={1.2}
+            step={0.01}
+          />
           <NumberField
             label="sample size n"
             value={n}

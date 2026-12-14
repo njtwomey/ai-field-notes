@@ -57,12 +57,17 @@ export function HeatKernelRoll() {
               data.t,
               data.x.map((r) => r[0]),
               data.x.map((r) => r[2]),
-              'points (colour: position t)',
+              'points (colour: position along the roll)',
               { size: 5 },
             ),
           ),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-15, 15] }, y: { label: 'x₃', limits: [-15, 15] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-15, 15] },
+          y: { label: '$x_3$', limits: [-15, 15] },
+        },
       ),
     [data, fit, tk],
   )
@@ -70,8 +75,8 @@ export function HeatKernelRoll() {
     (fig: Figure) =>
       cartesian([points(rampPoints(data.t, fit.f1, fit.f2, 'embedding', { size: 5 }))], {
         figure: fig,
-        x: { label: 'f₁', limits: xRange },
-        y: { label: 'f₂', limits: yRange },
+        x: { label: '$f_1$', limits: xRange },
+        y: { label: '$f_2$', limits: yRange },
       }),
     [data, fit, xRange, yRange],
   )
@@ -84,7 +89,7 @@ export function HeatKernelRoll() {
       controls={
         <>
           <NumberField
-            label="k (neighbours)"
+            label="$k$ (neighbours)"
             value={state.k}
             onChange={(k) => set({ k })}
             min={4}
@@ -94,7 +99,7 @@ export function HeatKernelRoll() {
             ladder={[6, 8, 10, 12, 15]}
           />
           <NumberField
-            label="heat-kernel width t"
+            label="heat-kernel width $t$"
             value={state.width}
             onChange={(width) => set({ width })}
             min={0.5}
@@ -104,12 +109,15 @@ export function HeatKernelRoll() {
           />
         </>
       }
-      caption="Left: 300 points of the engine's Swiss roll seen end on, coloured by their position t along the roll; orange lines are edges of the k-nearest-neighbour graph that join two layers. Right: the first two Laplacian eigenmap coordinates, with weights exp(−d²/t) on the graph's edges. With k = 10, a width of 5 leaves the 79 short-circuit edges 0.007% of the total weight and f₁ follows t (rank correlation 0.99). At a width of 10 they hold 0.2% of the weight, enough to mix the layers (0.22); at 1000 every edge weighs about 1 (0.06). A width of 1 makes all weights tiny, and the graph falls apart numerically (λ₁ near 0). f₂ does not follow the height of the roll (correlation 0.18), for the reason given under Repeated directions."
+      caption="Left: 300 points of the engine's Swiss roll seen end on, coloured by their position along the roll; orange lines are edges of the $k$-nearest-neighbour graph that join two layers. Right: the first two Laplacian eigenmap coordinates, with weights $\exp(-d^2/t)$ on the graph's edges, $t$ the heat-kernel width. With $k = 10$, a width of 5 leaves the 79 short-circuit edges 0.007% of the total weight and $f_1$ follows the position along the roll (rank correlation 0.99). At a width of 10 they hold 0.2% of the weight, enough to mix the layers (0.22); at 1000 every edge weighs about 1 (0.06). A width of 1 makes all weights tiny, and the graph falls apart numerically ($\lambda_1$ near 0). $f_2$ does not follow the height of the roll (correlation 0.18), for the reason given under Repeated directions."
       readouts={[
         { label: 'short circuits', value: String(fit.shortCount) },
         { label: 'their share of the weight', value: formatNumber(fit.shortShare) },
-        { label: 'λ₁, λ₂', value: `${formatNumber(fit.eigenvalues[0])}, ${formatNumber(fit.eigenvalues[1])}` },
-        { label: 'rank correlation of f₁ with t', value: formatNumber(rho) },
+        {
+          label: '$\\lambda_1$, $\\lambda_2$',
+          value: `${formatNumber(fit.eigenvalues[0])}, ${formatNumber(fit.eigenvalues[1])}`,
+        },
+        { label: 'rank correlation of $f_1$ with position', value: formatNumber(rho) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

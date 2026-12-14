@@ -153,8 +153,8 @@ export function SupervisionMap() {
         return cartesian([], {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_RANGE },
-          y: { label: 'x₂', limits: Y_RANGE },
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
         })
       const at = (rows: number[]) => ({ x: rows.map((i) => run.x1[i]), y: rows.map((i) => run.x2[i]) })
       const all = run.truth.map((_, i) => i)
@@ -176,7 +176,7 @@ export function SupervisionMap() {
                 ],
                 centre: 0,
                 range: [-0.5, 0.5],
-                label: 'P(class 1) − ½',
+                label: '$P(\\text{class } 1) - \\tfrac{1}{2}$',
                 opacity: 0.45,
               }),
               contours(shown.field, { x: GX, y: GY, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -206,8 +206,8 @@ export function SupervisionMap() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: X_RANGE },
-        y: { label: 'x₂', limits: Y_RANGE },
+        x: { label: '$x_1$', limits: X_RANGE },
+        y: { label: '$x_2$', limits: Y_RANGE },
       })
     },
     [run, shown, view, t],
@@ -218,7 +218,7 @@ export function SupervisionMap() {
       width="fill"
       height="auto"
       title="Pseudo-labels on the map of supervision settings"
-      caption="Two moons: 300 training points and 1000 test points, with noise 0.12 (omai-engine moons). The base model is a network with ten tanh units (omai-engine mlpClassifier, L-BFGS). Self-training (omai-engine selfTrainingAlgorithm) starts from a few exact labels per class and adds every point whose predicted class probability exceeds τ, round by round. Left: each round's labels as a point on the map, the share of training points that carry a label against the share of those labels that are right; the diamond is the round the player shows. The single point labels every training point and flips each label with probability η; drag the horizontal line to set 1 − η. Right: the training points and the boundary of the network fitted to the labels of the chosen round (or to the flipped labels); squares are the exact labels and ink diamonds are wrong labels. With the defaults self-training ends with 99% of the points labelled, 84% of them correctly, and the network reaches 0.84 test accuracy, no better than the six exact labels alone (0.85). The flipped labels are less accurate (80% right) but train a network to 0.97, because random flips are spread over the plane, while self-training's mistakes are a contiguous region at the tips of the moons that the network reproduces."
+      caption="Two moons: 300 training points and 1000 test points, with noise 0.12 (omai-engine moons). The base model is a network with ten tanh units (omai-engine mlpClassifier, L-BFGS). Self-training (omai-engine selfTrainingAlgorithm) starts from a few exact labels per class and adds every point whose predicted class probability exceeds $\tau$, round by round. Left: each round's labels as a point on the map (green), the share of training points that carry a label against the share of those labels that are right; the ink diamond is the round the player shows. The yellow point labels every training point and flips each label with probability $\eta$; drag the horizontal line to set $1 - \eta$. Right: the training points and the boundary of the network fitted to the labels of the chosen round (or to the flipped labels); squares are the exact labels and ink diamonds are wrong labels. With the defaults self-training ends with 99% of the points labelled, 84% of them correctly, and the network reaches 0.84 test accuracy, no better than the six exact labels alone (0.85). The flipped labels are less accurate (80% right) but train a network to 0.97, because random flips are spread over the plane, while self-training's mistakes are a contiguous region at the tips of the moons that the network reproduces."
       controls={
         <>
           <NumberField
@@ -231,7 +231,7 @@ export function SupervisionMap() {
             ladder={[1, 3, 5, 10, 20]}
           />
           <NumberField
-            label="threshold τ"
+            label="threshold $\tau$"
             value={tau}
             onChange={(v) => set({ tau: v })}
             min={0.5}
@@ -240,7 +240,7 @@ export function SupervisionMap() {
             ladder={[0.6, 0.8, 0.9, 0.99]}
           />
           <NumberField
-            label="flip probability η"
+            label="flip probability $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0}

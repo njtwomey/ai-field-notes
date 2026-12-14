@@ -89,7 +89,12 @@ export function SparsePcaPath() {
     (f: Figure) => {
       const series = Array.from({ length: d }, (_, j) => ({
         ...(groups.indexOf(groups[j]) === j
-          ? { name: fig.dataset === 'zou' ? `X${j + 1}–X${groups.lastIndexOf(groups[j]) + 1}` : 'loading of feature j' }
+          ? {
+              name:
+                fig.dataset === 'zou'
+                  ? `$X_{${j + 1}}$–$X_{${groups.lastIndexOf(groups[j]) + 1}}$`
+                  : 'loading of feature $j$',
+            }
           : {}),
         x: ALPHAS,
         y: path.map((p) => p.comps[0][j]),
@@ -103,7 +108,7 @@ export function SparsePcaPath() {
             {
               x: Array.from({ length: d }, () => -0.01),
               y: Array.from({ length: d }, (_, j) => path[0].comps[0][j]),
-              labels: Array.from({ length: d }, (_, j) => `x${j + 1}`),
+              labels: Array.from({ length: d }, (_, j) => `$x_{${j + 1}}$`),
               symbol: 'none',
               labelOffset: [-14, 0],
               labelColour: t.fgSecondary,
@@ -113,7 +118,7 @@ export function SparsePcaPath() {
         {
           figure: f,
           title: 'Loadings of the first sparse component',
-          x: { label: 'sparsity α', limits: [-0.06, 0.96] },
+          x: { label: 'sparsity $\\alpha$', limits: [-0.06, 0.96] },
           y: { label: 'loading', limits: [-0.3, 1.05] },
         },
       )
@@ -141,7 +146,7 @@ export function SparsePcaPath() {
         ],
         {
           figure: f,
-          title: `Both components at α = ${formatNumber(fig.alpha)}`,
+          title: `Both components at $\\alpha = ${formatNumber(fig.alpha)}$`,
           legend: true,
           x: { label: 'feature', limits: [0.4, d + 0.6], ticks: { interval: 1 } },
           y: { label: 'loading', limits: [-1.05, 1.05] },
@@ -166,7 +171,7 @@ export function SparsePcaPath() {
         },
         { label: 'correlation of the two score vectors', value: formatNumber(summary.corr) },
       ]}
-      caption="omai's sparsePca finds each component by a thresholded power iteration: soft-threshold the loadings at α times the largest one, renormalise, repeat, then deflate the data. At α = 0 it is PCA. Left: the loadings of the first sparse component as α grows; drag the vertical line to set α. Right: both components at the chosen α. On the graded data the smallest loadings leave one at a time, and the first component keeps 92% of PCA's first variance with 5 of 8 features at α = 0.3. On Zou, Hastie and Tibshirani's data, PCA's first axis mixes all three factors; sparse PCA separates the X1–X4 block from the others by α = 0.3. The adjusted variance counts the two components' shared variance once, by a QR factorisation of their scores. At large α the components swap order or jump to other features: the problem is not convex."
+      caption="omai's sparsePca finds each component by a thresholded power iteration: soft-threshold the loadings at $\alpha$ times the largest one, renormalise, repeat, then deflate the data. At $\alpha = 0$ it is PCA. Left: the loadings of the first sparse component as $\alpha$ grows, one line per feature (coloured by factor block on Zou, Hastie and Tibshirani's data); drag the vertical line to set $\alpha$. Right: the first (blue) and second (yellow) components at the chosen $\alpha$. On the graded data the smallest loadings leave one at a time, and the first component keeps 92% of PCA's first variance with 5 of 8 features at $\alpha = 0.3$. On Zou, Hastie and Tibshirani's data, PCA's first axis mixes all three factors; sparse PCA separates the $X_1$–$X_4$ block from the others by $\alpha = 0.3$. The adjusted variance counts the two components' shared variance once, by a QR factorisation of their scores. At large $\alpha$ the components swap order or jump to other features: the problem is not convex."
     >
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <ResponsiveChart

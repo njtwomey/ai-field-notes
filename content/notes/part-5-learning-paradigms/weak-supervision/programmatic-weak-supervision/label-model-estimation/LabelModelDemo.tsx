@@ -49,7 +49,7 @@ export function LabelModelDemo() {
       controls={
         <>
           <NumberField
-            label="labelling functions m"
+            label="labelling functions $m$"
             value={m}
             onChange={(v) => set({ lfs: v })}
             min={3}
@@ -74,7 +74,7 @@ export function LabelModelDemo() {
             step={0.05}
           />
           <NumberField
-            label="correlation ρ of LF 1 and LF 2"
+            label="correlation $\rho$ of LF 1 and LF 2"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0}
@@ -84,7 +84,7 @@ export function LabelModelDemo() {
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
-      caption="Three thousand balanced binary points and m labelling functions (LFs). Each LF votes on a point with the chosen coverage and, when it votes, is right with its accuracy; accuracies run evenly from the best LF down to 0.55. The triplet method estimates every accuracy from agreement rates alone. The label model then weights each vote by the log-odds of its estimated accuracy, while majority vote weights all votes equally. With independent LFs the estimates sit on the true values and the label model beats majority vote. Raise the correlation ρ, the probability that LF 2 copies LF 1: the two now agree more than independence allows, their estimated accuracies inflate, and the label model counts one opinion twice."
+      caption="Three thousand balanced binary points and $m$ labelling functions (LFs). Each LF votes on a point with the chosen coverage and, when it votes, is right with its accuracy; accuracies run evenly from the best LF down to 0.55. The triplet method estimates every accuracy from agreement rates alone (orange, joined to the true accuracy in blue). The label model then weights each vote by the log-odds of its estimated accuracy, while majority vote weights all votes equally. With independent LFs the estimates sit on the true values and the label model beats majority vote. Raise the correlation $\rho$, the probability that LF 2 copies LF 1: the two now agree more than independence allows, their estimated accuracies inflate, and the label model counts one opinion twice."
       readouts={[
         { label: 'majority vote', value: formatNumber(r.mv) },
         { label: 'label model', value: formatNumber(r.lm) },

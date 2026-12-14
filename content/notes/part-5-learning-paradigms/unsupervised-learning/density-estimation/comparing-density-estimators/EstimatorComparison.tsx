@@ -127,7 +127,7 @@ export function EstimatorComparison() {
           : [],
         {
           figure: fig,
-          x: { label: 'sample size n', scale: 'log', limits: [SIZES[0], SIZES[SIZES.length - 1]] },
+          x: { label: 'sample size $n$', scale: 'log', limits: [SIZES[0], SIZES[SIZES.length - 1]] },
           y: { label: 'held-out log density (nats per point)', limits: yRange },
         },
       ),
@@ -184,7 +184,12 @@ export function EstimatorComparison() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: view[0] }, y: { label: 'x₂', limits: view[1] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: view[0] },
+          y: { label: '$x_2$', limits: view[1] },
+        },
       )
     },
     [run, two, sampleRows, t, top1d, top2d, view],
@@ -206,12 +211,12 @@ export function EstimatorComparison() {
       width="fill"
       height="auto"
       title="Five density estimators as the sample grows"
-      caption="Top: the true density and five estimates from the first n points of one sample, each tuned by its own rule: a histogram with Freedman–Diaconis bins, a Gaussian kernel estimate with its bandwidth by likelihood cross-validation, a k-nearest-neighbour estimate with k = √n renormalised over a box, a Gaussian mixture with its component count chosen by BIC, and a single Gaussian by maximum likelihood. Bottom: the mean log density each estimate gives to 2000 held-out points, averaged over the repeats, against n on a log axis; the dashed line is the true density's score, and the gap to it estimates the Kullback–Leibler divergence from the truth. Drag the line labelled n, or pick n from the list, to change the sample behind the panels. In one dimension the single Gaussian stops improving at about 50 points while the mixture and the kernel estimate approach the truth; in two dimensions every nonparametric estimate stays far from the truth at n = 1000 and the mixture leads."
+      caption="Top: the true density and five estimates from the first $n$ points of one sample, each tuned by its own rule: a histogram with Freedman–Diaconis bins, a Gaussian kernel estimate with its bandwidth by likelihood cross-validation, a k-nearest-neighbour estimate with $k = \sqrt{n}$ renormalised over a box, a Gaussian mixture with its component count chosen by BIC, and a single Gaussian by maximum likelihood. Bottom: the mean log density each estimate gives to 2000 held-out points, averaged over the repeats, against $n$ on a log axis; the dashed line is the true density's score, and the gap to it estimates the Kullback–Leibler divergence from the truth. Drag the line labelled $n$, or pick $n$ from the list, to change the sample behind the panels. In one dimension the single Gaussian stops improving at about 50 points while the mixture and the kernel estimate approach the truth; in two dimensions every nonparametric estimate stays far from the truth at $n = 1000$ and the mixture leads."
       controls={
         <>
           <Choice label="target" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <Select
-            label="sample size n"
+            label="sample size $n$"
             value={snap(n)}
             options={SIZES.map((v) => ({ value: v, label: String(v) }))}
             onChange={(v) => set({ n: v })}

@@ -54,7 +54,7 @@ export function PromptLabellers() {
         ],
         {
           figure: fig,
-          x: { label: 'ρ, chance that prompt 2 repeats prompt 1', limits: [0, 1] },
+          x: { label: '$\\rho$, chance that prompt 2 repeats prompt 1', limits: [0, 1] },
           y: { label: 'accuracy of the training labels', limits: [lo, hi] },
         },
       )
@@ -100,11 +100,11 @@ export function PromptLabellers() {
       width="fill"
       height="auto"
       title="Two prompts to one model are not two independent labellers"
-      caption="Two thousand balanced binary items labelled by four simulated labellers: two prompts to one language model, a second language model and a keyword rule that votes only on some items. With probability ρ the second prompt repeats the first prompt's answer, as rephrasings of one prompt to one model tend to; otherwise it answers independently with the same accuracy. Left: the accuracy of the training labels from majority vote, from the label model that assumes conditional independence, and from the label model told that the two prompts are dependent (the pair is left out of the agreement moments it fits), against ρ. Right: at the chosen ρ, each labeller's realised accuracy and the two label models' estimates. As ρ grows, the undeclared label model reads the prompts' agreement as accuracy, overrates both, and falls to the accuracy of prompt 1 alone; the declared model keeps its estimates. Drag the vertical line to move ρ."
+      caption="Two thousand balanced binary items labelled by four simulated labellers: two prompts to one language model, a second language model and a keyword rule that votes only on some items. With probability $\rho$ the second prompt repeats the first prompt's answer, as rephrasings of one prompt to one model tend to; otherwise it answers independently with the same accuracy. Left: the accuracy of the training labels from majority vote (orange), from the label model that assumes conditional independence (green), and from the label model told that the two prompts are dependent (blue; the pair is left out of the agreement moments it fits), against $\rho$, with prompt 1 alone as a grey dashed line. Right: at the chosen $\rho$, each labeller's realised accuracy (ink diamonds) and the two label models' estimates (green and blue). As $\rho$ grows, the undeclared label model reads the prompts' agreement as accuracy, overrates both, and falls to the accuracy of prompt 1 alone; the declared model keeps its estimates. Drag the vertical line to move $\rho$."
       controls={
         <>
           <NumberField
-            label="ρ, prompt 2 repeats prompt 1"
+            label="$\rho$, prompt 2 repeats prompt 1"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0}

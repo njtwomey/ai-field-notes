@@ -65,8 +65,8 @@ export function DiffusionCircle() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-1.3, 1.3] },
-          y: { label: 'x₂', limits: [-1.3, 1.3] },
+          x: { label: '$x_1$', limits: [-1.3, 1.3] },
+          y: { label: '$x_2$', limits: [-1.3, 1.3] },
         },
       ),
     [data],
@@ -76,8 +76,8 @@ export function DiffusionCircle() {
       cartesian([points(rampPoints(data.theta, coords.x, coords.y, 'diffusion map', { size: 5 }))], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'λ₁ᵗ ψ₁', limits },
-        y: { label: 'λ₂ᵗ ψ₂', limits },
+        x: { label: '$\\lambda_1^t \\psi_1$', limits },
+        y: { label: '$\\lambda_2^t \\psi_2$', limits },
       }),
     [data, coords, limits],
   )
@@ -88,11 +88,15 @@ export function DiffusionCircle() {
           histogram(L, {
             bins: L.flatMap((l) => [l - 0.4, l + 0.4]),
             weights: scale.map((v) => Math.abs(v)),
-            name: '|λₗ|ᵗ',
+            name: '$|\\lambda_l|^t$',
             colour: tk.tab0,
           }),
         ],
-        { figure: fig, x: { label: 'eigenvector l', limits: [0.4, M + 0.6] }, y: { label: '|λₗ|ᵗ', limits: [0, 1] } },
+        {
+          figure: fig,
+          x: { label: 'eigenvector $l$', limits: [0.4, M + 0.6] },
+          y: { label: '$|\\lambda_l|^t$', limits: [0, 1] },
+        },
       ),
     [scale, tk],
   )
@@ -105,7 +109,7 @@ export function DiffusionCircle() {
       controls={
         <>
           <NumberField
-            label="α (density normalisation)"
+            label="$\alpha$ (density normalisation)"
             value={state.alpha}
             onChange={(alpha) => set({ alpha })}
             min={0}
@@ -114,7 +118,7 @@ export function DiffusionCircle() {
             ladder={[0, 0.5, 1]}
           />
           <NumberField
-            label="t (diffusion time)"
+            label="$t$ (diffusion time)"
             value={state.time}
             onChange={(time) => set({ time })}
             min={1}
@@ -124,7 +128,7 @@ export function DiffusionCircle() {
             ladder={[1, 10, 50, 200]}
           />
           <NumberField
-            label="ε / median squared distance"
+            label="$\varepsilon$ / median squared distance"
             value={state.bandwidth}
             onChange={(bandwidth) => set({ bandwidth })}
             min={0.01}
@@ -134,9 +138,12 @@ export function DiffusionCircle() {
           />
         </>
       }
-      caption="Left: 200 points on a circle, sampled 5.7 times more densely at angle 0 (right) than at angle π (left), coloured by angle. Middle: the diffusion map (λ₁ᵗψ₁, λ₂ᵗψ₂) from the engine's diffusionMap, on axes fixed at t = 1. Right: how much of each eigenvector survives after t steps. With α = 1 the map is a circle whatever the sampling (the distance from the centre varies by 5%). With α = 0 the densely sampled half is pulled toward the centre, to a third of the radius of the sparse half. Raising t shrinks every coordinate by λₗᵗ and the higher ones fastest: at t = 50 and α = 1 only the first two eigenvectors keep more than 3%."
+      caption="Left: 200 points on a circle, sampled 5.7 times more densely at angle 0 (right) than at angle $\pi$ (left), coloured by angle. Middle: the diffusion map $(\lambda_1^t \psi_1, \lambda_2^t \psi_2)$ from the engine's diffusionMap, on axes fixed at $t = 1$. Right: how much of each eigenvector survives after $t$ steps, $|\lambda_l|^t$ (blue). With $\alpha = 1$ the map is a circle whatever the sampling (the distance from the centre varies by 5%). With $\alpha = 0$ the densely sampled half is pulled toward the centre, to a third of the radius of the sparse half. Raising $t$ shrinks every coordinate by $\lambda_l^t$ and the higher ones fastest: at $t = 50$ and $\alpha = 1$ only the first two eigenvectors keep more than 3%."
       readouts={[
-        { label: 'λ₁, λ₂', value: `${formatNumber(spectrum.lambda[0])}, ${formatNumber(spectrum.lambda[1])}` },
+        {
+          label: '$\\lambda_1$, $\\lambda_2$',
+          value: `${formatNumber(spectrum.lambda[0])}, ${formatNumber(spectrum.lambda[1])}`,
+        },
         { label: 'radius, dense / sparse half', value: formatNumber(shape.dense / shape.sparse) },
         { label: 'radius variation (CV)', value: formatNumber(shape.cv) },
       ]}

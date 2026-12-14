@@ -100,13 +100,13 @@ export function DividingDensities() {
       cartesian(
         [
           lines([
-            { name: 'log q(x)', x: X, y: truth.logQ, colour: t.tab0, width: 2, dash: 'dashed' },
-            { name: 'log p(x)', x: X, y: truth.logP, colour: t.tab1, width: 2, dash: 'dashed' },
-            { name: 'log q̂(x)', x: X, y: estimates.logQ, colour: t.tab0, width: 2 },
-            { name: 'log p̂(x)', x: X, y: estimates.logP, colour: t.tab1, width: 2 },
+            { name: '$\\log q(x)$', x: X, y: truth.logQ, colour: t.tab0, width: 2, dash: 'dashed' },
+            { name: '$\\log p(x)$', x: X, y: truth.logP, colour: t.tab1, width: 2, dash: 'dashed' },
+            { name: '$\\log \\hat{q}(x)$', x: X, y: estimates.logQ, colour: t.tab0, width: 2 },
+            { name: '$\\log \\hat{p}(x)$', x: X, y: estimates.logP, colour: t.tab1, width: 2 },
           ]),
-          rug(first.xq, { name: 'q sample', colour: t.tab0 }),
-          rug(first.xp, { name: 'p sample', colour: t.tab1 }),
+          rug(first.xq, { name: '$q$ sample', colour: t.tab0 }),
+          rug(first.xp, { name: '$p$ sample', colour: t.tab1 }),
         ],
         { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'log density', limits: [-12, 1] } },
       ),
@@ -119,17 +119,17 @@ export function DividingDensities() {
         [
           lines([
             {
-              name: 'log p̂ − log q̂, one per draw',
+              name: '$\\log \\hat{p} - \\log \\hat{q}$, one per draw',
               x: joinedLines.x,
               y: joinedLines.y,
               colour: t.tab2,
               width: 1,
               opacity: 0.45,
             },
-            { name: 'log r(x)', x: X, y: truth.logR, colour: t.fg, width: 2 },
+            { name: '$\\log r(x)$', x: X, y: truth.logR, colour: t.fg, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'log r(x)', limits: Y_RANGE } },
+        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: '$\\log r(x)$', limits: Y_RANGE } },
       ),
     [joinedLines, truth, t],
   )
@@ -139,11 +139,11 @@ export function DividingDensities() {
       width="fill"
       height="auto"
       title="Dividing two density estimates"
-      caption="Left: for one draw, the kernel density estimates of p and q on a log scale, with the true log densities dashed. Each estimate follows its density near its sample and falls off as a Gaussian of the bandwidth beyond it. Right: the log of their quotient for each repeated draw (thin lines) against the true log ratio. Drag the marker on the true curve to move p. In the bulk of q the quotient is close; in the tails it is the ratio of two kernel tails, set by the bandwidth and the last few points of each sample, and it swings by orders of magnitude from draw to draw."
+      caption="Left: for one draw, the kernel density estimates of $p$ (orange) and $q$ (blue) on a log scale, with the true log densities dashed and each sample as a rug. Each estimate follows its density near its sample and falls off as a Gaussian of the bandwidth beyond it. Right: the log of their quotient for each repeated draw (thin green lines) against the true log ratio (ink). Drag the marker on the true curve to move the mean of $p$. In the bulk of $q$ the quotient is close; in the tails it is the ratio of two kernel tails, set by the bandwidth and the last few points of each sample, and it swings by orders of magnitude from draw to draw."
       controls={
         <>
           <NumberField
-            label="standard deviation of p"
+            label="standard deviation of $p$"
             value={sd}
             onChange={(v) => set({ sd: v })}
             min={0.3}
@@ -180,8 +180,8 @@ export function DividingDensities() {
         </>
       }
       readouts={[
-        { label: 'mean |error| of log r̂, |x| ≤ 1.96', value: formatNumber(errors.inner) },
-        { label: 'mean |error| of log r̂, |x| > 1.96', value: formatNumber(errors.outer) },
+        { label: 'mean $|\\text{error}|$ of $\\log \\hat{r}$, $|x| \\le 1.96$', value: formatNumber(errors.inner) },
+        { label: 'mean $|\\text{error}|$ of $\\log \\hat{r}$, $|x| > 1.96$', value: formatNumber(errors.outer) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

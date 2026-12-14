@@ -51,7 +51,7 @@ export function PpcaPlate() {
       height="auto"
       exportFormats={[]}
       title="PPCA as a graphical model"
-      caption="Each observation $\mathbf{x}_i$ (shaded) is generated from its own $q$-dimensional latent $\mathbf{z}_i$ through the shared loading matrix $W$, mean $\mu$ and isotropic noise variance $\sigma^2$. The plate repeats the pair for every point; the parameters outside it are shared."
+      caption="Each observation $\mathbf{x}_i$ (shaded) is generated from its own $q$-dimensional latent $\mathbf{z}_i$ through the shared loading matrix $\mathbf{W}$, mean $\boldsymbol{\mu}$ and isotropic noise variance $\sigma^2$. The plate repeats the pair for each of the $n$ points; the parameters outside it are shared."
     >
       <Diagram
         spec={spec}

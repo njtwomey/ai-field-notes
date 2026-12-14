@@ -128,9 +128,9 @@ export function RobustPcaVideo() {
     },
     [run, frame, t],
   )
-  const buildObserved = useMemo(() => panel('observed', 'observed frame M'), [panel])
-  const buildLow = useMemo(() => panel('low', 'low-rank part L (pursuit)'), [panel])
-  const buildSparse = useMemo(() => panel('sparse', 'sparse part S (pursuit)'), [panel])
+  const buildObserved = useMemo(() => panel('observed', 'observed frame $M$'), [panel])
+  const buildLow = useMemo(() => panel('low', 'low-rank part $L$ (pursuit)'), [panel])
+  const buildSparse = useMemo(() => panel('sparse', 'sparse part $S$ (pursuit)'), [panel])
   const buildPca = useMemo(() => panel('pca', 'rank-2 SVD background'), [panel])
 
   const frameIndex = useMemo(() => Array.from({ length: FRAMES }, (_, k) => k), [])
@@ -141,7 +141,7 @@ export function RobustPcaVideo() {
       return cartesian(
         [
           lines([
-            { name: 'pursuit L', x: pcp.length ? frameIndex : [], y: pcp, colour: t.tab0, width: 2 },
+            { name: 'pursuit $L$', x: pcp.length ? frameIndex : [], y: pcp, colour: t.tab0, width: 2 },
             { name: 'rank-2 SVD', x: pca.length ? frameIndex : [], y: pca, colour: t.tab1, width: 2 },
           ]),
           ...(pcp.length
@@ -163,7 +163,7 @@ export function RobustPcaVideo() {
           figure: f,
           title: 'Background error per frame',
           x: { label: 'frame', limits: [0, FRAMES - 1] },
-          y: { label: '‖estimate − true background‖ / ‖background‖', limits: [0, 0.5] },
+          y: { label: 'relative error $\\lVert \\hat{B} - B \\rVert / \\lVert B \\rVert$', limits: [0, 0.5] },
         },
       )
     },
@@ -180,7 +180,7 @@ export function RobustPcaVideo() {
       controls={
         <>
           <NumberField
-            label="λ × √max(m, n)"
+            label="$\lambda \sqrt{\max(m, n)}$"
             value={fig.scale}
             onChange={(scale) => set({ scale })}
             min={0.2}
@@ -221,7 +221,7 @@ export function RobustPcaVideo() {
         },
         { label: 'ADMM iterations', value: run ? String(run.iterations) : '–' },
       ]}
-      caption="Each frame is 12 × 24 pixels; the 40 frames are the 40 columns of a 288 × 40 matrix M. The true background is a fixed scene under a light that brightens over the clip, plus a lamp that flickers: rank 2. A 3 × 3 block of intensity 1 crosses from left to right, and a chosen share of all pixels is replaced by uniform noise. Principal component pursuit splits M into L (low rank) and S (sparse; red above zero, blue below) by ADMM in your browser's worker. The rank-2 truncated SVD of M, the classical PCA background, smears the block and the noise into every frame. The default λ = 1/√max(m, n) recovers the background to within 1% with 10% of pixels corrupted. A smaller λ makes S cheap, so it takes part of the background; a larger λ makes S dear, so the noise leaks into L and its rank jumps."
+      caption="Each frame is $12 \times 24$ pixels; the 40 frames are the 40 columns of a $288 \times 40$ matrix $M$. The true background is a fixed scene under a light that brightens over the clip, plus a lamp that flickers: rank 2. A $3 \times 3$ block of intensity 1 crosses from left to right, and a chosen share of all pixels is replaced by uniform noise. Principal component pursuit splits $M$ into $L$ (low rank) and $S$ (sparse; red above zero, blue below) by ADMM in your browser's worker. The rank-2 truncated SVD of $M$, the classical PCA background, smears the block and the noise into every frame. Play to step through the frames: the top row shows the observed frame and the rank-2 SVD background, the second row $L$ and $S$, and the chart below the background error of each frame for pursuit (blue) and the SVD (orange), with the current frame marked by ink diamonds. The default $\lambda = 1/\sqrt{\max(m, n)}$ recovers the background to within 1% with 10% of pixels corrupted. A smaller $\lambda$ makes $S$ cheap, so it takes part of the background; a larger $\lambda$ makes $S$ dear, so the noise leaks into $L$ and its rank jumps."
     >
       <div className="grid grid-cols-2 gap-2">
         <ResponsiveChart aspect={24 / 15} build={buildObserved} />

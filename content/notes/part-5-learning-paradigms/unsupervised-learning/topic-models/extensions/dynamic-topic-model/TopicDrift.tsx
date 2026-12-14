@@ -146,8 +146,8 @@ export function TopicDrift() {
         ],
         {
           figure: fig,
-          x: { label: 'time slice t', limits: [1, T] },
-          y: { label: 'p(word | topic, t)', limits: [0, allTop[1] * 1.05] },
+          x: { label: 'time slice $t$', limits: [1, T] },
+          y: { label: '$p(\\text{word} \\mid \\text{topic}, t)$', limits: [0, allTop[1] * 1.05] },
         },
       ),
     [truth, allTop, tk],
@@ -179,8 +179,8 @@ export function TopicDrift() {
         ],
         {
           figure: fig,
-          x: { label: 'time slice t', limits: [1, T] },
-          y: { label: `p(${state.word} | topic, t)`, limits: [0, wordTop[1] * 1.05] },
+          x: { label: 'time slice $t$', limits: [1, T] },
+          y: { label: `$p(\\text{${state.word}} \\mid \\text{topic}, t)$`, limits: [0, wordTop[1] * 1.05] },
         },
       ),
     [truth, raw, smoothed, pooled, wi, state.word, wordTop, tk],
@@ -204,7 +204,7 @@ export function TopicDrift() {
       controls={
         <>
           <NumberField
-            label="time slice t"
+            label="time slice $t$"
             value={state.slice}
             onChange={(slice) => set({ slice })}
             min={1}
@@ -213,7 +213,7 @@ export function TopicDrift() {
             integer
           />
           <NumberField
-            label="tokens per slice N"
+            label="tokens per slice $N$"
             value={state.tokens}
             onChange={(tokens) => set({ tokens })}
             min={10}
@@ -222,7 +222,7 @@ export function TopicDrift() {
             integer
           />
           <NumberField
-            label="drift standard deviation σ"
+            label="drift standard deviation $\sigma$"
             value={state.drift}
             onChange={(drift) => set({ drift })}
             min={0.02}
@@ -232,7 +232,7 @@ export function TopicDrift() {
           <Select label="word" value={state.word} options={WORD_OPTIONS} onChange={(word) => set({ word })} />
         </>
       }
-      caption="One topic over 12 time slices. Left: the true word probabilities, softmax of natural parameters that follow a random walk. Right, for one word: the per-slice frequency among N tokens (points), the Kalman-smoothed estimate that the dynamic topic model's variational update computes (dashed), and the single static topic that LDA would fit to the pooled corpus (grey). With few tokens per slice the raw frequencies are noisy and smoothing borrows strength from neighbouring slices. A very small drift variance flattens the topic towards the static fit; a very large one reproduces the raw frequencies. Drag the slice line on either chart, or step it with the arrows."
+      caption="One topic over 12 time slices. Left: the true word probabilities, softmax of natural parameters that follow a random walk. Right, for one word: the true probability (ink), the per-slice frequency among $N$ tokens (blue points), the Kalman-smoothed estimate that the dynamic topic model's variational update computes (orange, dashed), and the single static topic that LDA would fit to the pooled corpus (grey). With few tokens per slice the raw frequencies are noisy and smoothing borrows strength from neighbouring slices. A very small drift variance flattens the topic towards the static fit; a very large one reproduces the raw frequencies. Drag the slice line on either chart, or type the slice."
       readouts={[
         { label: `top words at t = ${state.slice} (true)`, value: top(truth[t0]) },
         { label: 'top words (smoothed)', value: top(smoothed[t0]) },

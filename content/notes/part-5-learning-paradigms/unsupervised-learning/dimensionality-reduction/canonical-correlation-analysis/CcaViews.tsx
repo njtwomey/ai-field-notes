@@ -99,10 +99,10 @@ export function CcaViews() {
         ],
         {
           figure: f,
-          title: which === 'x' ? 'view x' : 'view y',
+          title: which === 'x' ? 'view $x$' : 'view $y$',
           aspect: 'equal',
-          x: { label: which === 'x' ? 'x₁' : 'y₁', limits: [-LIMIT, LIMIT] },
-          y: { label: which === 'x' ? 'x₂' : 'y₂', limits: [-LIMIT, LIMIT] },
+          x: { label: which === 'x' ? '$x_1$' : '$y_1$', limits: [-LIMIT, LIMIT] },
+          y: { label: which === 'x' ? '$x_2$' : '$y_2$', limits: [-LIMIT, LIMIT] },
         },
       )
     },
@@ -128,7 +128,7 @@ export function CcaViews() {
           ]),
           points([
             {
-              name: 'chosen κ',
+              name: 'current $\\kappa$',
               x: [LOG_KAPPAS[at], LOG_KAPPAS[at]],
               y: [study.rows[at].train, study.rows[at].test],
               colour: t.fg,
@@ -140,7 +140,7 @@ export function CcaViews() {
         {
           figure: f,
           title: `First canonical correlation, ${DIMS.p} + ${DIMS.q} features, ${fig.n} training items`,
-          x: { label: 'log₁₀ κ', limits: [-4, 2] },
+          x: { label: '$\\log_{10} \\kappa$', limits: [-4, 2] },
           y: { label: 'correlation of the canonical variates', limits: [0, 1] },
         },
       ),
@@ -155,7 +155,7 @@ export function CcaViews() {
       controls={
         <>
           <NumberField
-            label="log₁₀ κ (ridge on both covariances)"
+            label="$\log_{10} \kappa$ (ridge on both covariances)"
             value={fig.logKappa}
             onChange={(logKappa) => set({ logKappa })}
             min={-4}
@@ -164,7 +164,7 @@ export function CcaViews() {
             ladder={[-4, -2, -0.6, 0, 1]}
           />
           <NumberField
-            label="training items n (study)"
+            label="training items $n$ (study)"
             value={fig.n}
             onChange={(n) => set({ n })}
             min={22}
@@ -185,19 +185,19 @@ export function CcaViews() {
         </>
       }
       readouts={[
-        { label: 'κ', value: formatNumber(kappa) },
+        { label: '$\\kappa$', value: formatNumber(kappa) },
         {
-          label: 'two views: canonical correlation at κ (plain CCA, omai)',
+          label: 'two views: canonical correlation at $\\kappa$ (plain CCA, omai)',
           value: `${formatNumber(fit2d.correlations[0])} (${formatNumber(views.plain)})`,
         },
         { label: 'two views: correlation of the first principal scores', value: formatNumber(views.pcaCorrelation) },
         {
-          label: 'study at κ: training, held-out',
+          label: 'study at $\\kappa$: training, held-out',
           value: `${formatNumber(study.rows[at].train)}, ${formatNumber(study.rows[at].test)}`,
         },
-        { label: 'study: best held-out κ', value: formatNumber(10 ** LOG_KAPPAS[study.best]) },
+        { label: 'study: best held-out $\\kappa$', value: formatNumber(10 ** LOG_KAPPAS[study.best]) },
       ]}
-      caption="Top: 200 items seen through two views. Each view has a shared signal 0.8 z (z the same for both views, at 60° in view x and 150° in view y) and a louder nuisance factor of its own (horizontal in x, vertical in y, standard deviation 1.5). The dashed lines are each view's first principal axis, which follows the nuisance, so the principal scores of the two views are nearly uncorrelated. The arrows are the canonical directions a and b: plain CCA turns a almost perpendicular to the nuisance, which cancels it. Raising κ turns the arrows toward the cross-covariance directions, the partial least squares solution. Bottom: the same model with 20 features per view. With 40 training items, plain CCA finds a training correlation of 1.00 and a held-out correlation near 0; a ridge near κ = 0.25 brings the held-out value close to the population's 0.87. Drag the vertical line or type κ."
+      caption="Top: 200 items seen through two views. Each view has a shared signal $0.8z$ ($z$ the same for both views, at 60° in view $x$ and 150° in view $y$) and a louder nuisance factor of its own (horizontal in $x$, vertical in $y$, standard deviation 1.5). The orange dashed lines are each view's first principal axis, which follows the nuisance, so the principal scores of the two views are nearly uncorrelated. The blue arrows are the canonical directions $a$ and $b$: plain CCA turns $a$ almost perpendicular to the nuisance, which cancels it. Raising $\kappa$ turns the arrows toward the cross-covariance directions, the partial least squares solution. Bottom: the same model with 20 features per view; the first canonical correlation on the training items (blue) and on 2000 held-out items (green) against $\kappa$, with the population value as a grey dashed line and the current $\kappa$ marked by ink diamonds. With 40 training items, plain CCA finds a training correlation of 1.00 and a held-out correlation near 0; a ridge near $\kappa = 0.25$ brings the held-out value close to the population's 0.87. Drag the vertical line or type $\log_{10} \kappa$."
     >
       <div className="grid grid-cols-2 gap-2">
         <ResponsiveChart square build={buildX} />

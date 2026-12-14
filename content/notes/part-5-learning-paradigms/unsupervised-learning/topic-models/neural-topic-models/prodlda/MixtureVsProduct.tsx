@@ -53,7 +53,7 @@ export function MixtureVsProduct() {
         {
           figure: fig,
           x: { label: 'word', limits: [0.5, X.length + 0.5], ticks: { interval: 1 } },
-          y: { label: 'p(w | θ)', limits: Y_RANGE },
+          y: { label: '$p(w \\mid \\theta)$', limits: Y_RANGE },
         },
       ),
     [t, sport, finance],
@@ -69,7 +69,7 @@ export function MixtureVsProduct() {
       controls={
         <>
           <NumberField
-            label="θ₁ (weight of topic 1)"
+            label="$\theta_1$ (weight of topic 1)"
             value={theta}
             onChange={(v) => set({ theta: v })}
             min={0}
@@ -88,7 +88,7 @@ export function MixtureVsProduct() {
       }
       caption={
         <MathText
-          text={`Two topics over twelve words: ${WORDS.map((w, i) => `${i + 1} ${w}`).join(', ')}. Left: LDA's word distribution $\\theta_1\\betavec_1 + \\theta_2\\betavec_2$ spreads over both topics' words. Right: ProdLDA's $\\operatorname{softmax}(\\theta_1\\log\\betavec_1 + \\theta_2\\log\\betavec_2)$ concentrates on the words both topics give some weight, here the football transfer market, and is about as narrow as a single topic.`}
+          text={`Two topics over twelve words: ${WORDS.map((w, i) => `${i + 1} ${w}`).join(', ')}. Left (green): LDA's word distribution $\\theta_1\\betavec_1 + \\theta_2\\betavec_2$ spreads over both topics' words. Right (yellow): ProdLDA's $\\operatorname{softmax}(\\theta_1\\log\\betavec_1 + \\theta_2\\log\\betavec_2)$ concentrates on the words both topics give some weight, here the football transfer market, and is about as narrow as a single topic. The dashed lines are the two topics (sport blue, finance orange).`}
         />
       }
       readouts={[

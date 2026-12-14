@@ -20,7 +20,7 @@ const METHOD_OPTIONS = [
   { value: 'pca', label: 'PCA' },
   { value: 'mds', label: 'classical MDS' },
   { value: 'smacof', label: 'metric MDS (SMACOF)' },
-  { value: 'kpca', label: 'kernel PCA (RBF, ℓ = 4)' },
+  { value: 'kpca', label: 'kernel PCA (RBF, $\\ell = 4$)' },
 ] as const
 
 type MethodKey = (typeof METHOD_OPTIONS)[number]['value']
@@ -108,8 +108,8 @@ export function ManifoldExplorer() {
       cartesian([points(bands)], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'z₀', limits: xRange },
-        y: { label: 'z₁', limits: yRange },
+        x: { label: '$z_1$', limits: xRange },
+        y: { label: '$z_2$', limits: yRange },
       }),
     [bands, xRange, yRange],
   )
@@ -121,13 +121,13 @@ export function ManifoldExplorer() {
       width="fill"
       height="auto"
       title="Unrolling the Swiss roll: linear vs manifold embeddings"
-      purpose="Every method maps the 3-D Swiss roll to the 2-D plane. Point colour represents intrinsic position along the roll spiral. A successful manifold embedding unwraps the spiral into a continuous strip, preserving the rainbow ordering."
+      purpose="Every method maps the 3-D Swiss roll to the 2-D plane. Point colour, from light to dark blue, marks the position along the roll. A successful manifold embedding unwraps the spiral into a continuous strip that keeps the colours in order."
       controls={
         <>
           <Select label="Method" options={METHOD_OPTIONS} value={method} onChange={setMethod} />
           {isNeighbourMethod && (
             <NumberField
-              label="Neighbours k"
+              label="neighbours $k$"
               value={kNeighbours}
               onChange={setKNeighbours}
               min={4}
@@ -138,7 +138,7 @@ export function ManifoldExplorer() {
             />
           )}
           <NumberField
-            label="Points n"
+            label="points $n$"
             value={nPoints}
             onChange={setNPoints}
             min={100}
@@ -154,7 +154,7 @@ export function ManifoldExplorer() {
         { label: 'Sample size', value: String(nPoints) },
         ...(isNeighbourMethod ? [{ label: 'k (neighbours)', value: String(kNeighbours) }] : []),
       ]}
-      caption="Linear methods (PCA, classical and metric MDS on Euclidean distances) project opposite layers of the spiral onto each other and mix colours. Isomap uses shortest graph paths to unroll the sheet into a rectangular sheet; LLE and Laplacian eigenmaps reconstruct local patches, unfolding the manifold without requiring global Euclidean distance preservation."
+      caption="Linear methods (PCA, classical and metric MDS on Euclidean distances) project opposite layers of the spiral onto each other and mix colours. Isomap uses shortest graph paths to unroll the sheet into a rectangle; LLE and Laplacian eigenmaps reconstruct local patches, unfolding the manifold without requiring global Euclidean distance preservation."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart square build={build} />

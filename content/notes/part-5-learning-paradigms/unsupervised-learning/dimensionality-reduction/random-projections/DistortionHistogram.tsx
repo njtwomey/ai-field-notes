@@ -26,7 +26,7 @@ const MATRICES = [
   { value: 'gauss', label: 'Gaussian' },
   { value: 'sign', label: 'random signs' },
   { value: 'achlioptas', label: 'Achlioptas (2/3 zeros)' },
-  { value: 'very-sparse', label: 'very sparse (s = √D)' },
+  { value: 'very-sparse', label: 'very sparse ($s = \\sqrt{D}$)' },
 ] as const
 type MatrixKind = (typeof MATRICES)[number]['value']
 
@@ -118,7 +118,7 @@ export function DistortionHistogram() {
     (fig: Figure) =>
       cartesian([layer], {
         figure: fig,
-        x: { label: '‖R(x − x′)‖² / ‖x − x′‖²', limits: RANGE },
+        x: { label: '$\\lVert R(x - x^{\\prime}) \\rVert^2 / \\lVert x - x^{\\prime} \\rVert^2$', limits: RANGE },
         y: { label: 'density', limits: [0, top[1] * 1.05] },
       }),
     [layer, top],
@@ -131,7 +131,7 @@ export function DistortionHistogram() {
       controls={
         <>
           <NumberField
-            label="k (target dimension)"
+            label="$k$ (target dimension)"
             value={state.k}
             onChange={(k) => set({ k })}
             min={5}
@@ -143,13 +143,13 @@ export function DistortionHistogram() {
           <Select label="data" value={state.dataKind} options={DATA} onChange={(dataKind) => set({ dataKind })} />
         </>
       }
-      caption="60 points in 1000 dimensions are projected to k dimensions. The histogram shows, for all 1770 pairs, the squared distance after projection divided by the squared distance before. The spread shrinks as 1/√k for every matrix on dense points. On sparse points, very sparse matrices often miss the few coordinates where two points differ, and the spread grows, while random signs give a smaller spread than Gaussian entries."
+      caption="60 points in 1000 dimensions are projected to $k$ dimensions. The histogram shows, for all 1770 pairs, the squared distance after projection divided by the squared distance before. The spread shrinks as $1/\sqrt{k}$ for every matrix on dense points. On sparse points, very sparse matrices often miss the few coordinates where two points differ, and the spread grows, while random signs give a smaller spread than Gaussian entries."
       readouts={[
         { label: 'spread of ratios (sd)', value: formatNumber(result.sd) },
         { label: 'predicted sd', value: formatNumber(result.predicted) },
         { label: 'worst pair |ratio − 1|', value: formatNumber(result.worst) },
         {
-          label: 'JL guarantee ε at this k',
+          label: 'JL guarantee $\\varepsilon$ at this $k$',
           value: Number.isFinite(epsilon) ? formatNumber(epsilon) : 'none (k < 99)',
         },
       ]}

@@ -136,8 +136,8 @@ export function MethodExplorer() {
     (fig: Figure) =>
       cartesian([points(groupedPoints(tk, view.x, view.y, data.colours.group, data.colours.names))], {
         figure: fig,
-        x: { label: `x${'₁₂₃'[a]}`, limits: xRange },
-        y: { label: `x${'₁₂₃'[b]}`, limits: yRange },
+        x: { label: `$x_${a + 1}$`, limits: xRange },
+        y: { label: `$x_${b + 1}$`, limits: yRange },
       }),
     [view, data, a, b, xRange, yRange, tk],
   )
@@ -172,7 +172,7 @@ export function MethodExplorer() {
           <Select label="data" value={state.dataset} options={DATASETS} onChange={(dataset) => set({ dataset })} />
           <Select label="method" value={state.method} options={METHODS} onChange={(method) => set({ method })} />
           <NumberField
-            label="k (neighbours)"
+            label="$k$ (neighbours)"
             value={state.k}
             onChange={(k) => set({ k })}
             min={4}
@@ -182,21 +182,7 @@ export function MethodExplorer() {
           />
         </>
       }
-      caption={
-        <>
-          240 points in three dimensions, from omai's Swiss roll (its height scaled to 10), S-curve, moons and blob
-          generators, and a tilted noisy circle; every embedding is an omai-engine call, run in a background worker.
-          Left: the data seen along two of its axes. Right: the two-dimensional embedding. Colour marks the intrinsic
-          coordinate (position along the roll, the S or the circle, in thirds) or the cluster. On the Swiss roll, PCA
-          and classical MDS (identical here) flatten the layers onto each other; Isomap unrolls the sheet into a long
-          strip ordered by colour for k = 4 and 5 (a few points of the middle third stray from it) and folds it once
-          edges jump between layers, from k = 6; its neighbour graph is disconnected on the blobs for every k, and on
-          the moons for k below 8, and then it returns no embedding; Laplacian eigenmaps and diffusion maps order the
-          points along the roll but bend the sheet into an arc. t-SNE and UMAP keep neighbourhoods but not the shape.
-          Diffusion maps here use the same k-nearest-neighbour graph; kernel PCA uses a Gaussian kernel of width twice
-          the mean distance to the k-th neighbour.
-        </>
-      }
+      caption={`240 points in three dimensions, from omai's Swiss roll (its height scaled to 10), S-curve, moons and blob generators, and a tilted noisy circle; every embedding is an omai-engine call, run in a background worker. Left: the data seen along two of its axes. Right: the two-dimensional embedding. Colour marks the intrinsic coordinate (position along the roll, the S or the circle, in thirds) or the cluster. On the Swiss roll, PCA and classical MDS (identical here) flatten the layers onto each other; Isomap unrolls the sheet into a long strip ordered by colour for $k = 4$ and $5$ (a few points of the middle third stray from it) and folds it once edges jump between layers, from $k = 6$; its neighbour graph is disconnected on the blobs for every $k$, and on the moons for $k$ below 8, and then it returns no embedding; Laplacian eigenmaps and diffusion maps order the points along the roll but bend the sheet into an arc. t-SNE and UMAP keep neighbourhoods but not the shape. Diffusion maps here use the same $k$-nearest-neighbour graph; kernel PCA uses a Gaussian kernel of width twice the mean distance to the $k$-th neighbour.`}
       readouts={[
         { label: `trustworthiness (k = ${SCORE_K})`, value: formatNumber(fit.trust) },
         { label: `continuity (k = ${SCORE_K})`, value: formatNumber(fit.cont) },

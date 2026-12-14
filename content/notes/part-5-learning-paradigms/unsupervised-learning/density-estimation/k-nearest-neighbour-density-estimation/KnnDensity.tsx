@@ -50,7 +50,7 @@ export function KnnDensity() {
             { name: 'kernel estimate (Silverman)', x: GRID, y: kde, colour: t.tab2, width: 1.5 },
             { name: `${kk}-nearest-neighbour estimate`, x: GRID, y: knn.density, colour: t.tab0, width: 2 },
             {
-              name: 'box of area k/n',
+              name: 'box of area $k/n$',
               x: [x0 - r, x0 - r, x0 + r, x0 + r],
               y: [0, box, box, 0],
               colour: t.fg,
@@ -60,7 +60,7 @@ export function KnnDensity() {
           points([
             { name: 'sample', x: data, y: data.map(() => RUG), colour: t.muted, size: 4, opacity: 0.6 },
             {
-              name: 'k nearest to the query',
+              name: '$k$ nearest to the query',
               x: near,
               y: near.map(() => RUG),
               colour: t.fg,
@@ -80,7 +80,7 @@ export function KnnDensity() {
       width="fill"
       height="auto"
       title="Fixing the count instead of the width"
-      caption="A sample from 0.7 N(0, 1) + 0.3 N(3, 0.5²) (dashed), estimated by k nearest neighbours (blue) and by a Gaussian kernel density estimate with Silverman's bandwidth (green). Drag the vertical line to move the query point: the box spans the interval that reaches the query's k-th nearest neighbour (ink diamonds on the rug), its height is the estimate there, and its area is always k/n. In the gap between the modes and in the tails the box widens and the estimate falls only as 1/|x|, so it stays far above the true density. Small k gives spikes at the data; the estimate's integral over the window exceeds 1 for every k."
+      caption="A sample from $0.7\,\mathcal{N}(0, 1) + 0.3\,\mathcal{N}(3, 0.5^2)$ (grey, dashed), estimated by $k$ nearest neighbours (blue) and by a Gaussian kernel density estimate with Silverman's bandwidth (green). Drag the vertical line to move the query point: the box spans the interval that reaches the query's $k$-th nearest neighbour (ink diamonds on the rug), its height is the estimate there, and its area is always $k/n$. In the gap between the modes and in the tails the box widens and the estimate falls only as $1/|x|$, so it stays far above the true density. Small $k$ gives spikes at the data; the estimate's integral over the window exceeds 1 for every $k$."
       controls={
         <>
           <NumberField

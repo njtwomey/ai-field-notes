@@ -176,10 +176,10 @@ export function LabelModelExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Snorkel Data Programming Label Model"
+      title="The Snorkel data-programming label model"
       purpose="Compare generative covariance label modeling against majority voting and Dawid-Skene aggregation under noisy and correlated labeling functions."
       caption={
-        'Snorkel generative label model vs Majority Vote and Dawid–Skene (Ratner et al., 2017; Ratner et al., 2020). Left: true empirical LF accuracy (blue) against Snorkel’s unsupervised estimates (gold) learned purely from mutual agreements and disagreements without ground truth. Right: resulting accuracy of training labels. When correlated copies exist, majority vote is duped by redundancy, whereas the generative model downweights correlated functions.'
+        'Snorkel’s generative label model against majority vote and Dawid–Skene (Ratner et al., 2017; Ratner et al., 2020). Left: each labelling function’s empirical accuracy (blue dots) against Snorkel’s estimate (orange bars), learned from the functions’ agreements and disagreements without ground truth. Right: the accuracy of the training labels from majority vote (0), Dawid–Skene (1) and the label model (2). When correlated copies exist, majority vote is duped by redundancy, whereas the generative model downweights correlated functions.'
       }
       controls={
         <>

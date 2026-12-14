@@ -47,7 +47,7 @@ export function NceFit() {
         run
           ? [
               lines([
-                { name: 'noise density q', x: run.grid, y: run.noise, colour: t.muted, width: 1.5, dash: 'dotted' },
+                { name: 'noise density $q$', x: run.grid, y: run.noise, colour: t.muted, width: 1.5, dash: 'dotted' },
                 { name: 'true density', x: run.grid, y: run.truth, colour: t.fg, width: 1.5, dash: 'dashed' },
                 {
                   name: 'maximum likelihood',
@@ -104,7 +104,7 @@ export function NceFit() {
           : [],
         {
           figure: fig,
-          x: { label: 'noise points per data point ν', scale: 'log', limits: [0.8, 80] },
+          x: { label: 'noise points per data point $\\nu$', scale: 'log', limits: [0.8, 80] },
           y: { label: 'log of the fitted model’s total mass', limits: [-MASS_LIMIT, MASS_LIMIT] },
         },
       ),
@@ -116,11 +116,11 @@ export function NceFit() {
       width="fill"
       height="auto"
       title="Learning the normaliser by classification"
-      caption="Left: a sample from 0.7 N(0, 1) + 0.3 N(3, 0.5²) (dashed) fitted with the unnormalised model log p̃(x) = θ₁u + θ₂u² + θ₃u³ + θ₄u⁴ + c, u the standardised x. Noise-contrastive estimation (blue) trains a logistic classifier to tell the sample from ν times as many draws of the normal noise q (dotted), with c as one more weight; maximum likelihood (orange) computes the normaliser by quadrature at every step. Right: log ∫ p̃ of the noise-contrastive fit for five noise draws at each ν (values beyond ±0.15 sit on the edge). At a noise width of 1 the fits normalise themselves to within a few hundredths, and the spread shrinks as ν grows. Narrow the noise to 0.5: the data's tails then hold no noise, θ₄ turns positive, so p̃ grows without bound in the tails and has no finite normaliser."
+      caption="Left: a sample from $0.7\,\mathcal{N}(0, 1) + 0.3\,\mathcal{N}(3, 0.5^2)$ (ink, dashed) fitted with the unnormalised model $\log \tilde{p}(x) = \theta_1 u + \theta_2 u^2 + \theta_3 u^3 + \theta_4 u^4 + c$, with $u$ the standardised $x$. Noise-contrastive estimation (blue) trains a logistic classifier to tell the sample from $\nu$ times as many draws of the normal noise $q$ (grey, dotted), with $c$ as one more weight; maximum likelihood (orange) computes the normaliser by quadrature at every step. Right: $\log \int \tilde{p}$ of the noise-contrastive fit for five noise draws at each $\nu$ (blue dots; values beyond $\pm 0.15$ sit on the edge), with the current fit as an ink diamond. At a noise width of 1 the fits normalise themselves to within a few hundredths, and the spread shrinks as $\nu$ grows. Narrow the noise to 0.5: the data's tails then hold no noise, $\theta_4$ turns positive, so $\tilde{p}$ grows without bound in the tails and has no finite normaliser."
       controls={
         <>
           <NumberField
-            label="noise ratio ν"
+            label="noise ratio $\nu$"
             value={nu}
             onChange={(v) => set({ nu: v })}
             min={1}
@@ -138,7 +138,7 @@ export function NceFit() {
             step={0.05}
           />
           <NumberField
-            label="sample size n"
+            label="sample size $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={50}
@@ -161,7 +161,10 @@ export function NceFit() {
       readouts={[
         { label: 'fitted c (noise-contrastive)', value: run ? formatNumber(run.c) : '…' },
         { label: '−log Z of the likelihood fit', value: run ? formatNumber(run.cMle) : '…' },
-        { label: 'log ∫ p̃ of the noise-contrastive fit', value: run ? formatNumber(run.logMass) : '…' },
+        {
+          label: '$\\log \\int \\tilde{p}$ of the noise-contrastive fit',
+          value: run ? formatNumber(run.logMass) : '…',
+        },
         { label: 'ISE, noise-contrastive', value: run ? formatNumber(run.iseNce) : '…' },
         { label: 'ISE, maximum likelihood', value: run ? formatNumber(run.iseMle) : '…' },
       ]}

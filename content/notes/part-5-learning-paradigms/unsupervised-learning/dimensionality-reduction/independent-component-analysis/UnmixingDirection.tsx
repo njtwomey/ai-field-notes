@@ -175,7 +175,7 @@ export function UnmixingDirection() {
       width="fill"
       height="auto"
       title="Finding an independent component by non-Gaussianity"
-      caption="A sine wave and a sawtooth are mixed linearly, then whitened, which leaves the scatter a rotated square. Drag the tip of $\mathbf{w}$, or the line on the kurtosis curve, or press FastICA step. The projection $\mathbf{w}^\top \mathbf{z}$ is a single source exactly where its kurtosis is most negative: along the square's sides. Midway between them it is an equal mix, whose kurtosis is closer to the Gaussian value 0."
+      caption="A sine wave and a sawtooth are mixed linearly, then whitened, which leaves the scatter (blue, top left) a rotated square. Drag the tip of $\mathbf{w}$, or the line on the kurtosis curve (orange, top right, the current direction an ink diamond), or press FastICA step. The bottom panel draws the projection $\mathbf{w}^\top \mathbf{z}$ over time. The projection $\mathbf{w}^\top \mathbf{z}$ is a single source exactly where its kurtosis is most negative: along the square's sides. Midway between them it is an equal mix, whose kurtosis is closer to the Gaussian value 0."
       controls={
         <>
           <NumberField

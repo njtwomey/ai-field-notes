@@ -114,8 +114,8 @@ export function SomUnfolding() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-0.05, 1.05] },
-          y: { label: 'x₂', limits: [-0.05, 1.05] },
+          x: { label: '$x_1$', limits: [-0.05, 1.05] },
+          y: { label: '$x_2$', limits: [-0.05, 1.05] },
         },
       ),
     [run, w, latticeCurve, tk],
@@ -141,8 +141,8 @@ export function SomUnfolding() {
       }
       caption="400 points uniform in the unit square (grey) and the prototypes of the units (blue), joined along the lattice. All units start near the centre. Step through training: while the neighbourhood is wide, each update drags large parts of the lattice together and the map unfolds; as it narrows, units spread to cover the square. A chain of 40 units folds into a curve that fills the square while keeping its order. The topographic error counts points whose two nearest units are not lattice neighbours."
       readouts={[
-        { label: 'learning rate η', value: formatNumber(eta) },
-        { label: 'neighbourhood width σ (lattice units)', value: formatNumber(sigma) },
+        { label: 'learning rate $\\eta$', value: formatNumber(eta) },
+        { label: 'neighbourhood width $\\sigma$ (lattice units)', value: formatNumber(sigma) },
         { label: 'quantisation error', value: formatNumber(q.qe) },
         { label: 'topographic error', value: formatNumber(q.te) },
       ]}

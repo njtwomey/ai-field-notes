@@ -110,11 +110,11 @@ export function ParametricFits() {
       width="fill"
       height="auto"
       title="Three families fitted to one skewed sample"
-      caption="Left: a sample from a gamma distribution with shape 2 and rate 1 (histogram, true density dashed), fitted by maximum likelihood with a normal, a gamma and a log-normal family. Right: each fit's quantile–quantile plot, the sorted sample against the fitted quantiles at levels (i − ½)/n; a correct family puts the points on the diagonal. The normal fit's points curve above the diagonal at both ends: the sample has no negative values and a longer right tail than the fit. The log-normal fit's points fall below the diagonal far to the right, where its tail is heavier than the gamma's. The readouts are the mean log density of 2000 held-out points under each fit, in nats per point (higher is better), with the AIC on the fitting sample. At seed 3, the AICs of the gamma and log-normal fits differ by 1.5 with 20 points and by 121 with 1000."
+      caption="Left: a sample from a gamma distribution with shape 2 and rate 1 (grey histogram, true density ink and dashed), fitted by maximum likelihood with a normal, a gamma and a log-normal family. Right: each fit's quantile–quantile plot, the sorted sample against the fitted quantiles at levels $(i - \tfrac{1}{2})/n$; a correct family puts the points on the diagonal. The normal fit's points curve above the diagonal at both ends: the sample has no negative values and a longer right tail than the fit. The log-normal fit's points fall below the diagonal far to the right, where its tail is heavier than the gamma's. The readouts are the mean log density of 2000 held-out points under each fit, in nats per point (higher is better), with the AIC on the fitting sample. At seed 3, the AICs of the gamma and log-normal fits differ by 1.5 with 20 points and by 121 with 1000."
       controls={
         <>
           <NumberField
-            label="sample size n"
+            label="sample size $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={10}

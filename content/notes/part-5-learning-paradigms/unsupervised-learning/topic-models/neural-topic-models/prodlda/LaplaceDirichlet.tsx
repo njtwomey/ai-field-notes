@@ -10,8 +10,8 @@ import { MathText } from '@/components/content/MathText'
 
 type View = 'simplex' | 'softmax'
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'simplex', label: 'simplex θ' },
-  { value: 'softmax', label: 'softmax basis h' },
+  { value: 'simplex', label: 'simplex $\\theta$' },
+  { value: 'softmax', label: 'softmax basis $h$' },
 ]
 
 const linspace = (a: number, b: number, n: number) => toFlat(linspaceTensor(a, b, n))
@@ -126,8 +126,8 @@ export function LaplaceDirichlet() {
 
   const axis = view === 'simplex' ? SIMPLEX_AXIS : SOFTMAX_AXIS
   const limits = view === 'simplex' ? SIMPLEX_LIMITS : SOFTMAX_LIMITS
-  const xLabel = view === 'simplex' ? 'θ₁' : 'h₁ − h₃'
-  const yLabel = view === 'simplex' ? 'θ₂' : 'h₂ − h₃'
+  const xLabel = view === 'simplex' ? '$\\theta_1$' : '$h_1 - h_3$'
+  const yLabel = view === 'simplex' ? '$\\theta_2$' : '$h_2 - h_3$'
   const fmt = (xs: number[]) => `(${xs.map((x) => formatNumber(x)).join(', ')})`
 
   const dirichletLayer = useMemo(
@@ -159,9 +159,9 @@ export function LaplaceDirichlet() {
       title="The Laplace approximation of a Dirichlet"
       controls={
         <>
-          <NumberField label="α₁" value={a1} onChange={(v) => set({ a1: v })} min={0.3} max={10} step={0.1} />
-          <NumberField label="α₂" value={a2} onChange={(v) => set({ a2: v })} min={0.3} max={10} step={0.1} />
-          <NumberField label="α₃" value={a3} onChange={(v) => set({ a3: v })} min={0.3} max={10} step={0.1} />
+          <NumberField label="$\alpha_1$" value={a1} onChange={(v) => set({ a1: v })} min={0.3} max={10} step={0.1} />
+          <NumberField label="$\alpha_2$" value={a2} onChange={(v) => set({ a2: v })} min={0.3} max={10} step={0.1} />
+          <NumberField label="$\alpha_3$" value={a3} onChange={(v) => set({ a3: v })} min={0.3} max={10} step={0.1} />
           <Choice label="coordinates" value={view} options={VIEWS} onChange={(v) => set({ view: v })} />
           <Toggle label="diagonal covariance (ProdLDA)" value={diagonal} onChange={(v) => set({ diagonal: v })} />
         </>
@@ -170,8 +170,8 @@ export function LaplaceDirichlet() {
         <MathText text="Left: the density of $\Dir(\alphavec)$ for three topics. Right: its Laplace approximation, a logistic normal whose Gaussian lives in the softmax basis $\thetavec = \operatorname{softmax}(\hvec)$. On the simplex, $\theta_3 = 1 - \theta_1 - \theta_2$ and the blank triangle beyond the edge is outside the simplex. In the softmax basis the Dirichlet is always unimodal, which is why the approximation is taken there. With the diagonal switched off, the covariance is the full $\Pmat\,\diag(1/\alphavec)\,\Pmat$; ProdLDA keeps only its diagonal. Colours share one scale, capped at the 98th percentile." />
       }
       readouts={[
-        { label: 'μ₀', value: fmt(mu) },
-        { label: 'diag Σ₀', value: fmt(diag) },
+        { label: '$\\mu_0$', value: fmt(mu) },
+        { label: 'diag $\\Sigma_0$', value: fmt(diag) },
         { label: 'total variation distance', value: formatNumber(tv) },
       ]}
     >

@@ -128,7 +128,7 @@ export function TsneExplorer() {
         </>
       }
       caption="A and B are tight clusters 3 apart; C is four times as wide; D is tight and 12 away from the rest. PCA (right) keeps these proportions. t-SNE (left) separates every cluster but compresses C's extra width and shrinks the relative gap to D, and the picture changes with perplexity. Scrub the iteration slider to watch early exaggeration (the first 100 iterations) pull each cluster together before the layout spreads out."
-      readouts={[{ label: 'KL(P ‖ Q) at this iteration', value: formatNumber(result.kl[at]) }]}
+      readouts={[{ label: '$\\mathrm{KL}(P \\parallel Q)$ at this iteration', value: formatNumber(result.kl[at]) }]}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={720 / 340} narrowAspect={350 / 340} build={buildTsne} />

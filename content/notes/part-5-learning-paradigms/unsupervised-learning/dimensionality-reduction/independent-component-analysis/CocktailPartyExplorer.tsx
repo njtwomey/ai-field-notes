@@ -130,8 +130,8 @@ export function CocktailPartyExplorer() {
         {
           figure: fig,
           title: 'Microphone recordings',
-          x: { label: 'time t', limits: [0, 8] },
-          y: { label: 'microphones x(t)', limits: micRange },
+          x: { label: 'time $t$', limits: [0, 8] },
+          y: { label: 'microphones $x(t)$', limits: micRange },
         },
       ),
     [run, micRange, tk],
@@ -161,8 +161,8 @@ export function CocktailPartyExplorer() {
         {
           figure: fig,
           title: 'FastICA recovered sources (dashed: ground truth)',
-          x: { label: 'time t', limits: [0, 8] },
-          y: { label: 'FastICA y(t)', limits: [-2.6, 2.6] },
+          x: { label: 'time $t$', limits: [0, 8] },
+          y: { label: 'FastICA $y(t)$', limits: [-2.6, 2.6] },
         },
       ),
     [run, now, tk],
@@ -184,8 +184,8 @@ export function CocktailPartyExplorer() {
         {
           figure: fig,
           title: 'PCA principal components',
-          x: { label: 'time t', limits: [0, 8] },
-          y: { label: 'PCA z(t)', limits: [-2.6, 2.6] },
+          x: { label: 'time $t$', limits: [0, 8] },
+          y: { label: 'PCA $z(t)$', limits: [-2.6, 2.6] },
         },
       ),
     [run, tk],
@@ -202,7 +202,7 @@ export function CocktailPartyExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="1 · Signal and noise setup" columns={3}>
             <NumberField
-              label="sample count n"
+              label="sample count $n$"
               value={n}
               onChange={setN}
               min={100}
@@ -241,7 +241,7 @@ export function CocktailPartyExplorer() {
         ...now.aligned.map((a) => ({ label: `FastICA |corr| with ${SOURCE_NAMES[a.source]}`, value: a.r.toFixed(3) })),
         ...run.principal.map((a) => ({ label: `PCA |corr| with ${SOURCE_NAMES[a.source]}`, value: a.r.toFixed(3) })),
       ]}
-      caption="Top panel: 3 microphone signals x₁(t), x₂(t), x₃(t) recording arbitrary linear combinations of 3 independent sources (sine, square, sawtooth) with optional sensor noise. Middle panel: FastICA outputs y(t) (solid) overlaid on true sources (dashed); play the iteration slider to watch the unmixing matrix rotate from a random starting orientation to isolate each voice. Bottom panel: PCA outputs z(t), which remain linear cross-talk mixtures because orthogonal variance alignment cannot unmix non-Gaussian sources."
+      caption="Top: three microphone signals $x_1(t)$, $x_2(t)$, $x_3(t)$ (yellow, pink, dark green), each a random linear combination of three independent sources (a sine, a square wave and a sawtooth) with optional sensor noise. Middle: the FastICA outputs $y(t)$ (solid) over the true sources (dashed), each in its source's colour (sine blue, square orange, sawtooth green). Play or scrub the iterations to watch the unmixing matrix turn from a random start until each output isolates one voice; the figure opens at iteration 25, where it has converged. Bottom: the PCA outputs $z(t)$, which remain mixtures of the sources, because uncorrelated directions of maximum variance do not unmix non-Gaussian sources."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildMics} />

@@ -23,7 +23,7 @@ const INVCAL_EPSILON = 0.05
 
 const GROUPINGS = [
   { value: 'random' as Grouping, label: 'random rows' },
-  { value: 'sorted' as Grouping, label: 'sorted by x₁' },
+  { value: 'sorted' as Grouping, label: 'sorted by $x_1$' },
 ]
 
 const pair = (m: number[]) => `(${formatNumber(m[0])}, ${formatNumber(m[1])})`
@@ -131,8 +131,8 @@ export function MeanMapExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [lo, hi] },
-          y: { label: 'x₂', limits: [lo, hi] },
+          x: { label: '$x_1$', limits: [lo, hi] },
+          y: { label: '$x_2$', limits: [lo, hi] },
         },
       )
     },
@@ -175,7 +175,7 @@ export function MeanMapExplorer() {
             step={0.25}
           />
           <NumberField
-            label="mean-map penalty λ"
+            label="mean-map penalty $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.001}
@@ -186,7 +186,7 @@ export function MeanMapExplorer() {
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
-      caption="Four hundred rows of two Gaussian classes (class 0 centred at (s, 0), class 1 at (0, s)) are grouped into bags, and each bag reveals only its fraction of class 1. Grey dots are the bag means. The mean map solves for the two class means (diamonds) that best explain the bag means by least squares; crosses mark the true class means. Under random bags the bag means lie along the dotted segment between the class means, at the position set by each bag's proportion, and the diamonds land on the crosses: at the defaults the mean map and the oracle both classify 0.925 of the rows. Sorting the rows by x₁ before bagging breaks the assumption that a class looks the same in every bag. The x₁ coordinates of the estimated class means then spread apart (2.58 and −0.71 instead of 1.99 and −0.01) while the x₂ coordinates stay right, and the mean map's accuracy falls to 0.880 and its log loss rises from 0.257 to 0.299. Inverse calibration needs proportions strictly between 0 and 1: with bags of two, every bag is pure or one half, its tolerance tubes contain zero, and it learns no boundary. With few large bags the proportion matrix is close to rank one and the mean-map estimate drifts. Raising λ shrinks the mean-map weights, which tames an overconfident fit when the estimated means are too far apart."
+      caption="Four hundred rows of two Gaussian classes (class 0 centred at $(s, 0)$, class 1 at $(0, s)$, $s$ the class separation) are grouped into bags, and each bag reveals only its fraction of class 1. Grey dots are the bag means. The lines are the boundaries of the mean map (yellow), inverse calibration (pink), the proportion loss (dark green) and logistic regression on the true labels (ink, dashed). The mean map solves for the two class means (ink diamonds) that best explain the bag means by least squares; ink crosses mark the true class means. Under random bags the bag means lie along the dotted segment between the estimated class means, at the position set by each bag's proportion, and the diamonds land on the crosses: at the defaults the mean map and the oracle both classify 0.925 of the rows. Sorting the rows by $x_1$ before bagging breaks the assumption that a class looks the same in every bag. The $x_1$ coordinates of the estimated class means then spread apart (2.58 and −0.71 instead of 1.99 and −0.01) while the $x_2$ coordinates stay right, and the mean map's accuracy falls to 0.880 and its log loss rises from 0.257 to 0.299. Inverse calibration needs proportions strictly between 0 and 1: with bags of two, every bag is pure or one half, its tolerance tubes contain zero, and it learns no boundary. With few large bags the proportion matrix is close to rank one and the mean-map estimate drifts. Raising $\lambda$ shrinks the mean-map weights, which tames an overconfident fit when the estimated means are too far apart."
       readouts={[
         { label: 'bags', value: String(data.pi.length) },
         { label: 'accuracy (mean map / InvCal / proportion loss / oracle)', value: triple((s) => s.accuracy) },

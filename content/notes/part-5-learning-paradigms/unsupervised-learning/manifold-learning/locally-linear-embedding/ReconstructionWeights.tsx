@@ -93,7 +93,7 @@ export function ReconstructionWeights() {
             },
             { name: 'point', x: [query[0]], y: [query[1]], colour: tk.fg, size: 10 },
             {
-              name: 'reconstruction Σ wⱼ xⱼ',
+              name: 'reconstruction $\\sum_j w_j x_j$',
               x: [local.rebuilt[0]],
               y: [local.rebuilt[1]],
               colour: tk.tab1,
@@ -102,7 +102,7 @@ export function ReconstructionWeights() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: BOX }, y: { label: 'x₂', limits: BOX } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: BOX }, y: { label: '$x_2$', limits: BOX } },
       )
     },
     [data, local, query, tk],
@@ -131,7 +131,7 @@ export function ReconstructionWeights() {
             onChange={(sampling) => set({ sampling })}
           />
           <NumberField
-            label="k (neighbours)"
+            label="$k$ (neighbours)"
             value={state.k}
             onChange={(k) => set({ k })}
             min={2}
@@ -141,7 +141,7 @@ export function ReconstructionWeights() {
             ladder={[3, 5, 8, 10]}
           />
           <NumberField
-            label="regularisation ε"
+            label="regularisation $\varepsilon$"
             value={state.reg}
             onChange={(reg) => set({ reg })}
             min={0.000001}
@@ -151,10 +151,10 @@ export function ReconstructionWeights() {
           />
         </>
       }
-      caption="Left: 40 points on an arc of radius 2. Drag the ink point: its k nearest sample points carry the weights printed inside the arc and joined to them by faint lines (engine barycentreWeights, regularised by ε times the trace of the local Gram matrix), and the orange diamond is their weighted sum. With more neighbours than the 2 dimensions need, many weight vectors rebuild the point exactly, and ε picks the smallest; a large ε flattens the weights toward 1/k and the reconstruction drifts. Right: the one-dimensional LLE coordinate of every sample point against its arc length. Sampled at random, the points fall into clumps: with k = 5 the neighbour graph splits into 3 pieces and the coordinate jumps between them (correlation below 0.8); k = 8 joins them (0.9996). Evenly spaced points embed correctly from k = 3."
+      caption="Left: 40 points on an arc of radius 2. Drag the ink point: its $k$ nearest sample points (blue) carry the weights printed inside the arc and joined to them by faint lines (engine barycentreWeights, regularised by $\varepsilon$ times the trace of the local Gram matrix), and the orange diamond is their weighted sum. With more neighbours than the 2 dimensions need, many weight vectors rebuild the point exactly, and $\varepsilon$ picks the smallest; a large $\varepsilon$ flattens the weights toward $1/k$ and the reconstruction drifts. Right: the one-dimensional LLE coordinate of every sample point against its arc length. Sampled at random, the points fall into clumps: with $k = 5$ the neighbour graph splits into 3 pieces and the coordinate jumps between them (correlation below 0.8); $k = 8$ joins them (0.9996). Evenly spaced points embed correctly from $k = 3$."
       readouts={[
         { label: 'reconstruction error', value: formatNumber(local.error) },
-        { label: 'Σ wⱼ', value: formatNumber(local.w.reduce((s, v) => s + v, 0)) },
+        { label: '$\\sum_j w_j$', value: formatNumber(local.w.reduce((s, v) => s + v, 0)) },
         { label: 'graph components', value: String(global.components) },
         { label: 'correlation with arc length', value: formatNumber(corr) },
       ]}
