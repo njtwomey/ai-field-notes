@@ -85,7 +85,7 @@ export function PSplineExplorer() {
       width="fill"
       height="auto"
       title="A P-spline and its polynomial limit"
-      caption="One hundred points from $\sin(2\pi x) + 2x^2$ plus noise, fitted with $p$ cubic B-splines on equally spaced knots and a $d$-th order difference penalty on their coefficients (dark markers, placed at each B-spline's peak). As $\lambda$ grows the coefficients are forced onto a polynomial of degree $d - 1$ in $k$, and the fit tends to the dashed least-squares polynomial of degree $d - 1$. The sums $\sum x^k(\hat{y} - y)$ are zero for every $k$ below $d$, whatever $\lambda$ and $p$."
+      caption="One hundred points from $\sin(2\pi x) + 2x^2$ plus noise, fitted with $p$ cubic B-splines on equally spaced knots and a $d$-th order difference penalty on their coefficients (ink diamonds, placed at each B-spline's peak). As $\lambda$ grows the coefficients are forced onto a polynomial of degree $d - 1$ in $k$, and the fit tends to the dashed least-squares polynomial of degree $d - 1$. The sums $\sum x^k(\hat{y} - y)$ are zero for every $k$ below $d$, whatever $\lambda$ and $p$."
       controls={
         <>
           <NumberField

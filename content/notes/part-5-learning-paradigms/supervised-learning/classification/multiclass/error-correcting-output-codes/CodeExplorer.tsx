@@ -133,16 +133,7 @@ export function CodeExplorer() {
       width="fill"
       height="auto"
       title="Redundant codes buy robustness to bit errors"
-      caption={
-        <>
-          Each row of the matrix is a class's codeword and each column one binary classifier (red +1, blue −1, grey 0:
-          the classifier never sees that class). The chart assumes every classifier is wrong independently with
-          probability p and decodes to the nearest codeword, zeros counting 1/2 and ties broken at random; a classifier
-          asked about a class it never saw answers with a fair coin. Real classifiers share features and training data,
-          so their errors are correlated and the curves are optimistic. Codes of up to 14 columns are enumerated
-          exactly; longer ones use 300 simulated inputs per class. Drag the vertical line to move p.
-        </>
-      }
+      caption="Each row of the matrix is a class's codeword and each column one binary classifier (red +1, blue −1, grey 0: the classifier never sees that class). The chart assumes every classifier is wrong independently with probability $p$ and decodes to the nearest codeword, zeros counting 1/2 and ties broken at random; a classifier asked about a class it never saw answers with a fair coin. Real classifiers share features and training data, so their errors are correlated and the curves are optimistic. Codes of up to 14 columns are enumerated exactly; longer ones use 300 simulated inputs per class. Drag the vertical line to move $p$."
       controls={
         <>
           <NumberField

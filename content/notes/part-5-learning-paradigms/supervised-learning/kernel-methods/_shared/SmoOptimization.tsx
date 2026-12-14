@@ -225,7 +225,7 @@ export function SmoOptimization() {
           </ControlPanel>
         </div>
       }
-      caption="Step through the run: the line highlights the working pair (xᵢ, xⱼ) updated at this step; ringed points have αᵢ > 0 (support vectors). The heatmap shows the continuous decision field f(x) with the solid ink curve as the decision boundary f(x) = 0. Below, the KKT optimality gap m(α) − M(α) contracts steadily until it meets the tolerance 10⁻³, where optimization terminates."
+      caption="Step through the run: the ink line joins the working pair $(\xvec_i, \xvec_j)$ updated at this step; ringed points have $\alpha_i > 0$ (support vectors). The heatmap is the decision function $f(\xvec)$, and the solid ink curve is the decision boundary $f(\xvec) = 0$. Below, the KKT gap $m(\alphavec) - M(\alphavec)$ falls until it drops below the solver's tolerance $10^{-3}$, where the optimisation stops."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={1.6} build={buildField} />

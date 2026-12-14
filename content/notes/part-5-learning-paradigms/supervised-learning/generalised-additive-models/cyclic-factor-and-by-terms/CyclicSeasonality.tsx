@@ -99,16 +99,7 @@ export function CyclicSeasonality() {
       width="fill"
       height="auto"
       title="Day-of-year seasonality: cyclic versus ordinary spline"
-      caption={
-        <>
-          Two hundred noisy observations of a seasonal cycle, plotted for two consecutive years because day of year
-          wraps from 365 back to 0. Both fits use k evenly spaced cubic B-splines and a second-difference penalty. The
-          ordinary spline treats 31 December and 1 January as the two far ends of its range, so it jumps where the years
-          meet. The cyclic spline wraps its basis and its penalty around the circle, so its value, slope and curvature
-          match at the join. As λ grows the cyclic fit flattens to the mean, while the ordinary fit tends to a straight
-          line with a jump of its full rise at the boundary.
-        </>
-      }
+      caption="Two hundred noisy observations of a seasonal cycle, plotted for two consecutive years because day of year wraps from 365 back to 0. Both fits use $k$ evenly spaced cubic B-splines and a second-difference penalty. The ordinary spline treats 31 December and 1 January as the two far ends of its range, so it jumps where the years meet. The cyclic spline wraps its basis and its penalty around the circle, so its value, slope and curvature match at the join. As $\lambda$ grows the cyclic fit flattens to the mean, while the ordinary fit tends to a straight line with a jump of its full rise at the boundary."
       controls={
         <>
           <NumberField

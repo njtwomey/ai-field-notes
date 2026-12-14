@@ -176,7 +176,7 @@ export function HgpReplicates() {
       width="fill"
       height="auto"
       title="Replicates sharing one latent function"
-      caption="Four replicates of one curve, twelve noisy points each; replicate 4 is observed only on [0, 5]. The ink line is the posterior mean of the shared function $g$ (squared exponential kernel $k_g$), with dashed grey lines two posterior standard deviations either side. The coloured line and band are the posterior of the chosen replicate $f_j$ (Matérn 3/2 deviation kernel $k_f$). With $\sigma_f = 0$ every replicate equals $g$ (complete pooling). A large $\sigma_f$ relative to $\sigma_n$ lets $f_j$ follow its own points and shrinks it toward $g$ only where it has no data, as on the right half of replicate 4. The button maximises $\ln p(\hat{y})$ over all five sliders."
+      caption="Four replicates of one curve, twelve noisy points each; replicate 4 is observed only on [0, 5]. The ink line is the posterior mean of the shared function $g$ (squared exponential kernel $k_g$), with dashed grey lines two posterior standard deviations either side. The coloured solid and dashed lines are the posterior mean and two standard deviations of the chosen replicate $f_j$ (Matérn 3/2 deviation kernel $k_f$). With $\sigma_f = 0$ every replicate equals $g$ (complete pooling). A large $\sigma_f$ relative to the noise sd $\tau^{-1/2}$ lets $f_j$ follow its own points and shrinks it toward $g$ only where it has no data, as on the right half of replicate 4. The button maximises $\ln p(\hat{y})$ over all five sliders."
       controls={
         <>
           <Choice

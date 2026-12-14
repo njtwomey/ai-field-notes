@@ -104,7 +104,7 @@ export function WlSubtreeKernel() {
       width="fill"
       height="auto"
       title="Weisfeiler-Lehman subtree features of two molecules"
-      caption={`Heavy-atom graphs with the atom symbol as each node's starting label. Each round of Weisfeiler-Lehman relabelling gives an atom a new colour for each distinct pair of its old colour and the sorted list of its neighbours' old colours, numbered jointly over both molecules, so equal numbers mean equal rooted subtrees. The atoms show their colour after the last round. The bars count each colour of rounds 0 to h in each molecule; the kernel is the dot product of the two count vectors, summed over the rounds. Ethanol and dimethyl ether share their round-0 counts and nothing after; the propanols share two round-1 colours; decalin and bicyclopentyl have equal counts in every round, so the kernel calls them identical.`}
+      caption={`Heavy-atom graphs with the atom symbol as each node's starting label. Each round of Weisfeiler-Lehman relabelling gives an atom a new colour for each distinct pair of its old colour and the sorted list of its neighbours' old colours, numbered jointly over both molecules, so equal numbers mean equal rooted subtrees. The atoms show their colour after the last round. The bars count each colour of rounds 0 to $h$ in each molecule; the kernel is the dot product of the two count vectors, summed over the rounds. Ethanol and dimethyl ether share their round-0 counts and nothing after; the propanols share two round-1 colours; decalin and bicyclopentyl have equal counts in every round, so the kernel calls them identical.`}
       controls={
         <>
           <Select label="molecules" value={values.pair} options={PAIR_OPTIONS} onChange={(v) => set({ pair: v })} />

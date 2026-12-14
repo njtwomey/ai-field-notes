@@ -106,7 +106,7 @@ export function FisherProjection() {
       width="fill"
       height="auto"
       title="Fisher's criterion: the direction that separates the projected classes"
-      caption="Two Gaussian classes with a shared covariance (the worked example: true means (0, 0) and (2, 1), correlation 0.5). Drag the handle around the circle to turn the direction w; the right panel shows the two classes projected onto it. Separation is the distance between the projected class means in units of the projected within-class standard deviation, whose square is Fisher's criterion up to a constant. It peaks at Fisher's direction (dashed), found by omai's linear discriminant, which is not the direction of the difference of means (dotted): the correlation tilts it towards the horizontal."
+      caption="Two Gaussian classes with a shared covariance (the worked example: true means (0, 0) and (2, 1), correlation 0.5). Drag the handle around the circle to turn the direction $\wvec$; the right panel shows the two classes projected onto it. Separation is the distance between the projected class means in units of the projected within-class standard deviation, whose square is Fisher's criterion up to a constant. It peaks at Fisher's direction (dashed), found by omai's linear discriminant, which is not the direction of the difference of means (dotted): the correlation tilts it towards the horizontal."
       controls={
         <>
           <NumberField

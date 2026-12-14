@@ -86,7 +86,7 @@ export function LooShortcut() {
       width="fill"
       height="auto"
       title="Leave-one-out cross-validation from one inverse"
-      caption="Top: kernel ridge regression on 30 noisy draws of sin(πx)/(πx) (blue), and for every point the prediction of the model refitted without it (orange diamonds), read off one inverse as yᵢ − [Py]ᵢ/Pᵢᵢ. Bottom: the leave-one-out error from that formula over 51 penalties, the training error, and ink diamonds for the leave-one-out error computed the slow way, by 30 refits at each of six penalties; the diamonds sit on the curve. Drag the vertical line to change λ. The training error keeps falling as λ shrinks while the leave-one-out error turns up below λ ≈ 0.04."
+      caption="Top: kernel ridge regression on 30 noisy draws of $\sin(\pi x)/(\pi x)$ (blue), and for every point the prediction of the model refitted without it (orange diamonds), read off one inverse as $y_i - [\Pmat \yvec]_i / P_{ii}$. Bottom: the leave-one-out error from that formula over 51 penalties, the training error, and ink diamonds for the leave-one-out error computed the slow way, by 30 refits at each of six penalties; the diamonds sit on the curve. Drag the vertical line to change $\lambda$. The training error keeps falling as $\lambda$ shrinks while the leave-one-out error turns up below $\lambda \approx 0.04$."
       controls={
         <>
           <NumberField

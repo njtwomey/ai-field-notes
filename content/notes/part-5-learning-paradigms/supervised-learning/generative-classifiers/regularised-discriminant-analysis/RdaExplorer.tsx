@@ -121,8 +121,8 @@ export function RdaExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Regularised discriminant analysis over α and γ"
-      caption="Three Gaussian classes with unequal covariances and a small training sample. The left map is the 5-fold cross-validated error of RDA at each (α, γ); the middle map is its error on 3,000 fresh points, which a practitioner never sees, accurate to about ±0.005. Diamonds mark the lowest cell of each map. Drag the handle on either map to choose (α, γ); the right panel shows that fit's decision regions. The corners are named rules: (0, 0) is LDA, (1, 0) is QDA, (0, 1) is nearest mean with prior offsets. Change the sample to see how far the cross-validated choice moves between training sets of the same size."
+      title="Regularised discriminant analysis over $\alpha$ and $\gamma$"
+      caption="Three Gaussian classes with unequal covariances and a small training sample. The left map is the 5-fold cross-validated error of RDA at each $(\alpha, \gamma)$; the middle map is its error on 3,000 fresh points, which a practitioner never sees, accurate to about $\pm 0.005$. Diamonds mark the lowest cell of each map. Drag the handle on either map to choose $(\alpha, \gamma)$; the right panel shows that fit's decision regions. The corners are named rules: (0, 0) is LDA, (1, 0) is QDA, (0, 1) is nearest mean with prior offsets. Change the sample to see how far the cross-validated choice moves between training sets of the same size."
       controls={
         <>
           <NumberField

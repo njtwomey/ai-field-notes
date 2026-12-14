@@ -80,16 +80,7 @@ export function SoftmaxRegions() {
       width="fill"
       height="auto"
       title="Decision regions of a softmax regression"
-      caption={
-        <>
-          Three Gaussian blobs and the multinomial logistic regression fitted to them by Newton&apos;s method. Each
-          point of the plane takes the colour of its most probable class, faded towards the background where the largest
-          probability is near 1/3; the edges between regions are straight lines, because the log-odds of any two classes
-          are linear in x. Drag the three centres. With no penalty, class 1 is the baseline and its weights are zero.
-          Pull the blobs apart until they separate: the weights grow without bound and the cross-entropy falls to zero.
-          A small ridge penalty α keeps the weights finite and gives every class its own weights.
-        </>
-      }
+      caption="Three Gaussian blobs and the multinomial logistic regression fitted to them by Newton's method. Each point of the plane takes the colour of its most probable class, faded towards the background where the largest probability is near 1/3; the edges between regions are straight lines, because the log-odds of any two classes are linear in $\xvec$. Drag the three centres. With no penalty, class 1 is the baseline and its weights are zero. Pull the blobs apart until they separate: the weights grow without bound and the cross-entropy falls to zero. A small ridge penalty $\alpha$ keeps the weights finite and gives every class its own weights."
       controls={
         <>
           <NumberField

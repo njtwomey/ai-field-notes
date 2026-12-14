@@ -237,18 +237,7 @@ export function GamlssFit() {
           <Player controller={playback} stamp={(f) => `RS cycle ${f}`} />
         </div>
       }
-      caption={
-        <>
-          Synthetic growth data: a measurement against age drawn from a Box–Cox Cole–Green law whose median, spread and
-          skewness all change with age. Choose a family and which parameters get a P-spline smooth (12 basis functions,
-          λ by local maximum likelihood), press Fit, then step through the RS cycles. Top: the data with the fitted 3rd,
-          10th, 25th, 50th, 75th, 90th and 97th centiles (thin), the median (thick) and the true 3rd, 50th and 97th
-          centiles (dashed). Middle: the fitted parameter curves, with the truth dashed where the family&apos;s
-          parameter means the same thing. Bottom: the global deviance per cycle. A Normal with constant σ follows the
-          centre of the data, but its centiles are parallel and miss the growing, right-skewed spread; BCCG with smooth
-          μ, σ and ν puts about 3% of the data below its 3rd centile and 3% above its 97th at every age.
-        </>
-      }
+      caption="Synthetic growth data: a measurement against age drawn from a Box–Cox Cole–Green law whose median, spread and skewness all change with age. Choose a family and which parameters get a P-spline smooth (12 basis functions, $\lambda$ by local maximum likelihood), press Fit, then step through the RS cycles. Top: the data with the fitted 3rd, 10th, 25th, 50th, 75th, 90th and 97th centiles (thin), the median (thick) and the true 3rd, 50th and 97th centiles (dashed). Middle: the fitted parameter curves, with the truth dashed where the family's parameter means the same thing. Bottom: the global deviance per cycle. A Normal with constant $\sigma$ follows the centre of the data, but its centiles are parallel and miss the growing, right-skewed spread; BCCG with smooth $\mu$, $\sigma$ and $\nu$ puts about 3% of the data below its 3rd centile and 3% above its 97th at every age."
       readouts={[
         {
           label: 'cycle',

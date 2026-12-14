@@ -117,7 +117,7 @@ export function MulticlassReductions({ initial = 'ovr-argmax' }: { initial?: Met
     <FigureFrame
       width="fill"
       height="auto"
-      title="Four classes, five multiclass rules"
+      title="Four classes, six multiclass rules"
       caption={
         <>
           Four Gaussian classes of 40 points each; every binary classifier is a ridge-penalised linear logistic
@@ -125,9 +125,9 @@ export function MulticlassReductions({ initial = 'ovr-argmax' }: { initial?: Met
           classifier claims them, or the one-versus-one votes or the Hamming distances to the codewords tie. Dark grey
           cells are claimed by several one-versus-rest classifiers. The output code is the exhaustive code for four
           classes (7 columns, any two codewords 4 bits apart), decoded by Hamming distance or by the summed logistic
-          loss. The coloured lines are the one-versus-rest boundaries. Class 2 lies between classes 1 and 3, so no line
-          separates class 2 from the rest. Training accuracy breaks ties at random. Drag a class mean to move its
-          cluster.
+          loss. Under the two one-versus-rest rules the coloured lines are the one-versus-rest boundaries. Class 2 lies
+          between classes 1 and 3, so no line separates class 2 from the rest. Training accuracy breaks ties at random.
+          Drag a class mean to move its cluster.
         </>
       }
       controls={

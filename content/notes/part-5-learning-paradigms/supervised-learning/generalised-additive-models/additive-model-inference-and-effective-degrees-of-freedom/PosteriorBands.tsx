@@ -119,15 +119,7 @@ export function PosteriorBands() {
       width="fill"
       height="auto"
       title="Posterior bands and draws for a penalised spline"
-      caption={
-        <>
-          A cubic spline with 20 B-splines and the penalty λ∫f″², fitted to 100 points. The band is f̂(x) ± 1.96 standard
-          errors from the posterior covariance (BᵀB + λS)⁻¹σ̂², and the light curves are draws of f from that posterior;
-          the draws slider sets how many. At small λ the band is wide and the draws wiggle; at large λ the band narrows
-          around a straight line and misses the truth. The readout reports the fraction of the x grid where the band
-          contains the true curve: its average over many data sets is close to 95% near the REML choice of λ.
-        </>
-      }
+      caption="A cubic spline with 20 B-splines and the penalty $\lambda \int f''(x)^2 \, dx$, fitted to 100 points. The band is $\hat{f}(x) \pm 1.96$ standard errors from the posterior covariance $(\Bmat^\top \Bmat + \lambda \Smat)^{-1} \hat\sigma^2$, and the light curves are draws of $f$ from that posterior; the draws slider sets how many. At small $\lambda$ the band is wide and the draws wiggle; at large $\lambda$ the band narrows around a straight line and misses the truth. The readout reports the fraction of the $x$ grid where the band contains the true curve: its average over many data sets is close to 95% near the REML choice of $\lambda$."
       controls={
         <>
           <NumberField

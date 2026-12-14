@@ -69,15 +69,7 @@ export function VarianceFunction() {
       width="fill"
       height="auto"
       title="Which variance function do the counts follow?"
-      caption={
-        <>
-          {r.label}. A Poisson regression is fitted by IRLS; the observations are cut into twelve bins of the fitted
-          mean, and each diamond is the bin&apos;s mean squared residual against its mean fitted value, on log–log axes.
-          The Poisson line has slope 1 through the origin, quasi-Poisson shifts it up by the Pearson dispersion φ̂, and
-          NB2 (with α by maximum likelihood) bends from slope 1 to slope 2. On the bike data the squared residuals sit
-          two to three orders of magnitude above the Poisson line.
-        </>
-      }
+      caption={`${r.label}. A Poisson regression is fitted by IRLS; the observations are cut into twelve bins of the fitted mean, and each diamond is the bin's mean squared residual against its mean fitted value, on log–log axes. The Poisson line has slope 1 through the origin, quasi-Poisson shifts it up by the Pearson dispersion $\\hat\\phi$, and NB2 (with $\\alpha$ by maximum likelihood) bends from slope 1 to slope 2. On the bike data the squared residuals sit two to three orders of magnitude above the Poisson line.`}
       controls={
         <>
           <Choice

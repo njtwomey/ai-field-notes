@@ -104,7 +104,7 @@ export function SparseGp() {
       width="fill"
       height="auto"
       title="Inducing points"
-      caption="One hundred noisy points, the exact GP posterior (green dashed mean, grey ±2 sd) and a sparse approximation through M inducing inputs (blue). The ink markers are the inducing variables u = f(z); drag them sideways to move the inducing inputs. VFE and FITC keep the full prior variance away from the inducing inputs, so their bands widen there; SoR uses only the M basis functions, so its band collapses between and beyond them. The VFE bound is always below the exact log marginal likelihood, and the gap is the trace term: crowd the inducing inputs into one region and watch it grow. The SoR marginal likelihood, which DTC shares, is not a bound: at the default setting it exceeds the exact value."
+      caption="One hundred noisy points, the exact GP posterior (green dashed mean, grey $\pm 2$ sd) and a sparse approximation through $M$ inducing inputs (blue). The ink markers are the inducing variables $\uvec = f(\zvec)$; drag them sideways to move the inducing inputs. VFE and FITC keep the full prior variance away from the inducing inputs, so their bands widen there; SoR uses only the $M$ basis functions, so its band collapses between and beyond them. The VFE bound is always below the exact log marginal likelihood, and the gap is the trace term: crowd the inducing inputs into one region and watch it grow. The SoR marginal likelihood, which DTC shares, is not a bound: at the default setting it exceeds the exact value."
       controls={
         <>
           <Select label="approximation" value={state.method} options={METHODS} onChange={(method) => set({ method })} />

@@ -197,7 +197,7 @@ export function KernelApproximation() {
       width="fill"
       height="auto"
       title="Kernel ridge regression on m features"
-      caption="Top: 300 noisy draws of $\sin(\pi x)/(\pi x)$, 85% of them crowded into [−5, −1], fitted by exact kernel ridge regression (dashed) and by ridge regression on $m$ explicit features of the same Gaussian kernel. Diamonds under the curve mark the Nyström landmarks. Bottom left: relative error of the approximate Gram matrix; bottom right: error against the true function on held-out inputs from the same distribution, each averaged over three draws of the features. Drag the vertical line in either lower panel to change $m$. Uniform landmarks fall mostly in the dense region and miss the sparse one; leverage-score landmarks spread out and reach the exact test error at $m = 32$, while random Fourier features still have a Gram error near 0.5 there."
+      caption="Top: 300 noisy draws of $\sin(\pi x)/(\pi x)$, 85% of them crowded into $[-5, -1]$, fitted by exact kernel ridge regression (dashed) and by ridge regression on $m$ explicit features of the same Gaussian kernel. Diamonds under the curve mark the Nyström landmarks. Bottom left: relative error of the approximate Gram matrix; bottom right: error against the true function on held-out inputs from the same distribution, each averaged over three draws of the features. Drag the vertical line in either lower panel to change $m$. Uniform landmarks fall mostly in the dense region and miss the sparse one; leverage-score landmarks spread out and reach the exact test error at $m = 32$, while random Fourier features still have a Gram error near 0.5 there."
       controls={
         <>
           <NumberField

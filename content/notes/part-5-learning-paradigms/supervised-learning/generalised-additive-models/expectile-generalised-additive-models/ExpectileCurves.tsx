@@ -109,16 +109,7 @@ export function ExpectileCurves() {
       width="fill"
       height="auto"
       title="Expectile curves by asymmetric least squares"
-      caption={
-        <>
-          Three hundred points with a sinusoidal mean and a spread that grows from left to right. Grey curves are
-          P-spline expectile fits at τ = 0.05, 0.25, 0.5, 0.75 and 0.95; the τ = 0.5 curve is the ordinary mean fit. The
-          coloured curve is the fit at the chosen τ, and the dashed curve is the true τ-expectile of the Gaussian
-          conditional distribution. The curves fan out where the noise is large. The readouts show the share of points
-          below the fitted curve and the quantile level that the true τ-expectile corresponds to: for Gaussian noise the
-          0.9-expectile is only about the 0.81-quantile.
-        </>
-      }
+      caption="Three hundred points with a sinusoidal mean and a spread that grows from left to right. Grey curves are P-spline expectile fits at $\tau = 0.05$, 0.25, 0.5, 0.75 and 0.95; the $\tau = 0.5$ curve is the ordinary mean fit. The coloured curve is the fit at the chosen $\tau$, and the dashed curve is the true $\tau$-expectile of the Gaussian conditional distribution. The curves fan out where the noise is large. The readouts show the share of points below the fitted curve and the quantile level that the true $\tau$-expectile corresponds to: for Gaussian noise the 0.9-expectile is only about the 0.81-quantile."
       controls={
         <>
           <NumberField

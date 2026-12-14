@@ -89,16 +89,7 @@ export function SmoothingSelection() {
       width="fill"
       height="auto"
       title="Choosing λ by GCV and REML"
-      caption={
-        <>
-          A cubic regression spline with 20 basis functions and the penalty λ∫f″², fitted to 100 noisy points. The left
-          panel plots three criteria against log₁₀ λ, each rescaled to run from 0 at its minimum to 1: exact
-          leave-one-out cross-validation, GCV and REML. Drag the vertical line to fit at any λ. Draw new samples with
-          the seed: the GCV choice jumps around more than the REML choice, and on some samples (seeds 17 and 29) lands
-          on a much smaller λ whose fit follows the noise. Raising γ above 1 counts each effective degree of freedom γ
-          times in GCV and moves its choice towards smoother fits.
-        </>
-      }
+      caption="A cubic regression spline with 20 basis functions and the penalty $\lambda \int f''(x)^2 \, dx$, fitted to 100 noisy points. The left panel plots three criteria against $\log_{10} \lambda$, each rescaled to run from 0 at its minimum to 1: exact leave-one-out cross-validation, GCV and REML. Drag the vertical line to fit at any $\lambda$. Draw new samples with the seed: the GCV choice jumps around more than the REML choice, and on some samples (seeds 17 and 29) lands on a much smaller $\lambda$ whose fit follows the noise. Raising $\gamma$ above 1 counts each effective degree of freedom $\gamma$ times in GCV and moves its choice towards smoother fits."
       controls={
         <>
           <NumberField

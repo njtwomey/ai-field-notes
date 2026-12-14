@@ -64,7 +64,7 @@ export function FontPipeline() {
       height="auto"
       exportFormats={[]}
       title="From font files to a manifold of fonts"
-      caption="Stage 1 matches every character across all fonts at once, so that sample i of an outline is the same place on the glyph in every font. Stage 2 stacks the matched outlines of all characters into one vector per font and fits a GP-LVM. Any latent point x then generates a complete font through the Gaussian process mean."
+      caption="Stage 1 matches every character across all fonts at once, so that sample $i$ of an outline is the same place on the glyph in every font. Stage 2 stacks the matched outlines of all characters into one vector per font and fits a GP-LVM. Any latent point $\xvec$ then generates a complete font through the Gaussian process mean."
     >
       <Diagram
         spec={spec}

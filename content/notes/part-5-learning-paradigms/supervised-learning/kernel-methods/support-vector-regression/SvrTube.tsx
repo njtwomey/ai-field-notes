@@ -117,7 +117,7 @@ export function SvrTube() {
       width="fill"
       height="auto"
       title="Support vector regression on a noisy sinc"
-      caption="Top: the SVR fit (blue) with its tube of half-width ε, on 60 noisy draws of sin(πx)/(πx). Grey points lie inside the tube and have β = 0; ink diamonds sit on its edge with 0 < |β| < C; orange diamonds lie outside with |β| = C. Only the diamonds enter the fit. Green is kernel ridge regression with the same kernel and penalty 1/(2C). Bottom: the ε-insensitive loss against the squared loss, with every training residual marked; drag the vertical line to change ε. At the defaults 22 of the 60 points are support vectors; widening the tube to ε = 0.2 leaves 7."
+      caption="Top: the SVR fit (blue) with its tube of half-width $\varepsilon$, on 60 noisy draws of $\sin(\pi x)/(\pi x)$. Grey points lie inside the tube and have $\beta = 0$; ink diamonds sit on its edge with $0 < \abs{\beta} < C$; orange diamonds lie outside with $\abs{\beta} = C$. Only the diamonds enter the fit. Green is kernel ridge regression with the same kernel and penalty $1/(2C)$. Bottom: the $\varepsilon$-insensitive loss against the squared loss, with every training residual marked; drag the vertical line to change $\varepsilon$. At the defaults 22 of the 60 points are support vectors; widening the tube to $\varepsilon = 0.2$ leaves 7."
       controls={
         <>
           <NumberField

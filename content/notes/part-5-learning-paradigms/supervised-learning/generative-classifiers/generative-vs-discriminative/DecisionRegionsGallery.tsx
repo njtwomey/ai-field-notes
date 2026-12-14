@@ -202,7 +202,7 @@ export function DecisionRegionsGallery() {
           </ControlPanel>
         </div>
       }
-      caption="Drag the query handle around the plane to inspect live class assignment and posteriors. Generative models (Naive Bayes, LDA) project rigid ellipsoidal or linear Gaussian distributions that struggle with interleaved moons or XOR, whereas flexible discriminative models (RBF SVM, k-NN, Random Forest) conform tightly to nonlinear boundaries."
+      caption="Drag the query handle to read the predicted class and the posterior probabilities at that point. Gaussian naive Bayes, LDA and QDA model each class as one Gaussian, so their boundaries are straight lines (LDA) or conics, which cannot follow interleaved moons. The flexible discriminative models (the RBF SVM, k-nearest neighbours, trees and their ensembles) bend their boundaries around the data; the linear ones (logistic regression, the perceptron, the linear SVM) draw straight boundaries like LDA. Ink diamonds mark the query's 7 nearest neighbours under k-nearest neighbours and the support vectors under the RBF SVM."
     >
       <ResponsiveChart
         aspect={720 / 400}

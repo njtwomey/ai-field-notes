@@ -32,7 +32,7 @@ export function SigmoidExplorer() {
       width="fill"
       height="auto"
       title="The logistic function"
-      caption="The weight sets the steepness. The bias shifts the point where the probability crosses 0.5, at x = −b/w. Drag the dashed line to move that point; the bias follows."
+      caption="The weight sets the steepness. The bias shifts the point where the probability crosses 0.5, at $x = -b/w$. Drag the vertical dashed line to move that point; the bias follows."
       controls={
         <>
           <NumberField label="weight w" value={w} onChange={(v) => set({ w: v })} min={-4} max={4} step={0.1} />

@@ -180,7 +180,7 @@ export function StarAnomaly() {
       width="fill"
       height="auto"
       title="Scoring phase-folded light curves with a class HGP"
-      caption="Eighteen synthetic stars, six per class, each on 40 phase points. Left: the five undistorted Cepheid-like stars (grey), the predictive mean and ±2 sd band of a new replicate under the HGP fitted to them (ink), and the sixth star distorted by the slider. Right: every star's anomaly score S(y) = −ln p(y | other stars of its class), computed leave-one-out. Both kernels are Matérn 3/2 and the hyperparameters are the generating values. The phase-shift distortion moves the curve by d/2 of a cycle; a small shift is flagged more strongly than a large change of shape, because the model compares curves point by point in phase."
+      caption="Eighteen synthetic stars, six per class, each on 40 phase points. Left: the five undistorted Cepheid-like stars (grey), the predictive mean (ink) and $\pm 2$ sd (ink dashed) of a new replicate under the HGP fitted to them, and the sixth star, distorted by the chosen distortion and amount $d$. Right: every star's anomaly score $S(\yvec) = -\ln p(\yvec \mid \text{other stars of its class})$, computed leave-one-out. Both kernels are Matérn 3/2 and the hyperparameters are the generating values. The phase-shift distortion moves the curve by $d/2$ of a cycle; a small shift is flagged more strongly than a large change of shape, because the model compares curves point by point in phase."
       controls={
         <>
           <Choice label="distortion" value={state.kind} options={KIND_OPTIONS} onChange={(kind) => set({ kind })} />

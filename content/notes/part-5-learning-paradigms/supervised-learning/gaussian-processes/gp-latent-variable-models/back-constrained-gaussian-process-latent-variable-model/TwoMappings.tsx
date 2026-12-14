@@ -38,7 +38,7 @@ export function TwoMappings() {
       height="auto"
       exportFormats={[]}
       title="Two mappings"
-      caption="The back constraint is a smooth map from each observation to its latent point, so observations close in the data get latent points close together. The Gaussian process maps latent points back to the data, so latent points close together produce similar observations. The parameters A of the back constraint replace the latent points as the quantities optimised; the objective is still the GP-LVM likelihood."
+      caption="The back constraint is a smooth map from each observation to its latent point, so observations close in the data get latent points close together. The Gaussian process maps latent points back to the data, so latent points close together produce similar observations. The parameters $\Amat$ of the back constraint replace the latent points as the quantities optimised; the objective is still the GP-LVM likelihood."
     >
       <Diagram
         spec={spec}

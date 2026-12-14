@@ -180,12 +180,12 @@ export function ResidualPanels() {
       title="Residuals and influence of a GLM"
       caption={
         <>
-          {values.n} simulated responses and one extra point (the diamond, which can be dragged in the top-left panel),
-          fitted by IRLS. Top right: the chosen residuals against the linear predictor; a trend means a wrong mean, a
-          funnel a wrong variance function. Bottom left: their normal quantile plot. Bottom right: leverage of the IRLS
-          weighted design against Cook&apos;s distance. Randomised quantile residuals are exactly standard normal under
-          the right model for every family; Pearson and deviance residuals of counts and binary data form bands and
-          skew.
+          {values.n} simulated responses and one extra point (the ink handle in the top-left panel, which can be
+          dragged, and the diamond in the residual and leverage panels), fitted by IRLS. Top right: the chosen residuals
+          against the linear predictor; a trend means a wrong mean, a funnel a wrong variance function. Bottom left:
+          their normal quantile plot. Bottom right: leverage of the IRLS weighted design against Cook&apos;s distance.
+          Randomised quantile residuals are exactly standard normal under the right model for every family; Pearson and
+          deviance residuals of counts and binary data form bands and skew.
         </>
       }
       controls={

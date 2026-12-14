@@ -78,7 +78,7 @@ export function DimensionStudy({ sharedDefault = true }: { sharedDefault?: boole
       width="fill"
       height="auto"
       title="Test error against the number of features"
-      caption={`Two Gaussian classes whose means differ in the first two features, with neighbouring features correlated 0.5. With "same true covariance" off, class 1 has variance 4 and a negative correlation in its first two features, so the Bayes rule is quadratic. Each point is the mean over ${REPS} training sets of the given size per class, tested on ${2 * N_TEST} fresh points. The dashed curves shrink every covariance towards a scaled identity by the Ledoit-Wolf intensity. QDA estimates d(d + 1)/2 covariance entries per class from n points; LDA estimates d(d + 1)/2 from all 2n.${status}`}
+      caption={`Two Gaussian classes whose means differ in the first two features, with neighbouring features correlated 0.5. With "same true covariance" off, class 1 has variance 4 and a negative correlation in its first two features, so the Bayes rule is quadratic. Each point is the mean over ${REPS} training sets of the given size per class, tested on ${2 * N_TEST} fresh points. The dashed curves shrink every covariance towards a scaled identity by the Ledoit-Wolf intensity. QDA estimates $d(d + 1)/2$ covariance entries per class from $n$ points; LDA estimates $d(d + 1)/2$ from all $2n$.${status}`}
       controls={
         <>
           <NumberField

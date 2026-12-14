@@ -62,7 +62,7 @@ export function SlackExplorer() {
       width="fill"
       height="auto"
       title="Slack, multipliers and position of each point"
-      caption="The solid line is the boundary f(x) = wᵀx + b = 0 and the dashed lines are the margins f = ±1. A coloured segment runs from each point with positive slack to its own margin line; its length in units of f is ξᵢ = max(0, 1 − yᵢf(xᵢ)). The table gives each point's α, y f and ξ. Choose a point and drag it (or press anywhere on the plot) to move it; lower C to widen the margin and pull more points to α = C."
+      caption="The solid line is the boundary $f(\xvec) = \wvec^\top \xvec + b = 0$ and the dashed lines are the margins $f = \pm 1$. A coloured segment runs from each point with positive slack to its own margin line (green inside the margin, amber when misclassified); its length in units of $f$ is $\xi_i = \max(0, 1 - y_i f(\xvec_i))$. The table gives each point's $\alpha$, $y f$ and $\xi$. Choose a point and drag it (or press anywhere on the plot) to move it; lower $C$ to widen the margin and pull more points to $\alpha = C$."
       controls={
         <>
           <NumberField

@@ -145,17 +145,7 @@ export function TensorSmooth() {
       width="fill"
       height="auto"
       title="A tensor-product smooth with one λ per margin"
-      caption={
-        <>
-          Four hundred noisy points from f(x, z) = sin(2πx)(½ + z) + z, fitted with a tensor product of two cubic
-          P-spline bases of sizes k₁ and k₂. The penalty is λ₁ βᵀ(S₁ ⊗ I)β + λ₂ βᵀ(I ⊗ S₂)β, with second-difference
-          matrices S₁ and S₂. The truth is wiggly in x and linear in z, so the best fit has a small λ₁ and a large λ₂.
-          Tie the two parameters together and no single value does as well: the best tied fit spends about twice the
-          effective degrees of freedom and still has a larger error against the true surface. The other three panels
-          split the fitted surface (first panel) into its functional ANOVA parts by averaging over the plotted grid: the
-          main effects f₁ and f₂ and the interaction f₁₂, each against its true counterpart.
-        </>
-      }
+      caption="Four hundred noisy points from $f(x, z) = \sin(2\pi x)(\tfrac{1}{2} + z) + z$, fitted with a tensor product of two cubic P-spline bases of sizes $k_1$ and $k_2$. The penalty is $\lambda_1 \betavec^\top (\Smat_1 \otimes \Imat) \betavec + \lambda_2 \betavec^\top (\Imat \otimes \Smat_2) \betavec$, with second-difference matrices $\Smat_1$ and $\Smat_2$. The truth is wiggly in $x$ and linear in $z$, so the best fit has a small $\lambda_1$ and a large $\lambda_2$. Tie the two parameters together and no single value does as well: the best tied fit spends about twice the effective degrees of freedom and still has a larger error against the true surface. The other three panels split the fitted surface (top left) into its functional ANOVA parts by averaging over the plotted grid: the interaction $f_{12}$ (top right) and the main effects $f_1$ and $f_2$ (bottom), each main effect against its true counterpart (dashed)."
       controls={
         <>
           {logField('log₁₀ λ₁ (x)', values.logL1, (v) => set({ logL1: v }))}

@@ -145,7 +145,7 @@ export function SpectralMixture() {
       width="fill"
       height="auto"
       title="The spectral mixture kernel"
-      caption="A spectral mixture kernel with two components. Top left: its spectral density over positive frequencies, scaled so that each component's peak height is its weight w; drag the handle on a peak to move that component's mean frequency μ and weight. Top right: the kernel k(τ), a sum of cosines of period 1/μ under Gaussian envelopes. Bottom: functions drawn from the GP prior. A narrow spectral scale σ gives long envelopes, so the draws repeat their pattern over many periods; a wide one makes the pattern decay within a period or two. Component frequencies near zero act as a smooth trend."
+      caption="A spectral mixture kernel with two components. Top left: its spectral density over positive frequencies, scaled so that each component's peak height is its weight $w$; drag the diamond on a peak to move that component's mean frequency $\mu$ and weight. Top right: the kernel $k(\tau)$, a sum of cosines of period $1/\mu$ under Gaussian envelopes. Bottom: functions drawn from the GP prior. A narrow spectral scale $\sigma$ gives long envelopes, so the draws repeat their pattern over many periods; a wide one makes the pattern decay within a period or two. Component frequencies near zero act as a smooth trend."
       controls={
         <>
           <NumberField

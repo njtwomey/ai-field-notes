@@ -101,7 +101,7 @@ export function Coregionalisation() {
       width="fill"
       height="auto"
       title="Coregionalisation fills a gap in one output from another"
-      caption="Two outputs, sin(x) and sin(x − 0.5), each observed at about 20 noisy points; output 2 has no observations between 3.5 and 7 (shaded). Both share one squared exponential kernel (ℓ = 1) and the output covariance B = [[1, ρ], [ρ, 1]]. With ρ = 0 the outputs are independent and output 2 reverts to its prior mean in the gap (dotted). As ρ grows, output 2 borrows the shape of output 1 and its band narrows inside the gap. Bottom: the log marginal likelihood against ρ; drag the vertical line, or type ρ. It peaks below 1, because the outputs are shifted copies and not identical, and it falls steeply near ρ = 1 and for negative ρ."
+      caption="Two outputs, $\sin(x)$ and $\sin(x - 0.5)$, each observed at about 20 noisy points; output 2 has no observations between 3.5 and 7 (shaded). Both share one squared exponential kernel ($\ell = 1$) and the output covariance $\Bmat = \begin{pmatrix} 1 & \rho \\ \rho & 1 \end{pmatrix}$. With $\rho = 0$ the outputs are independent and output 2 reverts to its prior mean in the gap (dotted). As $\rho$ grows, output 2 borrows the shape of output 1 and its band narrows inside the gap. Bottom: the log marginal likelihood against $\rho$; drag the vertical line, or type $\rho$. It peaks below 1, because the outputs are shifted copies and not identical, and it falls steeply near $\rho = 1$ and for negative $\rho$."
       controls={
         <>
           <NumberField

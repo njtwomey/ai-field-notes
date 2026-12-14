@@ -68,7 +68,7 @@ export function MinNormInterpolant() {
       width="fill"
       height="auto"
       title="The smallest function through the points"
-      caption="Drag the points. The curve is the function of smallest RKHS norm that passes through all of them, f = Σ αᵢ k(xᵢ, ·) with α = K⁻¹y, and the readout is its norm √(yᵀK⁻¹y). With k = min(x, x′) the norm is the square root of ∫f′², so the interpolant is piecewise linear, starts at f(0) = 0 and stays flat after the last point. The exponential kernel's norm also charges for f itself, so the curve decays between and beyond the points. The Gaussian kernel gives smooth curves that swing wildly when two nearby points disagree, and the norm grows accordingly."
+      caption="Drag the points. The curve is the function of smallest RKHS norm that passes through all of them, $f = \sum_i \alpha_i k(x_i, \cdot)$ with $\alphavec = \Kmat^{-1} \yvec$, and the readout is its norm $\sqrt{\yvec^\top \Kmat^{-1} \yvec}$. With $k = \min(x, x')$ the norm is the square root of $\int f'(x)^2 \, dx$, so the interpolant is piecewise linear, starts at $f(0) = 0$ and stays flat after the last point. The exponential kernel's norm also charges for $f$ itself, so the curve decays between and beyond the points. The Gaussian kernel gives smooth curves that swing wildly when two nearby points disagree, and the norm grows accordingly."
       controls={
         <>
           <Select label="kernel" value={values.name} options={KERNEL_OPTIONS} onChange={(v) => set({ name: v })} />

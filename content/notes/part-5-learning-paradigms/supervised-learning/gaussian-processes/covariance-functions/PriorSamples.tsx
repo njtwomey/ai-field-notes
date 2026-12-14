@@ -107,7 +107,7 @@ export function PriorSamples() {
       width="fill"
       height="auto"
       title="Samples from Gaussian process priors"
-      caption="Left: functions drawn from a zero-mean GP prior with the chosen covariance, as light lines, using the same random numbers for every kernel. The draws field sets how many; a single draw is drawn at full weight. Right: the covariance between f(1) and f(x). The squared exponential gives infinitely smooth samples. Matérn 1/2 samples are continuous but jagged, and Matérn 3/2 and 5/2 are once and twice differentiable. The rational quadratic mixes length-scales, so its samples vary on several scales at once. The periodic kernel repeats exactly every 2 units; multiplying it by a squared exponential lets the repeating shape drift. The linear kernel gives straight lines, and adding it to a squared exponential gives wiggles about a trend."
+      caption="Left: functions drawn from a zero-mean GP prior with the chosen covariance, as light lines, using the same random numbers for every kernel. The draws field sets how many; a single draw is drawn at full weight. Right: the covariance between $f(1)$ and $f(x)$. The squared exponential gives infinitely smooth samples. Matérn 1/2 samples are continuous but jagged, and Matérn 3/2 and 5/2 are once and twice differentiable. The rational quadratic mixes length-scales, so its samples vary on several scales at once. The periodic kernel repeats exactly every 2 units; multiplying it by a squared exponential lets the repeating shape drift. The linear kernel gives straight lines, and adding it to a squared exponential gives wiggles about a trend."
       controls={
         <>
           <Select

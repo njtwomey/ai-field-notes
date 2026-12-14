@@ -87,17 +87,7 @@ export function ExposureOffset() {
       width="fill"
       height="auto"
       title="Exposure as an offset"
-      caption={
-        <>
-          {values.n} policies with a rating factor x uniform on [0, 1] and an exposure of 0.1 to 1 policy-years that
-          depends on x. Claims are Poisson with mean (exposure) × 0.2 × {formatNumber(values.rateRatio)}
-          <sup>x</sup>. Left: observed claims per policy-year in eight bins of x, the true rate, the Poisson fit with
-          the offset log t, and the fit that ignores exposure (scaled to an average policy). Right: the rate ratio per
-          unit of x that each model estimates. When exposure rises with x, the model without it credits x with the extra
-          claims that longer exposure brings; with log t as a free feature, x and log t are collinear and the interval
-          widens.
-        </>
-      }
+      caption={`${values.n} policies with a rating factor $x$ uniform on [0, 1] and an exposure $t$ of 0.1 to 1 policy-years that depends on $x$. Claims are Poisson with mean $0.2\\, t \\cdot ${formatNumber(values.rateRatio)}^{x}$. Left: observed claims per policy-year in eight bins of $x$, the true rate, the Poisson fit with the offset $\\log t$, and the fit that ignores exposure (scaled to an average policy). Right: the rate ratio per unit of $x$ that each model estimates, with its interval. When exposure rises with $x$, the model without it credits $x$ with the extra claims that longer exposure brings; with $\\log t$ as a free feature, $x$ and $\\log t$ are collinear and the interval widens.`}
       controls={
         <>
           <NumberField

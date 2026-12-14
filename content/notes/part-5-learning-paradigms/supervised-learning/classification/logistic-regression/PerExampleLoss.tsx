@@ -101,7 +101,7 @@ export function PerExampleLoss() {
       width="fill"
       height="auto"
       title="One example: loss, gradient and curvature"
-      caption="The cross-entropy of a single example as a function of its score z = wᵀx, with its first and second derivatives. Drag the vertical line, or use the slider, to move the score. The dashed curve is the quadratic model that Newton's method minimises at that score. The diamond is its minimiser, the IRLS working response z + (y − p)/(p(1 − p)). A confidently wrong example (y = 1, z far below 0) has gradient near −1 but curvature near 0, so its quadratic model is almost flat and its working response lies far away. A confidently right example has both near 0."
+      caption="The cross-entropy of a single example as a function of its score $z = \wvec^\top \xvec$, with its first and second derivatives. Drag the vertical line, or use the slider, to move the score. The dashed curve is the quadratic model that Newton's method minimises at that score. The diamond is its minimiser, the IRLS working response $z + (y - p)/(p(1 - p))$. A confidently wrong example ($y = 1$, $z$ far below 0) has gradient near $-1$ but curvature near 0, so its quadratic model is almost flat and its working response lies far away. A confidently right example has both near 0."
       controls={
         <>
           <Choice label="label y" value={values.label} options={LABELS} onChange={(v) => set({ label: v })} />

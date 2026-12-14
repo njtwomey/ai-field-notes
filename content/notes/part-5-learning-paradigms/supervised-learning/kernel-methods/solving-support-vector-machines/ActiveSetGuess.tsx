@@ -48,7 +48,7 @@ export function ActiveSetGuess() {
       width="fill"
       height="auto"
       title="Guess the active set, then check it"
-      caption="Each point is guessed to be at α = 0, free (on the margin) or at α = C, with C = 1/2. The guess turns the KKT conditions into linear equations: yᵢf(xᵢ) = 1 for each free point and Σ αᵢyᵢ = 0. Their solution gives α, w and b. The guess is right only if the conditions it did not impose also hold: y f ≥ 1 where α = 0, y f ≤ 1 where α = C, and 0 ≤ α ≤ C for the free points. The figure starts from the wrong guess worked in the text."
+      caption="Each point is guessed to be at $\alpha = 0$, free (on the margin) or at $\alpha = C$, with $C = 1/2$. The guess turns the KKT conditions into linear equations: $y_i f(\xvec_i) = 1$ for each free point and $\sum_i \alpha_i y_i = 0$. Their solution gives $\alphavec$, $\wvec$ and $b$. The guess is right only if the conditions it did not impose also hold: $y f \ge 1$ where $\alpha = 0$, $y f \le 1$ where $\alpha = C$, and $0 \le \alpha \le C$ for the free points. The figure starts from the wrong guess worked in the text."
       controls={
         <>
           {KEYS.map((k, s) => (

@@ -126,16 +126,7 @@ export function LinkExplorer() {
       width="fill"
       height="auto"
       title="Links and variance functions"
-      caption={
-        <>
-          Left: the mean μ = g⁻¹(η) of each family as a function of the linear predictor η, with a band two standard
-          deviations of y either side; the band&apos;s width follows the variance function. Drag the vertical line to
-          move η. Right: the distribution of y at that η. A link with a bounded range keeps the mean in the
-          family&apos;s mean space for every η; the identity, square-root and inverse links leave it on part of the axis
-          (the curve stops there). The readouts give the IRLS weight (dμ/dη)²/V(μ) that an observation at this η
-          receives.
-        </>
-      }
+      caption="Left: the mean $\mu = g^{-1}(\eta)$ of each family as a function of the linear predictor $\eta$, with a band two standard deviations of $y$ either side; the band's width follows the variance function. Drag the vertical line to move $\eta$. Right: the distribution of $y$ at that $\eta$. A link with a bounded range keeps the mean in the family's mean space for every $\eta$; the identity, square-root and inverse links leave it on part of the axis (the curve stops there). The readouts give the IRLS weight $(d\mu/d\eta)^2/V(\mu)$ that an observation at this $\eta$ receives."
       controls={
         <>
           <Select label="family" value={family} options={FAMILY_OPTIONS} onChange={(v) => set({ family: v })} />

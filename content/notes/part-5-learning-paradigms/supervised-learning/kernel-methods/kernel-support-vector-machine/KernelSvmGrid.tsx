@@ -181,8 +181,8 @@ export function KernelSvmGrid() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Choosing C and γ by held-out accuracy"
-      caption="Left: accuracy on 500 fresh points of an RBF SVM trained on 100, at every (C, γ) of a grid with half-decade steps; the ink diamond marks the best cell. Drag the handle to pick a cell; right: that machine's decision function and boundary. Small C with small γ underfits (a nearly linear boundary), large γ overfits (islands around single points), and the good cells lie along a diagonal ridge, where a smaller γ needs a larger C."
+      title="Choosing $C$ and $\gamma$ by held-out accuracy"
+      caption="Left: accuracy on 500 fresh points of an RBF SVM trained on $n$ points, at every $(C, \gamma)$ of a grid with half-decade steps; the ink diamond marks the best cell. Drag the handle to pick a cell; right: that machine's decision function and boundary. Small $C$ with small $\gamma$ underfits (a nearly linear boundary), large $\gamma$ overfits (islands around single points), and the good cells lie along a diagonal ridge, where a smaller $\gamma$ needs a larger $C$."
       controls={
         <>
           <Select label="data" value={values.shape} options={SHAPES} onChange={(v) => set({ shape: v })} />

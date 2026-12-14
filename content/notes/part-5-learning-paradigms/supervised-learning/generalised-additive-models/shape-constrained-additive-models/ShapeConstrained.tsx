@@ -103,17 +103,7 @@ export function ShapeConstrained() {
       width="fill"
       height="auto"
       title="Monotone and convex P-splines"
-      caption={
-        <>
-          Sixty noisy points from the increasing, convex curve f(x) = 2.5x³ (dashed), fitted with 20 cubic B-splines and
-          a second-difference penalty. The monotone fit adds a very large penalty on every first difference βⱼ₊₁ − βⱼ
-          that is negative, the convex fit on every negative second difference, and each refits until the set of
-          penalised differences stops changing. This is how pyGAM enforces its constraints. The readouts count the
-          differences below −10⁻⁴ in the unconstrained, monotone and convex fits. With little smoothing the
-          unconstrained fit dips and wiggles on the flat left part. The convex fit is not monotone: it may still fall at
-          the left edge, because convexity says nothing about the sign of the slope.
-        </>
-      }
+      caption="Sixty noisy points from the increasing, convex curve $f(x) = 2.5x^3$ (dashed), fitted with 20 cubic B-splines and a second-difference penalty. The monotone fit adds a very large penalty on every first difference $\beta_{j+1} - \beta_j$ that is negative, the convex fit on every negative second difference, and each refits until the set of penalised differences stops changing. This is how pyGAM enforces its constraints. The readouts count the differences below $-10^{-4}$ in the unconstrained, monotone and convex fits. With little smoothing the unconstrained fit dips and wiggles on the flat left part. The convex fit is not monotone: it may still fall at the left edge, because convexity says nothing about the sign of the slope."
       controls={
         <>
           <NumberField

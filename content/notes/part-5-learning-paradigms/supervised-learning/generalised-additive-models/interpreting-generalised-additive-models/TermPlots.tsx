@@ -125,17 +125,7 @@ export function TermPlots() {
       width="fill"
       height="auto"
       title="Reading the term plots of a GAM"
-      caption={
-        <>
-          Three hundred observations with link-scale predictor 0.8 + 0.8 sin(2πx₁) + 1.2(2x₂ − 1)², fitted by REML with
-          a cubic regression spline of dimension 10 per input. Each panel shows one centred smooth f̂ⱼ with its 95%
-          credible band, the partial residuals f̂ⱼ(xᵢⱼ) plus the working residual, the true effect (dashed) and a rug of
-          the observed inputs. Drag the lines a and b on the left panel: the readout gives f̂₁(b) − f̂₁(a) with its
-          interval, and for the log link the rate ratio exp(f̂₁(b) − f̂₁(a)). The response scale draws exp f̂ⱼ, the factor
-          by which the term multiplies the mean. The partial-dependence points of the fitted model, less the intercept,
-          lie on f̂₁. Raise the input correlation ρ: concurvity rises, and the bands and the interval widen.
-        </>
-      }
+      caption="Three hundred observations with link-scale predictor $0.8 + 0.8 \sin(2\pi x_1) + 1.2(2x_2 - 1)^2$, fitted by REML with a cubic regression spline of dimension 10 per input. Each panel shows one centred smooth $\hat{f}_j$ with its 95% credible band, the partial residuals $\hat{f}_j(x_{ij})$ plus the working residual, the true effect (dashed) and a rug of the observed inputs. Drag the lines $a$ and $b$ on the left panel: the readout gives $\hat{f}_1(b) - \hat{f}_1(a)$ with its interval, and for the log link the rate ratio $\exp(\hat{f}_1(b) - \hat{f}_1(a))$. The response scale draws $\exp \hat{f}_j$, the factor by which the term multiplies the mean. The partial-dependence points of the fitted model, less the intercept, lie on $\hat{f}_1$. Raise the input correlation $\rho$: concurvity rises, and the bands and the interval widen."
       controls={
         <>
           <Select label="response" value={family} options={FAMILIES} onChange={(v) => set({ family: v })} />

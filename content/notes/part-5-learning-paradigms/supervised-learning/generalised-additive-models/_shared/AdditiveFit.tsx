@@ -76,17 +76,7 @@ export function AdditiveFit({ initialRho = 0 }: { initialRho?: number }) {
       width="fill"
       height="auto"
       title="Backfitting an additive model"
-      caption={
-        <>
-          Two hundred points from y = 1 + sin(2πx₁) + 4(x₂ − ½)² + noise, fitted with one cubic regression spline of
-          dimension 12 per input at a fixed λ. Each panel shows one fitted smooth, centred to mean zero over the data,
-          over its partial residuals: y minus the intercept and the other smooth. The sweep field shows the fit after
-          that many backfitting cycles, and the gap readout is the largest difference from the coefficients of the joint
-          penalised fit, which backfitting converges to. With independent inputs a few sweeps suffice; as the
-          correlation ρ between the inputs grows (concurvity), backfitting needs more sweeps and the two smooths trade
-          signal between them.
-        </>
-      }
+      caption="Two hundred points from $y = 1 + \sin(2\pi x_1) + 4(x_2 - \tfrac{1}{2})^2$ plus noise, fitted with one cubic regression spline of dimension 12 per input at a fixed $\lambda$. Each panel shows one fitted smooth, centred to mean zero over the data, over its partial residuals: $y$ minus the intercept and the other smooth. The sweep field shows the fit after that many backfitting cycles, and the gap readout is the largest difference from the coefficients of the joint penalised fit, which backfitting converges to. With independent inputs a few sweeps suffice; as the correlation $\rho$ between the inputs grows (concurvity), backfitting needs more sweeps and the two smooths trade signal between them."
       controls={
         <>
           <NumberField

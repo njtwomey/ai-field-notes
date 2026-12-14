@@ -81,7 +81,7 @@ export function BasisToKernel() {
       width="fill"
       height="auto"
       title="From basis functions to a kernel"
-      caption="Left: three prior draws of a linear model f(x) = Σ wₘ φₘ(x) on M Gaussian bumps of width λ, centred evenly on [−8, 8], with weights wₘ ~ N(0, Δ) for spacing Δ. Right: the model's covariance k(0, x) = Σ Δ φₘ(0) φₘ(x) and its variance k(x, x), against the squared exponential limit. With few, widely spaced bumps the prior is lumpy: the variance rises and falls between centres, so the model is not stationary. When the spacing falls below about λ, the covariance matches the squared exponential kernel with length-scale √2 λ, and the linear model is a Gaussian process with that kernel."
+      caption="Left: three prior draws of a linear model $f(x) = \sum_m w_m \phi_m(x)$ on $M$ Gaussian bumps of width $\lambda$, centred evenly on $[-8, 8]$, with weights $w_m \sim \Gauss(0, \Delta)$ for spacing $\Delta$. Right: the model's covariance $k(0, x) = \sum_m \Delta \phi_m(0) \phi_m(x)$ and its variance $k(x, x)$, against the squared exponential limit. With few, widely spaced bumps the prior is lumpy: the variance rises and falls between centres, so the model is not stationary. When the spacing falls below about $\lambda$, the covariance matches the squared exponential kernel with length-scale $\sqrt{2} \lambda$, and the linear model is a Gaussian process with that kernel."
       controls={
         <>
           <NumberField

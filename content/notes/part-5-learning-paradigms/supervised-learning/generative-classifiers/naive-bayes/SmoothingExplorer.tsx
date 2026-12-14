@@ -48,7 +48,7 @@ export function SmoothingExplorer() {
       width="fill"
       height="auto"
       title="Where a naive Bayes verdict comes from"
-      caption="Naive Bayes trained on the eleven messages of the table above, with omai's multinomial or Bernoulli event model. Each bar is one vocabulary word's term in the log-odds of spam for the chosen message; words in the message are listed first with their counts. In the multinomial model only words present in the message contribute. In the Bernoulli model every absent word contributes too, through log(1 − θ). Lower the smoothing α towards zero to see unseen words take over: a word never seen in one class drives that class's probability towards zero, whatever the other words say."
+      caption="Naive Bayes trained on the eleven messages of the table above, with omai's multinomial or Bernoulli event model. Each bar is one vocabulary word's term in the log-odds of spam for the chosen message; words in the message are listed first with their counts. In the multinomial model only words present in the message contribute. In the Bernoulli model every absent word contributes too, through $\log(1 - \theta)$. Lower the smoothing $\alpha$ towards zero to see unseen words take over: a word never seen in one class drives that class's probability towards zero, whatever the other words say."
       controls={
         <>
           <Select

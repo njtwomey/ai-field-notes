@@ -97,7 +97,7 @@ export function ArdSurface() {
       width="fill"
       height="auto"
       title="Switching off an irrelevant input"
-      caption="Forty points with two inputs in [−2, 2]². The target is sin 1.5x₁ plus noise, or, with the second choice, also depends on x₂. The heatmap is the log marginal likelihood of a GP with one length-scale per input, over log₁₀ ℓ₁ (horizontal) and log₁₀ ℓ₂ (vertical). Drag the point to set both. When the target ignores x₂, the surface keeps rising as ℓ₂ grows and flattens into a plateau at the top: the best model makes the kernel constant along x₂. When x₂ matters, the maximum moves to a finite ℓ₂."
+      caption="Forty points with two inputs in $[-2, 2]^2$. The target is $\sin 1.5x_1$ plus noise, or, with the second choice, also depends on $x_2$. The heatmap is the log marginal likelihood of a GP with one length-scale per input, over $\log_{10} \ell_1$ (horizontal) and $\log_{10} \ell_2$ (vertical). Drag the point to set both. When the target ignores $x_2$, the surface keeps rising as $\ell_2$ grows and flattens into a plateau at the top: the best model makes the kernel constant along $x_2$. When $x_2$ matters, the maximum moves to a finite $\ell_2$."
       controls={
         <>
           <Choice label="target depends on" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />

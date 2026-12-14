@@ -101,7 +101,7 @@ export function MarginExplorer() {
       width="fill"
       height="auto"
       title="The maximum-margin boundary and its support vectors"
-      caption="Two classes of 25 points each. The solid line is the decision boundary w·x + b = 0 and the dashed lines are the margins w·x + b = ±1. Diamonds mark the support vectors, the points with αᵢ > 0: those on the margin, inside it, or misclassified. Only they determine the boundary. A small C tolerates margin violations cheaply, so the margin is wide and many points are support vectors. A large C penalises violations heavily, the margin narrows, and with separable data the solution approaches the hard-margin SVM."
+      caption="Two classes of 25 points each. The solid line is the decision boundary $\wvec^\top \xvec + b = 0$ and the dashed lines are the margins $\wvec^\top \xvec + b = \pm 1$. Diamonds mark the support vectors, the points with $\alpha_i > 0$: those on the margin, inside it, or misclassified. Only they determine the boundary. A small $C$ tolerates margin violations cheaply, so the margin is wide and many points are support vectors. A large $C$ penalises violations heavily, the margin narrows, and with separable data the solution approaches the hard-margin SVM."
       controls={
         <>
           <NumberField

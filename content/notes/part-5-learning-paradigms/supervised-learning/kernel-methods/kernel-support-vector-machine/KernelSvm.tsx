@@ -84,7 +84,7 @@ export function KernelSvm() {
       width="fill"
       height="auto"
       title="A kernel SVM with the Gaussian kernel"
-      caption="The colour is the decision function f(x) = Σ αᵢ yᵢ k(xᵢ, x) + b, clipped to [−2, 2]: red where the SVM predicts class +1, blue for class −1, and the neutral band around the boundary f = 0. Diamonds mark the support vectors. A short length-scale ℓ lets every support vector carve its own island, and with a large C the boundary wraps around individual points. A long length-scale makes the kernel nearly linear over the data and the boundary nearly straight, which cannot separate rings or XOR."
+      caption="The colour is the decision function $f(\xvec) = \sum_i \alpha_i y_i k(\xvec_i, \xvec) + b$, clipped to $[-2, 2]$: red where the SVM predicts class $+1$, blue for class $-1$, and the neutral band around the boundary $f = 0$. Diamonds mark the support vectors. A short length-scale $\ell$ lets every support vector carve its own island, and with a large $C$ the boundary wraps around individual points. A long length-scale makes the kernel nearly linear over the data and the boundary nearly straight, which cannot separate rings or XOR."
       controls={
         <>
           <Select label="data" value={shape} options={SHAPES} onChange={(v) => set({ shape: v })} />

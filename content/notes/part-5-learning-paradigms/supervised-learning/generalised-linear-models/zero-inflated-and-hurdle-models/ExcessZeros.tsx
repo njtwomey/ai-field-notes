@@ -89,7 +89,7 @@ export function ExcessZeros() {
       width="fill"
       height="auto"
       title="Where the zeros go"
-      caption={`${values.n} counts with log rate 0.8 + 0.7x (x uniform on [−1.5, 1.5]); each row is a structural zero with probability ${formatNumber(values.inflation)}, otherwise a Poisson draw. Bars: the observed number of rows with each count. Lines: the number each fitted regression expects, Σᵢ P(yᵢ = k | xᵢ). The Poisson fit cannot place enough mass at 0 and too much at 1 and 2. The negative binomial reaches the zeros only by widening the whole law, so it overshoots the long tail. The zero-inflated and hurdle models match the zeros and the positive counts at once. Set the inflation to 0: all four fits agree and the extra parameters buy nothing in AIC.${status}`}
+      caption={`${values.n} counts with log rate $0.8 + 0.7x$ ($x$ uniform on $[-1.5, 1.5]$); each row is a structural zero with probability ${formatNumber(values.inflation)}, otherwise a Poisson draw. Bars: the observed number of rows with each count. Lines: the number each fitted regression expects, $\\sum_i P(y_i = k \\mid x_i)$. The Poisson fit cannot place enough mass at 0 and too much at 1 and 2. The negative binomial reaches the zeros only by widening the whole law, so it overshoots the long tail. The zero-inflated and hurdle models match the zeros and the positive counts at once. Set the inflation to 0: all four fits agree and the extra parameters buy nothing in AIC.${status}`}
       controls={
         <>
           <NumberField

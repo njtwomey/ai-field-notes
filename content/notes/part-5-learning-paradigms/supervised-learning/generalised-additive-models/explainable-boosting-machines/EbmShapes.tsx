@@ -122,15 +122,7 @@ export function EbmShapes() {
       width="fill"
       height="auto"
       title="Cyclic boosting builds an additive model of step functions"
-      caption={
-        <>
-          Five hundred points from y = sin(2πx₁) + 4(x₂ − ½)² + noise with standard deviation 0.4. Each feature is cut
-          into 32 bins. Every round fits a two-leaf tree to the residuals on x₁ alone, adds it with learning rate ν,
-          then does the same for x₂. Each shape function is the running sum of these steps. With ν = 0.01 the shapes
-          grow slowly and the round order hardly matters; with ν = 1 each tree takes its full step and the shapes become
-          ragged sooner. The test error is measured on a thousand fresh points; its floor is the noise, 0.4.
-        </>
-      }
+      caption="Five hundred points from $y = \sin(2\pi x_1) + 4(x_2 - \tfrac{1}{2})^2$ plus noise with standard deviation 0.4. Each feature is cut into 32 bins. Every round fits a two-leaf tree to the residuals on $x_1$ alone, adds it with learning rate $\nu$, then does the same for $x_2$. Each shape function is the running sum of these steps. With $\nu = 0.01$ the shapes grow slowly and the round order hardly matters; with $\nu = 1$ each tree takes its full step and the shapes become ragged sooner. The test error is measured on a thousand fresh points; its floor is the noise, 0.4."
       controls={
         <>
           <NumberField

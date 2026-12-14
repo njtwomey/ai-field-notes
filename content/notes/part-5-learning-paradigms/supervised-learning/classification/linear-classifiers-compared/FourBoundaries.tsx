@@ -172,7 +172,7 @@ export function FourBoundaries() {
       width="fill"
       height="auto"
       title="Four linear classifiers on one dataset"
-      caption="Left: two Gaussian classes with covariance [[1, 0.5], [0.5, 1]] whose means lie on the x₁ axis, Δ apart in Mahalanobis distance; class 0 hollow, class 1 filled. Logistic regression and the linear SVM (both C = 1), LDA and the perceptron (20 shuffled passes) are fitted to the sample; the dashed line is the Bayes boundary of the generating model. Readouts give each method's error on 20 000 fresh points and the angle between its normal and the Bayes normal. Switch on the extra points and drag the three diamonds: far on the correct side they move only LDA; dragged deep into class 0 they pull every method, the SVM least. Right: each method's loss against the margin of one example."
+      caption="Left: two Gaussian classes with covariance $\begin{pmatrix} 1 & 0.5 \\ 0.5 & 1 \end{pmatrix}$ whose means lie on the $x_1$ axis, $\Delta$ apart in Mahalanobis distance; class 0 hollow, class 1 filled. Logistic regression and the linear SVM (both $C = 1$), LDA and the perceptron (20 shuffled passes) are fitted to the sample; the dashed line is the Bayes boundary of the generating model. Readouts give each method's error on 20 000 fresh points and the angle between its normal and the Bayes normal. Switch on the extra points and drag the three diamonds: far on the correct side they move only LDA; dragged deep into class 0 they pull every method, the SVM least. Right: each method's loss against the margin of one example."
       controls={
         <>
           <NumberField

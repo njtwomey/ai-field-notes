@@ -81,7 +81,7 @@ export function RvmFit() {
       width="fill"
       height="auto"
       title="A sparse kernel regression"
-      caption="Top: noisy samples of sin x / x fitted by a relevance vector machine with one Gaussian bump of the chosen width per training input, plus an intercept. Every bump's weight has its own prior precision, re-estimated from the marginal likelihood until most precisions diverge and their bumps are pruned. The diamonds are the training inputs whose bumps remain, the relevance vectors. They are a small fraction of the data. The noise level is estimated too. Beyond the data, at both ends, the band narrows toward the noise level: the model has no basis functions there, so its only uncertainties are the noise and the intercept. Bottom: the number of bumps left after each evidence update, on a log scale of updates. Most go within the first few dozen updates; the last few take hundreds."
+      caption="Top: noisy samples of $\sin x / x$ fitted by a relevance vector machine with one Gaussian bump of the chosen width per training input, plus an intercept. Every bump's weight has its own prior precision, re-estimated from the marginal likelihood until most precisions diverge and their bumps are pruned. The diamonds are the training inputs whose bumps remain, the relevance vectors. They are a small fraction of the data. The noise level is estimated too. Beyond the data, at both ends, the band narrows toward the noise level: the model has no basis functions there, so its only uncertainties are the noise and the intercept. Bottom: the number of bumps left after each evidence update, on a log scale of updates. Most go within the first few dozen updates; the last few take hundreds."
       controls={
         <>
           <NumberField
