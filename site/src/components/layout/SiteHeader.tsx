@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { cn } from '@/lib/utils'
 import { TopicRail } from '@/components/browse/TopicRail'
 import { SearchCommand } from './SearchCommand'
+import { RandomNote } from './RandomNote'
 import { ThemeToggle } from './ThemeToggle'
 
 const links = [
@@ -58,6 +59,7 @@ export function SiteHeader() {
           <div className="w-full max-w-xs sm:w-auto">
             <SearchCommand />
           </div>
+          <RandomNote />
           <ThemeToggle />
         </div>
       </div>
