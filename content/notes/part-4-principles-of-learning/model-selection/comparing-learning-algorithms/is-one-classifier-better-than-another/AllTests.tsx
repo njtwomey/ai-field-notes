@@ -89,7 +89,7 @@ export function AllTests() {
       width="fill"
       height="auto"
       title="Six tests, one data set"
-      caption="One simulated data set from the circle problem: learner A is a depth-4 decision tree on the inputs, B the same tree on the inputs rotated by 45°, with optional noise on B's inputs. Each bar is one test's p-value for the hypothesis that A and B are equally accurate, on a log scale; bars that reach below the dashed line reject at 5%. The resampled tests use 10 repeats of 10-fold cross-validation. Step through data sets with no noise: the learners are then equally good, and the naive paired t-test on the 100 resampled differences rejects on most of them."
+      caption="One simulated data set from the circle problem: learner A is a depth-4 decision tree on the inputs, B the same tree on the inputs rotated by 45°, with optional noise on B's inputs. Each bar is one test's p-value for the hypothesis that A and B are equally accurate, on a log scale; bars that reach below the ink dashed line reject at 5% and are orange, the others blue. The resampled tests use 10 repeats of 10-fold cross-validation. Change the data set with the noise at 0: the learners are then equally good, and the naive paired t-test on the 100 resampled differences rejects on most of them."
       controls={
         <>
           <NumberField label="rows n" value={n} onChange={setN} min={60} max={600} integer ladder={[100, 200, 400]} />

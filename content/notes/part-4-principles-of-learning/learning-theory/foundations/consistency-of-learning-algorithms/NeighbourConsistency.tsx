@@ -114,7 +114,7 @@ export function NeighbourConsistency() {
       width="fill"
       height="auto"
       title="Which nearest-neighbour rules are consistent"
-      caption="k-nearest-neighbour regression on y = sin(πx) + σε, x uniform on [−1, 1], with the expected squared error on fresh data averaged over 20 training sets at each m. The Bayes risk is σ² (dark dashed). With k = 1 the error levels off near 2σ² (grey dashed): the nearest neighbour comes ever closer, but its label still carries its own noise. A fixed k levels off near σ²(1 + 1/k). Only k growing like √m, so that k → ∞ while k/m → 0, keeps closing the gap to σ². Computed in the background; the curves appear when the run finishes."
+      caption="$k$-nearest-neighbour regression on $y = \sin(\pi x) + \sigma\varepsilon$, $x$ uniform on $[-1, 1]$, with the expected squared error on fresh data averaged over 20 training sets at each $m$. The Bayes risk is $\sigma^2$ (ink dashed). With $k = 1$ (blue) the error levels off near $2\sigma^2$ (grey dashed): the nearest neighbour comes ever closer, but its label still carries its own noise. A fixed $k$ (orange) levels off near $\sigma^2(1 + 1/k)$. Only $k$ growing like $\sqrt{m}$ (green), so that $k \to \infty$ while $k/m \to 0$, keeps closing the gap to $\sigma^2$. Computed in the background; the curves appear when the run finishes."
       controls={
         <>
           <NumberField

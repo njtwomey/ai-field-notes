@@ -65,7 +65,7 @@ export function KFoldDiagram() {
       height="auto"
       exportFormats={[]}
       title="Five-fold cross-validation"
-      caption="Each row is one fit. The model is trained on four folds and predicts the fifth; every point is predicted exactly once, by a model that did not see it. The cross-validation error is the mean loss over all n held-out predictions."
+      caption="Each row is one fit. The model is trained on four folds and predicts the fifth; every point is predicted exactly once, by a model that did not see it. The cross-validation error is the mean loss over all $n$ held-out predictions."
     >
       <Diagram
         spec={spec}

@@ -88,7 +88,7 @@ export function FatShatteringMonotone() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Non-decreasing functions fat-shatter ⌊1/(2γ)⌋ points"
+      title="Non-decreasing functions fat-shatter $\lfloor 1/(2\gamma) \rfloor$ points"
       playback={walk}
       controls={
         <>
@@ -113,7 +113,7 @@ export function FatShatteringMonotone() {
         { label: 'patterns 2ᵈ', value: formatNumber(patterns) },
         { label: 'pattern b', value: bits.join('') },
       ]}
-      caption="Each grey bar is a witness band from rᵢ − γ to rᵢ + γ around the witness rᵢ = (2i − 1)γ (short tick). For pattern b the non-decreasing step function sits on the top of band i where bᵢ = 1 and on the bottom where bᵢ = 0. Consecutive bands touch, so every pattern is non-decreasing, and the bands fill [0, 1] exactly when d = ⌊1/(2γ)⌋: one more point would need a band beyond 1. Play through the patterns, and drag the top of the first band (the γ handle) to change the margin."
+      caption="Each grey bar is a witness band from $r_i - \gamma$ to $r_i + \gamma$ around the witness $r_i = (2i - 1)\gamma$ (short tick). For pattern $b$ the non-decreasing step function (ink) sits on the top of band $i$ where $b_i = 1$ (orange point) and on the bottom where $b_i = 0$ (blue point). Consecutive bands touch, so every pattern is non-decreasing, and the bands fill $[0, 1]$ exactly when $d = \lfloor 1/(2\gamma) \rfloor$: one more point would need a band beyond 1. Play through the patterns, and drag the top of the first band (the $\gamma$ handle) to change the margin."
     >
       <ResponsiveChart
         aspect={720 / 320}

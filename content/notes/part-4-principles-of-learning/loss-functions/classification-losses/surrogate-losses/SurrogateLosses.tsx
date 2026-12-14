@@ -80,7 +80,7 @@ export function SurrogateLosses() {
       width="fill"
       height="auto"
       title="Surrogate losses and the conditional risk they minimise"
-      caption="Left: each loss against the margin m = y·f(x); every surrogate is convex and lies on or above the 0–1 step. The logistic loss is drawn in base 2, so that it passes through 1 at m = 0. Right: the expected loss at a point where P(y = +1 | x) = η, as a function of the score α. Every surrogate's minimum lies on the same side of zero as the Bayes decision, sign(2η − 1). The logistic, exponential and squared-hinge minima also move with η, so they encode the probability; the hinge minimum sits at ±1 whatever η is."
+      caption="Left: each loss against the margin $m = y f(x)$; every surrogate is convex and lies on or above the 0–1 step (ink). The logistic loss (blue) is drawn in base 2, so that it passes through 1 at $m = 0$; the hinge is orange, the exponential green and the squared hinge yellow. Right: the expected loss at a point where $P(y = +1 \mid x) = \eta$, as a function of the score $\alpha$. Every surrogate's minimum lies on the same side of zero as the Bayes decision, $\operatorname{sign}(2\eta - 1)$. The logistic, exponential and squared-hinge minima also move with $\eta$, so they encode the probability; the hinge minimum sits at $\pm 1$ whatever $\eta$ is."
       controls={
         <NumberField
           label="η = P(y = +1 | x)"

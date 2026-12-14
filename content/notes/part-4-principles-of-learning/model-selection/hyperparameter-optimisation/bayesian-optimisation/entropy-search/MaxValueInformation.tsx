@@ -101,7 +101,7 @@ export function MaxValueInformation() {
       width="fill"
       height="auto"
       title="What one sample of the minimum teaches about a candidate"
-      caption="Left: the posterior density of a candidate's value f(λ) ~ N(μ, σ²), and the same density conditioned on f(λ) ≥ f*, where f* is one sample of the minimum value of f. Drag the vertical line f*. The drop in entropy between the two is the max-value entropy search score for that sample. Right: that score as a function of γ = (μ − f*)/σ alone. It falls steadily with γ, so with a single sample, maximising it is the same as maximising the probability Φ(−γ) that the candidate's value falls below f*."
+      caption="Left: the posterior density of a candidate's value $f(\lambda) \sim \mathcal{N}(\mu, \sigma^2)$ (blue, shaded), and the same density conditioned on $f(\lambda) \ge f^*$ (orange), where $f^*$ is one sample of the minimum value of $f$. Drag the vertical line $f^*$. The drop in entropy between the two is the max-value entropy search score for that sample. Right: that score (orange) as a function of $\gamma = (\mu - f^*)/\sigma$ alone, with the candidate as an ink dot. It falls steadily with $\gamma$, so with a single sample, maximising it is the same as maximising the probability $\Phi(-\gamma)$ that the candidate's value falls below $f^*$."
       controls={
         <>
           <NumberField

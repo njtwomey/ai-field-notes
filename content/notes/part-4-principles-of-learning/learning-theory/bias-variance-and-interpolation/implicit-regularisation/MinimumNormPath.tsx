@@ -128,7 +128,7 @@ export function MinimumNormPath() {
       width="fill"
       height="auto"
       title="Gradient descent finds the minimum-norm solution"
-      caption="One training example $x$ (arrow) and target $y$: every weight vector on the solid line fits it exactly. Gradient descent on $\frac{1}{2}(y - x^\top w)^2$ moves only along $x$, so it keeps whatever component along the line it started with. From the origin (first colour) it stops at the minimum-norm solution, the point of the line nearest the origin. From the start $w_0$ (second colour) it stops at the projection of $w_0$ onto the line. Drag the tip of $x$, the start $w_0$, and scrub the steps. With $\eta\|x\|^2 \ge 2$ the iterates diverge."
+      caption="One training example $x$ (arrow) and target $y$: every weight vector on the grey line fits it exactly. Gradient descent on $\frac{1}{2}(y - x^\top w)^2$ moves only along $x$, so it keeps whatever component along the line it started with. From the origin (blue path) it stops at the minimum-norm solution (ink diamond), the point of the line nearest the origin. From the start $w_0$ (orange path) it stops at the projection of $w_0$ onto the line. Drag the tip of $x$ and the start $w_0$, and scrub the steps with the player. With $\eta\|x\|^2 \ge 2$ the iterates diverge."
       playback={walk}
       controls={
         <>

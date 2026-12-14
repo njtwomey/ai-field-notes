@@ -63,7 +63,7 @@ export function OccamDensities() {
       width="fill"
       height="auto"
       title="Evidence as a density over data sets"
-      caption="Four models of the mean μ of n observations from N(μ, 1): M₀ fixes μ = 0, and the others give μ a N(0, τ²) prior. Each curve is the model's prior predictive density of the sample mean, N(0, τ² + 1/n). It integrates to one over all possible data, so a wide prior (τ = 20) spreads its probability thinly and a narrow one piles it near zero. The evidence of each model is the height of its curve at the observed ȳ. Drag the vertical line to move the observed mean. Near zero the narrow models win; far from zero only the wider models predicted it, and the τ = 20 model never wins against τ = 2 inside this range, because it wastes probability on means that are never observed."
+      caption="Four models of the mean $\mu$ of $n$ observations from $\mathcal{N}(\mu, 1)$: $M_0$ (blue) fixes $\mu = 0$, and the others give $\mu$ a $\mathcal{N}(0, \tau^2)$ prior ($\tau = 0.5$ orange, $\tau = 2$ green, $\tau = 20$ yellow). Each curve is the model's prior predictive density of the sample mean, $\mathcal{N}(0, \tau^2 + 1/n)$. It integrates to one over all possible data, so a wide prior ($\tau = 20$) spreads its probability thinly and a narrow one piles it near zero. The evidence of each model is the height of its curve at the observed $\bar{y}$. Drag the vertical line to move the observed mean. Near zero the narrow models win; far from zero only the wider models predicted it, and the $\tau = 20$ model never wins against $\tau = 2$ inside this range, because it wastes probability on means that are never observed."
       controls={
         <>
           <NumberField

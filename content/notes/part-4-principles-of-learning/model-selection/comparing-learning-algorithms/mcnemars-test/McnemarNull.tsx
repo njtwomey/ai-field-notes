@@ -70,7 +70,7 @@ export function McnemarNull() {
       width="fill"
       height="auto"
       title="McNemar's test reads b against a fair coin"
-      caption="Only the b + c cases on which the classifiers disagree carry information. Under the null hypothesis of equal accuracy each disagreement is a fair coin, so b follows Binomial(b + c, 1/2). The highlighted bars are the outcomes no more probable than the observed b; their total is the exact two-sided p-value. The χ² form approximates the same tail with (|b − c| − 1)²/(b + c) on one degree of freedom. The number of cases both classifiers get right or both get wrong does not enter."
+      caption="Only the $b + c$ cases on which the classifiers disagree carry information. Under the null hypothesis of equal accuracy each disagreement is a fair coin, so $b$ follows $\mathrm{Binomial}(b + c, 1/2)$. The orange bars are the outcomes no more probable than the observed $b$ (ink line), and the grey bars the rest; the orange total is the exact two-sided p-value. The $\chi^2$ form approximates the same tail with $(|b - c| - 1)^2/(b + c)$ on one degree of freedom. The number of cases both classifiers get right or both get wrong does not enter."
       controls={
         <>
           <NumberField

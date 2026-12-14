@@ -50,7 +50,7 @@ export function BohbModelBudget() {
       height="auto"
       exportFormats={[]}
       title="Which budget BOHB models"
-      caption="BOHB runs Hyperband's brackets in order. Before each run of successive halving draws its configurations, BOHB fits its density model to the results at one budget: the largest budget with at least $N_{\min} + 2$ results, where $N_{\min} = d + 1$. Each row is one run of successive halving; the columns $n@r$ count the results available at budget $r$ when the run starts (runs 1 to $s_{\max} + 1$ are the first Hyperband pass), and the highlighted cell is the budget whose results the model uses (none: the configurations are drawn at random). Raise the number of hyperparameters $d$: the model needs more results, so it starts later and stays longer on cheap, less reliable budgets."
+      caption="BOHB runs Hyperband's brackets in order. Before each run of successive halving draws its configurations, BOHB fits its density model to the results at one budget: the largest budget with at least $N_{\min} + 2$ results, where $N_{\min} = d + 1$. Each row is one run of successive halving; the columns $n@r$ count the results available at budget $r$ when the run starts (runs 1 to $s_{\max} + 1$ are the first Hyperband pass), and the highlighted cell is the budget whose results the model uses; with no highlighted cell the model column reads random and the configurations are drawn at random. Raise the number of hyperparameters $d$: the model needs more results, so it starts later and stays longer on cheap, less reliable budgets."
       controls={
         <>
           <NumberField

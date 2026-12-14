@@ -90,7 +90,7 @@ export function TripletMargin() {
       width="fill"
       height="auto"
       title="Triplet loss: hard, semi-hard and easy negatives"
-      caption="Drag the positive and the negative; the anchor stays at the origin. Inside the inner circle the negative is closer to the anchor than the positive is (hard). Between the circles it is farther, but by less than the margin α (semi-hard). Outside the outer circle the triplet is satisfied and contributes no loss or gradient (easy). While the loss is positive, the arrows show the gradient-descent step: the positive moves toward the anchor and the negative moves directly away from it."
+      caption="Drag the positive (blue) and the negative (orange); the anchor (ink) stays at the origin. Inside the inner dashed circle (blue) the negative is closer to the anchor than the positive is (hard). Between the circles it is farther, but by less than the margin $\alpha$ (semi-hard). Outside the outer dashed circle (orange) the triplet is satisfied and contributes no loss or gradient (easy). While the loss is positive, the ink arrows show the gradient-descent step: the positive moves toward the anchor and the negative moves directly away from it."
       controls={<NumberField label="margin α" value={alpha} onChange={setAlpha} min={0} max={3} step={0.1} />}
       readouts={[
         { label: 'd(a, p)²', value: formatNumber(r.dap) },

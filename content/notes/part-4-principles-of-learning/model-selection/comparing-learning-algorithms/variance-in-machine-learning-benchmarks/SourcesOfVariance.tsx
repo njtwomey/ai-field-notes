@@ -82,7 +82,7 @@ export function SourcesOfVariance() {
       width="fill"
       height="auto"
       title="Seeds, splits and the spread of a benchmark score"
-      caption={`One benchmark data set of n rows (five standard-normal inputs; the class depends on the radius in the first two). A random forest is trained on two thirds and tested on the remaining third. Each dot is one run, spread vertically within its row so that equal accuracies stay visible. The row seed re-runs with new random seeds for the forest on a fixed split; split keeps the seed and draws a new split; both changes both, as an honest re-run would. The vertical line is the forest's expected accuracy on the population, estimated from ${TRUTH_SETS} fresh training sets scored on ${FRESH} fresh rows: the quantity every run is trying to measure.${status}`}
+      caption={`One benchmark data set of $n$ rows (five standard-normal inputs; the class depends on the radius in the first two). A random forest is trained on two thirds and tested on the remaining third. Each dot is one run, spread vertically within its row so that equal accuracies stay visible. The row seed (blue) re-runs with new random seeds for the forest on a fixed split; split (orange) keeps the seed and draws a new split; both (green) changes both, as an honest re-run would. The ink vertical line is the forest's expected accuracy on the population, estimated from ${TRUTH_SETS} fresh training sets scored on ${FRESH} fresh rows: the quantity every run is trying to measure.${status}`}
       controls={
         <>
           <NumberField

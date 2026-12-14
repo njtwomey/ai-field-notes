@@ -67,7 +67,7 @@ export function AngularMargins() {
       width="fill"
       height="auto"
       title="Where each margin puts the training decision boundary"
-      caption="Two class weight vectors lie φ apart, and a feature lies between them at angle θ from class 1. Each coloured curve is class 1's logit divided by the scale s; the dashed curve is class 2's. During training, class 1 wins where its curve is above the dashed one. Normalised softmax splits the angle in half. ArcFace moves the boundary toward class 1 by exactly m/2 radians, whatever φ is; CosFace moves it by an amount that depends on φ. At test time both classes use plain cosine, so the training margin leaves a gap between the classes."
+      caption="Two class weight vectors lie $\varphi$ apart, and a feature lies between them at angle $\theta$ from class 1. Each coloured curve is class 1's logit divided by the scale $s$ (normalised softmax blue, CosFace orange, ArcFace green); the ink dashed curve is class 2's. During training, class 1 wins where its curve is above the dashed one. Normalised softmax splits the angle in half. ArcFace moves the boundary toward class 1 by exactly $m/2$ radians, whatever $\varphi$ is; CosFace moves it by an amount that depends on $\varphi$. At test time both classes use plain cosine, so the training margin leaves a gap between the classes."
       controls={
         <>
           <NumberField

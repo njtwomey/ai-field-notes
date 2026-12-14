@@ -143,7 +143,7 @@ export function MassartBound() {
         { label: 'measured', value: fmt(curve.estimate[last]) },
         { label: 'Massart √(2 ln|A|/n)', value: fmt(curve.massart[last]) },
       ]}
-      caption={`n points are drawn uniformly on the square [−1, 1]²; for each k the engine's shatteringTable finds the labellings A the class realises on the first k points, and empiricalRademacher estimates E max over A of (1/k) Σ σᵢ aᵢ from ${DRAWS} random sign vectors (the band is ± 2 standard errors). The dashed curve is Massart's bound √(2 ln|A|/k) for vectors of norm √k. A class that realises every labelling has complexity exactly 1 (the thin dashed line), and Massart's bound is then √(2 ln 2) ≈ 1.18. Below the VC dimension the bound exceeds 1 and says nothing; it falls below 1 only once ln|A| is small next to k. Half-planes stop at ${HALF_PLANE_LIMIT} points.`}
+      caption={`$n$ points are drawn uniformly on the square $[-1, 1]^2$; for each $k$ the engine's shatteringTable finds the labellings $A$ the class realises on the first $k$ points, and empiricalRademacher estimates $\\mathbb{E} \\max_{a \\in A} \\frac{1}{k} \\sum_i \\sigma_i a_i$ from ${DRAWS} random sign vectors (blue, with thin blue lines at $\\pm 2$ standard errors). The ink dashed curve is Massart's bound $\\sqrt{2 \\ln|A|/k}$ for vectors of norm $\\sqrt{k}$. A class that realises every labelling has complexity exactly 1 (the thin grey dashed line), and Massart's bound is then $\\sqrt{2 \\ln 2} \\approx 1.18$. Below the VC dimension the bound exceeds 1 and says nothing; it falls below 1 only once $\\ln|A|$ is small next to $k$. Half-planes stop at ${HALF_PLANE_LIMIT} points.`}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

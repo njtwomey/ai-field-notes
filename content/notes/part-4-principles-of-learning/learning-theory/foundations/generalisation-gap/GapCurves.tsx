@@ -173,7 +173,7 @@ export function GapCurves() {
       width="fill"
       height="auto"
       title="Training error, test error and the gap between them"
-      caption="Least-squares polynomials fitted to m points with x uniform on [−1, 1] and y = sin(πx) + σε, averaged over 200 training sets. The training error is measured on each fit's own points; the expected test error is its squared error on fresh data, so it includes the noise σ² (dashed line, the Bayes risk). The vertical distance between them is the expected generalisation gap. Left: across the degree at the chosen m; the gap widens as the class grows. Right: across m at the chosen degree; the two curves close in on σ² from either side as m grows, and the gap shrinks roughly in proportion to (degree + 1)/m. Drag the degree on the left chart. Errors are clipped to [0.001, 10]."
+      caption="Least-squares polynomials fitted to $m$ points with $x$ uniform on $[-1, 1]$ and $y = \sin(\pi x) + \sigma\varepsilon$, averaged over 200 training sets. The training error (orange) is measured on each fit's own points; the expected test error (blue) is its squared error on fresh data, so it includes the noise $\sigma^2$ (grey dashed line, the Bayes risk). The vertical distance between them is the expected generalisation gap. Left: across the degree at the chosen $m$; the gap widens as the class grows. Right: across $m$ at the chosen degree; the two curves close in on $\sigma^2$ from either side as $m$ grows, and the gap shrinks roughly in proportion to $(\text{degree} + 1)/m$. Drag the vertical line on the left chart to change the degree. Errors are clipped to [0.001, 10]."
       controls={
         <>
           <NumberField

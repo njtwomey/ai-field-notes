@@ -41,7 +41,7 @@ export function NatarajanOrdinal() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Ordinal thresholds N-shatter k − 1 points"
+      title="Ordinal thresholds N-shatter $k - 1$ points"
       playback={walk}
       controls={
         <>
@@ -67,7 +67,7 @@ export function NatarajanOrdinal() {
         { label: 'patterns 2ᵏ⁻¹', value: formatNumber(patterns) },
         { label: 'labels chosen', value: chosen.join(' ') },
       ]}
-      caption="Point i has two candidate labels, f₀(xᵢ) = i (lower marker) and f₁(xᵢ) = i + 1 (upper marker). For each pattern b the step function takes label i + bᵢ at point i. The chosen labels never decrease, so a non-decreasing step function into {1, …, k} realises every pattern. A k-th point would need a chain of k + 1 distinct labels. Play through the patterns or change k."
+      caption="Point $i$ has two candidate labels, $f_0(x_i) = i$ (lower marker, blue) and $f_1(x_i) = i + 1$ (upper marker, orange). For each pattern $b$ the step function (ink, with ink diamonds at the points) takes label $i + b_i$ at point $i$. The chosen labels never decrease, so a non-decreasing step function into $\{1, \dots, k\}$ realises every pattern. A $k$-th point would need a chain of $k + 1$ distinct labels. Play through the patterns or change $k$."
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.2} build={build} />
     </FigureFrame>

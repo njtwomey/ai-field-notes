@@ -371,7 +371,7 @@ function CompareWalkthrough() {
       runKey={`${values.acquisition}|${values.seed}|${values.budget}`}
       bottom="best"
       acquisitionLabel={ACQUISITION_LABEL[values.acquisition]}
-      caption="Top: the Forrester objective (dashed), the Gaussian-process posterior mean and its ±2 sd band, the evaluations so far and the next one (vertical line). Middle: the acquisition over the grid of 201 candidates; its maximum is the next evaluation. Bottom: the best value observed against the number of evaluations. Step through with the player, then switch the acquisition with the same seed: probability of improvement creeps a grid step at a time, the confidence bound and Thompson sampling visit the ends of the interval, and expected improvement balances the two. Change the seed to start from another initial design."
+      caption="Top: the Forrester objective (grey dashed), the Gaussian-process posterior mean and its ±2 sd band (blue), the evaluations so far (orange) and the next one (ink dashed vertical line); Thompson sampling also shows its posterior draw (green). Middle: the acquisition (yellow) over the grid of 201 candidates; its maximum (ink dot) is the next evaluation. Bottom: the best value observed (orange) against the number of evaluations. Step through with the player, then switch the acquisition with the same seed: probability of improvement creeps a grid step at a time, the confidence bound and Thompson sampling visit the ends of the interval, and expected improvement balances the two. Change the seed to start from another initial design."
     />
   )
 }
@@ -404,7 +404,7 @@ function EiWalkthrough() {
       runKey={`ei|${values.xi}|${values.seed}|${values.budget}`}
       bottom="best"
       acquisitionLabel="EI"
-      caption="Expected improvement on the Forrester function, with the margin $\xi$ subtracted from the incumbent before the improvement is computed. Top: objective (dashed), posterior mean with ±2 sd band, evaluations and the next one. Middle: EI over the 201 candidates. Bottom: best value so far. With seed 0 and $\xi = 0$, evaluations 4 to 8 stay around the shallow minimum near $\lambda = 0.15$ before the search moves on and finds the global one. With $\xi = 0.5$ it leaves the shallow well after one evaluation, but it refines the global minimum less and ends further from it. The margin trades early escape against late precision."
+      caption="Expected improvement on the Forrester function, with the margin $\xi$ subtracted from the incumbent before the improvement is computed. Top: objective (grey dashed), posterior mean with ±2 sd band (blue), evaluations (orange) and the next one (ink dashed vertical line). Middle: EI over the 201 candidates (yellow). Bottom: best value so far (orange). With seed 0 and $\xi = 0$, evaluations 4 to 8 stay around the shallow minimum near $\lambda = 0.15$ before the search moves on and finds the global one. With $\xi = 0.5$ it leaves the shallow well after one evaluation, but it refines the global minimum less and ends further from it. The margin trades early escape against late precision."
     />
   )
 }
@@ -446,7 +446,7 @@ function UcbWalkthrough() {
       bottom="regret"
       acquisitionLabel="$-(\mu_t - \sqrt{\beta}\,\sigma_t)$"
       extraReadouts={(s) => [{ label: '$\\beta$ used', value: formatNumber(s.beta ?? values.beta) }]}
-      caption="The confidence-bound acquisition $-(\mu_t - \sqrt{\beta}\,\sigma_t)$ on the Forrester function. Top: objective (dashed), posterior mean with ±2 sd band, evaluations and the next one. Middle: the acquisition. Bottom: the cumulative regret, the sum over evaluations after the initial design of how far each value was above the true minimum. With seed 4, $\beta = 0$ and $\beta = 1$ settle in the shallow minimum near $\lambda = 0.14$ and the regret grows linearly; $\beta = 4$ escapes. The Srinivas schedule ($\beta$ from 16 to 29 here) never stops exploring the ends, so its regret keeps growing, but more and more slowly."
+      caption="The confidence-bound acquisition $-(\mu_t - \sqrt{\beta}\,\sigma_t)$ on the Forrester function. Top: objective (grey dashed), posterior mean with ±2 sd band (blue), evaluations (orange) and the next one (ink dashed vertical line). Middle: the acquisition (yellow). Bottom: the cumulative regret (orange), the sum over evaluations after the initial design of how far each value was above the true minimum. With seed 4, $\beta = 0$ and $\beta = 1$ settle in the shallow minimum near $\lambda = 0.14$ and the regret grows linearly; $\beta = 4$ escapes. The Srinivas schedule ($\beta$ from 16 to 29 here) never stops exploring the ends, so its regret keeps growing, but more and more slowly."
     />
   )
 }
@@ -480,7 +480,7 @@ function MesWalkthrough() {
       runKey={`mes|${values.samples}|${values.seed}|${values.budget}`}
       bottom="best"
       acquisitionLabel="MES (nats)"
-      caption="Max-value entropy search on the Forrester function. Top: objective (dashed), posterior mean with ±2 sd band, evaluations, the next one, and the $K$ samples of the minimum value $\min f$ drawn from the posterior by the Gumbel approximation (horizontal lines). Middle: the acquisition, the expected information an evaluation gives about $\min f$, in nats. It is largest where the predictive distribution reaches down to the sampled minima. Bottom: best value so far. Watch the samples tighten under the incumbent as the search proceeds; with $K = 1$ the rule is a probability of improvement with a random target."
+      caption="Max-value entropy search on the Forrester function. Top: objective (grey dashed), posterior mean with ±2 sd band (blue), evaluations (orange), the next one (ink dashed vertical line), and the $K$ samples of the minimum value $\min f$ drawn from the posterior by the Gumbel approximation (green dashed horizontal lines). Middle: the acquisition (yellow), the expected information an evaluation gives about $\min f$, in nats. It is largest where the predictive distribution reaches down to the sampled minima. Bottom: best value so far (orange). Watch the samples tighten under the incumbent as the search proceeds; with $K = 1$ the rule is a probability of improvement with a random target."
     />
   )
 }

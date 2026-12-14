@@ -136,7 +136,7 @@ export function ImprovementGeometry() {
       width="fill"
       height="auto"
       title="What expected improvement integrates"
-      caption="Left: the posterior density of the candidate's value f(λ) ~ N(μ, σ²). The shaded mass below the incumbent (less the margin ξ) is the probability of improvement; the dashed curve is the improvement times the density, and its area is the expected improvement. Drag the vertical line f* to move the incumbent. Right: expected improvement over the candidate's mean and standard deviation, with contours of equal EI; the dot is the candidate. The contours bend: along each one a worse mean is paid for by a wider spread, which is the exploration–exploitation trade-off in a single picture."
+      caption="Left: the posterior density of the candidate's value $f(\lambda) \sim \mathcal{N}(\mu, \sigma^2)$ (grey). The blue shaded mass below the incumbent (less the margin $\xi$) is the probability of improvement; the orange dashed curve is the improvement times the density, and its area is the expected improvement. Drag the vertical line $f^*$ to move the incumbent. Right: expected improvement over the candidate's mean and standard deviation, with grey contours of equal EI and the grey dashed line $\mu = f^*$; the ink dot is the candidate. The contours bend: along each one a worse mean is paid for by a wider spread, which is the exploration–exploitation trade-off in a single picture."
       controls={
         <>
           <NumberField

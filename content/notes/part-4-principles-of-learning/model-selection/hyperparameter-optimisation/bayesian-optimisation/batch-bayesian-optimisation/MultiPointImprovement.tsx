@@ -103,7 +103,7 @@ export function MultiPointImprovement() {
       width="fill"
       height="auto"
       title="A second point is worth more the less it is predictable from the first"
-      caption="The multi-point expected improvement of A with a partner, estimated from joint draws of their two outcomes, against the correlation ρ of those outcomes. The incumbent is 0.20 and A ~ N(0.19, 0.02²). The dashed lines are the bounds: the larger of the two single-point EIs below, their sum above. For the near-copy A′ the pair is worth A's EI alone at ρ = 1, 0.0164 at ρ = 0.9 and 0.0220 at ρ = 0. For B, uncorrelated with A, it is 0.0214. Negative correlation, which a Gaussian process never gives two nearby points, would push the pair towards the upper bound."
+      caption="The multi-point expected improvement of A with a partner (blue), estimated from joint draws of their two outcomes, against the correlation $\rho$ of those outcomes; the ink dot marks the chosen $\rho$. The incumbent is 0.20 and $A \sim \mathcal{N}(0.19, 0.02^2)$. The grey dashed lines are the bounds: the larger of the two single-point EIs below, their sum above. For the near-copy A′ the pair is worth A's EI alone at $\rho = 1$, 0.0164 at $\rho = 0.9$ and 0.0220 at $\rho = 0$. For B, uncorrelated with A, it is 0.0214. Negative correlation, which a Gaussian process never gives two nearby points, would push the pair towards the upper bound."
       controls={
         <>
           <Select

@@ -167,7 +167,7 @@ export function ProjectionCount() {
         { label: 'shattered', value: table.shattered ? 'yes' : 'no' },
         { label: 'labelling shown', value: shown },
       ]}
-      caption="Left: the points, coloured by the labelling the player is on (positive in slot 1, negative in slot 0); drag any point. Right: the number of labellings the class realises on the first k points, beside all 2ᵏ. The engine's shatteringTable decides each labelling exactly (a feasibility linear program for half-planes, the bounding box of the positives for rectangles and intervals). The realised count follows 2ᵏ up to the VC dimension and then falls away. Making three points collinear removes labellings: the growth function is the count for the best-placed points."
+      caption="Left: the points, coloured by the labelling the player is on (positive orange, negative blue); drag any point. Right: the number of labellings the class realises on the first $k$ points (green), beside all $2^k$ (ink dashed). The engine's shatteringTable decides each labelling exactly (a feasibility linear program for half-planes, the bounding box of the positives for rectangles and intervals). The realised count follows $2^k$ up to the VC dimension and then falls away. Making three points collinear removes labellings: the growth function is the count for the best-placed points."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart

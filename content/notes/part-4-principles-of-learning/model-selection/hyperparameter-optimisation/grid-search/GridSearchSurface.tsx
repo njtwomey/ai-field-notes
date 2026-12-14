@@ -106,7 +106,7 @@ export function GridSearchSurface() {
       width="fill"
       height="auto"
       title="Grid search on an SVM's cross-validated error"
-      caption="The colour is the cross-validated error of an RBF support vector machine on two iris species, over log C and log γ; it is clipped at 0.15 so that the diagonal valley of good settings shows. Orange points: a grid with r values per axis. Turn on the refinement to add a second grid, in green, spanning one coarse spacing on each side of the coarse winner. The winner is marked in the text colour. Change r to see that a finer grid is not always better: r = 6 lands on whole decades and hits the optimum, r = 8 misses the valley. Add evaluation noise to see the reported best score fall below the true error of the configuration it picked."
+      caption="The colour is the cross-validated error of an RBF support vector machine on two iris species, over $\log C$ and $\log \gamma$; it is clipped at 0.15 so that the diagonal valley of good settings shows. Orange points: a grid with $r$ values per axis. Turn on the refinement to add a second grid, in green, spanning one coarse spacing on each side of the coarse winner. The winner is marked in ink. Change $r$ to see that a finer grid is not always better: $r = 6$ lands on whole decades and hits the optimum, $r = 8$ misses the valley. Add evaluation noise to see the reported best score fall below the true error of the configuration it picked."
       controls={
         <>
           <NumberField

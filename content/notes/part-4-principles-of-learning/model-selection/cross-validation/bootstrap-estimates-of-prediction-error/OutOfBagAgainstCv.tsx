@@ -132,7 +132,7 @@ export function OutOfBagAgainstCv() {
           />
         </>
       }
-      caption={`A random forest of B trees classifies points whose label depends on three of five inputs, with noise. Each replicate data set gives one point per estimator: its true error on ${TEST} fresh points (horizontal) against the out-of-bag error from the one fitted forest, and against 5-fold cross-validation, which fits five more forests (vertical). Points on the dashed diagonal are exact. Both estimators scatter about as widely around the truth and track it poorly from data set to data set. With few trees the out-of-bag error is pessimistic, because each point is predicted by only about 0.37B trees.`}
+      caption={`A random forest of $B$ trees classifies points whose label depends on three of five inputs, with noise. Each replicate data set gives one point per estimator: its true error on ${TEST} fresh points (horizontal) against the out-of-bag error from the one fitted forest (blue), and against 5-fold cross-validation (orange), which fits five more forests (vertical). Points on the grey dashed diagonal are exact. Both estimators scatter about as widely around the truth and track it poorly from data set to data set. With few trees the out-of-bag error is pessimistic, because each point is predicted by only about $0.37B$ trees.`}
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />

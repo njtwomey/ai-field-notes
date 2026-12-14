@@ -143,7 +143,7 @@ export function NearestNeighbourLimit() {
         { label: '1-NN error at x, this neighbour', value: fmt(conditional) },
         { label: 'limit 2η(1 − η)', value: fmt(limit) },
       ]}
-      caption="Two Gaussian classes on the line with equal priors; the ink curve is the posterior η(x) = P(y = 1 | x), and the training points sit at height 0 or 1 by label. Drag the vertical line to move the query x. The large ink point is its nearest training point x′, and the small ink point on the curve is η(x′). The 1-NN rule predicts the label of x′, so its error at x, averaged over the labels of x and x′, is η(x)(1 − η(x′)) + (1 − η(x))η(x′). As m grows the distance |x − x′| shrinks, η(x′) approaches η(x), and this error approaches 2η(x)(1 − η(x)), which exceeds the Bayes error min(η(x), 1 − η(x)) everywhere except where η is 0, ½ or 1."
+      caption="Two Gaussian classes on the line with equal priors; the ink curve is the posterior $\eta(x) = P(y = 1 \mid x)$, and the training points sit at height 0 (blue) or 1 (orange) by label. Drag the vertical line to move the query $x$. The large ink diamond is its nearest training point $x'$, and the small ink diamond on the curve is $\eta(x')$. The 1-NN rule predicts the label of $x'$, so its error at $x$, averaged over the labels of $x$ and $x'$, is $\eta(x)(1 - \eta(x')) + (1 - \eta(x))\eta(x')$. As $m$ grows the distance $|x - x'|$ shrinks, $\eta(x')$ approaches $\eta(x)$, and this error approaches $2\eta(x)(1 - \eta(x))$, which exceeds the Bayes error $\min(\eta(x), 1 - \eta(x))$ everywhere except where $\eta$ is 0, $\tfrac{1}{2}$ or 1."
     >
       <ResponsiveChart
         aspect={720 / 320}

@@ -112,7 +112,7 @@ export function LogQCorrectionDemo() {
       width="fill"
       height="auto"
       title="The logQ correction removes the popularity bias"
-      caption="A catalogue of 1000 negatives has Zipf popularity $q_j \propto \mathrm{rank}^{-\alpha}$ and scores that ignore popularity; the positive scores 2. Each line shows, per popularity bin, the expected push-down on the negatives' scores under sampled softmax with $m$ negatives drawn from $q$, divided by the push-down of the full softmax. The dashed line at 1 is the full softmax. Without the correction the ratio grows in proportion to $q_j$, so the most popular items are pushed down far too hard. With the correction the ratio tends to 1 as $m$ grows. At small $m$ the corrected pushes still follow popularity, because a softmax over a few candidates gives almost all of its push to whichever negative was drawn."
+      caption="A catalogue of 1000 negatives has Zipf popularity $q_j \propto \mathrm{rank}^{-\alpha}$ and scores that ignore popularity; the positive scores 2. Each line shows, per popularity bin, the expected push-down on the negatives' scores under sampled softmax with $m$ negatives drawn from $q$, divided by the push-down of the full softmax. The grey dashed line at 1 is the full softmax. Without the correction (blue) the ratio grows in proportion to $q_j$, so the most popular items are pushed down far too hard. With the correction (orange) the ratio tends to 1 as $m$ grows. At small $m$ the corrected pushes still follow popularity, because a softmax over a few candidates gives almost all of its push to whichever negative was drawn."
       controls={
         <>
           <NumberField

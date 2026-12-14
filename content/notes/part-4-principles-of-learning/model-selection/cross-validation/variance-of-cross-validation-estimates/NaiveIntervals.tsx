@@ -153,7 +153,7 @@ export function NaiveIntervals() {
           />
         </>
       }
-      caption={`Each column is one training set of $n$ rows ($y$ is the sum of five of $p$ standard-normal inputs plus unit noise). The bar is the naive 90% interval $\\mathrm{CV} \\pm 1.645\\, s/\\sqrt{K}$, with $s$ the standard deviation of the $K$ fold errors; the dot is the conditional error $\\mathrm{Err}_D$ of the model fitted to all $n$ rows, measured on ${TEST} fresh rows. Bars that miss their dot take the second colour of the legend. The dashed line is the average of $\\mathrm{Err}_D$ over the replicates, an estimate of $\\mathrm{Err}$. A valid 90% interval misses about one replicate in ten. The naive bars miss more often, because the fold errors are positively correlated and $s/\\sqrt{K}$ understates the spread of CV across data sets.`}
+      caption={`Each column is one training set of $n$ rows, sorted by its CV estimate ($y$ is the sum of five of $p$ standard-normal inputs plus unit noise). The bar is the naive 90% interval $\\mathrm{CV} \\pm 1.645\\, s/\\sqrt{K}$, with $s$ the standard deviation of the $K$ fold errors; the ink dot is the conditional error $\\mathrm{Err}_D$ of the model fitted to all $n$ rows, measured on ${TEST} fresh rows. Bars that cover their dot are blue and bars that miss it orange. The ink dashed line is the average of $\\mathrm{Err}_D$ over the replicates, an estimate of $\\mathrm{Err}$. A valid 90% interval misses about one replicate in ten. The naive bars miss more often, because the fold errors are positively correlated and $s/\\sqrt{K}$ understates the spread of CV across data sets.`}
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />

@@ -85,7 +85,7 @@ export function LossesAndInfluence() {
       width="fill"
       height="auto"
       title="Regression losses and their influence functions"
-      caption="Left: each loss as a function of the residual r = y − ŷ. Right: its derivative ψ(r), the pull that one residual exerts on the fit. The squared loss pulls in proportion to the residual, so one outlier can drag the fit anywhere. The absolute, Huber, log-cosh and quantile losses have bounded pull. The readout gives the constant that minimises each loss on the five values 1, 2, 3, 6, 18."
+      caption="Left: each loss as a function of the residual $r = y - \hat{y}$. Right: its derivative $\psi(r)$, the pull that one residual exerts on the fit. The squared loss (blue) pulls in proportion to the residual, so one outlier can drag the fit anywhere. The absolute (orange), Huber (green), log-cosh (yellow) and quantile (pink) losses have bounded pull. The readouts give the constant that minimises each loss on the five values 1, 2, 3, 6, 18."
       controls={
         <>
           <NumberField

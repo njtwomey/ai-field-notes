@@ -63,7 +63,7 @@ export function LogScaleSampling() {
       width="fill"
       height="auto"
       title="Random trials of C on a log scale and on a linear scale"
-      caption="The cross-validated error of an RBF support vector machine against its penalty C, at the kernel width set by the slider, on a log axis. Orange points: N trials with log C drawn uniformly, so each of the five decades gets a fifth of them. Green points: N trials with C drawn uniformly on [0.01, 1000], which puts 90% of them in the top decade. At the default width the lowest error is at C = 10, and the linear-scale trials rarely reach below it. Move the width to shift the optimum, and change the seed for a new draw."
+      caption="The cross-validated error (grey curve) of an RBF support vector machine against its penalty $C$, at the kernel width set by the width field, on a log axis. Orange points: $N$ trials with $\log C$ drawn uniformly, so each of the five decades gets a fifth of them. Green points: $N$ trials with $C$ drawn uniformly on $[0.01, 1000]$, which puts 90% of them in the top decade. At the default width the lowest error is at $C = 10$, and the linear-scale trials rarely reach below it. Move the width to shift the optimum, and change the seed for a new draw."
       controls={
         <>
           <NumberField

@@ -178,7 +178,7 @@ export function RidgeValidationCurve() {
         ],
         {
           figure: fig,
-          title: `log₁₀ λ = ${state.logLambda.toFixed(2)}`,
+          title: `$\\log_{10} \\lambda$ = ${state.logLambda.toFixed(2)}`,
           x: { label: 'x', limits: [-1, 1] },
           y: { label: 'y', limits: [-2.5, 2.5] },
         },
@@ -235,7 +235,7 @@ export function RidgeValidationCurve() {
         { label: 'log₁₀ λ chosen by CV', value: LOG_LAMBDAS[cvBest].toFixed(2) },
         { label: 'log₁₀ λ best on truth', value: LOG_LAMBDAS[trueBest].toFixed(2) },
       ]}
-      caption={`Ridge regression on a cubic B-spline basis with ${KNOTS} knots, fitted to n points with x uniform on [−1, 1] and y = sin(πx) + σε. Left: ${FOLDS}-fold cross-validated error on the training folds and on the held-out folds, with a band of one standard error (fold standard deviation over √${FOLDS}), against log₁₀ λ; the dashed line is the true test error of the model fitted to all n points, measured on ${TEST_SIZE} fresh points. Small λ (left) overfits: the training error is low and the validation error high. Large λ (right) underfits: both errors are high and close. Right: the data, the true curve (dashed) and the fit at the λ under the handle. Drag the handle on the left chart. Errors are clipped to [${LOW}, ${HIGH}].`}
+      caption={`Ridge regression on a cubic B-spline basis with ${KNOTS} knots, fitted to $n$ points with $x$ uniform on $[-1, 1]$ and $y = \\sin(\\pi x) + \\sigma\\varepsilon$. Left: ${FOLDS}-fold cross-validated error on the training folds (orange) and on the held-out folds (blue), with a band of one standard error (fold standard deviation over $\\sqrt{${FOLDS}}$), against $\\log_{10} \\lambda$; the ink dashed line is the true test error of the model fitted to all $n$ points, measured on ${TEST_SIZE} fresh points. Small $\\lambda$ (left) overfits: the training error is low and the validation error high. Large $\\lambda$ (right) underfits: both errors are high and close. Right: the data (grey), the true curve (ink dashed) and the fit (green) at the $\\lambda$ under the vertical line. Drag the vertical line on the left chart. Errors are clipped to $[${LOW}, ${HIGH}]$.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

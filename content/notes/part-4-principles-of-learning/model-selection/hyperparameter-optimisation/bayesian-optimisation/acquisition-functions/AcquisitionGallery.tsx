@@ -145,7 +145,7 @@ export function AcquisitionGallery() {
       width="fill"
       height="auto"
       title="Four acquisitions and a Thompson draw on one posterior"
-      caption="Top: the Forrester objective (dashed), the Gaussian-process posterior after $t$ evaluations (mean and ±2 sd band), the incumbent, and one joint draw from the posterior with its minimum marked: Thompson sampling would evaluate there. Bottom: probability of improvement, expected improvement, the confidence bound $-(\mu - \sqrt{\beta}\,\sigma)$ and max-value entropy search over the 201 candidates, each rescaled to $[0, 1]$ so their shapes can be compared; the dots mark each one's maximum, the point it would evaluate next. Raise $\xi$ to move PI and EI away from the incumbent, raise $\beta$ to widen the confidence bound, and change the seed for another design and another draw."
+      caption="Top: the Forrester objective (grey dashed), the $t$ evaluations (orange), the Gaussian-process posterior after them (mean and ±2 sd band, blue), the incumbent (grey horizontal line), and one joint draw from the posterior (green) with its minimum marked by an ink dot: Thompson sampling would evaluate there. Bottom: probability of improvement (purple), expected improvement (yellow), the confidence bound $-(\mu - \sqrt{\beta}\,\sigma)$ (pink) and max-value entropy search (red) over the 201 candidates, each rescaled to $[0, 1]$ so their shapes can be compared; the dots mark each one's maximum, the point it would evaluate next. Raise $\xi$ to move PI and EI away from the incumbent, raise $\beta$ to widen the confidence bound, and change the seed for another design and another draw."
       controls={
         <>
           <NumberField

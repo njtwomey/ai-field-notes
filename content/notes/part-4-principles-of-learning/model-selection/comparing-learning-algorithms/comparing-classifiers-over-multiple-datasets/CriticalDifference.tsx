@@ -100,7 +100,7 @@ export function CriticalDifference() {
       width="fill"
       height="auto"
       title="Average ranks and the critical difference"
-      caption={`Simulated accuracies of $k$ algorithms on $N$ data sets. Each data set has its own base accuracy, drawn between 0.60 and 0.95; algorithm $j$ adds a fixed true offset, spread evenly from 0 to the chosen spread, and every score gets independent Gaussian noise. Within each data set the algorithms are ranked, 1 for the highest accuracy, and the dots are the average ranks. Each bar has half the Nemenyi critical difference on either side, so two algorithms differ significantly exactly when their bars do not overlap. Bars in the second colour differ from the best-ranked algorithm. Each label gives the algorithm's true offset in points of accuracy, the ground truth the ranks try to recover.`}
+      caption={`Simulated accuracies of $k$ algorithms on $N$ data sets. Each data set has its own base accuracy, drawn between 0.60 and 0.95; algorithm $j$ adds a fixed true offset, spread evenly from 0 to the chosen spread, and every score gets independent Gaussian noise. Within each data set the algorithms are ranked, 1 for the highest accuracy, and the ink dots are the average ranks. Each bar has half the Nemenyi critical difference on either side, so two algorithms differ significantly exactly when their bars do not overlap. Orange bars differ from the best-ranked algorithm; blue bars do not. Each label gives the algorithm's true offset in points of accuracy, the ground truth the ranks try to recover.`}
       controls={
         <>
           <NumberField

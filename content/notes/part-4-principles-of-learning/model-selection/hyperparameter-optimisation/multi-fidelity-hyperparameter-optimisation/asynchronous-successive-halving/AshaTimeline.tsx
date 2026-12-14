@@ -123,7 +123,7 @@ export function AshaTimeline() {
       width="fill"
       height="auto"
       title="Synchronous successive halving against ASHA"
-      caption="Simulated workers run the same successive-halving schedule over the same learning curves; an evaluation takes as long as its budget. Each bar is one evaluation on one worker, coloured by rung. Top: synchronous successive halving, which starts a rung only when the previous rung has finished, so workers idle at the end of each rung and no configuration reaches R until the lower rungs are complete. Bottom: ASHA, which promotes a configuration as soon as it is in the top 1/η of the results its rung has so far, and otherwise starts a new configuration at the bottom rung. Play through time to see the first full-budget result arrive much earlier under ASHA. ASHA promotes a few configurations that a full rung would not have, so it spends somewhat more budget."
+      caption="Simulated workers run the same successive-halving schedule over the same learning curves; an evaluation takes as long as its budget. Each bar is one evaluation on one worker, coloured by rung. Top: synchronous successive halving, which starts a rung only when the previous rung has finished, so workers idle at the end of each rung and no configuration reaches $R$ until the lower rungs are complete. Bottom: ASHA, which promotes a configuration as soon as it is in the top $1/\eta$ of the results its rung has so far, and otherwise starts a new configuration at the bottom rung. Play through time to see the first full-budget result (ink dashed line) arrive much earlier under ASHA. ASHA promotes a few configurations that a full rung would not have, so it spends somewhat more budget."
       playback={playback}
       controls={
         <>

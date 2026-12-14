@@ -127,7 +127,7 @@ export function TestSetTails() {
         { label: 'Hoeffding bound', value: fmt(at.hoeffding) },
         { label: 'δ', value: fmt(delta) },
       ]}
-      caption="Each of 5,000 simulated test sets has m examples, each misclassified with probability R(h). The ink curve is the fraction of test sets whose error misses R(h) by at least t (two-sided; it ends where no test set missed by that much). The coloured curves are Hoeffding's bound 2 exp(−2mt²) and the relative-entropy bound exp(−m kl(R + t ‖ R)) + exp(−m kl(R − t ‖ R)), floored at 10⁻⁴. A bound at confidence δ is the deviation where its curve crosses the horizontal δ line. Drag the vertical line to read the three tails at one deviation, and the horizontal line to change δ. At the opening values (R(h) = 0.05, m = 1,000, δ = 0.05) the relative-entropy curve crosses δ at t = 0.019 and Hoeffding's at t = 0.043."
+      caption="Each of 5,000 simulated test sets has $m$ examples, each misclassified with probability $R(h)$. The ink curve is the fraction of test sets whose error misses $R(h)$ by at least $t$ (two-sided; it ends where no test set missed by that much). The green curve is Hoeffding's bound $2\exp(-2mt^2)$ and the blue curve the relative-entropy bound $\exp(-m\,\mathrm{kl}(R + t \,\|\, R)) + \exp(-m\,\mathrm{kl}(R - t \,\|\, R))$, both floored at $10^{-4}$. A bound at confidence $\delta$ is the deviation where its curve crosses the horizontal $\delta$ line. Drag the vertical line to read the three tails at one deviation, and the horizontal line to change $\delta$. At the opening values ($R(h) = 0.05$, $m = 1000$, $\delta = 0.05$) the relative-entropy curve crosses $\delta$ at $t = 0.019$ and Hoeffding's at $t = 0.043$."
     >
       <ResponsiveChart
         aspect={720 / 340}

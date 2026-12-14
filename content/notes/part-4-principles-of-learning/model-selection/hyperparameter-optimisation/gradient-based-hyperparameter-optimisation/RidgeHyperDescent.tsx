@@ -108,7 +108,7 @@ export function RidgeHyperDescent() {
       height="auto"
       playback={pb}
       title="Descending on a ridge penalty by its hypergradient"
-      caption="Ridge regression on $n$ training rows of 20 standard-normal inputs with true coefficients $2 \cdot 0.75^{j-1}$ and noise of standard deviation 2. Orange: the validation loss on $m$ rows, the objective being minimised. Text colour: the test error of the same fits on 4,000 fresh rows, the truth the validation loss estimates. Each step of the player moves $\ln \lambda$ against the hypergradient $dL/d \ln \lambda$, computed by the implicit function theorem from one extra solve; the short line is the tangent it follows. Drag the start $\lambda_0$. A large step size overshoots; a small validation set puts the validation minimum far from the test minimum."
+      caption="Ridge regression on $n$ training rows of 20 standard-normal inputs with true coefficients $2 \cdot 0.75^{j-1}$ and noise of standard deviation 2. Orange: the validation loss on $m$ rows, the objective being minimised. Ink: the test error of the same fits on 4,000 fresh rows, the truth the validation loss estimates. Each step of the player moves $\ln \lambda$ against the hypergradient $dL/d \ln \lambda$, computed by the implicit function theorem from one extra solve; the iterates are orange points, and the short grey dashed line is the tangent it follows. Drag the start $\lambda_0$. A large step size overshoots; a small validation set puts the validation minimum far from the test minimum."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">

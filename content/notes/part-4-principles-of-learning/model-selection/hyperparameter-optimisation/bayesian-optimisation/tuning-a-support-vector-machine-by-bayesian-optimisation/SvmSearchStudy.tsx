@@ -118,7 +118,7 @@ export function SvmSearchStudy() {
       width="fill"
       height="auto"
       title="Expected improvement against random search over many seeds"
-      caption="The mean over seeds of the true error of the configuration each search would return after t evaluations: the one with the lowest observed score so far. Expected improvement (blue) starts from a 5-point scrambled Sobol' design; random search (orange) draws every configuration uniformly on the box. The dashed line is the lowest error in the table, 0.040. Drag the vertical line to read both methods at a budget t, and the number of seeds where expected improvement returned the better configuration. Switch on each seed to see the spread behind the means. With evaluation noise, the dashed curves are the best observed scores, which fall far below the true errors of the configurations that hold them. Computed in the background; 20 seeds take several seconds."
+      caption="The mean over seeds of the true error of the configuration each search would return after $t$ evaluations: the one with the lowest observed score so far. Expected improvement (blue) starts from a 5-point scrambled Sobol' design; random search (orange) draws every configuration uniformly on the box. The grey dashed line is the lowest error in the table, 0.040. Drag the vertical line to read both methods at a budget $t$, and the number of seeds where expected improvement returned the better configuration. Switch on show each seed to see the spread behind the means. With evaluation noise, the dashed curves are the best observed scores, which fall far below the true errors of the configurations that hold them. Computed in the background; 20 seeds take several seconds."
       controls={
         <>
           <NumberField

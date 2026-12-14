@@ -81,7 +81,7 @@ export function NumeratorChoice() {
       width="fill"
       height="auto"
       title="Ten numerators, ten verdicts"
-      caption={`One simulated data set of n rows from the circle problem (learner A a depth-4 tree on the inputs, B the same tree on rotated inputs with added noise). Five replications of 2-fold cross-validation give ten differences in accuracy. Dietterich's statistic puts the first of them, 1.1, over a denominator built from all ten; each point puts a different difference in the numerator, which is the same test after relabelling the replications and folds. The dashed lines are the two-sided 5% critical values of t with 5 degrees of freedom, ±${fmt(view.critical)}. The combined F test sums all ten squared differences, so it gives one verdict.`}
+      caption={`One simulated data set of $n$ rows from the circle problem (learner A a depth-4 tree on the inputs, B the same tree on rotated inputs with added noise). Five replications of 2-fold cross-validation give ten differences in accuracy. Dietterich's statistic (ink point) puts the first of them, 1.1, over a denominator built from all ten; each blue point puts a different difference in the numerator, which is the same test after relabelling the replications and folds. The ink dashed lines are the two-sided 5% critical values of t with 5 degrees of freedom, ±${fmt(view.critical)}. The combined F test sums all ten squared differences, so it gives one verdict.`}
       controls={
         <>
           <NumberField label="rows n" value={n} onChange={setN} min={60} max={600} integer ladder={[100, 200, 400]} />
