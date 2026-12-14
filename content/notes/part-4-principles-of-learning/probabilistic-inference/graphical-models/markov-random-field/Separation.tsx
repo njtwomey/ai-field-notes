@@ -8,7 +8,7 @@ type Vertex = { id: string; label: string; x: number; y: number }
 type Which = 'chain' | 'grid'
 const WHICH: { value: Which; label: string }[] = [
   { value: 'chain', label: 'Ising chain' },
-  { value: 'grid', label: '3 × 3 grid' },
+  { value: 'grid', label: '$3 \\times 3$ grid' },
 ]
 type Graph = { nodes: Vertex[]; edges: [string, string][]; a: string; b: string; separator: string[] }
 

@@ -56,7 +56,7 @@ export function ClosedAndOpen() {
         {
           figure: fig,
           title: 'a candidate is true',
-          x: { label: 'observations n', scale: 'log', limits: N_RANGE },
+          x: { label: 'observations $n$', scale: 'log', limits: N_RANGE },
           y: { label: 'fraction choosing the true degree', limits: [0, 1] },
         },
       ),
@@ -99,7 +99,7 @@ export function ClosedAndOpen() {
         {
           figure: fig,
           title: 'no candidate is true',
-          x: { label: 'observations n', scale: 'log', limits: N_RANGE },
+          x: { label: 'observations $n$', scale: 'log', limits: N_RANGE },
           y: { label: 'mean chosen degree', limits: [0, MAX_DEGREE] },
         },
       ),
@@ -110,11 +110,11 @@ export function ClosedAndOpen() {
       width="fill"
       height="auto"
       title="Consistency when a candidate is true, efficiency when none is"
-      caption={`Polynomials of degree 0 to ${MAX_DEGREE} fitted by maximum likelihood to n points with x uniform on [−1, 1] and Gaussian noise σ; AIC and BIC each pick a degree. Left: the truth is x² − 0.3, which the degree-${TRUE_DEGREE} candidate contains. The fraction of samples in which BIC picks degree ${TRUE_DEGREE} rises towards one as n grows: BIC is consistent. AIC's stays below one, because it keeps spurious terms with a probability that does not shrink. Right: the truth is sin(πx), which no polynomial contains. The dashed curve is the mean degree of the best fit on each sample, the oracle's choice, measured by squared distance from the true function over [−1, 1]; it rises with n, because more data pay for more terms. AIC follows it. BIC's heavier penalty keeps it a step or two behind, so at large n its fits are too smooth: the readouts give the excess error of each criterion's choice divided by the oracle's at the largest n. At small n the lag can help BIC, which shows that efficiency is a large-sample property. Each point averages the samples per n.`}
+      caption={`Polynomials of degree 0 to ${MAX_DEGREE} fitted by maximum likelihood to $n$ points with $x$ uniform on $[-1, 1]$ and Gaussian noise $\\sigma$; AIC (blue) and BIC (orange) each pick a degree. Left: the truth is $x^2 - 0.3$, which the degree-${TRUE_DEGREE} candidate contains. The fraction of samples in which BIC picks degree ${TRUE_DEGREE} rises towards one as $n$ grows: BIC is consistent. AIC's stays below one, because it keeps spurious terms with a probability that does not shrink. Right: the truth is $\\sin(\\pi x)$, which no polynomial contains. The ink dashed curve is the mean degree of the best fit on each sample, the oracle's choice, measured by squared distance from the true function over $[-1, 1]$; it rises with $n$, because more data pay for more terms. AIC follows it. BIC's heavier penalty keeps it a step or two behind, so at large $n$ its fits are too smooth: the readouts give the excess error of each criterion's choice divided by the oracle's at the largest $n$. At small $n$ the lag can help BIC, which shows that efficiency is a large-sample property. Each point averages the samples per $n$.`}
       controls={
         <>
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0.2}
@@ -122,7 +122,7 @@ export function ClosedAndOpen() {
             step={0.05}
           />
           <NumberField
-            label="samples per n"
+            label="samples per $n$"
             value={state.replicates}
             onChange={(v) => set({ replicates: v })}
             min={10}

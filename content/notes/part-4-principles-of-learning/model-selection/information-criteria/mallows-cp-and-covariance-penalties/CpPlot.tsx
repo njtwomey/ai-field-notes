@@ -49,7 +49,7 @@ export function CpPlot() {
         [
           lines([
             {
-              name: 'Cp = p',
+              name: '$C_p = p$',
               x: [0.5, P_MAX + 0.5],
               y: [0.5, P_MAX + 0.5],
               colour: t.muted,
@@ -57,14 +57,14 @@ export function CpPlot() {
               opacity: 0.7,
               dash: 'dashed',
             },
-            { name: 'truth J(p)', x: PS, y: result.truth.map(clip), colour: t.fg, width: 2, dash: 'dashed' },
+            { name: 'truth $J(p)$', x: PS, y: result.truth.map(clip), colour: t.fg, width: 2, dash: 'dashed' },
           ]),
-          points([{ name: "Mallows' Cp", x: PS, y: result.cp.map(clip), colour: t.tab0 }]),
+          points([{ name: "Mallows' $C_p$", x: PS, y: result.cp.map(clip), colour: t.tab0 }]),
         ],
         {
           figure: fig,
-          x: { label: 'coefficients p', limits: [0.5, P_MAX + 0.5] },
-          y: { label: 'Cp (Mallows’ scale)', limits: [LOW, HIGH] },
+          x: { label: 'coefficients $p$', limits: [0.5, P_MAX + 0.5] },
+          y: { label: '$C_p$ (Mallows’ scale)', limits: [LOW, HIGH] },
         },
       ),
     [result, t],
@@ -74,8 +74,8 @@ export function CpPlot() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The Cp plot"
-      caption={`n inputs equally spaced on [−1, 1], f(x) = 1 + 2x − 1.5x² + c·x³ with c the cubic coefficient, and Gaussian noise σ. Candidates are least-squares polynomials with p = 1 to ${P_MAX} coefficients. Points: Mallows' Cp of one sample, with σ² estimated from the largest model. Dashed: the quantity Cp estimates, the scaled total squared error J(p) = p + B(p)/σ², with B(p) the squared bias of the p-coefficient fit, computed from the noise-free f. Muted: the line Cp = p, where unbiased candidates sit on average. Cp scatters about J(p) by several units at n = 40, and its points move together because they share one noise draw: change the seed to see the spread. With a small cubic coefficient, p = 3 has the smaller J(p) although the true model has p = 4: dropping a weak term costs less bias than it saves variance. Raise the cubic coefficient or n to see the minimum of J(p) move to p = 4. Values are clipped to [${LOW}, ${HIGH}].`}
+      title="The $C_p$ plot"
+      caption={`$n$ inputs equally spaced on $[-1, 1]$, $f(x) = 1 + 2x - 1.5x^2 + cx^3$ with $c$ the cubic coefficient, and Gaussian noise $\\sigma$. Candidates are least-squares polynomials with $p = 1$ to ${P_MAX} coefficients. Blue points: Mallows' $C_p$ of one sample, with $\\sigma^2$ estimated from the largest model. Ink, dashed: the quantity $C_p$ estimates, the scaled total squared error $J(p) = p + B(p)/\\sigma^2$, with $B(p)$ the squared bias of the $p$-coefficient fit, computed from the noise-free $f$. Grey, dashed: the line $C_p = p$, where unbiased candidates sit on average. $C_p$ scatters about $J(p)$ by several units at $n = 40$, and its points move together because they share one noise draw: change the seed to see the spread. With a small cubic coefficient, $p = 3$ has the smaller $J(p)$ although the true model has $p = 4$: dropping a weak term costs less bias than it saves variance. Raise the cubic coefficient or $n$ to see the minimum of $J(p)$ move to $p = 4$. Values are clipped to [${LOW}, ${HIGH}].`}
       controls={
         <>
           <NumberField
@@ -87,7 +87,7 @@ export function CpPlot() {
             step={0.05}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0.2}
@@ -95,7 +95,7 @@ export function CpPlot() {
             step={0.05}
           />
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={15}
@@ -115,7 +115,7 @@ export function CpPlot() {
         </>
       }
       readouts={[
-        { label: 'σ̂² from the largest model', value: fmt(result.sigma2) },
+        { label: '$\\hat\\sigma^2$ from the largest model', value: fmt(result.sigma2) },
         { label: 'p chosen by Cp', value: String(PS[argmin(result.cp)]) },
         { label: 'p best on the truth J(p)', value: String(PS[argmin(result.truth)]) },
       ]}

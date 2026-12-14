@@ -42,10 +42,10 @@ export function TrialEvidence() {
       cartesian(
         [
           lines([
-            { name: 'control rate ρc (if effect)', x: X, y: curves.control, colour: t.tab0, width: 2 },
-            { name: 'treated rate ρt (if effect)', x: X, y: curves.treated, colour: t.tab1, width: 2 },
+            { name: 'control rate $\\rho_c$ (if effect)', x: X, y: curves.control, colour: t.tab0, width: 2 },
+            { name: 'treated rate $\\rho_t$ (if effect)', x: X, y: curves.treated, colour: t.tab1, width: 2 },
             {
-              name: 'shared rate ρ (if no effect)',
+              name: 'shared rate $\\rho$ (if no effect)',
               x: X,
               y: curves.shared,
               colour: t.tab2,
@@ -68,7 +68,7 @@ export function TrialEvidence() {
       width="fill"
       height="auto"
       title="Does the treatment work?"
-      caption="Set the size of each group and how many recovered. The gate's message to the selector is each sub-model's evidence, a ratio of Beta functions; the posterior probability of an effect follows from a prior of 0.5. The chart shows the posterior recovery rates under each sub-model. The starting values are the Infer.NET tutorial's: 1 of 5 controls and 4 of 5 treated patients recovered."
+      caption="Set the size of each group and how many recovered. The gate's message to the selector is each sub-model's evidence, a ratio of Beta functions; the posterior probability of an effect follows from a prior of 0.5. The chart shows the posterior recovery rates under each sub-model: with an effect, the control rate (blue) and the treated rate (orange); without, the shared rate (green, dashed). The starting values are the Infer.NET tutorial's: 1 of 5 controls and 4 of 5 treated patients recovered."
       controls={
         <>
           <NumberField

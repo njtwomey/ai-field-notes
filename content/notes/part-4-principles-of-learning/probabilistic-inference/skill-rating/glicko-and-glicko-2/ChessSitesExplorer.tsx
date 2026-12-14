@@ -233,7 +233,7 @@ export function ChessSitesExplorer() {
         [band(bands), lines(series.map((s, i): Curve => ({ name: SHORT[i], x: s.x, y: s.mean, colour: slots[i] })))],
         {
           figure: fig,
-          title: `player ${focus}, ± 2 RD`,
+          title: `player ${focus}, $\\pm 2$ RD`,
           x: { label: 'games played', limits: [0, maxGames] },
           y: { label: 'rating', limits: [200, 2800] },
         },
@@ -369,7 +369,7 @@ export function ChessSitesExplorer() {
         ),
         {
           figure: fig,
-          title: `games to settle within ±${tolerance} points`,
+          title: `games to settle within $\\pm ${tolerance}$ points`,
           x: { label: 'games played', limits: [0, maxGames] },
           y: { label: 'players', limits: settleRange },
         },
@@ -476,7 +476,7 @@ export function ChessSitesExplorer() {
               integer
             />
             <NumberField
-              label="chess.com drift c per day"
+              label="chess.com drift $c$ per day"
               value={cDrift}
               onChange={setCDrift}
               min={0}
@@ -516,8 +516,8 @@ export function ChessSitesExplorer() {
       }
       caption={
         view === 'trajectories'
-          ? `One population of ${players} players with latent skills ~ N(0, ${spread}²) plays ${perDay} games daily under Bradley–Terry probabilities; chess.com rates them with Glicko-1, Lichess with Glicko-2 and FIDE with Elo. Left: the focal player's rating trajectory with ±2 RD credible intervals for Glicko-1 and Glicko-2; FIDE Elo enters after 5 unrated games. Middle: rating distributions across the pool on day ${effectiveDay}. Right: player ratings on Lichess and FIDE plotted against chess.com, with linear calibration lines. Because Lichess anchors newcomers at 1500 ± 500 whereas chess.com uses self-declared starting tiers (average ~1200), ratings remain shifted by ~250–300 points while ranking order is preserved.`
-          : `Uncertainty dynamics: Left: rating deviation (RD) decay as games accumulate. Chess.com starts at RD 350 and drifts by c = ${cDrift}/day; Lichess starts at RD 500 and updates volatility τ = 0.75 across rating periods. The dashed line at RD 110 marks the provisional cutoff on Lichess. Right: histogram of games required before each player's rating settles within ±${tolerance} points of its true asymptote for ${hold} consecutive days.`
+          ? `One population of ${players} players with latent skills $\\sim \\Gauss(0, ${spread}^2)$ plays ${perDay} games daily under Bradley–Terry probabilities; chess.com rates them with Glicko-1, Lichess with Glicko-2 and FIDE with Elo. Left: the focal player's rating trajectory with $\\pm 2$ RD credible intervals for Glicko-1 and Glicko-2; FIDE Elo enters after 5 unrated games. Middle: rating distributions across the pool on day ${effectiveDay}. Right: player ratings on Lichess and FIDE plotted against chess.com, with linear calibration lines. Because Lichess anchors newcomers at $1500 \\pm 500$ whereas chess.com uses self-declared starting tiers (average about 1200), ratings remain shifted by about 250–300 points while ranking order is preserved.`
+          : `Uncertainty dynamics: Left: rating deviation (RD) decay as games accumulate. Chess.com starts at RD 350 and drifts by $c = ${cDrift}$ per day; Lichess starts at RD 500 and updates volatility $\\tau = 0.75$ across rating periods. The grey dashed lines at RD 110 and RD 75 mark Lichess's provisional and established cutoffs. Right: histogram of games required before each player's rating settles within $\\pm ${tolerance}$ points of its true asymptote for ${hold} consecutive days.`
       }
     >
       {view === 'trajectories' ? (

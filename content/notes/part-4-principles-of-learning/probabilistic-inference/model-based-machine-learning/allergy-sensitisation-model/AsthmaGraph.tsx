@@ -93,7 +93,7 @@ export function AsthmaGraph() {
   return (
     <StepGraph
       title="Building the sensitisation model"
-      caption="Step through the assumptions with the arrows. For one child and one allergen, four ages each have a sensitisation state and two tests; test results are observed and shaded. The last step adds the class gate that turns the model into a mixture of sensitisation patterns."
+      caption="Step through the assumptions with the assumption field. For one child and one allergen, four ages each have a sensitisation state and two tests; test results are observed and shaded. The last step adds the class gate that turns the model into a mixture of sensitisation patterns."
       spec={SPEC}
       steps={STEPS}
       ariaLabel="Factor graph: a Markov chain of sensitisation states over four ages, each with two observed tests, shared test parameters, and a class gate on the chain parameters"

@@ -90,11 +90,11 @@ export function MixtureWeightEp() {
       cartesian(
         [
           lines([
-            { name: 'p₁ = N(0, 1)', x: XS, y: P1, colour: t.tab3 },
-            { name: 'p₂ = N(2, 1)', x: XS, y: P2, colour: t.tab4 },
+            { name: '$p_1 = \\Gauss(0, 1)$', x: XS, y: P1, colour: t.tab3 },
+            { name: '$p_2 = \\Gauss(2, 1)$', x: XS, y: P2, colour: t.tab4 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'density', limits: Y_LIMITS } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'density', limits: Y_LIMITS } },
       ),
     [t],
   )
@@ -109,7 +109,7 @@ export function MixtureWeightEp() {
             { name: 'Laplace (logit scale)', x: WS, y: r.laplace, colour: t.tab2, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'w', limits: W_RANGE }, y: { label: 'density', limits: W_Y_RANGE } },
+        { figure: fig, x: { label: '$w$', limits: W_RANGE }, y: { label: 'density', limits: W_Y_RANGE } },
       ),
     [r, qKl, qMom, t],
   )
@@ -121,7 +121,7 @@ export function MixtureWeightEp() {
       width="fill"
       height="auto"
       title="EP for a mixture weight, with a Beta approximation"
-      caption="Top: the two known components and the data; drag the points. A point near 0 favours p₁ and raises w; a point near 2 lowers it; a point at 1 is equally likely under both and carries no information. Bottom: the posterior of the weight w of p₁ after the chosen number of site updates, projected onto the Beta family either by the KL projection (matching E log w and E log(1 − w)) or by matching the mean and variance, against the exact posterior and a Laplace approximation on the logit scale."
+      caption="Top: the two known components, $p_1$ (amber) and $p_2$ (pink), and the data (ink); drag the points. A point near 0 favours $p_1$ and raises $w$; a point near 2 lowers it; a point at 1 is equally likely under both and carries no information. Bottom: the posterior of the weight $w$ of $p_1$ after the chosen number of site updates, projected onto the Beta family either by the KL projection (blue; matching $\expect \log w$ and $\expect \log(1 - w)$) or by matching the mean and variance (orange, dashed), against the exact posterior (ink) and a Laplace approximation on the logit scale (green, dashed)."
       controls={
         <>
           <NumberField

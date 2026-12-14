@@ -77,17 +77,17 @@ export function TotalVariationDenoising() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'data y', x: T, y, colour: t.muted, size: 4 }]),
+          points([{ name: 'data $y$', x: T, y, colour: t.muted, size: 4 }]),
           lines([
             { name: 'truth', x: T, y: TRUTH, colour: t.fg, width: 2, dash: 'dashed' },
             { name: fitName, x: T, y: v.tv[j], colour: t.tab0, width: 2, opacity },
-            { name: 'quadratic, best λ', x: T, y: v.quad[bestQuad], colour: t.tab1, width: 2, opacity },
+            { name: 'quadratic, best $\\lambda$', x: T, y: v.quad[bestQuad], colour: t.tab1, width: 2, opacity },
           ]),
         ],
         {
           figure: fig,
           title: 'signal',
-          x: { label: 'position i', limits: [0, N - 1] },
+          x: { label: 'position $i$', limits: [0, N - 1] },
           y: { label: 'value', limits: signalRange },
         },
       ),
@@ -105,7 +105,7 @@ export function TotalVariationDenoising() {
         {
           figure: fig,
           title: 'error along the path',
-          x: { label: 'log₁₀ λ', limits: [-1, 3] },
+          x: { label: '$\\log_{10} \\lambda$', limits: [-1, 3] },
           y: { label: 'RMS error against the truth', limits: errorRange },
         },
       ),
@@ -117,11 +117,11 @@ export function TotalVariationDenoising() {
       width="fill"
       height="auto"
       title="Total variation keeps the jumps"
-      caption={`A piecewise-constant signal of ${N} values with four jumps, observed with Gaussian noise of standard deviation σ. Left: the truth (dashed), the data, the total variation fit ½‖y − θ‖² + λ Σ|θᵢ₊₁ − θᵢ| at the chosen λ (exact, by Condat's algorithm), and the quadratic penalty ‖y − θ‖² + λ‖Dθ‖² at its own best λ. With λ₁ > 0 the total variation fit becomes the fused lasso, soft thresholded at λ₁, and its small pieces are set to zero. Right: the RMS error of both fits against the truth along their paths. Total variation returns flat pieces with sharp jumps, each jump shrunk by λ over the lengths of its neighbours; the quadratic penalty cannot have both flat pieces and sharp jumps, so its best fit is either noisy or ramped. Drag the vertical line on the right to move the total variation λ.`}
+      caption={`A piecewise-constant signal of ${N} values with four jumps, observed with Gaussian noise of standard deviation $\\sigma$. Left: the truth (ink, dashed), the data (grey), the total variation fit $\\tfrac{1}{2}\\norm{y - \\theta}^2 + \\lambda \\sum_i |\\theta_{i+1} - \\theta_i|$ at the chosen $\\lambda$ (blue; exact, by Condat's algorithm), and the quadratic penalty $\\norm{y - \\theta}^2 + \\lambda\\norm{D\\theta}^2$ at its own best $\\lambda$ (orange). With $\\lambda_1 > 0$ the total variation fit becomes the fused lasso, soft thresholded at $\\lambda_1$, and its small pieces are set to zero. Right: the RMS error of both fits against the truth along their paths. Total variation returns flat pieces with sharp jumps, each jump shrunk by $\\lambda$ over the lengths of its neighbours; the quadratic penalty cannot have both flat pieces and sharp jumps, so its best fit is either noisy or ramped. Drag the vertical line on the right to move the total variation $\\lambda$.`}
       controls={
         <>
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(x) => set({ noise: x })}
             min={0.1}
@@ -137,7 +137,7 @@ export function TotalVariationDenoising() {
             integer
           />
           <NumberField
-            label="sparsity weight λ₁ (fused lasso)"
+            label="sparsity weight $\lambda_1$ (fused lasso)"
             value={state.lambda1}
             onChange={(x) => set({ lambda1: x })}
             min={0}
@@ -145,7 +145,7 @@ export function TotalVariationDenoising() {
             step={0.05}
           />
           <NumberField
-            label="log₁₀ fusion weight λ"
+            label="$\log_{10}$ fusion weight $\lambda$"
             value={state.logLambda}
             onChange={(x) => set({ logLambda: x })}
             min={-1}
@@ -156,8 +156,14 @@ export function TotalVariationDenoising() {
       }
       readouts={[
         { label: 'total variation: RMS error / pieces', value: `${fmt(v.tvError[j])} / ${pieces(v.tv[j])}` },
-        { label: 'total variation: best λ / its error', value: `${fmt(LAMBDAS[bestTv])} / ${fmt(v.tvError[bestTv])}` },
-        { label: 'quadratic: best λ / its error', value: `${fmt(LAMBDAS[bestQuad])} / ${fmt(v.quadError[bestQuad])}` },
+        {
+          label: 'total variation: best $\\lambda$ / its error',
+          value: `${fmt(LAMBDAS[bestTv])} / ${fmt(v.tvError[bestTv])}`,
+        },
+        {
+          label: 'quadratic: best $\\lambda$ / its error',
+          value: `${fmt(LAMBDAS[bestQuad])} / ${fmt(v.quadError[bestQuad])}`,
+        },
         { label: 'true pieces', value: '5' },
       ]}
     >

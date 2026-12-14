@@ -30,7 +30,7 @@ const NAMES: Record<AttackMechanism, string> = {
 type Third = 'parameter-free' | 'thresholdout' | 'rounded'
 const THIRDS: { value: Third; label: string }[] = [
   { value: 'parameter-free', label: 'parameter-free Ladder' },
-  { value: 'thresholdout', label: 'Thresholdout (T = 0.04, σ = 0.01)' },
+  { value: 'thresholdout', label: 'Thresholdout ($T = 0.04$, $\\sigma = 0.01$)' },
   { value: 'rounded', label: 'leaderboard rounded to 2 decimals' },
 ]
 
@@ -85,7 +85,7 @@ export function LeaderboardAttack() {
       const opacity = stale ? 0.4 : 1
       const series = view?.series ?? []
       const curves: Curve[] = [
-        { name: 'true loss ½', x: [1, shownK], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' },
+        { name: 'true loss $\\tfrac{1}{2}$', x: [1, shownK], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' },
         ...series.map((r, i) => ({
           name: `${NAMES[mechanisms[i]]}: fresh loss`,
           x: ts,
@@ -104,7 +104,7 @@ export function LeaderboardAttack() {
       ]
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'submissions t', limits: [1, Math.max(2, shownK)] },
+        x: { label: 'submissions $t$', limits: [1, Math.max(2, shownK)] },
         y: { label: 'loss of the majority vote', limits: [0.3, 0.6] },
       })
     },
@@ -114,7 +114,7 @@ export function LeaderboardAttack() {
   const readouts = view
     ? [
         ...view.series.map((r, i) => ({
-          label: `${NAMES[mechanisms[i]]} at t = ${t}: reported / fresh`,
+          label: `${NAMES[mechanisms[i]]} at $t = ${t}$: reported / fresh`,
           value: `${fmt(r.reported[t - 1])} / ${fmt(r.fresh[t - 1])}`,
         })),
         {
@@ -135,7 +135,7 @@ export function LeaderboardAttack() {
       controls={
         <>
           <NumberField
-            label="holdout size n"
+            label="holdout size $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={100}
@@ -144,7 +144,7 @@ export function LeaderboardAttack() {
             ladder={[1000, 4000, 10000]}
           />
           <NumberField
-            label="submissions k"
+            label="submissions $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={10}
@@ -153,7 +153,7 @@ export function LeaderboardAttack() {
             ladder={[200, 1000, 3000]}
           />
           <NumberField
-            label="Ladder step η"
+            label="Ladder step $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.0001}
@@ -165,7 +165,7 @@ export function LeaderboardAttack() {
         </>
       }
       readouts={readouts}
-      caption={`A holdout of n random binary labels and k submissions of random label vectors, each with true loss exactly ½. After each submission t the attacker submits the majority vote of the submissions it has kept: against the full-precision leaderboard, those scored at loss ½ or less; against the Ladders, those that moved the leaderboard; against Thresholdout, those whose answer was ½ or less. Solid lines: what each leaderboard reports for the vote. Thin lines in the same colour: the vote's loss on n fresh labels, the truth, whose expectation is ½ (dashed). The full-precision report falls like ½ − c√(t/n) while the fresh loss stays at ½; the Ladder's report stays within about η of ½. Every leaderboard sees the same holdout and the same submissions. Drag the vertical line to read off one submission.`}
+      caption={`A holdout of $n$ random binary labels and $k$ submissions of random label vectors, each with true loss exactly $\\tfrac{1}{2}$. After each submission $t$ the attacker submits the majority vote of the submissions it has kept: against the full-precision leaderboard, those scored at loss $\\tfrac{1}{2}$ or less; against the Ladders, those that moved the leaderboard; against Thresholdout, those whose answer was $\\tfrac{1}{2}$ or less. Solid lines, one colour per leaderboard: what each leaderboard reports for the vote. Thin lines in the same colour: the vote's loss on $n$ fresh labels, the truth, whose expectation is $\\tfrac{1}{2}$ (grey, dashed). The full-precision report falls like $\\tfrac{1}{2} - c\\sqrt{t/n}$ while the fresh loss stays at $\\tfrac{1}{2}$; the Ladder's report stays within about $\\eta$ of $\\tfrac{1}{2}$. Every leaderboard sees the same holdout and the same submissions. Drag the vertical line to read off one submission.`}
     >
       <ResponsiveChart
         aspect={720 / 280}

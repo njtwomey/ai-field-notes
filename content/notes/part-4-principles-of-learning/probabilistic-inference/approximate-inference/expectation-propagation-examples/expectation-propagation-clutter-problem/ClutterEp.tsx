@@ -98,7 +98,7 @@ export function ClutterEp() {
     (fig: Figure) =>
       cartesian([lines(upper)], {
         figure: fig,
-        x: { label: 'θ', limits: X_RANGE },
+        x: { label: '$\\theta$', limits: X_RANGE },
         y: { label: 'density', limits: yRange },
       }),
     [upper, yRange],
@@ -107,7 +107,7 @@ export function ClutterEp() {
     (fig: Figure) =>
       cartesian([lines(lower)], {
         figure: fig,
-        x: { label: 'θ', limits: X_RANGE },
+        x: { label: '$\\theta$', limits: X_RANGE },
         y: { label: 'factor value', limits: yRange2 },
       }),
     [lower, yRange2],
@@ -118,11 +118,11 @@ export function ClutterEp() {
       width="fill"
       height="auto"
       title="EP on the clutter problem, one site at a time"
-      caption="Top: the exact posterior of θ (ink), EP after the chosen number of site updates, and the Laplace and variational (VB) Gaussians. The five data points sit on the axis; drag them. Bottom: the update just made, with the exact factor for that point, the cavity (scaled) and the Gaussian site that replaces the factor. An outlier's site has negative precision and curves upward. The first sweep is assumed density filtering."
+      caption="Top: the exact posterior of $\theta$ (ink), EP after the chosen number of site updates (blue), and the Laplace (orange, dashed) and variational (VB; green, dashed) Gaussians. The five data points sit on the axis; drag them. Press play to step through the site updates; at step 0 EP is still the prior. Bottom: the update just made, with the exact factor for that point (ink), the cavity (grey, scaled) and the Gaussian site that replaces the factor (blue, dashed). An outlier's site has negative precision and curves upward. The first sweep is assumed density filtering."
       controls={
         <>
           <NumberField
-            label="clutter weight w"
+            label="clutter weight $w$"
             value={state.w}
             onChange={(v) => set({ w: v })}
             min={0.05}

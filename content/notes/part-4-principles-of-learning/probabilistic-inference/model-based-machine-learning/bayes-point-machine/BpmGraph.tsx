@@ -45,7 +45,7 @@ export function BpmGraph() {
       height="auto"
       exportFormats={[]}
       title="Factor graph of the Bayes point machine"
-      caption="One weight vector w with a N(0, I) prior is shared by every point. Point n forms the activation aₙ = wᵀxₙ and its label yₙ has probability Φ(yₙaₙ/β). Inputs and labels are observed. EP replaces each probit factor by a Gaussian site in aₙ, which reaches w as the message t̃ₙ(w)."
+      caption="One weight vector $\wvec$ with a $\Gauss(0, \Imat)$ prior is shared by every point. Point $n$ forms the activation $a_n = \wvec^\top \xvec_n$ and its label $y_n$ has probability $\Phi(y_n a_n / \beta)$. Inputs and labels are observed. EP replaces each probit factor by a Gaussian site in $a_n$, which reaches $\wvec$ as the message $\tilde t_n(\wvec)$."
     >
       <Diagram
         spec={SPEC}

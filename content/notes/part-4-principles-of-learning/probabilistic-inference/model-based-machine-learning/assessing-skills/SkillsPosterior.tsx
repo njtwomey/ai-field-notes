@@ -80,7 +80,7 @@ export function SkillsPosterior() {
       width="fill"
       height="auto"
       title="Skill posteriors from four test answers"
-      caption="Switch on the questions the candidate answered correctly. Questions 1 and 2 need one skill each; questions 3 and 4 need both. With three questions the factor graph is a tree and one sweep of belief propagation gives the exact posterior. Adding question 4 closes a loop: loopy belief propagation then converges to slightly wrong values (solid lines) next to the exact ones (dashed). Step through sweeps with the arrows or drag the sweep line. Skill nodes are shaded by their current probability."
+      caption="Switch on the questions the candidate answered correctly. Questions 1 and 2 need one skill each; questions 3 and 4 need both. With three questions the factor graph is a tree and one sweep of belief propagation gives the exact posterior. Adding question 4 closes a loop: loopy belief propagation then converges to slightly wrong values (solid lines; C# blue, SQL orange) next to the exact ones (dashed). Change the BP sweep or drag the sweep line. Skill nodes are shaded by their current probability."
       controls={
         <>
           <Toggle label="ask Q4 (both)" value={values.fourth} onChange={(v) => set({ fourth: v })} />

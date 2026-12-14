@@ -55,11 +55,11 @@ export function ClutterFigureExplorer() {
         ...(i >= 0
           ? [{ name: `factor of site ${i + 1}`, x: THETA, y: curves.factor, colour: t.tab3, dash: 'dashed' as const }]
           : []),
-        ...(curves.cavity ? [{ name: 'cavity q∖i', x: THETA, y: curves.cavity, colour: t.tab2 }] : []),
+        ...(curves.cavity ? [{ name: 'cavity $q^{\\setminus i}$', x: THETA, y: curves.cavity, colour: t.tab2 }] : []),
         ...(curves.tilted
           ? [{ name: 'tilted moment-matched', x: THETA, y: curves.tilted, colour: t.tab1, dash: 'dashed' as const }]
           : []),
-        { name: 'EP posterior q', x: THETA, y: curves.qd, colour: t.tab0 },
+        { name: 'EP posterior $q$', x: THETA, y: curves.qd, colour: t.tab0 },
       ]
       return cartesian(
         [
@@ -78,7 +78,7 @@ export function ClutterFigureExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'parameter θ', limits: [-4, 8] },
+          x: { label: 'parameter $\\theta$', limits: [-4, 8] },
           y: { label: 'posterior density', limits: densityRange },
         },
       )
@@ -100,7 +100,7 @@ export function ClutterFigureExplorer() {
       controls={
         <>
           <NumberField
-            label="Sample size n"
+            label="Sample size $n$"
             value={n}
             onChange={setN}
             min={5}
@@ -110,7 +110,7 @@ export function ClutterFigureExplorer() {
             ladder={[10, 15, 25]}
           />
           <NumberField
-            label="Clutter prob w"
+            label="Clutter prob $w$"
             value={w}
             onChange={setW}
             min={0.05}
@@ -133,15 +133,21 @@ export function ClutterFigureExplorer() {
         </>
       }
       readouts={[
-        { label: 'current site xᵢ', value: i >= 0 ? formatNumber(x[i]) : '—' },
-        { label: 'EP posterior μ ± σ', value: `${formatNumber(q.mean)} ± ${formatNumber(Math.sqrt(q.variance))}` },
-        { label: 'Exact posterior μ ± σ', value: `${formatNumber(walk.exact.mean)} ± ${formatNumber(walk.exact.sd)}` },
+        { label: 'current site $x_i$', value: i >= 0 ? formatNumber(x[i]) : '—' },
+        {
+          label: 'EP posterior $\\mu \\pm \\sigma$',
+          value: `${formatNumber(q.mean)} ± ${formatNumber(Math.sqrt(q.variance))}`,
+        },
+        {
+          label: 'Exact posterior $\\mu \\pm \\sigma$',
+          value: `${formatNumber(walk.exact.mean)} ± ${formatNumber(walk.exact.sd)}`,
+        },
         {
           label: 'Log evidence (EP / exact)',
           value: `${formatNumber(details.logEvidence)} / ${formatNumber(walk.exact.logEvidence)}`,
         },
       ]}
-      caption="Shaded area: the exact multimodal posterior over θ. Curves: the EP Gaussian posterior (blue), the cavity distribution with site i removed (green), the scaled likelihood factor of the observation xᵢ (ochre, dashed) and the moment-matched tilted distribution (orange, dashed). Ticks along the axis mark the data. At the opening step q is still the prior."
+      caption="Shaded area: the exact multimodal posterior over $\theta$. Curves: the EP Gaussian posterior (blue), the cavity distribution with site $i$ removed (green), the scaled likelihood factor of the observation $x_i$ (amber, dashed) and the moment-matched tilted distribution (orange, dashed). Ticks along the axis mark the data. Press play to step through the site updates; at the opening step $q$ is still the prior."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

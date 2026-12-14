@@ -44,7 +44,7 @@ export function EpLoop() {
       height="auto"
       exportFormats={[]}
       title="One EP update"
-      caption="Remove site i from the approximation to get the cavity; multiply the cavity by the exact factor tᵢ to get the tilted distribution; project that back onto the family by matching expected sufficient statistics; store the ratio of the projection to the cavity as the new site. Every other site is untouched. EP repeats this for i = 1, …, n until no site changes."
+      caption="Remove site $i$ from the approximation to get the cavity; multiply the cavity by the exact factor $t_i$ to get the tilted distribution; project that back onto the family by matching expected sufficient statistics; store the ratio of the projection to the cavity as the new site. Every other site is untouched. EP repeats this for $i = 1, \dots, n$ until no site changes."
     >
       <Diagram
         spec={SPEC}

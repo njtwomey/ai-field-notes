@@ -141,7 +141,7 @@ export function Deblurring() {
         {
           figure: fig,
           title: 'signal',
-          x: { label: 't', limits: [0, 1] },
+          x: { label: '$t$', limits: [0, 1] },
           y: { label: 'signal', limits: [-0.5, 1.5] },
         },
       ),
@@ -217,7 +217,7 @@ export function Deblurring() {
         {
           figure: fig,
           title: 'Picard plot',
-          x: { label: 'index i', limits: [0, N + 1] },
+          x: { label: 'index $i$', limits: [0, N + 1] },
           y: { label: 'value (log scale)', scale: 'log', limits: picardRange },
         },
       ),
@@ -230,7 +230,7 @@ export function Deblurring() {
       width="fill"
       height="auto"
       title="Deblurring a signal by Tikhonov regularisation"
-      caption={`A signal on ${N} samples (a bump and a plateau) blurred by a Gaussian kernel and observed with white noise of standard deviation $\\sigma$. Left: the true signal (dashed), the data, and the Tikhonov solution at the chosen $\\lambda$. Middle: along the path, the error $\\|x_\\lambda - x_{\\mathrm{true}}\\|$ and the residual $\\|Ax_\\lambda - b\\|$, with the noise level $\\sigma\\sqrt{n}$ that the discrepancy principle matches (horizontal line). Right: the Picard plot. The singular values $s_i$ of the blur matrix fall steadily; the data coefficients $|u_i^\\top b|$ follow them down until they reach the noise floor $\\sigma$ and then level off, so components beyond that index carry only noise. The line $\\sqrt{\\lambda}$ is Tikhonov's soft cutoff: components with $s_i$ above it pass, those below are damped. Wider blur makes the singular values fall faster, so fewer components can be recovered at a given noise level. A size penalty pulls the plateau and the bump towards zero; difference penalties leave constants or lines free and smooth the plateau's edges into ramps. Least squares ($\\lambda = 0$) is off the scale. Drag the vertical line in the middle panel to move $\\lambda$.`}
+      caption={`A signal on ${N} samples (a bump and a plateau) blurred by a Gaussian kernel and observed with white noise of standard deviation $\\sigma$. Left: the true signal (ink, dashed), the data (grey), and the Tikhonov solution at the chosen $\\lambda$ (blue). Middle: along the path, the error $\\|x_\\lambda - x_{\\mathrm{true}}\\|$ (blue) and the residual $\\|Ax_\\lambda - b\\|$ (orange), with the noise level $\\sigma\\sqrt{n}$ that the discrepancy principle matches (dashed horizontal line). Right: the Picard plot. The singular values $s_i$ of the blur matrix (green) fall steadily; the data coefficients $|u_i^\\top b|$ (orange) follow them down until they reach the noise floor $\\sigma$ (solid line) and then level off, so components beyond that index carry only noise. The dashed line $\\sqrt{\\lambda}$ is Tikhonov's soft cutoff: components with $s_i$ above it pass, those below are damped. Wider blur makes the singular values fall faster, so fewer components can be recovered at a given noise level. A size penalty pulls the plateau and the bump towards zero; difference penalties leave constants or lines free and smooth the plateau's edges into ramps. Least squares ($\\lambda = 0$) is off the scale. Drag the vertical line in the middle panel to move $\\lambda$.`}
       controls={
         <>
           <NumberField

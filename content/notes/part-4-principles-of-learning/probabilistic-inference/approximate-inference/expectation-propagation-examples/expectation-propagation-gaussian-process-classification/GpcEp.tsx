@@ -108,7 +108,7 @@ export function GpcEp() {
       width="fill"
       height="auto"
       title="EP for Gaussian process classification, sweep by sweep"
-      caption="Top: the latent function $f$ with $\pm 2$ sd bands under EP after the chosen number of sweeps, and under the Laplace approximation. The dots are the sites' means $\tilde{\nu}/\tilde{\tau}$: EP's posterior is exactly GP regression on these pseudo-targets with noise variances $1/\tilde{\tau}$. Bottom: the predictive probability of class +1. The labelled points sit at 0 and 1; drag them sideways. EP's latent function is larger in magnitude than Laplace's, and its probabilities more confident."
+      caption="Top: the latent function $f$ with dashed $\pm 2$ sd bands under EP after the chosen number of sweeps (blue), and under the Laplace approximation (orange). Press play to run the sweeps; at sweep 0 EP is still the prior. The green dots are the sites' means $\tilde{\nu}/\tilde{\tau}$: EP's posterior is exactly GP regression on these pseudo-targets with noise variances $1/\tilde{\tau}$. Bottom: the predictive probability of class +1. The labelled points (ink) sit at height 0 or 1 by class; drag them sideways. EP's latent function is larger in magnitude than Laplace's, and its probabilities more confident."
       controls={
         <>
           <NumberField

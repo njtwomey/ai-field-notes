@@ -50,7 +50,7 @@ export function LoopyIsing() {
           histogram(NODES, {
             bins: BINS,
             weights: truth.marginals,
-            name: 'exact P(xᵢ = +1)',
+            name: 'exact $P(x_i = +1)$',
             colour: t.tab0,
             opacity: 1,
           }),
@@ -59,7 +59,7 @@ export function LoopyIsing() {
         {
           figure: fig,
           x: { label: 'node', limits: [0.5, SIDE * SIDE + 0.5], ticks: { interval: 1 } },
-          y: { label: 'P(xᵢ = +1)', limits: [0, 1] },
+          y: { label: '$P(x_i = +1)$', limits: [0, 1] },
         },
       ),
     [truth, bp, t],
@@ -68,11 +68,11 @@ export function LoopyIsing() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Loopy belief propagation on a 3 × 3 Ising grid"
+      title="Loopy belief propagation on a $3 \times 3$ Ising grid"
       controls={
         <>
           <NumberField
-            label="coupling J"
+            label="coupling $J$"
             value={state.J}
             onChange={(v) => set({ J: v })}
             min={-1.5}
@@ -80,7 +80,7 @@ export function LoopyIsing() {
             step={0.05}
           />
           <NumberField
-            label="field h"
+            label="field $h$"
             value={state.h}
             onChange={(v) => set({ h: v })}
             min={-0.5}
@@ -97,7 +97,7 @@ export function LoopyIsing() {
           />
         </>
       }
-      caption="Spins xᵢ ∈ {−1, +1} on a 3 × 3 grid (nodes numbered row by row; node 5 is the centre), with coupling J between neighbours and field h on every node. Bars are the exact marginals from all 512 configurations; points are loopy BP beliefs after parallel updates. For weak coupling the two agree closely. Strong positive coupling makes loopy BP overconfident, because evidence circulates around the grid's cycles and is counted repeatedly. Strong negative coupling (antiferromagnetic) makes the undamped messages oscillate; damping restores convergence but not accuracy."
+      caption="Spins $x_i \in \{-1, +1\}$ on a $3 \times 3$ grid (nodes numbered row by row; node 5 is the centre), with coupling $J$ between neighbours and field $h$ on every node. Blue bars are the exact marginals from all 512 configurations; orange points are loopy BP beliefs after parallel updates. For weak coupling the two agree closely. Strong positive coupling makes loopy BP overconfident, because evidence circulates around the grid's cycles and is counted repeatedly. Strong negative coupling (antiferromagnetic) makes the undamped messages oscillate; damping restores convergence but not accuracy."
       readouts={[
         { label: 'iterations', value: bp.converged ? bp.iterations : `no convergence in ${MAX_ITERS}` },
         { label: 'largest marginal error', value: formatNumber(maxError) },

@@ -28,8 +28,8 @@ function spec(target: Target): DiagramSpec {
 export function GibbsFactorGraph() {
   const { values, set } = useParams({ target: 'x1' as Target })
   const target = values.target
-  const other = target === 'x1' ? 'x₂' : 'x₁'
-  const chosen = target === 'x1' ? 'x₁' : 'x₂'
+  const other = target === 'x1' ? '$x_2$' : '$x_1$'
+  const chosen = target === 'x1' ? '$x_1$' : '$x_2$'
   return (
     <FigureFrame
       width="fill"
@@ -41,13 +41,13 @@ export function GibbsFactorGraph() {
           label="full conditional of"
           value={target}
           options={[
-            { value: 'x1', label: 'x₁' },
-            { value: 'x2', label: 'x₂' },
+            { value: 'x1', label: '$x_1$' },
+            { value: 'x2', label: '$x_2$' },
           ]}
           onChange={(v) => set({ target: v })}
         />
       }
-      caption={`The joint density is φ₁(x₁) φ₂(x₂) ψ₁₂(x₁, x₂): one factor for each diagonal entry of the precision matrix and one for the off-diagonal entry. The dashed outline holds the factors that touch ${chosen}; their product is the full conditional of ${chosen}, because every other factor is constant in ${chosen}. The shaded variable, ${other}, is ${chosen}'s Markov blanket: the only variable the conditional depends on.`}
+      caption={`The joint density is $\\phi_1(x_1)\\,\\phi_2(x_2)\\,\\psi_{12}(x_1, x_2)$: one factor for each diagonal entry of the precision matrix and one for the off-diagonal entry. The dashed green outline holds the factors that touch ${chosen}; their product is the full conditional of ${chosen}, because every other factor is constant in ${chosen}. The shaded variable, ${other}, is ${chosen}'s Markov blanket: the only variable the conditional depends on.`}
     >
       <Diagram
         spec={spec(target)}

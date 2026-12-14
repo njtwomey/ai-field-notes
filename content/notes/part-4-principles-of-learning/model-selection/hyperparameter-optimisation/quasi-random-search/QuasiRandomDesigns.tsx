@@ -127,7 +127,7 @@ export function QuasiRandomDesigns() {
           points([
             { name: 'trials', x: pts.map((p) => p.logC), y: pts.map((p) => p.logGamma), colour: t.fg },
             {
-              name: 'projection onto log C',
+              name: 'projection onto $\\log C$',
               x: pts.map((p) => p.logC),
               y: pts.map(() => SVM_LO[1]),
               colour: t.muted,
@@ -138,8 +138,8 @@ export function QuasiRandomDesigns() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ C', limits: [SVM_LO[0], SVM_HI[0]] },
-          y: { label: 'log₁₀ γ', limits: [SVM_LO[1], SVM_HI[1]] },
+          x: { label: '$\\log_{10} C$', limits: [SVM_LO[0], SVM_HI[0]] },
+          y: { label: '$\\log_{10} \\gamma$', limits: [SVM_LO[1], SVM_HI[1]] },
         },
       ),
     [surface, pts, t],
@@ -172,7 +172,7 @@ export function QuasiRandomDesigns() {
         ],
         {
           figure: fig,
-          x: { label: 'trials N', scale: 'log', limits: [1, MAX_TRIALS] },
+          x: { label: 'trials $N$', scale: 'log', limits: [1, MAX_TRIALS] },
           y: { label: 'best error found', limits: [0.035, 0.13] },
         },
       ),
@@ -184,12 +184,12 @@ export function QuasiRandomDesigns() {
       width="fill"
       height="auto"
       title="Space-filling designs on an SVM's cross-validated error"
-      caption="Left: N trials of the chosen design over the tabulated cross-validated error of an RBF support vector machine (colour clipped at 0.15), with each trial's log C repeated along the bottom edge to show the projection onto one axis. Independent draws clump and leave gaps; a Latin hypercube puts one trial in each of N slices of each axis; Sobol and Halton points fill the largest remaining gaps as N grows, and a random shift or scramble keeps that evenness while making repeats independent. The readouts give the design's exact star discrepancy D* in the unit square, the area 4D* above which every axis-aligned box must hold a trial, and the largest gap left on the log C axis as a share of its range. Right: the best error within the first N trials. Thin orange lines are eight independent random-search runs and the thick orange line their average; blue is the Sobol sequence and green the Halton sequence, which are fixed. The dashed line is the lowest error in the table."
+      caption="Left: $N$ trials of the chosen design over the tabulated cross-validated error of an RBF support vector machine (colour clipped at 0.15), with each trial's $\log C$ repeated along the bottom edge to show the projection onto one axis. Independent draws clump and leave gaps; a Latin hypercube puts one trial in each of $N$ slices of each axis; Sobol and Halton points fill the largest remaining gaps as $N$ grows, and a random shift or scramble keeps that evenness while making repeats independent. The readouts give the design's exact star discrepancy $D^*$ in the unit square, the area $4D^*$ above which every axis-aligned box must hold a trial, and the largest gap left on the $\log C$ axis as a share of its range. Right: the best error within the first $N$ trials. Thin orange lines are eight independent random-search runs and the thick orange line their average; blue is the Sobol sequence and green the Halton sequence, which are fixed. The dashed line is the lowest error in the table."
       controls={
         <>
           <Select label="design" value={design} options={DESIGNS} onChange={(v) => set({ design: v })} />
           <NumberField
-            label="trials N"
+            label="trials $N$"
             value={trials}
             onChange={(v) => set({ trials: v })}
             min={2}

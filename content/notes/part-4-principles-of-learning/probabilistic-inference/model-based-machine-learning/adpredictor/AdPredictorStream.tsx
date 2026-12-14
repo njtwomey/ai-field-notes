@@ -107,7 +107,7 @@ export function AdPredictorStream() {
       width="fill"
       height="auto"
       title="Online probit regression on a stream of ad impressions"
-      caption="Each impression activates a bias weight, one of three ads and one of two positions; its click is drawn from the true model. After every impression the active weights move by the update in this note. Left: the Gaussian beliefs about the three ad weights. Right: the predicted click-through rate of each ad in the top position, with the true rates dashed. Ad C is shown one time in ten, so its belief narrows slowest. The weights themselves need not approach the generating values, because adding a constant to every ad weight and subtracting it from the bias changes no prediction; the prior settles that choice. Step with the arrows or drag the line on the right."
+      caption="Each impression activates a bias weight, one of three ads and one of two positions; its click is drawn from the true model. After every impression the active weights move by the update in this note. Left: the Gaussian beliefs about the three ad weights. Right: the predicted click-through rate of each ad in the top position, with the true rates dashed. Ad C is shown one time in ten, so its belief narrows slowest. The weights themselves need not approach the generating values, because adding a constant to every ad weight and subtracting it from the bias changes no prediction; the prior settles that choice. Change the impressions seen or drag the line on the right."
       controls={
         <NumberField
           label="impressions seen"
@@ -121,7 +121,7 @@ export function AdPredictorStream() {
       }
       readouts={[
         ...ADS.map((name, k) => ({
-          label: `${name}: shown ${seen[k]}, σ`,
+          label: `${name}: shown ${seen[k]}, $\\sigma$`,
           value: formatNumber(Math.sqrt(b.variance[k + 1])),
         })),
         { label: 'clicks so far', value: String(clicks) },

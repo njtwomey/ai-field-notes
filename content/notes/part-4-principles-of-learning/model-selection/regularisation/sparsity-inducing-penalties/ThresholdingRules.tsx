@@ -24,8 +24,8 @@ const THETA = Array.from({ length: 241 }, (_, i) => i * 0.025)
 const TRUE = Array.from({ length: 61 }, (_, i) => i * 0.1)
 const DRAWS = 4000
 const RULES: { rule: ThresholdRule; name: string; slot: number }[] = [
-  { rule: 'hard', name: 'hard (L⁰)', slot: 0 },
-  { rule: 'soft', name: 'soft (L¹, lasso)', slot: 1 },
+  { rule: 'hard', name: 'hard ($L^0$)', slot: 0 },
+  { rule: 'soft', name: 'soft ($L^1$, lasso)', slot: 1 },
   { rule: 'scad', name: 'SCAD', slot: 2 },
   { rule: 'mcp', name: 'MCP', slot: 3 },
 ]
@@ -108,10 +108,10 @@ export function ThresholdingRules() {
         ],
         {
           figure: fig,
-          title: 'thresholding rule Θ(z)',
+          title: 'thresholding rule $\\Theta(z)$',
           aspect: 'equal',
-          x: { label: 'least-squares coefficient z', limits: [-5, 5] },
-          y: { label: 'estimate Θ(z)', limits: [-5, 5] },
+          x: { label: 'least-squares coefficient $z$', limits: [-5, 5] },
+          y: { label: 'estimate $\\Theta(z)$', limits: [-5, 5] },
         },
       ),
     [curves, t],
@@ -132,9 +132,9 @@ export function ThresholdingRules() {
         ],
         {
           figure: fig,
-          title: 'penalty p(|w|)',
-          x: { label: 'coefficient size |w|', limits: [0, 6] },
-          y: { label: 'penalty p(|w|)', limits: penaltyRange },
+          title: 'penalty $p(|w|)$',
+          x: { label: 'coefficient size $|w|$', limits: [0, 6] },
+          y: { label: 'penalty $p(|w|)$', limits: penaltyRange },
         },
       ),
     [curves, penaltyRange, t],
@@ -158,8 +158,8 @@ export function ThresholdingRules() {
         {
           figure: fig,
           title: 'risk against the true value',
-          x: { label: 'true coefficient θ (noise σ = 1)', limits: [0, 6] },
-          y: { label: 'risk E(Θ(z) − θ)²', limits: riskRange },
+          x: { label: 'true coefficient $\\theta$ (noise $\\sigma = 1$)', limits: [0, 6] },
+          y: { label: 'risk $\\expect(\\Theta(z) - \\theta)^2$', limits: riskRange },
         },
       ),
     [risk, stale, riskRange, t],
@@ -171,11 +171,11 @@ export function ThresholdingRules() {
       width="fill"
       height="auto"
       title="Thresholding rules of sparsity penalties"
-      caption="Left: the estimate each penalty gives a coefficient whose least-squares value is z, with orthonormal features (the solution of ½(z − w)² + p(|w|)); the diagonal is least squares. Hard thresholding keeps or kills; soft thresholding kills small values and moves every other one towards zero by λ; SCAD and MCP kill small values, are continuous, and return to the diagonal beyond aλ and γλ. Middle: the penalties. The lasso's keeps rising; SCAD and MCP level off, so large coefficients pay no extra and are not shrunk. Right: the risk of each rule when z ~ N(θ, 1), estimated from 4,000 common noise draws per θ, against the risk 1 of least squares (dashed). Soft thresholding wins near θ = 0 and loses λ² for large θ; the others recover risk 1 for large θ, and every rule is worse than least squares near the threshold. Drag the vertical line on the left to move λ."
+      caption="Left: the estimate each penalty gives a coefficient whose least-squares value is $z$, with orthonormal features (the solution of $\tfrac{1}{2}(z - w)^2 + p(|w|)$); the grey dashed diagonal is least squares. Hard thresholding (blue) keeps or kills; soft thresholding (orange) kills small values and moves every other one towards zero by $\lambda$; SCAD (green) and MCP (amber) kill small values, are continuous, and return to the diagonal beyond $a\lambda$ and $\gamma\lambda$. Middle: the penalties. The lasso's keeps rising; SCAD and MCP level off, so large coefficients pay no extra and are not shrunk. Right: the risk of each rule when $z \sim \Gauss(\theta, 1)$, estimated from 4,000 common noise draws per $\theta$, against the risk 1 of least squares (ink, dashed). Soft thresholding wins near $\theta = 0$ and loses $\lambda^2$ for large $\theta$; the others recover risk 1 for large $\theta$, and every rule is worse than least squares near the threshold. Drag the vertical line on the left to move $\lambda$."
       controls={
         <>
           <NumberField
-            label="threshold λ"
+            label="threshold $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.2}
@@ -183,7 +183,7 @@ export function ThresholdingRules() {
             step={0.05}
           />
           <NumberField
-            label="MCP concavity γ"
+            label="MCP concavity $\gamma$"
             value={gammaMcp}
             onChange={(v) => set({ gammaMcp: v })}
             min={1.2}
@@ -191,7 +191,7 @@ export function ThresholdingRules() {
             step={0.1}
           />
           <NumberField
-            label="SCAD concavity a"
+            label="SCAD concavity $a$"
             value={aScad}
             onChange={(v) => set({ aScad: v })}
             min={2.2}
@@ -201,7 +201,7 @@ export function ThresholdingRules() {
         </>
       }
       readouts={RULES.map(({ name }, k) => ({
-        label: `${name}: risk at θ = 0 / 2 / 5`,
+        label: `${name}: risk at $\\theta$ = 0 / 2 / 5`,
         value: `${fmt(at(k, 0))} / ${fmt(at(k, 2))} / ${fmt(at(k, 5))}`,
       }))}
     >

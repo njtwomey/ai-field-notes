@@ -60,7 +60,7 @@ export function ProductFactor() {
       width="fill"
       height="auto"
       title="One user trait times one item trait"
-      caption="A user trait $s$ and an item trait $t$ both start as $\mathcal{N}(0, 1)$ and $\mathcal{N}(m_t, 1)$; their product $z = s \cdot t$ is observed with Gaussian noise. The exact posterior of $s$ is bimodal when the sign of $t$ is uncertain: a positive $z$ fits $s$ and $t$ both positive or both negative. The moment-matched Gaussian covers both modes and becomes wider than the prior. The variational solution picks one mode and is narrow. With $m_t = 0$ nothing prefers either sign, the variational solution is stuck at $s = 0$, and only a small asymmetry in the prior of $t$ lets it choose."
+      caption="A user trait $s$ and an item trait $t$ both start as $\mathcal{N}(0, 1)$ and $\mathcal{N}(m_t, 1)$; their product $z = s \cdot t$ is observed with Gaussian noise. The exact posterior of $s$ (blue, shaded) is bimodal when the sign of $t$ is uncertain: a positive $z$ fits $s$ and $t$ both positive or both negative. The moment-matched Gaussian (orange, dashed) covers both modes and becomes wider than the prior (grey). The variational solution (green) picks one mode and is narrow. With $m_t = 0$ nothing prefers either sign, the variational solution is stuck at $s = 0$, and only a small asymmetry in the prior of $t$ lets it choose."
       controls={
         <>
           <NumberField

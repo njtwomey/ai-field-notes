@@ -33,12 +33,17 @@ export function AlarmNetwork() {
       title="Explaining away in the alarm network"
       controls={
         <>
-          <Toggle label="observe A = 1" value={state.alarm} onChange={(v) => set({ alarm: v })} />
-          <Toggle label="observe E = 1" value={state.quake} onChange={(v) => set({ quake: v })} />
+          <Toggle label="observe $A = 1$" value={state.alarm} onChange={(v) => set({ alarm: v })} />
+          <Toggle label="observe $E = 1$" value={state.quake} onChange={(v) => set({ quake: v })} />
         </>
       }
-      caption="Burglary B and earthquake E are independent causes of the alarm A. A shaded node is observed. Observing A raises the probability of a burglary; observing E as well explains the alarm away. Observing E without A leaves B at its prior."
-      readouts={[{ label: 'p(B = 1 | evidence)', value: posteriorBurglary(state.alarm, state.quake).toPrecision(3) }]}
+      caption="Burglary $B$ (outlined, the query) and earthquake $E$ are independent causes of the alarm $A$. A shaded node is observed. Observing $A$ raises the probability of a burglary; observing $E$ as well explains the alarm away. Observing $E$ without $A$ leaves $B$ at its prior."
+      readouts={[
+        {
+          label: '$p(B = 1 \\mid \\text{evidence})$',
+          value: posteriorBurglary(state.alarm, state.quake).toPrecision(3),
+        },
+      ]}
     >
       <Diagram
         spec={{

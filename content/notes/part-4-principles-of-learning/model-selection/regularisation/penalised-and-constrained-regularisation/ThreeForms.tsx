@@ -24,8 +24,8 @@ const TRUE_W = [2, 0.6]
 const LOG_LAMBDAS = Array.from({ length: 101 }, (_, i) => -1 + i * 0.05)
 const LAMBDAS = LOG_LAMBDAS.map((l) => 10 ** l)
 const PENALTIES = [
-  { value: 'ridge', label: 'ridge, Ω = ‖w‖₂²' },
-  { value: 'lasso', label: 'lasso, Ω = ‖w‖₁' },
+  { value: 'ridge', label: 'ridge, $\\Omega = \\norm{w}_2^2$' },
+  { value: 'lasso', label: 'lasso, $\\Omega = \\norm{w}_1$' },
 ] as const
 type Penalty = (typeof PENALTIES)[number]['value']
 
@@ -189,12 +189,12 @@ export function ThreeForms() {
       width="fill"
       height="auto"
       title="One path, three parameters"
-      caption={`A linear model y = 2x₁ + 0.6x₂ + σε with n = ${N} points and two standard normal features of correlation ρ, fitted by ridge or the lasso along a grid of penalties λ (loss written as the residual sum of squares). Left: the solution path in the coefficient plane, from the least-squares fit (λ near 0) to the origin, with the ball Ω(w) ≤ t(λ) whose surface the current solution lies on, and the true coefficients. Middle: the budget t(λ) = Ω(ŵ_λ) falls as λ grows. Right: the training loss δ(λ) rises, and the dashed line marks nσ², the level the discrepancy principle aims for. Each λ is one budget and one loss level: the Ivanov problem with budget t(λ) and the Morozov problem with level δ(λ) return the same point. The readout checks that the slope −Δδ/Δt between neighbouring grid points equals λ. Drag the vertical line in either right-hand panel to move λ.`}
+      caption={`A linear model $y = 2x_1 + 0.6x_2 + \\sigma\\varepsilon$ with $n = ${N}$ points and two standard normal features of correlation $\\rho$, fitted by ridge or the lasso along a grid of penalties $\\lambda$ (loss written as the residual sum of squares). Left: the solution path in the coefficient plane (blue), from the least-squares fit ($\\lambda$ near 0) to the origin, with the ball $\\Omega(w) \\le t(\\lambda)$ (orange, dashed) whose surface the current solution (ink diamond) lies on, and the true coefficients (grey). Middle: the budget $t(\\lambda) = \\Omega(\\hat w_\\lambda)$ falls as $\\lambda$ grows. Right: the training loss $\\delta(\\lambda)$ rises, and the dashed line marks $n\\sigma^2$, the level the discrepancy principle aims for. Each $\\lambda$ is one budget and one loss level: the Ivanov problem with budget $t(\\lambda)$ and the Morozov problem with level $\\delta(\\lambda)$ return the same point. The readout checks that the slope $-\\Delta\\delta/\\Delta t$ between neighbouring grid points equals $\\lambda$. Drag the vertical line in the middle or right panel to move $\\lambda$.`}
       controls={
         <>
           <Select label="penalty" value={state.penalty} options={PENALTIES} onChange={(x) => set({ penalty: x })} />
           <NumberField
-            label="feature correlation ρ"
+            label="feature correlation $\rho$"
             value={state.correlation}
             onChange={(x) => set({ correlation: x })}
             min={-0.9}
@@ -202,7 +202,7 @@ export function ThreeForms() {
             step={0.05}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(x) => set({ noise: x })}
             min={0.2}
@@ -218,7 +218,7 @@ export function ThreeForms() {
             integer
           />
           <NumberField
-            label="log₁₀ penalty λ"
+            label="$\log_{10}$ penalty $\lambda$"
             value={state.logLambda}
             onChange={(x) => set({ logLambda: x })}
             min={-1}
@@ -228,12 +228,12 @@ export function ThreeForms() {
         </>
       }
       readouts={[
-        { label: 'λ', value: fmt(LAMBDAS[j]) },
+        { label: '$\\lambda$', value: fmt(LAMBDAS[j]) },
         { label: 'solution $\\hat{w}_\\lambda$', value: `(${fmt(w[0])}, ${fmt(w[1])})` },
-        { label: 'budget t(λ) / loss δ(λ)', value: `${fmt(t)} / ${fmt(v.loss[j])}` },
-        { label: 'price −Δδ/Δt along the path', value: fmt(price) },
+        { label: 'budget $t(\\lambda)$ / loss $\\delta(\\lambda)$', value: `${fmt(t)} / ${fmt(v.loss[j])}` },
+        { label: 'price $-\\Delta\\delta/\\Delta t$ along the path', value: fmt(price) },
         {
-          label: 'λ where δ reaches nσ² (Morozov)',
+          label: '$\\lambda$ where $\\delta$ reaches $n\\sigma^2$ (Morozov)',
           value: morozov > 0 ? fmt(LAMBDAS[morozov]) : morozov === 0 ? `below ${fmt(LAMBDAS[0])}` : 'not reached',
         },
       ]}

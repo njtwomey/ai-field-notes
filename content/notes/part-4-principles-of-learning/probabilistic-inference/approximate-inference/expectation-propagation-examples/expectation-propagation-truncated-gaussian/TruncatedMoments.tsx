@@ -57,10 +57,10 @@ export function TruncatedMoments() {
           lines([
             { name: 'cavity', x: XS, y: r.cavity, colour: tk.muted },
             { name: 'tilted (exact)', x: XS, y: r.tilted, colour: tk.fg },
-            { name: 'projection q', x: XS, y: r.q, colour: tk.tab0 },
+            { name: 'projection $q$', x: XS, y: r.q, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'density', limits: r.densityRange } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'density', limits: r.densityRange } },
       ),
     [r, tk],
   )
@@ -74,7 +74,7 @@ export function TruncatedMoments() {
             { name: 'cavity (scaled)', x: XS, y: r.cavity.map((c) => c * state.sd * 2.5), colour: tk.muted },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'factor value', limits: Y_FACTOR } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: 'factor value', limits: Y_FACTOR } },
       ),
     [r, state.sd, tk],
   )
@@ -83,12 +83,16 @@ export function TruncatedMoments() {
       cartesian(
         [
           lines([
-            { name: 'v(t)', x: TS, y: V_CURVE, colour: tk.tab0 },
-            { name: 'w(t)', x: TS, y: W_CURVE, colour: tk.tab1 },
+            { name: '$v(t)$', x: TS, y: V_CURVE, colour: tk.tab0 },
+            { name: '$w(t)$', x: TS, y: W_CURVE, colour: tk.tab1 },
           ]),
-          points([{ name: 'current t', x: [r.z, r.z], y: [vFn(r.z), wFn(r.z)], colour: tk.fg }]),
+          points([{ name: 'current $t$', x: [r.z, r.z], y: [vFn(r.z), wFn(r.z)], colour: tk.fg }]),
         ],
-        { figure: fig, x: { label: 't = (μ − ε)/√(σ² + s²)', limits: T_RANGE }, y: { limits: Y_VW } },
+        {
+          figure: fig,
+          x: { label: '$t = (\\mu - \\epsilon)/\\sqrt{\\sigma^2 + s^2}$', limits: T_RANGE },
+          y: { limits: Y_VW },
+        },
       ),
     [r.z, tk],
   )
@@ -111,7 +115,7 @@ export function TruncatedMoments() {
       controls={
         <>
           <NumberField
-            label="cavity mean μ"
+            label="cavity mean $\mu$"
             value={state.mu}
             onChange={(v) => set({ mu: v })}
             min={-4}
@@ -119,7 +123,7 @@ export function TruncatedMoments() {
             step={0.05}
           />
           <NumberField
-            label="cavity sd σ"
+            label="cavity sd $\sigma$"
             value={state.sd}
             onChange={(v) => set({ sd: v })}
             min={0.3}
@@ -127,7 +131,7 @@ export function TruncatedMoments() {
             step={0.05}
           />
           <NumberField
-            label="threshold ε"
+            label="threshold $\epsilon$"
             value={state.eps}
             onChange={(v) => set({ eps: v })}
             min={-3}
@@ -135,7 +139,7 @@ export function TruncatedMoments() {
             step={0.05}
           />
           <NumberField
-            label="noise s (0 = hard step)"
+            label="noise $s$ (0 = hard step)"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -144,11 +148,11 @@ export function TruncatedMoments() {
           />
         </>
       }
-      caption="The cavity N(μ, σ²) is multiplied by the factor $\mathbb{I}(x > \epsilon)$, or by Φ((x − ε)/s) when the noise s is above zero. Left: the exact tilted density and the Gaussian q with its mean and variance. Right: the factor and the Gaussian site Z·q/cavity that EP stores in its place. Drag the threshold ε on either chart. Move μ below ε and the site narrows: it copies the factor only where the cavity has mass."
+      caption="The cavity $\Gauss(\mu, \sigma^2)$ (grey) is multiplied by the factor $\mathbb{I}(x > \epsilon)$, or by $\Phi((x - \epsilon)/s)$ when the noise $s$ is above zero. Left: the exact tilted density (ink) and the Gaussian $q$ with its mean and variance (blue). Right: the factor (ink) and the Gaussian site $Zq/\text{cavity}$ that EP stores in its place (pink, dashed). Bottom: the functions $v(t)$ (blue) and $w(t)$ (orange) that give the moments, with the current $t = (\mu - \epsilon)/\sqrt{\sigma^2 + s^2}$ marked by ink points. Drag the threshold $\epsilon$ on the left or right chart. Move $\mu$ below $\epsilon$ and the site narrows: it copies the factor only where the cavity has mass."
       readouts={[
         { label: 't', value: formatNumber(r.z) },
-        { label: 'Z = Φ(t)', value: formatNumber(r.Z) },
-        { label: 'v(t), w(t)', value: `${formatNumber(vFn(r.z))}, ${formatNumber(wFn(r.z))}` },
+        { label: '$Z = \\Phi(t)$', value: formatNumber(r.Z) },
+        { label: '$v(t)$, $w(t)$', value: `${formatNumber(vFn(r.z))}, ${formatNumber(wFn(r.z))}` },
         { label: 'q mean, variance', value: `${formatNumber(r.t.mean)}, ${formatNumber(r.t.variance)}` },
         {
           label: 'site mean, variance',

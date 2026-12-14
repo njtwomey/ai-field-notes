@@ -128,9 +128,9 @@ export function ProbitEp() {
             { name: 'Laplace boundary', ...boundary(r.laplace.mean), colour: t.tab3 },
           ]),
           pointLayer([
-            { name: 'y = −1', x: negatives.map(({ p }) => p[0]), y: negatives.map(({ p }) => p[1]), colour: t.tab0 },
+            { name: '$y = -1$', x: negatives.map(({ p }) => p[0]), y: negatives.map(({ p }) => p[1]), colour: t.tab0 },
             {
-              name: 'y = +1',
+              name: '$y = +1$',
               x: positives.map(({ p }) => p[0]),
               y: positives.map(({ p }) => p[1]),
               colour: t.tab1,
@@ -147,7 +147,7 @@ export function ProbitEp() {
       width="fill"
       height="auto"
       title="EP for probit regression, site by site"
-      caption="Left: the exact posterior density of the weights (shaded, relative to its peak), with the 2-sd ellipses and means of EP after the chosen number of site updates and of the Laplace approximation. Right: the data, EP's predictive probability of y = +1 (shaded, 0.5 in the middle of the scale) and both decision boundaries wᵀx = 0. Choose a point, then drag it on the right-hand chart (the ink marker) or flip its label."
+      caption="Left: the exact posterior density of the weights (shaded, relative to its peak), with the 2-sd ellipses and means of EP after the chosen number of site updates (green) and of the Laplace approximation (amber). Press play to step through the site updates; at step 0 EP is still the prior. Right: the data ($y = -1$ blue, $y = +1$ orange squares), EP's predictive probability of $y = +1$ (shaded, 0.5 in the middle of the scale) and both decision boundaries $w^\top x = 0$. Choose a point, then drag it on the right-hand chart (the ink marker) or flip its label with the button."
       controls={
         <>
           <Select label="point to move" value={state.active} options={CHOICES} onChange={(v) => set({ active: v })} />
@@ -174,7 +174,7 @@ export function ProbitEp() {
         { label: 'EP mean', value: `(${formatNumber(current.mean[0])}, ${formatNumber(current.mean[1])})` },
         { label: 'Laplace mean', value: `(${formatNumber(r.laplace.mean[0])}, ${formatNumber(r.laplace.mean[1])})` },
         {
-          label: `p(y = +1) at point ${idx + 1}: EP, Laplace`,
+          label: `$p(y = +1)$ at point ${idx + 1}: EP, Laplace`,
           value: `${formatNumber(predictive(current.mean, current.cov, points[idx]))}, ${formatNumber(predictive(r.laplace.mean, r.laplace.cov, points[idx]))}`,
         },
       ]}

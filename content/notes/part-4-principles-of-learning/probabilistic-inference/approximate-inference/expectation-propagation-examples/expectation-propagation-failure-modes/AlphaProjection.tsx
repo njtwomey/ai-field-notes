@@ -91,7 +91,7 @@ export function AlphaProjection() {
             { name: 'closest Gaussian $q$', x: XS, y: r.q, colour: t.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'θ', limits: X_RANGE }, y: { label: 'density', limits: Y_LIMITS } },
+        { figure: fig, x: { label: '$\\theta$', limits: X_RANGE }, y: { label: 'density', limits: Y_LIMITS } },
       ),
     [r.q, t],
   )
@@ -108,7 +108,7 @@ export function AlphaProjection() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Mass-covering to mode-seeking: the α-divergence"
+      title="Mass-covering to mode-seeking: the $\alpha$-divergence"
       controls={
         <>
           <NumberField
@@ -127,7 +127,7 @@ export function AlphaProjection() {
           />
         </>
       }
-      caption="A two-mode target $p$ and the Gaussian $q$ that minimises $D_\alpha(p \,\|\, q)$, found by local search from the chosen start. At $\alpha = 1$ (EP's divergence, $\mathrm{KL}(p \,\|\, q)$) $q$ matches the mean and variance of $p$ and covers both modes, with much of its mass in the valley. As $\alpha$ falls, $q$ narrows. Started wide, the search locks onto a mode below about $\alpha = 0.3$; started at a mode, it stays there for $\alpha$ up to about 0.5. Which mode depends on the start. $\alpha = 0$ is $\mathrm{KL}(q \,\|\, p)$, the divergence that variational Bayes minimises."
+      caption="A two-mode target $p$ (ink) and the Gaussian $q$ (blue) that minimises $D_\alpha(p \,\|\, q)$, found by local search from the chosen start. At $\alpha = 1$ (EP's divergence, $\mathrm{KL}(p \,\|\, q)$) $q$ matches the mean and variance of $p$ and covers both modes, with much of its mass in the valley. As $\alpha$ falls, $q$ narrows. Started wide, the search locks onto a mode below about $\alpha = 0.3$; started at a mode, it stays there for $\alpha$ up to about 0.5. Which mode depends on the start. $\alpha = 0$ is $\mathrm{KL}(q \,\|\, p)$, the divergence that variational Bayes minimises."
       readouts={[
         { label: 'divergence', value: label },
         { label: '$q$ mean, variance', value: `${formatNumber(r.m)}, ${formatNumber(r.v)}` },

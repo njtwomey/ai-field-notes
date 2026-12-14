@@ -114,7 +114,7 @@ export function MessageSchedule() {
           integer
         />
       }
-      caption="The root is x₂ (outlined). Each step sends every message whose sender has heard from all its other neighbours; the step's messages are solid, earlier ones dashed. The inward sweep (blue) ends when x₂ has heard from every factor, so its marginal is ready. The outward sweep (orange) sends messages back to the leaves. A variable is shaded once its marginal is available; after six steps every edge has carried one message each way."
+      caption="The root is $x_2$ (outlined). Each step sends every message whose sender has heard from all its other neighbours; the step's messages are solid, earlier ones dashed. The inward sweep (blue) ends when $x_2$ has heard from every factor, so its marginal is ready. The outward sweep (orange) sends messages back to the leaves. A variable is shaded once its marginal is available; after six steps every edge has carried one message each way."
       readouts={[
         { label: 'messages this step', value: state.step === 0 ? 'none' : <MathText text={now} /> },
         {

@@ -48,8 +48,8 @@ export function CanonicalStructures() {
       height="auto"
       exportFormats={[]}
       title="Chain, fork and collider"
-      controls={<Toggle label="observe c" value={state.observed} onChange={(v) => set({ observed: v })} />}
-      caption="Each structure links a and b through c. A shaded node is observed. Observing c blocks the chain and the fork, so a and b become independent given c; observing c opens the collider, so a and b, independent a priori, become dependent given c."
+      controls={<Toggle label="observe $c$" value={state.observed} onChange={(v) => set({ observed: v })} />}
+      caption="Each structure links $a$ and $b$ through $c$. A shaded node is observed; $a$ and $b$ are outlined while they are dependent. Observing $c$ blocks the chain and the fork, so $a$ and $b$ become independent given $c$; observing $c$ opens the collider, so $a$ and $b$, independent a priori, become dependent given $c$."
       readouts={STRUCTURES.map((s) => {
         const open = state.observed ? !s.blockedWhenObserved : s.blockedWhenObserved
         return { label: s.name.split(' ')[0], value: open ? 'a and b dependent' : 'a ⫫ b' }

@@ -53,7 +53,7 @@ export function ClickGraph() {
       height="auto"
       exportFormats={[]}
       title="Factor graph of the click model"
-      caption="Each query–document pair has a latent score sᵢ. A judge sees it with noise and reports the label whose thresholds bracket it (observed, shaded). Users see it with other noise; their click record enters as a fixed Gaussian factor, the moment-matched Beta posterior of the click rate. The score mean, noise precisions and thresholds are shared across pairs and learned."
+      caption="Each query–document pair has a latent score $s_i$. A judge sees it with noise and reports the label whose thresholds bracket it (observed, shaded). Users see it with other noise; their click record enters as a fixed Gaussian factor, the moment-matched Beta posterior of the click rate. The score mean, noise precisions and thresholds are shared across pairs and learned."
     >
       <Diagram
         spec={SPEC}

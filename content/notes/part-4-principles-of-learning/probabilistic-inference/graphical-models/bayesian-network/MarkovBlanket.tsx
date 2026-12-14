@@ -50,7 +50,7 @@ export function MarkovBlanket() {
       exportFormats={[]}
       title="The Markov blanket of a node"
       controls={<Select label="node" value={state.node} options={NODE_OPTIONS} onChange={(v) => set({ node: v })} />}
-      caption="Click a node, or choose it below. Its Markov blanket, the parents, children and children's other parents, is shaded. Given the shaded variables, the chosen node is independent of every unshaded one."
+      caption="Click a node, or choose it in the node menu; the chosen node is outlined. Its Markov blanket, the parents, children and children's other parents, is shaded. Given the shaded variables, the chosen node is independent of every unshaded one."
       readouts={[
         { label: 'parents', value: list(mb.parents) },
         { label: 'children', value: list(mb.children) },

@@ -55,7 +55,11 @@ export function BetaIccExplorer() {
             { name: '90% quantile', x: THETA, y: curves.q90, colour: t.tab0, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'ability θ', limits: [0, 1] }, y: { label: 'response p', limits: [0, 1] } },
+        {
+          figure: fig,
+          x: { label: 'ability $\\theta$', limits: [0, 1] },
+          y: { label: 'response $p$', limits: [0, 1] },
+        },
       ),
     [curves, t],
   )
@@ -66,7 +70,7 @@ export function BetaIccExplorer() {
         [
           lines([
             {
-              name: `response density at θ = ${formatNumber(state.theta0)}`,
+              name: `response density at $\\theta = ${formatNumber(state.theta0)}$`,
               x: P_GRID,
               y: density,
               colour: t.tab1,
@@ -74,7 +78,7 @@ export function BetaIccExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'response p', limits: [0, 1] }, y: { label: 'density', limits: [0, yTop] } },
+        { figure: fig, x: { label: 'response $p$', limits: [0, 1] }, y: { label: 'density', limits: [0, yTop] } },
       ),
     [density, state.theta0, yTop, t],
   )
@@ -83,12 +87,12 @@ export function BetaIccExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="β³ item characteristic curves and response distributions"
-      caption="The top chart shows the mean response of one item against ability (solid) and the 10% and 90% quantiles of the Beta response distribution (dashed). Drag the line marked δ to move the difficulty and the line marked θ to pick an ability; the bottom chart shows the response density at that ability. Discrimination above 1 gives a sigmoid, between 0 and 1 an anti-sigmoid that is steep near θ = 0 and θ = 1, and a negative value reverses the curve. At θ = δ the response is uniform on (0, 1) whatever the discrimination."
+      title="$\beta^3$ item characteristic curves and response distributions"
+      caption="The top chart shows the mean response of one item against ability (ink) and the 10% and 90% quantiles of the Beta response distribution (blue, dashed). Drag the vertical line at the difficulty $\delta$ (0.5 at the start) to move it and the one at $\theta$ (0.7 at the start) to pick an ability; the bottom chart shows the response density at that ability (orange). Discrimination above 1 gives a sigmoid, between 0 and 1 an anti-sigmoid that is steep near $\theta = 0$ and $\theta = 1$, and a negative value reverses the curve. At $\theta = \delta$ the response is uniform on $(0, 1)$ whatever the discrimination."
       controls={
         <>
           <NumberField
-            label="difficulty δ"
+            label="difficulty $\delta$"
             value={state.delta}
             onChange={(v) => set({ delta: v })}
             min={0.05}
@@ -96,7 +100,7 @@ export function BetaIccExplorer() {
             step={0.01}
           />
           <NumberField
-            label="discrimination a"
+            label="discrimination $a$"
             value={state.a}
             onChange={(v) => set({ a: v })}
             min={-3}
@@ -104,7 +108,7 @@ export function BetaIccExplorer() {
             step={0.05}
           />
           <NumberField
-            label="ability θ"
+            label="ability $\theta$"
             value={state.theta0}
             onChange={(v) => set({ theta0: v })}
             min={0.02}
@@ -115,10 +119,10 @@ export function BetaIccExplorer() {
       }
       readouts={[
         { label: 'shape:', value: shapeName(state.a) },
-        { label: 'α', value: formatNumber(al) },
-        { label: 'β', value: formatNumber(be) },
+        { label: '$\\alpha$', value: formatNumber(al) },
+        { label: '$\\beta$', value: formatNumber(be) },
         { label: 'mean response', value: formatNumber(al / (al + be)) },
-        { label: 'slope at θ = δ', value: formatNumber(state.a / (4 * state.delta * (1 - state.delta))) },
+        { label: 'slope at $\\theta = \\delta$', value: formatNumber(state.a / (4 * state.delta * (1 - state.delta))) },
       ]}
     >
       <div className="space-y-2">

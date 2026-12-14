@@ -76,7 +76,7 @@ export function EmailGraph() {
   return (
     <StepGraph
       title="Building the reply classifier"
-      caption="Step through the assumptions with the arrows. Each feature bucket i has a weight shared by every email; email n multiplies its feature values by the weights, sums them into a score, adds noise and compares the result with a shared threshold. Shaded nodes are observed."
+      caption="Step through the assumptions with the assumption field. Each feature bucket $i$ has a weight shared by every email; email $n$ multiplies its feature values by the weights, sums them into a score, adds noise and compares the result with a shared threshold. Shaded nodes are observed."
       spec={SPEC}
       steps={STEPS}
       ariaLabel="Factor graph: weight and feature value multiply, sum to a score, noise gives a noisy score, compared with a threshold to give the reply"

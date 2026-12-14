@@ -114,11 +114,11 @@ export function BestOfJScores() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The best of J cross-validation scores"
+      title="The best of $J$ cross-validation scores"
       controls={
         <>
           <NumberField
-            label="rows n"
+            label="rows $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -127,7 +127,7 @@ export function BestOfJScores() {
             ladder={[30, 50, 100, 200]}
           />
           <NumberField
-            label="candidates J"
+            label="candidates $J$"
             value={state.candidates}
             onChange={(v) => set({ candidates: v })}
             min={2}
@@ -155,7 +155,7 @@ export function BestOfJScores() {
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
-      caption="J candidate classifiers, each a 5-nearest-neighbour rule on its own pair of features, scored by stratified 5-fold cross-validation on n rows. Only pair 0 can carry signal; at separation 0 the labels are pure noise and every candidate's true accuracy is 0.5. Thin lines: the best cross-validation accuracy among the first J candidates, one line per replicate data set. Thick orange: their average. The line in the text colour: the average true accuracy of the candidate that won, measured on 4,000 fresh rows. The gap between the two is the optimism of the reported score. It grows with J and shrinks as n grows. Dashed: the average single score plus $\hat{\sigma}\sqrt{2 \ln J}$, the maximal-inequality bound, and plus $\hat{\sigma}$ times the expected maximum of J independent standard normals, where $\hat{\sigma}$ is the standard deviation of one candidate's score over candidates and data sets. At separation 0 the average best score follows the Gaussian curve closely and stays below the bound. Raise the separation to give pair 0 real signal: the winner is then usually pair 0, the overlays no longer apply, and the gap narrows but does not close."
+      caption="$J$ candidate classifiers, each a 5-nearest-neighbour rule on its own pair of features, scored by stratified 5-fold cross-validation on $n$ rows. Only pair 0 can carry signal; at separation 0 the labels are pure noise and every candidate's true accuracy is 0.5. Thin orange lines: the best cross-validation accuracy among the first $J$ candidates, one line per replicate data set. Thick orange: their average. Ink: the average true accuracy of the candidate that won, measured on 4,000 fresh rows. The gap between the two is the optimism of the reported score. It grows with $J$ and shrinks as $n$ grows. Blue, dashed: the average single score plus $\hat{\sigma}\sqrt{2 \ln J}$, the maximal-inequality bound. Green, dashed: the average single score plus $\hat{\sigma}$ times the expected maximum of $J$ independent standard normals, where $\hat{\sigma}$ is the standard deviation of one candidate's score over candidates and data sets. At separation 0 the average best score follows the Gaussian curve closely and stays below the bound. Raise the separation to give pair 0 real signal: the winner is then usually pair 0, the overlays no longer apply, and the gap narrows but does not close."
       readouts={[
         {
           label: 'average single candidate, CV',

@@ -61,7 +61,7 @@ export function SkillsGraph() {
   return (
     <StepGraph
       title="Building the skills factor graph"
-      caption="Step through the assumptions with the arrows. New nodes are highlighted; the answers are observed and shaded. The last step labels the messages derived in the text."
+      caption="Step through the assumptions with the assumption field. New nodes are highlighted; the answers are observed and shaded. The last step labels the messages derived in the text."
       spec={SPEC}
       steps={STEPS}
       labelsFrom={4}

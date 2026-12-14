@@ -89,7 +89,7 @@ export function SureCurve() {
       cartesian(
         [
           lines([
-            { name: 'SURE / n (this sample)', x: THRESHOLDS, y: sample.sure.map(clip), colour: tk.tab0, width: 2 },
+            { name: 'SURE / $n$ (this sample)', x: THRESHOLDS, y: sample.sure.map(clip), colour: tk.tab0, width: 2 },
             {
               name: 'loss (this sample)',
               x: THRESHOLDS,
@@ -111,7 +111,7 @@ export function SureCurve() {
         ],
         {
           figure: fig,
-          x: { label: 'threshold t', limits: [0, T_MAX] },
+          x: { label: 'threshold $t$', limits: [0, T_MAX] },
           y: { label: 'squared error per coordinate', limits: [LOW, HIGH] },
         },
       ),
@@ -123,11 +123,11 @@ export function SureCurve() {
       width="fill"
       height="auto"
       title="SURE against the risk it estimates"
-      caption={`A mean vector of length n whose first entries are ±(size), alternating in sign, and the rest zero, observed with unit Gaussian noise and estimated by soft thresholding at t. Solid: SURE of one sample divided by n, computed from the observations alone. Thin: the loss of the thresholded estimate on that same sample, which needs the true mean. Dashed: the risk, the average loss over ${DRAWS} noise draws. SURE follows the risk on average; on one sample it scatters about it by an amount that shrinks like 1/√n. Shorten the vector to n = 10 to see SURE's minimiser wander, and lengthen it to see SURE settle on the risk curve. Drag the handle to move t. Values are clipped to [${LOW}, ${HIGH}].`}
+      caption={`A mean vector of length $n$ whose first entries are $\\pm$(size), alternating in sign, and the rest zero, observed with unit Gaussian noise and estimated by soft thresholding at $t$. Blue: SURE of one sample divided by $n$, computed from the observations alone. Thin grey: the loss of the thresholded estimate on that same sample, which needs the true mean. Ink, dashed: the risk, the average loss over ${DRAWS} noise draws. SURE follows the risk on average; on one sample it scatters about it by an amount that shrinks like $1/\\sqrt{n}$. Shorten the vector to $n = 10$ to see SURE's minimiser wander, and lengthen it to see SURE settle on the risk curve. Drag the handle to move $t$. Values are clipped to [${LOW}, ${HIGH}].`}
       controls={
         <>
           <NumberField
-            label="threshold t"
+            label="threshold $t$"
             value={state.t}
             onChange={(v) => set({ t: v })}
             min={0}
@@ -136,7 +136,7 @@ export function SureCurve() {
             format={(v) => v.toFixed(2)}
           />
           <NumberField
-            label="length n"
+            label="length $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={10}

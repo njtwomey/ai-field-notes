@@ -61,7 +61,11 @@ export function DampingPower() {
             { name: 'chosen settings', x: UPDATES, y: r.trace, colour: t.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'sweep', limits: [0, SWEEPS] }, y: { label: 'EP mean of θ', limits: MEAN_RANGE } },
+        {
+          figure: fig,
+          x: { label: 'sweep', limits: [0, SWEEPS] },
+          y: { label: 'EP mean of $\\theta$', limits: MEAN_RANGE },
+        },
       ),
     [r.trace, t],
   )
@@ -76,7 +80,7 @@ export function DampingPower() {
             { name: 'VB', x: PLOT, y: VB_PLOT, colour: t.tab2, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'θ', limits: X_RANGE }, y: { label: 'density', limits: densityRange } },
+        { figure: fig, x: { label: '$\\theta$', limits: X_RANGE }, y: { label: 'density', limits: densityRange } },
       ),
     [epPlot, densityRange, t],
   )
@@ -96,7 +100,7 @@ export function DampingPower() {
             step={0.05}
           />
           <NumberField
-            label="power α (1 = ordinary EP)"
+            label="power $\alpha$ (1 = ordinary EP)"
             value={state.power}
             onChange={(v) => set({ power: v })}
             min={0.1}
@@ -105,7 +109,7 @@ export function DampingPower() {
           />
         </>
       }
-      caption="Clutter problem with w = 0.5 and data −1.5, −1, 4 and 4.5: two groups, so the exact posterior has two modes. Left: EP's posterior mean after each site update, for 40 sweeps. Plain EP (grey) swings between the modes and never settles. Damping mixes each new site with the old one; power EP updates only a fraction of each site. Either makes the sweeps converge. Right: the final Gaussian covers both modes, where Laplace and VB sit on one."
+      caption="Clutter problem with $w = 0.5$ and data $-1.5$, $-1$, 4 and 4.5: two groups, so the exact posterior has two modes. Left: EP's posterior mean after each site update, for 40 sweeps. Plain EP (grey) swings between the modes and never settles; the chosen settings are in blue. Damping mixes each new site with the old one; power EP updates only a fraction of each site. Either makes the sweeps converge. Right: the final EP Gaussian (blue) covers both modes of the exact posterior (ink), where Laplace (orange, dashed) and VB (green, dashed) sit on one."
       readouts={[
         { label: 'final EP mean, var', value: `${formatNumber(r.q.mean)}, ${formatNumber(r.q.variance)}` },
         { label: 'change over last sweep', value: formatNumber(r.moved) },

@@ -149,8 +149,8 @@ export function PortfolioAcrossTasks() {
           aspect: 'equal',
           // Shrink the box to the grid rather than widen the C range past it (the colour bar narrows the plot).
           adjustable: 'box',
-          x: { label: 'log₁₀ γ', limits: [-3.125, 2.125] },
-          y: { label: 'log₁₀ C', limits: [-2.125, 3.125] },
+          x: { label: '$\\log_{10} \\gamma$', limits: [-3.125, 2.125] },
+          y: { label: '$\\log_{10} C$', limits: [-2.125, 3.125] },
         },
       ),
     [field, members, sides, task, heldOut, t],
@@ -190,7 +190,7 @@ export function PortfolioAcrossTasks() {
           figure: fig,
           title: 'best member’s error against portfolio size',
           x: {
-            label: 'portfolio size s',
+            label: 'portfolio size $k$',
             limits: [0.5, Math.max(size, 2) + 0.5],
             ticks: { interval: Math.max(1, Math.ceil(size / 10)) },
             format: (v) => (Number.isInteger(v) ? String(v) : ''),
@@ -218,11 +218,11 @@ export function PortfolioAcrossTasks() {
           : []),
       ]}
       title="A portfolio chosen on six tasks, scored on the seventh"
-      caption="Seven tuning tables: the cross-validated error of an RBF support vector machine on a 21 × 21 grid of log₁₀ C and log₁₀ γ, on seven small classification tasks, so 441 candidate configurations. Left: the mean error over the tasks, with the greedy portfolio's members numbered in the order they were added. Choose a task to leave out: the map then shows that task's error, the numbers are the portfolio built on the other six, and the green point marks the task's own best setting. Right: the mean over tasks of the best member's error, against the portfolio size. Orange is in-sample (the tasks that chose the portfolio score it); green leaves each task out in turn and scores it with the portfolio built on the other six; blue orders the candidates by average rank instead of greedily. The dashed line is the mean of each task's own best error."
+      caption="Seven tuning tables: the cross-validated error of an RBF support vector machine on a $21 \times 21$ grid of $\log_{10} C$ and $\log_{10} \gamma$, on seven small classification tasks, so 441 candidate configurations. Left: the mean error over the tasks, with the greedy portfolio's members numbered in the order they were added. Choose a task to leave out: the map then shows that task's error, the numbers are the portfolio built on the other six, and the green point marks the task's own best setting. Right: the mean over tasks of the best member's error, against the portfolio size. Orange is in-sample (the tasks that chose the portfolio score it); green leaves each task out in turn and scores it with the portfolio built on the other six; blue (dashed) orders the candidates by average rank instead of greedily. The grey dashed line is the mean of each task's own best error."
       controls={
         <>
           <NumberField
-            label="portfolio size k"
+            label="portfolio size $k$"
             value={size}
             onChange={(v) => set({ size: v })}
             min={1}

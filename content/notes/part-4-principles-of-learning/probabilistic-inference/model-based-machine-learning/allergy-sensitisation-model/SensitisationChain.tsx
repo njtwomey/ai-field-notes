@@ -117,7 +117,7 @@ export function SensitisationChain() {
       width="fill"
       height="auto"
       title="Sensitisation over time, seen through a noisy test"
-      caption="One child and one allergen. Sensitisation follows a two-state Markov chain from age 1 to age 8; a skin-prick test at each age is positive with probability equal to its sensitivity if the child is sensitised, and with the false-positive rate if not. The class, a gate, chooses the chain's initial, gain and retain probabilities. Choose 'unknown' to average over classes and read off the posterior class probabilities. The class parameters here are illustrative, not the study's."
+      caption="One child and one allergen. Sensitisation follows a two-state Markov chain over ages 1, 3, 5 and 8; a skin-prick test at each of these ages is positive with probability equal to its sensitivity if the child is sensitised, and with the false-positive rate if not. Blue: the posterior probability that the child is sensitised at each age; ink diamonds: the observed test results (1 = positive). The class, a gate, chooses the chain's initial, gain and retain probabilities. Choose 'unknown' to average over classes and read off the posterior class probabilities. The class parameters here are illustrative, not the study's."
       controls={
         <>
           <ControlPanel title="skin test at age" columns={4} collapsible={false}>

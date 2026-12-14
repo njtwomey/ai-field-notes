@@ -20,7 +20,7 @@ import { pbtScore, populationBasedTrainingAlgorithm, type PbtState } from '../_s
 
 const AXIS = toFlat(linspace(0, 1, 61))
 const SCORE = AXIS.map((t1) => AXIS.map((t0) => pbtScore([t0, t1])))
-const SURFACE = heatmap(SCORE, { x: AXIS, y: AXIS, ramp: palette.sequential, label: 'score Q', colourBar: false })
+const SURFACE = heatmap(SCORE, { x: AXIS, y: AXIS, ramp: palette.sequential, label: 'score $Q$', colourBar: false })
 
 type Explore = 'perturb' | 'resample'
 const EXPLORE: { value: Explore; label: string }[] = [
@@ -122,7 +122,12 @@ export function PbtToy() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'θ₀', limits: [0, 1] }, y: { label: 'θ₁', limits: [0, 1] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$\\theta_0$', limits: [0, 1] },
+          y: { label: '$\\theta_1$', limits: [0, 1] },
+        },
       ),
     [curves, members, runs, at, t],
   )
@@ -141,7 +146,7 @@ export function PbtToy() {
         {
           figure: fig,
           x: { label: 'training step', limits: [0, steps] },
-          y: { label: 'score Q', limits: [-0.5, 1.25] },
+          y: { label: 'score $Q$', limits: [-0.5, 1.25] },
         },
       ),
     [curves, steps, t],
@@ -154,12 +159,12 @@ export function PbtToy() {
       height="auto"
       playback={pb}
       title="Population-based training on a two-coordinate toy"
-      caption="The toy of Jaderberg et al.: the score Q(θ) = 1.2 − θ₀² − θ₁² (colour) is maximised at the origin, but a member with hyperparameters h can only move the coordinates where h is non-zero. Two members start at (0.9, 0.9) with h = (1, 0) and h = (0, 1). Left: each member's path up to the current step under population-based training (solid) and trained apart, as in grid search (dashed). Right: each member's score over the steps. Every few steps the weaker member copies the stronger member's θ, keeps its own direction and perturbs it slightly, so the two take turns and reach the optimum; trained apart, each stalls at Q = 0.39. With four or more members, drawn from the prior, some member can move both coordinates and training apart succeeds too."
+      caption="The toy of Jaderberg et al.: the score $Q(\theta) = 1.2 - \theta_0^2 - \theta_1^2$ (colour) is maximised at the origin, but a member with hyperparameters $h$ can only move the coordinates where $h$ is non-zero. Two members start at $(0.9, 0.9)$ with $h = (1, 0)$ and $h = (0, 1)$. Left: each member's path up to the current step under population-based training (solid) and trained apart, as in grid search (dashed). Right: each member's score over the steps. Every few steps the weaker member copies the stronger member's $\theta$, keeps its own direction and perturbs it slightly, so the two take turns and reach the optimum; trained apart, each stalls at $Q = 0.39$. With four or more members, drawn from the prior, some member can move both coordinates and training apart succeeds too."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="population P"
+              label="population $P$"
               value={population}
               onChange={(v) => set({ population: v })}
               min={2}

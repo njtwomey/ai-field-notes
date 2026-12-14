@@ -226,7 +226,7 @@ export function LandweberAgainstTikhonov() {
             ],
         {
           figure: fig,
-          x: { label: 'step k', scale: 'log', limits: [1, T] },
+          x: { label: 'step $k$', scale: 'log', limits: [1, T] },
           y: { label: 'norm', scale: 'log' },
         },
       ),
@@ -237,7 +237,7 @@ export function LandweberAgainstTikhonov() {
       width="fill"
       height="auto"
       title="Landweber iteration filters like Tikhonov"
-      caption={`Landweber iteration (gradient descent with step $\\omega = 1/d_1^2$) from zero on ${N} rows of ${P} standard-normal predictors, neighbours correlated $\\rho$, with smooth true coefficients $\\sin(\\pi j/21)$ and noise $\\sigma$. Left: the filter factor of each singular direction after $k$ steps, $1 - (1 - \\omega d_j^2)^k$, beside Tikhonov's $d_j^2/(d_j^2 + \\lambda)$ at $\\lambda = 1/(\\omega k)$. Right: the error $\\|w_k - w^*\\|$ falls and then rises (semiconvergence) while the residual $\\|y - Xw_k\\|$ falls throughout; dashed, the error of Tikhonov at $\\lambda = 1/(\\omega k)$. The discrepancy principle stops at the first step whose residual is below $\\delta = \\sigma\\sqrt{n}$. Play the steps to watch the weak directions being fitted.`}
+      caption={`Landweber iteration (gradient descent with step $\\omega = 1/d_1^2$) from zero on ${N} rows of ${P} standard-normal predictors, neighbours correlated $\\rho$, with smooth true coefficients $\\sin(\\pi j/21)$ and noise $\\sigma$. Left: the filter factor of each singular direction after $k$ steps, $1 - (1 - \\omega d_j^2)^k$ (blue), beside Tikhonov's $d_j^2/(d_j^2 + \\lambda)$ at $\\lambda = 1/(\\omega k)$ (orange, dashed). Right: the error $\\|w_k - w^*\\|$ (ink) falls and then rises (semiconvergence) while the residual $\\|y - Xw_k\\|$ (green) falls throughout; orange, dashed, the error of Tikhonov at $\\lambda = 1/(\\omega k)$. The discrepancy principle stops at the first step whose residual is below $\\delta = \\sigma\\sqrt{n}$ (green dashed line). Play the steps to watch the weak directions being fitted.`}
       playback={playback}
       controls={
         <>

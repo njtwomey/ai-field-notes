@@ -158,7 +158,7 @@ export function PathAgainstError() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ λ (more regularised →)', limits: [LOG_MIN, LOG_MAX] },
+          x: { label: '$\\log_{10} \\lambda$ (more regularised →)', limits: [LOG_MIN, LOG_MAX] },
           y: { label: 'coefficient' },
         },
       ),
@@ -175,7 +175,7 @@ export function PathAgainstError() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ λ (more regularised →)', limits: [LOG_MIN, LOG_MAX] },
+          x: { label: '$\\log_{10} \\lambda$ (more regularised →)', limits: [LOG_MIN, LOG_MAX] },
           y: { label: 'mean squared error' },
         },
       ),
@@ -199,12 +199,12 @@ export function PathAgainstError() {
       width="fill"
       height="auto"
       title="A regularisation path and the error along it"
-      caption={`Ridge or lasso fits to n rows of 12 standard-normal predictors, neighbours correlated ρ (an AR(1) design), with true coefficients (3, −2, 1.5) (large), (0.5, −0.5, 0.5) (small) and six zeros (grey), and noise of standard deviation ${NOISE}. Top: the coefficient path against log₁₀ λ, in the scaling ½‖y − Xw‖² + λΩ(w). Bottom: the training error and the true error of each fit, measured on ${TEST} fresh rows. Drag the λ handle. The lasso zeroes the null predictors one by one as λ grows and keeps the large ones longest; ridge shrinks all twelve together and zeroes none. The degrees of freedom are Σ d²/(d² + λ) for ridge and the number of nonzero coefficients for the lasso.`}
+      caption={`Ridge or lasso fits to $n$ rows of 12 standard-normal predictors, neighbours correlated $\\rho$ (an AR(1) design), with true coefficients $(3, -2, 1.5)$ (large, blue), $(0.5, -0.5, 0.5)$ (small, orange) and six zeros (grey), and noise of standard deviation ${NOISE}. Top: the coefficient path against $\\log_{10} \\lambda$, in the scaling $\\tfrac{1}{2}\\norm{y - Xw}^2 + \\lambda\\Omega(w)$. Bottom: the training error (green) and the true error (ink) of each fit, measured on ${TEST} fresh rows. Drag the $\\lambda$ handle. The lasso zeroes the null predictors one by one as $\\lambda$ grows and keeps the large ones longest; ridge shrinks all twelve together and zeroes none. The degrees of freedom are $\\sum_j d_j^2/(d_j^2 + \\lambda)$ for ridge and the number of nonzero coefficients for the lasso.`}
       controls={
         <>
           <Choice label="penalty" value={state.penalty} options={PENALTIES} onChange={(v) => set({ penalty: v })} />
           <NumberField
-            label="log₁₀ λ"
+            label="$\log_{10} \lambda$"
             value={state.logLambda}
             onChange={(v) => set({ logLambda: v })}
             min={LOG_MIN}
@@ -213,7 +213,7 @@ export function PathAgainstError() {
             format={(v) => v.toFixed(2)}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -222,7 +222,7 @@ export function PathAgainstError() {
             ladder={[20, 50, 100, 400]}
           />
           <NumberField
-            label="neighbour correlation ρ"
+            label="neighbour correlation $\rho$"
             value={state.correlation}
             onChange={(v) => set({ correlation: v })}
             min={0}
@@ -241,14 +241,17 @@ export function PathAgainstError() {
         </>
       }
       readouts={[
-        { label: 'λ', value: fmt(LAMBDAS[at]) },
+        { label: '$\\lambda$', value: fmt(LAMBDAS[at]) },
         {
           label: r.penalty === 'ridge' ? 'degrees of freedom' : 'nonzero coefficients (df estimate)',
           value: fmt(r.dof[at]),
         },
-        { label: 'training error at λ', value: fmt(r.train[at]) },
-        { label: 'true error at λ', value: fmt(r.truth[at]) },
-        { label: 'λ with the smallest true error', value: `${fmt(LAMBDAS[best])} (error ${fmt(r.truth[best])})` },
+        { label: 'training error at $\\lambda$', value: fmt(r.train[at]) },
+        { label: 'true error at $\\lambda$', value: fmt(r.truth[at]) },
+        {
+          label: '$\\lambda$ with the smallest true error',
+          value: `${fmt(LAMBDAS[best])} (error ${fmt(r.truth[best])})`,
+        },
         ...(r.sweeps !== null ? [{ label: 'coordinate sweeps for the whole path', value: String(r.sweeps) }] : []),
       ]}
     >

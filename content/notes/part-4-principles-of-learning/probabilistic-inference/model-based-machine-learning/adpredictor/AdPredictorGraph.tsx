@@ -58,7 +58,7 @@ export function AdPredictorGraph() {
   return (
     <StepGraph
       title="The AdPredictor factor graph for one impression"
-      caption="Step through the four layers with the arrows. The click is observed and shaded. The last step labels the two messages the update is built from."
+      caption="Step through the four layers with the assumption field. The click is observed and shaded. The last step labels the two messages the update is built from."
       spec={SPEC}
       steps={STEPS}
       labelsFrom={4}

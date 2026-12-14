@@ -94,7 +94,7 @@ export function SelectionFrequencies() {
         {
           figure: fig,
           title: `true degree ${TRUE_DEGREE}`,
-          x: { label: 'observations n', scale: 'log', limits: [N_GRID[0], N_GRID[N_GRID.length - 1]] },
+          x: { label: 'observations $n$', scale: 'log', limits: [N_GRID[0], N_GRID[N_GRID.length - 1]] },
           y: { label: 'fraction of samples', limits: [0, 1] },
         },
       ),
@@ -115,7 +115,7 @@ export function SelectionFrequencies() {
         ])
       return cartesian([bars(-0.2, at.frequency.aic, 'AIC', t.tab0), bars(0.2, at.frequency.bic, 'BIC', t.tab1)], {
         figure: fig,
-        title: `n = ${at.n}`,
+        title: `$n = ${at.n}$`,
         x: { label: 'chosen degree', limits: [-0.5, MAX_DEGREE + 0.5], ticks: { interval: 1 } },
         y: { label: 'fraction of samples', limits: [0, 1] },
       })
@@ -128,11 +128,11 @@ export function SelectionFrequencies() {
       width="fill"
       height="auto"
       title="How often each criterion finds the true degree"
-      caption={`Samples of n points with x uniform on [−1, 1] and y = x² − 0.3 + σε, so the true degree is ${TRUE_DEGREE}. Polynomials of degree 0 to ${MAX_DEGREE} are fitted by maximum likelihood and each criterion picks one. Left: the fraction of samples in which AIC, AICc and BIC pick degree ${TRUE_DEGREE} (solid), and the fraction in which they pick a larger degree (dashed), against n. BIC's overfitting fraction falls towards zero as n grows; AIC's stays near a fixed level, because its penalty does not grow. At small n with large noise both can also underfit. Right: the distribution of the chosen degree at the n under the handle. Drag the handle on the left chart.`}
+      caption={`Samples of $n$ points with $x$ uniform on $[-1, 1]$ and $y = x^2 - 0.3 + \\sigma\\varepsilon$, so the true degree is ${TRUE_DEGREE}. Polynomials of degree 0 to ${MAX_DEGREE} are fitted by maximum likelihood and each criterion picks one. Left: the fraction of samples in which AIC (blue), AICc (green) and BIC (orange) pick degree ${TRUE_DEGREE} (solid), and the fraction in which AIC and BIC pick a larger degree (dashed), against $n$. BIC's overfitting fraction falls towards zero as $n$ grows; AIC's stays near a fixed level, because its penalty does not grow. At small $n$ with large noise both can also underfit. Right: the distribution of the degree chosen by AIC and BIC at the $n$ under the handle. Drag the handle on the left chart.`}
       controls={
         <>
           <NumberField
-            label="n under the handle"
+            label="$n$ under the handle"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={30}
@@ -141,7 +141,7 @@ export function SelectionFrequencies() {
             log
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}
@@ -149,7 +149,7 @@ export function SelectionFrequencies() {
             step={0.05}
           />
           <NumberField
-            label="samples per n"
+            label="samples per $n$"
             value={state.replicates}
             onChange={(v) => set({ replicates: v })}
             min={10}

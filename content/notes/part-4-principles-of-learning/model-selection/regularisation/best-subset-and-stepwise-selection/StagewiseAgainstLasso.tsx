@@ -57,7 +57,7 @@ export function StagewiseAgainstLasso() {
           ),
           lines(
             s.coef.map((row) => ({
-              name: `forward stagewise, ε = ${epsilon}`,
+              name: `forward stagewise, $\\varepsilon = ${epsilon}$`,
               x: s.l1,
               y: row,
               colour: t.tab0,
@@ -66,7 +66,7 @@ export function StagewiseAgainstLasso() {
             })),
           ),
         ],
-        { figure: fig, x: { label: '‖w‖₁' }, y: { label: 'coefficient' } },
+        { figure: fig, x: { label: '$\\norm{w}_1$' }, y: { label: 'coefficient' } },
       ),
     [data, s, epsilon, stale, t],
   )
@@ -75,10 +75,10 @@ export function StagewiseAgainstLasso() {
       width="fill"
       height="auto"
       title="Forward stagewise approaches the lasso path"
-      caption="Coefficients of the ten standardised diabetes features against the ℓ1 norm of the coefficient vector. Dashed: the exact lasso path, computed knot by knot by least-angle regression with the lasso modification. Solid: incremental forward stagewise regression, which moves the coefficient of the feature most correlated with the residual by ε at each step. With a large ε the stagewise path is jagged and overshoots; as ε falls it settles onto the lasso path, which it follows wherever the lasso coefficients move monotonically. Stagewise stops when no step of size ε lowers the residual sum of squares, short of the least-squares fit at the right-hand end of the lasso path; the smaller ε, the closer it gets."
+      caption="Coefficients of the ten standardised diabetes features against the $\ell_1$ norm of the coefficient vector. Ink, dashed: the exact lasso path, computed knot by knot by least-angle regression with the lasso modification. Blue: incremental forward stagewise regression, which moves the coefficient of the feature most correlated with the residual by $\varepsilon$ at each step. With a large $\varepsilon$ the stagewise path is jagged and overshoots; as $\varepsilon$ falls it settles onto the lasso path, which it follows wherever the lasso coefficients move monotonically. Stagewise stops when no step of size $\varepsilon$ lowers the residual sum of squares, short of the least-squares fit at the right-hand end of the lasso path; the smaller $\varepsilon$, the closer it gets."
       controls={
         <NumberField
-          label="step ε"
+          label="step $\varepsilon$"
           value={state.epsilon}
           onChange={(v) => set({ epsilon: v })}
           min={0.01}
@@ -88,7 +88,7 @@ export function StagewiseAgainstLasso() {
       }
       readouts={[
         { label: 'stagewise steps', value: `${s.steps}${s.converged ? '' : ' (step limit reached)'}` },
-        { label: 'final ‖w‖₁', value: formatNumber(Number(s.l1[s.l1.length - 1].toPrecision(4))) },
+        { label: 'final $\\norm{w}_1$', value: formatNumber(Number(s.l1[s.l1.length - 1].toPrecision(4))) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />

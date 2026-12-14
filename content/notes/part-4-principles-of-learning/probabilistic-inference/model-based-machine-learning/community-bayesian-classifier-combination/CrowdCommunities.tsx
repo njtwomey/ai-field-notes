@@ -145,7 +145,7 @@ export function CrowdCommunities() {
       width="fill"
       height="auto"
       title="Recovering worker communities from crowd labels"
-      caption="240 tweets with three true classes, each labelled by four workers drawn from a crowd with three kinds of worker: reliable, neutral-leaning (says neutral about half the time) and random. The crowd grows from 12 to 96 workers, so each worker gives fewer labels. Top: accuracy against labels per worker. Majority vote ignores who labelled what. BCC learns a confusion matrix per worker and degrades as each worker's data thins. The community model shares one matrix per community and stays close to the accuracy achievable with the true matrices. Below: a true community confusion matrix and the one the community model recovered, rows the true class."
+      caption="240 tweets with three true classes, each labelled by four workers drawn from a crowd with three kinds of worker: reliable, neutral-leaning (says neutral about half the time) and random. The crowd grows from 12 to 96 workers, so each worker gives fewer labels. Top: accuracy against labels per worker. Majority vote (blue) ignores who labelled what. BCC (orange) learns a confusion matrix per worker and degrades as each worker's data thins. The community model (green) shares one matrix per community and stays close to the accuracy achievable with the true matrices (grey). Below: a true community confusion matrix (left) and the one the community model recovered (right), rows the true class."
       controls={
         <>
           <Select label="crowd size" value={values.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />

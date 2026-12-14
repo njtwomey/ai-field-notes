@@ -138,8 +138,8 @@ export function GibbsGaussian() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-R, R] },
-          y: { label: 'x₂', limits: [-R, R] },
+          x: { label: '$x_1$', limits: [-R, R] },
+          y: { label: '$x_2$', limits: [-R, R] },
         },
       )
     },
@@ -153,11 +153,11 @@ export function GibbsGaussian() {
       width="fill"
       height="auto"
       title="Gibbs sampling a correlated Gaussian"
-      caption="The target is a bivariate Gaussian with unit variances and correlation ρ. Each sweep draws x₁ from its conditional given x₂, then x₂ given x₁, so the path moves in axis-parallel steps. Several chains run from the same start, each with its own random stream; the light lines are their first 25 sweeps, and the chains slider sets how many run. When |ρ| is near 1 the conditionals are narrow and the steps are short compared with the length of the ellipse, so the chain creeps along it. Drag the start point. The effective sample size is summed over chains and compared with chains × sweeps/τ; split R̂ uses the second half of every chain. The blocked sampler draws both coordinates jointly and gives independent samples."
+      caption="The target is a bivariate Gaussian with unit variances and correlation $\rho$, drawn as its 1- and 2-standard-deviation ellipses (blue). Each sweep draws $x_1$ from its conditional given $x_2$, then $x_2$ given $x_1$, so the path moves in axis-parallel steps. Several chains run from the same start, each with its own random stream; the thin orange lines are their first 25 sweeps, the grey dots their samples, and the chains field sets how many run. When $|\rho|$ is near 1 the conditionals are narrow and the steps are short compared with the length of the ellipse, so the chain creeps along it. Drag the start point (orange). The effective sample size is summed over chains and compared with chains $\times$ sweeps$/\tau$; split $\hat R$ uses the second half of every chain. The blocked sampler draws both coordinates jointly and gives independent samples."
       controls={
         <>
           <NumberField
-            label="correlation ρ"
+            label="correlation $\rho$"
             value={values.rho}
             onChange={(v) => set({ rho: v })}
             min={-0.99}
@@ -195,12 +195,12 @@ export function GibbsGaussian() {
         </>
       }
       readouts={[
-        { label: 'lag-1 autocorrelation of x₁ (chain mean)', value: formatNumber(stats.lag1) },
+        { label: 'lag-1 autocorrelation of $x_1$ (chain mean)', value: formatNumber(stats.lag1) },
         { label: 'theory', value: formatNumber(values.blocked ? 0 : values.rho ** 2) },
-        { label: 'τ in theory', value: formatNumber(tau) },
-        { label: 'ESS of x₁', value: formatNumber(stats.ess) },
-        { label: 'chains × sweeps / τ', value: formatNumber((values.chains * values.sweeps) / tau) },
-        { label: 'split R̂ (worse coordinate)', value: formatNumber(stats.rhat) },
+        { label: '$\\tau$ in theory', value: formatNumber(tau) },
+        { label: 'ESS of $x_1$', value: formatNumber(stats.ess) },
+        { label: 'chains $\\times$ sweeps / $\\tau$', value: formatNumber((values.chains * values.sweeps) / tau) },
+        { label: 'split $\\hat R$ (worse coordinate)', value: formatNumber(stats.rhat) },
       ]}
     >
       <div className="mx-auto w-full max-w-lg">

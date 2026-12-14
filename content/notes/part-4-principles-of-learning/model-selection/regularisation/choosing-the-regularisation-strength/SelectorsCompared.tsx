@@ -256,7 +256,7 @@ export function SelectorsCompared() {
               : [
                   points([
                     {
-                      name: 'chosen λ',
+                      name: 'chosen $\\lambda$',
                       x: these.map((m) => m.x),
                       y: these.map((m) => m.y),
                       labels: these.map((m) => m.label),
@@ -270,7 +270,7 @@ export function SelectorsCompared() {
         ],
         {
           figure: fig,
-          x: { label: 'λ', scale: 'log' },
+          x: { label: '$\\lambda$', scale: 'log' },
           y: { label: 'prediction error', scale: 'log', limits: [0.95 * lowest, 2.5 * floor] },
         },
       ),
@@ -292,7 +292,11 @@ export function SelectorsCompared() {
             },
           ]),
         ],
-        { figure: fig, x: { label: '‖y − Xŵ‖', scale: 'log' }, y: { label: '‖ŵ‖', scale: 'log' } },
+        {
+          figure: fig,
+          x: { label: '$\\norm{y - X\\hat w}$', scale: 'log' },
+          y: { label: '$\\norm{\\hat w}$', scale: 'log' },
+        },
       ),
     [r, opacity, t],
   )
@@ -301,7 +305,7 @@ export function SelectorsCompared() {
       width="fill"
       height="auto"
       title="Six rules for one ridge penalty"
-      caption={`Ridge regression without intercept on n rows of ${P} standard-normal predictors, neighbours correlated ρ, with smooth true coefficients sin(πj/21) or coefficients drawn from N(0, 1), and noise σ. Left: the true prediction error near its minimum of the fit at each of 41 penalties, measured on ${TEST} fresh rows, with the ${FOLDS}-fold cross-validation and GCV curves; the labelled points are the λ chosen by each rule, placed on the true error. The evidence fits both the prior precision and the noise; the discrepancy principle is given the true σ. Right: the L-curve, with its corner (largest curvature) and the discrepancy point. Switch the coefficients to random to see the evidence improve and the L-curve lose its corner.`}
+      caption={`Ridge regression without intercept on $n$ rows of ${P} standard-normal predictors, neighbours correlated $\\rho$, with smooth true coefficients $\\sin(\\pi j/21)$ or coefficients drawn from $\\Gauss(0, 1)$, and noise $\\sigma$. Left: the true prediction error (ink) near its minimum of the fit at each of 41 penalties, measured on ${TEST} fresh rows, with the ${FOLDS}-fold cross-validation (blue) and GCV (orange, dashed) curves; the labelled green points are the $\\lambda$ chosen by each rule, placed on the true error. The evidence fits both the prior precision and the noise; the discrepancy principle is given the true $\\sigma$. Right: the L-curve (ink), with its corner (largest curvature) and the discrepancy point in green. Switch the coefficients to random to see the evidence improve and the L-curve lose its corner.`}
       controls={
         <>
           <Choice
@@ -311,7 +315,7 @@ export function SelectorsCompared() {
             onChange={(v) => set({ coefficients: v })}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={25}
@@ -320,7 +324,7 @@ export function SelectorsCompared() {
             ladder={[25, 50, 100, 400]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0.25}
@@ -328,7 +332,7 @@ export function SelectorsCompared() {
             step={0.25}
           />
           <NumberField
-            label="neighbour correlation ρ"
+            label="neighbour correlation $\rho$"
             value={state.correlation}
             onChange={(v) => set({ correlation: v })}
             min={0}

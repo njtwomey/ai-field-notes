@@ -96,10 +96,10 @@ export function NoisyInputFits() {
           lines([
             { name: 'true curve', x: GRID, y: TRUTH, colour: t.fg, width: 2, dash: 'dashed' },
             { name: 'clean fit', x: GRID, y: curves.clean, colour: t.tab1, width: 2 },
-            { name: `jittered fit, σ = ${state.sigma}`, x: GRID, y: curves.noisy, colour: t.tab0, width: 2 },
+            { name: `jittered fit, $\\sigma = ${state.sigma}$`, x: GRID, y: curves.noisy, colour: t.tab0, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-1, 1] }, y: { label: 'y', limits: [-CLIP, CLIP] } },
+        { figure: fig, x: { label: '$x$', limits: [-1, 1] }, y: { label: '$y$', limits: [-CLIP, CLIP] } },
       ),
     [base, curves, state.sigma, t],
   )
@@ -121,7 +121,7 @@ export function NoisyInputFits() {
         ],
         {
           figure: fig,
-          x: { label: 'input noise σ', limits: [0, 0.5] },
+          x: { label: 'input noise $\\sigma$', limits: [0, 0.5] },
           y: { label: 'true error', scale: 'log' },
         },
       ),
@@ -133,11 +133,11 @@ export function NoisyInputFits() {
       width="fill"
       height="auto"
       title="Jittered inputs smooth a polynomial fit"
-      caption={`Left: n points from y = sin(πx) + ε with noise of standard deviation ${NOISE}, the true curve (dashed), a degree-${DEGREE} polynomial fitted by least squares to the clean points, and the same polynomial fitted to K copies of each point with its input jittered by Gaussian noise of standard deviation σ. Right: the true error (on ${TEST} fresh points) of the jittered fit against σ; drag the handle to change σ. Without jitter the polynomial oscillates between the points; a little jitter penalises its slope and smooths it, and too much flattens the signal. Values are clipped to [−${CLIP}, ${CLIP}].`}
+      caption={`Left: $n$ points (grey) from $y = \\sin(\\pi x) + \\varepsilon$ with noise of standard deviation ${NOISE}, the true curve (ink, dashed), a degree-${DEGREE} polynomial fitted by least squares to the clean points (orange), and the same polynomial fitted to $K$ copies of each point with its input jittered by Gaussian noise of standard deviation $\\sigma$ (blue). Right: the true error (on ${TEST} fresh points) of the jittered fit against $\\sigma$; drag the handle to change $\\sigma$. Without jitter the polynomial oscillates between the points; a little jitter penalises its slope and smooths it, and too much flattens the signal. Values are clipped to $[-${CLIP}, ${CLIP}]$.`}
       controls={
         <>
           <NumberField
-            label="input noise σ"
+            label="input noise $\sigma$"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0}
@@ -145,7 +145,7 @@ export function NoisyInputFits() {
             step={0.01}
           />
           <NumberField
-            label="noisy copies K per point"
+            label="noisy copies $K$ per point"
             value={state.copies}
             onChange={(v) => set({ copies: v })}
             min={1}
@@ -154,7 +154,7 @@ export function NoisyInputFits() {
             ladder={[1, 10, 50, 200]}
           />
           <NumberField
-            label="training points n"
+            label="training points $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={14}
@@ -175,8 +175,8 @@ export function NoisyInputFits() {
       }
       readouts={[
         { label: 'true error, clean fit', value: fmt(errors[0]) },
-        { label: 'true error at σ', value: fmt(curves.error) },
-        { label: 'best σ on the grid', value: `${SIGMAS[bestIndex]} (error ${fmt(errors[bestIndex])})` },
+        { label: 'true error at $\\sigma$', value: fmt(curves.error) },
+        { label: 'best $\\sigma$ on the grid', value: `${SIGMAS[bestIndex]} (error ${fmt(errors[bestIndex])})` },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

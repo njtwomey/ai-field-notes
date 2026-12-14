@@ -187,7 +187,7 @@ export function LangevinSampler() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+        { figure: fig, x: { label: '$x_1$', limits: [-R, R] }, y: { label: '$x_2$', limits: [-R, R] } },
       )
     },
     [run, t],
@@ -206,15 +206,15 @@ export function LangevinSampler() {
                   bins: BINS,
                   range: [-R, R],
                   weights: new Array<number>(pooled.length).fill(1 / (n * width)),
-                  name: 'samples of x₁',
+                  name: 'samples of $x_1$',
                   colour: t.tab0,
                   opacity: 0.45,
                 }),
               ]
             : []),
-          lines([{ name: 'true marginal p(x₁)', x: MARGINAL_X, y: MARGINAL_Y, colour: t.fg, width: 2 }]),
+          lines([{ name: 'true marginal $p(x_1)$', x: MARGINAL_X, y: MARGINAL_Y, colour: t.fg, width: 2 }]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: [-R, R] }, y: { label: 'density', limits: [0, 0.5] } },
+        { figure: fig, x: { label: '$x_1$', limits: [-R, R] }, y: { label: 'density', limits: [0, 0.5] } },
       )
     },
     [pooled, t],
@@ -225,12 +225,12 @@ export function LangevinSampler() {
       width="fill"
       height="auto"
       title="Langevin chains on a three-mode density"
-      caption="Several chains, each with its own random stream, follow the proposal x′ = x + h∇log p(x) + s√(2h)ξ on a mixture of three Gaussians (shaded). The light lines show each chain's first 120 steps; the chains slider sets how many run. The starts are spread around the plot (four chains start at its corners), or share one start that can be dragged. The histogram pools every step of every chain after a 10% burn-in, and split R̂ compares the chains on the same steps: near 1 they agree, well above 1 some are stuck in one mode. With noise scale s = 1 and a small step h, ULA's histogram of x₁ matches the true marginal. As h grows ULA overdisperses: its sample variance exceeds the target's. MALA with the same h accepts fewer moves but keeps the correct variance. At s = 0 ULA is gradient ascent on log p and each chain stops at a mode; intermediate s is the reduced-noise heuristic of energy-based training, which samples a sharpened density. MALA with reduced noise still targets p, so it rejects almost every move instead."
+      caption="Several chains, each with its own random stream, follow the proposal $x' = x + h\nabla \log p(x) + s\sqrt{2h}\,\xi$ on a mixture of three Gaussians (shaded). The thin orange lines show each chain's first 120 steps; the chains field sets how many run. The starts are spread around the plot (four chains start at its corners), or share one start (orange) that can be dragged. The histogram (blue) pools every step of every chain after a 10% burn-in, and split $\hat R$ compares the chains on the same steps: near 1 they agree, well above 1 some are stuck in one mode. With noise scale $s = 1$ and a small step $h$, ULA's histogram of $x_1$ matches the true marginal (ink). As $h$ grows ULA overdisperses: its sample variance exceeds the target's. MALA with the same $h$ accepts fewer moves but keeps the correct variance. At $s = 0$ ULA is gradient ascent on $\log p$ and each chain stops at a mode; intermediate $s$ is the reduced-noise heuristic of energy-based training, which samples a sharpened density. MALA with reduced noise still targets $p$, so it rejects almost every move instead."
       controls={
         <>
           <Choice label="sampler" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="step size h"
+            label="step size $h$"
             value={values.h}
             onChange={(v) => set({ h: v })}
             min={0.001}
@@ -249,7 +249,7 @@ export function LangevinSampler() {
           />
           <Choice label="starting points" value={values.starts} options={STARTS} onChange={(v) => set({ starts: v })} />
           <NumberField
-            label="noise scale s"
+            label="noise scale $s$"
             value={values.s}
             onChange={(v) => set({ s: v })}
             min={0}
@@ -279,7 +279,7 @@ export function LangevinSampler() {
       readouts={[
         { label: 'acceptance rate', value: run.acceptance === null ? 'none (ULA)' : formatNumber(run.acceptance) },
         {
-          label: 'split R̂ (worse coordinate)',
+          label: 'split $\\hat R$ (worse coordinate)',
           value:
             rhat === null
               ? 'a chain diverged'
@@ -289,8 +289,8 @@ export function LangevinSampler() {
                   ? formatNumber(rhat)
                   : '∞',
         },
-        { label: 'sample variance of x₁', value: formatNumber(sampleVar) },
-        { label: 'target variance of x₁', value: formatNumber(VAR1) },
+        { label: 'sample variance of $x_1$', value: formatNumber(sampleVar) },
+        { label: 'target variance of $x_1$', value: formatNumber(VAR1) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">

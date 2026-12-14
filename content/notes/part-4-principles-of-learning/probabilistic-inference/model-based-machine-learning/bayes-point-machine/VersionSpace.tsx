@@ -64,12 +64,12 @@ export function VersionSpace() {
           ]),
           points([
             ...(pos.length > 0
-              ? [{ name: 'class +1', x: pos.map((d) => d.x[0]), y: pos.map((d) => d.x[1]), colour: t.tab0 }]
+              ? [{ name: 'class $+1$', x: pos.map((d) => d.x[0]), y: pos.map((d) => d.x[1]), colour: t.tab0 }]
               : []),
             ...(neg.length > 0
               ? [
                   {
-                    name: 'class −1',
+                    name: 'class $-1$',
                     x: neg.map((d) => d.x[0]),
                     y: neg.map((d) => d.x[1]),
                     colour: t.tab1,
@@ -128,10 +128,10 @@ export function VersionSpace() {
       width="fill"
       height="auto"
       title="The Bayes point and the maximum-margin classifier"
-      caption="Left: six labelled points and two linear boundaries through the origin. Drag any point. Right: the posterior over the weight vector w = (w₁, w₂) under a N(0, I) prior and probit likelihoods with noise β, shaded by its unnormalised density; it is concentrated on the version space, the wedge of weights that classify every point correctly. The Bayes point is the posterior mean, found here by expectation propagation (diamond) and checked against the exact mean on the grid (circle). The dashed line is the boundary with the largest distance to the nearest point, found by a search over directions; it depends only on the points nearest the boundary, while the Bayes point averages over the whole wedge, so the two differ when the wedge is lopsided. A negative margin means no boundary through the origin separates the points."
+      caption="Left: six labelled points (class $+1$ blue, class $-1$ orange squares) and two linear boundaries through the origin, the Bayes point's (ink) and the maximum-margin one (green, dashed). Drag any point. Right: the posterior over the weight vector $w = (w_1, w_2)$ under a $\Gauss(0, \Imat)$ prior and probit likelihoods with noise $\beta$, shaded by its unnormalised density; it is concentrated on the version space, the wedge of weights that classify every point correctly. The Bayes point is the posterior mean, found here by expectation propagation (ink diamond) and checked against the exact mean on the grid (orange circle); the green line is the maximum-margin direction. The dashed line on the left is the boundary with the largest distance to the nearest point, found by a search over directions; it depends only on the points nearest the boundary, while the Bayes point averages over the whole wedge, so the two differ when the wedge is lopsided. A negative margin means no boundary through the origin separates the points."
       controls={
         <NumberField
-          label="label noise β"
+          label="label noise $\beta$"
           value={values.beta}
           onChange={(v) => set({ beta: v })}
           min={0.05}

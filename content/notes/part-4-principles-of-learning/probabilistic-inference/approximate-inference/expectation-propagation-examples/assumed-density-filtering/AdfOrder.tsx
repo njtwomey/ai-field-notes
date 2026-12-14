@@ -76,7 +76,7 @@ export function AdfOrder() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'θ', limits: X_RANGE }, y: { label: 'density', limits: [0, top] } },
+        { figure: fig, x: { label: '$\\theta$', limits: X_RANGE }, y: { label: 'density', limits: [0, top] } },
       ),
     [runs.exact.density, qa, qb, top, t],
   )
@@ -117,7 +117,7 @@ export function AdfOrder() {
           />
         </>
       }
-      caption="Prior θ ~ N(0, 4). Two readings of θ + N(0, 1) noise: one above a threshold, one below another. Each line is the Gaussian approximation after the given number of site updates, absorbing the “above” reading first (solid) or the “below” reading first (dashed). Update 2 ends the single ADF pass, where the orders disagree. Later updates are EP revisiting each site; both orders reach the same Gaussian. Drag either threshold."
+      caption="Prior $\theta \sim \Gauss(0, 4)$ (grey). Two readings of $\theta$ plus $\Gauss(0, 1)$ noise: one above a threshold, one below another. The ink curve is the exact posterior. The other two curves are the Gaussian approximation after the given number of site updates, absorbing the “above” reading first (blue) or the “below” reading first (orange, dashed). Update 2 ends the single ADF pass, where the orders disagree. Later updates are EP revisiting each site; both orders reach the same Gaussian. Drag either threshold."
       readouts={[
         { label: 'phase', value: phase },
         { label: 'above first: mean, var', value: `${formatNumber(qa.mean)}, ${formatNumber(qa.variance)}` },

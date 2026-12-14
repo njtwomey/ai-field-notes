@@ -68,7 +68,7 @@ export function ClickScore() {
       width="fill"
       height="auto"
       title="A relevance score from clicks and a judgement"
-      caption="Set how often the document was examined and what fraction of examinations ended in a click. The click record becomes a Gaussian observation of the latent score, as sharp as the number of examinations allows. Add a judge's label to see the two sources combined: a label that disagrees with many clicks barely moves the score, which flags the label for review. The dashed lines are the learned thresholds between labels 0, 1 and 2. Parameters are those Infer.NET learns on its example data."
+      caption="Set how often the document was examined and what fraction of examinations ended in a click. The click record becomes a Gaussian observation of the latent score, as sharp as the number of examinations allows; blue is the score's posterior from clicks alone, against the prior (grey). Add a judge's label to see the two sources combined (orange): a label that disagrees with many clicks barely moves the score, which flags the label for review. The dashed lines are the learned thresholds between labels 0, 1 and 2. Parameters are those Infer.NET learns on its example data."
       controls={
         <>
           <NumberField

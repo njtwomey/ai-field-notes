@@ -115,7 +115,7 @@ export function OrdinalReviewGraph() {
   return (
     <StepGraph
       title="Building the ordinal reviewer model"
-      caption="Step through the assumptions with the arrows. Only the recommendations are observed. Each review belongs to one paper, one reviewer and one expertise level, so its factors sit in the review plate and reach across to the other plates."
+      caption="Step through the assumptions with the assumption field. Only the recommendations are observed. Each review belongs to one paper, one reviewer and one expertise level, so its factors sit in the review plate and reach across to the other plates."
       spec={ORDINAL}
       steps={STEPS}
       ariaLabel="Factor graph of the ordinal reviewer model: quality, expertise precision, reviewer thresholds and accuracy, and the observed recommendation"

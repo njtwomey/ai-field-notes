@@ -58,7 +58,7 @@ export function MurderMystery() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'P(Grey)', x: STEPS, y: steps, colour: t.tab0, width: 2 }]),
+          lines([{ name: '$P(\\text{Grey})$', x: STEPS, y: steps, colour: t.tab0, width: 2 }]),
           points([{ name: 'after each clue', x: STEPS, y: steps, colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],
         {
@@ -79,11 +79,11 @@ export function MurderMystery() {
       width="fill"
       height="auto"
       title="Updating the belief about the murderer"
-      caption="Choose the evidence. The murderer node is shaded by the posterior probability that Grey did it, and observed clues are filled. The chart follows P(Grey) from the prior, through the weapon factor's message, to the hair factor's message. The probabilities of each clue under each suspect are those of Model-Based Machine Learning, chapter 1."
+      caption="Choose the evidence. The murderer node is shaded by the posterior probability that Grey did it, and observed clues are filled. The chart follows $P(\text{Grey})$ (blue, ink diamonds at each step) from the prior, through the weapon factor's message, to the hair factor's message. The probabilities of each clue under each suspect are those of Model-Based Machine Learning, chapter 1."
       controls={
         <>
           <NumberField
-            label="prior P(Grey)"
+            label="prior $P(\text{Grey})$"
             value={values.prior}
             onChange={(v) => set({ prior: v })}
             min={0.05}

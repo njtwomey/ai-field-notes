@@ -132,7 +132,7 @@ export function SubsetSearch() {
           ]),
           methods('rss'),
         ],
-        { figure: fig, x: { label: 'subset size k', limits: [-0.3, P + 0.3] }, y: { label: 'training RSS / n' } },
+        { figure: fig, x: { label: 'subset size $k$', limits: [-0.3, P + 0.3] }, y: { label: 'training RSS / $n$' } },
       ),
     [r, methods, opacity, t],
   )
@@ -140,7 +140,7 @@ export function SubsetSearch() {
     (fig: Figure) =>
       cartesian([methods('test')], {
         figure: fig,
-        x: { label: 'subset size k', limits: [-0.3, P + 0.3] },
+        x: { label: 'subset size $k$', limits: [-0.3, P + 0.3] },
         y: { label: 'true error' },
       }),
     [methods],
@@ -151,11 +151,11 @@ export function SubsetSearch() {
       width="fill"
       height="auto"
       title="Every subset, the best ones and the greedy ones"
-      caption={`Least squares on subsets of 10 standard-normal predictors, neighbours correlated ρ, with true coefficients (3, 1.5, 0, 0, 2, 0, …, 0) and noise of standard deviation ${NOISE}. Top: the training residual sum of squares over n of all 1,024 subsets (grey), plotted against their size; best subset is the lower envelope, and forward and backward stepwise follow their own sequences. Bottom: the true error of each method's model of each size, measured on ${TEST} fresh rows. The training error falls with every predictor added; the true error is smallest near the three true predictors. Raise ρ to make the greedy searches miss the best subset more often.`}
+      caption={`Least squares on subsets of 10 standard-normal predictors, neighbours correlated $\\rho$, with true coefficients (3, 1.5, 0, 0, 2, 0, …, 0) and noise of standard deviation ${NOISE}. Top: the training residual sum of squares over $n$ of all 1,024 subsets (grey), plotted against their size; best subset is the lower envelope (ink), and forward stepwise (blue) and backward stepwise (orange, dashed) follow their own sequences. Bottom: the true error of each method's model of each size, measured on ${TEST} fresh rows. The training error falls with every predictor added; the true error is smallest near the three true predictors. Raise $\\rho$ to make the greedy searches miss the best subset more often.`}
       controls={
         <>
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={15}
@@ -164,7 +164,7 @@ export function SubsetSearch() {
             ladder={[20, 40, 100, 400]}
           />
           <NumberField
-            label="neighbour correlation ρ"
+            label="neighbour correlation $\rho$"
             value={correlation}
             onChange={(v) => set({ correlation: v })}
             min={0}

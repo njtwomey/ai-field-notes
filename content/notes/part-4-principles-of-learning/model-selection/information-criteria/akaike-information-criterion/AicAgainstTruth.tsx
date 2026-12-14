@@ -129,7 +129,7 @@ export function AicAgainstTruth() {
               opacity,
             },
             {
-              name: 'AIC / n',
+              name: 'AIC / $n$',
               x: DEGREES,
               y: rows.map((r) => clip(r.aic)),
               colour: t.tab0,
@@ -182,7 +182,7 @@ export function AicAgainstTruth() {
       width="fill"
       height="auto"
       title="AIC against the quantity it estimates"
-      caption={`Polynomials of degree 0 to 10 fitted by maximum likelihood, with Gaussian noise of unknown variance, to n points with x uniform on [−1, 1] and y = sin(πx) + σε. Left, per observation: the training deviance −2 log L̂ / n, AIC / n, and the true expected deviance on new data, −2 E log f(Y | θ̂) per observation, measured on ${FRESH} fresh points (dashed). The training deviance keeps falling with the degree. AIC adds 2p/n, with p = degree + 2 parameters, and tracks the true curve. On one sample AIC can sit above or below the truth; switch on the average over ${REPLICATES} samples to see that it is close to unbiased at low degrees. At high degrees AIC undercharges: p is then a sizeable fraction of n, the fit swings between and beyond the training inputs, and the large-sample derivation no longer holds. Right: the sample, the true curve (dashed) and the fit at the degree under the handle. Drag the handle on the left chart. Values are clipped to [${LOW}, ${HIGH}].`}
+      caption={`Polynomials of degree 0 to 10 fitted by maximum likelihood, with Gaussian noise of unknown variance, to $n$ points with $x$ uniform on $[-1, 1]$ and $y = \\sin(\\pi x) + \\sigma\\varepsilon$. Left, per observation: the training deviance $-2 \\log \\hat L / n$ (orange), $\\AIC / n$ (blue), and the true expected deviance on new data, $-2 \\expect \\log f(Y \\mid \\hat\\theta)$ per observation, measured on ${FRESH} fresh points (ink, dashed). The training deviance keeps falling with the degree. AIC adds $2p/n$, with $p$ = degree + 2 parameters, and tracks the true curve. On one sample AIC can sit above or below the truth; switch on the average over ${REPLICATES} samples to see that it is close to unbiased at low degrees. At high degrees AIC undercharges: $p$ is then a sizeable fraction of $n$, the fit swings between and beyond the training inputs, and the large-sample derivation no longer holds. Right: the sample (grey), the true curve (ink, dashed) and the fit (green) at the degree under the handle. Drag the handle on the left chart. Values are clipped to [${LOW}, ${HIGH}].`}
       controls={
         <>
           <NumberField
@@ -194,7 +194,7 @@ export function AicAgainstTruth() {
             integer
           />
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -204,7 +204,7 @@ export function AicAgainstTruth() {
             ladder={[20, 40, 100, 400]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}

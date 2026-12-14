@@ -33,7 +33,7 @@ export function TwoCoins() {
       height="auto"
       exportFormats={[]}
       title="The two-coins model"
-      caption="Two fair coins c₁ and c₂ and their AND b, 'both heads'. With b observed false (shaded), the AND factor sends c₁ the probability that b is false for each value of c₁: 0.5 if c₁ is heads (c₂ must be tails) and 1 if it is tails. The posterior is P(c₁ = heads) = 0.5 · 0.5 / (0.5 · 0.5 + 0.5 · 1) = 1/3, which Infer.NET prints as Bernoulli(0.3333)."
+      caption="Two fair coins $c_1$ and $c_2$ and their AND $b$, 'both heads'. With $b$ observed false (shaded), the AND factor sends $c_1$ the probability that $b$ is false for each value of $c_1$: 0.5 if $c_1$ is heads ($c_2$ must be tails) and 1 if it is tails. The posterior is $P(c_1 = \text{heads}) = 0.5 \cdot 0.5 / (0.5 \cdot 0.5 + 0.5 \cdot 1) = 1/3$, which Infer.NET prints as Bernoulli(0.3333)."
     >
       <Diagram
         spec={SPEC}

@@ -198,8 +198,8 @@ export function ItemResponseExplorer() {
     (fig: Figure) =>
       cartesian([lines(iccCurves)], {
         figure: fig,
-        x: { label: 'ability θ', limits: X_RANGE },
-        y: { label: 'P(correct)', limits: [0, 1] },
+        x: { label: 'ability $\\theta$', limits: X_RANGE },
+        y: { label: '$P$(correct)', limits: [0, 1] },
       }),
     [iccCurves],
   )
@@ -207,7 +207,7 @@ export function ItemResponseExplorer() {
     (fig: Figure) =>
       cartesian([lines(infoCurves)], {
         figure: fig,
-        x: { label: 'ability θ', limits: X_RANGE },
+        x: { label: 'ability $\\theta$', limits: X_RANGE },
         y: { label: 'information', limits: infoRange },
       }),
     [infoCurves, infoRange],
@@ -216,7 +216,7 @@ export function ItemResponseExplorer() {
     (fig: Figure) =>
       cartesian([lines(postCurves)], {
         figure: fig,
-        x: { label: 'ability θ', limits: X_RANGE },
+        x: { label: 'ability $\\theta$', limits: X_RANGE },
         y: { label: 'posterior density', limits: postRange },
       }),
     [postCurves, postRange],
@@ -232,14 +232,14 @@ export function ItemResponseExplorer() {
       width="fill"
       height="auto"
       title="Item characteristic curves, information and a three-item test"
-      caption="Pick a form and an item. On the top chart, drag the vertical line to move the item's difficulty b, and in 3PL and 4PL drag the horizontal lines to set the guessing floor c and the ceiling d; the discrimination a is a slider. Forms that drop a parameter set it back to its default (a = 1, c = 0, d = 1). The middle chart shows each item's information and the test information: guessing and slipping lower the peak, and the 3PL peak moves above b. The bottom chart is the posterior of ability for the answers chosen, with a standard normal prior, under the chosen form (solid) and the other forms (dashed). The default items and answers are those of the worked 2PL example in the note on ability estimation: in 2PL the EAP is 0.312."
+      caption="Pick a form and an item. On the top chart (items 1, 2 and 3 in blue, orange and green), drag the vertical line to move the item's difficulty $b$; in 3PL drag the horizontal line to set the guessing floor $c$, and in 4PL also the one for the ceiling $d$; the discrimination $a$ is a field. Forms that drop a parameter set it back to its default ($a = 1$, $c = 0$, $d = 1$). The middle chart shows each item's information and the test information (ink): guessing and slipping lower the peak, and the 3PL peak moves above $b$. The bottom chart is the posterior of ability for the answers chosen, with a standard normal prior, under the chosen form (ink, solid) and the other forms (grey, dashed). The default items and answers are those of the worked 2PL example in the note on ability estimation: in 2PL the EAP is 0.312."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <Choice label="form" value={v.form} options={FORM_OPTIONS} onChange={(x) => set({ form: x })} />
             <Choice label="item to edit" value={v.sel} options={ITEM_OPTIONS} onChange={(x) => set({ sel: x })} />
             <NumberField
-              label="difficulty b"
+              label="difficulty $b$"
               value={cur.b}
               onChange={(x) => setParam('b', x)}
               min={-3}
@@ -248,7 +248,7 @@ export function ItemResponseExplorer() {
             />
             {k >= 1 && (
               <NumberField
-                label="discrimination a"
+                label="discrimination $a$"
                 value={cur.a}
                 onChange={(x) => setParam('a', x)}
                 min={0.2}
@@ -258,7 +258,7 @@ export function ItemResponseExplorer() {
             )}
             {k >= 2 && (
               <NumberField
-                label="guessing floor c"
+                label="guessing floor $c$"
                 value={cur.c}
                 onChange={(x) => setParam('c', x)}
                 min={0}
@@ -268,7 +268,7 @@ export function ItemResponseExplorer() {
             )}
             {k >= 3 && (
               <NumberField
-                label="ceiling d"
+                label="ceiling $d$"
                 value={cur.d}
                 onChange={(x) => setParam('d', x)}
                 min={0.6}

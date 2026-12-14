@@ -46,7 +46,7 @@ export function MurderGraph() {
   return (
     <StepGraph
       title="Building the murder-mystery factor graph"
-      caption="Step through the assumptions with the arrows. New nodes are highlighted; observed variables are shaded. The last step labels each edge into m with the message it carries, for a revolver and a grey hair."
+      caption="Step through the assumptions with the assumption field. New nodes are highlighted; observed variables are shaded. The last step labels each edge into $m$ with the message it carries, for a revolver and a grey hair."
       spec={SPEC}
       steps={STEPS}
       labelsFrom={4}

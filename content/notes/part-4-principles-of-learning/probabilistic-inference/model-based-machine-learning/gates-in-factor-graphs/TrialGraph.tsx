@@ -74,7 +74,7 @@ export function TrialGraph() {
       height="auto"
       exportFormats={[]}
       title="The clinical trial as a gated factor graph"
-      caption="The selector e says whether the treatment has an effect. Inside the gate e = true, the control and treated groups have separate recovery rates; inside e = false, one rate serves both. The observed outcomes connect to a factor in each gate; only the gate matching e is on. The message from each gate to e is that sub-model's evidence."
+      caption="The selector $e$ says whether the treatment has an effect. Inside the gate $e = \text{true}$, the control and treated groups have separate recovery rates; inside $e = \text{false}$, one rate serves both. The observed outcomes connect to a factor in each gate; only the gate matching $e$ is on. The message from each gate to $e$ is that sub-model's evidence."
     >
       <Diagram
         spec={SPEC}

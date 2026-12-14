@@ -46,7 +46,7 @@ const NC_FUNNEL = nealsFunnel(2, { nonCentred: true })
 // The banana x ~ N(0, a²), y | x ~ N(b(x² − a²), 1) with a = 1, b = 2.
 const HARD_BANANA = banana({ curvature: 2, scale: 1 })
 const FUNNEL_BOX = { x: [-12, 12] as P2, y: [-8, 8] as P2 }
-const funnelLabels = { x: 'x', y: 'v (log variance)', first: 'v', second: 'x' }
+const funnelLabels = { x: '$x$', y: '$v$ (log variance)', first: 'v', second: 'x' }
 
 type TargetKey = 'centred funnel' | 'non-centred funnel' | 'hard banana'
 const TARGETS: Record<TargetKey, Target> = {
@@ -80,7 +80,7 @@ const TARGETS: Record<TargetKey, Target> = {
     shown: HARD_BANANA,
     shownAt: (p) => [...p],
     box: { x: [-4, 4], y: [-4, 22] },
-    labels: { x: 'x', y: 'y', first: 'x', second: 'y' },
+    labels: { x: '$x$', y: '$y$', first: 'x', second: 'y' },
     start: [-2.5, 10],
   },
 }
@@ -161,7 +161,7 @@ export function HmcTrajectories() {
       x: g.x,
       y: g.y,
       ramp: palette.sequential,
-      label: 'log π',
+      label: '$\\log \\pi$',
       colourBar: false,
       opacity: 0.75,
     })
@@ -251,11 +251,11 @@ export function HmcTrajectories() {
       cartesian(
         [
           lines([
-            { name: 'ΔH = H − H₀ along the trajectory', ...energy, colour: t.tab2, width: 2, markers: true },
+            { name: '$\\Delta H = H - H_0$ along the trajectory', ...energy, colour: t.tab2, width: 2, markers: true },
             { name: 'zero', x: [0, L], y: [0, 0], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'leapfrog step', limits: [0, L] }, y: { label: 'H − H₀', limits: [-3, 3] } },
+        { figure: fig, x: { label: 'leapfrog step', limits: [0, L] }, y: { label: '$H - H_0$', limits: [-3, 3] } },
       ),
     [energy, L, t],
   )
@@ -264,13 +264,13 @@ export function HmcTrajectories() {
     (fig: Figure) =>
       cartesian(
         [
-          ...barLayer(perIteration.x, perIteration.ok, 'final ΔH (clipped to ±3)', t.tab0),
+          ...barLayer(perIteration.x, perIteration.ok, 'final $\\Delta H$ (clipped to $\\pm 3$)', t.tab0),
           ...barLayer(perIteration.x, perIteration.bad, 'divergent', t.tab3),
         ],
         {
           figure: fig,
           x: { label: 'iteration', limits: [0, ITERATIONS + 1] },
-          y: { label: 'final ΔH', limits: [-3, 3] },
+          y: { label: 'final $\\Delta H$', limits: [-3, 3] },
         },
       ),
     [perIteration, t],
@@ -291,7 +291,7 @@ export function HmcTrajectories() {
           <ControlPanel title="1 · target" collapsible={false}>
             <Select label="target" value={key} options={TARGET_OPTIONS} onChange={(v) => set({ target: v })} />
             <Toggle
-              label="non-centred (x = z·exp(v/2))"
+              label="non-centred ($x = z \exp(v/2)$)"
               value={key === 'non-centred funnel'}
               disabled={key === 'hard banana'}
               onChange={(on) => set({ target: on ? 'non-centred funnel' : 'centred funnel' })}
@@ -299,7 +299,7 @@ export function HmcTrajectories() {
           </ControlPanel>
           <ControlPanel title="2 · integrator" columns={2} collapsible={false}>
             <NumberField
-              label="step size ε"
+              label="step size $\varepsilon$"
               value={eps}
               onChange={(v) => set({ eps: v })}
               min={0.02}
@@ -307,7 +307,7 @@ export function HmcTrajectories() {
               step={0.01}
             />
             <NumberField
-              label="path length L (steps)"
+              label="path length $L$ (steps)"
               value={L}
               onChange={(v) => set({ L: v })}
               min={2}
@@ -330,11 +330,11 @@ export function HmcTrajectories() {
       }
       readouts={[
         { label: 'iteration', value: fi >= 0 ? `${fi + 1} of ${ITERATIONS}` : '0' },
-        { label: 'ΔH now', value: current ? f3(current.dH[fk]) : '0' },
+        { label: '$\\Delta H$ now', value: current ? f3(current.dH[fk]) : '0' },
         { label: 'divergent trajectories', value: `${divergences} of ${done.length}` },
         { label: 'accepted', value: `${accepted} of ${done.length}` },
       ]}
-      caption="Drag the start (the large dot) to rerun the chain from there. Left: log π (floored at −12) with the finished trajectories (thin), the current one up to the played leapfrog step, the samples, and a diamond where each divergent trajectory began. Top right: the energy error H − H₀ along the current trajectory; an exact flow keeps it at 0. Bottom right: the final energy error of each finished trajectory, clipped to ±3; divergent ones (|ΔH| > 1000 or non-finite) are drawn at the top in their own colour. On the centred funnel, started in the neck at v = −4.5 with ε = 0.3, ε is above the neck's stable step (about 2·exp(v/2) ≈ 0.21 there), so most trajectories gain energy and are rejected, the chain sticks, and about a quarter diverge. Switch to non-centred and every trajectory keeps |ΔH| small, is accepted, and none diverge. On the non-centred funnel the sampler runs on (v, z) and every point is mapped back to (x, v)."
+      caption="Drag the start (the large amber dot) to rerun the chain from there, and press play to run the leapfrog steps. Left: $\log \pi$ (floored at $-12$) with the finished trajectories (thin orange), the current one up to the played leapfrog step (green), the samples (amber), and an ink diamond where each divergent trajectory began. Top right: the energy error $H - H_0$ along the current trajectory (green); an exact flow keeps it at 0. Bottom right: the final energy error of each finished trajectory (blue), clipped to $\pm 3$; divergent ones ($|\Delta H| > 1000$ or non-finite) are drawn at the top in amber. On the centred funnel, started in the neck at $v = -4.5$ with $\varepsilon = 0.3$, $\varepsilon$ is above the neck's stable step (about $2 \exp(v/2) \approx 0.21$ there), so most trajectories gain energy and are rejected, the chain sticks, and about a quarter diverge. Switch to non-centred and every trajectory keeps $|\Delta H|$ small, is accepted, and none diverge. On the non-centred funnel the sampler runs on $(v, z)$ and every point is mapped back to $(x, v)$."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.3fr_1fr]">
         <ResponsiveChart

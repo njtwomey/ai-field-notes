@@ -88,8 +88,8 @@ export function EloLearningRate() {
               dash: 'dashed',
               width: 2,
             },
-            { name: 'K = 10', x: GAMES, y: res.slow, colour: t.muted, width: 1, opacity: 0.7 },
-            { name: `K = ${state.K}`, x: GAMES, y: res.path, colour: t.tab0, width: 2 },
+            { name: '$K = 10$', x: GAMES, y: res.slow, colour: t.muted, width: 1, opacity: 0.7 },
+            { name: `$K = ${state.K}$`, x: GAMES, y: res.path, colour: t.tab0, width: 2 },
           ]),
         ],
         { figure: fig, x: { label: 'game', limits: [0, N] }, y: { label: 'rating', limits: [1200, 2000] } },
@@ -101,11 +101,11 @@ export function EloLearningRate() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The K-factor is a learning rate"
-      caption="A player meets opponents rated at their true 1500. The player's true rating jumps at game 150; drag the dashed line after the jump to set the new level. A large K follows the jump quickly but jitters around the truth; a small K is smooth but slow. The rating noise grows like the square root of K, and the time to adapt shrinks like 1/K."
+      title="The $K$-factor is a learning rate"
+      caption="A player meets opponents rated at their true 1500. The player's true rating (ink, dashed) jumps at game 150; drag the dashed line after the jump to set the new level. The blue line is the Elo rating with the chosen $K$ and the thin grey line the rating with $K = 10$. A large $K$ follows the jump quickly but jitters around the truth; a small $K$ is smooth but slow. The rating noise grows like the square root of $K$, and the time to adapt shrinks like $1/K$."
       controls={
         <>
-          <NumberField label="K" value={state.K} onChange={(v) => set({ K: v })} min={2} max={64} step={1} integer />
+          <NumberField label="$K$" value={state.K} onChange={(v) => set({ K: v })} min={2} max={64} step={1} integer />
           <NumberField
             label="true rating after game 150"
             value={state.after}
@@ -128,9 +128,9 @@ export function EloLearningRate() {
       }
       readouts={[
         { label: 'rating sd over 5000 games at a fixed truth', value: formatNumber(res.noise) },
-        { label: 'theory √(K s / 2)', value: formatNumber(res.theoryNoise) },
+        { label: 'theory $\\sqrt{K s / 2}$', value: formatNumber(res.theoryNoise) },
         { label: 'expected path: games to cover 63% of the jump', value: String(res.reach) },
-        { label: 'theory s / (K p(1 − p))', value: formatNumber(res.theoryTime) },
+        { label: 'theory $s / (K p(1 - p))$', value: formatNumber(res.theoryTime) },
       ]}
     >
       <ResponsiveChart

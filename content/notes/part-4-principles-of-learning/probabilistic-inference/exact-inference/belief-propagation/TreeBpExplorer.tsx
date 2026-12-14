@@ -147,7 +147,7 @@ export function TreeBpExplorer() {
           ? [{ label: 'MAP (a b c d e)', value: NAMES.map((v) => (beliefOne(s.beliefs[v]) > 0.5 ? 1 : 0)).join(' ') }]
           : []),
       ]}
-      caption="Bars show the exact marginals computed by variable elimination; points track the evolving local beliefs $b(x = 1)$ at each step of message passing. Once incoming messages from all neighbouring factors arrive, the belief reaches the exact bar. In max-product, the beliefs converge to max-marginals whose argmax decodes the global MAP state."
+      caption="Blue bars show the exact marginals computed by variable elimination; orange points track the evolving local beliefs $b(x = 1)$ at each step of message passing. Press play or set the message step; at step 0 every message is uniform. Once incoming messages from all neighbouring factors arrive, the belief reaches the exact bar. In max-product, the beliefs converge to max-marginals whose argmax decodes the global MAP state."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

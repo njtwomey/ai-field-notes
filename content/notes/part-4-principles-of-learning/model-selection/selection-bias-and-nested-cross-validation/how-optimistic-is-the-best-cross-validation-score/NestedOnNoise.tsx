@@ -99,7 +99,7 @@ export function NestedOnNoise() {
       controls={
         <>
           <NumberField
-            label="candidates J"
+            label="candidates $J$"
             value={state.candidates}
             onChange={(v) => set({ candidates: v })}
             min={1}
@@ -108,7 +108,7 @@ export function NestedOnNoise() {
             ladder={[1, 10, 30, 100]}
           />
           <NumberField
-            label="rows n"
+            label="rows $n$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -128,7 +128,7 @@ export function NestedOnNoise() {
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
-      caption="Each replicate draws n rows with labels that are a fair coin, exactly half of each class, independent of 2J standard normal features. The search scores J candidates (5-nearest neighbours on one feature pair each) by stratified 5-fold cross-validation and keeps the best. Orange: the best cross-validation accuracy, the number a tuning run reports. Green: the nested estimate, whose outer 5-fold loop scores the whole search on rows it never saw. The thin segment joins the two estimates from the same data set. Every classifier has true accuracy 0.5 (dashed). The orange points rise with J and stay above 0.5; the green points scatter around 0.5 at every J. With J = 1 there is nothing to select and the two estimates agree on average."
+      caption="Each replicate draws $n$ rows with labels that are a fair coin, exactly half of each class, independent of $2J$ standard normal features. The search scores $J$ candidates (5-nearest neighbours on one feature pair each) by stratified 5-fold cross-validation and keeps the best. Orange: the best cross-validation accuracy, the number a tuning run reports. Green: the nested estimate, whose outer 5-fold loop scores the whole search on rows it never saw. The thin grey segment joins the two estimates from the same data set. Every classifier has true accuracy 0.5 (ink, dashed). The orange points rise with $J$ and stay above 0.5; the green points scatter around 0.5 at every $J$. With $J = 1$ there is nothing to select and the two estimates agree on average."
       readouts={[
         {
           label: 'mean best CV accuracy (unnested)',

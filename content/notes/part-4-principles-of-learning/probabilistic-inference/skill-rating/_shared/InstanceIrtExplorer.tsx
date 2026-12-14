@@ -35,13 +35,13 @@ function tertiles(v: number[]): number[] {
 
 const BAND_NAMES: Record<Colour, string[]> = {
   difficulty: ['easiest third', 'middle third', 'hardest third'],
-  discrimination: ['negative (a < 0)', 'low (0 ≤ a < 1)', 'high (a ≥ 1)'],
+  discrimination: ['negative ($a < 0$)', 'low ($0 \\le a < 1$)', 'high ($a \\ge 1$)'],
   label: ['given class 0', 'given class 1', 'flipped label'],
 }
 
 const MODELS: { value: Model; label: string }[] = [
   { value: '2PL', label: '2PL' },
-  { value: 'beta3', label: 'β³' },
+  { value: 'beta3', label: '$\\beta^3$' },
 ]
 
 const COLOURS: { value: Colour; label: string }[] = [
@@ -122,7 +122,12 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: FEATURE_X }, y: { label: 'x₂', limits: FEATURE_Y } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: FEATURE_X },
+          y: { label: '$x_2$', limits: FEATURE_Y },
+        },
       )
     },
     [data, state.colour, difficulty, a, sel, tk],
@@ -144,7 +149,7 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
         {
           figure: fig,
           x: {
-            label: state.model === '2PL' ? 'ability θ' : 'ability θ ∈ (0, 1)',
+            label: state.model === '2PL' ? 'ability $\\theta$' : 'ability $\\theta \\in (0, 1)$',
             limits: state.model === '2PL' ? [-3.5, 3.5] : [0, 1],
           },
           y: { label: state.model === '2PL' ? 'correct' : 'P(given label)', limits: [0, 1] },
@@ -175,10 +180,12 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
           Two Gaussian classes; a fraction of the 70 test labels is flipped. Seventeen classifiers (QDA, LDA, naive
           Bayes, nearest centroid, k-NN and stumps on training sets of different sizes, QDA through input noise, and two
           random guessers) are trained on clean data and score every test instance. The 2PL is fitted to
-          correct/incorrect; β³ to each classifier&apos;s probability of the given label (clipped to [0.01, 0.99]).
-          Click an instance to see its item characteristic curve and every classifier&apos;s response at its fitted
-          ability. Flipped labels sit in the negative-discrimination band; so do the few clean instances that lie on the
-          other class&apos;s side of the Bayes boundary, which no classifier can tell from a flip.
+          correct/incorrect; β³ to each classifier&apos;s probability of the given label (clipped to [0.01, 0.99]). Top:
+          the test instances, coloured blue, orange and green by the chosen grouping; the ink diamond is the selected
+          instance. Click an instance to see, below, its item characteristic curve (ink) and every classifier&apos;s
+          response at its fitted ability (blue). Flipped labels sit in the negative-discrimination band; so do the few
+          clean instances that lie on the other class&apos;s side of the Bayes boundary, which no classifier can tell
+          from a flip.
         </>
       }
       controls={
@@ -211,10 +218,13 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
         },
         { label: 'Bayes P(given label)', value: formatNumber(data.test.bayes[sel]) },
         { label: 'instance hardness', value: formatNumber(hardness[sel]) },
-        { label: 'discrimination a', value: formatNumber(a[sel]) },
-        { label: state.model === '2PL' ? 'difficulty b' : 'difficulty δ', value: formatNumber(difficulty[sel]) },
+        { label: 'discrimination $a$', value: formatNumber(a[sel]) },
         {
-          label: 'a < 0:',
+          label: state.model === '2PL' ? 'difficulty $b$' : 'difficulty $\\delta$',
+          value: formatNumber(difficulty[sel]),
+        },
+        {
+          label: '$a < 0$:',
           value: `${nFlagged} flagged, ${caught} of ${nFlipped} flips, ${againstBayes} against the Bayes rule`,
         },
       ]}

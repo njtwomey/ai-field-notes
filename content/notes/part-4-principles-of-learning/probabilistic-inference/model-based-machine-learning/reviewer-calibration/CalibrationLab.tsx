@@ -98,7 +98,7 @@ export function CalibrationLab() {
       width="fill"
       height="auto"
       title="Raw and calibrated paper scores"
-      caption="Twelve papers, six reviewers, three reviews per paper. Reviewers 1 to 3 mostly review the six best papers and reviewers 4 to 6 the six worst, as happens when reviewers are matched to sub-areas. Left: drag each reviewer's bias, the amount they add to every score; the diamonds are the biases the model infers. Right: each paper's raw mean score and its calibrated quality (posterior mean) against the true quality. With harsh reviewers on strong papers and lenient ones on weak papers, raw means squeeze the field together and scramble the ranking; the calibrated estimates undo it."
+      caption="Twelve papers, six reviewers, three reviews per paper. Reviewers 1 to 3 mostly review the six best papers and reviewers 4 to 6 the six worst, as happens when reviewers are matched to sub-areas. Left: drag each reviewer's bias (blue), the amount they add to every score; the ink diamonds are the biases the model infers. Right: each paper's raw mean score (orange) and its calibrated quality (posterior mean, green) against the true quality, with the grey diagonal marking a perfect estimate. With harsh reviewers on strong papers and lenient ones on weak papers, raw means squeeze the field together and scramble the ranking; the calibrated estimates undo it."
       controls={
         <Button variant="outline" size="sm" onClick={() => setBias(START)}>
           reset biases

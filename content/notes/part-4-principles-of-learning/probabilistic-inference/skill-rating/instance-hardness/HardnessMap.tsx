@@ -24,8 +24,8 @@ function kdn(x: Point[], y: number[], k: number): number[] {
 }
 
 const NAMES: Record<Colour, string[]> = {
-  ih: ['IH < 1/3', '1/3 ≤ IH < 2/3', 'IH ≥ 2/3'],
-  kdn: ['kDN = 0', 'kDN = 0.2 or 0.4', 'kDN ≥ 0.6'],
+  ih: ['IH $< 1/3$', '$1/3 \\le$ IH $< 2/3$', 'IH $\\ge 2/3$'],
+  kdn: ['kDN = 0', 'kDN = 0.2 or 0.4', 'kDN $\\ge 0.6$'],
   label: ['given class 0', 'given class 1', 'flipped label'],
 }
 
@@ -65,8 +65,8 @@ export function HardnessMap() {
       return cartesian([points(sets)], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: [-4.5, 4.5] },
-        y: { label: 'x₂', limits: [-2.5, 2.5] },
+        x: { label: '$x_1$', limits: [-4.5, 4.5] },
+        y: { label: '$x_2$', limits: [-2.5, 2.5] },
       })
     },
     [data, ih, run.kdn, state.colour, t],
@@ -86,7 +86,7 @@ export function HardnessMap() {
         .map((s) => ({ name: s.name, x: s.js.map((j) => x[j]), y: s.js.map((j) => ih[j]), colour: s.colour }))
       return cartesian([points(sets)], {
         figure: fig,
-        x: { label: 'kDN (k = 5)', limits: [-0.1, 1.1] },
+        x: { label: 'kDN ($k = 5$)', limits: [-0.1, 1.1] },
         y: { label: 'instance hardness', limits: [0, 1] },
       })
     },
@@ -104,7 +104,7 @@ export function HardnessMap() {
       width="fill"
       height="auto"
       title="Instance hardness from a population of classifiers, and one of its explanations"
-      caption="Seventy test instances from two overlapping Gaussian classes, with a fraction of the labels flipped. Instance hardness (IH) is one minus the mean probability that seventeen classifiers of different skill give the instance's label. kDN is the share of its five nearest neighbours with another label; it needs no classifiers. Colour the points by either, or by the label. The lower chart plots one against the other: flipped labels sit at the top right, boundary points in the middle."
+      caption="Seventy test instances from two overlapping Gaussian classes, with a fraction of the labels flipped. Instance hardness (IH) is one minus the mean probability that seventeen classifiers of different skill give the instance's label. kDN is the share of its five nearest neighbours with another label; it needs no classifiers. Colour the points (blue, orange, green by band) by either, or by the label. The lower chart plots one against the other, clean labels in blue and flipped ones in green: flipped labels sit at the top right, boundary points in the middle."
       controls={
         <>
           <Select label="colour by" value={state.colour} options={COLOURS} onChange={(v) => set({ colour: v })} />

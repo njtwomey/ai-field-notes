@@ -54,11 +54,11 @@ export function NoisyThreshold() {
       width="fill"
       height="auto"
       title="From a hard threshold to a reply probability"
-      caption="The reply probability as a function of an email's score. Without noise, the model says reply exactly when the score passes the threshold, and one mislabelled email has probability zero. Gaussian noise of variance σ² turns the step into Φ((score − θ)/σ). Uncertainty about the weights adds its variance to σ² and flattens the curve further, so an unfamiliar email gets a less extreme prediction. Drag the threshold line."
+      caption="The reply probability as a function of an email's score. Without noise (grey step), the model says reply exactly when the score passes the threshold, and one mislabelled email has probability zero. Gaussian noise of variance $\sigma^2$ turns the step into $\Phi((\text{score} - \theta)/\sigma)$ (blue). Uncertainty about the weights adds its variance to $\sigma^2$ and flattens the curve further (orange, dashed), so an unfamiliar email gets a less extreme prediction. Drag the threshold line."
       controls={
         <>
           <NumberField
-            label="threshold θ"
+            label="threshold $\theta$"
             value={values.threshold}
             onChange={(v) => set({ threshold: v })}
             min={-6}
@@ -67,7 +67,7 @@ export function NoisyThreshold() {
             format={(v) => v.toFixed(1)}
           />
           <NumberField
-            label="noise variance σ²"
+            label="noise variance $\sigma^2$"
             value={values.noiseVar}
             onChange={(v) => set({ noiseVar: v })}
             min={0.1}

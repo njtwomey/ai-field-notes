@@ -67,7 +67,7 @@ export function MatchboxGraph() {
       height="auto"
       exportFormats={[]}
       title="Factor graph of Matchbox for one rating"
-      caption="User features xᵢ and item features yⱼ map through weight matrices U and V to trait vectors s and t. Each trait pair is multiplied, the products are summed into an affinity r̃, Gaussian noise gives the latent rating r, and the user's own thresholds bᵤ turn r into the observed star rating ℓ. Every factor passes Gaussian messages exactly except the product factor and the threshold factors."
+      caption="User features $x_i$ and item features $y_j$ map through weight matrices $U$ and $V$ to trait vectors $s$ and $t$. Each trait pair is multiplied, the products are summed into an affinity $\tilde r$, Gaussian noise gives the latent rating $r$, and the user's own thresholds $b_u$ turn $r$ into the observed star rating $\ell$. Every factor passes Gaussian messages exactly except the product factor and the threshold factors."
     >
       <Diagram
         spec={SPEC}

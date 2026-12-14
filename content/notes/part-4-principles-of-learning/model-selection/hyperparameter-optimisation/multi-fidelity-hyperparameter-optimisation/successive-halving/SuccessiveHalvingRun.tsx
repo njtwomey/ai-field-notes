@@ -254,12 +254,12 @@ export function SuccessiveHalvingRun() {
       width="fill"
       height="auto"
       title="Successive halving over learning curves"
-      caption={`Each line is one configuration's validation loss against its training budget, from a seeded family of power-law curves whose final losses are known. The crossing κ sets how often a curve that starts well ends badly. Step through the rungs: at each rung every surviving configuration is trained to the rung's budget (vertical lines), the best 1/η are kept (orange) and the rest stop (grey). The configuration with the lowest final loss is drawn in ink, dashed beyond the point it was trained to. With the opening settings (n = 9, η = 3, R = 9, κ = 0.5, no noise, seed ${SEED}) it ranks fourth at budget 1 and is dropped, as in the worked example. The last readouts repeat the run over 100 seeds.`}
+      caption={`Each line is one configuration's validation loss against its training budget, from a seeded family of power-law curves whose final losses are known. The crossing $\\kappa$ sets how often a curve that starts well ends badly. Step through the rungs: at each rung every surviving configuration is trained to the rung's budget (vertical lines), the best $1/\\eta$ are kept (orange) and the rest stop (grey). The configuration with the lowest final loss is drawn in ink, dashed beyond the point it was trained to. With the opening settings ($n = 9$, $\\eta = 3$, $R = 9$, $\\kappa = 0.5$, no noise, seed ${SEED}) it ranks fourth at budget 1 and is dropped, as in the worked example. The last readouts repeat the run over 100 seeds.`}
       playback={playback}
       controls={
         <>
           <NumberField
-            label="configurations n"
+            label="configurations $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -268,7 +268,7 @@ export function SuccessiveHalvingRun() {
             ladder={[9, 27, 81]}
           />
           <NumberField
-            label="reduction factor η"
+            label="reduction factor $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={2}
@@ -277,7 +277,7 @@ export function SuccessiveHalvingRun() {
             ladder={[2, 3, 4]}
           />
           <NumberField
-            label="maximum budget R (epochs)"
+            label="maximum budget $R$ (epochs)"
             value={maxBudget}
             onChange={(v) => set({ maxBudget: v })}
             min={2}
@@ -286,7 +286,7 @@ export function SuccessiveHalvingRun() {
             ladder={[9, 27, 81]}
           />
           <NumberField
-            label="crossing κ"
+            label="crossing $\kappa$"
             value={crossing}
             onChange={(v) => set({ crossing: v })}
             min={0}

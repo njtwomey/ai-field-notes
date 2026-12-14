@@ -89,7 +89,7 @@ export function CrowdGraph() {
   return (
     <StepGraph
       title="From BCC to Community BCC"
-      caption="Step through the model with the arrows. The dashed box is a gate selected by the true class. Labels are observed and shaded. Step 4 swaps BCC's Dirichlet prior on each worker's confusion rows for the community structure; the last step names the messages."
+      caption="Step through the model with the assumption field. The dashed box is a gate selected by the true class. Labels are observed and shaded. Step 4 swaps BCC's Dirichlet prior on each worker's confusion rows for the community structure; the last step names the messages."
       spec={SPEC}
       steps={STEPS}
       labelsFrom={4}

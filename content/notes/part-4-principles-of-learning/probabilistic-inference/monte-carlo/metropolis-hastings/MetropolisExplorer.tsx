@@ -156,7 +156,7 @@ export function MetropolisExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: [-5, 5] }, y: { label: 'x₂', limits: [-3, 6] } },
+        { figure: fig, x: { label: '$x_1$', limits: [-5, 5] }, y: { label: '$x_2$', limits: [-3, 6] } },
       )
     },
     [surface, runs, values.iterations, many, t],
@@ -180,7 +180,7 @@ export function MetropolisExplorer() {
         [
           lines([
             {
-              name: many ? 'x₁ of each chain' : 'x₁',
+              name: many ? '$x_1$ of each chain' : '$x_1$',
               x: xs,
               y: ys,
               colour: t.tab0,
@@ -188,7 +188,7 @@ export function MetropolisExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'iteration', limits: xRange }, y: { label: 'x₁', limits: [-5, 5] } },
+        { figure: fig, x: { label: 'iteration', limits: xRange }, y: { label: '$x_1$', limits: [-5, 5] } },
       )
     },
     [runs, values.iterations, many, xRange, t],
@@ -201,12 +201,12 @@ export function MetropolisExplorer() {
       width="fill"
       height="auto"
       title="Random-walk Metropolis on a two-dimensional target"
-      caption={`Each step proposes a Gaussian move of standard deviation σ in both coordinates and accepts it with probability min(1, π(proposal)/π(current)). Several chains run at once, each with its own random stream, drawn as light lines: their first ${PATH} steps on the density, and their traces of x₁ below. Drag the common start point, or spread the starts across the plot. With a small σ almost every move is accepted but the chains crawl; with a large σ most proposals are rejected and the traces are flat for long stretches. Both give a small effective sample size (summed over chains, on the second half of each run). Split R̂ compares the chains: near 1 they agree, above about 1.01 they have not mixed. On the bimodal target with a small σ, chains from one start all stay in one mode and R̂ looks fine; spread starts reveal the second mode and R̂ climbs. True means: (${tx}, ${ty}).`}
+      caption={`Each step proposes a Gaussian move of standard deviation $\\sigma$ in both coordinates and accepts it with probability $\\min(1, \\pi(\\text{proposal})/\\pi(\\text{current}))$. Several chains run at once, each with its own random stream, drawn as thin lines: their first ${PATH} steps on the density (amber), with the samples as orange dots, and their traces of $x_1$ below (blue). Drag the common start point (amber), or spread the starts across the plot. With a small $\\sigma$ almost every move is accepted but the chains crawl; with a large $\\sigma$ most proposals are rejected and the traces are flat for long stretches. Both give a small effective sample size (summed over chains, on the second half of each run). Split $\\hat R$ compares the chains: near 1 they agree, above about 1.01 they have not mixed. On the bimodal target with a small $\\sigma$, chains from one start all stay in one mode and $\\hat R$ looks fine; spread starts reveal the second mode and $\\hat R$ climbs. True means: (${tx}, ${ty}).`}
       controls={
         <>
           <Choice label="target" value={values.target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <NumberField
-            label="proposal scale σ"
+            label="proposal scale $\sigma$"
             value={values.scale}
             onChange={(v) => set({ scale: v })}
             min={0.05}
@@ -245,12 +245,12 @@ export function MetropolisExplorer() {
       }
       readouts={[
         { label: 'acceptance rate', value: formatNumber(stats.rate) },
-        { label: 'split R̂ (worse coordinate)', value: formatNumber(stats.rhat) },
-        { label: 'ESS of x₁', value: formatNumber(stats.essX) },
-        { label: 'ESS of x₂', value: formatNumber(stats.essY) },
+        { label: 'split $\\hat R$ (worse coordinate)', value: formatNumber(stats.rhat) },
+        { label: 'ESS of $x_1$', value: formatNumber(stats.essX) },
+        { label: 'ESS of $x_2$', value: formatNumber(stats.essY) },
         { label: 'kept draws', value: String(stats.kept) },
-        { label: 'mean of x₁', value: formatNumber(stats.mx) },
-        { label: 'mean of x₂', value: formatNumber(stats.my) },
+        { label: 'mean of $x_1$', value: formatNumber(stats.mx) },
+        { label: 'mean of $x_2$', value: formatNumber(stats.my) },
       ]}
     >
       <div className="flex flex-col gap-2">

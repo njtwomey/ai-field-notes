@@ -74,7 +74,7 @@ export function ChainDiagnostics() {
         })
       if (last)
         curves.push({
-          name: many ? 'last chain (centred at δ)' : 'chain (centred at δ)',
+          name: many ? 'last chain (centred at $\\delta$)' : 'chain (centred at $\\delta$)',
           x: last.x,
           y: last.y,
           colour: t.tab1,
@@ -83,7 +83,7 @@ export function ChainDiagnostics() {
       return cartesian([lines(curves)], {
         figure: fig,
         x: { label: 'iteration', limits: xRange },
-        y: { label: 'x', limits: yRange },
+        y: { label: '$x$', limits: yRange },
       })
     },
     [traces, xRange, yRange, t],
@@ -96,7 +96,7 @@ export function ChainDiagnostics() {
       width="fill"
       height="auto"
       title="Trace plots, split R-hat and effective sample size"
-      caption="Several chains whose stationary distribution is N(0, 1), each with its own random stream, moving with autocorrelation φ from starts spread evenly across ± the starting spread. Each chain is a light line; the chains slider sets how many run. The first half of each chain is treated as warm-up, and R-hat and the effective sample size (summed over chains) use every chain shown. With large starting spread, R-hat over all draws is far above 1 until the chains forget their starts. Raise φ: the chains mix slowly, the effective sample size falls towards (draws/2) × chains/τ, and R-hat on the kept half rises. Move the last chain to another mode: every chain on its own looks stationary, but the chains disagree and R-hat flags it."
+      caption="Several chains whose stationary distribution is $\Gauss(0, 1)$, each with its own random stream, moving with autocorrelation $\phi$ from starts spread evenly across $\pm$ the starting spread. Each chain is a thin line, the last one orange and the others blue; the chains field sets how many run. The first half of each chain is treated as warm-up, and R-hat and the effective sample size (summed over chains) use every chain shown. With large starting spread, R-hat over all draws is far above 1 until the chains forget their starts. Raise $\phi$: the chains mix slowly, the effective sample size falls towards $(\text{draws}/2) \times \text{chains}/\tau$, and R-hat on the kept half rises. Move the last chain to another mode with $\delta$: every chain on its own looks stationary, but the chains disagree and R-hat flags it."
       controls={
         <>
           <NumberField
@@ -109,7 +109,7 @@ export function ChainDiagnostics() {
             integer
           />
           <NumberField
-            label="autocorrelation φ"
+            label="autocorrelation $\phi$"
             value={values.phi}
             onChange={(v) => set({ phi: v })}
             min={0}
@@ -134,7 +134,7 @@ export function ChainDiagnostics() {
             step={0.5}
           />
           <NumberField
-            label="last chain centred at δ"
+            label="last chain centred at $\delta$"
             value={values.offset}
             onChange={(v) => set({ offset: v })}
             min={0}
@@ -157,7 +157,7 @@ export function ChainDiagnostics() {
         { label: 'split R-hat, second halves', value: formatNumber(run.rhatKept) },
         { label: 'ESS, second halves', value: formatNumber(run.ess) },
         { label: 'kept draws', value: String(run.keptCount) },
-        { label: 'τ in theory', value: formatNumber(tau) },
+        { label: '$\\tau$ in theory', value: formatNumber(tau) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} build={build} />
