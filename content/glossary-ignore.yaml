@@ -26,10 +26,13 @@ BA: letter pairs and a local balanced-accuracy symbol
 BC: letter labels in tables and the TD3+BC method name
 BD: letter pairs in tables
 BSD: software licence
+CA: letter pairs (k-mers, category subsets)
 CAD: computer-aided design, everyday term
 CAUTION: callout keyword
 CB: several local senses (class-balanced loss, CommitmentBank, class balance)
 CC: Creative Commons licence prefix and Common Crawl
+CC0: content licence (Creative Commons public-domain dedication)
+CERN: institution name
 CIE: colour standards body (CIE Lab)
 CL: several local senses (calibration loss, class likelihood, country code)
 COVID: everyday term
@@ -38,36 +41,67 @@ CT: computed tomography, everyday term
 CUDA: computing platform
 DARE: three unrelated local senses (Riccati equation, difficulty–ability model, drop-and-rescale merging)
 DICOM: medical image file format
+DL: name parts (TREC DL, k-DL)
+DMA: computing term (direct memory access)
 DN: several local senses (digital numbers, a product of symbols)
 DNA: everyday science term
+DOM: web term (Document Object Model)
 EB: local name parts (MBIE-EB, EB Garamond)
+ED: several local senses (emergency department, oedema label)
+EDF: file format (European Data Format, Sleep-EDF)
+ESPN: company name
 EU: political union
+FAIR: research lab name (Facebook AI Research)
+FASTA: file format
+FB01: Unicode code point (U+FB01)
+FDA: government agency (US Food and Drug Administration)
+FIDE: organisation name (World Chess Federation)
+GA: letter pairs (k-mers) and the GA²M model name
 GB: unit
+GCS: cloud product (Google Cloud Storage)
 GDP: everyday economics term
+GET: HTTP method
 GFLOP: unit
+GIL: computing term (global interpreter lock)
 GIS: everyday term (geographic information system)
+GIST: two local senses (GIST descriptor set, GIST embedding model)
 GPL: software licence
 GPS: everyday term
+GUID: computing term
+HD: everyday term (high definition) and name suffix (LLaVA-1.5-HD)
 HDF5: file format
+HEVC: video codec
 HIT: name parts (CD-HIT, HIT@k)
+HSV: colour model
 HTML: web term
 HTTP: web term
+HU: unit (Hounsfield unit)
+IBM: company name
+ICML: conference name
 IEEE: standards body
 INLS: course code in a credit line
+INRIA: institution name
 IO: several local senses (IO tagging, innovational outlier, input/output)
 IP: computing term (IP address)
+IPC: computing term (inter-process communication)
 ISO: standards body
 JPEG: file format
 JSONL: file format
 KB: unit
+KDD: conference name (SIGKDD, KDD Cup)
+LB: local policy name and a maths macro
 LD: name parts (JSON-LD, SpecAugment policy LD)
 LGBTQ: everyday term
+LLVM: compiler infrastructure
+LRM: two local senses (Unicode left-to-right mark, Large Reconstruction Model)
 MAC: several local senses (MAC address, memory as context, multiply-accumulate)
 MATLAB: software product
 MB: unit
 MIDI: music file format
 MIT: institution name (MIT rule, MIT licence); MIT-BIH has its own entry
 ML: the field itself
+MLII: ECG lead name (modified lead II)
+MLX: software framework
 MP3: audio file format
 MRI: everyday medical term
 MS: Microsoft name prefix (MS MARCO, MS COCO, MS-Celeb)
