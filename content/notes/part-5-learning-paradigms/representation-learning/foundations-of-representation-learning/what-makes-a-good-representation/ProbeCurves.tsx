@@ -110,7 +110,7 @@ export function ProbeCurves() {
           }),
           points(sets),
         ],
-        { figure: fig, x: { label: 'x₁', limits: LIMITS }, y: { label: 'x₂', limits: LIMITS }, aspect: 'equal' },
+        { figure: fig, x: { label: '$x_1$', limits: LIMITS }, y: { label: '$x_2$', limits: LIMITS }, aspect: 'equal' },
       )
     },
     [curves, map, t],
@@ -139,11 +139,11 @@ export function ProbeCurves() {
           ]),
           ...(accuracyAtN === undefined
             ? []
-            : [points([{ name: `n = ${n}`, x: [n], y: [accuracyAtN], colour: t.fg, symbol: 'diamond', size: 11 }])]),
+            : [points([{ name: `$n$ = ${n}`, x: [n], y: [accuracyAtN], colour: t.fg, symbol: 'diamond', size: 11 }])]),
         ],
         {
           figure: fig,
-          x: { label: 'labelled points n', scale: 'log', limits: [3.5, 600] },
+          x: { label: 'labelled points $n$', scale: 'log', limits: [3.5, 600] },
           y: { label: 'test accuracy of the linear probe', limits: [0.4, 1] },
         },
       ),
@@ -156,7 +156,7 @@ export function ProbeCurves() {
       width="fill"
       height="auto"
       title="The same data in five representations, read by one linear probe"
-      caption={`Points in the plane fall in two classes: a disc of radius 1.3 and a ring from radius 1.7 to 3, with Gaussian noise of standard deviation ${formatNumber(noise)} on each coordinate. The class depends only on the distance from the centre; the angle is a nuisance. Each representation is read by the same probe, a least-squares linear classifier trained on n labelled points. Left: the class the probe predicts across the plane for the representation ${chosen}, trained on the n points drawn as diamonds, over 400 test points. Right: test accuracy against n, averaged over 12 draws of the labelled points, for every representation. The raw coordinates hold all the information but no line separates the classes. The angle alone is invariant to the wrong thing and stays at chance. The radius alone is sufficient, invariant to the nuisance and linearly readable, and is above 95% accurate from four labels; radius and angle together need more labels to learn to ignore the angle, and the generic quadratic expansion more still. Drag the vertical line to change n.`}
+      caption={`Points in the plane fall in two classes: a disc of radius 1.3 and a ring from radius 1.7 to 3, with Gaussian noise of standard deviation ${formatNumber(noise)} on each coordinate. The class depends only on the distance from the centre; the angle is a nuisance. Each representation is read by the same probe, a least-squares linear classifier trained on $n$ labelled points. Left: the class the probe predicts across the plane for the representation ${chosen}, trained on the $n$ points drawn as diamonds, over 400 test points. Right: test accuracy against $n$, averaged over 12 draws of the labelled points, for every representation. The raw coordinates hold all the information but no line separates the classes. The angle alone is invariant to the wrong thing and stays at chance. The radius alone is sufficient, invariant to the nuisance and linearly readable, and is above 95% accurate from four labels; radius and angle together need more labels to learn to ignore the angle, and the generic quadratic expansion more still. Drag the vertical line to change $n$.`}
       controls={
         <>
           <Choice
@@ -167,7 +167,7 @@ export function ProbeCurves() {
             width="auto"
           />
           <NumberField
-            label="labelled points n"
+            label="labelled points $n$"
             value={n}
             onChange={(v) => set({ n: nearestSize(v) })}
             min={4}
@@ -177,7 +177,7 @@ export function ProbeCurves() {
             ladder={SIZES}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -190,11 +190,11 @@ export function ProbeCurves() {
       readouts={[
         { label: 'features', value: String(features) },
         {
-          label: `test accuracy at n = ${n}`,
+          label: `test accuracy at $n$ = ${n}`,
           value: accuracyAtN === undefined ? '…' : formatNumber(accuracyAtN, { digits: 2 }),
         },
         {
-          label: 'best accuracy, any n',
+          label: 'best accuracy, any $n$',
           value: formatNumber(Math.max(...curves.accuracy[representation]), { digits: 2 }),
         },
       ]}

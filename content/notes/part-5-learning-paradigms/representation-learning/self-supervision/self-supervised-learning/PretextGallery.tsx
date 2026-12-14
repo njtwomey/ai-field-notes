@@ -34,8 +34,8 @@ const TOY_OPTIONS = [
 ]
 const round2 = (v: number) => Math.round(v * 100) / 100
 const AXES = {
-  x: { label: 'x₁', limits: [-LIMIT, LIMIT] as [number, number] },
-  y: { label: 'x₂', limits: [-LIMIT, LIMIT] as [number, number] },
+  x: { label: '$x_1$', limits: [-LIMIT, LIMIT] as [number, number] },
+  y: { label: '$x_2$', limits: [-LIMIT, LIMIT] as [number, number] },
 }
 
 /**
@@ -88,17 +88,17 @@ export function PretextGallery() {
             x: GRID,
             y: GRID,
             ramp: palette.sequential,
-            label: 'p(x₂ | x₁)',
+            label: '$p(x_2 \\mid x_1)$',
             colourBar: false,
           }),
           cloud,
           lines([
-            { name: 'E[x₂ | x₁]', x: GRID, y: masked.mean, colour: t.tab0, width: 2 },
-            { name: 'x₁ of the anchor', x: [ax, ax], y: [-LIMIT, LIMIT], colour: t.fg, dash: 'dashed', width: 1 },
+            { name: '$E[x_2 \\mid x_1]$', x: GRID, y: masked.mean, colour: t.tab0, width: 2 },
+            { name: '$x_1$ of the anchor', x: [ax, ax], y: [-LIMIT, LIMIT], colour: t.fg, dash: 'dashed', width: 1 },
           ]),
           points([{ name: 'prediction', x: [ax], y: [here.mean], colour: t.tab0, size: 9 }]),
         ],
-        { figure: fig, title: 'masked: predict x₂ from x₁', aspect: 'equal', legend: false, ...AXES },
+        { figure: fig, title: 'masked: predict $x_2$ from $x_1$', aspect: 'equal', legend: false, ...AXES },
       ),
     [masked, cloud, ax, here, t],
   )
@@ -172,12 +172,12 @@ export function PretextGallery() {
       width="fill"
       height="auto"
       title="What three pretext tasks ask of the encoder"
-      caption="Grey dots are samples from a known two-dimensional density; drag the ink anchor point in any panel. Masked prediction hides x₂ and asks for it given x₁: the best answer is the conditional density p(x₂ | x₁) (shaded, each column a density) with its mean (blue curve), so the task asks where the data lie along x₂ for each x₁. Contrastive prediction makes two views of each point by Gaussian jitter of sd σ and asks which candidate is the anchor's partner: the best critic scores a candidate by its pointwise mutual information with the anchor (red above zero, blue below), so the task asks to locate the anchor to within about the jitter. Rotation prediction turns each point by 0, 90, 180 or 270 degrees about the origin and asks which turn was applied: the shading is the posterior that a point was not turned, and the open circles are the anchor's three turned copies. On the eight-blob ring every turn maps the data onto itself, the posterior is ¼ everywhere, and the rotation task teaches nothing."
+      caption="Grey dots are samples from a known two-dimensional density; drag the ink anchor point in any panel. Masked prediction hides $x_2$ and asks for it given $x_1$: the best answer is the conditional density $p(x_2 \mid x_1)$ (shaded, each column a density) with its mean (blue curve), so the task asks where the data lie along $x_2$ for each $x_1$. Contrastive prediction makes two views of each point by Gaussian jitter of sd $\sigma$ and asks which candidate is the anchor's partner: the best critic scores a candidate by its pointwise mutual information with the anchor (red above zero, blue below), so the task asks to locate the anchor to within about the jitter. Rotation prediction turns each point by 0, 90, 180 or 270 degrees about the origin and asks which turn was applied: the shading is the posterior that a point was not turned, and the open circles are the anchor's three turned copies. On the eight-blob ring every turn maps the data onto itself, the posterior is 1/4 everywhere, and the rotation task teaches nothing."
       controls={
         <>
           <Choice label="data" value={toyName} options={TOY_OPTIONS} onChange={(v) => set({ toy: v })} />
           <NumberField
-            label="view jitter sd σ"
+            label="view jitter sd $\sigma$"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.05}
@@ -187,7 +187,7 @@ export function PretextGallery() {
         </>
       }
       readouts={[
-        { label: 'masked: E[x₂ | x₁] ± sd', value: `${formatNumber(here.mean)} ± ${formatNumber(here.sd)}` },
+        { label: 'masked: $E[x_2 \\mid x_1]$ ± sd', value: `${formatNumber(here.mean)} ± ${formatNumber(here.sd)}` },
         {
           label: 'contrastive: PMI of a partner view at the anchor',
           value: pmiHere === undefined ? '…' : `${formatNumber(pmiHere)} nats`,

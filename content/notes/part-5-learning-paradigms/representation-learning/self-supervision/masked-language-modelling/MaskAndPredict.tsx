@@ -262,7 +262,7 @@ export function MaskAndPredict() {
           label: 'exact probability of the true token',
           value: exact && truth !== undefined ? formatNumber(exact[truth] ?? 0) : '–',
         },
-        { label: 'KL(exact ‖ model), nats', value: Number.isFinite(kl) ? formatNumber(kl) : '–' },
+        { label: 'KL(exact $\\|$ model), nats', value: Number.isFinite(kl) ? formatNumber(kl) : '–' },
         {
           label: 'product mass on pairs that never occur',
           value: pairs ? formatNumber(pairs.impossibleMass) : masked.length < 2 ? '–' : pending,

@@ -29,12 +29,12 @@ export function MetricsVsPrevalence() {
           lines([
             { name: 'accuracy', x: LOG_PI, y: ms.map((m) => m.accuracy), colour: tk.tab0 },
             { name: 'balanced accuracy', x: LOG_PI, y: ms.map((m) => m.balancedAccuracy), colour: tk.tab1 },
-            { name: 'F₁', x: LOG_PI, y: ms.map((m) => m.f1), colour: tk.tab2 },
+            { name: '$F_1$', x: LOG_PI, y: ms.map((m) => m.f1), colour: tk.tab2 },
             { name: 'MCC', x: LOG_PI, y: ms.map((m) => m.mcc), colour: tk.tab3 },
             { name: 'AUROC', x: LOG_PI, y: LOG_PI.map(() => auroc(state.d)), colour: tk.tab4 },
             { name: 'average precision', x: LOG_PI, y: ap, colour: tk.tab5 },
             {
-              name: 'random ranking AP (= π)',
+              name: 'random ranking AP ($= \\pi$)',
               x: LOG_PI,
               y: LOG_PI.map((lp) => 10 ** lp),
               dash: 'dashed',
@@ -46,7 +46,7 @@ export function MetricsVsPrevalence() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ prevalence', limits: [-3, -0.3] },
+          x: { label: '$\\log_{10}$ prevalence', limits: [-3, -0.3] },
           y: { label: 'metric', limits: [0, 1] },
         },
       )
@@ -62,11 +62,11 @@ export function MetricsVsPrevalence() {
       width="fill"
       height="auto"
       title="Which metrics move with prevalence"
-      caption="One classifier, fixed: scores N(0, 1) for negatives and N(d, 1) for positives, positive when the score exceeds t. The horizontal axis is the prevalence on a log scale, from 1 in 1000 to 1 in 2. Balanced accuracy and AUROC are flat, because they use only rates within each true class. Accuracy rises as positives vanish, while F₁, MCC and average precision fall. Drag the vertical line to read the metrics at one prevalence."
+      caption="One classifier, fixed: scores $\Gauss(0, 1)$ for negatives and $\Gauss(d, 1)$ for positives, positive when the score exceeds $t$. The horizontal axis is the prevalence on a log scale, from 1 in 1000 to 1 in 2. Balanced accuracy and AUROC are flat, because they use only rates within each true class. Accuracy rises as positives vanish, while $F_1$, MCC and average precision fall. Drag the vertical line to read the metrics at one prevalence."
       controls={
         <>
           <NumberField
-            label="separation d"
+            label="separation $d$"
             value={state.d}
             onChange={(v) => set({ d: v })}
             min={0.5}
@@ -74,7 +74,7 @@ export function MetricsVsPrevalence() {
             step={0.1}
           />
           <NumberField
-            label="threshold t"
+            label="threshold $t$"
             value={state.t}
             onChange={(v) => set({ t: v })}
             min={-1}
@@ -82,7 +82,7 @@ export function MetricsVsPrevalence() {
             step={0.05}
           />
           <NumberField
-            label="log₁₀ prevalence"
+            label="$\log_{10}$ prevalence"
             value={state.logPi}
             onChange={(v) => set({ logPi: v })}
             min={LOG_MIN}
@@ -92,13 +92,13 @@ export function MetricsVsPrevalence() {
         </>
       }
       readouts={[
-        { label: 'π', value: formatNumber(pi) },
+        { label: '$\\pi$', value: formatNumber(pi) },
         { label: 'TPR', value: formatNumber(m.tpr) },
         { label: 'FPR', value: formatNumber(m.fpr) },
         { label: 'precision', value: formatNumber(m.precision) },
         { label: 'accuracy', value: formatNumber(m.accuracy) },
         { label: 'balanced accuracy', value: formatNumber(m.balancedAccuracy) },
-        { label: 'F₁', value: formatNumber(m.f1) },
+        { label: '$F_1$', value: formatNumber(m.f1) },
         { label: 'MCC', value: formatNumber(m.mcc) },
         { label: 'AP', value: formatNumber(averagePrecision(pi, state.d)) },
         { label: 'AUROC', value: formatNumber(auroc(state.d)) },

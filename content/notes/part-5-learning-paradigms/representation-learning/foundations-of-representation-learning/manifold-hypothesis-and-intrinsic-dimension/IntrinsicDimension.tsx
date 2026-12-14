@@ -84,7 +84,8 @@ export function IntrinsicDimension() {
 
   const buildTwoNn = useCallback(
     (fig: Figure) => {
-      if (!result) return cartesian([], { figure: fig, x: { label: 'log(r₂ / r₁)' }, y: { label: '−log(1 − F)' } })
+      if (!result)
+        return cartesian([], { figure: fig, x: { label: '$\\log(r_2 / r_1)$' }, y: { label: '$-\\log(1 - F)$' } })
       const xEnd = Math.max(...result.logRatio, 1e-6)
       const layers = [
         points([
@@ -100,7 +101,7 @@ export function IntrinsicDimension() {
         ]),
         lines([
           {
-            name: `slope d̂ = ${formatNumber(result.twoNn, { digits: 2 })}`,
+            name: `slope $\\hat d$ = ${formatNumber(result.twoNn, { digits: 2 })}`,
             x: [0, xEnd],
             y: [0, result.twoNn * xEnd],
             colour: t.fg,
@@ -124,8 +125,8 @@ export function IntrinsicDimension() {
         )
       return cartesian(layers, {
         figure: fig,
-        x: { label: 'log(r₂ / r₁)', limits: [0, xEnd * 1.6] },
-        y: { label: '−log(1 − F)' },
+        x: { label: '$\\log(r_2 / r_1)$', limits: [0, xEnd * 1.6] },
+        y: { label: '$-\\log(1 - F)$' },
       })
     },
     [result, stale, t],
@@ -169,7 +170,7 @@ export function IntrinsicDimension() {
               ]),
               ...(mleAtK === undefined
                 ? []
-                : [points([{ name: `k = ${k}`, x: [k], y: [mleAtK], colour: t.fg, symbol: 'diamond', size: 11 }])]),
+                : [points([{ name: `$k$ = ${k}`, x: [k], y: [mleAtK], colour: t.fg, symbol: 'diamond', size: 11 }])]),
             ]
           : [],
         {
@@ -187,7 +188,7 @@ export function IntrinsicDimension() {
       width="fill"
       height="auto"
       title="Estimating intrinsic dimension from nearest neighbours"
-      caption={`${n} points on ${sheet ? `a curved ${d}-dimensional sheet in 20 dimensions, each coordinate a sine of a random linear function of the sheet's ${d} coordinates` : 'the Swiss roll, a rolled-up rectangle in three dimensions'}, with Gaussian noise of standard deviation ${formatNumber(noise)} added to every coordinate. Left: the sample on its first two principal components, coloured by the first intrinsic coordinate. Middle: the TwoNN fit. For each point the ratio of the distances to its second and first nearest neighbours, r₂ / r₁, is sorted and plotted against its empirical quantile F; on a d-dimensional manifold −log(1 − F) = d log(r₂ / r₁), so the slope of the line through the origin estimates d, with the largest 10% of ratios left out of the fit. Right: the Levina–Bickel maximum-likelihood estimate from the k nearest neighbours of each point, averaged over points, as k grows, against the true dimension (dashed), the TwoNN estimate and the number of principal components that hold 95% of the variance. Without noise the local estimates sit near the true dimension at every k, while PCA counts the directions the manifold bends into. Noise fills every ambient direction at small distances, so the estimate at small k rises towards the ambient dimension and falls back as k reaches past the noise scale. Drag the vertical line to choose k.${stale ? ` (Estimating: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The estimate failed: ${String(job.error)}.)` : ''}`}
+      caption={`${n} points on ${sheet ? `a curved ${d}-dimensional sheet in 20 dimensions, each coordinate a sine of a random linear function of the sheet's ${d} coordinates` : 'the Swiss roll, a rolled-up rectangle in three dimensions'}, with Gaussian noise of standard deviation ${formatNumber(noise)} added to every coordinate. Left: the sample on its first two principal components, coloured by the first intrinsic coordinate. Middle: the TwoNN fit. For each point the ratio of the distances to its second and first nearest neighbours, $r_2 / r_1$, is sorted and plotted against its empirical quantile $F$; on a $d$-dimensional manifold $-\\log(1 - F) = d \\log(r_2 / r_1)$, so the slope of the line through the origin estimates $d$, with the largest 10% of ratios left out of the fit. Right: the Levina–Bickel maximum-likelihood estimate from the $k$ nearest neighbours of each point, averaged over points, as $k$ grows, against the true dimension (dashed), the TwoNN estimate and the number of principal components that hold 95% of the variance. Without noise the local estimates sit near the true dimension at every $k$, while PCA counts the directions the manifold bends into. Noise fills every ambient direction at small distances, so the estimate at small $k$ rises towards the ambient dimension and falls back as $k$ reaches past the noise scale. Drag the vertical line to choose $k$.${stale ? ` (Estimating: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The estimate failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice
@@ -199,7 +200,7 @@ export function IntrinsicDimension() {
           />
           {sheet ? (
             <NumberField
-              label="sheet dimension d"
+              label="sheet dimension $d$"
               value={d}
               onChange={(v) => set({ d: v })}
               min={1}
@@ -209,7 +210,7 @@ export function IntrinsicDimension() {
             />
           ) : null}
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -228,7 +229,7 @@ export function IntrinsicDimension() {
             ladder={[250, 500, 1000, 2000]}
           />
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={3}

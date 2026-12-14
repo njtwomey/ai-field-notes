@@ -113,7 +113,7 @@ export function ThresholdSweep() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
         centre: 0,
         range: [-0.5, 0.5],
-        label: 'P(class 1) − ½',
+        label: '$P(\\text{class } 1) - \\tfrac{1}{2}$',
         opacity: 0.5,
       }),
       contours(field, { x: GRID.gx, y: GRID.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -145,7 +145,7 @@ export function ThresholdSweep() {
             ].filter((p) => p.x.length > 0),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } },
       )
     },
     [surface, data, s, t],
@@ -177,7 +177,7 @@ export function ThresholdSweep() {
               : []),
           ]),
         ],
-        { figure: f, x: { label: 'threshold τ', limits: [0.5, 1] }, y: { label: 'fraction', limits: [0, 1.02] } },
+        { figure: f, x: { label: 'threshold $\\tau$', limits: [0.5, 1] }, y: { label: 'fraction', limits: [0, 1.02] } },
       ),
     [sw, baseline, stale, t],
   )
@@ -187,7 +187,7 @@ export function ThresholdSweep() {
       width="fill"
       height="auto"
       title="The confidence threshold of pseudo-labelling"
-      caption="Left: two moons with a few labelled points per class (ink). The shading is the model's P(class 1) − ½ in the current round, with its boundary in ink. Coloured points carry a pseudo-label for the next round, red ones a wrong pseudo-label; grey points are below the threshold. Right: for each threshold, the share of unlabelled points pseudo-labelled in round 0, the share of those that are wrong, and the accuracy on the unlabelled points after the last round; the dashed line is the model fitted to the labels alone. Drag the vertical line to set τ and step through the rounds with the player. At τ = 0.5 every point is pseudo-labelled at once, mistakes included, and the refit reproduces them; a threshold near 0.9 admits only correct labels at first and lets the boundary move in later rounds; near 0.99 almost nothing qualifies."
+      caption="Left: two moons with a few labelled points per class (ink). The shading is the model's $P(\text{class } 1) - \tfrac{1}{2}$ in the current round, with its boundary in ink. Coloured points carry a pseudo-label for the next round, red ones a wrong pseudo-label; grey points are below the threshold. Right: for each threshold, the share of unlabelled points pseudo-labelled in round 0, the share of those that are wrong, and the accuracy on the unlabelled points after the last round; the dashed line is the model fitted to the labels alone. Drag the vertical line to set $\tau$ and step through the rounds with the player. At $\tau = 0.5$ every point is pseudo-labelled at once, mistakes included, and the refit reproduces them; a threshold near 0.9 admits only correct labels at first and lets the boundary move in later rounds; near 0.99 almost nothing qualifies."
       controls={
         <>
           <NumberField

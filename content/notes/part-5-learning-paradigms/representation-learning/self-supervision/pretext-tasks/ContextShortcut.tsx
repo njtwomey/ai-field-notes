@@ -113,11 +113,11 @@ export function ContextShortcut() {
       width="fill"
       height="auto"
       title="Context prediction is solvable from the borders alone"
-      caption={`The texture is white noise smoothed by a Gaussian filter of width σ pixels, so it contains no objects and nothing to learn but how fast neighbouring pixels decorrelate. A trial cuts a centre patch and one of its four side neighbours and asks where the neighbour sits. The rule never looks inside the patches: for each candidate position it compares the facing border rows or columns of the two patches and picks the closest match. Left: the centre patch (ink outline) and its four neighbours (coloured outlines) at the chosen gap and jitter. Right: the rule's accuracy over ${TRIALS} trials per gap, the dashed line without jitter, against the correlation exp(−(gap + 1)²/4σ²) of two pixels that face each other across the gap. Drag the vertical line on the right to change the gap. With no gap the rule is almost always right; it falls to chance, 1/4, once the gap is a few σ wide. Jitter weakens the rule at small gaps because the facing borders no longer line up.`}
+      caption={`The texture is white noise smoothed by a Gaussian filter of width $\\sigma$ pixels, so it contains no objects and nothing to learn but how fast neighbouring pixels decorrelate. A trial cuts a centre patch and one of its four side neighbours and asks where the neighbour sits. The rule never looks inside the patches: for each candidate position it compares the facing border rows or columns of the two patches and picks the closest match. Left: the centre patch (ink outline) and its four neighbours (blue outlines) at the chosen gap and jitter. Right: the rule's accuracy over ${TRIALS} trials per gap, the dashed line without jitter, against the correlation $\\exp(-(g + 1)^2 / 4\\sigma^2)$ of two pixels that face each other across a gap of $g$ pixels. Drag the vertical line on the right to change the gap. With no gap the rule is almost always right; it falls to chance, 1/4, once the gap is a few $\\sigma$ wide. Jitter weakens the rule at small gaps because the facing borders no longer line up.`}
       controls={
         <>
           <NumberField
-            label="texture scale σ (pixels)"
+            label="texture scale $\sigma$ (pixels)"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.5}

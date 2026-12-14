@@ -102,7 +102,7 @@ export function GapExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'along the gap Δ', limits: [-1.1, 1.1] },
+          x: { label: 'along the gap $\\Delta$', limits: [-1.1, 1.1] },
           y: { label: 'across the gap (main direction)', limits: [-1.1, 1.1] },
         },
       ),
@@ -117,7 +117,13 @@ export function GapExplorer() {
           ? [
               referenceLines({ x: [current.step] }, { colour: t.muted, dash: 'dotted' }),
               lines([
-                { name: 'gap ‖Δ‖', x: trainingSteps, y: checkpoints.map((c) => c.gap), colour: t.tab2, width: 2 },
+                {
+                  name: 'gap $\\|\\Delta\\|$',
+                  x: trainingSteps,
+                  y: checkpoints.map((c) => c.gap),
+                  colour: t.tab2,
+                  width: 2,
+                },
                 {
                   name: 'image cone',
                   x: trainingSteps,
@@ -203,7 +209,7 @@ export function GapExplorer() {
           : [],
         {
           figure: fig,
-          x: { label: 'shift λ (1 closes the gap, −1 doubles it)', limits: [-1, 1] },
+          x: { label: 'shift $\\lambda$ (1 closes the gap, −1 doubles it)', limits: [-1, 1] },
           y: { label: 'share or cosine', limits: [-0.2, 1] },
         },
       )
@@ -217,13 +223,13 @@ export function GapExplorer() {
       height="auto"
       playback={playback}
       title="The modality gap in a tiny CLIP"
-      caption={`Two small networks map toy images (a shape, a size and a colour drawn at a random place and angle) and noisy captions of them into a shared 16-dimensional space, trained with CLIP's loss at a fixed temperature τ on 300 pairs. Each frame is a checkpoint of training on 120 test pairs. Left: images (dots) and captions (crosses) seen along the gap Δ between their means and along the main direction across it; grey lines join 15 images to their captions. Top right: the gap ‖Δ‖, the mean cosine of two images and of two captions (each modality's cone) and the mean cosine of an image and its own caption. Bottom right: shifting every image by −(λ/2)Δ and every caption by +(λ/2)Δ, then rescaling to unit length, against zero-shot accuracy, the share of captions among each image's 10 nearest neighbours and the image–caption cosine. Drag the vertical line to set λ. At step 0 the two random networks put their outputs in two separate narrow cones. At τ = 0.01, the value CLIP learns, training shrinks the gap slowly and leaves it at about half its first size after 400 steps; at τ = 1 it closes within a few dozen steps. Closing the gap barely changes zero-shot accuracy, which ranks captions for one image, but it raises every image–caption cosine and lets captions enter an image's neighbourhood. Press play to scrub through training.${
+      caption={`Two small networks map toy images (a shape, a size and a colour drawn at a random place and angle) and noisy captions of them into a shared 16-dimensional space, trained with CLIP's loss at a fixed temperature $\\tau$ on 300 pairs. Each frame is a checkpoint of training on 120 test pairs. Left: images (dots) and captions (crosses) seen along the gap $\\Delta$ between their means and along the main direction across it; grey lines join 15 images to their captions. Top right: the gap $\\|\\Delta\\|$, the mean cosine of two images and of two captions (each modality's cone) and the mean cosine of an image and its own caption. Bottom right: shifting every image by $-(\\lambda/2)\\Delta$ and every caption by $+(\\lambda/2)\\Delta$, then rescaling to unit length, against zero-shot accuracy, the share of captions among each image's 10 nearest neighbours and the image–caption cosine. Drag the vertical line to set $\\lambda$. At step 0 the two random networks put their outputs in two separate narrow cones. At $\\tau = 0.01$, the value CLIP learns, training shrinks the gap slowly and leaves it at about half its first size after 400 steps; at $\\tau = 1$ it closes within a few dozen steps. Closing the gap barely changes zero-shot accuracy, which ranks captions for one image, but it raises every image–caption cosine and lets captions enter an image's neighbourhood. Press play to scrub through training.${
         stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''
       }${job.phase === 'error' ? ` (The run failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
-            label="temperature τ"
+            label="temperature $\tau$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.005}
@@ -242,7 +248,7 @@ export function GapExplorer() {
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <NumberField
-            label="shift λ"
+            label="shift $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={-1}
@@ -256,7 +262,7 @@ export function GapExplorer() {
       }
       readouts={[
         { label: 'step', value: current ? current.step : '—' },
-        { label: 'gap ‖Δ‖ after the shift', value: here ? formatNumber(here.gap) : '—' },
+        { label: 'gap $\\|\\Delta\\|$ after the shift', value: here ? formatNumber(here.gap) : '—' },
         { label: 'image cone', value: current ? formatNumber(current.imageCone) : '—' },
         { label: 'caption cone', value: current ? formatNumber(current.textCone) : '—' },
         { label: 'image–own caption cosine', value: here ? formatNumber(here.matched) : '—' },

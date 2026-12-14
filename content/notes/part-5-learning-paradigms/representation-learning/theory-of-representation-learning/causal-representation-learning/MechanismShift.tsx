@@ -32,13 +32,13 @@ const DEGREES = Array.from({ length: 73 }, (_, i) => i * 2.5)
 const RADIUS = 3
 const AXIS = Array.from({ length: 81 }, (_, i) => -3.4 + (6.8 * i) / 80)
 const CHOICES: { value: Interventions; label: string }[] = [
-  { value: 'one', label: 'do(z₂)' },
-  { value: 'both', label: 'do(z₁) and do(z₂)' },
+  { value: 'one', label: '$\\mathrm{do}(z_2)$' },
+  { value: 'both', label: '$\\mathrm{do}(z_1)$ and $\\mathrm{do}(z_2)$' },
 ]
 const NAMES: Record<Environment, string> = {
   observational: 'observational',
-  doZ2: 'do(z₂)',
-  doZ1: 'do(z₁)',
+  doZ2: '$\\mathrm{do}(z_2)$',
+  doZ1: '$\\mathrm{do}(z_1)$',
 }
 
 /** The axis of code coordinate k at angle θ as a polyline, in latent space or mapped through the mixing. */
@@ -103,8 +103,8 @@ export function MechanismShift() {
             })),
           ),
           lines([
-            { name: 'code axis ẑ₁', x: a1.x, y: a1.y, colour: t.fg, width: 2 },
-            { name: 'code axis ẑ₂', x: a2.x, y: a2.y, colour: t.fg, width: 1.5, dash: 'dashed' },
+            { name: 'code axis $\\hat z_1$', x: a1.x, y: a1.y, colour: t.fg, width: 2 },
+            { name: 'code axis $\\hat z_2$', x: a2.x, y: a2.y, colour: t.fg, width: 1.5, dash: 'dashed' },
           ]),
           points([
             {
@@ -112,7 +112,7 @@ export function MechanismShift() {
               y: [tip(0)[1], tip(1)[1]],
               colour: t.fg,
               symbol: 'none',
-              labels: ['ẑ₁', 'ẑ₂'],
+              labels: ['$\\hat z_1$', '$\\hat z_2$'],
               labelOffset: [8, -10],
             },
           ]),
@@ -121,14 +121,14 @@ export function MechanismShift() {
           ? {
               figure: fig,
               aspect: 'equal',
-              x: { label: 'x₁', limits: [-3, 8] },
-              y: { label: 'x₂', limits: [-4.5, 6.5] },
+              x: { label: '$x_1$', limits: [-3, 8] },
+              y: { label: '$x_2$', limits: [-4.5, 6.5] },
             }
           : {
               figure: fig,
               aspect: 'equal',
-              x: { label: 'z₁ (cause)', limits: [-4, 4] },
-              y: { label: 'z₂ (effect)', limits: [-4, 4] },
+              x: { label: '$z_1$ (cause)', limits: [-4, 4] },
+              y: { label: '$z_2$ (effect)', limits: [-4, 4] },
             },
       )
     },
@@ -188,7 +188,7 @@ export function MechanismShift() {
         ],
         {
           figure: fig,
-          x: { label: 'code angle θ (degrees)', limits: [0, 180], ticks: { interval: 45 } },
+          x: { label: 'code angle $\\theta$ (degrees)', limits: [0, 180], ticks: { interval: 45 } },
           y: { label: 'nats', limits: [-0.05, 0.6] },
         },
       )
@@ -201,7 +201,7 @@ export function MechanismShift() {
       width="fill"
       height="auto"
       title="Interventions pick out the causal variables"
-      caption={`Latents from the causal model z₁ ~ N(0, 1), z₂ = 0.8 z₁ + ε with ε ~ N(0, 0.36), ${n} points per environment, seen through an invertible nonlinear mixing x = g(z) (switch on "show observations x" to see the data as the learner does). Each candidate encoder undoes the mixing and then rotates the code by θ: ẑ₁ = cos θ z₁ + sin θ z₂ and ẑ₂ = −sin θ z₁ + cos θ z₂. Every θ fits the observational data equally well, so the dashed curve, the observational log-likelihood lost relative to θ = 0, is zero at every angle. The interventions replace z₂, or z₁, by an independent N(1, 1) draw. The bar chart splits each intervention's shift, the KL divergence from the observational Gaussian fit, between the two mechanisms of the code under the better causal order; the total is the same at every θ. Near θ = 0° and 90°, where the code axes are the causal variables (swapped at 90°), each intervention moves one mechanism and the bar beside it stays near zero. At θ = 45° the observational code has uncorrelated coordinates, so an independence-seeking method could return it, yet both mechanisms move. The solid curve sums, over the interventions, the shift outside the most-changed mechanism; it is near zero only at the causal variables, up to sampling error. Drag the point on the circle or the vertical line to set θ.`}
+      caption={`Latents from the causal model $z_1 \\sim \\Gauss(0, 1)$, $z_2 = 0.8 z_1 + \\varepsilon$ with $\\varepsilon \\sim \\Gauss(0, 0.36)$, ${n} points per environment, seen through an invertible nonlinear mixing $x = g(z)$ (switch on "show observations $x$" to see the data as the learner does). Each candidate encoder undoes the mixing and then rotates the code by $\\theta$: $\\hat z_1 = \\cos\\theta \\, z_1 + \\sin\\theta \\, z_2$ and $\\hat z_2 = -\\sin\\theta \\, z_1 + \\cos\\theta \\, z_2$. Every $\\theta$ fits the observational data equally well, so the dashed curve, the observational log-likelihood lost relative to $\\theta = 0$, is zero at every angle. The interventions replace $z_2$, or $z_1$, by an independent $\\Gauss(1, 1)$ draw. The bar chart splits each intervention's shift, the KL divergence from the observational Gaussian fit, between the two mechanisms of the code under the better causal order; the total is the same at every $\\theta$. Near $\\theta$ = 0° and 90°, where the code axes are the causal variables (swapped at 90°), each intervention moves one mechanism and the bar beside it stays near zero. At $\\theta$ = 45° the observational code has uncorrelated coordinates, so an independence-seeking method could return it, yet both mechanisms move. The solid curve sums, over the interventions, the shift outside the most-changed mechanism; it is near zero only at the causal variables (ink diamonds), up to sampling error. Drag the point on the circle or the vertical line to set $\\theta$.`}
       controls={
         <>
           <Choice
@@ -211,7 +211,7 @@ export function MechanismShift() {
             onChange={(v) => set({ interventions: v })}
             width="auto"
           />
-          <Toggle label="show observations x" value={observations} onChange={(v) => set({ observations: v })} />
+          <Toggle label="show observations $x$" value={observations} onChange={(v) => set({ observations: v })} />
           <NumberField
             label="points per environment"
             value={n}
@@ -226,9 +226,9 @@ export function MechanismShift() {
         </>
       }
       readouts={[
-        { label: 'code angle θ', value: `${formatNumber(angle)}°` },
+        { label: 'code angle $\\theta$', value: `${formatNumber(angle)}°` },
         { label: 'observational log-likelihood', value: `${formatNumber(logLikelihood)} nats per point` },
-        { label: 'corr(ẑ₁, ẑ₂), observational', value: formatNumber(codeCorrelation) },
+        { label: '$\\corr(\\hat z_1, \\hat z_2)$, observational', value: formatNumber(codeCorrelation) },
         { label: 'better causal order', value: best.order === 0 ? 'ẑ₁ → ẑ₂' : 'ẑ₂ → ẑ₁' },
         { label: 'mechanism-shift score', value: `${formatNumber(best.score)} nats` },
         ...targets.map((e) => ({ label: `total shift, ${NAMES[e]}`, value: `${formatNumber(study.totals[e])} nats` })),

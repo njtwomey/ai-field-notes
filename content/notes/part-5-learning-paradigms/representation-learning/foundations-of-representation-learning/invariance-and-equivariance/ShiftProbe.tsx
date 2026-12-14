@@ -122,7 +122,7 @@ export function ShiftProbe() {
         {
           figure: fig,
           x: { label: 'feature' },
-          y: { label: 'shift g', limits: [-0.5, SENSORS - 0.5] },
+          y: { label: 'shift $g$', limits: [-0.5, SENSORS - 0.5] },
         },
       ),
     [orbit, extent, shift, mode, t],
@@ -183,7 +183,7 @@ export function ShiftProbe() {
       width="fill"
       height="auto"
       title="Measuring invariance and equivariance"
-      caption={`Signals on a ring of ${SENSORS} sensors come in three shapes, ${CLASS_NAMES.join(', ')}, recorded at one position with a random scale between 0.8 and 1.2 and sensor noise of standard deviation ${formatNumber(noise)}; a shift moves a signal round the ring. Five encoders with fixed random weights: the raw signal; a dense layer with ReLU, which shares no weights across positions; a circular convolution with four filters and ReLU, which is equivariant; the same averaged over positions, which is invariant; and the pooled features beside the phase of the signal's first Fourier coefficient, a point on a circle that a shift of g sensors turns by 30g degrees. Middle: the chosen encoder's code for the clean signal under every shift. An invariant code gives identical rows; the convolution's code moves along each filter's block of twelve features as the signal moves. Right: one dot per encoder, the chosen one as a diamond, placed by one-nearest-neighbour probes on noisy signals at random shifts, for the class from ${LABELLED} labelled signals per class and for the shift from 150; the split code's class probe reads its pooled part and its shift probe reads its phase. Invariance buys the class from few labels and loses the shift; the split code keeps both. Drag the peak of the signal to shift it.${stale ? ` (Measuring: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The measurement failed: ${String(job.error)}.)` : ''}`}
+      caption={`Signals on a ring of ${SENSORS} sensors come in three shapes, ${CLASS_NAMES.join(', ')}, recorded at one position with a random scale between 0.8 and 1.2 and sensor noise of standard deviation ${formatNumber(noise)}; a shift moves a signal round the ring. Five encoders with fixed random weights: the raw signal; a dense layer with ReLU, which shares no weights across positions; a circular convolution with four filters and ReLU, which is equivariant; the same averaged over positions, which is invariant; and the pooled features beside the phase of the signal's first Fourier coefficient, a point on a circle that a shift of $g$ sensors turns by $30g$ degrees. Middle: the chosen encoder's code for the clean signal under every shift. An invariant code gives identical rows; the convolution's code moves along each filter's block of twelve features as the signal moves. Right: one dot per encoder, the chosen one as a diamond, placed by one-nearest-neighbour probes on noisy signals at random shifts, for the class from ${LABELLED} labelled signals per class and for the shift from 150; the split code's class probe reads its pooled part and its shift probe reads its phase. Invariance buys the class from few labels and loses the shift; the split code keeps both. Drag the peak of the signal to shift it.${stale ? ` (Measuring: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The measurement failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice
@@ -195,7 +195,7 @@ export function ShiftProbe() {
           />
           <Choice label="shape" value={cls} options={CLASS_OPTIONS} onChange={(v) => set({ cls: v })} width="auto" />
           <NumberField
-            label="shift g"
+            label="shift $g$"
             value={shift}
             onChange={(v) => set({ shift: mod(Math.round(v), SENSORS) })}
             min={0}
@@ -204,7 +204,7 @@ export function ShiftProbe() {
             integer
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}

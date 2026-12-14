@@ -132,8 +132,8 @@ export function LaplacePredictive() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -162,11 +162,11 @@ export function LaplacePredictive() {
       width="fill"
       height="auto"
       title="Plug-in against Bayesian predictive probabilities"
-      caption={`Two Gaussian classes with centres (−1, −1) and (1, 1) and unit spread; the prior on the bias and both weights is N(0, σ₀²). Left: the plug-in probability σ(ŵᵀx̃) of the posterior mode, with ${values.draws} weight vectors drawn from the Laplace posterior as thin boundary lines. Right: the predictive probability σ(κμ) averaged over the posterior by MacKay's probit approximation. The 0.5 contours coincide; the other contours fan out on the right where the draws disagree, far from the data along the boundary. Drag the diamond to read the probabilities at a query point; the Monte Carlo value averages σ over ${READOUT_DRAWS} posterior draws. Fewer points or a wider prior widen the posterior.`}
+      caption={`Two Gaussian classes with centres (−1, −1) and (1, 1) and unit spread; the prior on the bias and both weights is $\\Gauss(0, \\sigma_0^2)$. Left: the plug-in probability $\\sigma(\\hat\\wvec^\\top \\tilde\\xvec)$ of the posterior mode $\\hat\\wvec$, with $\\tilde\\xvec = (1, x_1, x_2)$, with ${values.draws} weight vectors drawn from the Laplace posterior as thin boundary lines. Right: the predictive probability averaged over the posterior by MacKay's probit approximation, $\\sigma(\\kappa\\mu)$, where $\\mu$ and $s^2$ are the posterior mean and variance of the latent score $\\wvec^\\top \\tilde\\xvec$ and $\\kappa = (1 + \\pi s^2/8)^{-1/2}$. The 0.5 contours coincide; the other contours fan out on the right where the draws disagree, far from the data along the boundary. Drag the diamond to read the probabilities at a query point; the Monte Carlo value averages $\\sigma$ over ${READOUT_DRAWS} posterior draws. Fewer points or a wider prior widen the posterior.`}
       controls={
         <>
           <NumberField
-            label="prior standard deviation σ₀"
+            label="prior standard deviation $\sigma_0$"
             value={values.priorSd}
             onChange={(v) => set({ priorSd: v })}
             min={0.3}
@@ -206,10 +206,16 @@ export function LaplacePredictive() {
         </>
       }
       readouts={[
-        { label: 'mode ŵ (bias, w₁, w₂)', value: `${formatNumber(b)}, ${formatNumber(w1)}, ${formatNumber(w2)}` },
-        { label: 'latent score μ ± s at query', value: `${formatNumber(query.mean)} ± ${formatNumber(query.sd)}` },
-        { label: 'plug-in σ(μ)', value: formatNumber(query.plugin) },
-        { label: 'probit approximation σ(κμ)', value: formatNumber(query.moderated) },
+        {
+          label: 'mode $\\hat\\wvec$ (bias, $w_1$, $w_2$)',
+          value: `${formatNumber(b)}, ${formatNumber(w1)}, ${formatNumber(w2)}`,
+        },
+        {
+          label: 'latent score $\\mu \\pm s$ at query',
+          value: `${formatNumber(query.mean)} ± ${formatNumber(query.sd)}`,
+        },
+        { label: 'plug-in $\\sigma(\\mu)$', value: formatNumber(query.plugin) },
+        { label: 'probit approximation $\\sigma(\\kappa\\mu)$', value: formatNumber(query.moderated) },
         { label: 'Monte Carlo average', value: formatNumber(query.monteCarlo) },
       ]}
     >

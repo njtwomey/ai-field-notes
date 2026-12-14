@@ -150,7 +150,7 @@ export function NoisyStudentGenerations() {
               ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
               centre: 0,
               range: [-0.5, 0.5],
-              label: 'P(class 1) − ½',
+              label: '$P(\\text{class } 1) - \\tfrac{1}{2}$',
               opacity: stale ? 0.25 : 0.5,
             }),
             contours(field, { x: GRID.gx, y: GRID.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -181,7 +181,7 @@ export function NoisyStudentGenerations() {
             ].filter((p) => p.x.length > 0),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } },
       )
     },
     [surface, data, s, t],
@@ -244,7 +244,7 @@ export function NoisyStudentGenerations() {
       width="fill"
       height="auto"
       title="Noisy Student, generation by generation"
-      caption="Left: two moons with a few labelled points (ink). Generation 0 is the teacher, fitted to the labels alone; each later generation is a larger student fitted to the labels and to the previous model's pseudo-labels on every unlabelled point, with input noise (jittered copies) and dropout on its features, and it then labels the data for the next student. The shading is the current model's P(class 1) − ½ with its boundary in ink; coloured points show the pseudo-labels it hands on, red ones wrong. Right: test accuracy by generation for the noisy student and for the same student trained without noise. Step through the generations with the player. Without noise the student reproduces the teacher's pseudo-labels and the loop stops after one generation; with moderate noise the boundary moves into the gap between the moons; too much noise blurs it."
+      caption="Left: two moons with a few labelled points (ink). Generation 0 is the teacher, fitted to the labels alone; each later generation is a larger student fitted to the labels and to the previous model's pseudo-labels on every unlabelled point, with input noise (jittered copies) and dropout on its features, and it then labels the data for the next student. The shading is the current model's $P(\text{class } 1) - \tfrac{1}{2}$ with its boundary in ink; coloured points show the pseudo-labels it hands on, red ones wrong. Right: test accuracy by generation for the noisy student and for the same student trained without noise. Step through the generations with the player. Without noise the student reproduces the teacher's pseudo-labels and the loop stops after one generation; with moderate noise the boundary moves into the gap between the moons; too much noise blurs it."
       controls={
         <>
           <NumberField

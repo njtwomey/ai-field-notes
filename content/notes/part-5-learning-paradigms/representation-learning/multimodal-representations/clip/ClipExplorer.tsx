@@ -118,7 +118,7 @@ export function ClipExplorer() {
                 ],
                 centre: 0,
                 range: [-1, 1],
-                label: 'S_ij',
+                label: '$S_{ij}$',
               }),
             ]
           : [],
@@ -136,9 +136,9 @@ export function ClipExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Contrastive Language-Image Pretraining (CLIP) Dual-Encoder"
+      title="A CLIP dual encoder during training"
       purpose="Visualise multi-modal representation alignment on the unit circle $S^1$ and cross-modal batch similarity matrix under symmetric InfoNCE."
-      caption="Interactive CLIP dual-encoder training (Radford et al., 2021). Left: image representations $f(x)$ (dots) and caption representations $g(y)$ (crosses) projected onto the shared unit circle $S^1$, with connecting lines linking positive pairs. Right: the batch cosine similarity matrix $S_{ij} = u_i^\top v_j$. Under symmetric InfoNCE, positive pairs pull together, repulsive forces spread negatives uniformly, and the diagonal lights up."
+      caption="A small CLIP dual encoder (Radford et al., 2021) trained on synthetic image–caption pairs. Left: image embeddings $f(x)$ (orange dots) and caption embeddings $g(y)$ (green crosses) on the shared unit circle $S^1$, with a blue segment joining each image to its own caption. Right: the batch cosine similarity matrix, $S_{ij}$ the cosine of image $i$ and caption $j$. Under symmetric InfoNCE the matched pairs move together, the unmatched ones spread round the circle, and the diagonal of $S$ rises towards 1. The player opens at the first checkpoint; press play to scrub through training."
       playback={playback}
       controls={
         <>

@@ -78,7 +78,7 @@ export function DisentanglementScores() {
         ],
         {
           figure: fig,
-          x: { label: 'encoder angle α (degrees)', limits: [0, 90] },
+          x: { label: 'encoder angle $\\alpha$ (degrees)', limits: [0, 90] },
           y: { label: 'score', limits: [0, 1.05] },
         },
       ),
@@ -90,7 +90,7 @@ export function DisentanglementScores() {
       width="fill"
       height="auto"
       title="What each disentanglement score notices"
-      caption={`Three factors, each with 10 equally likely levels in [−1, 1], are encoded with Gaussian noise of standard deviation 0.05. Rotate: the first two code coordinates are the first two factors rotated by α. Split: the first factor is written as cos α v₁ and sin α v₁ on two coordinates. Lose: the third coordinate is cos α v₃ plus sin α times noise of the same spread. Each score is computed at every angle from the same draws, with 1,500 codes for MIG, DCI and SAP, 400 votes of 50 codes for the FactorVAE score and 500 averages of 16 pairs for the BetaVAE score. The BetaVAE and FactorVAE scores notice the rotation only at 45°, where the two factors become indistinguishable, and never notice the split. The BetaVAE score stays at 1 when a factor is lost, while the FactorVAE score falls to about 0.8. MIG, SAP and DCI completeness fall for both the rotation and the split; DCI disentanglement falls for the rotation and hardly for the split. Drag the vertical line to read the scores at one angle.${
+      caption={`Three factors, each with 10 equally likely levels in [−1, 1], are encoded with Gaussian noise of standard deviation 0.05. Rotate: the first two code coordinates are the first two factors rotated by $\\alpha$. Split: the first factor $v_1$ is written as $\\cos\\alpha \\, v_1$ and $\\sin\\alpha \\, v_1$ on two coordinates. Lose: the third coordinate is $\\cos\\alpha \\, v_3$ plus $\\sin\\alpha$ times noise of the same spread, for the third factor $v_3$. Each score is computed at every angle from the same draws, with 1,500 codes for MIG, DCI and SAP, 400 votes of 50 codes for the FactorVAE score and 500 averages of 16 pairs for the BetaVAE score. The BetaVAE and FactorVAE scores notice the rotation only at 45°, where the two factors become indistinguishable, and never notice the split. The BetaVAE score stays at 1 when a factor is lost, while the FactorVAE score falls to about 0.8. MIG, SAP and DCI completeness fall for both the rotation and the split; DCI disentanglement falls for the rotation and hardly for the split. Drag the vertical line to read the scores at one angle.${
         stale ? ` (Scoring: ${Math.round(100 * job.progress)}%.)` : ''
       }${job.phase === 'error' ? ` (The run failed: ${String(job.error)}.)` : ''}`}
       controls={
@@ -100,7 +100,7 @@ export function DisentanglementScores() {
         </>
       }
       readouts={[
-        { label: 'angle α', value: `${DEGREES[at]}°` },
+        { label: 'angle $\\alpha$', value: `${DEGREES[at]}°` },
         ...METRICS.map((m) => ({ label: m, value: result ? formatNumber(result.scores[m][at]) : '—' })),
       ]}
     >

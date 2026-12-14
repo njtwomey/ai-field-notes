@@ -10,8 +10,8 @@ import { batchSweep, pairGradient, toyBatch, type PairLoss } from '../_shared/pa
 const POOL = 64
 const NOISE = 0.25
 const LOSSES: { kind: PairLoss; title: string }[] = [
-  { kind: 'softmax', title: 'Softmax loss (CLIP): N ∂L/∂ℓᵢⱼ' },
-  { kind: 'sigmoid', title: 'Sigmoid loss (SigLIP): N ∂L/∂ℓᵢⱼ' },
+  { kind: 'softmax', title: 'Softmax loss (CLIP): $N \\, \\partial L / \\partial \\ell_{ij}$' },
+  { kind: 'sigmoid', title: 'Sigmoid loss (SigLIP): $N \\, \\partial L / \\partial \\ell_{ij}$' },
 ]
 
 /**
@@ -73,8 +73,8 @@ export function SoftmaxVsSigmoid() {
         {
           figure: fig,
           title,
-          x: { label: 'text j', limits: [0.5, n + 0.5] },
-          y: { label: 'image i', limits: [0.5, n + 0.5] },
+          x: { label: 'text $j$', limits: [0.5, n + 0.5] },
+          y: { label: 'image $i$', limits: [0.5, n + 0.5] },
           legend: false,
         },
       ),
@@ -125,7 +125,7 @@ export function SoftmaxVsSigmoid() {
         ],
         {
           figure: fig,
-          x: { label: 'batch size N', limits: [2, POOL] },
+          x: { label: 'batch size $N$', limits: [2, POOL] },
           y: { label: 'mean push on negatives', scale: 'log', limits: [1e-4, 100] },
         },
       ),
@@ -151,11 +151,11 @@ export function SoftmaxVsSigmoid() {
       width="fill"
       height="auto"
       title="Softmax against sigmoid loss on one batch"
-      caption={`A batch of N image–caption pairs of toy objects (a shape, a size and a colour); each embedding is the object's attribute code plus noise, scaled to unit length, standing in for a trained model's. Top: the gradient of each loss with respect to every pair's logit, times N. Blue cells are pulled together (the matching pairs on the diagonal), red cells pushed apart. Diamonds mark false negatives, two pairs that show the same kind of object. The softmax loss shares one unit of push per image row and per text column among the negatives, so each negative's share depends on every other pair in the batch. The sigmoid loss pushes each pair by σ(t s + b) whatever else is in the batch. Bottom: the push on one negative and on all of an anchor's negatives as the batch grows (each batch is the first N pairs of the same 64). Drag the vertical line to change the batch size. The softmax push per negative falls roughly as 1/N; the sigmoid push per negative stays level, so an anchor's total push grows with N, which the bias b holds down.`}
+      caption={`A batch of $N$ image–caption pairs of toy objects (a shape, a size and a colour); each embedding is the object's attribute code plus noise, scaled to unit length, standing in for a trained model's. Top: the gradient of each loss with respect to every pair's logit, times $N$. Blue cells are pulled together (the matching pairs on the diagonal), red cells pushed apart. Diamonds mark false negatives, two pairs that show the same kind of object. The softmax loss shares one unit of push per image row and per text column among the negatives, so each negative's share depends on every other pair in the batch. The sigmoid loss pushes each pair by $\\sigma(t s + b)$, with $s$ the pair's cosine similarity, whatever else is in the batch. Bottom: the push on one negative (solid) and on all of an anchor's negatives (dashed) as the batch grows (each batch is the first $N$ pairs of the same 64). Drag the vertical line to change the batch size. The softmax push per negative falls roughly as $1/N$; the sigmoid push per negative stays level, so an anchor's total push grows with $N$, which the bias $b$ holds down.`}
       controls={
         <>
           <NumberField
-            label="batch size N"
+            label="batch size $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -164,7 +164,7 @@ export function SoftmaxVsSigmoid() {
             ladder={[4, 8, 16, 32, 64]}
           />
           <NumberField
-            label="logit scale t = 1/τ"
+            label="logit scale $t = 1/\tau$"
             value={scale}
             onChange={(v) => set({ scale: v })}
             min={1}
@@ -173,7 +173,7 @@ export function SoftmaxVsSigmoid() {
             ladder={[5, 10, 30, 100]}
           />
           <NumberField
-            label="sigmoid bias b"
+            label="sigmoid bias $b$"
             value={bias}
             onChange={(v) => set({ bias: v })}
             min={-20}

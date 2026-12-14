@@ -252,7 +252,7 @@ export function AssumptionMethods() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
         centre: 0,
         range: [-0.5, 0.5],
-        label: 'P(class 1) − ½',
+        label: '$P(\\text{class } 1) - \\tfrac{1}{2}$',
         opacity: 0.5,
       }),
       contours(z, { x: GRID.gx, y: GRID.gy, levels: [0], colour: t.fg, labels: false }),
@@ -293,8 +293,8 @@ export function AssumptionMethods() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_RANGE },
-          y: { label: 'x₂', limits: Y_RANGE },
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
         },
       )
     },
@@ -306,7 +306,7 @@ export function AssumptionMethods() {
       width="fill"
       height="auto"
       title="Four assumptions on four data sets"
-      caption="Two hundred points, of which one per class is labelled (large markers). Small markers show the true class of the unlabelled points; the shading is the chosen method's P(class 1) − ½, with its boundary in ink. Drag either labelled point: it snaps to the nearest point of its class. With no assumption the boundary is the perpendicular bisector of the two labels. The Gaussian mixture is fitted to all points without labels, and the labels only name its two components; it succeeds when each class is one Gaussian-shaped cluster. Self-training grows the labelled set ten points per class per round and pulls the boundary into gaps. Label propagation spreads the labels along a graph that joins each point to its 8 nearest neighbours, so it follows any connected dense region. Raise the noise to close the gaps: every assumption then stops holding."
+      caption="Two hundred points, of which one per class is labelled (large markers). Small markers show the true class of the unlabelled points; the shading is the chosen method's $P(\text{class } 1) - \tfrac{1}{2}$, with its boundary in ink. Drag either labelled point: it snaps to the nearest point of its class. With no assumption the boundary is the perpendicular bisector of the two labels. The Gaussian mixture is fitted to all points without labels, and the labels only name its two components; it succeeds when each class is one Gaussian-shaped cluster. Self-training grows the labelled set ten points per class per round and pulls the boundary into gaps. Label propagation spreads the labels along a graph that joins each point to its 8 nearest neighbours, so it follows any connected dense region. Raise the noise to close the gaps: every assumption then stops holding."
       controls={
         <>
           <Select label="data set" value={key} options={DATA} onChange={(v) => set({ data: v })} />
@@ -319,7 +319,7 @@ export function AssumptionMethods() {
             ladder={[1 / 2, 1, 2, 3].map((f) => CASES[key].noise * f)}
           />
           <NumberField
-            label="graph kernel width σ"
+            label="graph kernel width $\sigma$"
             value={width}
             onChange={(v) => knobs.set({ [`${key}.width`]: v })}
             min={0.01}

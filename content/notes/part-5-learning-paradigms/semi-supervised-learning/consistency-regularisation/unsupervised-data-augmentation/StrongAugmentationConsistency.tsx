@@ -173,7 +173,7 @@ export function StrongAugmentationConsistency() {
       width="fill"
       height="auto"
       title="Consistency against a strong perturbation"
-      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; two hidden layers of 32 tanh units, trained full batch with Adam for both runs from the same start. UDA's target for each unlabelled point is the network's prediction at the clean point, sharpened by the temperature τ and kept only where the unsharpened confidence exceeds β; the network is trained to match it on a perturbed copy with Gaussian jitter. The main run uses the strong jitter sd; the comparison run uses a weak jitter of sd ${WEAK_SD}. Left: the main run's boundary, with the points inside the confidence mask coloured by the target's class and the rest grey. Middle: accuracy on the unlabelled points for both runs. Right: the consistency loss for both runs, and the share of labelled points that training-signal annealing keeps in the supervised loss. On the default seed the weak copy leaves the boundary where the labels put it; the strong copy moves it into the gap. Annealing withholds most labels for most of a short run, and on this problem it slows learning.`}
+      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; two hidden layers of 32 tanh units, trained full batch with Adam for both runs from the same start. UDA's target for each unlabelled point is the network's prediction at the clean point, sharpened by the temperature $\\tau$ and kept only where the unsharpened confidence exceeds $\\beta$; the network is trained to match it on a perturbed copy with Gaussian jitter. The main run uses the strong jitter sd; the comparison run uses a weak jitter of sd ${WEAK_SD}. Left: the main run's boundary, with the points inside the confidence mask coloured by the target's class and the rest grey. Middle: accuracy on the unlabelled points for both runs. Right: the consistency loss for both runs, and the share of labelled points that training-signal annealing keeps in the supervised loss. On the default seed the weak copy leaves the boundary where the labels put it; the strong copy moves it into the gap. Annealing withholds most labels for most of a short run, and on this problem it slows learning.`}
       playback={playback}
       controls={
         <>
@@ -192,7 +192,7 @@ export function StrongAugmentationConsistency() {
             onChange={(v) => set({ annealing: v })}
           />
           <NumberField
-            label="sharpening temperature τ"
+            label="sharpening temperature $\tau$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.01}
@@ -200,7 +200,7 @@ export function StrongAugmentationConsistency() {
             ladder={[0.4, 0.7, 1]}
           />
           <NumberField
-            label="confidence mask β"
+            label="confidence mask $\beta$"
             value={confidence}
             onChange={(v) => set({ confidence: v })}
             min={0}

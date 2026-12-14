@@ -120,7 +120,7 @@ export function MiBounds() {
       readouts={[
         { label: '$\\log N$', value: formatNumber(logN) },
         ...ESTIMATORS.map((name, k) => ({
-          label: `${name} at I = ${formatNumber(mi)}`,
+          label: `${name} at $I$ = ${formatNumber(mi)}`,
           value: `${formatNumber(here.mean[k])} ± ${formatNumber(here.sd[k])}`,
         })),
       ]}

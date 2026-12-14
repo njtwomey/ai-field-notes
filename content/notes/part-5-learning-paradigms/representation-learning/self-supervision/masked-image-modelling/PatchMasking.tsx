@@ -177,7 +177,7 @@ export function PatchMasking() {
         {
           figure: fig,
           title: 'interpolation error against mask ratio',
-          x: { label: 'mask ratio r', limits: [0, 1] },
+          x: { label: 'mask ratio $r$', limits: [0, 1] },
           y: { label: 'relative error of the fill', limits: [0, 1.2] },
         },
       )
@@ -190,13 +190,13 @@ export function PatchMasking() {
       width="fill"
       height="auto"
       title="Masking patches: what interpolation can and cannot fill in"
-      caption={`A ${IMAGE_SIZE} by ${IMAGE_SIZE} image of three shapes is cut into square patches, and a mask hides a fraction r of them: at random, in rectangular blocks, or on a regular grid. Left: the visible patches, which are all that the encoder of a masked autoencoder sees. Middle: the hidden pixels filled by harmonic interpolation from the visible ones, a fill that knows nothing about shapes. Right: the error of that fill on the hidden pixels, relative to filling them with the mean visible intensity (0 is a perfect fill, 1 no better than the mean), averaged over eight images for each strategy; the diamond is the image on the left. Drag the vertical line on the right to change the mask ratio. The error grows with the ratio. At low ratios interpolation recovers much of what is hidden, so the task can be solved without recognising the shapes. At the same ratio, block masking leaves larger holes than random masking, with a larger mean distance from a hidden pixel to the nearest visible one, and is harder to interpolate; grid masking leaves small regular holes and is easier.`}
+      caption={`A ${IMAGE_SIZE} by ${IMAGE_SIZE} image of three shapes is cut into square patches, and a mask hides a fraction $r$ of them: at random, in rectangular blocks, or on a regular grid. Left: the visible patches, which are all that the encoder of a masked autoencoder sees. Middle: the hidden pixels filled by harmonic interpolation from the visible ones, a fill that knows nothing about shapes. Right: the error of that fill on the hidden pixels, relative to filling them with the mean visible intensity (0 is a perfect fill, 1 no better than the mean), averaged over eight images for each strategy; the diamond is the image on the left. Drag the vertical line on the right to change the mask ratio. The error grows with the ratio. At low ratios interpolation recovers much of what is hidden, so the task can be solved without recognising the shapes. At the same ratio, block masking leaves larger holes than random masking, with a larger mean distance from a hidden pixel to the nearest visible one, and is harder to interpolate; grid masking leaves small regular holes and is easier.`}
       controls={
         <>
           <Choice label="strategy" value={strategy} options={STRATEGIES} onChange={(v) => set({ strategy: v })} />
           <Choice label="patch side" value={patch} options={PATCHES} onChange={(v) => set({ patch: v })} />
           <NumberField
-            label="mask ratio r"
+            label="mask ratio $r$"
             value={ratio}
             onChange={(v) => set({ ratio: v })}
             min={0.05}
@@ -208,7 +208,7 @@ export function PatchMasking() {
         </>
       }
       readouts={[
-        { label: 'patches N', value: String(n) },
+        { label: 'patches $N$', value: String(n) },
         { label: 'hidden, visible', value: `${hiddenCount}, ${n - hiddenCount}` },
         { label: 'encoder cost, linear layers', value: `${formatNumber(visibleShare)} ×` },
         { label: 'encoder cost, attention', value: `${formatNumber(visibleShare * visibleShare)} ×` },

@@ -166,7 +166,7 @@ export function CountVersusPredict() {
       width="fill"
       height="auto"
       title="Counting against predicting"
-      caption={`A planted corpus of 1,500 short sentences (about 10,000 tokens) about 15 nouns in three topics (blue animals, orange tools, green foods). Each noun appears as a singular (circle) or a plural (triangle) with an agreeing number word, its own cue word ("bark" for dog and dogs) and two context words of its topic; a grey segment joins each singular to its plural. Top: the noun vectors of the rank-${dimension} SVD of the PPMI matrix shifted by log ${negatives}, and of skip-gram with ${negatives} negatives after ${epochs} epochs, each in its first two principal components. Bottom: one point per noun-context pair seen together; the dashed line is where skip-gram's dot product equals the shifted PMI that its optimum predicts. Analogy questions are all ${result?.questions ?? 210} singular-to-plural pairs between two different nouns, answered over the whole vocabulary; the "b only" baseline answers each with the plural nearest to $b$ and ignores $a$ and $a'$.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A planted corpus of 1,500 short sentences (about 10,000 tokens) about 15 nouns in three topics (blue animals, orange tools, green foods). Each noun appears as a singular (circle) or a plural (triangle) with an agreeing number word, its own cue word ("bark" for dog and dogs) and two context words of its topic; a grey segment joins each singular to its plural. Top: the noun vectors of the rank-${dimension} SVD of the PPMI matrix shifted by $\\log ${negatives}$, and of skip-gram with ${negatives} negatives after ${epochs} epochs, each in its first two principal components. Bottom: one point per noun-context pair seen together; the dashed line is where skip-gram's dot product equals the shifted PMI that its optimum predicts. Analogy questions are all ${result?.questions ?? 210} singular-to-plural pairs between two different nouns, answered over the whole vocabulary; the "b only" baseline answers each with the plural nearest to $b$ and ignores $a$ and $a'$.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
@@ -188,7 +188,7 @@ export function CountVersusPredict() {
             ladder={[2, 4, 10, 20, 30]}
           />
           <NumberField
-            label="negatives k (shift log k)"
+            label="negatives $k$ (shift $\log k$)"
             value={negatives}
             onChange={(v) => set({ negatives: v })}
             min={1}

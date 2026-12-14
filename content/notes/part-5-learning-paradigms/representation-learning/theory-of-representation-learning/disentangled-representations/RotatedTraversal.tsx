@@ -59,17 +59,17 @@ export function RotatedTraversal() {
         [
           points([{ name: 'latent draws', x: cloud.x, y: cloud.y, colour: t.tab0, size: 3, opacity: 0.35 }]),
           lines([
-            { name: 'true axes z₁, z₂', x: [-LIMIT, LIMIT], y: [0, 0], colour: t.muted, dash: 'dashed' },
+            { name: 'true axes $z_1$, $z_2$', x: [-LIMIT, LIMIT], y: [0, 0], colour: t.muted, dash: 'dashed' },
             { x: [0, 0], y: [-LIMIT, LIMIT], colour: t.muted, dash: 'dashed' },
             {
-              name: 'code axis c₁',
+              name: 'code axis $c_1$',
               x: [-RADIUS * u1[0], RADIUS * u1[0]],
               y: [-RADIUS * u1[1], RADIUS * u1[1]],
               colour: t.fg,
               width: 2.5,
             },
             {
-              name: 'code axis c₂',
+              name: 'code axis $c_2$',
               x: [-RADIUS * u2[0], RADIUS * u2[0]],
               y: [-RADIUS * u2[1], RADIUS * u2[1]],
               colour: t.fg,
@@ -82,7 +82,7 @@ export function RotatedTraversal() {
               x: [RADIUS * u1[0] * 1.15, RADIUS * u2[0] * 1.15],
               y: [RADIUS * u1[1] * 1.15, RADIUS * u2[1] * 1.15],
               symbol: 'none',
-              labels: ['c₁', 'c₂'],
+              labels: ['$c_1$', '$c_2$'],
               colour: t.fg,
             },
           ]),
@@ -90,8 +90,8 @@ export function RotatedTraversal() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'z₁ (sets position)', limits: [-LIMIT, LIMIT] },
-          y: { label: 'z₂ (sets width)', limits: [-LIMIT, LIMIT] },
+          x: { label: '$z_1$ (sets position)', limits: [-LIMIT, LIMIT] },
+          y: { label: '$z_2$ (sets width)', limits: [-LIMIT, LIMIT] },
         },
       ),
     [cloud, t, u1, u2],
@@ -116,7 +116,7 @@ export function RotatedTraversal() {
             label: 'code value along the traversal',
             limits: [-2.4, 2.4],
           },
-          y: { label: 'c₂ (lower) · c₁ (upper)', limits: [0, 2 * SIDE] },
+          y: { label: '$c_2$ (lower) · $c_1$ (upper)', limits: [0, 2 * SIDE] },
         },
       ),
     [strip],
@@ -127,12 +127,12 @@ export function RotatedTraversal() {
       width="fill"
       height="auto"
       title="A rotated code fits the data equally well and is entangled"
-      caption={`The latent z is standard Gaussian in two dimensions. A 16 by 16 image shows a blob whose horizontal position is set by z₁ and whose width is set by z₂. A model with code c, where z = c₁u₁ + c₂u₂ for the unit vectors u₁ and u₂ at angle θ and θ + 90°, has the same standard Gaussian prior and generates exactly the same images, so its likelihood equals the disentangled model's. Left: latent draws, the true axes (dashed) and the code's axes. Right: the upper strip traverses c₁ from −2 to 2 with c₂ = 0, and the lower strip traverses c₂. At θ = 0 each strip changes one factor; at other angles both strips change position and width together. Drag the point at the end of the c₁ axis to rotate the code.`}
+      caption={`The latent $z$ is standard Gaussian in two dimensions. A 16 by 16 image shows a blob whose horizontal position is set by $z_1$ and whose width is set by $z_2$. A model with code $c$, where $z = c_1 u_1 + c_2 u_2$ for the unit vectors $u_1$ and $u_2$ at angle $\\theta$ and $\\theta$ + 90°, has the same standard Gaussian prior and generates exactly the same images, so its likelihood equals the disentangled model's. Left: latent draws, the true axes (dashed) and the code's axes. Right: the upper strip traverses $c_1$ from −2 to 2 with $c_2 = 0$, and the lower strip traverses $c_2$. At $\\theta = 0$ each strip changes one factor; at other angles both strips change position and width together. Drag the point at the end of the $c_1$ axis to rotate the code.`}
       controls={<NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />}
       readouts={[
-        { label: 'angle θ', value: `${formatNumber((theta * 180) / Math.PI)}°` },
-        { label: 'share of c₁ traversal spent on position, cos²θ', value: formatNumber(share) },
-        { label: 'share spent on width, sin²θ', value: formatNumber(1 - share) },
+        { label: 'angle $\\theta$', value: `${formatNumber((theta * 180) / Math.PI)}°` },
+        { label: 'share of $c_1$ traversal spent on position, $\\cos^2\\theta$', value: formatNumber(share) },
+        { label: 'share spent on width, $\\sin^2\\theta$', value: formatNumber(1 - share) },
         {
           label: 'code coordinates moved by a position-only change',
           value: Math.abs(Math.sin(theta)) < 1e-6 || Math.abs(Math.cos(theta)) < 1e-6 ? 1 : 2,

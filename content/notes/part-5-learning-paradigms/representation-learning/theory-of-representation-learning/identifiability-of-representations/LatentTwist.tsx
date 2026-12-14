@@ -82,7 +82,7 @@ export function LatentTwist() {
         [
           lines([
             ...curves.map((c, i) => ({
-              name: i === 0 ? 'level lines of z₁' : undefined,
+              name: i === 0 ? 'level lines of $z_1$' : undefined,
               x: c.x,
               y: c.y,
               colour: t.fg,
@@ -93,8 +93,8 @@ export function LatentTwist() {
               : []),
           ]),
           points([
-            { name: 'z₁ < 0', x: neg.x, y: neg.y, colour: t.tab0, size: 3, opacity: 0.6 },
-            { name: 'z₁ ≥ 0', x: pos.x, y: pos.y, colour: t.tab1, size: 3, opacity: 0.6 },
+            { name: '$z_1 < 0$', x: neg.x, y: neg.y, colour: t.tab0, size: 3, opacity: 0.6 },
+            { name: '$z_1 \\geq 0$', x: pos.x, y: pos.y, colour: t.tab1, size: 3, opacity: 0.6 },
           ]),
         ],
         {
@@ -107,15 +107,18 @@ export function LatentTwist() {
     },
     [limit, t, z],
   )
-  const buildTrue = useCallback((fig: Figure) => panel(fig, z, level, ['z₁', 'z₂'], false), [panel, z, level])
-  const buildMapped = useCallback((fig: Figure) => panel(fig, h, mapped, ['ẑ₁', 'ẑ₂'], true), [panel, h, mapped])
+  const buildTrue = useCallback((fig: Figure) => panel(fig, z, level, ['$z_1$', '$z_2$'], false), [panel, z, level])
+  const buildMapped = useCallback(
+    (fig: Figure) => panel(fig, h, mapped, ['$\\hat z_1$', '$\\hat z_2$'], true),
+    [panel, h, mapped],
+  )
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Two latent spaces, one data distribution"
-      caption={`Left: ${SAMPLES} draws of a factorised latent z, coloured by the sign of z₁, with the level lines z₁ = −1, 0 and 1. Right: the same draws after a map h, ẑ = h(z), with the images of those lines. The rotation turns every point by α. The radial twist turns a point at radius r by α r; for the uniform latent it acts on Gaussianised coordinates, each sent through its CDF and the normal quantile. Whenever h leaves the latent distribution unchanged, the decoder g∘h⁻¹ applied to ẑ generates exactly the data that g generates from z, so no amount of data can tell the two models apart, yet each ẑᵢ mixes both true factors. A Gaussian latent is unchanged by both maps. A uniform latent is changed by a rotation (its square turns and the kurtosis of ẑ₁ moves towards 0), which is why linear ICA can undo rotations of non-Gaussian sources; the twist leaves it unchanged. Drag the point on the dashed unit circle to set α.`}
+      caption={`Left: ${SAMPLES} draws of a factorised latent $z$, coloured by the sign of $z_1$, with the level lines $z_1$ = −1, 0 and 1. Right: the same draws after a map $h$, $\\hat z = h(z)$, with the images of those lines. The rotation turns every point by $\\alpha$. The radial twist turns a point at radius $r$ by $\\alpha r$; for the uniform latent it acts on Gaussianised coordinates, each sent through its CDF and the normal quantile. Whenever $h$ leaves the latent distribution unchanged, the decoder $g \\circ h^{-1}$ applied to $\\hat z$ generates exactly the data that $g$ generates from $z$, so no amount of data can tell the two models apart, yet each $\\hat z_i$ mixes both true factors. A Gaussian latent is unchanged by both maps. A uniform latent is changed by a rotation (its square turns and the kurtosis of $\\hat z_1$ moves towards 0), which is why linear ICA can undo rotations of non-Gaussian sources; the twist leaves it unchanged. Drag the point on the dashed unit circle to set $\\alpha$.`}
       controls={
         <>
           <Choice
@@ -125,16 +128,16 @@ export function LatentTwist() {
             onChange={(v) => set({ prior: v })}
             width="auto"
           />
-          <Choice label="map h" value={map} options={MAPS} onChange={(v) => set({ map: v })} width="auto" />
+          <Choice label="map $h$" value={map} options={MAPS} onChange={(v) => set({ map: v })} width="auto" />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
       readouts={[
-        { label: 'angle α', value: `${formatNumber((angle * 180) / Math.PI)}°` },
-        { label: 'excess kurtosis of z₁', value: formatNumber(stats.kz) },
-        { label: 'excess kurtosis of ẑ₁', value: formatNumber(stats.kh) },
-        { label: 'corr(z₁, ẑ₁)', value: formatNumber(stats.corr) },
-        { label: 'p(ẑ) = p(z)', value: same ? 'yes' : 'no' },
+        { label: 'angle $\\alpha$', value: `${formatNumber((angle * 180) / Math.PI)}°` },
+        { label: 'excess kurtosis of $z_1$', value: formatNumber(stats.kz) },
+        { label: 'excess kurtosis of $\\hat z_1$', value: formatNumber(stats.kh) },
+        { label: '$\\corr(z_1, \\hat z_1)$', value: formatNumber(stats.corr) },
+        { label: '$p(\\hat z) = p(z)$', value: same ? 'yes' : 'no' },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

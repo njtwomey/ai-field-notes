@@ -122,7 +122,7 @@ export function M2Explorer() {
               ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
               centre: 0,
               range: [-0.5, 0.5],
-              label: 'q(class 1 | x) − ½',
+              label: '$q(\\text{class } 1 \\mid x) - \\tfrac{1}{2}$',
               opacity: training ? 0.25 : 0.45,
             }),
             contours(field, { x: GRID.xs, y: GRID.ys, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -157,11 +157,17 @@ export function M2Explorer() {
               .filter((p) => p.x.length > 0),
           ),
           lines([
-            ...(curves ?? []).map((c, k) => ({ name: `decoder, y = ${k}`, x: c.x, y: c.y, colour: slot(k), width: 2 })),
+            ...(curves ?? []).map((c, k) => ({
+              name: `decoder, $y$ = ${k}`,
+              x: c.x,
+              y: c.y,
+              colour: slot(k),
+              width: 2,
+            })),
             ...(pair
               ? [
                   {
-                    name: `same z = ${z.toFixed(1)}, both labels`,
+                    name: `same $z$ = ${z.toFixed(1)}, both labels`,
                     x: [pair.x0, pair.x1],
                     y: [pair.y0, pair.y1],
                     colour: t.fg,
@@ -174,7 +180,7 @@ export function M2Explorer() {
             pair ? [{ name: 'decoded pair', x: [pair.x0, pair.x1], y: [pair.y0, pair.y1], colour: t.fg, size: 9 }] : [],
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } },
       )
     },
     [surface, problem, curves, pair, z, t],
@@ -185,7 +191,7 @@ export function M2Explorer() {
       width="fill"
       height="auto"
       title="M2 on two waves"
-      caption={`Two hundred points on two parallel sine waves (the class sets the offset, a shared style variable t the position along the wave), with ${perClass} labelled point${perClass === 1 ? '' : 's'} per class (large marks); small marks are unlabelled points coloured by their true class. M2 has a classifier q(y | x), an encoder q(z | x, y) and a decoder p(x | y, z) with a one-dimensional code z, all with two hidden layers of 32 units, trained with Adam on the labelled bound, the unlabelled bound (summed over both classes, weighted by q) and α times the labelled cross-entropy. The shading is the classifier's q(class 1 | x) − ½ with its boundary in ink. The two coloured curves are the decoder's means for z from −2.5 to 2.5, one per class: the model has learned one wave per label, and z moves along it. The two ink points joined by a segment decode the same z with each label, Kingma et al.'s analogy: the same style, either class. Drag the point on the class-0 curve to move z; its partner on the class-1 curve follows. The baseline is the same classifier network trained on the labelled points alone. With α / N = 0.1, Kingma et al.'s setting, the labelled term is too weak on this small problem and the run can attach the classes the wrong way round (try seed 5).`}
+      caption={`Two hundred points on two parallel sine waves (the class sets the offset, a shared style variable $t$ the position along the wave), with ${perClass} labelled point${perClass === 1 ? '' : 's'} per class (large marks); small marks are unlabelled points coloured by their true class. M2 has a classifier $q(y \\mid x)$, an encoder $q(z \\mid x, y)$ and a decoder $p(x \\mid y, z)$ with a one-dimensional code $z$, all with two hidden layers of 32 units, trained with Adam on the labelled bound, the unlabelled bound (summed over both classes, weighted by $q$) and $\\alpha$ times the labelled cross-entropy. The shading is the classifier's $q(\\text{class } 1 \\mid x) - \\tfrac{1}{2}$ with its boundary in ink. The two coloured curves are the decoder's means for $z$ from −2.5 to 2.5, one per class: the model has learned one wave per label, and $z$ moves along it. The two ink points joined by a segment decode the same $z$ with each label, Kingma et al.'s analogy: the same style, either class. Drag the point on the class-0 curve to move $z$; its partner on the class-1 curve follows. The baseline is the same classifier network trained on the labelled points alone. With $\\alpha / N = 0.1$, Kingma et al.'s setting, the labelled term is too weak on this small problem and the run can attach the classes the wrong way round (try seed 5).`}
       controls={
         <>
           <NumberField
@@ -199,7 +205,7 @@ export function M2Explorer() {
             ladder={[1, 2, 4, 10]}
           />
           <NumberField
-            label="classification weight α / N"
+            label="classification weight $\alpha / N$"
             value={classWeight}
             onChange={(v) => set({ classWeight: v })}
             min={0}

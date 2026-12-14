@@ -72,7 +72,7 @@ export function HarmonicPropagation() {
     return { L, U, pred, accuracy, nn, undecided: U.filter((i) => Math.abs(f[i] - 0.5) < 1e-3).length }
   }, [data, labelsPerClass, width])
 
-  const axes = { x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } }
+  const axes = { x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } }
   const buildBefore = useCallback(
     (fig: Figure) => {
       const lab = [0, 1].map((c) => r.L.filter((i) => data.label[i] === c))
@@ -133,7 +133,7 @@ export function HarmonicPropagation() {
       width="fill"
       height="auto"
       title="Label propagation on two moons"
-      caption="Three hundred points on two interleaved half-circles, of which only a few per class are labelled (left). The graph joins every pair of points with weight exp(−d²/2σ²). The harmonic solution gives each unlabelled point the weighted average score of its neighbours, so labels flow along the dense moons rather than across the gap (right; diamonds are the labelled points). A supervised 1-nearest-neighbour rule using only the labelled points cuts straight across the moons. Too large a σ joins the moons and labels leak across; too small a σ disconnects the graph and leaves points undecided."
+      caption="Three hundred points on two interleaved half-circles, of which only a few per class are labelled (left). The graph joins every pair of points at distance $d$ with weight $\exp(-d^2 / 2\sigma^2)$. The harmonic solution gives each unlabelled point the weighted average score of its neighbours, so labels flow along the dense moons rather than across the gap (right; diamonds are the labelled points). A supervised 1-nearest-neighbour rule using only the labelled points cuts straight across the moons. Too large a $\sigma$ joins the moons and labels leak across; too small a $\sigma$ disconnects the graph and leaves points undecided."
       controls={
         <>
           <NumberField
@@ -146,7 +146,7 @@ export function HarmonicPropagation() {
             integer
           />
           <NumberField
-            label="kernel width σ"
+            label="kernel width $\sigma$"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.01}

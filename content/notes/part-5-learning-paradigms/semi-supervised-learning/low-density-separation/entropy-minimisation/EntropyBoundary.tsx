@@ -155,7 +155,7 @@ export function EntropyBoundary() {
               ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
               centre: 0,
               range: [-0.5, 0.5],
-              label: 'P(class 1) − ½',
+              label: '$P(\\text{class } 1) - \\tfrac{1}{2}$',
               opacity: 0.5,
             }),
             contours(p1, { x: grid.gx, y: grid.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -197,7 +197,7 @@ export function EntropyBoundary() {
               .filter((s) => s.x.length > 0),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: setup.x }, y: { label: 'x₂', limits: setup.y } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: setup.x }, y: { label: '$x_2$', limits: setup.y } },
       )
     },
     [surface, split, data, setup, slots],
@@ -209,12 +209,12 @@ export function EntropyBoundary() {
           lines([
             { name: 'mean entropy (bits)', x: LAMBDAS, y: run.entropyBits, colour: slots[2], width: 2 },
             { name: 'unlabelled accuracy', x: LAMBDAS, y: run.accuracy, colour: t.fg, width: 2 },
-            { name: 'chosen λ', x: [lambda, lambda], y: [0, 1.02], colour: t.muted, width: 1, opacity: 0.7 },
+            { name: 'chosen $\\lambda$', x: [lambda, lambda], y: [0, 1.02], colour: t.muted, width: 1, opacity: 0.7 },
           ]),
         ],
         {
           figure: f,
-          x: { label: 'entropy weight λ', limits: [0, LAMBDA_MAX] },
+          x: { label: 'entropy weight $\\lambda$', limits: [0, LAMBDA_MAX] },
           y: { label: 'value', limits: [0, 1.02] },
         },
       ),
@@ -226,7 +226,7 @@ export function EntropyBoundary() {
       width="fill"
       height="auto"
       title="Entropy minimisation moves the boundary into the gap"
-      caption="Left: two hundred points, two per class labelled (large markers); small markers show the true class of the unlabelled points, and the shading is the model's P(class 1) − ½ with the boundary in ink. Drag any labelled point: it snaps to the nearest point of its class. The slider sets the weight λ of the mean entropy of the unlabelled predictions; λ = 0 is plain L2-penalised logistic regression on the four labels. Each λ is fitted by L-BFGS from the solution at the previous λ, increasing λ in steps of 0.1. Right: along that path, the mean entropy of the unlabelled predictions in bits (falling) and the accuracy on the unlabelled points. With the default labels the boundary leaves the moons' tips and settles in the gap. Move a labelled point of each class onto the far ends of the moons and the path stalls in a boundary that cuts each moon: the entropy is low there too, because only a few points lie near it."
+      caption="Left: two hundred points, two per class labelled (large markers); small markers show the true class of the unlabelled points, and the shading is the model's $P(\text{class } 1) - \tfrac{1}{2}$ with the boundary in ink. Drag any labelled point: it snaps to the nearest point of its class. The slider sets the weight $\lambda$ of the mean entropy of the unlabelled predictions; $\lambda = 0$ is plain L2-penalised logistic regression on the four labels. Each $\lambda$ is fitted by L-BFGS from the solution at the previous $\lambda$, increasing $\lambda$ in steps of 0.1. Right: along that path, the mean entropy of the unlabelled predictions in bits (falling) and the accuracy on the unlabelled points. With the default labels the boundary leaves the moons' tips and settles in the gap. Move a labelled point of each class onto the far ends of the moons and the path stalls in a boundary that cuts each moon: the entropy is low there too, because only a few points lie near it."
       controls={
         <>
           <Select label="data set" value={key} options={DATA} onChange={(v) => set({ data: v })} />
@@ -252,7 +252,7 @@ export function EntropyBoundary() {
             />
           )}
           <NumberField
-            label="entropy weight λ"
+            label="entropy weight $\lambda$"
             value={state.lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -271,7 +271,7 @@ export function EntropyBoundary() {
         </>
       }
       readouts={[
-        { label: 'λ', value: formatNumber(lambda) },
+        { label: '$\\lambda$', value: formatNumber(lambda) },
         { label: 'unlabelled accuracy', value: formatNumber(run.accuracy[lambdaIndex]) },
         { label: 'mean entropy (bits)', value: formatNumber(run.entropyBits[lambdaIndex]) },
         { label: 'labelled cross-entropy (nats)', value: fit ? formatNumber(fit.crossEntropy) : '…' },

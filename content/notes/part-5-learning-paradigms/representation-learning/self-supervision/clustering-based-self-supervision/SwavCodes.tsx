@@ -81,7 +81,7 @@ export function SwavCodes() {
               name: 'prototype labels',
               x: protos.map((p) => 1.2 * Math.cos(p)),
               y: protos.map((p) => 1.2 * Math.sin(p)),
-              labels: INDEX.map((k) => `c${k + 1}`),
+              labels: INDEX.map((k) => `$c_${k + 1}$`),
               labelPosition: 'inside',
               symbol: 'none',
               colour: t.fg,
@@ -114,7 +114,7 @@ export function SwavCodes() {
           ),
           lines([
             {
-              name: 'equal share, 1/K',
+              name: 'equal share, $1/K$',
               x: [-0.6, PROTOTYPES - 0.4],
               y: [1 / PROTOTYPES, 1 / PROTOTYPES],
               colour: t.fg,
@@ -140,12 +140,12 @@ export function SwavCodes() {
       width="fill"
       height="auto"
       title="Sinkhorn iterations spread a batch over the prototypes"
-      caption={`${BATCH} embeddings (dots, about two thirds crowded near one direction) and ${PROTOTYPES} prototypes c₁, c₂, c₃ are unit vectors in the plane; the score of a point and a prototype is their cosine. Step 0 gives each point the softmax of its scores at temperature ε, so most points take the prototype nearest the crowd. Each later step is one more Sinkhorn iteration of entropic optimal transport with every point weighted 1/${BATCH} and every prototype 1/${PROTOTYPES}; a point's code is its row of the plan, scaled to sum to 1. Left: the dots coloured by the largest entry of their code. Right: the mean code entry per prototype (bars), the softmax share at step 0 (diamonds) and the equal share 1/K (dashed). Drag the prototypes round the circle; play or scrub the iterations. The iterations move the points on the edge of the crowd to the other prototypes until each prototype holds a third of the batch. A smaller ε gives sharper codes and needs more iterations to balance them.`}
+      caption={`${BATCH} embeddings (dots, about two thirds crowded near one direction) and ${PROTOTYPES} prototypes $c_1$, $c_2$, $c_3$ are unit vectors in the plane; the score of a point and a prototype is their cosine. Step 0 gives each point the softmax of its scores at temperature $\\varepsilon$, so most points take the prototype nearest the crowd. Each later step is one more Sinkhorn iteration of entropic optimal transport with every point weighted 1/${BATCH} and every prototype 1/${PROTOTYPES}; a point's code is its row of the plan, scaled to sum to 1. Left: the dots coloured by the largest entry of their code. Right: the mean code entry per prototype (bars), the softmax share at step 0 (diamonds) and the equal share $1/K$ (dashed). Drag the prototypes round the circle; play or scrub the iterations. The iterations move the points on the edge of the crowd to the other prototypes until each prototype holds a third of the batch. A smaller $\\varepsilon$ gives sharper codes and needs more iterations to balance them.`}
       playback={playback}
       controls={
         <>
           <NumberField
-            label="temperature ε"
+            label="temperature $\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0.02}

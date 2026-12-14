@@ -74,7 +74,7 @@ export function WeightedLogisticFit() {
             { name: 'unweighted fit', x: S, y: logisticCurve(plain[0], plain[1]), colour: t.tab0 },
             { name: 'weighted fit', x: S, y: logisticCurve(weighted[0], weighted[1]), colour: t.tab1 },
             {
-              name: 'weighted, intercept − log w',
+              name: 'weighted, intercept $- \\log w$',
               x: S,
               y: logisticCurve(weighted[0], weighted[1] - shift),
               colour: t.tab2,
@@ -84,8 +84,8 @@ export function WeightedLogisticFit() {
         ],
         {
           figure: fig,
-          x: { label: 'score s', limits: [-4, 6] },
-          y: { label: 'P(y = 1 | s)', limits: [-0.05, 1.05] },
+          x: { label: 'score $s$', limits: [-4, 6] },
+          y: { label: '$P(y = 1 \\mid s)$', limits: [-0.05, 1.05] },
         },
       ),
     [data, truth, plain, weighted, shift, t],
@@ -96,11 +96,11 @@ export function WeightedLogisticFit() {
       width="fill"
       height="auto"
       title="Class weights move the intercept"
-      caption={`${N} simulated scores: negatives N(0, 1), positives N(2, σ²). Logistic regression is fitted without weights and with weight w on each positive. With σ = 1 the true posterior is logistic, the two fits have the same slope, and subtracting log w from the weighted intercept recovers the unweighted curve. Switch on the misspecified model (σ = 0.5): the true posterior is no longer logistic, and the weight now changes the slope too.`}
+      caption={`${N} simulated scores: negatives $\\Gauss(0, 1)$, positives $\\Gauss(2, \\sigma^2)$. Logistic regression is fitted without weights and with weight $w$ on each positive. With $\\sigma = 1$ the true posterior is logistic, the two fits have the same slope, and subtracting $\\log w$ from the weighted intercept recovers the unweighted curve. Switch on the misspecified model ($\\sigma = 0.5$): the true posterior is no longer logistic, and the weight now changes the slope too.`}
       controls={
         <>
           <NumberField
-            label="prevalence π"
+            label="prevalence $\pi$"
             value={state.pi}
             onChange={(v) => set({ pi: v })}
             min={0.01}
@@ -108,7 +108,7 @@ export function WeightedLogisticFit() {
             step={0.01}
           />
           <NumberField
-            label="weight on positives w"
+            label="weight on positives $w$"
             value={state.w}
             onChange={(v) => set({ w: v })}
             min={1}
@@ -117,7 +117,7 @@ export function WeightedLogisticFit() {
             integer
           />
           <Toggle
-            label="misspecified (σ = 0.5)"
+            label="misspecified ($\sigma = 0.5$)"
             value={state.misspecified}
             onChange={(v) => set({ misspecified: v })}
           />
@@ -128,7 +128,7 @@ export function WeightedLogisticFit() {
         { label: 'unweighted slope, intercept', value: `${formatNumber(plain[0])}, ${formatNumber(plain[1])}` },
         { label: 'weighted slope, intercept', value: `${formatNumber(weighted[0])}, ${formatNumber(weighted[1])}` },
         { label: 'intercept change', value: formatNumber(weighted[1] - plain[1]) },
-        { label: 'log w', value: formatNumber(shift) },
+        { label: '$\\log w$', value: formatNumber(shift) },
       ]}
     >
       <ResponsiveChart aspect={720 / 340} narrowAspect={1.2} build={build} />

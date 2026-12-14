@@ -90,7 +90,7 @@ export function FrozenOrFineTuned() {
         ],
         {
           figure: fig,
-          x: { label: 'labelled target examples n', scale: 'log', limits: [LABEL_GRID[0] ?? 4, LARGE] },
+          x: { label: 'labelled target examples $n$', scale: 'log', limits: [LABEL_GRID[0] ?? 4, LARGE] },
           y: { label: 'target test accuracy', limits: [0.5, 1] },
         },
       ),
@@ -106,11 +106,11 @@ export function FrozenOrFineTuned() {
       width="fill"
       height="auto"
       title="Freeze the encoder or fine-tune it"
-      caption={`Inputs are standard Gaussian vectors in ${INPUT_DIM} dimensions. An encoder of ${FEATURES} linear features is pretrained on four source tasks, each the sign of the input along one direction u₀ to u₃. The target task is the sign along w = cos γ (u₀ + u₁)/√2 + sin γ u₄, so the angle γ measures how much of the target lies outside what pretraining taught. Each route trains with SGD (momentum 0.9) on n labelled target examples; each point is the test accuracy on 2000 fresh inputs, averaged over ${REPEATS} draws of the labelled set. The dashed line is the accuracy of the best linear probe on the pretrained features, 1 − θ/π for the angle θ between w and the features' span. With γ = 0 the probe leads up to about 128 labels, and fine-tuning passes it at 256 by correcting the pretrained features, which miss part of w. At γ = 30° the probe stops at its ceiling while fine-tuning learns u₄ from a few dozen labels. Probing then fine-tuning usually lands between the two and matches fine-tuning at 256 labels. Training from scratch catches up with fine-tuning only at 128 to 256 labels.`}
+      caption={`Inputs are standard Gaussian vectors in ${INPUT_DIM} dimensions. An encoder of ${FEATURES} linear features is pretrained on four source tasks, each the sign of the input along one direction $u_0$ to $u_3$. The target task is the sign along $w = \\cos\\gamma \\, (u_0 + u_1)/\\sqrt{2} + \\sin\\gamma \\, u_4$, so the angle $\\gamma$ measures how much of the target lies outside what pretraining taught. Each route trains with SGD (momentum 0.9) on $n$ labelled target examples; each point is the test accuracy on 2000 fresh inputs, averaged over ${REPEATS} draws of the labelled set. The dashed line is the accuracy of the best linear probe on the pretrained features, $1 - \\theta/\\pi$ for the angle $\\theta$ between $w$ and the features' span. With $\\gamma = 0$ the probe leads up to about 128 labels, and fine-tuning passes it at 256 by correcting the pretrained features, which miss part of $w$. At $\\gamma$ = 30° the probe stops at its ceiling while fine-tuning learns $u_4$ from a few dozen labels. Probing then fine-tuning usually lands between the two and matches fine-tuning at 256 labels. Training from scratch catches up with fine-tuning only at 128 to 256 labels.`}
       controls={
         <>
           <NumberField
-            label="angle γ of the target outside the pretrained span (degrees)"
+            label="angle $\gamma$ of the target outside the pretrained span (degrees)"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}

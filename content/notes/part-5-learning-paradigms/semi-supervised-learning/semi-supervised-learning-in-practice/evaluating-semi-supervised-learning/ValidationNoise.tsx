@@ -38,7 +38,7 @@ export function ValidationNoise() {
         [
           lines([
             { name: 'uncorrelated errors', x: NS, y: curves.zero, colour: t.tab0, dash: 'dashed' },
-            { name: 'chosen correlation ρ', x: NS, y: curves.chosen, colour: t.tab0 },
+            { name: 'chosen correlation $\\rho$', x: NS, y: curves.chosen, colour: t.tab0 },
             {
               name: '95%',
               x: [N_MIN, N_MAX],
@@ -64,7 +64,7 @@ export function ValidationNoise() {
       width="fill"
       height="auto"
       title="Small validation sets cannot rank close methods"
-      caption="Two models have true accuracies a and a + Δ. A validation set of n points measures each; the measured difference is approximately normal with mean Δ and variance (a(1 − a) + b(1 − b) − 2ρ√(a(1 − a)b(1 − b)))/n, where b = a + Δ and ρ is the correlation between the two models' per-point errors. The curves give the probability that the better model also measures better, for uncorrelated errors (dashed) and for the chosen ρ (solid). Drag the vertical line to set n. With a = 0.9 and Δ = 0.01, a validation set of 250 points ranks the models correctly about two times in three; about 4,700 points are needed for 95%, and Hoeffding's bound asks for about 18,000 to pin each accuracy to ±Δ."
+      caption="Two models have true accuracies $a$ and $a + \Delta$. A validation set of $n$ points measures each; the measured difference is approximately normal with mean $\Delta$ and variance $\big(a(1 - a) + b(1 - b) - 2\rho\sqrt{a(1 - a)\,b(1 - b)}\big)/n$, where $b = a + \Delta$ and $\rho$ is the correlation between the two models' per-point errors. The curves give the probability that the better model also measures better, for uncorrelated errors (dashed) and for the chosen $\rho$ (solid). Drag the vertical line to set $n$. With $a = 0.9$ and $\Delta = 0.01$, a validation set of 250 points ranks the models correctly about two times in three; about 4,700 points are needed for 95%, and Hoeffding's bound asks for about 18,000 to pin each accuracy to $\pm\Delta$."
       controls={
         <>
           <NumberField
@@ -76,7 +76,7 @@ export function ValidationNoise() {
             step={0.01}
           />
           <NumberField
-            label="true gap Δ"
+            label="true gap $\Delta$"
             value={gap}
             onChange={(v) => set({ gap: v })}
             min={0.001}
@@ -85,7 +85,7 @@ export function ValidationNoise() {
             ladder={[0.005, 0.01, 0.02, 0.05]}
           />
           <NumberField
-            label="correlation of the two models’ errors ρ"
+            label="correlation of the two models’ errors $\rho$"
             value={rho}
             onChange={(v) => set({ correlation: v })}
             min={0}
@@ -96,9 +96,9 @@ export function ValidationNoise() {
       }
       readouts={[
         { label: 'P(correct ranking) at n', value: formatNumber(correct(rho, [n])[0]) },
-        { label: 'n for 95%, ρ = 0', value: formatNumber(Math.ceil(needed(0))) },
-        { label: 'n for 95%, chosen ρ', value: formatNumber(Math.ceil(needed(rho))) },
-        { label: 'Hoeffding n for ±Δ at 95%', value: formatNumber(Math.ceil(hoeffding)) },
+        { label: '$n$ for 95%, $\\rho = 0$', value: formatNumber(Math.ceil(needed(0))) },
+        { label: '$n$ for 95%, chosen $\\rho$', value: formatNumber(Math.ceil(needed(rho))) },
+        { label: 'Hoeffding $n$ for $\\pm\\Delta$ at 95%', value: formatNumber(Math.ceil(hoeffding)) },
       ]}
     >
       <ResponsiveChart

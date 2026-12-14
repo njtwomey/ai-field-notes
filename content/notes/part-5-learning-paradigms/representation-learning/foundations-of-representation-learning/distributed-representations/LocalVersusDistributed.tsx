@@ -102,8 +102,8 @@ export function LocalVersusDistributed() {
         ],
         {
           figure: fig,
-          x: { label: 'input x₁', limits: LIMITS },
-          y: { label: 'input x₂', limits: LIMITS },
+          x: { label: 'input $x_1$', limits: LIMITS },
+          y: { label: 'input $x_2$', limits: LIMITS },
           aspect: 'equal',
         },
       )
@@ -128,8 +128,8 @@ export function LocalVersusDistributed() {
         ],
         {
           figure: fig,
-          x: { label: 'input x₁', limits: LIMITS },
-          y: { label: 'input x₂', limits: LIMITS },
+          x: { label: 'input $x_1$', limits: LIMITS },
+          y: { label: 'input $x_2$', limits: LIMITS },
           aspect: 'equal',
         },
       ),
@@ -141,17 +141,17 @@ export function LocalVersusDistributed() {
       width="fill"
       height="auto"
       title={`Regions told apart by ${n} units: distributed against local`}
-      caption={`Inputs are points in the square. Left, a distributed code: each of ${n} binary features records which side of one line a point lies on, so a point's code is an ${n}-bit vector and every region cut out by the lines has its own code. Shading counts the active features. Right, a local code: each of ${n} units is a prototype, and a point activates only the unit of its nearest prototype, so the code is one-hot and there are ${n} regions. With the same number of units the distributed code separates ${distributed.regions} regions in view, against ${local.regions} for the local code. Lines in general position cut the plane into at most 1 + n + n(n − 1)/2 regions, ${maxRegions(n)} for n = ${n}, out of the 2ⁿ = ${2 ** n} codes the features could take; in d input dimensions the count grows as nᵈ. Drag the line endpoints or the prototypes.`}
+      caption={`Inputs are points in the square. Left, a distributed code: each of ${n} binary features records which side of one line a point lies on, so a point's code is an ${n}-bit vector and every region cut out by the lines has its own code. Shading counts the active features. Right, a local code: each of ${n} units is a prototype, and a point activates only the unit of its nearest prototype, so the code is one-hot and there are ${n} regions. With the same number of units the distributed code separates ${distributed.regions} regions in view, against ${local.regions} for the local code. Lines in general position cut the plane into at most $1 + n + n(n - 1)/2$ regions, ${maxRegions(n)} for $n$ = ${n}, out of the $2^n$ = ${2 ** n} codes the features could take; in $d$ input dimensions the count grows as $n^d$. Drag the line endpoints or the prototypes.`}
       controls={
         <>
-          <NumberField label="units n" value={n} onChange={(v) => set({ n: v })} min={1} max={6} step={1} integer />
+          <NumberField label="units $n$" value={n} onChange={(v) => set({ n: v })} min={1} max={6} step={1} integer />
           <Toggle label="show codes" value={showCodes} onChange={(v) => set({ showCodes: v })} />
         </>
       }
       readouts={[
         { label: 'regions, distributed', value: String(distributed.regions) },
-        { label: 'most possible with n lines', value: String(maxRegions(n)) },
-        { label: 'codes, 2ⁿ', value: String(2 ** n) },
+        { label: 'most possible with $n$ lines', value: String(maxRegions(n)) },
+        { label: 'codes, $2^n$', value: String(2 ** n) },
         { label: 'regions, local', value: String(local.regions) },
       ]}
     >

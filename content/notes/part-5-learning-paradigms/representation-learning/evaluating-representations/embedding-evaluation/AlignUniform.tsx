@@ -114,7 +114,7 @@ export function AlignUniform() {
       controls={
         <>
           <NumberField
-            label="InfoNCE temperature τ"
+            label="InfoNCE temperature $\tau$"
             value={tau}
             onChange={(v) => set({ logTau: clampLogTau(Math.log10(v)) })}
             min={0.01}

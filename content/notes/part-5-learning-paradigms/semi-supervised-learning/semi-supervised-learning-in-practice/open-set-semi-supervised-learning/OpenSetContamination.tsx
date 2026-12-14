@@ -181,7 +181,7 @@ export function OpenSetContamination() {
         ],
         {
           figure: fig,
-          x: { label: 'share ρ from the unseen class', limits: [0, 0.9] },
+          x: { label: 'share $\\rho$ from the unseen class', limits: [0, 0.9] },
           y: { label: 'test error on the known classes', limits: [0, 0.5] },
         },
       )
@@ -194,12 +194,12 @@ export function OpenSetContamination() {
       width="fill"
       height="auto"
       title="An unseen class in the unlabelled data"
-      caption="Two known classes on the line (means ∓1.2, standard deviation 0.6) with a few labels each, and 300 unlabelled points of which a share ρ comes from an unseen class (standard deviation 0.5). Semi-supervised EM fits one Gaussian per known class. Left: the true densities (dashed: the known classes and, in grey, the unseen one), the fitted class Gaussians (solid) and the fitted boundary (ink), with the unlabelled points as ticks along the bottom: grey ticks are used, red ticks are removed by the novelty filter, which drops a point when a chi-squared test against the nearest labelled class mean rejects it at level α. Drag the vertical line to move the unseen class. Right: exact test error on the known classes, averaged over 8 samples, for EM on all unlabelled points, EM on the filtered points, and the labels alone (dashed); drag the vertical line to set ρ. An unseen class far from both known classes is absorbed by the nearer class's Gaussian, which stretches towards it and moves the boundary; the filter removes most of its points. An unseen class close to a known class, or between the two, passes the filter and still does harm."
+      caption="Two known classes on the line (means $\mp 1.2$, standard deviation 0.6) with a few labels each, and 300 unlabelled points of which a share $\rho$ comes from an unseen class (standard deviation 0.5). Semi-supervised EM fits one Gaussian per known class. Left: the true densities (dashed: the known classes and, in grey, the unseen one), the fitted class Gaussians (solid) and the fitted boundary (ink), with the unlabelled points as ticks along the bottom: grey ticks are used, red ticks are removed by the novelty filter, which drops a point when a chi-squared test against the nearest labelled class mean rejects it at level $\alpha$. Drag the vertical line to move the unseen class. Right: exact test error on the known classes, averaged over 8 samples, for EM on all unlabelled points, EM on the filtered points, and the labels alone (dashed); drag the vertical line to set $\rho$. An unseen class far from both known classes is absorbed by the nearer class's Gaussian, which stretches towards it and moves the boundary; the filter removes most of its points. An unseen class close to a known class, or between the two, passes the filter and still does harm."
       controls={
         <>
           <Select label="EM trains on" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="novelty filter level α"
+            label="novelty filter level $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={1e-6}

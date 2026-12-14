@@ -203,7 +203,7 @@ export function MisspecifiedEm() {
         [
           lines([
             {
-              name: `semi-supervised EM, λ = ${formatNumber(lambda)}`,
+              name: `semi-supervised EM, $\\lambda$ = ${formatNumber(lambda)}`,
               x: curve ? U_GRID : [],
               y: curve?.ssl ?? [],
               colour: t.tab2,
@@ -249,7 +249,7 @@ export function MisspecifiedEm() {
       width="fill"
       height="auto"
       title="Unlabelled data pull a wrong model further from the truth"
-      caption="A two-class problem on the line with equal priors, fitted by semi-supervised EM with one Gaussian per class. Left: the true class densities times ½ (dashed), the fitted ones (solid) and the fitted boundary (ink), for one sample with the chosen numbers of labelled (dots) and unlabelled points (ticks). The player steps through EM from iteration 0, the fit to the labels alone. Right: the exact test error after EM, averaged over 12 samples, against the number of unlabelled points; the dashed line is the labels alone and the dotted one the Bayes error. Drag the vertical line to set the number of unlabelled points. When each class is one Gaussian, more unlabelled points move the error towards the Bayes error. When class 0 has two modes, EM spends one Gaussian on each cluster of the input density, names the right-hand cluster class 1 and misclassifies class 0's right mode: with 4 labels per class the error rises from 0.22 to about 0.26, and with 30 labels per class from 0.12 to about 0.26. When class 0 is skewed, a few hundred unlabelled points help with 4 labels per class and more of them hurt. A small λ delays the rise; it does not stop it."
+      caption="A two-class problem on the line with equal priors, fitted by semi-supervised EM with one Gaussian per class. Left: the true class densities times $\tfrac{1}{2}$ (dashed), the fitted ones (solid) and the fitted boundary (ink), for one sample with the chosen numbers of labelled (dots) and unlabelled points (ticks). The player steps through EM from iteration 0, the fit to the labels alone. Right: the exact test error after EM, averaged over 12 samples, against the number of unlabelled points; the dashed line is the labels alone and the dotted one the Bayes error. Drag the vertical line to set the number of unlabelled points. When each class is one Gaussian, more unlabelled points move the error towards the Bayes error. When class 0 has two modes, EM spends one Gaussian on each cluster of the input density, names the right-hand cluster class 1 and misclassifies class 0's right mode: with 4 labels per class the error rises from 0.22 to about 0.26, and with 30 labels per class from 0.12 to about 0.26. When class 0 is skewed, a few hundred unlabelled points help with 4 labels per class and more of them hurt. A small $\lambda$ delays the rise; it does not stop it."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -265,7 +265,7 @@ export function MisspecifiedEm() {
               ladder={[2, 4, 10, 30]}
             />
             <NumberField
-              label="weight λ of the unlabelled data"
+              label="weight $\lambda$ of the unlabelled data"
               value={lambda}
               onChange={(v) => set({ lambda: v })}
               min={0}

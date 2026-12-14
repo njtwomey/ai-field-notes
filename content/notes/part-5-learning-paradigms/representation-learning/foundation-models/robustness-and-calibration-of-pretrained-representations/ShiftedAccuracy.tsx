@@ -69,7 +69,7 @@ export function ShiftedAccuracy() {
       { route: 'probe', name: 'linear probe', colour: t.tab0 },
       { route: 'fine-tune', name: 'fine-tune', colour: t.tab1 },
       { route: 'probe-then-fine-tune', name: 'probe, then fine-tune', colour: t.tab2 },
-      { route: 'wise-ft', name: `WiSE-FT, α = ${WISE_ALPHA}`, colour: t.tab4 },
+      { route: 'wise-ft', name: `WiSE-FT, $\\alpha$ = ${WISE_ALPHA}`, colour: t.tab4 },
     ],
     [t],
   )
@@ -99,7 +99,7 @@ export function ShiftedAccuracy() {
       cartesian([curves('accuracy')], {
         figure: fig,
         title: 'accuracy',
-        x: { label: 'shift s', limits: [0, MAX_SHIFT] },
+        x: { label: 'shift $s$', limits: [0, MAX_SHIFT] },
         y: { label: 'test accuracy', limits: [0.5, 1] },
       }),
     [curves],
@@ -110,7 +110,7 @@ export function ShiftedAccuracy() {
       cartesian([curves('ece')], {
         figure: fig,
         title: 'calibration',
-        x: { label: 'shift s', limits: [0, MAX_SHIFT] },
+        x: { label: 'shift $s$', limits: [0, MAX_SHIFT] },
         y: { label: 'expected calibration error', limits: [0, eceTop] },
         legend: false,
       }),
@@ -126,11 +126,11 @@ export function ShiftedAccuracy() {
       width="fill"
       height="auto"
       title="Fine-tuning gains in distribution and loses under shift"
-      caption={`The pretrained encoder and the target direction w are those of the figure in the note on fine-tuning (angle γ outside the pretrained span). Here the n labelled training inputs lie in a ${SPAN_DIM}-dimensional subspace S of the ${INPUT_DIM}-dimensional input space, chosen to contain the direction u₄ that pretraining missed, so fine-tuning can learn it. A test input at shift s is a standard Gaussian in S plus s times a standard Gaussian in the ${INPUT_DIM - SPAN_DIM} directions orthogonal to S, labelled by the sign along w as before. Each route trains with SGD (momentum 0.9); WiSE-FT averages the parameters of the probe model and of the model fine-tuned from it. Fine-tuning changes the encoder only inside S (readout), so shifted inputs meet unchanged features and a head fitted to changed ones: its accuracy falls below the probe's between s = 1 and s = 1.5, and its calibration error rises. The probe's accuracy rises with s because the shifted inputs carry more of u₀ and u₁, which its features read. Drag the line marked s to read the values at one shift.`}
+      caption={`The pretrained encoder and the target direction $w$ are those of the figure in the note on fine-tuning (angle $\\gamma$ outside the pretrained span). Here the $n$ labelled training inputs lie in a ${SPAN_DIM}-dimensional subspace $S$ of the ${INPUT_DIM}-dimensional input space, chosen to contain the direction $u_4$ that pretraining missed, so fine-tuning can learn it. A test input at shift $s$ is a standard Gaussian in $S$ plus $s$ times a standard Gaussian in the ${INPUT_DIM - SPAN_DIM} directions orthogonal to $S$, labelled by the sign along $w$ as before. Each route trains with SGD (momentum 0.9); WiSE-FT averages the parameters of the probe model and of the model fine-tuned from it. Fine-tuning changes the encoder only inside $S$ (readout), so shifted inputs meet unchanged features and a head fitted to changed ones: its accuracy falls below the probe's between $s = 1$ and $s = 1.5$, and its calibration error rises. The probe's accuracy rises with $s$ because the shifted inputs carry more of $u_0$ and $u_1$, which its features read. Drag the vertical line on the accuracy panel to read the values at one shift.`}
       controls={
         <>
           <NumberField
-            label="angle γ of the target outside the pretrained span (degrees)"
+            label="angle $\gamma$ of the target outside the pretrained span (degrees)"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}
@@ -138,7 +138,7 @@ export function ShiftedAccuracy() {
             ladder={[0, 20, 45]}
           />
           <NumberField
-            label="labelled training examples n"
+            label="labelled training examples $n$"
             value={labels}
             onChange={(v) => set({ labels: v })}
             min={8}
@@ -165,7 +165,7 @@ export function ShiftedAccuracy() {
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <NumberField
-            label="shift s to read"
+            label="shift $s$ to read"
             value={at}
             onChange={(v) => set({ at: v })}
             min={0}
@@ -175,10 +175,10 @@ export function ShiftedAccuracy() {
         </>
       }
       readouts={[
-        { label: 'accuracy at s: probe, fine-tune, probe then fine-tune, WiSE-FT', value: row('accuracy') },
-        { label: 'calibration error at s, same order', value: row('ece') },
+        { label: 'accuracy at $s$: probe, fine-tune, probe then fine-tune, WiSE-FT', value: row('accuracy') },
+        { label: 'calibration error at $s$, same order', value: row('ece') },
         {
-          label: 'change of the encoder by fine-tuning, inside S and outside S',
+          label: 'change of the encoder by fine-tuning, inside $S$ and outside $S$',
           value: run
             ? `${formatNumber(run.featureChange.inside)}, ${formatNumber(run.featureChange.outside)}`
             : pending,

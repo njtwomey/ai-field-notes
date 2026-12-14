@@ -23,7 +23,7 @@ const SHAPES = [
 const RULES = [
   { value: 'knn', label: 'k-nearest neighbours (either)' },
   { value: 'mutual-knn', label: 'mutual k-nearest neighbours' },
-  { value: 'epsilon', label: 'ε-ball' },
+  { value: 'epsilon', label: '$\\varepsilon$-ball' },
   { value: 'b-matching', label: 'b-matching (greedy)' },
   { value: 'full', label: 'full graph' },
 ] as const
@@ -134,8 +134,8 @@ export function GraphBuilder() {
         {
           figure: f,
           aspect: 'equal',
-          x: { label: 'x₁', limits: shape === 'moons' ? [-1.5, 2.5] : [-1.4, 1.4] },
-          y: { label: 'x₂', limits: shape === 'moons' ? [-1, 1.5] : [-1.4, 1.4] },
+          x: { label: '$x_1$', limits: shape === 'moons' ? [-1.5, 2.5] : [-1.4, 1.4] },
+          y: { label: '$x_2$', limits: shape === 'moons' ? [-1, 1.5] : [-1.4, 1.4] },
         },
       )
     },
@@ -147,14 +147,14 @@ export function GraphBuilder() {
       width="fill"
       height="auto"
       title="The graph decides where labels flow"
-      caption={`${N} points, ${perClass} labelled per class (ink). Grey segments join points of the same class; red segments join the two classes, and every red edge is a path for labels to leak. Points are coloured by the harmonic label-propagation result on the graph; points in a component with no label stay unassigned (light grey). Small k, ε or b split the data into pieces, some without a label. Large values add red edges, and binary weights let a long red edge count as much as a short one. A Gaussian weight with small σ makes long edges nearly free to cut, which repairs much of the damage.${r.truncated ? ` The picture shows the ${MAX_DRAWN} strongest edges.` : ''}`}
+      caption={`${N} points, ${perClass} labelled per class (ink). Grey segments join points of the same class; red segments join the two classes, and every red edge is a path for labels to leak. Points are coloured by the harmonic label-propagation result on the graph; points in a component with no label stay unassigned (grey). Small $k$, $\\varepsilon$ or $b$ split the data into pieces, some without a label. Large values add red edges, and binary weights let a long red edge count as much as a short one. A Gaussian weight with small $\\sigma$ makes long edges nearly free to cut, which repairs much of the damage.${r.truncated ? ` The picture shows the ${MAX_DRAWN} strongest edges.` : ''}`}
       controls={
         <>
           <Select label="data" value={shape} options={SHAPES} onChange={(v) => set({ shape: v })} />
           <Select label="neighbourhood rule" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
           {(rule === 'knn' || rule === 'mutual-knn') && (
             <NumberField
-              label="neighbours k"
+              label="neighbours $k$"
               value={k}
               onChange={(v) => set({ k: v })}
               min={1}
@@ -166,7 +166,7 @@ export function GraphBuilder() {
           )}
           {rule === 'epsilon' && (
             <NumberField
-              label="radius ε"
+              label="radius $\varepsilon$"
               value={epsilon}
               onChange={(v) => set({ epsilon: v })}
               min={0.05}
@@ -176,7 +176,7 @@ export function GraphBuilder() {
           )}
           {rule === 'b-matching' && (
             <NumberField
-              label="edges per node b"
+              label="edges per node $b$"
               value={b}
               onChange={(v) => set({ b: v })}
               min={1}
@@ -188,7 +188,7 @@ export function GraphBuilder() {
           <Select label="edge weight" value={weight} options={WEIGHTS} onChange={(v) => set({ weight: v })} />
           {weight === 'heat' && (
             <NumberField
-              label="kernel width σ"
+              label="kernel width $\sigma$"
               value={sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.05}

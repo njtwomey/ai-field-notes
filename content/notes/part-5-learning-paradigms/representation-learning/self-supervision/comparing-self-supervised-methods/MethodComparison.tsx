@@ -92,7 +92,7 @@ export function MethodComparison() {
           ? [
               metric('linear-probe accuracy', 0, t.tab0, (k) => scores[k]?.linear ?? 0),
               metric('5-nearest-neighbour accuracy', 1, t.tab1, (k) => scores[k]?.knn ?? 0),
-              metric('nuisance kept (R²)', 2, t.tab2, (k) => scores[k]?.nuisanceR2 ?? 0),
+              metric('nuisance kept ($R^2$)', 2, t.tab2, (k) => scores[k]?.nuisanceR2 ?? 0),
             ]
           : [],
         {
@@ -103,7 +103,7 @@ export function MethodComparison() {
             ticks: { interval: 1 },
             format: (v: number) => (Number.isInteger(v) ? SHORT[METHODS[v] as MethodName] : ''),
           },
-          y: { label: 'accuracy or R²', limits: [0, 1] },
+          y: { label: 'accuracy or $R^2$', limits: [0, 1] },
         },
       )
     },
@@ -143,11 +143,11 @@ export function MethodComparison() {
       width="fill"
       height="auto"
       title="Four self-supervised methods on one planted problem"
-      caption={`Each point has a two-dimensional content variable from one of six clusters on a circle, and its class is the cluster index modulo 3, so opposite clusters share a class and no line separates the classes in the content plane. A four-dimensional nuisance with standard deviation σ is mixed in with the content by a fixed random matrix into 16 coordinates. Two views of a point share its content and draw the nuisance afresh. SimCLR, BYOL, DINO and a masked autoencoder (half of one view's coordinates hidden and reconstructed) train the same encoder (16 → 32 → 16, ReLU) with Adam on the same ${TRAIN} points, ${BATCH} per step; BYOL's target and DINO's teacher are moving averages with rate ${MOMENTUM}. Left: on ${TEST} held-out points, a ridge linear probe and a 5-nearest-neighbour classifier for the class, and the R² of a ridge regression for the nuisance, from each encoder's output, the raw coordinates and the untrained encoder. Right: the held-out embeddings of one method on their first two principal components, coloured by class. The joint-embedding methods separate the classes and keep less of the nuisance; the masked autoencoder keeps the nuisance, which carries most of the variance it must reconstruct. BYOL learns slowest: on some seeds it needs several hundred steps.`}
+      caption={`Each point has a two-dimensional content variable from one of six clusters on a circle, and its class is the cluster index modulo 3, so opposite clusters share a class and no line separates the classes in the content plane. A four-dimensional nuisance with standard deviation $\\sigma$ is mixed in with the content by a fixed random matrix into 16 coordinates. Two views of a point share its content and draw the nuisance afresh. SimCLR, BYOL, DINO and a masked autoencoder (half of one view's coordinates hidden and reconstructed) train the same encoder (16 → 32 → 16, ReLU) with Adam on the same ${TRAIN} points, ${BATCH} per step; BYOL's target and DINO's teacher are moving averages with rate ${MOMENTUM}. Left: on ${TEST} held-out points, a ridge linear probe and a 5-nearest-neighbour classifier for the class, and the $R^2$ of a ridge regression for the nuisance, from each encoder's output, the raw coordinates and the untrained encoder. Right: the held-out embeddings of one method on their first two principal components, coloured by class. The joint-embedding methods separate the classes and keep less of the nuisance; the masked autoencoder keeps the nuisance, which carries most of the variance it must reconstruct. BYOL learns slowest: on some seeds it needs several hundred steps.`}
       controls={
         <>
           <NumberField
-            label="nuisance sd σ"
+            label="nuisance sd $\sigma$"
             value={nuisance}
             onChange={(v) => set({ nuisance: v })}
             min={0}
@@ -190,7 +190,7 @@ export function MethodComparison() {
           value: trained.length > 0 ? trained.map((s) => String(s.passes)).join(', ') : pending,
         },
         {
-          label: `${SHORT[shown]}: linear probe, kNN, nuisance R²`,
+          label: `${SHORT[shown]}: linear probe, kNN, nuisance $R^2$`,
           value: selected
             ? [selected.linear, selected.knn, selected.nuisanceR2].map((v) => formatNumber(v)).join(', ')
             : pending,

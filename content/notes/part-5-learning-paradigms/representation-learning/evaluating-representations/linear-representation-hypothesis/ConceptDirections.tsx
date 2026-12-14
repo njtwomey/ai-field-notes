@@ -25,9 +25,9 @@ const sigmoid = (z: number) => 1 / (1 + Math.exp(-z))
 
 type Steer = 'means' | 'normal'
 const CONCEPTS: { value: Concept; label: string }[] = [
-  { value: 'c1', label: 'c₁' },
-  { value: 'c2', label: 'c₂' },
-  { value: 'xor', label: 'c₁ xor c₂' },
+  { value: 'c1', label: '$c_1$' },
+  { value: 'c2', label: '$c_2$' },
+  { value: 'xor', label: '$c_1$ xor $c_2$' },
 ]
 const STEERS: { value: Steer; label: string }[] = [
   { value: 'means', label: 'difference of means' },
@@ -126,7 +126,7 @@ export function ConceptDirections() {
             {
               x: [HANDLE * u1[0], HANDLE * u2[0]],
               y: [HANDLE * u1[1], HANDLE * u2[1]],
-              labels: ['u₁', 'u₂'],
+              labels: ['$u_1$', '$u_2$'],
               labelOffset: [6, -12],
               symbol: 'none',
             },
@@ -156,13 +156,13 @@ export function ConceptDirections() {
       width="fill"
       height="auto"
       title="Concept directions, probes and steering"
-      caption="Two binary concepts c₁ and c₂ are planted in 240 two-dimensional activations: each moves a point by ± half the separation along its unit direction u₁ or u₂ (grey arrows), and Gaussian noise with the chosen correlation is added. The points are coloured by the chosen concept and the dashed line is its probe, a linear discriminant. The green arrow is the difference between the mean activations with c₁ = 1 and with c₁ = 0; the amber arrow is the normal of c₁'s probe, scaled to the same length. Drag u₁ and u₂ by their tips and drag the query point: it is moved by α times the chosen steering vector to the diamond. With correlated noise the probe normal tilts away from the difference of means. Steering along the difference of means leaves c₂'s probe unchanged only when u₁ and u₂ are orthogonal in the inner product of the inverse noise covariance; at a correlation of 0.6 with u₁ horizontal that means u₂ at about 59°, not 90°. The exclusive-or of the two concepts is present in the activations but no line separates it, and its probe stays near chance."
+      caption="Two binary concepts $c_1$ and $c_2$ are planted in 240 two-dimensional activations: each moves a point by $\pm$ half the separation along its unit direction $u_1$ or $u_2$ (grey arrows), and Gaussian noise with the chosen correlation is added. The points are coloured by the chosen concept and the dashed line is its probe, a linear discriminant. The green arrow is the difference between the mean activations with $c_1 = 1$ and with $c_1 = 0$; the amber arrow is the normal of $c_1$'s probe, scaled to the same length. Drag $u_1$ and $u_2$ by their tips and drag the query point: it is moved by $\alpha$ times the chosen steering vector to the diamond. With correlated noise the probe normal tilts away from the difference of means. Steering along the difference of means leaves $c_2$'s probe unchanged only when $u_1$ and $u_2$ are orthogonal in the inner product of the inverse noise covariance; at a correlation of 0.6 with $u_1$ horizontal that means $u_2$ at about 59°, not 90°. The exclusive-or of the two concepts is present in the activations but no line separates it, and its probe stays near chance."
       controls={
         <>
           <Choice label="colour and probe" value={shown} options={CONCEPTS} onChange={(s) => set({ shown: s })} />
           <Choice label="steer along" value={steer} options={STEERS} onChange={(s) => set({ steer: s })} width="auto" />
           <NumberField
-            label="steering scale α"
+            label="steering scale $\alpha$"
             value={alpha}
             onChange={(a) => set({ alpha: a })}
             min={-3}
@@ -203,13 +203,13 @@ export function ConceptDirections() {
         },
         { label: 'angle between mean difference and probe normal', value: `${formatNumber(angle)}°` },
         {
-          label: 'p(c₁ = 1): query → steered',
+          label: '$p(c_1 = 1)$: query → steered',
           value: `${formatNumber(sigmoid(logit(c1, q)))} → ${formatNumber(sigmoid(logit(c1, moved)))}`,
         },
-        { label: "change in c₂'s probe logit", value: formatNumber(logit(c2, moved) - logit(c2, q)) },
-        { label: 'cos(u₁, u₂)', value: formatNumber(u1[0] * u2[0] + u1[1] * u2[1]) },
+        { label: "change in $c_2$'s probe logit", value: formatNumber(logit(c2, moved) - logit(c2, q)) },
+        { label: '$\\cos(u_1, u_2)$', value: formatNumber(u1[0] * u2[0] + u1[1] * u2[1]) },
         {
-          label: 'cos(u₁, u₂) under the inverse noise covariance',
+          label: '$\\cos(u_1, u_2)$ under the inverse noise covariance',
           value: formatNumber(inverseCovarianceCosine(u1, u2, correlation)),
         },
       ]}

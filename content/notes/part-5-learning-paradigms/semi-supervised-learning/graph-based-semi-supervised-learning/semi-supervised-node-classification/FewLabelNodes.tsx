@@ -191,7 +191,7 @@ export function FewLabelNodes() {
       width="fill"
       height="auto"
       title="Graph, features, or both"
-      caption={`Each panel draws the same graph, coloured by the predicted class of every unlabelled node; ink nodes are labelled, a red halo marks a mistake. Left: harmonic label propagation, which uses only the edges. Right: a two-layer graph convolutional network (${HIDDEN} hidden units, full-batch Adam on the labelled nodes' cross-entropy, trained in your browser's worker), which uses the edges and the node features. The block model has ${2 * BLOCK} nodes in two blocks; nodes of the same block are joined with the first probability and nodes of different blocks with the second, and each node has 4 features whose class mean is μ along one axis plus unit Gaussian noise. With a homophilous graph and weak features the network beats both single sources; with equal edge probabilities the graph carries no class information and the network falls below the features alone. The karate club has no features, each member being its own one-hot vector, so the network can only use the graph.${failed ? ' (Training failed.)' : ''}`}
+      caption={`Each panel draws the same graph, coloured by the predicted class of every unlabelled node; ink nodes are labelled, a red halo marks a mistake. Left: harmonic label propagation, which uses only the edges. Right: a two-layer graph convolutional network (${HIDDEN} hidden units, full-batch Adam on the labelled nodes' cross-entropy, trained in your browser's worker), which uses the edges and the node features. The block model has ${2 * BLOCK} nodes in two blocks; nodes of the same block are joined with the first probability and nodes of different blocks with the second, and each node has 4 features whose class mean is $\\mu$ along one axis plus unit Gaussian noise. With a homophilous graph and weak features the network beats both single sources; with equal edge probabilities the graph carries no class information and the network falls below the features alone. The karate club has no features, each member being its own one-hot vector, so the network can only use the graph.${failed ? ' (Training failed.)' : ''}`}
       controls={
         <>
           <Select label="graph" value={graph} options={GRAPHS} onChange={(v) => set({ graph: v })} />
@@ -214,7 +214,7 @@ export function FewLabelNodes() {
                 step={0.01}
               />
               <NumberField
-                label="feature signal μ"
+                label="feature signal $\mu$"
                 value={signal}
                 onChange={(v) => set({ signal: v })}
                 min={0}

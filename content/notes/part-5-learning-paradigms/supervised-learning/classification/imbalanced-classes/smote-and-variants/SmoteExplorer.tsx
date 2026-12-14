@@ -112,8 +112,8 @@ export function SmoteExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-3.5, 4] },
-          y: { label: 'x₂', limits: [-3, 4] },
+          x: { label: '$x_1$', limits: [-3.5, 4] },
+          y: { label: '$x_2$', limits: [-3, 4] },
         },
       )
     },
@@ -128,11 +128,11 @@ export function SmoteExplorer() {
       width="fill"
       height="auto"
       title="Synthetic minority oversampling"
-      caption={`Majority points, a minority class in two clusters, and two mislabelled minority points inside the majority. Each synthetic point is drawn uniformly on the grey segment from a minority point to one of its k nearest minority neighbours. Raise k and SMOTE starts interpolating between the two clusters and from the noisy points, across majority territory. Borderline-SMOTE generates only from minority points with at least half their ${M} nearest neighbours in the majority (but not all, which it treats as noise); ADASYN generates more where the majority share is higher, so it amplifies the noisy points.`}
+      caption={`Majority points, a minority class in two clusters, and two mislabelled minority points inside the majority. Each synthetic point is drawn uniformly on the grey segment from a minority point to one of its $k$ nearest minority neighbours. Raise $k$ and SMOTE starts interpolating between the two clusters and from the noisy points, across majority territory. Borderline-SMOTE generates only from minority points with at least half their ${M} nearest neighbours in the majority (but not all, which it treats as noise); ADASYN generates more where the majority share is higher, so it amplifies the noisy points.`}
       controls={
         <>
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={state.k}
             onChange={(v) => set({ k: v })}
             min={1}

@@ -17,7 +17,7 @@ import { useCheckpointPlayer, useSlicedRun } from '../_shared/figure-helpers'
 
 type Method = 'pi-model' | 'temporal-ensembling' | 'supervised'
 const METHODS: { value: Method; label: string }[] = [
-  { value: 'pi-model', label: 'Π-model' },
+  { value: 'pi-model', label: '$\\Pi$-model' },
   { value: 'temporal-ensembling', label: 'temporal ensembling' },
   { value: 'supervised', label: 'labelled points only' },
 ]
@@ -79,13 +79,13 @@ export function ConsistencyBoundary() {
       width="fill"
       height="auto"
       title="Consistency regularisation on two moons"
-      caption={`Two moons, 200 points with Gaussian noise of sd 0.1, of which 8 are labelled (large marks, 4 per class) and 192 are not (small grey marks). The network has two hidden layers of 32 tanh units and is trained full batch with Adam. The background is the network's probability of the inner moon minus ½; the ink curve is its decision boundary. The Π-model adds λ times the mean squared difference between the softmax outputs on two copies of each unlabelled point, each jittered by Gaussian noise of sd σ; temporal ensembling compares one jittered copy with the running average of the point's past outputs. λ ramps up over the first third of training. Drag the handle on the dashed circle to set σ (the circle has radius σ). With σ = 0 the Π-model's two passes coincide, its consistency term is zero and the run matches the labelled-only network; at σ = 0.4 the jittered copies of one moon reach the other and the gain shrinks or reverses.`}
+      caption={`Two moons, 200 points with Gaussian noise of sd 0.1, of which 8 are labelled (large marks, 4 per class) and 192 are not (small grey marks). The network has two hidden layers of 32 tanh units and is trained full batch with Adam. The background is the network's probability of the inner moon minus $\\tfrac{1}{2}$; the ink curve is its decision boundary. The $\\Pi$-model adds $\\lambda$ times the mean squared difference between the softmax outputs on two copies of each unlabelled point, each jittered by Gaussian noise of sd $\\sigma$; temporal ensembling compares one jittered copy with the running average of the point's past outputs. $\\lambda$ ramps up over the first third of training. Drag the handle on the dashed circle to set $\\sigma$ (the circle has radius $\\sigma$). With $\\sigma = 0$ the $\\Pi$-model's two passes coincide, its consistency term is zero and the run matches the labelled-only network; at $\\sigma = 0.4$ the jittered copies of one moon reach the other and the gain shrinks or reverses.`}
       playback={playback}
       controls={
         <>
           <Select label="method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="consistency weight λ"
+            label="consistency weight $\lambda$"
             value={weight}
             onChange={(v) => set({ weight: v })}
             min={0}

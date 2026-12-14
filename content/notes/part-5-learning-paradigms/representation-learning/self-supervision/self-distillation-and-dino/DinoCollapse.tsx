@@ -87,7 +87,7 @@ export function DinoCollapse() {
               width: 1,
             },
             {
-              name: 'one prototype per blob, log 4',
+              name: 'one prototype per blob, $\\log 4$',
               x: [0, end],
               y: [PER_BLOB, PER_BLOB],
               colour: t.muted,
@@ -143,7 +143,7 @@ export function DinoCollapse() {
       width="fill"
       height="auto"
       title="Centring and sharpening keep DINO from collapsing"
-      caption={`256 points in four Gaussian blobs. Student and teacher are the same network (two hidden layers of 32 ReLU units, ${PROTOTYPES} outputs); each training step jitters every point twice (Gaussian noise of sd 0.4) to make two views, and the student is trained with Adam to match, on one view, the teacher's centred and sharpened softmax on the other. The student temperature is 0.1; the teacher follows the student as a moving average with rate $\\lambda$. Left: the mean entropy of the teacher's output per point, and the entropy of its output averaged over all points. Right: how the points split among the outputs under the final teacher. With centring and a teacher temperature of 0.04 the four blobs take four different outputs: each point's output is nearly one-hot (entropy near 0) and the average output is spread over four (entropy near log 4). Without centring every point takes the same output and both entropies fall to 0. With centring but a teacher temperature of 0.2, above the student's, every output becomes uniform and the per-point entropy rises to log 8.`}
+      caption={`256 points in four Gaussian blobs. Student and teacher are the same network (two hidden layers of 32 ReLU units, ${PROTOTYPES} outputs); each training step jitters every point twice (Gaussian noise of sd 0.4) to make two views, and the student is trained with Adam to match, on one view, the teacher's centred and sharpened softmax on the other. The student temperature is 0.1; the teacher follows the student as a moving average with rate $\\lambda$. Left: the mean entropy of the teacher's output per point, and the entropy of its output averaged over all points. Right: how the points split among the outputs under the final teacher. With centring and a teacher temperature of 0.04 the four blobs take four different outputs: each point's output is nearly one-hot (entropy near 0) and the average output is spread over four (entropy near $\\log 4$). Without centring every point takes the same output and both entropies fall to 0. With centring but a teacher temperature of 0.2, above the student's, every output becomes uniform and the per-point entropy rises to $\\log 8$.`}
       controls={
         <>
           <Toggle label="centring" value={centring} onChange={(v) => set({ centring: v })} />

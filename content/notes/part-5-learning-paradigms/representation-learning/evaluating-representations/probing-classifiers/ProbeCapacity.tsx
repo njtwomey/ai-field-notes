@@ -162,7 +162,7 @@ export function ProbeCapacity() {
             step={0.1}
           />
           <NumberField
-            label="ridge weight α"
+            label="ridge weight $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.0001}

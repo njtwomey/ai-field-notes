@@ -201,8 +201,8 @@ export function DoesSmoteHelpExplorer() {
     figure: fig,
     title,
     aspect: 'equal' as const,
-    x: { label: 'feature x₁', limits: [-BOX, BOX] as [number, number] },
-    y: { label: 'feature x₂', limits: [-BOX, BOX] as [number, number] },
+    x: { label: 'feature $x_1$', limits: [-BOX, BOX] as [number, number] },
+    y: { label: 'feature $x_2$', limits: [-BOX, BOX] as [number, number] },
   })
 
   const buildData = useCallback(
@@ -251,7 +251,7 @@ export function DoesSmoteHelpExplorer() {
             { name: 'Minority observations', x: shown.minority.x, y: shown.minority.y, colour: t.tab1, size: 4 },
           ]),
         ],
-        axes(fig, 'Predicted P(minority | x) & decision boundary'),
+        axes(fig, 'Predicted $P(\\text{minority} \\mid x)$ and decision boundaries'),
       ),
     [surface, baseField, field, shown, t],
   )
@@ -260,9 +260,9 @@ export function DoesSmoteHelpExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Empirical test: Does SMOTE or rebalancing help?"
+      title="What resampling changes in a logistic fit"
       purpose="Evaluate whether synthetic resampling or class rebalancing improves classification discrimination or merely shifts the operating decision threshold."
-      caption="Left: training dataset after resampling (majority class in blue, minority class in green, synthetic points joined by grey segments to parent pairs). Right: P(minority | x) probability surface from the resampled logistic fit (fill and dashed boundary) compared to the uncorrected baseline decision boundary (solid cyan line). Observe the readouts: while minority recall increases, precision drops sharply, and the ranking metrics (AUROC and Average Precision) remain virtually identical, proving that rebalancing functions primarily as an uncalibrated threshold shift."
+      caption="Left: the training data after resampling: majority class blue, minority class orange, synthetic points green, each on a grey segment between the two minority points it was drawn from. Right: the resampled logistic fit's $P(\text{minority} \mid x)$ (shading) and its 0.5 boundary (amber, dashed), with the boundary of the fit to the original data (orange, solid) and the minority points. The readouts compare the two fits on a test sample: resampling raises minority recall and lowers precision, while the ranking metrics (AUROC and average precision) barely change, because rebalancing mostly shifts the threshold of an uncalibrated model."
       controls={
         <>
           <Select label="Resampling technique" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
@@ -276,7 +276,7 @@ export function DoesSmoteHelpExplorer() {
             integer
           />
           <NumberField
-            label="Class separation d′"
+            label="Class separation $d'$"
             value={separation}
             onChange={(v) => set({ separation: v })}
             min={1.0}

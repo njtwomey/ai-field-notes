@@ -197,7 +197,12 @@ export function SganExplorer() {
             source === 'complement' ? [{ x: rim.x, y: rim.y, colour: t.fg, width: 1.5, dash: 'dashed' as const }] : [],
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: [...BOX.x] }, y: { label: 'x₂', limits: [...BOX.y] } },
+        {
+          figure: f,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [...BOX.x] },
+          y: { label: '$x_2$', limits: [...BOX.y] },
+        },
       )
     },
     [regions, problem, cp, source, rim, t],
@@ -208,7 +213,7 @@ export function SganExplorer() {
       width="fill"
       height="auto"
       title="A K + 1 discriminator on two moons"
-      caption={`Two moons, 200 points with noise of sd 0.1, of which ${perClass} per class are labelled (large marks); small marks are unlabelled points coloured by their true class. The discriminator is a classifier with two hidden layers of 32 leaky-ReLU units and two logits; a third logit, fixed at 0, stands for "generated". It is trained on the cross-entropy of the labelled points plus the GAN loss: unlabelled points should look real, generated points (third colour) generated. The colours show which of the three classes the discriminator picks at each point of the plane. A generator trained by feature matching matches the mean of the discriminator's last hidden layer on real and generated points; the non-saturating generator tries to make its points look real; the complement generator does not learn and draws uniformly from the box, keeping points farther than r from every data point. Drag the handle on the dashed circle to set r. The baseline is the same classifier trained on the labels alone.`}
+      caption={`Two moons, 200 points with noise of sd 0.1, of which ${perClass} per class are labelled (large marks); small marks are unlabelled points coloured by their true class. The discriminator is a classifier with two hidden layers of 32 leaky-ReLU units and two logits; a third logit, fixed at 0, stands for "generated". It is trained on the cross-entropy of the labelled points plus the GAN loss: unlabelled points should look real, generated points (green triangles) generated. The colours show which of the three classes the discriminator picks at each point of the plane. A generator trained by feature matching matches the mean of the discriminator's last hidden layer on real and generated points; the non-saturating generator tries to make its points look real; the complement generator does not learn and draws uniformly from the box, keeping points farther than $r$ from every data point. Drag the handle on the dashed circle to set $r$. The baseline is the same classifier trained on the labels alone.`}
       controls={
         <>
           <Select label="generated points" value={source} options={SOURCES} onChange={(v) => set({ source: v })} />

@@ -78,7 +78,7 @@ export function AugmentationShortcuts() {
       cartesian(
         [
           lines([
-            { name: 'chance, 1/B', x: [0, 1], y: [chance, chance], colour: t.muted, dash: 'dotted', width: 1 },
+            { name: 'chance, $1/B$', x: [0, 1], y: [chance, chance], colour: t.muted, dash: 'dotted', width: 1 },
             ...(run
               ? [
                   {
@@ -117,8 +117,8 @@ export function AugmentationShortcuts() {
         ],
         {
           figure: fig,
-          title: 'partner found among B views',
-          x: { label: 'colour-jitter strength s', limits: [0, 1] },
+          title: 'partner found among $B$ views',
+          x: { label: 'colour-jitter strength $s$', limits: [0, 1] },
           y: { label: 'top-1 accuracy', limits: [0, 1] },
         },
       ),
@@ -152,7 +152,7 @@ export function AugmentationShortcuts() {
         ],
         {
           figure: fig,
-          title: `two views of ${EXAMPLES} sources at s = ${formatNumber(STRENGTHS[at] ?? 0)}`,
+          title: `two views of ${EXAMPLES} sources at $s$ = ${formatNumber(STRENGTHS[at] ?? 0)}`,
           aspect: 'equal',
           legend: false,
           x: { limits: [-0.6, EXAMPLES * GAP], show: false, splitLine: false },
@@ -168,7 +168,7 @@ export function AugmentationShortcuts() {
       width="fill"
       height="auto"
       title="Each augmentation closes a shortcut"
-      caption={`Each of B source images (${SOURCE_SIZE} by ${SOURCE_SIZE} pixels, two shapes painted in a random foreground and background colour) gets two views: a random square crop, a random left-right flip, and a colour jitter of strength s (brightness, contrast and saturation scaled by up to 0.8 s either way, hue turned by up to 0.2 s of a full turn). Two encoders that learn nothing then attempt the contrastive task: for every first view, find its partner among the B second views. The raw-pixel encoder compares centred grey pixels; the colour-histogram encoder compares 64-bin colour histograms. Drag the vertical line to set the jitter strength; the right panel shows views at that strength. With no augmentation both encoders find every partner. Cropping and flipping drop the raw-pixel encoder to near chance, but colour histograms still match most views. Colour jitter removes that second shortcut: by s = 1 the colour-histogram encoder is near chance too, and an encoder can solve the task only by recognising the shapes.`}
+      caption={`Each of $B$ source images (${SOURCE_SIZE} by ${SOURCE_SIZE} pixels, two shapes painted in a random foreground and background colour) gets two views: a random square crop, a random left-right flip, and a colour jitter of strength $s$ (brightness, contrast and saturation scaled by up to $0.8s$ either way, hue turned by up to $0.2s$ of a full turn). Two encoders that learn nothing then attempt the contrastive task: for every first view, find its partner among the $B$ second views. The raw-pixel encoder compares centred grey pixels; the colour-histogram encoder compares 64-bin colour histograms. Drag the vertical line to set the jitter strength; the right panel shows views at that strength. With no augmentation both encoders find every partner. Cropping and flipping drop the raw-pixel encoder to near chance, but colour histograms still match most views. Colour jitter removes that second shortcut: by $s = 1$ the colour-histogram encoder is near chance too, and an encoder can solve the task only by recognising the shapes.`}
       controls={
         <>
           <NumberField
@@ -183,7 +183,7 @@ export function AugmentationShortcuts() {
           <Toggle label="random flip" value={flip} onChange={(v) => set({ flip: v })} />
           <Toggle label="random greyscale (p = 0.2)" value={greyscale} onChange={(v) => set({ greyscale: v })} />
           <NumberField
-            label="sources B"
+            label="sources $B$"
             value={batch}
             onChange={(v) => set({ batch: v })}
             min={8}

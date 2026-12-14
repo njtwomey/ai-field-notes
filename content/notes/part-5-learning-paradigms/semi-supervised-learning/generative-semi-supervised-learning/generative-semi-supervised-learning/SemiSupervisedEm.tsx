@@ -147,7 +147,7 @@ export function SemiSupervisedEm() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
         centre: 0,
         range: [-0.5, 0.5],
-        label: 'P(class 1) − ½',
+        label: '$P(\\text{class } 1) - \\tfrac{1}{2}$',
         opacity: 0.45,
       }),
       contours(field, { x: GRID.xs, y: GRID.ys, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
@@ -195,7 +195,7 @@ export function SemiSupervisedEm() {
             ellipses.map((e, k) => ({ name: `class ${k} Gaussian, 2 sd`, x: e.x, y: e.y, colour: slot(k), width: 2 })),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } },
       )
     },
     [surface, labels, data, ellipses, t],
@@ -206,7 +206,7 @@ export function SemiSupervisedEm() {
       width="fill"
       height="auto"
       title="Semi-supervised EM, step by step"
-      caption={`Two classes in the plane, ${data.y.length} points, of which ${perClass} per class are labelled (large marks); small marks are unlabelled points coloured by their true class, which EM never sees. The model gives each class a Gaussian with one shared covariance. Step 0 is the fit to the labelled points alone; its boundary is the dashed line. Each step is an M-step (refit the means, weights and covariance from all points, an unlabelled point counted with weight λ and split between the classes by its posterior) and an E-step (recompute the posteriors). The shading is the current P(class 1) − ½, with its boundary in ink, and the ellipses enclose two standard deviations of each fitted Gaussian. Drag the handle to move the centre of class 1. With the model right, EM moves the boundary towards the Bayes boundary; with class 1 split into a near and a far cluster, the second Gaussian chases the far cluster, the first swallows the near one, and accuracy falls below the labelled-only fit. Lowering λ limits the damage.`}
+      caption={`Two classes in the plane, ${data.y.length} points, of which ${perClass} per class are labelled (large marks); small marks are unlabelled points coloured by their true class, which EM never sees. The model gives each class a Gaussian with one shared covariance. Step 0 is the fit to the labelled points alone; its boundary is the dashed line. Each step is an M-step (refit the means, weights and covariance from all points, an unlabelled point counted with weight $\\lambda$ and split between the classes by its posterior) and an E-step (recompute the posteriors). The shading is the current $P(\\text{class } 1) - \\tfrac{1}{2}$, with its boundary in ink, and the ellipses enclose two standard deviations of each fitted Gaussian. Drag the handle to move the centre of class 1. With the model right, EM moves the boundary towards the Bayes boundary; with class 1 split into a near and a far cluster, the second Gaussian chases the far cluster, the first swallows the near one, and accuracy falls below the labelled-only fit. Lowering $\\lambda$ limits the damage.`}
       controls={
         <>
           <Select label="data" value={key} options={DATA} onChange={(v) => set({ data: v })} />
@@ -221,7 +221,7 @@ export function SemiSupervisedEm() {
             ladder={[1, 2, 5, 10]}
           />
           <NumberField
-            label="unlabelled weight λ"
+            label="unlabelled weight $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}

@@ -67,7 +67,7 @@ export function NoisyLabels() {
   )
   const spread = useMemo(() => spreadLabels(data.W, given.labels, { alpha }).labels, [data, given, alpha])
 
-  const axes = { x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } }
+  const axes = { x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } }
   const panel = useCallback(
     (pred: number[], title: string) => (f: Figure) => {
       const at = (rows: number[]) => ({ x: rows.map((i) => data.px[i]), y: rows.map((i) => data.py[i]) })
@@ -92,7 +92,7 @@ export function NoisyLabels() {
   )
   const harmonicAccuracy = accuracy(harmonic)
   const buildHarmonic = useMemo(() => panel(harmonic, 'harmonic (labels clamped)'), [panel, harmonic])
-  const buildSpread = useMemo(() => panel(spread, `label spreading, α = ${alpha}`), [panel, spread, alpha])
+  const buildSpread = useMemo(() => panel(spread, `label spreading, $\\alpha$ = ${alpha}`), [panel, spread, alpha])
   const buildSweep = useCallback(
     (f: Figure) =>
       cartesian(
@@ -112,8 +112,8 @@ export function NoisyLabels() {
         ],
         {
           figure: f,
-          title: 'accuracy against α',
-          x: { label: 'α', limits: [0, 1] },
+          title: 'accuracy against $\\alpha$',
+          x: { label: '$\\alpha$', limits: [0, 1] },
           y: { label: 'accuracy on unlabelled points', limits: [0.5, 1.01] },
         },
       ),
@@ -125,7 +125,7 @@ export function NoisyLabels() {
       width="fill"
       height="auto"
       title="Label spreading overrules wrong labels"
-      caption={`Two hundred points on two moons, joined by a ${K}-nearest-neighbour graph with Gaussian weights (σ = ${SIGMA}). A few labels per class are given, and some of them are set to the wrong class (large red or green marks). Left: the harmonic solution clamps every given label, so each wrong label claims the points around it. Middle: label spreading with the chosen α; a wrong label turns green when the scores spread from its correctly labelled neighbours outweigh its own label. Right: accuracy on the unlabelled points against α, with the harmonic solution dashed. Drag the vertical line to set α. With α near 0.99, as Zhou et al. used, the wrong labels are overruled; small α keeps every label and spreads the scores only a few steps.`}
+      caption={`Two hundred points on two moons, joined by a ${K}-nearest-neighbour graph with Gaussian weights ($\\sigma$ = ${SIGMA}). A few labels per class are given, and some of them are set to the wrong class (large red or green marks). Left: the harmonic solution clamps every given label, so each wrong label claims the points around it. Middle: label spreading with the chosen $\\alpha$; a wrong label turns green when the scores spread from its correctly labelled neighbours outweigh its own label. Right: accuracy on the unlabelled points against $\\alpha$, with the harmonic solution dashed. Drag the vertical line to set $\\alpha$. With $\\alpha$ near 0.99, as Zhou et al. used, the wrong labels are overruled; small $\\alpha$ keeps every label and spreads the scores only a few steps.`}
       controls={
         <>
           <NumberField

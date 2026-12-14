@@ -110,7 +110,7 @@ export function RefitOrExtend() {
               ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
               centre: 0,
               range: [-0.5, 0.5],
-              label: 'inductive P(class 1) − ½',
+              label: 'inductive $P(\\text{class } 1) - \\tfrac{1}{2}$',
               opacity: 0.45,
             }),
             contours(base.field, { x: GRID.gx, y: GRID.gy, levels: [0], colour: t.fg, labels: false }),
@@ -169,8 +169,8 @@ export function RefitOrExtend() {
       return cartesian([...surface, points(sets)], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: X_RANGE },
-        y: { label: 'x₂', limits: Y_RANGE },
+        x: { label: '$x_1$', limits: X_RANGE },
+        y: { label: '$x_2$', limits: Y_RANGE },
       })
     },
     [surface, r, base, data, t],
@@ -181,11 +181,11 @@ export function RefitOrExtend() {
       width="fill"
       height="auto"
       title="Refit or extend: a new point for label propagation"
-      caption="One hundred and fifty points on two moons, two labelled per class (large markers). Label propagation on a k-nearest-neighbour graph is transductive: it scores only the points in the graph. The shading is the inductive rule obtained from it without refitting, the kernel-weighted average of the neighbours' scores at every position, with its boundary in ink. Drag the new point. The transductive answer adds the point to the graph and solves the whole system again; the readouts compare its score with the inductive extension's. Small markers show each old point's class after the refit, and red markers are old points whose class the new point changed. In the gap between the moons a new point joins both moons, and refitting can move the labels of points already scored."
+      caption="One hundred and fifty points on two moons, two labelled per class (large markers). Label propagation on a $k$-nearest-neighbour graph is transductive: it scores only the points in the graph. The shading is the inductive rule obtained from it without refitting, the kernel-weighted average of the neighbours' scores at every position, with its boundary in ink. Drag the new point. The transductive answer adds the point to the graph and solves the whole system again; the readouts compare its score with the inductive extension's. Small markers show each old point's class after the refit, and red markers are old points whose class the new point changed. In the gap between the moons a new point joins both moons, and refitting can move the labels of points already scored."
       controls={
         <>
           <NumberField
-            label="kernel width σ"
+            label="kernel width $\sigma$"
             value={width}
             onChange={(v) => set({ width: v })}
             min={0.01}
@@ -193,7 +193,7 @@ export function RefitOrExtend() {
             ladder={[0.1, 0.15, 0.25, 0.4]}
           />
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}

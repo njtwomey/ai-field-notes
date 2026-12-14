@@ -242,7 +242,12 @@ export function ConstrainedClustering() {
           ]),
           ...(marks.length > 0 ? [points(marks)] : []),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [data, s, pending, mustLink, cannotLink, t],
@@ -253,7 +258,7 @@ export function ConstrainedClustering() {
       width="fill"
       height="auto"
       title="Constraints move the constrained points; a learned metric moves them all"
-      caption="Two long parallel bars of 60 points each are the two classes. Plain k-means with k = 2 cuts them across the middle, because that split has the lower inertia. Random pairs become must-links (green, same bar) or cannot-links (red dashed, different bars); click two points to add a constraint of the chosen kind. COP-k-means places each point, in index order, in the nearest cluster that breaks no constraint with the points already placed, and fails when a point has no legal cluster (red points are unplaced). PCK-means pays w per broken constraint instead. RCA learns a Mahalanobis metric from the must-link groups and runs plain k-means in it, so the constraints reshape the distance for every point. Drag the two starting centroids (ink) and step through the iterations with the player. With 30 constraints COP-k-means and PCK-means change little or fail; with 200, PCK-means finds the bars; the learned metric finds them with a handful of must-links."
+      caption="Two long parallel bars of 60 points each are the two classes. Plain k-means with $k = 2$ cuts them across the middle, because that split has the lower inertia. Random pairs become must-links (green, same bar) or cannot-links (red dashed, different bars); click two points to add a constraint of the chosen kind. COP-k-means places each point, in index order, in the nearest cluster that breaks no constraint with the points already placed, and fails when a point has no legal cluster (red points are unplaced). PCK-means pays $w$ per broken constraint instead. RCA learns a Mahalanobis metric from the must-link groups and runs plain k-means in it, so the constraints reshape the distance for every point. Drag the two starting centroids (ink) and step through the iterations with the player. With 30 constraints COP-k-means and PCK-means change little or fail; with 200, PCK-means finds the bars; the learned metric finds them with a handful of must-links."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -269,7 +274,7 @@ export function ConstrainedClustering() {
               ladder={[0, 10, 30, 100, 200]}
             />
             <NumberField
-              label="PCK-means cost per broken constraint w"
+              label="PCK-means cost per broken constraint $w$"
               value={weight}
               onChange={(v) => set({ weight: v })}
               min={0.01}

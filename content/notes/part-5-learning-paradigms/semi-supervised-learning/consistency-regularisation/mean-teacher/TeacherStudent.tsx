@@ -102,12 +102,12 @@ export function TeacherStudent() {
       width="fill"
       height="auto"
       title="A mean teacher on two moons"
-      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; two hidden layers of 32 tanh units, trained full batch with Adam. The student is trained on the labelled cross-entropy plus λ times the squared difference between its softmax output on one noisy copy of each unlabelled point and the teacher's output on another noisy copy (Gaussian noise of sd σ). After every update the teacher's weights become α times their old value plus 1 − α times the student's; the gradient never flows into the teacher. λ ramps up over the first third of training. Top: the student's and the teacher's boundaries at the player's checkpoint. Bottom: both networks' accuracy on the unlabelled points at every second step; the vertical line marks the checkpoint. With α = 0 the teacher is the student and the run is a Π-model with the gradient through one pass. Larger α smooths the teacher's accuracy over steps and makes it lag behind the student.`}
+      caption={`Two moons with 8 labelled points (large marks) and 192 unlabelled ones; two hidden layers of 32 tanh units, trained full batch with Adam. The student is trained on the labelled cross-entropy plus $\\lambda$ times the squared difference between its softmax output on one noisy copy of each unlabelled point and the teacher's output on another noisy copy (Gaussian noise of sd $\\sigma$). After every update the teacher's weights become $\\alpha$ times their old value plus $1 - \\alpha$ times the student's; the gradient never flows into the teacher. $\\lambda$ ramps up over the first third of training. Top: the student's and the teacher's boundaries at the player's checkpoint. Bottom: both networks' accuracy on the unlabelled points at every second step; the vertical line marks the checkpoint. With $\\alpha = 0$ the teacher is the student and the run is a $\\Pi$-model with the gradient through one pass. Larger $\\alpha$ smooths the teacher's accuracy over steps and makes it lag behind the student.`}
       playback={playback}
       controls={
         <>
           <NumberField
-            label="EMA decay α"
+            label="EMA decay $\alpha$"
             value={decay}
             onChange={(v) => set({ decay: v })}
             min={0}
@@ -115,7 +115,7 @@ export function TeacherStudent() {
             ladder={[0, 0.9, 0.97, 0.99, 0.999]}
           />
           <NumberField
-            label="consistency weight λ"
+            label="consistency weight $\lambda$"
             value={weight}
             onChange={(v) => set({ weight: v })}
             min={0}
@@ -123,7 +123,7 @@ export function TeacherStudent() {
             ladder={[10, 30, 100]}
           />
           <NumberField
-            label="input noise sd σ"
+            label="input noise sd $\sigma$"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={0}
@@ -161,14 +161,14 @@ export function TeacherStudent() {
             grid={MOONS_GRID}
             box={MOONS_BOX}
             values={maps?.student ?? null}
-            title="student θ"
+            title="student $\theta$"
           />
           <BoundaryMap
             problem={problem}
             grid={MOONS_GRID}
             box={MOONS_BOX}
             values={maps?.teacher ?? null}
-            title="teacher θ′ (EMA of the student)"
+            title="teacher $\theta'$ (EMA of the student)"
           />
         </div>
         <ResponsiveChart aspect={720 / PANEL} narrowAspect={350 / PANEL} build={build} />

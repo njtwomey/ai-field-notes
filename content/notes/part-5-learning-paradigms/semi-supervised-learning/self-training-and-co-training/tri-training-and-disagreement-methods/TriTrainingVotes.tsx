@@ -108,7 +108,7 @@ export function TriTrainingVotes() {
             ].filter((p) => p.x.length > 0),
           ),
         ],
-        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        { figure: f, aspect: 'equal', x: { label: '$x_1$', limits: X_RANGE }, y: { label: '$x_2$', limits: Y_RANGE } },
       )
     },
     [surface, data, U, L, s, t],
@@ -121,7 +121,7 @@ export function TriTrainingVotes() {
         [
           lines([
             ...[0, 1, 2].map((j) => ({
-              name: `learner h${j + 1}`,
+              name: `learner $h_${j + 1}$`,
               x: rx,
               y: states.map((st) => accuracyOf(st.decisions[j])),
               colour: [t.tab0, t.tab1, t.tab2][j],
@@ -154,7 +154,7 @@ export function TriTrainingVotes() {
       width="fill"
       height="auto"
       title="Tri-training round by round"
-      caption="Left: the shading counts the three learners voting for class 1, from all three for class 0 (one end) to all three for class 1 (the other); the ink line is the majority boundary. Ink points are the labels; coloured points were given to some learner as pseudo-labels because the other two agreed on them, red ones wrongly; grey points were not used. Right: accuracy on the unlabelled points of each learner and of the majority vote. Step through the rounds with the player. With few labels the estimated error of a pair is often 0 on the labelled set; a learner whose pair has error 0 takes every point the pair agrees on, and once every estimate is 0 none can fall further and the loop stops. A pair with a non-zero error, such as h2's in round 1 with data seed 4, admits only a small random subsample."
+      caption="Left: the shading counts the three learners voting for class 1, from all three for class 0 (one end) to all three for class 1 (the other); the ink line is the majority boundary. Ink points are the labels; coloured points were given to some learner as pseudo-labels because the other two agreed on them, red ones wrongly; grey points were not used. Right: accuracy on the unlabelled points of each learner and of the majority vote. Step through the rounds with the player. With few labels the estimated error of a pair is often 0 on the labelled set; a learner whose pair has error 0 takes every point the pair agrees on, and once every estimate is 0 none can fall further and the loop stops. A pair with a non-zero error, such as $h_2$'s in round 1 with data seed 4, admits only a small random subsample."
       controls={
         <>
           <NumberField
@@ -202,8 +202,8 @@ export function TriTrainingVotes() {
               .filter(Boolean)
               .join(', ') || 'none',
         },
-        { label: 'e′ of h1, h2, h3', value: s.errorBound.map((e) => formatNumber(e)).join(', ') },
-        { label: 'l′ of h1, h2, h3', value: s.lastSize.join(', ') },
+        { label: "$e'$ of $h_1$, $h_2$, $h_3$", value: s.errorBound.map((e) => formatNumber(e)).join(', ') },
+        { label: "$l'$ of $h_1$, $h_2$, $h_3$", value: s.lastSize.join(', ') },
         { label: 'wrong pseudo-labels', value: formatNumber(s.pseudoLabelError) },
       ]}
     >

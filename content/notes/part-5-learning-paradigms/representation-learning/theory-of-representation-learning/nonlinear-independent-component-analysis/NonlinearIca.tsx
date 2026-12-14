@@ -97,12 +97,17 @@ export function NonlinearIca() {
   )
   const buildSources = useCallback(
     (fig: Figure) =>
-      scatter(fig, panels ? [{ ...panels.sources, colour: t.tab0, name: 'sources' }] : [], 's₁ (standardised)', 's₂'),
+      scatter(
+        fig,
+        panels ? [{ ...panels.sources, colour: t.tab0, name: 'sources' }] : [],
+        '$s_1$ (standardised)',
+        '$s_2$',
+      ),
     [panels, scatter, t],
   )
   const buildObserved = useCallback(
     (fig: Figure) =>
-      scatter(fig, panels ? [{ ...panels.observed, colour: t.tab1, name: 'observations' }] : [], 'x₁', 'x₂'),
+      scatter(fig, panels ? [{ ...panels.observed, colour: t.tab1, name: 'observations' }] : [], '$x_1$', '$x_2$'),
     [panels, scatter, t],
   )
   const buildRecovered = useCallback(
@@ -115,7 +120,7 @@ export function NonlinearIca() {
               { ...panels.tcl, colour: t.tab2, name: 'TCL component' },
             ]
           : [],
-        '|s₁| (standardised)',
+        '$|s_1|$ (standardised)',
         'recovered component (standardised)',
       ),
     [panels, scatter, t],
@@ -177,11 +182,11 @@ export function NonlinearIca() {
           value: run ? `${formatNumber(run.accuracy)} (${formatNumber(1 / run.input.segments)})` : '—',
         },
         {
-          label: 'TCL |corr| with |s₁|, |s₂|',
+          label: 'TCL $|\\corr|$ with $|s_1|$, $|s_2|$',
           value: run ? run.tclCorrelation.map((v) => formatNumber(v)).join(', ') : '—',
         },
         {
-          label: 'linear ICA |corr| with |s₁|, |s₂|',
+          label: 'linear ICA $|\\corr|$ with $|s_1|$, $|s_2|$',
           value: run ? run.linearCorrelation.map((v) => formatNumber(v)).join(', ') : '—',
         },
       ]}

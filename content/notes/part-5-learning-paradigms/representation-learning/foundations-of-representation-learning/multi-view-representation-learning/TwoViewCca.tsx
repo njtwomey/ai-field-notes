@@ -49,7 +49,7 @@ export function TwoViewCca() {
         [
           points([
             {
-              name: 'items, coloured by the shared factor s',
+              name: 'items, coloured by the shared factor $s$',
               x: x.map((r) => r[0]),
               y: x.map((r) => r[1]),
               values: views.s,
@@ -75,11 +75,11 @@ export function TwoViewCca() {
   )
 
   const buildView1 = useCallback(
-    (fig: Figure) => viewChart(fig, views.x1, dirs.pca1, dirs.cca1, w, 'your direction w'),
+    (fig: Figure) => viewChart(fig, views.x1, dirs.pca1, dirs.cca1, w, 'your direction $w$'),
     [viewChart, views, dirs, w],
   )
   const buildView2 = useCallback(
-    (fig: Figure) => viewChart(fig, views.x2, dirs.pca2, dirs.cca2, pair.partner, 'best partner of w'),
+    (fig: Figure) => viewChart(fig, views.x2, dirs.pca2, dirs.cca2, pair.partner, 'best partner of $w$'),
     [viewChart, views, dirs, pair],
   )
   const buildPair = useCallback(
@@ -100,7 +100,7 @@ export function TwoViewCca() {
         ],
         {
           figure: fig,
-          x: { label: 'view 1 along w (standardised)', limits: [-3.5, 3.5] },
+          x: { label: 'view 1 along $w$ (standardised)', limits: [-3.5, 3.5] },
           y: { label: 'view 2 along its partner', limits: [-3.5, 3.5] },
           aspect: 'equal',
         },
@@ -113,11 +113,11 @@ export function TwoViewCca() {
       width="fill"
       height="auto"
       title="Agreement between views finds the shared factor"
-      caption={`${n} items, each seen twice. A shared standard normal factor s moves view 1 along the direction at 70° and view 2 along the direction at −30°. Each view also has a nuisance factor of its own, with standard deviation ${formatNumber(nuisance)}, moving view 1 along 20° and view 2 along 30°, and isotropic noise of standard deviation ${formatNumber(noise)}. Colour shows s. Left: view 1 with its first principal direction (dashed), its first canonical direction, and your direction w. Middle: view 2 with its own two directions and the direction that agrees best with w, found by least squares of the projection on w against view 2. Right: each item's projections on the two paired directions; their correlation is the agreement. With a nuisance larger than the shared factor, the principal directions follow the nuisance. The canonical direction is the one most correlated across views; it is not the direction of s but the direction that cancels the view's nuisance, so its projection recovers s. Drag the handle on view 1 to turn w and watch the agreement peak at the canonical direction.`}
+      caption={`${n} items, each seen twice. A shared standard normal factor $s$ moves view 1 along the direction at 70° and view 2 along the direction at −30°. Each view also has a nuisance factor of its own, with standard deviation ${formatNumber(nuisance)}, moving view 1 along 20° and view 2 along 30°, and isotropic noise of standard deviation ${formatNumber(noise)}. Colour shows $s$. Left: view 1 with its first principal direction (dashed), its first canonical direction, and your direction $w$. Middle: view 2 with its own two directions and the direction that agrees best with $w$, found by least squares of the projection on $w$ against view 2. Right: each item's projections on the two paired directions; their correlation is the agreement. With a nuisance larger than the shared factor, the principal directions follow the nuisance. The canonical direction is the one most correlated across views; it is not the direction of $s$ but the direction that cancels the view's nuisance, so its projection recovers $s$. Drag the handle on view 1 to turn $w$ and watch the agreement peak at the canonical direction.`}
       controls={
         <>
           <NumberField
-            label="direction of w (degrees)"
+            label="direction of $w$ (degrees)"
             value={angle}
             onChange={(v) => set({ angle: v })}
             min={0}
@@ -155,11 +155,11 @@ export function TwoViewCca() {
         </>
       }
       readouts={[
-        { label: 'agreement of w with its partner', value: formatNumber(pair.agreement, { digits: 3 }) },
+        { label: 'agreement of $w$ with its partner', value: formatNumber(pair.agreement, { digits: 3 }) },
         { label: 'canonical correlation', value: formatNumber(dirs.rho, { digits: 3 }) },
-        { label: '|corr(w·x₁, s)|', value: formatNumber(pair.shared, { digits: 3 }) },
-        { label: '|corr| with s, canonical', value: formatNumber(dirs.ccaShared, { digits: 3 }) },
-        { label: '|corr| with s, principal', value: formatNumber(dirs.pcaShared, { digits: 3 }) },
+        { label: '$|\\corr(w \\cdot x_1, s)|$', value: formatNumber(pair.shared, { digits: 3 }) },
+        { label: '$|\\corr|$ with $s$, canonical', value: formatNumber(dirs.ccaShared, { digits: 3 }) },
+        { label: '$|\\corr|$ with $s$, principal', value: formatNumber(dirs.pcaShared, { digits: 3 }) },
         { label: 'canonical direction', value: `${formatNumber(degreesOf(dirs.cca1), { digits: 1 })}°` },
       ]}
     >

@@ -237,13 +237,13 @@ export function ThresholdCurves() {
       width="fill"
       height="auto"
       title="Learning a threshold with and without unlabelled data"
-      caption="Left: one draw. Grey ticks are the unlabelled inputs, the curve through them their kernel density estimate, and the dashed curve the true input density; coloured markers are the m labelled points per class. The supervised threshold is the midpoint of the interval of thresholds with the fewest training errors; the semi-supervised threshold is the density trough with the fewest training errors. Right: the risk of each threshold, averaged over repeated draws (bands are ± 2 standard errors), against the number of labels per class; the dashed line is the Bayes risk. Drag the vertical line on the right to set m, and on the uniform problem drag the true boundary on the left. With two separated classes one label per class and a few hundred unlabelled points reach the Bayes risk. With uniform inputs the troughs are noise, the right threshold is not among them, and the semi-supervised learner stays wrong however many labels it gets."
+      caption="Left: one draw. Grey ticks are the unlabelled inputs, the curve through them their kernel density estimate, and the dashed curve the true input density; coloured markers are the $m$ labelled points per class. The supervised threshold is the midpoint of the interval of thresholds with the fewest training errors; the semi-supervised threshold is the density trough with the fewest training errors. Right: the risk of each threshold, averaged over repeated draws (bands are $\pm 2$ standard errors), against the number of labels per class; the dashed line is the Bayes risk. Drag the vertical line on the right to set $m$, and on the uniform problem drag the true boundary on the left. With two separated classes one label per class and a few hundred unlabelled points reach the Bayes risk. With uniform inputs the troughs are noise, the right threshold is not among them, and the semi-supervised learner stays wrong however many labels it gets."
       controls={
         <>
           <Select label="problem" value={kind} options={PROBLEMS} onChange={(v) => set({ problem: v })} />
           {kind === 'clusters' && (
             <NumberField
-              label="separation s (sd)"
+              label="separation $s$ (sd)"
               value={separation}
               onChange={(v) => set({ separation: v })}
               min={0}
@@ -252,7 +252,7 @@ export function ThresholdCurves() {
             />
           )}
           <NumberField
-            label="unlabelled points u"
+            label="unlabelled points $u$"
             value={unlabelled}
             onChange={(v) => set({ unlabelled: v })}
             min={0}
@@ -261,7 +261,7 @@ export function ThresholdCurves() {
             ladder={[0, 20, 200, 1000]}
           />
           <NumberField
-            label="labels per class m (left)"
+            label="labels per class $m$ (left)"
             value={perClass}
             onChange={(v) => set({ perClass: v })}
             min={1}

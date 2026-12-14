@@ -14,8 +14,8 @@ const BOX: [number, number] = [-1, 1]
 const GRID = predictionGrid(BOX, BOX, NG, NG)
 const BASE = logisticRegression({ l2: 1 })
 const AXES = [
-  { x: 'a₁ (class coordinate)', y: 'a₂' },
-  { x: 'b₁', y: 'b₂ (class coordinate)' },
+  { x: '$a_1$ (class coordinate)', y: '$a_2$' },
+  { x: '$b_1$', y: '$b_2$ (class coordinate)' },
 ] as const
 const VIEW_NAMES = ['view a', 'view b'] as const
 
@@ -94,7 +94,7 @@ export function CoTrainingViews() {
             ramp,
             centre: 0,
             range: [-0.5, 0.5],
-            label: `P(class 1 | ${VIEW_NAMES[v]}) − ½`,
+            label: `$P(\\text{class } 1 \\mid \\text{${VIEW_NAMES[v]}}) - \\tfrac{1}{2}$`,
             opacity: 0.45,
             colourBar: v === 1,
           }),
@@ -140,7 +140,7 @@ export function CoTrainingViews() {
       width="fill"
       height="auto"
       title="Co-training on two views"
-      caption="Each point has two views: view a (left), whose class depends on a₁, and view b (right), whose class depends on b₂. Each view's density is uniform on the square, so the unlabelled points of one view alone say nothing about its boundary. The shading is each view's logistic classifier, P(class 1) − ½, with its boundary in ink. In every round each classifier labels its most confident pool points of each class, and those labels join the shared set: large coloured points in a panel came from the other view's classifier, small ones from the panel's own; red marks a wrong label. Step through the rounds with the player. With dependence 0 the views are independent given the class, and the points one classifier receives lie anywhere in its square, including near its boundary. With dependence 1 view b is a rotated copy of view a, co-training reduces to self-training, and more of the added labels are wrong."
+      caption="Each point has two views: view a (left), whose class depends on $a_1$, and view b (right), whose class depends on $b_2$. Each view's density is uniform on the square, so the unlabelled points of one view alone say nothing about its boundary. The shading is each view's logistic classifier, $P(\text{class } 1) - \tfrac{1}{2}$, with its boundary in ink. In every round each classifier labels its most confident pool points of each class, and those labels join the shared set: large coloured points in a panel came from the other view's classifier, small ones from the panel's own; red marks a wrong label. Step through the rounds with the player. With dependence 0 the views are independent given the class, and the points one classifier receives lie anywhere in its square, including near its boundary. With dependence 1 view b is a rotated copy of view a, co-training reduces to self-training, and more of the added labels are wrong."
       controls={
         <>
           <NumberField

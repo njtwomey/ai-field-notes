@@ -176,8 +176,11 @@ export function LaplacianBoundary() {
       ),
     [surfaces, U, L, data, t, probe],
   )
-  const buildRls = useMemo(() => panel(0, 'kernel ridge regression (γ_I = 0)', false), [panel])
-  const buildLap = useMemo(() => panel(1, `Laplacian RLS (γ_I = ${formatNumber(gammaI)})`, true), [panel, gammaI])
+  const buildRls = useMemo(() => panel(0, 'kernel ridge regression ($\\gamma_I = 0$)', false), [panel])
+  const buildLap = useMemo(
+    () => panel(1, `Laplacian RLS ($\\gamma_I$ = ${formatNumber(gammaI)})`, true),
+    [panel, gammaI],
+  )
 
   return (
     <FigureFrame

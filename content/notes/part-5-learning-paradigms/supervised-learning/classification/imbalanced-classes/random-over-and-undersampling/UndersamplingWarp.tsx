@@ -49,7 +49,7 @@ export function UndersamplingWarp() {
         [
           lines([
             {
-              name: 'no resampling (β = 1)',
+              name: 'no resampling ($\\beta = 1$)',
               x: identity,
               y: identity,
               dash: 'dashed',
@@ -60,14 +60,17 @@ export function UndersamplingWarp() {
             { name: 'after undersampling', x: curve.x, y: curve.y, colour: t.tab0 },
           ]),
           ...(!logOdds
-            ? [referenceLines({ y: [{ value: 0.5, label: "p' = 0.5" }] }, { colour: t.muted, dash: 'dashed' })]
+            ? [referenceLines({ y: [{ value: 0.5, label: "$p' = 0.5$" }] }, { colour: t.muted, dash: 'dashed' })]
             : []),
           points([{ name: 'example', x: [mx], y: [my], colour: t.fg, symbol: 'diamond', size: 16 }]),
         ],
         {
           figure: fig,
-          x: { label: logOdds ? 'logit p' : 'true posterior p', limits: logOdds ? [-8, 8] : [0, 1] },
-          y: { label: logOdds ? "logit p'" : "posterior after undersampling p'", limits: logOdds ? [-8, 13] : [0, 1] },
+          x: { label: logOdds ? 'logit $p$' : 'true posterior $p$', limits: logOdds ? [-8, 8] : [0, 1] },
+          y: {
+            label: logOdds ? "logit $p'$" : "posterior after undersampling $p'$",
+            limits: logOdds ? [-8, 13] : [0, 1],
+          },
         },
       )
     },
@@ -79,11 +82,11 @@ export function UndersamplingWarp() {
       width="fill"
       height="auto"
       title="Undersampling warps the posterior"
-      caption="Keep every positive and each negative with probability β. A model fitted to the undersampled data learns p' instead of the true posterior p. Drag the vertical line to pick an example's true posterior. On probability axes the warp is a steep curve for small β; on log-odds axes it is the identity shifted up by −log β, which is why a single subtraction undoes it."
+      caption="Keep every positive and each negative with probability $\beta$. A model fitted to the undersampled data learns $p'$ instead of the true posterior $p$. Drag the vertical line to pick an example's true posterior. On probability axes the warp is a steep curve for small $\beta$; on log-odds axes it is the identity shifted up by $-\log\beta$, which is why a single subtraction undoes it."
       controls={
         <>
           <NumberField
-            label="fraction of negatives kept β"
+            label="fraction of negatives kept $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0.01}
@@ -91,7 +94,7 @@ export function UndersamplingWarp() {
             step={0.01}
           />
           <NumberField
-            label="true posterior p"
+            label="true posterior $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0.001}
@@ -102,11 +105,11 @@ export function UndersamplingWarp() {
         </>
       }
       readouts={[
-        { label: 'p', value: formatNumber(p) },
-        { label: "p' after undersampling", value: formatNumber(q) },
-        { label: "corrected β p' / (β p' − p' + 1)", value: formatNumber(unwarp(q, beta)) },
-        { label: 'log-odds shift −log β', value: formatNumber(-Math.log(beta)) },
-        { label: "p' = 0.5 is p =", value: formatNumber(pEquivalent) },
+        { label: '$p$', value: formatNumber(p) },
+        { label: "$p'$ after undersampling", value: formatNumber(q) },
+        { label: "corrected $\\beta p' / (\\beta p' - p' + 1)$", value: formatNumber(unwarp(q, beta)) },
+        { label: 'log-odds shift $-\\log\\beta$', value: formatNumber(-Math.log(beta)) },
+        { label: "$p' = 0.5$ is $p$ =", value: formatNumber(pEquivalent) },
       ]}
     >
       <ResponsiveChart

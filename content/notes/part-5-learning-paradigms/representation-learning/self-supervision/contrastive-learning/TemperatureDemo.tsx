@@ -41,7 +41,16 @@ export function TemperatureDemo() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'weight ∝ exp(s/τ)', x: CURVE_X, y: r.curve, colour: t.muted, width: 1, opacity: 0.7 }]),
+          lines([
+            {
+              name: 'weight $\\propto \\exp(s/\\tau)$',
+              x: CURVE_X,
+              y: r.curve,
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
           points([{ name: 'negatives', x: negs, y: r.relative, colour: t.tab0 }]),
         ],
         {
@@ -62,7 +71,7 @@ export function TemperatureDemo() {
       controls={
         <>
           <NumberField
-            label="temperature τ"
+            label="temperature $\tau$"
             value={tau}
             onChange={(v) => set({ logTau: clampLogTau(Math.log10(v)) })}
             min={0.01}

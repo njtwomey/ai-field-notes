@@ -91,11 +91,17 @@ export function SelfTrainingRounds() {
         [
           lines([
             { name: 'Bayes boundary', x: [0, 0], y: [-0.05, 1.05], colour: t.muted, width: 1, opacity: 0.7 },
-            { name: 'threshold 1 − τ', x: [X_RANGE[0], X_RANGE[1]], y: [1 - tau, 1 - tau], colour: t.fg, width: 1 },
+            {
+              name: 'threshold $1 - \\tau$',
+              x: [X_RANGE[0], X_RANGE[1]],
+              y: [1 - tau, 1 - tau],
+              colour: t.fg,
+              width: 1,
+            },
             ...(Number.isFinite(r.boundary)
               ? [{ name: 'model boundary', x: [r.boundary, r.boundary], y: [-0.05, 1.05], colour: t.fg, width: 2 }]
               : []),
-            { name: 'fitted P(y = 1 | x)', x: GRID, y: r.p1, colour: t.tab2, width: 2 },
+            { name: 'fitted $P(y = 1 \\mid x)$', x: GRID, y: r.p1, colour: t.tab2, width: 2 },
           ]),
           points(
             [
@@ -130,7 +136,7 @@ export function SelfTrainingRounds() {
       width="fill"
       height="auto"
       title="Self-training round by round"
-      caption="Each point is an unlabelled x placed at the current model's P(y = 1 | x), so the points lie on the fitted curve. Points above the threshold τ or below 1 − τ (the two horizontal lines) are pseudo-labelled for the next round; the rest stay unlabelled. The two ink points are the labelled points. Drag the upper line to change τ, and step through the rounds with the player. With τ = 0.9 the boundary first moves away from the Bayes boundary x = 0 (grey line) and then settles near it. With τ close to 1 no point qualifies and the model never changes; with τ near 0.5 nearly every point is pseudo-labelled at once."
+      caption="Each point is an unlabelled $x$ placed at the current model's $P(y = 1 \mid x)$, so the points lie on the fitted curve. Points above the threshold $\tau$ or below $1 - \tau$ (the two horizontal lines) are pseudo-labelled for the next round; the rest stay unlabelled. The two ink points are the labelled points. Drag the upper line to change $\tau$, and step through the rounds with the player. With $\tau = 0.9$ the boundary first moves away from the Bayes boundary $x = 0$ (grey line) and then settles near it. With $\tau$ close to 1 no point qualifies and the model never changes; with $\tau$ near 0.5 nearly every point is pseudo-labelled at once."
       controls={
         <>
           <NumberField

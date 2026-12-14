@@ -73,7 +73,7 @@ export function PriorCorrectionReliability() {
 
   const series = useMemo(
     (): Record<Estimate, { name: string; colour: string }> => ({
-      raw: { name: 'raw output q', colour: t.tab0 },
+      raw: { name: 'raw output $q$', colour: t.tab0 },
       corrected: { name: 'prior-corrected', colour: t.tab1 },
       platt: { name: 'Platt scaling', colour: t.tab2 },
       isotonic: { name: 'isotonic regression', colour: t.tab3 },
@@ -91,7 +91,7 @@ export function PriorCorrectionReliability() {
             ...(study
               ? [
                   {
-                    name: 'distortion q / (q + κ(1 − q))',
+                    name: 'distortion $q / (q + \\kappa(1 - q))$',
                     x: study.theory.q,
                     y: study.theory.p,
                     colour: t.muted,
@@ -146,8 +146,8 @@ export function PriorCorrectionReliability() {
       width="fill"
       height="auto"
       title="Prior correction and recalibration after rebalancing"
-      purpose="Show that a model trained on rebalanced data overstates the rare class by the odds factor κ, that subtracting log κ from its logit removes the distortion, and what Platt scaling and isotonic regression on held-out data add."
-      caption={`Two Gaussian classes with identity covariance and means 2 apart, one positive per ${ratio} negatives in the training, calibration and test samples. The model is trained on rebalanced data, so its odds are multiplied by κ = ${ratio}. Each curve bins the test predictions (${bins} bins, ${strategy === 'quantile' ? 'equal mass' : 'equal width'}) and plots the share of positives in a bin against the mean prediction there. The raw output follows the dashed distortion curve, far below the diagonal. The prior correction q / (q + κ(1 − q)) needs no held-out data; Platt scaling and isotonic regression are fitted on a held-out sample with ${calibrationPositives} positives at the deployment prevalence. Readouts list raw · corrected · Platt · isotonic. Zoom in to see the low probabilities, where most cases lie.${status}`}
+      purpose="Show that a model trained on rebalanced data overstates the rare class by the odds factor $\kappa$, that subtracting $\log\kappa$ from its logit removes the distortion, and what Platt scaling and isotonic regression on held-out data add."
+      caption={`Two Gaussian classes with identity covariance and means 2 apart, one positive per ${ratio} negatives in the training, calibration and test samples. The model is trained on rebalanced data, so its odds are multiplied by $\\kappa$ = ${ratio}. Each curve bins the test predictions (${bins} bins, ${strategy === 'quantile' ? 'equal mass' : 'equal width'}) and plots the share of positives in a bin against the mean prediction there. The raw output follows the dashed distortion curve, far below the diagonal. The prior correction $q / (q + \\kappa(1 - q))$ of the raw output $q$ needs no held-out data; Platt scaling and isotonic regression are fitted on a held-out sample with ${calibrationPositives} positives at the deployment prevalence. Readouts list raw · corrected · Platt · isotonic. Zoom in to see the low probabilities, where most cases lie.${status}`}
       controls={
         <>
           <Select
@@ -200,7 +200,7 @@ export function PriorCorrectionReliability() {
         </>
       }
       readouts={[
-        { label: 'κ, −log κ', value: `${ratio}, ${formatNumber(-Math.log(ratio))}` },
+        { label: '$\\kappa$, $-\\log\\kappa$', value: `${ratio}, ${formatNumber(-Math.log(ratio))}` },
         {
           label: 'Platt a, b',
           value: study ? `${formatNumber(study.platt.a)}, ${formatNumber(study.platt.b)}` : '…',

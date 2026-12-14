@@ -43,7 +43,7 @@ export function SelfTrainingLoop() {
       height="auto"
       exportFormats={[]}
       title="The self-training loop"
-      caption="The model is fitted to the training set, which starts as the labelled set. It predicts every unlabelled point, and the points whose largest class probability reaches the threshold τ join the training set with their predicted class as a pseudo-label. The model is refitted and the loop repeats until no new point qualifies."
+      caption="The model is fitted to the training set, which starts as the labelled set. It predicts every unlabelled point, and the points whose largest class probability reaches the threshold $\tau$ join the training set with their predicted class as a pseudo-label. The model is refitted and the loop repeats until no new point qualifies."
     >
       <Diagram
         spec={spec}

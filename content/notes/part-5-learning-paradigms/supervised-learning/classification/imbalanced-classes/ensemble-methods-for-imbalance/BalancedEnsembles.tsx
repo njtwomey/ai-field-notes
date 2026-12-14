@@ -90,10 +90,10 @@ export function BalancedEnsembles() {
           : [],
         {
           figure: fig,
-          title: 'Training sample and P(minority | x)',
+          title: 'Training sample and $P(\\text{minority} \\mid x)$',
           aspect: 'equal',
-          x: { label: 'feature x₁', limits: [-BOX, BOX] },
-          y: { label: 'feature x₂', limits: [-BOX, BOX] },
+          x: { label: 'feature $x_1$', limits: [-BOX, BOX] },
+          y: { label: 'feature $x_2$', limits: [-BOX, BOX] },
         },
       ),
     [study, t],
@@ -168,7 +168,7 @@ export function BalancedEnsembles() {
       height="auto"
       title="A balanced ensemble against a plain random forest"
       purpose="Compare a plain random forest with a balanced ensemble on the same imbalanced sample: where each puts its 0.5 boundary, and whether the balanced one ranks the test cases better or only moves the operating point."
-      caption={`Two Gaussian classes with identity covariance and means ${SEPARATION} apart, one positive (minority) per ${ratio} negatives, ${positives} positives in training. Both models are trained in your browser with the same number of members and the same minimum leaf size. Left: the balanced model's P(minority | x) with its 0.5 boundary (dashed) and the plain forest's (solid); minority points are coloured, majority points grey. Right: precision against recall on a test sample of 200 positives at the same prevalence; the diamonds are each model's operating point at P ≥ 0.5, and the dotted line is the precision of guessing. The balanced model moves its operating point to high recall and low precision, and its mean predicted probability overstates the prevalence of ${formatNumber(1 / (1 + ratio))}.${status}`}
+      caption={`Two Gaussian classes with identity covariance and means ${SEPARATION} apart, one positive (minority) per ${ratio} negatives, ${positives} positives in training. Both models are trained in your browser with the same number of members and the same minimum leaf size. Left: the balanced model's $P(\\text{minority} \\mid x)$ with its 0.5 boundary (orange, dashed) and the plain forest's (blue, solid); minority points are amber, majority points grey. Right: precision against recall on a test sample of 200 positives at the same prevalence; the diamonds are each model's operating point at $P \\geq 0.5$, and the dotted line is the precision of guessing. The balanced model moves its operating point to high recall and low precision, and its mean predicted probability overstates the prevalence of ${formatNumber(1 / (1 + ratio))}.${status}`}
       controls={
         <>
           <Select label="Balanced ensemble" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
