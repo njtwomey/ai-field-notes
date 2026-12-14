@@ -78,18 +78,18 @@ function describe(tr: DdaTrace, k: number): string {
     return 'The camera stands inside a wall cell, so there is nothing to trace: drag it into an empty cell.'
   const f = frameAt(tr, k)
   if (!f.step)
-    return `Step 0: the camera is in cell ${cellName(tr.cell)}. Along the ray, the first vertical grid line is tₓ = ${fmt(tr.nextX)} away and the first horizontal one t_y = ${fmt(tr.nextY)} away.`
+    return `Step 0: the camera is in cell ${cellName(tr.cell)}. Along the ray, the first vertical grid line is $t_x = ${fmt(tr.nextX)}$ away and the first horizontal one $t_y = ${fmt(tr.nextY)}$ away.`
   const s = f.step
   const vertical = s.crossed === 'vertical'
   const compare = vertical
-    ? `tₓ = ${fmt(f.prevX)} < t_y = ${fmt(f.prevY)}`
-    : `t_y = ${fmt(f.prevY)} ≤ tₓ = ${fmt(f.prevX)}`
-  const line = vertical ? `vertical line x = ${s.line}` : `horizontal line y = ${s.line}`
+    ? `$t_x = ${fmt(f.prevX)} < t_y = ${fmt(f.prevY)}$`
+    : `$t_y = ${fmt(f.prevY)} \\le t_x = ${fmt(f.prevX)}$`
+  const line = vertical ? `vertical line $x = ${s.line}$` : `horizontal line $y = ${s.line}$`
   const grow = vertical
-    ? `tₓ grows by δₓ = ${fmt(tr.deltaX)} to ${fmt(s.nextX)}`
-    : `t_y grows by δ_y = ${fmt(tr.deltaY)} to ${fmt(s.nextY)}`
-  const end = s.material !== 0 ? `, a wall: the ray stops at t = ${fmt(s.t)}.` : `; ${grow}.`
-  return `Step ${k}: ${compare}, so the ray crosses the ${line} at t = ${fmt(s.t)} and enters cell ${cellName(s.cell)}${end}`
+    ? `$t_x$ grows by $\\delta_x = ${fmt(tr.deltaX)}$ to ${fmt(s.nextX)}`
+    : `$t_y$ grows by $\\delta_y = ${fmt(tr.deltaY)}$ to ${fmt(s.nextY)}`
+  const end = s.material !== 0 ? `, a wall: the ray stops at $t = ${fmt(s.t)}$.` : `; ${grow}.`
+  return `Step ${k}: ${compare}, so the ray crosses the ${line} at $t = ${fmt(s.t)}$ and enters cell ${cellName(s.cell)}${end}`
 }
 
 /** One ray traced through a grid map by the digital differential analyser, step by step, with the view it renders. */
@@ -229,8 +229,8 @@ export function DdaWalkthrough() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [0, WORLD.width], ticks: { interval: 1 } },
-          y: { label: 'y (downwards)', limits: [0, WORLD.height], inverse: true, ticks: { interval: 1 } },
+          x: { label: '$x$', limits: [0, WORLD.width], ticks: { interval: 1 } },
+          y: { label: '$y$ (downwards)', limits: [0, WORLD.height], inverse: true, ticks: { interval: 1 } },
         },
       )
     },
@@ -279,7 +279,7 @@ export function DdaWalkthrough() {
       height="auto"
       playback={playback}
       title="One ray through the grid, step by step"
-      caption={`${describe(tr, k)} Left: the map from above, with y growing downwards as in the game's map and angles measured from the +x axis towards +y. Walls are grey; the camera is the large dot and the arrow is its heading. The ray (blue) is drawn up to the current crossing, and the dashed line is the rest of its way to the wall. Dots are the crossings so far, on vertical grid lines and on horizontal ones; the two diamonds are the next crossing of each kind, and the analyser always takes the nearer one. The shaded square is the current cell. Drag the camera, or set the heading and the ray's angle within the 60° view. Right: the view this camera renders on a 320-pixel screen, one slice per 8-pixel column of height f / p, with f ≈ 277 pixels; the dashed line marks this ray's column.`}
+      caption={`${describe(tr, k)} Left: the map from above, with $y$ growing downwards as in the game's map and angles measured from the $+x$ axis towards $+y$. Walls are grey; the camera is the amber handle and the ink arrow is its heading. The ray (blue) is drawn up to the current crossing, and the dashed line is the rest of its way to the wall. Orange dots are the crossings so far on vertical grid lines and green squares those on horizontal ones; the two diamonds are the next crossing of each kind, and the analyser always takes the nearer one. The blue shaded square is the current cell, and an ink cross marks the hit. Drag the amber camera handle, or set the heading and the ray's angle within the 60° view. Right: the view this camera renders on a 320-pixel screen, one slice per 8-pixel column of height $f / p$, with $f \\approx 277$ pixels; faces met across a vertical grid line are blue and those across a horizontal line darker; the dashed line marks this ray's column.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">

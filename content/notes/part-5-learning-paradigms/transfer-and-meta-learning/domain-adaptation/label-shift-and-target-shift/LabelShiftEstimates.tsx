@@ -98,8 +98,8 @@ export function LabelShiftEstimates() {
           aspect: 'equal',
           legend: false,
           title: 'target sample and decision regions',
-          x: { limits: [BOX.x[0], BOX.x[1]], label: 'x₁' },
-          y: { limits: [BOX.y[0], BOX.y[1]], label: 'x₂' },
+          x: { limits: [BOX.x[0], BOX.x[1]], label: '$x_1$' },
+          y: { limits: [BOX.y[0], BOX.y[1]], label: '$x_2$' },
         },
       )
     },
@@ -204,7 +204,7 @@ export function LabelShiftEstimates() {
             step={0.1}
           />
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.25}

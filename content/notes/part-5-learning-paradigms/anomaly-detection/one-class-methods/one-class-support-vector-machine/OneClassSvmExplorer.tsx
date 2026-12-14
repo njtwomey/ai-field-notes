@@ -78,7 +78,7 @@ export function OneClassSvmExplorer() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
         centre: 0,
         range: [-r.top, r.top],
-        label: 'f(x)',
+        label: '$f(\\mathbf{x})$',
       }),
       // f = 0 is the colour scale's light midpoint in both themes, so the line is dark in both (ink is white in dark).
       contours(r.z, {
@@ -88,7 +88,7 @@ export function OneClassSvmExplorer() {
         colour: '#0b0b0b',
         width: 2,
         labels: false,
-        name: 'boundary f = 0',
+        name: 'boundary $f = 0$',
       }),
     ],
     [r, mode],
@@ -104,17 +104,17 @@ export function OneClassSvmExplorer() {
         [
           ...surface,
           points([
-            { name: 'inside (α = 0)', ...group(0), colour: t.tab0, symbol: 'circle' },
-            { name: 'on the boundary (0 < α < C)', ...group(1), colour: t.tab1, symbol: 'rect' },
-            { name: 'at the bound (α = C)', ...group(2), colour: t.tab2, symbol: 'triangle' },
+            { name: 'inside ($\\alpha = 0$)', ...group(0), colour: t.tab0, symbol: 'circle' },
+            { name: 'on the boundary ($0 < \\alpha < C$)', ...group(1), colour: t.tab1, symbol: 'rect' },
+            { name: 'at the bound ($\\alpha = C$)', ...group(2), colour: t.tab2, symbol: 'triangle' },
           ]),
           points([{ x: [values.px], y: [values.py], symbol: 'none', labels: ['probe'], labelOffset: [8, -10] }]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-LIM, LIM] },
-          y: { label: 'x₂', limits: [-LIM, LIM] },
+          x: { label: '$x_1$', limits: [-LIM, LIM] },
+          y: { label: '$x_2$', limits: [-LIM, LIM] },
         },
       )
     },
@@ -129,8 +129,8 @@ export function OneClassSvmExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The one-class SVM and its ν-property"
-      caption="The colour is the decision function f(x) = Σ αᵢ k(xᵢ, x) − ρ of a one-class SVM with the Gaussian kernel, fitted to 110 points of the chosen shape and 6 points scattered uniformly. Red is inside the estimated region, blue outside, and the black line is the boundary f = 0. Circles have α = 0. Squares are support vectors on the boundary. Triangles are support vectors at the bound α = C = 1/(νn), which include every training point outside. Drag the probe to read its score. The readout checks the ν-property: the fraction outside never exceeds ν, and the fraction of support vectors never falls below it. A large γ wraps the region tightly around small groups of points; a small γ gives one smooth, convex-looking region."
+      title="The one-class SVM and its $\nu$-property"
+      caption="The colour is the decision function $f(\mathbf{x}) = \sum_i \alpha_i k(\mathbf{x}_i, \mathbf{x}) - \rho$ of a one-class SVM with the Gaussian kernel, fitted to 110 points of the chosen shape and 6 points scattered uniformly. Red is inside the estimated region, blue outside, and the black line is the boundary $f = 0$. Circles (blue) have $\alpha = 0$. Squares (orange) are support vectors on the boundary. Triangles (green) are support vectors at the bound $\alpha = C = 1/(\nu n)$, which include every training point outside. Drag the amber probe to read its score. The readout checks the $\nu$-property: the fraction outside never exceeds $\nu$, and the fraction of support vectors never falls below it. A large $\gamma$ wraps the region tightly around small groups of points; a small $\gamma$ gives one smooth, convex-looking region."
       controls={
         <>
           <Select label="data" value={values.shape} options={SHAPES} onChange={(v) => set({ shape: v })} />

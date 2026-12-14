@@ -169,7 +169,7 @@ export function AnchorSearch() {
       width="fill"
       height="auto"
       title="Anchors for a credit model"
-      caption={`A random forest of ${trees} trees, trained on 700 applicants of the German credit data, is the black box; it rates the chosen one of the 300 test applicants as a good or bad credit risk. Each feature is cut into ${bins} quantile bins of the training data, and a predicate fixes a feature to the applicant's bin. At each rule length, every rule in the beam is extended by one predicate, KL-LUCB samples perturbed applicants (training rows with the anchored features redrawn inside their bins) until it can tell the best ${beamSize} candidates from the rest, and those are kept. Dots are the estimated precision (left, share of samples on which the forest gives the applicant's class) with KL confidence bounds, and the coverage (right, share of training rows the rule applies to); the dashed lines follow the leading rule. The search stops when a rule's lower bound reaches the threshold τ, and the ink diamond marks that anchor. Drag the horizontal line, or type a value, to change τ; type an applicant number, the bins, the beam size, the trees or the seed. Applicants the forest rates bad need longer anchors with smaller coverage, and applicant 20 has none.${stale ? ` (Searching: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
+      caption={`A random forest of ${trees} trees, trained on 700 applicants of the German credit data, is the black box; it rates the chosen one of the 300 test applicants as a good or bad credit risk. Each feature is cut into ${bins} quantile bins of the training data, and a predicate fixes a feature to the applicant's bin. At each rule length, every rule in the beam is extended by one predicate, KL-LUCB samples perturbed applicants (training rows with the anchored features redrawn inside their bins) until it can tell the best ${beamSize} candidates from the rest, and those are kept. Blue dots are the estimated precision (left, share of samples on which the forest gives the applicant's class) with KL confidence bounds, and orange dots the coverage (right, share of training rows the rule applies to); the dashed lines follow the leading rule. The search stops when a rule's lower bound reaches the threshold $\\tau$, and the ink diamond marks that anchor. Drag the green horizontal line, or type a value, to change $\\tau$; type an applicant number, the bins, the beam size, the trees or the seed. Applicants the forest rates bad need longer anchors with smaller coverage, and applicant 20 has none.${stale ? ` (Searching: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
@@ -182,7 +182,7 @@ export function AnchorSearch() {
             ladder={[2, 3, 0, 20]}
           />
           <NumberField
-            label="precision threshold τ"
+            label="precision threshold $\tau$"
             value={threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.5}

@@ -71,7 +71,7 @@ export function CooccurrenceExplorer() {
       height="auto"
       exportFormats={[]}
       title="Word–context matrix: counts against PPMI"
-      caption="Each row is a word's vector over contexts: how often each context word falls within the window around it, in the thirteen sentences listed in the note. Raw counts are dominated by 'the', so every noun looks like every other. PPMI keeps only contexts that co-occur more than chance. Context smoothing (α = 0.75) lowers the PMI of rare contexts."
+      caption="Each row is a word's vector over contexts: how often each context word falls within the window around it, in the thirteen sentences listed in the note. Raw counts are dominated by 'the', so every noun looks like every other. PPMI keeps only contexts that co-occur more than chance. Context smoothing ($\alpha = 0.75$) lowers the PMI of rare contexts."
       controls={
         <>
           <NumberField
@@ -85,7 +85,7 @@ export function CooccurrenceExplorer() {
           />
           <Choice label="cell value" value={state.measure} options={MEASURES} onChange={(v) => set({ measure: v })} />
           <Choice
-            label="context smoothing α"
+            label="context smoothing $\alpha$"
             value={state.alpha}
             options={ALPHAS}
             onChange={(v) => set({ alpha: v })}

@@ -117,7 +117,7 @@ export function PriorShiftEm() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'score s', limits: [-4, 6] }, y: { label: 'P(y = 1 | s)', limits: [0, 1] } },
+        { figure: fig, x: { label: 'score $s$', limits: [-4, 6] }, y: { label: '$P(y = 1 \\mid s)$', limits: [0, 1] } },
       )
     },
     [state.piTrain, state.piNew, state.d, now, tk],
@@ -149,7 +149,7 @@ export function PriorShiftEm() {
             step={0.01}
           />
           <NumberField
-            label="separation d"
+            label="separation $d$"
             value={state.d}
             onChange={(v) => set({ d: v })}
             min={0.5}

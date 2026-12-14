@@ -78,7 +78,7 @@ export function ScientificDataVisualizer() {
         [
           lines([
             {
-              name: 'Analytical Physical Truth x(t)',
+              name: 'true trajectory $x(t) = \\cos t$',
               x: results.tGrid,
               y: results.trueTrajectory,
               colour: tokens.tab0,
@@ -86,7 +86,7 @@ export function ScientificDataVisualizer() {
               dash: 'dashed',
             },
             {
-              name: 'Model Prediction',
+              name: 'model prediction',
               x: results.tGrid,
               y: results.predTrajectory,
               colour: values.modelType === 'physics_constrained' ? tokens.tab0 : tokens.tab2,
@@ -94,18 +94,18 @@ export function ScientificDataVisualizer() {
             },
           ]),
           points([
-            { name: 'Noisy Training Observations', x: results.trainT, y: results.trainY, colour: tokens.tab1, size: 7 },
+            { name: 'noisy training observations', x: results.trainT, y: results.trainY, colour: tokens.tab1, size: 7 },
           ]),
         ],
         {
           figure: fig,
-          title: 'System Dynamics: True vs Predicted Evolution',
+          title: 'true and predicted trajectories',
           x: {
-            label: 'Time t (s) [Training cutoff at t=6s]',
+            label: 'time $t$ (s); training ends at $t = 6$',
             limits: [0, 16.5],
           },
           y: {
-            label: 'State Position x(t) [meters]',
+            label: 'position $x(t)$ (m)',
             limits: [-1.4, 1.4],
           },
         },
@@ -118,7 +118,7 @@ export function ScientificDataVisualizer() {
       width="fill"
       height="auto"
       title="Physical Constraints and Long-Horizon Extrapolation in Scientific Telemetry"
-      caption="Simulated and empirical scientific datasets obey fundamental conservation laws (e.g., energy conservation in Hamiltonian mechanics). Pure data-driven regressors fit sparse observations but violate physical invariants during extrapolation, whereas physics-informed architectures guarantee valid conservation."
+      caption="A unit oscillator, $x(t) = \cos t$ (dashed blue), is observed at eight noisy points (orange) for $t \le 6$ s. The solid line is the chosen model's prediction: green for the unconstrained network, blue for the conservation-enforced model. The unconstrained curve follows the observations up to $t = 6$, then decays and drifts in frequency. The conservation-enforced curve keeps the period and loses about 3% of its amplitude by $t = 16$. Both prediction curves are fixed illustrative formulas, not fitted models; the noise level moves only the observations."
       controls={
         <>
           <Select
@@ -129,7 +129,7 @@ export function ScientificDataVisualizer() {
             options={MODEL_TYPE_OPTIONS}
           />
           <NumberField
-            label="measurement uncertainty (sensor noise sigma)"
+            label="sensor noise $\sigma$"
             value={values.noiseSigma}
             onChange={(v) => set({ noiseSigma: v })}
             min={0}
@@ -137,7 +137,7 @@ export function ScientificDataVisualizer() {
             step={0.01}
           />
           <NumberField
-            label="evaluation horizon (training observed only for t <= 6)"
+            label="evaluation horizon (s)"
             value={values.extrapolationTime}
             onChange={(v) => set({ extrapolationTime: v })}
             min={8}

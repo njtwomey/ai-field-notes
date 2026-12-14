@@ -467,11 +467,12 @@ export function FontManifold() {
           numbers: {data.glyphs.length} capitals in dense correspondence plus their advance widths. The 2-D GP-LVM is
           fitted here, in your browser, starting from PCA; the fit is redone when the set of fonts changes. Left: the
           latent space, with the training fonts by design class and the posterior standard deviation of the mapping as a
-          fraction of <Tex>{'\\sigma_f'}</Tex> (dark is uncertain). Drag the round handle to generate the font at that
-          location. Right: the generated word and the other capitals it was trained on. Drag the right foot serif of the
-          “P”: the latent point moves to where the manifold puts the serif tip under the pointer while the left edge of
-          the stem stays put, and every other letter changes with it. Below: the word generated at six evenly spaced
-          points on the straight line between two training fonts, drawn as the path of diamonds on the left.
+          fraction of <Tex>{'\\sigma_f'}</Tex> (dark is uncertain). Drag the purple round handle to generate the font at
+          that location. Right: the generated word and the other capitals it was trained on. Drag the orange handle on
+          the right foot serif of the “P”: the latent point moves to where the manifold puts the serif tip under the
+          pointer while the left edge of the stem stays put, and every other letter changes with it. Below: the word
+          generated at six evenly spaced points on the straight line between two training fonts, drawn as the path of
+          diamonds on the left.
         </>
       }
       controls={

@@ -116,8 +116,8 @@ export function SurrogateFidelity() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: MOONS_X },
-        y: { label: 'x₂', limits: MOONS_Y },
+        x: { label: '$x_1$', limits: MOONS_X },
+        y: { label: '$x_2$', limits: MOONS_Y },
       })
     },
     [result, field, size, stale, t],
@@ -213,7 +213,7 @@ export function SurrogateFidelity() {
       width="fill"
       height="auto"
       title="Global surrogate rules for a network"
-      caption={`A network with two hidden layers of tanh units, trained by Adam on 300 noisy two-moons points, is the black box. Its probability of class 1 shades the left panel, with its decision boundary in ink. The network labels 1000 fresh draws from the same distribution, and CART trees with a growing number of leaves are fitted to those labels; each leaf is one rule, drawn as a box in the colour of the class it predicts. Fidelity (green) is the share of 2000 held-out draws on which the rules agree with the network; accuracy (amber) is the share on which they agree with the true class. Ink diamonds mark held-out points where the chosen rules and the network disagree. The squares are RIPPER and CN2 rule lists learned from the same labels. Drag the vertical line, or type a number, to choose the number of rules. Fidelity rises fast for the first few rules and then flattens, and accuracy stops at the network's own accuracy (dashed): the rules imitate the network, errors included.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
+      caption={`A network with two hidden layers of tanh units, trained by Adam on 300 noisy two-moons points, is the black box. Its probability of class 1 shades the left panel, with its decision boundary in ink. The network labels 1000 fresh draws from the same distribution, and CART trees with a growing number of leaves are fitted to those labels; each leaf is one rule, drawn as a box in the colour of the class it predicts. Fidelity (green) is the share of 2000 held-out draws on which the rules agree with the network; accuracy (amber) is the share on which they agree with the true class. Ink diamonds mark held-out points where the chosen rules and the network disagree. The green squares are the fidelity of RIPPER and CN2 rule lists learned from the same labels. Drag the pink vertical line, or type a number, to choose the number of rules. Fidelity rises fast for the first few rules and then flattens, and accuracy stops at the network's own accuracy (dashed): the rules imitate the network, errors included.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField

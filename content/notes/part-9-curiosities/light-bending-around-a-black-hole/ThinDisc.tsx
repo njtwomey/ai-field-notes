@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, heatmap, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, ResponsiveChart, Tex, Toggle, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { B_CRIT, DISC_INNER, DISC_OUTER, discImage, rayTable } from './blackHole'
@@ -69,12 +69,17 @@ export function ThinDisc() {
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
-        [raster, lines([{ name: 'shadow edge, b = 3√3', x: SHADOW.x, y: SHADOW.y, colour: tk.muted, dash: 'dashed' }])],
+        [
+          raster,
+          lines([
+            { name: 'shadow edge, $b = 3\\sqrt{3}$', x: SHADOW.x, y: SHADOW.y, colour: tk.muted, dash: 'dashed' },
+          ]),
+        ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'image x = b cos ψ (units of M)', limits: [-HALF, HALF] },
-          y: { label: 'image y = b sin ψ', limits: [-HALF, HALF] },
+          x: { label: 'image $x = b \\cos\\psi$ (units of $M$)', limits: [-HALF, HALF] },
+          y: { label: 'image $y = b \\sin\\psi$', limits: [-HALF, HALF] },
         },
       ),
     [raster, tk],
@@ -131,20 +136,22 @@ export function ThinDisc() {
       }
       caption={
         <>
-          Units G = c = M = 1. A geometrically thin, opaque disc in the equatorial plane from r = {DISC_INNER} (the
-          innermost stable circular orbit) to r = {DISC_OUTER}, rotating counter-clockwise seen from above, viewed by a
-          distant observer at inclination i, the angle between the line of sight and the disc&apos;s axis (0° is
-          face-on, 90° edge-on). Each pixel at impact parameter b and position angle ψ is a ray that crosses the
-          disc&apos;s plane at azimuths φ₀, φ₀ + π, …; the first crossing that lands on the disc gives the pixel its
-          light, the Page–Thorne flux at that radius: zero at r = 6, a peak at r = 9.55, and 35% of the peak at r = 20.
-          The primary and secondary images of one radius have the same brightness until the frequency shift is on. Move
-          the inclination towards 90°: the far side of the disc rises over the top of the shadow and its underside
-          appears below it (the secondary image, light that passed under the hole). Switch on Doppler beaming and
-          gravitational redshift to multiply each pixel by g⁴, where g = 1/(1 + z) is Luminet&apos;s redshift factor for
-          gas on circular Keplerian orbits: the side moving towards the observer (left) brightens and the receding side
-          dims. The dashed circle is the shadow&apos;s edge, b = 3√3. The colour scale runs linearly from the page
-          colour (no light) to the strongest blue at the image&apos;s brightest pixel; the square-root scale lifts the
-          dim receding side when the frequency shift is on.
+          Units <Tex>{'G = c = M = 1'}</Tex>. A geometrically thin, opaque disc in the equatorial plane from{' '}
+          <Tex>{`r = ${DISC_INNER}`}</Tex> (the innermost stable circular orbit) to <Tex>{`r = ${DISC_OUTER}`}</Tex>,
+          rotating counter-clockwise seen from above, viewed by a distant observer at inclination <Tex>{'i'}</Tex>, the
+          angle between the line of sight and the disc&apos;s axis (0° is face-on, 90° edge-on). Each pixel at impact
+          parameter <Tex>{'b'}</Tex> and position angle <Tex>{'\\psi'}</Tex> is a ray that crosses the disc&apos;s plane
+          at azimuths <Tex>{'\\varphi_0, \\varphi_0 + \\pi, \\ldots'}</Tex>; the first crossing that lands on the disc
+          gives the pixel its light, the Page–Thorne flux at that radius: zero at <Tex>{'r = 6'}</Tex>, a peak at{' '}
+          <Tex>{'r = 9.55'}</Tex>, and 35% of the peak at <Tex>{'r = 20'}</Tex>. The primary and secondary images of one
+          radius have the same brightness until the frequency shift is on. Move the inclination towards 90°: the far
+          side of the disc rises over the top of the shadow and its underside appears below it (the secondary image,
+          light that passed under the hole). Switch on Doppler beaming and gravitational redshift to multiply each pixel
+          by <Tex>{'g^4'}</Tex>, where <Tex>{'g = 1/(1 + z)'}</Tex> is Luminet&apos;s redshift factor for gas on
+          circular Keplerian orbits: the side moving towards the observer (left) brightens and the receding side dims.
+          The dashed grey circle is the shadow&apos;s edge, <Tex>{'b = 3\\sqrt{3}'}</Tex>. The colour scale runs
+          linearly from the page colour (no light) to the strongest blue at the image&apos;s brightest pixel; the
+          square-root scale lifts the dim receding side when the frequency shift is on.
         </>
       }
     >

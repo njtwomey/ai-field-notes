@@ -139,7 +139,7 @@ export function PhotonPaths() {
         />
       }
       caption={
-        "Units $G = c = M = 1$, so the horizon (ink disc) is at $r = 2$, the photon sphere (dashed) at $r = 3$ and the innermost stable circular orbit (grey) at $r = 6$. Rays arrive from the left, parallel to the $x$-axis, at height $b$, the impact parameter; each is the orbit equation $u'' = 3u^2 - u$ integrated with RK4 in the azimuth $\\phi$. Drag the handle on the incoming ray, or type $b$, to move the coloured ray. Rays with $b$ below $b_c \\approx 5.196$ cross the horizon. Rays just above $b_c$ circle the photon sphere before leaving: try $b = 5.2$ (one and a half turns) and $b = 5.21$. The readouts set the exact deflection against the weak-field value $4/b$, which is good for large $b$, and the strong-field logarithm, which is good near $b_c$."
+        "Units $G = c = M = 1$, so the horizon (ink disc) is at $r = 2$, the photon sphere (dashed) at $r = 3$ and the innermost stable circular orbit (grey) at $r = 6$. Rays arrive from the left, parallel to the $x$-axis, at height $b$, the impact parameter; each is the orbit equation $u'' = 3u^2 - u$ integrated with RK4 in the azimuth $\\phi$. Drag the blue handle on the incoming ray, or type $b$, to move the blue ray. Rays with $b$ below $b_c \\approx 5.196$ cross the horizon. Rays just above $b_c$ circle the photon sphere before leaving: try $b = 5.2$ (one and a half turns) and $b = 5.21$. The readouts set the exact deflection against the weak-field value $4/b$, which is good for large $b$, and the strong-field logarithm, which is good near $b_c$."
       }
     >
       <div className="flex flex-col gap-3">

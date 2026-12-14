@@ -97,8 +97,8 @@ export function LensedSky() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'image x (units of M at the hole)', limits: [-HALF, HALF] },
-          y: { label: 'image y', limits: [-HALF, HALF] },
+          x: { label: 'image $x$ (units of $M$ at the hole)', limits: [-HALF, HALF] },
+          y: { label: 'image $y$', limits: [-HALF, HALF] },
         },
       ),
     [raster, einstein, shadow, tk],
@@ -165,16 +165,17 @@ export function LensedSky() {
       }
       caption={
         <>
-          The view of an observer at <Tex>{'r_{\\text{obs}}'}</Tex> = {R_OBS} (units G = c = M = 1) looking at a black
-          hole against a distant sky: a seeded star field with one bright star at the centre of the view, or a
-          checkerboard of 4° squares. Image coordinates are <Tex>{'r_{\\text{obs}}'}</Tex> tan(angle from the view
-          centre), so near the hole they read as impact parameters. Drag the hole. Each pixel&apos;s ray is traced
-          backwards: it stays in the plane through the hole and the pixel direction and sweeps the azimuth Φ(b) from a
-          table built once with Dormand–Prince, then picks up the sky in the direction it leaves. The colour scale runs
-          from the page colour (no light) to the strongest blue. The shadow inside the solid circle gets no light: its
-          rays have b &lt; <Tex>{'b_c'}</Tex> and end on the horizon. Drag the hole onto the bright star (the image
-          centre) and its light spreads over the dashed circle, the Einstein ring. Every star also has a second image
-          inside the ring, on the opposite side of the hole, and a thin ring of the whole sky hugs the shadow.
+          The view of an observer at <Tex>{'r_{\\text{obs}}'}</Tex> = {R_OBS} (units <Tex>{'G = c = M = 1'}</Tex>)
+          looking at a black hole against a distant sky: a seeded star field with one bright star at the centre of the
+          view, or a checkerboard of 4° squares. Image coordinates are <Tex>{'r_{\\text{obs}}'}</Tex> tan(angle from the
+          view centre), so near the hole they read as impact parameters. Drag the blue handle to move the hole. Each
+          pixel&apos;s ray is traced backwards: it stays in the plane through the hole and the pixel direction and
+          sweeps the azimuth <Tex>{'\\Phi(b)'}</Tex> from a table built once with Dormand–Prince, then picks up the sky
+          in the direction it leaves. The colour scale runs from the page colour (no light) to the strongest blue. The
+          shadow inside the solid circle gets no light: its rays have <Tex>{'b < b_c'}</Tex> and end on the horizon.
+          Drag the handle onto the bright star (the image centre) and its light spreads over the dashed circle, the
+          Einstein ring. Every star also has a second image inside the ring, on the opposite side of the hole, and a
+          thin ring of the whole sky hugs the shadow.
         </>
       }
     >
