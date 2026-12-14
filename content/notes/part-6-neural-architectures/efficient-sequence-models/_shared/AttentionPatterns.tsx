@@ -93,8 +93,8 @@ export function AttentionPatterns({ initial = 'sliding' }: { initial?: Pattern }
     (fig: Figure) =>
       cartesian([surface], {
         figure: fig,
-        x: { label: 'key position j', limits: [-0.5, top - 0.5] },
-        y: { label: 'query position i', limits: [-0.5, top - 0.5] },
+        x: { label: 'key position $j$', limits: [-0.5, top - 0.5] },
+        y: { label: 'query position $i$', limits: [-0.5, top - 0.5] },
       }),
     [surface, top],
   )
@@ -109,7 +109,7 @@ export function AttentionPatterns({ initial = 'sliding' }: { initial?: Pattern }
           <Select label="pattern" value={pattern} options={PATTERNS} onChange={(v) => set({ pattern: v })} />
           <Toggle label="causal" value={causal} onChange={(v) => set({ causal: v })} />
           <NumberField
-            label="sequence length n"
+            label="sequence length $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={16}
@@ -119,7 +119,7 @@ export function AttentionPatterns({ initial = 'sliding' }: { initial?: Pattern }
             ladder={[16, 32, 64, 128]}
           />
           {windowed && (
-            <NumberField label="half-width w" value={w} onChange={(v) => set({ w: v })} min={1} max={16} integer />
+            <NumberField label="half-width $w$" value={w} onChange={(v) => set({ w: v })} min={1} max={16} integer />
           )}
           {pattern === 'dilated' && (
             <NumberField
@@ -135,14 +135,14 @@ export function AttentionPatterns({ initial = 'sliding' }: { initial?: Pattern }
             <NumberField label="stride" value={stride} onChange={(v) => set({ stride: v })} min={2} max={16} integer />
           )}
           {(pattern === 'longformer' || pattern === 'bigbird') && (
-            <NumberField label="global tokens g" value={g} onChange={(v) => set({ g: v })} min={0} max={8} integer />
+            <NumberField label="global tokens $g$" value={g} onChange={(v) => set({ g: v })} min={0} max={8} integer />
           )}
           {pattern === 'bigbird' && (
-            <NumberField label="random keys r" value={r} onChange={(v) => set({ r: v })} min={0} max={6} integer />
+            <NumberField label="random keys $r$" value={r} onChange={(v) => set({ r: v })} min={0} max={6} integer />
           )}
         </>
       }
-      caption="Each row is one query position and each column one key position; a filled cell is a score that is computed. The fraction of cells filled is the fraction of the n × n score matrix, and of the score and weighted-sum arithmetic, that the pattern keeps. Sliding windows keep a band of half-width w. Dilated windows skip keys. Strided attention (Sparse Transformer) adds every stride-th key. Global tokens fill whole rows and columns. BigBird adds r random keys per query. The causal switch removes every key after its query."
+      caption="Each row is one query position and each column one key position; a filled cell is a score that is computed. The fraction of cells filled is the fraction of the $n \times n$ score matrix, and of the score and weighted-sum arithmetic, that the pattern keeps. Sliding windows keep a band of half-width $w$. Dilated windows skip keys. Strided attention (Sparse Transformer) adds every stride-th key. Global tokens fill whole rows and columns. BigBird adds $r$ random keys per query. The causal switch removes every key after its query."
       readouts={[
         { label: 'scores computed', value: `${pairs} of ${n * n}` },
         { label: 'FLOPs and memory vs full', value: `${formatNumber((100 * pairs) / (n * n))}%` },

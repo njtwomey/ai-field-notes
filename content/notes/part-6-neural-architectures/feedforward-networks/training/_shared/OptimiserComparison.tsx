@@ -87,7 +87,7 @@ export function OptimiserComparison({
     const x = toFlat(linspace(surface.xRange[0], surface.xRange[1], GRID))
     const y = toFlat(linspace(surface.yRange[0], surface.yRange[1], GRID))
     const z = y.map((yv) => x.map((xv) => Math.log10(surface.f([xv, yv]).loss + 0.01)))
-    return heatmap(z, { x, y, ramp: palette.sequential, label: 'log₁₀(L + 0.01)' })
+    return heatmap(z, { x, y, ramp: palette.sequential, label: '$\\log_{10}(L + 0.01)$' })
   }, [surface])
 
   const runs = useMemo(
@@ -132,8 +132,8 @@ export function OptimiserComparison({
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: surface.xRange },
-          y: { label: 'y', limits: surface.yRange },
+          x: { label: '$x$', limits: surface.xRange },
+          y: { label: '$y$', limits: surface.yRange },
         },
       ),
     [field, curves, surface, x0, y0, tokens],
@@ -151,7 +151,7 @@ export function OptimiserComparison({
           figure: fig,
           x: { label: 'step', limits: stepRange },
           // A label every two decades (a log axis's interval is in decades), so the 10⁻³ threshold can be read.
-          y: { label: 'loss L', scale: 'log', limits: lossRange, ticks: { interval: 2 } },
+          y: { label: 'loss $L$', scale: 'log', limits: lossRange, ticks: { interval: 2 } },
         },
       ),
     [curves, stepRange, lossRange, tokens],
@@ -162,7 +162,7 @@ export function OptimiserComparison({
       width="fill"
       height="auto"
       title="Optimisers on three surfaces"
-      caption={`Left: log₁₀(L + 0.01) over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale; losses below 10⁻¹², round-off at the minimum, leave a gap. The valley is L = ½(x² + ${KAPPA}y²), with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size η, and momentum and Nesterov the coefficient β (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp (ρ = 0.9) and Adam (β₁ = 0.9, β₂ = 0.999)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size α. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
+      caption={`Left: $\\log_{10}(L + 0.01)$ over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale; losses below $10^{-12}$, round-off at the minimum, leave a gap. The valley is $L = \\tfrac{1}{2}(x^2 + ${KAPPA} y^2)$, with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size $\\eta$, and momentum and Nesterov the coefficient $\\beta$ (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp ($\\rho = 0.9$) and Adam ($\\beta_1 = 0.9$, $\\beta_2 = 0.999$)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size $\\alpha$. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -173,7 +173,7 @@ export function OptimiserComparison({
               onChange={(v) => set({ surface: v })}
             />
             <NumberField
-              label="SGD-family step size η"
+              label="SGD-family step size $\eta$"
               value={eta}
               onChange={(v) => update({ eta: v })}
               min={1e-3}
@@ -182,7 +182,7 @@ export function OptimiserComparison({
               ladder={[0.001, 0.003, 0.01, 0.03, 0.1, 0.3]}
             />
             <NumberField
-              label="momentum β"
+              label="momentum $\beta$"
               value={values.beta}
               onChange={(v) => set({ beta: v })}
               min={0}
@@ -191,7 +191,7 @@ export function OptimiserComparison({
               ladder={[0, 0.5, 0.9, 0.95, 0.99]}
             />
             <NumberField
-              label="adaptive step size α"
+              label="adaptive step size $\alpha$"
               value={alpha}
               onChange={(v) => update({ alpha: v })}
               min={3e-3}

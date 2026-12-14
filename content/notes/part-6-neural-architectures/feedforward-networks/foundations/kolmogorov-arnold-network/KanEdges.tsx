@@ -80,15 +80,15 @@ export function KanEdges() {
     [fade, tk],
   )
   const buildX1 = useMemo(
-    () => edgeChart(groups.x1, groups.top, tk.tab0, 'input x₁', 'φ(x₁) on each edge'),
+    () => edgeChart(groups.x1, groups.top, tk.tab0, 'input $x_1$', '$\\phi(x_1)$ on each edge'),
     [edgeChart, groups, tk],
   )
   const buildX2 = useMemo(
-    () => edgeChart(groups.x2, groups.top, tk.tab1, 'input x₂', 'φ(x₂) on each edge'),
+    () => edgeChart(groups.x2, groups.top, tk.tab1, 'input $x_2$', '$\\phi(x_2)$ on each edge'),
     [edgeChart, groups, tk],
   )
   const buildOut = useMemo(
-    () => edgeChart(groups.out, groups.top2, tk.tab2, 'hidden node value', 'φ on each edge to the output'),
+    () => edgeChart(groups.out, groups.top2, tk.tab2, 'hidden node value', '$\\phi$ on each edge to the output'),
     [edgeChart, groups, tk],
   )
   const buildLoss = useCallback(
@@ -131,11 +131,11 @@ export function KanEdges() {
       width="fill"
       height="auto"
       title="The learned edges of a Kolmogorov-Arnold network"
-      caption="A KAN with widths [2, h, 1] and cubic B-spline edges on a grid of G intervals, fitted by L-BFGS to f(x₁, x₂) = exp(sin(πx₁) + x₂²) on points drawn uniformly from [−1, 1]². Top: the h edge functions that read x₁ (left) and x₂ (right). Bottom left: the h edge functions from the hidden nodes to the output; each is drawn over the range its hidden node takes on the data. Faint curves are edges of small average magnitude, which pruning would remove. Bottom right: the training error of the KAN against a tanh perceptron with about as many parameters. A finer grid fits the training points more closely and, with few points, generalises worse."
+      caption="A KAN with widths $[2, h, 1]$ and cubic B-spline edges on a grid of $G$ intervals, fitted by L-BFGS to $f(x_1, x_2) = \exp(\sin(\pi x_1) + x_2^2)$ on points drawn uniformly from $[-1, 1]^2$. Top: the $h$ edge functions that read $x_1$ (left) and $x_2$ (right). Bottom left: the $h$ edge functions from the hidden nodes to the output; each is drawn over the range its hidden node takes on the data. Faint curves are edges of small average magnitude, which pruning would remove. Bottom right: the training error of the KAN against a tanh perceptron with about as many parameters. A finer grid fits the training points more closely and, with few points, generalises worse."
       controls={
         <>
           <NumberField
-            label="hidden nodes h"
+            label="hidden nodes $h$"
             value={values.hidden}
             onChange={(v) => set({ hidden: v })}
             min={1}
@@ -144,7 +144,7 @@ export function KanEdges() {
             integer
           />
           <NumberField
-            label="grid intervals G"
+            label="grid intervals $G$"
             value={values.grid}
             onChange={(v) => set({ grid: v })}
             min={2}
@@ -195,8 +195,8 @@ export function KanEdges() {
           label: 'MLP RMSE train / test',
           value: run ? `${formatNumber(run.mlp.train)} / ${formatNumber(run.mlp.test)}` : '…',
         },
-        { label: 'strongest x₁ edge looks like', value: symbol(groups.best[0]) },
-        { label: 'strongest x₂ edge looks like', value: symbol(groups.best[1]) },
+        { label: 'strongest $x_1$ edge looks like', value: symbol(groups.best[0]) },
+        { label: 'strongest $x_2$ edge looks like', value: symbol(groups.best[1]) },
         { label: 'strongest output edge looks like', value: symbol(groups.best[2]) },
       ]}
     >

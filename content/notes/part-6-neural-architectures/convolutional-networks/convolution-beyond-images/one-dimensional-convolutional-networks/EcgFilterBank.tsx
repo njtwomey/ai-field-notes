@@ -210,7 +210,7 @@ export function EcgFilterBank() {
           <div className="flex flex-wrap gap-3">
             <Select label="filter bank" value={kernels} options={BANKS} onChange={(v) => set({ kernels: v })} />
             <NumberField
-              label="noise σ"
+              label="noise $\sigma$"
               value={noise}
               onChange={(v) => set({ noise: v })}
               min={0}
@@ -236,7 +236,7 @@ export function EcgFilterBank() {
               ladder={[0.005, 0.02, 0.05]}
             />
             <NumberField
-              label="weight decay λ"
+              label="weight decay $\lambda$"
               value={decay}
               onChange={(v) => set({ decay: v })}
               min={0}
@@ -252,7 +252,7 @@ export function EcgFilterBank() {
           </div>
         </div>
       }
-      caption={`A one-dimensional convolutional layer with two kernels of ${K} taps, a bias each and a sigmoid, trained by Adam to put a peak on the R spike of every normal beat (blue channel) and every ectopic beat (orange channel) of a ${N_TRAIN}-sample synthetic electrocardiogram (60 samples per second, 30% ectopic beats). Top: the first ${SHOWN} samples of a separate test trace, with its R peaks marked by kind. Middle: the two output channels, each divided by its largest value on the test trace; a peak above the dashed line at 0.5 is a detection. Bottom: the two kernels (solid) against the matched filters, the beat shapes themselves (dashed, scaled to the kernel's norm). Play the training (it opens at step 0): the kernels start as noise, and the first steps already give them the shape of their beats. Switch the filter bank to the matched filters: the normal-beat filter also fires on every ectopic beat, which shares its large deflection. Raise the weight decay λ to 0.01 and the trained kernels become the matched filters (cosine near 0.9 and 1), false alarms included; at λ = 0.0001 they keep the beat's main deflections, differ elsewhere, and fire on far fewer ectopic beats.`}
+      caption={`A one-dimensional convolutional layer with two kernels of ${K} taps, a bias each and a sigmoid, trained by Adam to put a peak on the R spike of every normal beat (blue channel) and every ectopic beat (orange channel) of a ${N_TRAIN}-sample synthetic electrocardiogram (60 samples per second, 30% ectopic beats). Top: the first ${SHOWN} samples of a separate test trace, with its R peaks marked by kind. Middle: the two output channels, each divided by its largest value on the test trace; a peak above the dashed line at 0.5 is a detection. Bottom: the two kernels (solid) against the matched filters, the beat shapes themselves (dashed, scaled to the kernel's norm). Play the training (it opens at step 0): the kernels start as noise, and the first steps already give them the shape of their beats. Switch the filter bank to the matched filters: the normal-beat filter also fires on every ectopic beat, which shares its large deflection. Raise the weight decay $\\lambda$ to 0.01 and the trained kernels become the matched filters (cosine near 0.9 and 1), false alarms included; at $\\lambda = 0.0001$ they keep the beat's main deflections, differ elsewhere, and fire on far fewer ectopic beats.`}
       readouts={[
         {
           label: 'normal beats found',

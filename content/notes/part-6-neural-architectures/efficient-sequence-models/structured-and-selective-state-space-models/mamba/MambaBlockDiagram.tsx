@@ -55,7 +55,7 @@ export function MambaBlockDiagram() {
       height="auto"
       exportFormats={[]}
       title="The Mamba block"
-      caption="Read from the bottom. A linear layer widens the input by the factor E into two branches. The left branch mixes along the sequence: a short causal convolution, SiLU, then the selective SSM. The right branch passes through SiLU and gates the left one elementwise. A linear layer returns to width D, and a residual connection wraps the block. There is no separate attention or MLP layer."
+      caption="Read from the bottom. A linear layer widens the input by the factor $E$ into two branches. The left branch mixes along the sequence: a short causal convolution, SiLU, then the selective SSM. The right branch passes through SiLU and gates the left one elementwise. A linear layer returns to width $D$, and a residual connection wraps the block. There is no separate attention or MLP layer."
     >
       <Diagram
         spec={spec}

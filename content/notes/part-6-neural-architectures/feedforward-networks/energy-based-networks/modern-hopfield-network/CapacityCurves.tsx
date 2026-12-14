@@ -25,16 +25,16 @@ const MEMORIES: {
   recall: (p: Int8Array[], cue: Int8Array, seed: number) => ArrayLike<number>
 }[] = [
   {
-    name: 'classical, F(x) = x²',
+    name: 'classical, $F(x) = x^2$',
     slot: 0,
     recall: (p, cue, seed) => denseRecall(p, cue, { kind: 'power', n: 2 }, draws(seed)),
   },
   {
-    name: 'dense, F(x) = x³',
+    name: 'dense, $F(x) = x^3$',
     slot: 1,
     recall: (p, cue, seed) => denseRecall(p, cue, { kind: 'power', n: 3 }, draws(seed)),
   },
-  { name: 'softmax update, β = 0.1', slot: 2, recall: (p, cue) => softmaxUpdate(p, cue, 0.1) },
+  { name: 'softmax update, $\\beta = 0.1$', slot: 2, recall: (p, cue) => softmaxUpdate(p, cue, 0.1) },
 ]
 
 const exact = (s: ArrayLike<number>, xi: ArrayLike<number>) => {
@@ -78,12 +78,12 @@ export function CapacityCurves() {
         [
           lines([
             ...MEMORIES.map((m, k) => ({ name: m.name, ...curves[k], colour: slotColour(tk, m.slot) })),
-            { name: 'K = 0.138 N', x: [limit, limit], y: [0, 1], colour: tk.muted, dash: 'dashed' as const },
+            { name: '$K = 0.138N$', x: [limit, limit], y: [0, 1], colour: tk.muted, dash: 'dashed' as const },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ K (stored patterns)', limits: [0, Math.log10(400)] },
+          x: { label: '$\\log_{10} K$ (stored patterns)', limits: [0, Math.log10(400)] },
           y: { label: 'fraction recalled', limits: [0, 1.05] },
         },
       )
@@ -103,7 +103,7 @@ export function CapacityCurves() {
           400; one softmax update recalls them all for every K shown, beyond the number of neurons.
         </>
       }
-      readouts={[{ label: 'neurons N', value: String(N) }]}
+      readouts={[{ label: 'neurons $N$', value: String(N) }]}
     >
       <div role="img" aria-label="Fraction of patterns recalled against the number stored, for three memories">
         <ResponsiveChart className="min-w-0" aspect={2.6} narrowAspect={1.4} build={build} />

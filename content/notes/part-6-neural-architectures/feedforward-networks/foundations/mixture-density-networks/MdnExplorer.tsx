@@ -106,7 +106,7 @@ export function MdnExplorer() {
   const surface = useMemo(
     () =>
       evaluation
-        ? heatmap(evaluation.z, { x: XS, y: TS, ramp: palette.sequential, range: [0, 1], label: 'p(t | x)' })
+        ? heatmap(evaluation.z, { x: XS, y: TS, ramp: palette.sequential, range: [0, 1], label: '$p(t \\mid x)$' })
         : null,
     [evaluation],
   )
@@ -119,7 +119,7 @@ export function MdnExplorer() {
           ...(surface ? [surface] : []),
           lines([
             {
-              name: 'noise-free branches x = t + 0.3 sin(2πt)',
+              name: 'noise-free branches $x = t + 0.3 \\sin(2\\pi t)$',
               ...BRANCHES,
               colour: tk.muted,
               width: 1,
@@ -133,7 +133,13 @@ export function MdnExplorer() {
           ...(evaluation
             ? [
                 lines([
-                  { name: 'squared-error network E[t | x]', x: XS, y: evaluation.mean, colour: tk.tab1, opacity },
+                  {
+                    name: 'squared-error network $\\mathbb{E}[t \\mid x]$',
+                    x: XS,
+                    y: evaluation.mean,
+                    colour: tk.tab1,
+                    opacity,
+                  },
                 ]),
                 ...(evaluation.modes.x.length > 0
                   ? [
@@ -155,8 +161,8 @@ export function MdnExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'input x', limits: X_RANGE },
-          y: { label: 'target t', limits: T_RANGE },
+          x: { label: 'input $x$', limits: X_RANGE },
+          y: { label: 'target $t$', limits: T_RANGE },
         },
       ),
     [surface, run, evaluation, opacity, tk],
@@ -165,12 +171,16 @@ export function MdnExplorer() {
     (fig: Figure) =>
       cartesian(
         slice
-          ? [lines([{ name: 'conditional density p(t | x₀)', x: TS, y: slice, colour: tk.tab2, width: 2.5, opacity }])]
+          ? [
+              lines([
+                { name: 'conditional density $p(t \\mid x_0)$', x: TS, y: slice, colour: tk.tab2, width: 2.5, opacity },
+              ]),
+            ]
           : [],
         {
           figure: fig,
-          x: { label: 'target t', limits: T_RANGE },
-          y: { label: 'conditional density p(t | x₀)', limits: [0, 1.1] },
+          x: { label: 'target $t$', limits: T_RANGE },
+          y: { label: 'conditional density $p(t \\mid x_0)$', limits: [0, 1.1] },
         },
       ),
     [slice, opacity, tk],
@@ -189,7 +199,7 @@ export function MdnExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="Problem and networks" columns={3} collapsible={false}>
             <NumberField
-              label="Mixture components K"
+              label="Mixture components $K$"
               value={components}
               onChange={(v) => set({ components: v })}
               min={1}
@@ -209,7 +219,7 @@ export function MdnExplorer() {
               ladder={[12, 20, 32]}
             />
             <NumberField
-              label="Noise level σ"
+              label="Noise level $\sigma$"
               value={noise}
               onChange={(v) => set({ noise: v })}
               min={0.02}
@@ -233,7 +243,7 @@ export function MdnExplorer() {
           />
         </div>
       }
-      caption="Left: training pairs (points) drawn as t uniform on [0, 1] and x = t + 0.3 sin(2πt) plus Gaussian noise, the noise-free branches (dashed), the squared-error network's prediction E[t | x] (line), and the mixture density network's p(t | x) as a heat map, each column scaled to peak at 1, with the means of components of weight above 0.05 (diamonds). Between x ≈ 0.41 and x ≈ 0.59 three values of t give the same x. Drag the vertical line x₀ to read p(t | x₀) on the right. Both networks have one tanh hidden layer of the given width and train by full-batch Adam (rate 0.01); the player replays training from step 0."
+      caption="Left: training pairs (points) drawn as $t$ uniform on $[0, 1]$ and $x = t + 0.3 \sin(2\pi t)$ plus Gaussian noise, the noise-free branches (dashed), the squared-error network's prediction $\mathbb{E}[t \mid x]$ (line), and the mixture density network's $p(t \mid x)$ as a heat map, each column scaled to peak at 1, with the means of components of weight above 0.05 (diamonds). Between $x \approx 0.41$ and $x \approx 0.59$ three values of $t$ give the same $x$. Drag the vertical line $x_0$ to read $p(t \mid x_0)$ on the right. Both networks have one tanh hidden layer of the given width and train by full-batch Adam (rate 0.01); the player replays training from step 0."
     >
       <div className="grid gap-2 md:grid-cols-[1.4fr_1fr]">
         <ResponsiveChart
@@ -268,7 +278,7 @@ export function MdnExplorer() {
           <div className="mb-1 text-xs text-muted-foreground">Probe</div>
           <Readouts
             items={[
-              { label: 'probe x₀', value: formatNumber(probeX) },
+              { label: 'probe $x_0$', value: formatNumber(probeX) },
               { label: 'components K', value: `${components}` },
             ]}
           />

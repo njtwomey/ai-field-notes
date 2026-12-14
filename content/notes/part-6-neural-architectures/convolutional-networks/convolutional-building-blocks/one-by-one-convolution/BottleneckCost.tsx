@@ -104,14 +104,14 @@ export function BottleneckCost() {
       width="fill"
       height="auto"
       title="The bottleneck: 1 × 1, 3 × 3, 1 × 1"
-      caption="One plain 3 × 3 layer from C to C′ channels against a bottleneck that reduces to B channels with a 1 × 1 convolution, applies the 3 × 3 there, and expands to C′ with a second 1 × 1. Bars are multiply-accumulates for one image at the chosen feature-map size, with parameter counts written beside them (no biases). Type a channel count or pick a suggestion. At ResNet-50's first stage (C = C′ = 256, B = 64, 56 × 56) the bottleneck needs 8.5 times fewer weights and multiply-accumulates. Raise B towards C and the saving disappears."
+      caption="One plain 3 × 3 layer from $C$ to $C'$ channels against a bottleneck that reduces to $B$ channels with a 1 × 1 convolution, applies the 3 × 3 there, and expands to $C'$ with a second 1 × 1. Bars are multiply-accumulates for one image at the chosen feature-map size, with parameter counts written beside them (no biases). Type a channel count or pick a suggestion. At ResNet-50's first stage ($C = C' = 256$, $B = 64$, 56 × 56) the bottleneck needs 8.5 times fewer weights and multiply-accumulates. Raise $B$ towards $C$ and the saving disappears."
       controls={
         <>
-          {channels('cin', 'input channels C', [64, 128, 256, 512, 1024, 2048])}
-          {channels('width', 'bottleneck width B', [16, 32, 64, 128, 256, 512])}
-          {channels('cout', 'output channels C′', [64, 128, 256, 512, 1024, 2048])}
+          {channels('cin', 'input channels $C$', [64, 128, 256, 512, 1024, 2048])}
+          {channels('width', 'bottleneck width $B$', [16, 32, 64, 128, 256, 512])}
+          {channels('cout', "output channels $C'$", [64, 128, 256, 512, 1024, 2048])}
           <NumberField
-            label="feature map side H = W"
+            label="feature map side $H = W$"
             value={size}
             onChange={(v) => set({ size: v })}
             min={1}

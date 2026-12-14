@@ -110,7 +110,7 @@ export function CueConflict() {
       controls={
         <>
           <NumberField
-            label="restyled share ρ"
+            label="restyled share $\rho$"
             value={restyle}
             onChange={(v) => set({ restyle: v })}
             min={0}
@@ -137,7 +137,7 @@ export function CueConflict() {
           />
         </>
       }
-      caption="The network of the chapter (two 3 × 3 convolutions, global average pooling, a linear layer) is trained in the page on 16 × 16 shapes filled with a texture: discs with horizontal stripes, squares with vertical stripes, crosses with checks. Restyled training images (share ρ) get a texture drawn at random. Left: training images. Middle: cue-conflict test images, each with the shape of one class and the texture of another, labelled with the network's answer. Right: the decisions on 150 cue-conflict images. At ρ = 0 both cues predict the label perfectly and the network answers by texture; raise ρ and its answers move to the shape."
+      caption="The network of the chapter (two 3 × 3 convolutions, global average pooling, a linear layer) is trained in the page on 16 × 16 shapes filled with a texture: discs with horizontal stripes, squares with vertical stripes, crosses with checks. Restyled training images (share $\rho$) get a texture drawn at random. Left: training images. Middle: cue-conflict test images, each with the shape of one class and the texture of another, labelled with the network's answer. Right: the decisions on 150 cue-conflict images. At $\rho = 0$ both cues predict the label perfectly and the network answers by texture; raise $\rho$ and its answers move to the shape."
       readouts={[
         { label: 'training', value: trainingLabel },
         { label: 'shape bias, shape ÷ (shape + texture)', value: result ? formatNumber(result.bias) : '—' },

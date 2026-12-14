@@ -27,12 +27,12 @@ export function RecallByStateSize() {
             { name: 'softmax attention', x: DIMS, y: r.attention, colour: t.tab1, markers: true },
             { name: 'linear attention', x: DIMS, y: r.linear, colour: t.tab0, markers: true },
             { name: 'delta rule', x: DIMS, y: r.delta, colour: t.tab2, markers: true },
-            { name: 'd = N', x: [pairs, pairs], y: [0, 1.02], colour: t.muted, dash: 'dashed', width: 1 },
+            { name: '$d = N$', x: [pairs, pairs], y: [0, 1.02], colour: t.muted, dash: 'dashed', width: 1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'key and value dimension d', scale: 'log', limits: [2, 64] },
+          x: { label: 'key and value dimension $d$', scale: 'log', limits: [2, 64] },
           y: { label: 'MQAR accuracy', limits: [0, 1.02] },
         },
       ),
@@ -47,7 +47,7 @@ export function RecallByStateSize() {
       controls={
         <>
           <NumberField
-            label="key-value pairs N"
+            label="key-value pairs $N$"
             value={pairs}
             onChange={(v) => set({ pairs: v })}
             min={2}
@@ -56,7 +56,7 @@ export function RecallByStateSize() {
             ladder={[8, 16, 32]}
           />
           <NumberField
-            label="delta-rule strength β"
+            label="delta-rule strength $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0.01}
@@ -65,9 +65,9 @@ export function RecallByStateSize() {
           />
         </>
       }
-      caption="Multi-query associative recall with N pairs, then every key as a query. Keys and values are random unit vectors in d dimensions, the queries are the keys themselves, and a read counts as correct when its nearest value embedding (of 32) is the right one. Nothing is trained: each memory has ideal projections, so the curves show what the memory can hold. Softmax attention keeps all N keys and values and finds the matching key once d is large enough to tell N random directions apart. Linear attention (an unnormalised sum of value-key outer products) and the delta rule keep a d × d state, and come close to full accuracy only once d is about twice N, where their state of d² numbers is as large as the attention cache of 2Nd numbers. Drag the line to read the accuracies and memory sizes at one d. The delta rule with β = 1 stores each new pair exactly at the cost of the earlier ones, which with random keys that are never written twice does worse than adding; β = 0.5 spreads the error and roughly matches the additive memory."
+      caption="Multi-query associative recall with $N$ pairs, then every key as a query. Keys and values are random unit vectors in $d$ dimensions, the queries are the keys themselves, and a read counts as correct when its nearest value embedding (of 32) is the right one. Nothing is trained: each memory has ideal projections, so the curves show what the memory can hold. Softmax attention keeps all $N$ keys and values and finds the matching key once $d$ is large enough to tell $N$ random directions apart. Linear attention (an unnormalised sum of value-key outer products) and the delta rule keep a $d \times d$ state, and come close to full accuracy only once $d$ is about twice $N$, where their state of $d^2$ numbers is as large as the attention cache of $2Nd$ numbers. Drag the line to read the accuracies and memory sizes at one $d$. The delta rule with $\beta = 1$ stores each new pair exactly at the cost of the earlier ones, which with random keys that are never written twice does worse than adding; $\beta = 0.5$ spreads the error and roughly matches the additive memory."
       readouts={[
-        { label: 'd', value: String(d) },
+        { label: '$d$', value: String(d) },
         { label: 'attention', value: formatNumber(r.attention[i]) },
         { label: 'linear attention', value: formatNumber(r.linear[i]) },
         { label: 'delta rule', value: formatNumber(r.delta[i]) },

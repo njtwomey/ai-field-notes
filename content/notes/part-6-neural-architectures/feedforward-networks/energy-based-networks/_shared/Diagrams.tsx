@@ -108,7 +108,7 @@ export function FrustratedTriangle() {
       height="auto"
       exportFormats={[]}
       title="A frustrated triangle"
-      caption="Three spins joined by antiferromagnetic couplings J = −1, each of which prefers its two spins to differ. Once s₁ and s₂ differ, s₃ equals one of them whichever sign it takes, so one bond is always unsatisfied. Six of the eight states tie for the lowest energy, −1."
+      caption="Three spins joined by antiferromagnetic couplings $J = -1$, each of which prefers its two spins to differ. Once $s_1$ and $s_2$ differ, $s_3$ equals one of them whichever sign it takes, so one bond is always unsatisfied. Six of the eight states tie for the lowest energy, $-1$."
     >
       <Diagram
         spec={triangle}

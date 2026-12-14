@@ -122,11 +122,11 @@ export function Checkerboard() {
       width="fill"
       height="auto"
       title="Transposed convolution: the matrix and the checkerboard"
-      caption="Left: the matrix of a 1-D transposed convolution from 4 inputs, with kernel taps numbered 1 to k. Column i is the kernel, placed s rows further down than column i − 1; the transpose of this matrix is the strided convolution it inverts the shape of. Right: the output of upsampling a constant 8 × 8 image of ones with a k × k kernel of ones. With a transposed convolution, each output pixel's value is the number of kernel taps that land on it: when k is not a multiple of s, neighbouring pixels receive different counts and a checkerboard appears. Resize-then-convolve gives every interior pixel the same count. Set k = 4, s = 2 for an even transposed upsampler, or k = 3, s = 2 for the checkerboard."
+      caption="Left: the matrix of a 1-D transposed convolution from 4 inputs, with kernel taps numbered 1 to $k$. Column $i$ is the kernel, placed $s$ rows further down than column $i - 1$; the transpose of this matrix is the strided convolution it inverts the shape of. Right: the output of upsampling a constant 8 × 8 image of ones with a $k \times k$ kernel of ones. With a transposed convolution, each output pixel's value is the number of kernel taps that land on it: when $k$ is not a multiple of $s$, neighbouring pixels receive different counts and a checkerboard appears. Resize-then-convolve gives every interior pixel the same count. Set $k = 4$, $s = 2$ for an even transposed upsampler, or $k = 3$, $s = 2$ for the checkerboard."
       controls={
         <>
-          <NumberField label="kernel k" value={k} onChange={(v) => set({ kernel: v })} min={1} max={7} integer />
-          <NumberField label="stride s" value={s} onChange={(v) => set({ stride: v })} min={1} max={4} integer />
+          <NumberField label="kernel $k$" value={k} onChange={(v) => set({ kernel: v })} min={1} max={7} integer />
+          <NumberField label="stride $s$" value={s} onChange={(v) => set({ stride: v })} min={1} max={4} integer />
           <Select
             label="upsampler (right panel)"
             value={values.method}
@@ -139,7 +139,7 @@ export function Checkerboard() {
         </>
       }
       readouts={[
-        { label: '1-D output length (n − 1)s + k', value: `(${N1} − 1) · ${s} + ${k} = ${m}` },
+        { label: '1-D output length $(n - 1)s + k$', value: `(${N1} − 1) · ${s} + ${k} = ${m}` },
         { label: '2-D output side', value: side },
         { label: 'interior values, min to max', value: `${formatNumber(lo)} to ${formatNumber(hi)}` },
         { label: 'uneven overlap', value: hi > lo ? `yes, ratio ${formatNumber(hi / lo)}` : 'no' },

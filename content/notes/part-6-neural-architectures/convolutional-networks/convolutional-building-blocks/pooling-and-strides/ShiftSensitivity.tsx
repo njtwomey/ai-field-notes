@@ -109,7 +109,7 @@ export function ShiftSensitivity() {
       width="fill"
       height="auto"
       title="Downsampling and shifts"
-      caption="Top: the input, a one-sample spike, a two-sample bar and a patch of fine texture, shifted right by t (bars), and the downsampled output at half the rate (points, drawn between the two input samples each output summarises). Bottom: the energy of the output for every shift, one curve per downsampler. Drag the guide line in the lower chart to shift the input. Keeping every second sample loses the spike at odd shifts, and max pooling changes the bar's width with the shift's parity: both energies swing between two values. Blurring before subsampling, as in anti-aliased pooling, keeps the energy almost constant."
+      caption="Top: the input, a one-sample spike, a two-sample bar and a patch of fine texture, shifted right by $t$ (bars), and the downsampled output at half the rate (points, drawn between the two input samples each output summarises). Bottom: the energy of the output for every shift, one curve per downsampler. Drag the guide line in the lower chart to shift the input. Keeping every second sample loses the spike at odd shifts, and max pooling changes the bar's width with the shift's parity: both energies swing between two values. Blurring before subsampling, as in anti-aliased pooling, keeps the energy almost constant."
       controls={
         <Select label="downsampler" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
       }
@@ -136,7 +136,7 @@ export function ShiftSensitivity() {
               min={0}
               max={SHIFTS - 1}
               step={1}
-              label="shift t"
+              label="shift $t$"
             />
           }
         />

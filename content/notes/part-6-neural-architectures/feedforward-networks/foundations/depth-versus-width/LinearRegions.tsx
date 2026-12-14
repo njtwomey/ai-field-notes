@@ -53,7 +53,13 @@ export function LinearRegions() {
             colourBar: false,
           }),
         ],
-        { figure: fig, aspect: 'equal', title, x: { label: 'x₁', limits: LIMITS }, y: { label: 'x₂', limits: LIMITS } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          title,
+          x: { label: '$x_1$', limits: LIMITS },
+          y: { label: '$x_2$', limits: LIMITS },
+        },
       ),
     [],
   )
@@ -71,11 +77,11 @@ export function LinearRegions() {
       width="fill"
       height="auto"
       title="Linear regions of shallow and deep ReLU networks at initialisation"
-      caption="Each patch of one shade is a linear region: a set of inputs with the same pattern of active ReLU units, on which the network is a single affine function. Thin blank lines are region boundaries. Left: one hidden layer of L·m units, whose regions are cut by L·m straight lines. Right: L hidden layers of m units each, the same number of units, whose boundaries bend where they cross the boundaries of earlier layers. Both networks use the engine's default random initialisation; counts are over a 160 × 160 grid of the square."
+      caption="Each patch of one shade is a linear region: a set of inputs with the same pattern of active ReLU units, on which the network is a single affine function. Thin blank lines are region boundaries. Left: one hidden layer of $Lm$ units, whose regions are cut by $Lm$ straight lines. Right: $L$ hidden layers of $m$ units each, the same number of units, whose boundaries bend where they cross the boundaries of earlier layers. Both networks use the engine's default random initialisation; counts are over a 160 × 160 grid of the square."
       controls={
         <>
           <NumberField
-            label="units per layer m"
+            label="units per layer $m$"
             value={width}
             onChange={(v) => set({ width: v })}
             min={2}
@@ -85,7 +91,7 @@ export function LinearRegions() {
             ladder={[4, 8, 16, 32]}
           />
           <NumberField
-            label="hidden layers L"
+            label="hidden layers $L$"
             value={depth}
             onChange={(v) => set({ depth: v })}
             min={1}

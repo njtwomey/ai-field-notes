@@ -69,13 +69,13 @@ export function VarianceCollapse() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'mixture density p(t)', x: density.ts, y: density.p, colour: t.tab0, width: 2 }]),
+          lines([{ name: 'mixture density $p(t)$', x: density.ts, y: density.p, colour: t.tab0, width: 2 }]),
           points([{ name: 'targets', ...RUG, colour: t.fg, symbol: 'diamond' as const, size: 8 }]),
         ],
         {
           figure: fig,
-          x: { label: 'target t', limits: T_RANGE },
-          y: { label: 'density p(t), cut at 6', limits: [0, DENSITY_TOP] },
+          x: { label: 'target $t$', limits: T_RANGE },
+          y: { label: 'density $p(t)$, cut at 6', limits: [0, DENSITY_TOP] },
         },
       ),
     [density, t],
@@ -86,7 +86,7 @@ export function VarianceCollapse() {
         [
           lines([
             {
-              name: 'average NLL against s',
+              name: 'average NLL against $s$',
               x: SIGMAS,
               y: curve.map((v) => Math.min(v, NLL_TOP)),
               colour: t.tab1,
@@ -95,7 +95,7 @@ export function VarianceCollapse() {
           ]),
           points([
             {
-              name: 'current s',
+              name: 'current $s$',
               x: [sigma1],
               y: [Math.min(current, NLL_TOP)],
               colour: t.fg,
@@ -106,7 +106,7 @@ export function VarianceCollapse() {
         ],
         {
           figure: fig,
-          x: { label: 's = σ₁ − ε (log scale)', scale: 'log', limits: [SIGMAS[0], 1] },
+          x: { label: '$s = \\sigma_1 - \\epsilon$ (log scale)', scale: 'log', limits: [SIGMAS[0], 1] },
           y: { label: 'average negative log-likelihood', limits: [Math.min(-1, Math.floor(best.nll)), NLL_TOP] },
         },
       ),
@@ -122,7 +122,7 @@ export function VarianceCollapse() {
       controls={
         <>
           <NumberField
-            label="s, with σ₁ = ε + s"
+            label="$s$, with $\sigma_1 = \epsilon + s$"
             value={sigma1}
             onChange={(v) => set({ sigma1: v })}
             min={1e-6}
@@ -130,7 +130,7 @@ export function VarianceCollapse() {
             ladder={[1e-6, 1e-4, 0.01, 0.05, 0.2]}
           />
           <NumberField
-            label="σ₂"
+            label="$\sigma_2$"
             value={sigma2}
             onChange={(v) => set({ sigma2: v })}
             min={0.02}
@@ -138,7 +138,7 @@ export function VarianceCollapse() {
             ladder={[0.06, 0.1, 0.25, 0.5]}
           />
           <NumberField
-            label="floor ε"
+            label="floor $\epsilon$"
             value={floor}
             onChange={(v) => set({ floor: v })}
             min={0}
@@ -149,15 +149,15 @@ export function VarianceCollapse() {
       }
       readouts={[
         { label: 'average NLL', value: formatNumber(current) },
-        { label: 'μ₁', value: onSample ? `${formatNumber(mu1)} (on a target)` : formatNumber(mu1) },
+        { label: '$\\mu_1$', value: onSample ? `${formatNumber(mu1)} (on a target)` : formatNumber(mu1) },
         {
-          label: 'best s on the axis',
+          label: 'best $s$ on the axis',
           value: best.atEdge
             ? 'none: falls without limit'
             : `${formatNumber(best.sigma)} (NLL ${formatNumber(best.nll)})`,
         },
       ]}
-      caption="Eight targets observed at one input, fitted by two Gaussian components with weights 0.5 each. Left: the mixture density (cut at 6) and the targets (diamonds). Drag the two handles to move the means μ₁ and μ₂; μ₁ snaps onto a target when it comes within 0.012 of one. Right: the average negative log-likelihood as the first standard deviation σ₁ = ε + s varies, with the current s as a diamond. It opens with μ₁ on the target 0.2 and no floor: the curve has a local minimum of −0.08 near σ₁ = 0.05, rises to 0.34 near σ₁ = 0.01, and then falls by ln 10 / 8 ≈ 0.29 for every tenfold decrease of σ₁, below the local minimum once σ₁ < 3.5 × 10⁻⁴ and to −0.82 at 10⁻⁶. With μ₁ moved between targets the curve levels off at 0.83 instead. A floor ε = 0.01 bounds it: the minimum is again −0.08, at σ₁ ≈ 0.052."
+      caption="Eight targets observed at one input, fitted by two Gaussian components with weights 0.5 each. Left: the mixture density (cut at 6) and the targets (diamonds). Drag the two handles to move the means $\mu_1$ and $\mu_2$; $\mu_1$ snaps onto a target when it comes within 0.012 of one. Right: the average negative log-likelihood as the first standard deviation $\sigma_1 = \epsilon + s$ varies, with the current $s$ as a diamond. It opens with $\mu_1$ on the target 0.2 and no floor: the curve has a local minimum of $-0.08$ near $\sigma_1 = 0.05$, rises to 0.34 near $\sigma_1 = 0.01$, and then falls by $\ln 10 / 8 \approx 0.29$ for every tenfold decrease of $\sigma_1$, below the local minimum once $\sigma_1 < 3.5 \times 10^{-4}$ and to $-0.82$ at $10^{-6}$. With $\mu_1$ moved between targets the curve levels off at 0.83 instead. A floor $\epsilon = 0.01$ bounds it: the minimum is again $-0.08$, at $\sigma_1 \approx 0.052$."
     >
       <div className="grid gap-2 md:grid-cols-2">
         <ResponsiveChart

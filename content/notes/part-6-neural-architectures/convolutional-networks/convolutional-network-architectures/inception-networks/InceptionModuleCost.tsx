@@ -82,11 +82,11 @@ export function InceptionModuleCost() {
       width="fill"
       height="auto"
       title="What the 1×1 reductions save in an Inception module"
-      caption="Multiply-adds of each branch of one Inception module for one image, with the 1×1 reductions (GoogLeNet's design) and without them (the naive module, where the 3×3 and 5×5 filters read all C input channels and the pool branch passes all C channels on). The defaults are GoogLeNet's module 3a on a 28 × 28 × 192 input. Lower the 3×3 or 5×5 reduce widths to cut the cost of those branches; raise C to see the naive cost grow in proportion while the reduced branches grow only through their 1×1 layers."
+      caption="Multiply-adds of each branch of one Inception module for one image, with the 1×1 reductions (GoogLeNet's design) and without them (the naive module, where the 3×3 and 5×5 filters read all $C$ input channels and the pool branch passes all $C$ channels on). The defaults are GoogLeNet's module 3a on a 28 × 28 × 192 input. Lower the 3×3 or 5×5 reduce widths to cut the cost of those branches; raise $C$ to see the naive cost grow in proportion while the reduced branches grow only through their 1×1 layers."
       controls={
         <>
           <NumberField
-            label="input channels C"
+            label="input channels $C$"
             value={channels}
             onChange={(v) => set({ channels: v })}
             min={16}

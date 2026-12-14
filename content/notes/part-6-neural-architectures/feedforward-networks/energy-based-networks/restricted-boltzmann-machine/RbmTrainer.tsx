@@ -120,7 +120,7 @@ export function RbmTrainer() {
               colour: slotColour(tk, slot),
             })),
             {
-              name: 'optimum −log 30',
+              name: 'optimum $-\\log 30$',
               x: [0, EPOCHS],
               y: [OPTIMUM, OPTIMUM],
               colour: tk.tab3,
@@ -132,7 +132,7 @@ export function RbmTrainer() {
         {
           figure: fig,
           x: { label: 'epoch', limits: [0, EPOCHS] },
-          y: { label: 'mean log p(v)', limits: yRange },
+          y: { label: 'mean $\\log p(\\mathbf{v})$', limits: yRange },
         },
       ),
     [epochs, runs, epoch, method, yRange, tk],
@@ -192,7 +192,7 @@ export function RbmTrainer() {
             integer
           />
           <NumberField
-            label="sampling temperature T"
+            label="sampling temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.2}

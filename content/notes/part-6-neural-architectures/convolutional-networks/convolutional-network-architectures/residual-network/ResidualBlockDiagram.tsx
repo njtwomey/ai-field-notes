@@ -41,7 +41,7 @@ export function ResidualBlockDiagram() {
       height="auto"
       exportFormats={[]}
       title="A basic residual block"
-      caption="The residual branch computes F(x) with two 3 × 3 convolutions; the shortcut carries x past them and the two are added before the final ReLU. With the branch's weights at zero the block is the identity."
+      caption="The residual branch computes $F(\mathbf{x})$ with two 3 × 3 convolutions; the shortcut carries $\mathbf{x}$ past them and the two are added before the final ReLU. With the branch's weights at zero the block is the identity."
     >
       <Diagram
         spec={spec}

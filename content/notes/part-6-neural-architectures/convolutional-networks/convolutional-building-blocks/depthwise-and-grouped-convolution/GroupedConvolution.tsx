@@ -136,17 +136,17 @@ export function GroupedConvolution() {
       width="fill"
       height="auto"
       title="Grouped and depthwise convolution"
-      caption="Left: which input channels each output channel reads, for 16 channels split into g groups. A filled cell means the output channel has a k × k kernel on that input channel. Drag the horizontal guide to pick an output channel. g = 1 is a standard convolution, g = 16 is depthwise. The readout checks the grouped layer against a full convolution whose kernel is zero outside the diagonal blocks, on a seeded random input: the two agree to rounding. Right: multiply-accumulates of four layers at the typed channel count, kernel and map size."
+      caption="Left: which input channels each output channel reads, for 16 channels split into $g$ groups. A filled cell means the output channel has a $k \times k$ kernel on that input channel. Drag the horizontal guide to pick an output channel. $g = 1$ is a standard convolution, $g = 16$ is depthwise. The readout checks the grouped layer against a full convolution whose kernel is zero outside the diagonal blocks, on a seeded random input: the two agree to rounding. Right: multiply-accumulates of four layers at the typed channel count, kernel and map size."
       controls={
         <>
           <Choice
-            label="groups g (of 16 channels drawn)"
+            label="groups $g$ (of 16 channels drawn)"
             value={g}
             options={[1, 2, 4, 8, 16] as const}
             onChange={(v) => set({ groups: v })}
           />
           <NumberField
-            label="channels C = C′ for the cost"
+            label="channels $C = C'$ for the cost"
             value={C}
             onChange={(v) => set({ channels: v })}
             min={16}
@@ -155,7 +155,7 @@ export function GroupedConvolution() {
             ladder={[64, 128, 256, 512, 1024]}
           />
           <NumberField
-            label="kernel k for the cost"
+            label="kernel $k$ for the cost"
             value={k}
             onChange={(v) => set({ kernel: v })}
             min={1}
@@ -182,7 +182,7 @@ export function GroupedConvolution() {
         { label: 'max |grouped − block-diagonal full|', value: check === 0 ? '0' : check.toExponential(1) },
         { label: 'standard weights', value: cost.standard.params.toLocaleString('en-GB') },
         {
-          label: `grouped weights (g = ${g})`,
+          label: `grouped weights ($g = ${g}$)`,
           value: cost.grouped ? cost.grouped.params.toLocaleString('en-GB') : `C = ${C} is not divisible by ${g}`,
         },
         {

@@ -51,12 +51,12 @@ export function AssociativeRecall() {
           lines([
             { name: 'additive (linear attention)', x: written, y: meanAdditive, colour: t.tab0 },
             { name: 'delta rule', x: written, y: meanDelta, colour: t.tab1 },
-            { name: 'N = d', x: [d, d], y: [0, top], colour: t.muted, dash: 'dashed', width: 1 },
+            { name: '$N = d$', x: [d, d], y: [0, top], colour: t.muted, dash: 'dashed', width: 1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'pairs written N', limits: [1, r.T] },
+          x: { label: 'pairs written $N$', limits: [1, r.T] },
           y: { label: 'mean relative error, stored pairs' },
         },
       ),
@@ -79,8 +79,8 @@ export function AssociativeRecall() {
         ],
         {
           figure: fig,
-          x: { label: 'pair s (1 = oldest), after N writes', limits: [0.5, r.T + 0.5] },
-          y: { label: 'relative error of pair s' },
+          x: { label: 'pair $s$ (1 = oldest), after $N$ writes', limits: [0.5, r.T + 0.5] },
+          y: { label: 'relative error of pair $s$' },
         },
       ),
     [pairs, r, N, t],
@@ -94,7 +94,7 @@ export function AssociativeRecall() {
       controls={
         <>
           <NumberField
-            label="key and value dimension d"
+            label="key and value dimension $d$"
             value={d}
             onChange={(v) => set({ d: v })}
             min={2}
@@ -103,7 +103,7 @@ export function AssociativeRecall() {
             ladder={[4, 8, 16, 32]}
           />
           <NumberField
-            label="writing strength β"
+            label="writing strength $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0.01}
@@ -111,7 +111,7 @@ export function AssociativeRecall() {
             ladder={[0.25, 0.5, 1, 1.5]}
           />
           <NumberField
-            label="decay α (1 = no decay)"
+            label="decay $\alpha$ (1 = no decay)"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -120,9 +120,9 @@ export function AssociativeRecall() {
           />
         </>
       }
-      caption="A d × d memory receives one random pair (unit key, value) per step. After each write, every pair stored so far is read back by its key. Top: the mean relative error ‖S kₛ − vₛ‖² / ‖vₛ‖² over the stored pairs against the number written. The additive memory of linear attention adds every pair, so each read also returns the other values weighted by their keys' overlaps, and the error grows with N from the second write. The delta rule first subtracts what the memory already returns for the key, so with β = 1 the newest pair is stored exactly and older pairs change only along the new key. Past N = d no d × d memory can hold every pair; the delta rule then keeps the recent ones and gives up the oldest. Bottom: the error of each pair after N writes, oldest first. Drag N on the top panel. A β below 1 stores each pair only partly and disturbs the old ones less; α below 1 adds Gated DeltaNet's decay."
+      caption="A $d \times d$ memory receives one random pair (unit key, value) per step. After each write, every pair stored so far is read back by its key. Top: the mean relative error $\lVert S k_s - v_s \rVert^2 / \lVert v_s \rVert^2$ over the stored pairs against the number written. The additive memory of linear attention adds every pair, so each read also returns the other values weighted by their keys' overlaps, and the error grows with $N$ from the second write. The delta rule first subtracts what the memory already returns for the key, so with $\beta = 1$ the newest pair is stored exactly and older pairs change only along the new key. Past $N = d$ no $d \times d$ memory can hold every pair; the delta rule then keeps the recent ones and gives up the oldest. Bottom: the error of each pair after $N$ writes, oldest first. Drag $N$ on the top panel. A $\beta$ below 1 stores each pair only partly and disturbs the old ones less; $\alpha$ below 1 adds Gated DeltaNet's decay."
       readouts={[
-        { label: 'pairs written N', value: String(N) },
+        { label: 'pairs written $N$', value: String(N) },
         { label: 'mean error, additive', value: formatNumber(meanAdditive[N - 1]) },
         { label: 'mean error, delta rule', value: formatNumber(meanDelta[N - 1]) },
         { label: 'newest pair, delta rule', value: formatNumber(r.delta[N - 1][N - 1]) },

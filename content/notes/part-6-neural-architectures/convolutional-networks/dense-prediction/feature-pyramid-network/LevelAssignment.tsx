@@ -110,11 +110,11 @@ export function LevelAssignment() {
       width="fill"
       height="auto"
       title="Which pyramid level handles an object"
-      caption="Left: an 800 × 1024 image with one object box. Drag the centre point to move the box and the corner point to resize it. The grid is the cell lattice of the level that FPN's equation assigns to the box for region features, k = ⌊4 + log₂(√(wh)/224)⌋ clamped to P2 to P5: an unclamped box spans 14 to 28 cells per side of its level. The dashed box is the anchor of best IoU at the box's centre cell. Right: that best IoU on each level, for anchors of side 32 on P2 doubling to 512 on P6, in three aspect ratios. An anchor spans 8 cells per side of its level, so proposals, which are matched to anchors by IoU, sit one or two levels above the level the equation gives the same box."
+      caption="Left: an 800 × 1024 image with one object box. Drag the centre point to move the box and the corner point to resize it. The grid is the cell lattice of the level that FPN's equation assigns to the box for region features, $k = \lfloor 4 + \log_2(\sqrt{wh}/224) \rfloor$ clamped to P2 to P5: an unclamped box spans 14 to 28 cells per side of its level. The dashed box is the anchor of best IoU at the box's centre cell. Right: that best IoU on each level, for anchors of side 32 on P2 doubling to 512 on P6, in three aspect ratios. An anchor spans 8 cells per side of its level, so proposals, which are matched to anchors by IoU, sit one or two levels above the level the equation gives the same box."
       readouts={[
         {
           label: 'box',
-          value: `${Math.round(state.w)} × ${Math.round(state.h)}, √(wh) = ${formatNumber(Math.sqrt(state.w * state.h))}`,
+          value: `${Math.round(state.w)} × ${Math.round(state.h)}, $\\sqrt{wh} = ${formatNumber(Math.sqrt(state.w * state.h))}$`,
         },
         { label: 'level by the equation', value: `P${r.k}, stride ${r.stride}` },
         {

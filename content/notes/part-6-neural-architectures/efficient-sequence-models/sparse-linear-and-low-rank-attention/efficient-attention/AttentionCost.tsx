@@ -69,8 +69,8 @@ export function AttentionCost() {
         {
           figure: fig,
           title: 'arithmetic',
-          x: { label: 'sequence length n', scale: 'log', limits: N_RANGE },
-          y: { label: 'multiply–adds per layer', scale: 'log' },
+          x: { label: 'sequence length $n$', scale: 'log', limits: N_RANGE },
+          y: { label: 'multiply-adds per layer', scale: 'log' },
         },
       ),
     [curves, linear, t],
@@ -82,7 +82,7 @@ export function AttentionCost() {
         {
           figure: fig,
           title: 'score memory',
-          x: { label: 'sequence length n', scale: 'log', limits: N_RANGE },
+          x: { label: 'sequence length $n$', scale: 'log', limits: N_RANGE },
           y: { label: 'score memory per head (bytes, 16-bit)', scale: 'log' },
         },
       ),
@@ -107,7 +107,7 @@ export function AttentionCost() {
       controls={
         <>
           <NumberField
-            label="sequence length n"
+            label="sequence length $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={512}
@@ -116,7 +116,7 @@ export function AttentionCost() {
             ladder={[2048, 8192, 32768, 131072]}
           />
           <NumberField
-            label="layer width d_model"
+            label="layer width $d_{\text{model}}$"
             value={dModel}
             onChange={(v) => set({ dModel: v })}
             min={256}
@@ -125,7 +125,7 @@ export function AttentionCost() {
             ladder={[1024, 2048, 4096, 8192]}
           />
           <NumberField
-            label="head width d"
+            label="head width $d$"
             value={d}
             onChange={(v) => set({ d: v })}
             min={16}
@@ -134,7 +134,7 @@ export function AttentionCost() {
             ladder={[64, 128]}
           />
           <NumberField
-            label="window w"
+            label="window $w$"
             value={w}
             onChange={(v) => set({ w: v })}
             min={64}
@@ -143,7 +143,7 @@ export function AttentionCost() {
             ladder={[512, 1024, 4096]}
           />
           <NumberField
-            label="blocks of 64 kept k"
+            label="blocks of 64 kept $k$"
             value={topK}
             onChange={(v) => set({ topK: v })}
             min={1}
@@ -152,7 +152,7 @@ export function AttentionCost() {
             ladder={[4, 8, 16]}
           />
           <NumberField
-            label="Linformer rank k"
+            label="Linformer rank $k$"
             value={rank}
             onChange={(v) => set({ rank: v })}
             min={16}
@@ -162,10 +162,10 @@ export function AttentionCost() {
           />
         </>
       }
-      caption="Left: multiply–adds of one transformer layer's attention (all heads, one sequence, forward pass) against the sequence length n, on log–log axes, with the projections and feed-forward network of the same layer as the dashed line. Full attention's arithmetic, which FlashAttention shares, grows as n² and overtakes the rest of the layer at n = 6 d_model. Windows, block selection, linear attention and Linformer grow as n. Right: the attention scores or running statistics one head holds at once. Full attention stores the n × n matrix; FlashAttention keeps two numbers per query; linear attention keeps a d × d state whatever n is. Drag the vertical line to set n; set the layer and head widths, the window, the number of 64-token blocks kept per query and Linformer's rank."
+      caption="Left: multiply-adds of one transformer layer's attention (all heads, one sequence, forward pass) against the sequence length $n$, on log-log axes, with the projections and feed-forward network of the same layer as the dashed line. Full attention's arithmetic, which FlashAttention shares, grows as $n^2$ and overtakes the rest of the layer at $n = 6 d_{\text{model}}$. Windows, block selection, linear attention and Linformer grow as $n$. Right: the attention scores or running statistics one head holds at once. Full attention stores the $n \times n$ matrix; FlashAttention keeps two numbers per query; linear attention keeps a $d \times d$ state whatever $n$ is. Drag the vertical line to set $n$; set the layer and head widths, the window, the number of 64-token blocks kept per query and Linformer's rank."
       readouts={[
         { label: 'attention share of the layer (full)', value: `${formatNumber(Math.round(1000 * share) / 10)}%` },
-        { label: 'crossover n = 6 d_model', value: formatNumber(6 * dModel) },
+        { label: 'crossover $n = 6 d_{\\text{model}}$', value: formatNumber(6 * dModel) },
         { label: 'full score matrix per head', value: bytes(2 * at('full').scoreMemory) },
         {
           label: 'full ÷ window, block, linear',

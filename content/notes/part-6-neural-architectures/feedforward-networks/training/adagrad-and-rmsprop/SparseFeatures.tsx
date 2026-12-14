@@ -28,8 +28,8 @@ const EXPONENT = 1.3
 const FLOOR = 1e-3
 
 const SCHEDULES: { value: SgdSchedule; label: string }[] = [
-  { value: 'decay', label: 'η/√(1 + t)' },
-  { value: 'constant', label: 'constant η' },
+  { value: 'decay', label: '$\\eta/\\sqrt{1 + t}$' },
+  { value: 'constant', label: 'constant $\\eta$' },
 ]
 
 /** Snap a dragged step size to two significant figures inside the sweep's range. */
@@ -89,7 +89,7 @@ export function SparseFeatures() {
         {
           figure: fig,
           x: { label: 'examples containing the feature', scale: 'log', limits: [1, values.examples] },
-          y: { label: '|wⱼ − wⱼ*| after one pass', scale: 'log', limits: [FLOOR, 10] },
+          y: { label: '$|w_j - w_j^*|$ after one pass', scale: 'log', limits: [FLOOR, 10] },
         },
       ),
     [runs, stream, values.examples, colour],
@@ -119,7 +119,7 @@ export function SparseFeatures() {
         ],
         {
           figure: fig,
-          x: { label: 'step size η', scale: 'log', limits: [0.003, 3] },
+          x: { label: 'step size $\\eta$', scale: 'log', limits: [0.003, 3] },
           y: { label: 'mean error', scale: 'log', limits: [0.01, 10] },
         },
       ),
@@ -133,11 +133,11 @@ export function SparseFeatures() {
       width="fill"
       height="auto"
       title="Rare features under one global step size and under per-coordinate steps"
-      caption={`A linear model with ${FEATURES} binary features is fitted to a stream of ${values.examples} examples, one example per step, starting from w = 0. Feature j appears in an example with probability min(1, 0.8 j^−${EXPONENT}), so the first feature is in most examples and the last in about 1 in 60; the target is w*ᵀx plus Gaussian noise of standard deviation ${values.noise}, with w* drawn from N(0, 1). Every method is the engine's update rule. Left: each feature's final error against how often it appeared, at step size η. Right: the mean error over the ten rarer features (solid) and the ten more frequent ones (dashed) against η, for one pass of each method; drag the line to change η. With the same 1/√t decay, AdaGrad divides each coordinate by its own accumulated gradient, so the rare features keep large steps that SGD's global schedule has already shrunk. RMSProp's steps never shrink, so at large η it hovers and its error grows.`}
+      caption={`A linear model with ${FEATURES} binary features is fitted to a stream of ${values.examples} examples, one example per step, starting from $\\mathbf{w} = \\mathbf{0}$. Feature $j$ appears in an example with probability $\\min(1, 0.8\\, j^{-${EXPONENT}})$, so the first feature is in most examples and the last in about 1 in 60; the target is $\\mathbf{w}^{*\\top} \\mathbf{x}$ plus Gaussian noise of standard deviation ${values.noise}, with $\\mathbf{w}^*$ drawn from $\\mathcal{N}(0, 1)$. Every method is the engine's update rule. Left: each feature's final error against how often it appeared, at step size $\\eta$. Right: the mean error over the ten rarer features (solid) and the ten more frequent ones (dashed) against $\\eta$, for one pass of each method; drag the line to change $\\eta$. With the same $1/\\sqrt{t}$ decay, AdaGrad divides each coordinate by its own accumulated gradient, so the rare features keep large steps that SGD's global schedule has already shrunk. RMSProp's steps never shrink, so at large $\\eta$ it hovers and its error grows.`}
       controls={
         <>
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={values.eta}
             onChange={(v) => set({ eta: v })}
             min={0.003}

@@ -90,8 +90,8 @@ export function DenseBlockGrowth() {
         ],
         {
           figure: fig,
-          x: { label: 'layer ℓ', limits: [0.4, layers + 0.6], ticks: { interval: 1 } },
-          y: { label: 'multiply-adds of layer ℓ (millions)' },
+          x: { label: 'layer $\\ell$', limits: [0.4, layers + 0.6], ticks: { interval: 1 } },
+          y: { label: 'multiply-adds of layer $\\ell$ (millions)' },
           legend: false,
         },
       )
@@ -104,20 +104,27 @@ export function DenseBlockGrowth() {
       width="fill"
       height="auto"
       title="Channels and cost inside a dense block"
-      caption="Top: a dense block. Each layer H_ℓ reads the concatenation of the block input x₀ and the outputs of all earlier layers (every arc), so layer ℓ receives k₀ + (ℓ − 1)k channels (written under it) and adds k more; the block outputs k₀ + Lk. Bottom: the multiply-adds of each layer for one image, which grow linearly along the block because each layer reads more channels. Switch the bottleneck off to see where it pays: with k₀ = 64 and k = 32 a bare 3×3 layer is cheaper in the first layers, and the 1×1 bottleneck wins once a layer reads more than about 230 channels."
+      caption="Top: a dense block. Each layer $H_\ell$ reads the concatenation of the block input $\mathbf{x}_0$ and the outputs of all earlier layers (every arc), so layer $\ell$ receives $k_0 + (\ell - 1)k$ channels (written under it) and adds $k$ more; the block outputs $k_0 + Lk$. Bottom: the multiply-adds of each layer for one image, which grow linearly along the block because each layer reads more channels. Switch the bottleneck off to see where it pays: with $k_0 = 64$ and $k = 32$ a bare 3×3 layer is cheaper in the first layers, and the 1×1 bottleneck wins once a layer reads more than about 230 channels."
       controls={
         <>
           <NumberField
-            label="layers in the block L"
+            label="layers in the block $L$"
             value={layers}
             onChange={(v) => set({ layers: v })}
             min={1}
             max={8}
             integer
           />
-          <NumberField label="growth rate k" value={k} onChange={(v) => set({ growth: v })} min={4} max={64} step={4} />
           <NumberField
-            label="block input channels k₀"
+            label="growth rate $k$"
+            value={k}
+            onChange={(v) => set({ growth: v })}
+            min={4}
+            max={64}
+            step={4}
+          />
+          <NumberField
+            label="block input channels $k_0$"
             value={k0}
             onChange={(v) => set({ k0: v })}
             min={16}
@@ -134,7 +141,7 @@ export function DenseBlockGrowth() {
             ladder={[7, 14, 28, 56]}
           />
           <Toggle
-            label="1×1 bottleneck to 4k channels (DenseNet-B)"
+            label="1×1 bottleneck to $4k$ channels (DenseNet-B)"
             value={bottleneck}
             onChange={(v) => set({ bottleneck: v })}
           />
@@ -142,8 +149,8 @@ export function DenseBlockGrowth() {
       }
       readouts={[
         { label: 'block output channels', value: outChannels },
-        { label: 'after a transition (θ = 0.5)', value: Math.floor(outChannels / 2) },
-        { label: 'connections into the layers, L(L + 1)/2', value: (layers * (layers + 1)) / 2 },
+        { label: 'after a transition ($\\theta = 0.5$)', value: Math.floor(outChannels / 2) },
+        { label: 'connections into the layers, $L(L + 1)/2$', value: (layers * (layers + 1)) / 2 },
         { label: 'parameters', value: formatNumber(cost.params) },
         { label: 'multiply-adds', value: `${formatNumber(cost.multiplies / 1e6)} M` },
       ]}

@@ -190,7 +190,7 @@ export function IsingLattice() {
     cartesian(
       [
         lines([
-          { name: 'magnetisation m', x: [...history.sweep], y: [...history.m], colour: tk.tab0 },
+          { name: 'magnetisation $m$', x: [...history.sweep], y: [...history.m], colour: tk.tab0 },
           { name: 'energy per spin', x: [...history.sweep], y: [...history.e], colour: tk.tab1 },
         ]),
       ],
@@ -205,13 +205,13 @@ export function IsingLattice() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'Onsager–Yang |m|, infinite lattice', x: CURVE_T, y: CURVE_M, colour: tk.tab2 }]),
-          points([{ name: `simulated |m|, last ${WINDOW} sweeps`, x: [T], y: [meanAbsM], colour: tk.fg, size: 9 }]),
+          lines([{ name: 'Onsager–Yang $|m|$, infinite lattice', x: CURVE_T, y: CURVE_M, colour: tk.tab2 }]),
+          points([{ name: `simulated $|m|$, last ${WINDOW} sweeps`, x: [T], y: [meanAbsM], colour: tk.fg, size: 9 }]),
         ],
         {
           figure: fig,
-          x: { label: 'temperature T', limits: [0.5, 5] },
-          y: { label: '|m|', limits: [0, 1.05] },
+          x: { label: 'temperature $T$', limits: [0.5, 5] },
+          y: { label: '$|m|$', limits: [0, 1.05] },
         },
       ),
     [T, meanAbsM, tk],
@@ -240,8 +240,15 @@ export function IsingLattice() {
       controls={
         <>
           <Select label="scenario" value={scenario} options={SCENARIOS} onChange={chooseScenario} />
-          <NumberField label="temperature T" value={T} onChange={(v) => set({ T: v })} min={0.5} max={5} step={0.01} />
-          <NumberField label="field h" value={h} onChange={(v) => set({ h: v })} min={-1} max={1} step={0.01} />
+          <NumberField
+            label="temperature $T$"
+            value={T}
+            onChange={(v) => set({ T: v })}
+            min={0.5}
+            max={5}
+            step={0.01}
+          />
+          <NumberField label="field $h$" value={h} onChange={(v) => set({ h: v })} min={-1} max={1} step={0.01} />
           <Select label="update rule" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
           <NumberField
             label="sweeps per second"

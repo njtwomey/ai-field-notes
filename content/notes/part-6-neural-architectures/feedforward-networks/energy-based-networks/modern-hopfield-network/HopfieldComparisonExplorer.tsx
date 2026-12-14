@@ -209,7 +209,7 @@ export function HopfieldComparisonExplorer() {
               markers: true,
             },
             {
-              name: '0.138 N',
+              name: '$0.138N$',
               x: [0.138 * 70, 0.138 * 70],
               y: [0, 1],
               colour: tk.fg,
@@ -267,7 +267,7 @@ export function HopfieldComparisonExplorer() {
               ladder={[0.05, 0.15, 0.3]}
             />
             <NumberField
-              label="Inverse temp β"
+              label="Inverse temp $\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0.05}

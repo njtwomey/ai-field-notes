@@ -27,7 +27,7 @@ const ACTIVATIONS: Activation[] = [
   { id: 'sigmoid', name: 'sigmoid', shown: true, f: sigmoid },
   { id: 'tanh', name: 'tanh', shown: true, f: tanh },
   { id: 'relu', name: 'ReLU', shown: true, f: relu },
-  { id: 'leaky', name: `leaky ReLU (α = ${LEAK})`, shown: false, f: (x) => leakyRelu(x, LEAK) },
+  { id: 'leaky', name: `leaky ReLU ($\\alpha = ${LEAK}$)`, shown: false, f: (x) => leakyRelu(x, LEAK) },
   { id: 'elu', name: 'ELU', shown: false, f: (x) => elu(x) },
   { id: 'gelu', name: 'GELU', shown: true, f: (x) => gelu(x) },
   { id: 'silu', name: 'SiLU', shown: false, f: silu },
@@ -64,8 +64,8 @@ export function ActivationExplorer() {
       )
       return cartesian(curves.length > 0 ? [lines(curves)] : [], {
         figure: fig,
-        x: { label: 'x', limits: X_RANGE },
-        y: which === 'f' ? { label: 'φ(x)', limits: F_RANGE } : { label: 'φ′(x)', limits: DF_RANGE },
+        x: { label: '$x$', limits: X_RANGE },
+        y: which === 'f' ? { label: '$\\phi(x)$', limits: F_RANGE } : { label: "$\\phi'(x)$", limits: DF_RANGE },
       })
     },
     [shown, tk],
@@ -81,7 +81,7 @@ export function ActivationExplorer() {
       width="fill"
       height="auto"
       title="Activation functions and their derivatives"
-      caption="Left: the activation φ(x). Right: its derivative φ′(x), the factor by which the activation passes a gradient back. Drag the vertical line on either chart, or use the slider, to read both at a point. Sigmoid and tanh have derivatives near 0 once |x| exceeds about 3; ReLU passes gradient 1 for x > 0 and nothing for x < 0; GELU, SiLU and Mish are smooth versions of ReLU that dip slightly below zero."
+      caption="Left: the activation $\phi(x)$. Right: its derivative $\phi'(x)$, the factor by which the activation passes a gradient back. Drag the vertical line on either chart, or use the slider, to read both at a point. Sigmoid and tanh have derivatives near 0 once $|x|$ exceeds about 3; ReLU passes gradient 1 for $x > 0$ and nothing for $x < 0$; GELU, SiLU and Mish are smooth versions of ReLU that dip slightly below zero."
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="show" columns={4} collapsible={false}>
@@ -89,12 +89,17 @@ export function ActivationExplorer() {
               <Toggle key={a.id} label={a.name} value={show[a.id]} onChange={(v) => setShow({ [a.id]: v })} />
             ))}
           </ControlPanel>
-          <NumberField label="input x" value={x} onChange={(v) => set({ at: v })} min={-5} max={5} step={0.05} />
+          <NumberField label="input $x$" value={x} onChange={(v) => set({ at: v })} min={-5} max={5} step={0.05} />
         </div>
       }
       readouts={ACTIVATIONS.flatMap((a, i) =>
         shown[i]
-          ? [{ label: `${a.name}: φ, φ′ =`, value: `${formatNumber(at[i].f[0])}, ${formatNumber(at[i].df[0])}` }]
+          ? [
+              {
+                label: `${a.name}: $\\phi$, $\\phi'$ =`,
+                value: `${formatNumber(at[i].f[0])}, ${formatNumber(at[i].df[0])}`,
+              },
+            ]
           : [],
       )}
     >

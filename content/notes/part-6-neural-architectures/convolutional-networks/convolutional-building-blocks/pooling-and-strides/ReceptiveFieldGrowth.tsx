@@ -67,7 +67,7 @@ export function ReceptiveFieldGrowth() {
       width="fill"
       height="auto"
       title="Receptive-field growth"
-      caption="Each convolution adds (k − 1) × jump to the receptive field, where the jump is the product of all earlier strides. Without pooling the field grows linearly with depth. With a stride-2 pool after each stage the jump doubles per stage, so later layers add more pixels per layer and the growth is geometric. The vertical steps of the blue curve are the pooling layers."
+      caption="Each convolution adds $(k - 1) \times$ jump to the receptive field, where the jump is the product of all earlier strides. Without pooling the field grows linearly with depth. With a stride-2 pool after each stage the jump doubles per stage, so later layers add more pixels per layer and the growth is geometric. The vertical steps of the blue curve are the pooling layers."
       controls={
         <>
           <NumberField
@@ -89,7 +89,7 @@ export function ReceptiveFieldGrowth() {
             integer
           />
           <Choice
-            label="kernel k"
+            label="kernel $k$"
             value={values.kernel}
             options={[
               { value: '3' as const, label: '3 × 3' },

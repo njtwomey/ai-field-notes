@@ -167,7 +167,12 @@ export function ClassActivationExplorer() {
   const buildBars = useCallback(
     (fig: Figure) =>
       cartesian(
-        [bars([...SHAPE_CLASSES], [{ name: 'p(class | x)', values: result ? result.p : [0, 0, 0], colour: t.tab0 }])],
+        [
+          bars(
+            [...SHAPE_CLASSES],
+            [{ name: '$p(\\text{class} \\mid \\mathbf{x})$', values: result ? result.p : [0, 0, 0], colour: t.tab0 }],
+          ),
+        ],
         {
           figure: fig,
           legend: false,
@@ -211,7 +216,7 @@ export function ClassActivationExplorer() {
             onChange={(v) => set({ first: v })}
           />
           <Select label="second object" value={second} options={SECOND} onChange={(v) => set({ second: v })} />
-          <Select label="class c" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
+          <Select label="class $c$" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <Select label="method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
           <Select
             label="layers re-initialised (sanity check)"
@@ -221,7 +226,7 @@ export function ClassActivationExplorer() {
           />
         </>
       }
-      caption="A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of single discs, squares and crosses. Left: an input with two objects; drag either object by its centre. The ink line is the half-maximum contour of the map. Middle: the map for class c, scaled to a largest value of 1; CAM and Grad-CAM at conv2 are computed on the 8 × 8 map and resampled bilinearly to 16 × 16. Right: the class probabilities. CAM and Grad-CAM at conv2 give the same map here, since the head is pooling plus a linear layer. Re-initialise layers from the top to run the model-randomisation test: a faithful map changes when the weights it describes change."
+      caption="A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of single discs, squares and crosses. Left: an input with two objects; drag either object by its centre. The ink line is the half-maximum contour of the map. Middle: the map for class $c$, scaled to a largest value of 1; CAM and Grad-CAM at conv2 are computed on the 8 × 8 map and resampled bilinearly to 16 × 16. Right: the class probabilities. CAM and Grad-CAM at conv2 give the same map here, since the head is pooling plus a linear layer. Re-initialise layers from the top to run the model-randomisation test: a faithful map changes when the weights it describes change."
       readouts={[
         { label: 'training', value: trainingLabel },
         ...(result ? SHAPE_CLASSES.map((s, c) => ({ label: `p(${s})`, value: formatNumber(result.p[c]) })) : []),

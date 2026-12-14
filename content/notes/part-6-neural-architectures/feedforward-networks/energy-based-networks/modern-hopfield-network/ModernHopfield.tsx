@@ -138,7 +138,7 @@ export function ModernHopfield() {
       controls={
         <>
           <NumberField
-            label="stored letters K"
+            label="stored letters $K$"
             value={K}
             onChange={(v) => set({ K: v })}
             min={1}
@@ -166,7 +166,7 @@ export function ModernHopfield() {
             step={0.01}
           />
           <NumberField
-            label="dense exponent n"
+            label="dense exponent $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -175,7 +175,7 @@ export function ModernHopfield() {
             integer
           />
           <NumberField
-            label="inverse temperature β"
+            label="inverse temperature $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0}

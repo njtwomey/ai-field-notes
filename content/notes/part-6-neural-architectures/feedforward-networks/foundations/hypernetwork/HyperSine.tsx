@@ -91,8 +91,8 @@ export function HyperSine() {
         ],
         {
           figure: fig,
-          x: { label: 'phase φ', limits: [PHASE[0] - 0.1, PHASE[1] + 0.1] },
-          y: { label: 'amplitude a', limits: [AMPLITUDE[0] - 0.1, AMPLITUDE[1] + 0.1] },
+          x: { label: 'phase $\\phi$', limits: [PHASE[0] - 0.1, PHASE[1] + 0.1] },
+          y: { label: 'amplitude $a$', limits: [AMPLITUDE[0] - 0.1, AMPLITUDE[1] + 0.1] },
         },
       ),
     [run, tk],
@@ -103,7 +103,7 @@ export function HyperSine() {
         [
           lines([
             {
-              name: 'task a sin(x + φ)',
+              name: 'task $a \\sin(x + \\phi)$',
               x: XS,
               y: curves.truth,
               colour: tk.muted,
@@ -121,7 +121,7 @@ export function HyperSine() {
                     opacity: fade,
                   },
                   {
-                    name: 'one network on (a, φ, x)',
+                    name: 'one network on $(a, \\phi, x)$',
                     x: XS,
                     y: curves.concat,
                     colour: tk.tab1,
@@ -134,8 +134,8 @@ export function HyperSine() {
         ],
         {
           figure: fig,
-          x: { label: 'input x', limits: X_RANGE },
-          y: { label: 'output y', limits: [-2.5, 2.5] },
+          x: { label: 'input $x$', limits: X_RANGE },
+          y: { label: 'output $y$', limits: [-2.5, 2.5] },
         },
       ),
     [curves, fade, tk],
@@ -156,7 +156,10 @@ export function HyperSine() {
           : [lines([{ name: 'training', x: [], y: [], colour: tk.muted }])],
         {
           figure: fig,
-          x: { label: 'weight index: W₁ (0–15), b₁ (16–31), w₂ (32–47), b₂ (48)', limits: [-1, LAYOUT.count] },
+          x: {
+            label: 'weight index: $W_1$ (0–15), $b_1$ (16–31), $w_2$ (32–47), $b_2$ (48)',
+            limits: [-1, LAYOUT.count],
+          },
           y: { label: 'value' },
         },
       ),
@@ -170,7 +173,7 @@ export function HyperSine() {
       width="fill"
       height="auto"
       title="A hypernetwork generates a regressor for each task"
-      caption="Top left: the training tasks (grey) in the plane of phase φ and amplitude a; drag the ink point to choose a task, inside or between them. Top right: the task's curve (dashed), the 1-16-1 tanh regressor whose weights the hypernetwork generates for it (blue), and, for comparison, one network that reads (a, φ, x) together (orange). Bottom: the 49 generated weights. Every task gets its own small network; the hypernetwork's parameters are shared by all of them. With few training tasks the generated regressors are poor between the tasks."
+      caption="Top left: the training tasks (grey) in the plane of phase $\phi$ and amplitude $a$; drag the ink point to choose a task, inside or between them. Top right: the task's curve (dashed), the 1-16-1 tanh regressor whose weights the hypernetwork generates for it (blue), and, for comparison, one network that reads $(a, \phi, x)$ together (orange). Bottom: the 49 generated weights. Every task gets its own small network; the hypernetwork's parameters are shared by all of them. With few training tasks the generated regressors are poor between the tasks."
       controls={
         <>
           <NumberField

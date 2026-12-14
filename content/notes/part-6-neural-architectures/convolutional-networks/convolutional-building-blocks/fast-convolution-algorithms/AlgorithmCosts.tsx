@@ -69,11 +69,11 @@ export function AlgorithmCosts() {
           lines([
             { name: 'direct and im2col', x: KERNELS, y: curves.direct, colour: t.tab0, markers: true },
             { name: 'FFT over the whole map', x: KERNELS, y: curves.fft, colour: t.tab1, markers: true },
-            { name: `Winograd, m = ${m}`, x: KERNELS, y: curves.winograd, colour: t.tab2, markers: true },
+            { name: `Winograd, $m = ${m}$`, x: KERNELS, y: curves.winograd, colour: t.tab2, markers: true },
           ]),
           points([
             {
-              name: `k = ${k}`,
+              name: `$k = ${k}$`,
               x: [k, k, k],
               y: [curves.direct[k - 1] ?? 0, curves.fft[k - 1] ?? 0, curves.winograd[k - 1] ?? 0],
               colour: t.fg,
@@ -83,7 +83,7 @@ export function AlgorithmCosts() {
         ],
         {
           figure: fig,
-          x: { label: 'kernel size k', limits: [0.5, 15.5], ticks: { interval: 1 } },
+          x: { label: 'kernel size $k$', limits: [0.5, 15.5], ticks: { interval: 1 } },
           y: { label: 'real multiplications per image', scale: 'log' },
         },
       ),
@@ -95,11 +95,11 @@ export function AlgorithmCosts() {
       width="fill"
       height="auto"
       title="Multiplications of four ways to compute one layer"
-      caption="One stride-1 layer with same padding on an H × H map from C to C′ = C channels, for kernel sizes 1 to 15. The direct sum and im2col do the same k²CC′H² multiplications; im2col only reorganises them into one matrix product. FFT convolution transforms every input map, kernel and output map once over the zero-padded map and multiplies spectra pointwise; its cost barely depends on k and jumps when H + k − 1 passes a power of two. Winograd F(m × m, k × k) needs (m + k − 1)² products per tile of m × m outputs. Drag the guide to a kernel size. At 3 × 3 the products alone are 2.25 times fewer than direct for m = 2 and 4 times fewer for m = 4, and the transforms take back a little of the saving. The float32 error in the readouts grows by orders of magnitude with the tile, which is why only small tiles and kernels are used. At batch 1 the FFT pays for one kernel transform per channel pair, C C′ = 4,096 of them at the defaults, and loses to the direct sum at 3 × 3; a larger batch shares those transforms."
+      caption="One stride-1 layer with same padding on an $H \times H$ map from $C$ to $C' = C$ channels, for kernel sizes 1 to 15. The direct sum and im2col do the same $k^2 C C' H^2$ multiplications; im2col only reorganises them into one matrix product. FFT convolution transforms every input map, kernel and output map once over the zero-padded map and multiplies spectra pointwise; its cost barely depends on $k$ and jumps when $H + k - 1$ passes a power of two. Winograd $F(m \times m, k \times k)$ needs $(m + k - 1)^2$ products per tile of $m \times m$ outputs. Drag the guide to a kernel size. At 3 × 3 the products alone are 2.25 times fewer than direct for $m = 2$ and 4 times fewer for $m = 4$, and the transforms take back a little of the saving. The float32 error in the readouts grows by orders of magnitude with the tile, which is why only small tiles and kernels are used. At batch 1 the FFT pays for one kernel transform per channel pair, $C C' = 4096$ of them at the defaults, and loses to the direct sum at 3 × 3; a larger batch shares those transforms."
       controls={
         <>
           <NumberField
-            label="feature map side H = W"
+            label="feature map side $H = W$"
             value={values.size}
             onChange={(v) => set({ size: v })}
             min={4}
@@ -108,7 +108,7 @@ export function AlgorithmCosts() {
             ladder={[7, 14, 28, 56, 112, 224]}
           />
           <NumberField
-            label="channels C = C′"
+            label="channels $C = C'$"
             value={values.channels}
             onChange={(v) => set({ channels: v })}
             min={1}
@@ -117,7 +117,7 @@ export function AlgorithmCosts() {
             ladder={[3, 16, 64, 128, 256, 512]}
           />
           <NumberField
-            label="batch N"
+            label="batch $N$"
             value={values.batch}
             onChange={(v) => set({ batch: v })}
             min={1}
@@ -129,9 +129,9 @@ export function AlgorithmCosts() {
             label="Winograd outputs per tile side"
             value={values.tile}
             options={[
-              { value: '2' as const, label: 'm = 2' },
-              { value: '4' as const, label: 'm = 4' },
-              { value: '6' as const, label: 'm = 6' },
+              { value: '2' as const, label: '$m = 2$' },
+              { value: '4' as const, label: '$m = 4$' },
+              { value: '6' as const, label: '$m = 6$' },
             ]}
             onChange={(v) => set({ tile: v })}
           />
@@ -143,13 +143,13 @@ export function AlgorithmCosts() {
         </>
       }
       readouts={[
-        { label: `direct and im2col, k = ${k}`, value: count(perImage(c.direct.multiplies)) },
+        { label: `direct and im2col, $k = ${k}$`, value: count(perImage(c.direct.multiplies)) },
         {
           label: 'FFT',
           value: `${count(perImage(c.fft.multiplies))} (${formatNumber(c.direct.multiplies / c.fft.multiplies)}× fewer), size ${c.fft.size[0]} × ${c.fft.size[1]}`,
         },
         {
-          label: `Winograd F(${m} × ${m}, ${k} × ${k})`,
+          label: `Winograd $F(${m} \\times ${m}, ${k} \\times ${k})$`,
           value: `${count(perImage(c.winograd.multiplies))} (${formatNumber(c.direct.multiplies / c.winograd.multiplies)}× fewer), tile ${c.winograd.tileSize} × ${c.winograd.tileSize}`,
         },
         { label: 'im2col workspace per batch (float32)', value: megabytes(c.im2col.workspace) },

@@ -236,7 +236,7 @@ export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: Landscap
         <>
           <Select label="network" value={scenario} options={SCENARIOS} onChange={(v) => set({ network: v })} />
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0}

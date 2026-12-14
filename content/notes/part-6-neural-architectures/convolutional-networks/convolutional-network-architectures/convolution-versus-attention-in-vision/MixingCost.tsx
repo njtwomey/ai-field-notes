@@ -73,7 +73,7 @@ export function MixingCost() {
         {
           figure: fig,
           title: 'cost of one layer',
-          x: { label: 'grid side n (tokens per side)', limits: [2, 64] },
+          x: { label: 'grid side $n$ (tokens per side)', limits: [2, 64] },
           y: { label: 'multiply-adds per layer (millions)', scale: 'log' },
         },
       ),
@@ -102,11 +102,11 @@ export function MixingCost() {
       width="fill"
       height="auto"
       title="Convolution and attention as spatial mixing"
-      caption={`Left: multiply-adds of one mixing layer on an n × n grid of d-channel tokens, for one image, on a log scale: a k × k convolution (k²d²n²), global self-attention (4d²n² for the query, key, value and output projections plus 2n⁴d for the scores and the weighted sum) and attention restricted to w × w windows. Drag the vertical line to set n. Global attention is cheaper than a ${k} × ${k} convolution below n ≈ ${formatNumber(crossover)}, where its n⁴ term takes over; windowed attention stays linear in n². Right: how many tokens per side can influence one output after each layer at this n. A ${k} × ${k} stack grows by ${k - 1} per layer; global attention covers the grid from the first layer.`}
+      caption={`Left: multiply-adds of one mixing layer on an $n \\times n$ grid of $d$-channel tokens, for one image, on a log scale: a $k \\times k$ convolution ($k^2 d^2 n^2$), global self-attention ($4 d^2 n^2$ for the query, key, value and output projections plus $2 n^4 d$ for the scores and the weighted sum) and attention restricted to $w \\times w$ windows. Drag the vertical line to set $n$. Global attention is cheaper than a ${k} × ${k} convolution below $n \\approx ${formatNumber(crossover)}$, where its $n^4$ term takes over; windowed attention stays linear in $n^2$. Right: how many tokens per side can influence one output after each layer at this $n$. A ${k} × ${k} stack grows by ${k - 1} per layer; global attention covers the grid from the first layer.`}
       controls={
         <>
           <NumberField
-            label="channels d"
+            label="channels $d$"
             value={d}
             onChange={(v) => set({ dim: v })}
             min={32}
@@ -115,8 +115,8 @@ export function MixingCost() {
             integer
             ladder={[96, 384, 768, 1024]}
           />
-          <Choice label="convolution kernel k" value={k} options={[3, 5, 7]} onChange={(v) => set({ kernel: v })} />
-          <Choice label="attention window w" value={w} options={[7, 12, 14]} onChange={(v) => set({ window: v })} />
+          <Choice label="convolution kernel $k$" value={k} options={[3, 5, 7]} onChange={(v) => set({ kernel: v })} />
+          <Choice label="attention window $w$" value={w} options={[7, 12, 14]} onChange={(v) => set({ window: v })} />
         </>
       }
     >
@@ -134,7 +134,7 @@ export function MixingCost() {
               min={2}
               max={64}
               step={1}
-              label={`n = ${n}`}
+              label={`$n = ${n}$`}
             />
           }
         />
@@ -155,8 +155,8 @@ export function MixingCost() {
           <div className="mb-1 text-xs font-medium text-muted-foreground">parameters</div>
           <Readouts
             items={[
-              { label: `${k}×${k} convolution, k²d²`, value: formatNumber(k * k * d * d) },
-              { label: 'attention projections, 4d²', value: formatNumber(4 * d * d) },
+              { label: `${k}×${k} convolution, $k^2 d^2$`, value: formatNumber(k * k * d * d) },
+              { label: 'attention projections, $4 d^2$', value: formatNumber(4 * d * d) },
             ]}
           />
         </div>

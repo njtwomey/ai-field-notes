@@ -168,19 +168,19 @@ export function ConvolutionExplorer() {
             onChange={(v) => set({ kernel: v })}
           />
           <Choice
-            label="padding p"
+            label="padding $p$"
             value={values.padding}
             options={['0', '1'] as const}
             onChange={(v) => set({ padding: v })}
           />
           <Choice
-            label="stride s"
+            label="stride $s$"
             value={values.stride}
             options={['1', '2'] as const}
             onChange={(v) => set({ stride: v })}
           />
           <NumberField
-            label="output row i"
+            label="output row $i$"
             value={i}
             onChange={(v) => set({ row: v })}
             min={0}
@@ -190,7 +190,7 @@ export function ConvolutionExplorer() {
             slider
           />
           <NumberField
-            label="output column j"
+            label="output column $j$"
             value={j}
             onChange={(v) => set({ col: v })}
             min={0}

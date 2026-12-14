@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import {
-  FigureFrame,
-  NumberField,
-  Player,
-  ResponsiveChart,
-  usePlayback,
-  useParams,
-  useTokens,
-} from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { perceptronAlgorithm } from 'omai-engine/linear'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -104,7 +96,7 @@ export function PerceptronTraining() {
         if (idx.length === 0) return []
         return [
           {
-            name: g === 1 ? 'y = +1' : 'y = −1',
+            name: g === 1 ? '$y = +1$' : '$y = -1$',
             x: idx.map((i) => xs[i][0]),
             y: idx.map((i) => xs[i][1]),
             colour: g === 1 ? tk.tab1 : tk.tab0,
@@ -123,8 +115,8 @@ export function PerceptronTraining() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -136,7 +128,7 @@ export function PerceptronTraining() {
       width="fill"
       height="auto"
       title="Perceptron updates until every point is on the right side"
-      caption="Forty points are labelled by the dashed line; points closer to it than the gap are removed. The perceptron starts from w = 0 and cycles through the data, adding y·x to w at each mistake. Play or scrub through the updates to watch the boundary move; the seed's + button draws new data. Shrinking the gap shrinks the margin γ, and the number of updates grows, always below the bound (R/γ)²."
+      caption="Forty points are labelled by the dashed line; points closer to it than the gap are removed. The perceptron starts from $\mathbf{w} = \mathbf{0}$ and cycles through the data, adding $y \mathbf{x}$ to $\mathbf{w}$ at each mistake. Play or scrub through the updates to watch the boundary move; the seed's + button draws new data. Shrinking the gap shrinks the margin $\gamma$, and the number of updates grows, always below the bound $(R/\gamma)^2$."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -165,8 +157,8 @@ export function PerceptronTraining() {
       readouts={[
         { label: 'updates to converge', value: `${updates}` },
         { label: 'mistakes at this update', value: `${mistakes}` },
-        { label: 'margin γ of the labelling line', value: formatNumber(gamma) },
-        { label: 'bound (R/γ)²', value: formatNumber(bound) },
+        { label: 'margin $\\gamma$ of the labelling line', value: formatNumber(gamma) },
+        { label: 'bound $(R/\\gamma)^2$', value: formatNumber(bound) },
       ]}
     >
       <div className="mx-auto w-full max-w-md">

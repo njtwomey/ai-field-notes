@@ -120,11 +120,11 @@ export function BlockCost() {
       width="fill"
       height="auto"
       title="What a block costs at the same width"
-      caption="Five blocks that each map a C-channel feature map to C channels at stride 1, counted with batch-norm parameters and without biases. The plain 3×3 convolution costs 9C² per pixel. The depthwise separable block costs 9C + C², the inverted residual 2tC² + 9tC, the ResNet bottleneck about C²/2 + 9C²/16 and the ShuffleNet unit about C²/(2g) + 9C/4. At C = 256 the separable block costs 8.7 times less than the plain convolution. Lower C to 32: the depthwise term 9C and the 1×1 term C² become comparable, and the expanded inverted residual becomes more expensive than the plain 3×3 layer it replaces."
+      caption="Five blocks that each map a $C$-channel feature map to $C$ channels at stride 1, counted with batch-norm parameters and without biases. The plain 3×3 convolution costs $9C^2$ per pixel. The depthwise separable block costs $9C + C^2$, the inverted residual $2tC^2 + 9tC$, the ResNet bottleneck about $C^2/2 + 9C^2/16$ and the ShuffleNet unit about $C^2/(2g) + 9C/4$. At $C = 256$ the separable block costs 8.7 times less than the plain convolution. Lower $C$ to 32: the depthwise term $9C$ and the 1×1 term $C^2$ become comparable, and the expanded inverted residual becomes more expensive than the plain 3×3 layer it replaces."
       controls={
         <>
           <NumberField
-            label="channels C"
+            label="channels $C$"
             value={C}
             onChange={(v) => set({ channels: v })}
             min={16}
@@ -143,14 +143,19 @@ export function BlockCost() {
             ladder={[7, 14, 28, 56]}
           />
           <NumberField
-            label="expansion t of the inverted residual"
+            label="expansion $t$ of the inverted residual"
             value={expand}
             onChange={(v) => set({ expand: v })}
             min={1}
             max={8}
             integer
           />
-          <Choice label="ShuffleNet groups g" value={groups} options={[2, 4, 8]} onChange={(v) => set({ groups: v })} />
+          <Choice
+            label="ShuffleNet groups $g$"
+            value={groups}
+            options={[2, 4, 8]}
+            onChange={(v) => set({ groups: v })}
+          />
           <Choice
             label="show"
             value={metric}

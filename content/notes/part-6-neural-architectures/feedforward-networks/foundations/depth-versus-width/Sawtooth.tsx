@@ -59,11 +59,11 @@ export function Sawtooth() {
       width="fill"
       height="auto"
       title="A sawtooth that depth builds cheaply and width does not"
-      caption="The deep line is the tent map composed with itself k times. It is computed exactly by k hidden layers of 2 ReLU units and has 2ᵏ linear pieces. The shallow line is a one-hidden-layer ReLU network with m units and evenly spaced knots, which has at most m + 1 pieces. Each extra layer doubles the units the shallow network needs; with fewer than 2ᵏ units its largest error is large."
+      caption="The deep line is the tent map composed with itself $k$ times. It is computed exactly by $k$ hidden layers of 2 ReLU units and has $2^k$ linear pieces. The shallow line is a one-hidden-layer ReLU network with $m$ units and evenly spaced knots, which has at most $m + 1$ pieces. Each extra layer doubles the units the shallow network needs; with fewer than $2^k$ units its largest error is large."
       controls={
         <>
           <NumberField
-            label="depth k of the deep network"
+            label="depth $k$ of the deep network"
             value={depth}
             onChange={(v) => set({ depth: v })}
             min={1}
@@ -72,7 +72,7 @@ export function Sawtooth() {
             integer
           />
           <NumberField
-            label="width m of the shallow network"
+            label="width $m$ of the shallow network"
             value={width}
             onChange={(v) => set({ width: v })}
             min={1}

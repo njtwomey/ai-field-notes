@@ -94,12 +94,15 @@ export function FeatureVisualisation() {
 
   const build = useCallback(
     (fig: Figure) =>
-      cartesian(run ? [lines([{ name: 'f(x)', x: run.index, y: run.values, colour: t.tab0, width: 2 }])] : [], {
-        figure: fig,
-        legend: false,
-        x: { label: 'gradient-ascent step', limits: [0, Math.max(1, count - 1)] },
-        y: { label: 'unit value f(x)' },
-      }),
+      cartesian(
+        run ? [lines([{ name: '$f(\\mathbf{x})$', x: run.index, y: run.values, colour: t.tab0, width: 2 }])] : [],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'gradient-ascent step', limits: [0, Math.max(1, count - 1)] },
+          y: { label: 'unit value f(x)' },
+        },
+      ),
     [run, count, t],
   )
 
@@ -143,7 +146,7 @@ export function FeatureVisualisation() {
             ladder={[50, 150, 300]}
           />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={stepSize}
             onChange={(v) => set({ stepSize: v })}
             min={0.001}
@@ -151,7 +154,7 @@ export function FeatureVisualisation() {
             ladder={[0.01, 0.05, 0.1]}
           />
           <NumberField
-            label="L2 weight λ"
+            label="L2 weight $\lambda$"
             value={l2}
             onChange={(v) => set({ l2: v })}
             min={0}
@@ -168,7 +171,7 @@ export function FeatureVisualisation() {
             ladder={[0, 1, 2]}
           />
           <NumberField
-            label="blur σ (pixels)"
+            label="blur $\sigma$ (pixels)"
             value={blur}
             onChange={(v) => set({ blur: v })}
             min={0}
@@ -178,7 +181,7 @@ export function FeatureVisualisation() {
           />
         </>
       }
-      caption="A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of discs, squares and crosses. Top left: the image found by gradient ascent on the input for the chosen unit, at the step the player shows; for a conv2 unit the box marks the 8 × 8 pixels it can see. Top right: the unit value at every step; drag the vertical line to scrub. Bottom: the six first-layer filters (diverging colour, pale at zero) and the six training images that excite the unit most (for a channel, the box marks where in the image its largest response sits). Set λ, jitter and blur to 0 to see unregularised ascent; a class score is an average over all positions, so its image repeats a motif across the frame."
+      caption="A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of discs, squares and crosses. Top left: the image found by gradient ascent on the input for the chosen unit, at the step the player shows; for a conv2 unit the box marks the 8 × 8 pixels it can see. Top right: the unit value at every step; drag the vertical line to scrub. Bottom: the six first-layer filters (diverging colour, pale at zero) and the six training images that excite the unit most (for a channel, the box marks where in the image its largest response sits). Set $\lambda$, jitter and blur to 0 to see unregularised ascent; a class score is an average over all positions, so its image repeats a motif across the frame."
       readouts={[
         { label: 'training', value: trainingLabel },
         {

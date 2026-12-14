@@ -77,7 +77,7 @@ export function StepApproximation() {
       cartesian(
         [
           lines([
-            { name: 'target f', x: XS, y: truth, colour: tk.tab0 },
+            { name: 'target $f$', x: XS, y: truth, colour: tk.tab0 },
             {
               name: `network, ${n} ${units === 'relu' ? 'ReLU' : 'sigmoid'} units`,
               x: XS,
@@ -96,13 +96,13 @@ export function StepApproximation() {
       width="fill"
       height="auto"
       title="One hidden layer approximating a continuous function"
-      caption="The network has n hidden units and a linear output. Sigmoid units build a staircase: each is a steep step placed between two knots, with height equal to the change of f between them. ReLU units build the piecewise-linear interpolant: each adds a change of slope at a knot. Increase n and the largest error falls; for sigmoids it falls like 1/n, for ReLUs on a smooth target like 1/n². The steepness slider sets the sigmoid slope in units of n."
+      caption="The network has $n$ hidden units and a linear output. Sigmoid units build a staircase: each is a steep step placed between two knots, with height equal to the change of $f$ between them. ReLU units build the piecewise-linear interpolant: each adds a change of slope at a knot. Increase $n$ and the largest error falls; for sigmoids it falls like $1/n$, for ReLUs on a smooth target like $1/n^2$. The steepness slider sets the sigmoid slope in units of $n$."
       controls={
         <>
-          <Choice label="target f" value={target} options={TARGET_OPTIONS} onChange={(v) => set({ target: v })} />
+          <Choice label="target $f$" value={target} options={TARGET_OPTIONS} onChange={(v) => set({ target: v })} />
           <Choice label="hidden units" value={units} options={UNIT_OPTIONS} onChange={(v) => set({ units: v })} />
           <NumberField
-            label="number of units n"
+            label="number of units $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={1}
@@ -112,7 +112,7 @@ export function StepApproximation() {
           />
           {units === 'sigmoid' && (
             <NumberField
-              label="steepness (× n)"
+              label="steepness ($\times n$)"
               value={steepness}
               onChange={(v) => set({ steepness: v })}
               min={1}

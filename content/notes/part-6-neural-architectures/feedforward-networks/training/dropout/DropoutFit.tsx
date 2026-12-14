@@ -55,7 +55,7 @@ export function DropoutFit() {
                 { name: 'true function', x: grid, y: study.truth, colour: t.muted, dash: 'dashed' },
                 { name: 'no dropout', x: grid, y: study.plain, colour: t.tab1, width: 2 },
                 {
-                  name: `dropout p = ${formatNumber(values.p)}, test network`,
+                  name: `dropout $p = ${formatNumber(values.p)}$, test network`,
                   x: grid,
                   y: study.test,
                   colour: t.tab0,
@@ -80,11 +80,11 @@ export function DropoutFit() {
       width="fill"
       height="auto"
       title="Dropout on twelve noisy points"
-      caption={`${N_TRAIN} points of one period of a sine with Gaussian noise of standard deviation ${NOISE}. A network with two hidden ReLU layers of width ${values.width} is trained twice from the same initial weights by full-batch Adam with a cosine-decayed step size: once without dropout (orange) and once with dropout of probability p after each hidden layer (blue, the test network: every unit kept, no rescaling). The thin blue lines are the dropout network in training mode, each under a different random mask: the thinned subnetworks whose average the test network approximates. Every model and update is the engine's. Without dropout the network bends towards individual points; dropout makes each unit useful under many masks, which smooths the fit. Too large a p underfits.`}
+      caption={`${N_TRAIN} points of one period of a sine with Gaussian noise of standard deviation ${NOISE}. A network with two hidden ReLU layers of width ${values.width} is trained twice from the same initial weights by full-batch Adam with a cosine-decayed step size: once without dropout (orange) and once with dropout of probability $p$ after each hidden layer (blue, the test network: every unit kept, no rescaling). The thin blue lines are the dropout network in training mode, each under a different random mask: the thinned subnetworks whose average the test network approximates. Every model and update is the engine's. Without dropout the network bends towards individual points; dropout makes each unit useful under many masks, which smooths the fit. Too large a $p$ underfits.`}
       controls={
         <>
           <NumberField
-            label="drop probability p"
+            label="drop probability $p$"
             value={values.p}
             onChange={(v) => set({ p: v })}
             min={0}

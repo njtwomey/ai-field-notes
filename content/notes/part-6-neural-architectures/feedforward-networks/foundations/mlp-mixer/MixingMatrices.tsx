@@ -109,9 +109,9 @@ export function MixingMatrices() {
           figure: fig,
           aspect: 'equal',
           title: label,
-          x: { label: 'input patch j', limits: [-0.5, S - 0.5] },
+          x: { label: 'input patch $j$', limits: [-0.5, S - 0.5] },
           y: {
-            label: 'output patch i',
+            label: 'output patch $i$',
             limits: [-0.5, S - 0.5],
             format: (v: number) => (Number.isInteger(v) ? String(S - 1 - v) : ''),
           },
@@ -185,7 +185,7 @@ export function MixingMatrices() {
       width="fill"
       height="auto"
       title="Mixing patches: a convolution against a token-mixing layer"
-      caption="An image cut into a side × side grid of patches has S = side² patches. Top: the S × S matrix that maps the patches of one channel to new values, for a 3 × 3 convolution with circular padding (left) and for a dense token-mixing layer as initialised (right); red is positive, blue negative. Bottom: the row of each matrix for one query patch, drawn on the patch grid. Drag the ink point to choose the query patch. The convolution's row is the same 3 × 3 stencil around every patch, so its matrix is banded and has 9 free numbers. The token-mixing row covers the whole grid and differs for every patch, so the layer has S² free numbers and no notion of neighbours."
+      caption="An image cut into a side × side grid of patches has $S = \text{side}^2$ patches. Top: the $S \times S$ matrix that maps the patches of one channel to new values, for a 3 × 3 convolution with circular padding (left) and for a dense token-mixing layer as initialised (right); red is positive, blue negative. Bottom: the row of each matrix for one query patch, drawn on the patch grid. Drag the ink point to choose the query patch. The convolution's row is the same 3 × 3 stencil around every patch, so its matrix is banded and has 9 free numbers. The token-mixing row covers the whole grid and differs for every patch, so the layer has $S^2$ free numbers and no notion of neighbours."
       controls={
         <>
           <NumberField
@@ -202,10 +202,10 @@ export function MixingMatrices() {
         </>
       }
       readouts={[
-        { label: 'patches S', value: String(S) },
+        { label: 'patches $S$', value: String(S) },
         { label: 'free weights: convolution / token mixing', value: '9 / ' + S * S },
         {
-          label: 'shift by one patch, |M shift(x) − shift(M x)|: convolution / token mixing',
+          label: 'shift by one patch, $|M \\,\\mathrm{shift}(x) - \\mathrm{shift}(M x)|$: convolution / token mixing',
           value: formatNumber(m.convError) + ' / ' + formatNumber(m.mixError),
         },
       ]}

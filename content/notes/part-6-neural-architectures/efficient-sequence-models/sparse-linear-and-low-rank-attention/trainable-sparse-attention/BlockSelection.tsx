@@ -140,8 +140,8 @@ export function BlockSelection() {
         figure: fig,
         title,
         legend: false,
-        x: { label: 'key position j', limits: [-0.5, N - 0.5] },
-        y: { label: 'query position i', limits: [-0.5, N - 0.5], format: ROW_LABEL },
+        x: { label: 'key position $j$', limits: [-0.5, N - 0.5] },
+        y: { label: 'query position $i$', limits: [-0.5, N - 0.5], format: ROW_LABEL },
       }),
     [lines0, t],
   )
@@ -152,7 +152,7 @@ export function BlockSelection() {
       cartesian([lines([{ name: 'share kept', x: POS, y: sel.captured, colour: t.tab0, markers: true }])], {
         figure: fig,
         title: 'weight kept per query',
-        x: { label: 'query position i', limits: [0, N - 1] },
+        x: { label: 'query position $i$', limits: [0, N - 1] },
         y: { label: 'share of full weight kept', limits: [0, 1.05] },
       }),
     [sel, t],
@@ -170,8 +170,8 @@ export function BlockSelection() {
         {
           figure: fig,
           title: 'cost',
-          x: { label: 'sequence length n', scale: 'log', limits: [LENGTHS[0], LENGTHS[LENGTHS.length - 1]] },
-          y: { label: 'multiply–adds per head (d = 8)', scale: 'log' },
+          x: { label: 'sequence length $n$', scale: 'log', limits: [LENGTHS[0], LENGTHS[LENGTHS.length - 1]] },
+          y: { label: 'multiply-adds per head ($d = 8$)', scale: 'log' },
         },
       ),
     [costs, t],
@@ -196,13 +196,13 @@ export function BlockSelection() {
       controls={
         <>
           <Choice
-            label="block size B"
+            label="block size $B$"
             value={blockSize}
             options={BLOCK_SIZES}
             onChange={(v) => set({ blockSize: v })}
           />
           <NumberField
-            label="blocks chosen k"
+            label="blocks chosen $k$"
             value={topK}
             onChange={(v) => set({ topK: v })}
             min={0}
@@ -213,17 +213,24 @@ export function BlockSelection() {
           <Toggle label="always keep own block" value={current} onChange={(v) => set({ current: v })} />
           <Toggle label="always keep first block" value={first} onChange={(v) => set({ first: v })} />
           <NumberField
-            label="sharpness β"
+            label="sharpness $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={1}
             max={12}
             step={0.5}
           />
-          <NumberField label="query i" value={query} onChange={(v) => set({ query: v })} min={0} max={N - 1} integer />
+          <NumberField
+            label="query $i$"
+            value={query}
+            onChange={(v) => set({ query: v })}
+            min={0}
+            max={N - 1}
+            integer
+          />
         </>
       }
-      caption="Sixty-four tokens in runs of eight, each run on one of four topics; a query attends mostly to earlier runs on its own topic. Top left: the full causal softmax weights, with the block grid. Top right: the weights after each query keeps its own block and the k blocks whose mean key scores highest against it, renormalised over the kept keys; empty cells are never scored. Bottom left: the share of each query's full softmax weight that falls in its kept blocks. Bottom right: the cost of one head against length for full attention, a window of the same number of keys, and block selection with blocks of 64 (the scoring of block summaries keeps a small n² term). Drag the horizontal line to pick a query; set the block size, the number of chosen blocks, the fixed blocks and the sharpness."
+      caption="Sixty-four tokens in runs of eight, each run on one of four topics; a query attends mostly to earlier runs on its own topic. Top left: the full causal softmax weights, with the block grid. Top right: the weights after each query keeps its own block and the $k$ blocks whose mean key scores highest against it, renormalised over the kept keys; empty cells are never scored. Bottom left: the share of each query's full softmax weight that falls in its kept blocks. Bottom right: the cost of one head against length for full attention, a window of the same number of keys, and block selection with blocks of 64 (the scoring of block summaries keeps a small $n^2$ term). Drag the horizontal line to pick a query; set the block size, the number of chosen blocks, the fixed blocks and the sharpness."
       readouts={[
         { label: `query ${i}: kept blocks`, value: sel.kept[i].join(', ') },
         { label: `query ${i}: block scores`, value: visibleScores.filter((x) => x !== null).join(' · ') },

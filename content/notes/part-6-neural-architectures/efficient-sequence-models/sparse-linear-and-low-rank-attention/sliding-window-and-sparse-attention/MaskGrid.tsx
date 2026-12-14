@@ -93,8 +93,8 @@ export function MaskGrid() {
             figure: fig,
             title: p.title,
             legend: false,
-            x: { label: 'key position j', limits: [-0.5, top - 0.5] },
-            y: { label: 'query position i', limits: [-0.5, top - 0.5], format: (v) => formatNumber(top - 1 - v) },
+            x: { label: 'key position $j$', limits: [-0.5, top - 0.5] },
+            y: { label: 'query position $i$', limits: [-0.5, top - 0.5], format: (v) => formatNumber(top - 1 - v) },
           }),
       ),
     [panels, layersOf, top],
@@ -108,7 +108,7 @@ export function MaskGrid() {
       controls={
         <>
           <NumberField
-            label="sequence length n"
+            label="sequence length $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={8}
@@ -117,20 +117,27 @@ export function MaskGrid() {
             integer
             ladder={[16, 32, 48, 64]}
           />
-          <NumberField label="half-width w" value={w} onChange={(v) => set({ w: v })} min={1} max={8} integer />
+          <NumberField label="half-width $w$" value={w} onChange={(v) => set({ w: v })} min={1} max={8} integer />
           <NumberField
-            label="dilation δ"
+            label="dilation $\delta$"
             value={dilation}
             onChange={(v) => set({ dilation: v })}
             min={2}
             max={4}
             integer
           />
-          <NumberField label="stride l" value={stride} onChange={(v) => set({ stride: v })} min={2} max={16} integer />
-          <NumberField label="global tokens g" value={g} onChange={(v) => set({ g: v })} min={0} max={4} integer />
-          <NumberField label="random keys r" value={r} onChange={(v) => set({ r: v })} min={0} max={4} integer />
           <NumberField
-            label="layers L"
+            label="stride $l$"
+            value={stride}
+            onChange={(v) => set({ stride: v })}
+            min={2}
+            max={16}
+            integer
+          />
+          <NumberField label="global tokens $g$" value={g} onChange={(v) => set({ g: v })} min={0} max={4} integer />
+          <NumberField label="random keys $r$" value={r} onChange={(v) => set({ r: v })} min={0} max={4} integer />
+          <NumberField
+            label="layers $L$"
             value={layers}
             onChange={(v) => set({ layers: v })}
             min={1}
@@ -141,7 +148,7 @@ export function MaskGrid() {
           <Toggle label="causal" value={causal} onChange={(v) => set({ causal: v })} />
         </>
       }
-      caption="Each panel is the mask of one pattern: row i is a query, column j a key. Cells in the first colour are the scores one layer computes; with L > 1, cells in the second colour are inputs that output i can still read through L stacked layers of the same pattern (with the residual path), and empty cells are out of reach. A sliding window of half-width w reaches Lw positions to each side. Dilation δ spreads the same number of keys δ times as far but leaves gaps that only later layers fill. The strided pattern (the previous l keys and every l-th key) connects every pair in two layers. One global token (the first position) gives every pair a path in two layers. BigBird's random keys add long jumps on top of the window and global tokens. Set the half-width, dilation, stride, number of global tokens and random keys, and the number of layers."
+      caption="Each panel is the mask of one pattern: row $i$ is a query, column $j$ a key. Blue cells are the scores one layer computes; with $L > 1$, orange cells are inputs that output $i$ can still read through $L$ stacked layers of the same pattern (with the residual path), and empty cells are out of reach. A sliding window of half-width $w$ reaches $Lw$ positions to each side. Dilation $\delta$ spreads the same number of keys $\delta$ times as far but leaves gaps that only later layers fill. The strided pattern (the previous $l$ keys and every $l$-th key) connects every pair in two layers. One global token (the first position) gives every pair a path in two layers. BigBird's random keys add long jumps on top of the window and global tokens. Set the half-width, dilation, stride, number of global tokens and random keys, and the number of layers."
       readouts={[
         { label: 'keys per query', value: list((p) => formatNumber(p.keys)) },
         {

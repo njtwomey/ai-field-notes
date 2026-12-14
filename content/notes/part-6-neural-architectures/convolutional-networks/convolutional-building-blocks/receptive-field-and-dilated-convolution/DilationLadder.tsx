@@ -180,7 +180,7 @@ export function DilationLadder() {
       width="fill"
       height="auto"
       title="Receptive field of a stack of convolutions"
-      caption="Top: every connection from one output unit (layer L) down to the input (layer 0) in a stack of one-dimensional convolutions with same padding. Bottom: the unit's effective receptive field, the gradient of the unit with respect to each input value, with the theoretical field marked by the two dashed lines. Drag the output unit along the top row. Compare the stacks at four layers: plain layers see 9 inputs; stride 2 and dilations 1, 2, 4, 8 both see 31, but the dilated stack keeps one output per input position. Dilation 2 in every layer reaches only every other input, and dilations 1, 2, 3 fill the gaps. With uniform weights the effective field is a bell much narrower than the theoretical one."
+      caption="Top: every connection from one output unit (layer $L$) down to the input (layer 0) in a stack of one-dimensional convolutions with same padding. Bottom: the unit's effective receptive field, the gradient of the unit with respect to each input value, with the theoretical field marked by the two dashed lines. Drag the output unit along the top row. Compare the stacks at four layers: plain layers see 9 inputs; stride 2 and dilations 1, 2, 4, 8 both see 31, but the dilated stack keeps one output per input position. Dilation 2 in every layer reaches only every other input, and dilations 1, 2, 3 fill the gaps. With uniform weights the effective field is a bell much narrower than the theoretical one."
       controls={
         <>
           <Select
@@ -195,9 +195,9 @@ export function DilationLadder() {
             ]}
             onChange={(v) => set({ pattern: v })}
           />
-          <NumberField label="layers L" value={L} onChange={(v) => set({ layers: v })} min={1} max={6} integer />
+          <NumberField label="layers $L$" value={L} onChange={(v) => set({ layers: v })} min={1} max={6} integer />
           <Choice
-            label="kernel k"
+            label="kernel $k$"
             value={values.kernel}
             options={[
               { value: '3' as const, label: '3 taps' },

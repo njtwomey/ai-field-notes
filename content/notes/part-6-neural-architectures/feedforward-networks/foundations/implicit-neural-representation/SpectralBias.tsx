@@ -89,7 +89,7 @@ export function SpectralBias() {
       } else layers.push(lines([{ name: 'training', x: [], y: [], colour: tk.muted }]))
       return cartesian(layers, {
         figure: fig,
-        x: { label: 'coordinate x', limits: [-1, 1] },
+        x: { label: 'coordinate $x$', limits: [-1, 1] },
         y: { label: 'value', limits: [-2.2, 2.2] },
       })
     },
@@ -153,12 +153,12 @@ export function SpectralBias() {
       height="auto"
       title="Spectral bias: what a coordinate network fits first"
       playback={pb}
-      caption="Left: the signal sin(πx) + 0.5 sin(6πx) + 0.25 sin(20πx) (dashed), the evenly spaced samples the networks are trained on (dots), and three fits by networks with two hidden layers of 32 units. Right: the amplitude each fit gives to each of the three components (bars) against the true amplitudes (diamonds). Play the run to watch the ReLU perceptron take the slow component first and the fast one hardly at all. Fourier features of a moderate scale σ, or a SIREN, fit all three. A scale far above the sampling rate fits the samples exactly and oscillates between them."
+      caption="Left: the signal $\sin(\pi x) + 0.5 \sin(6\pi x) + 0.25 \sin(20\pi x)$ (dashed), the evenly spaced samples the networks are trained on (dots), and three fits by networks with two hidden layers of 32 units. Right: the amplitude each fit gives to each of the three components (bars) against the true amplitudes (diamonds). Play the run to watch the ReLU perceptron take the slow component first and the fast one hardly at all. Fourier features of a moderate scale $\sigma$, or a SIREN, fit all three. A scale far above the sampling rate fits the samples exactly and oscillates between them."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="Fourier feature scale σ"
+              label="Fourier feature scale $\sigma$"
               value={values.sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.5}
@@ -167,7 +167,7 @@ export function SpectralBias() {
               ladder={[1, 5, 10, 50]}
             />
             <NumberField
-              label="SIREN frequency ω₀"
+              label="SIREN frequency $\omega_0$"
               value={values.omega0}
               onChange={(v) => set({ omega0: v })}
               min={1}

@@ -36,20 +36,20 @@ export function BiasCorrection() {
         [
           lines([
             {
-              name: 'μ/√(μ² + σ²)',
+              name: '$\\mu/\\sqrt{\\mu^2 + \\sigma^2}$',
               x: [1, values.steps],
               y: [snr, snr],
               colour: t.muted,
               dash: 'dashed',
             },
-            { name: 'uncorrected m/√v', x: steps, y: trace.uncorrected, colour: t.tab1, width: 1.5 },
-            { name: 'corrected m̂/√v̂', x: steps, y: trace.corrected, colour: t.tab0, width: 1.5 },
+            { name: 'uncorrected $m/\\sqrt{v}$', x: steps, y: trace.uncorrected, colour: t.tab1, width: 1.5 },
+            { name: 'corrected $\\hat{m}/\\sqrt{\\hat{v}}$', x: steps, y: trace.corrected, colour: t.tab0, width: 1.5 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'step t', scale: 'log', limits: [1, values.steps] },
-          y: { label: 'step / α', limits: [-top, top] },
+          x: { label: 'step $t$', scale: 'log', limits: [1, values.steps] },
+          y: { label: 'step / $\\alpha$', limits: [-top, top] },
         },
       ),
     [steps, trace, snr, top, values.steps, t],
@@ -60,11 +60,11 @@ export function BiasCorrection() {
       width="fill"
       height="auto"
       title="Bias correction of Adam's moment estimates"
-      caption={`One coordinate's gradient is g = μ + σε at every step, with ε standard normal. Both curves are the step that Adam takes in that coordinate, in units of α: the ratio of the moving average of g (decay β₁) to the root of the moving average of g² (decay β₂), computed by the engine's moving-average transformation with and without the division by 1 − βᵗ. The step axis is logarithmic. Without correction the second moment starts near zero and the step is several times α for the first few hundred steps. With correction the first step is exactly ±α and the step settles near μ/√(μ² + σ²) (dashed), the signal-to-noise ratio of the gradient.`}
+      caption={`One coordinate's gradient is $g = \\mu + \\sigma\\epsilon$ at every step, with $\\epsilon$ standard normal. Both curves are the step that Adam takes in that coordinate, in units of $\\alpha$: the ratio of the moving average of $g$ (decay $\\beta_1$) to the root of the moving average of $g^2$ (decay $\\beta_2$), computed by the engine's moving-average transformation with and without the division by $1 - \\beta^t$. The step axis is logarithmic. Without correction the second moment starts near zero and the step is several times $\\alpha$ for the first few hundred steps. With correction the first step is exactly $\\pm\\alpha$ and the step settles near $\\mu/\\sqrt{\\mu^2 + \\sigma^2}$ (dashed), the signal-to-noise ratio of the gradient.`}
       controls={
         <>
           <NumberField
-            label="gradient mean μ"
+            label="gradient mean $\mu$"
             value={values.mean}
             onChange={(v) => set({ mean: v })}
             min={-3}
@@ -73,7 +73,7 @@ export function BiasCorrection() {
             ladder={[0, 0.5, 1, 2]}
           />
           <NumberField
-            label="gradient noise σ"
+            label="gradient noise $\sigma$"
             value={values.noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -82,7 +82,7 @@ export function BiasCorrection() {
             ladder={[0, 0.5, 1, 3]}
           />
           <NumberField
-            label="β₁"
+            label="$\beta_1$"
             value={values.beta1}
             onChange={(v) => set({ beta1: v })}
             min={0}
@@ -91,7 +91,7 @@ export function BiasCorrection() {
             ladder={[0, 0.5, 0.9, 0.95, 0.99]}
           />
           <NumberField
-            label="β₂"
+            label="$\beta_2$"
             value={values.beta2}
             onChange={(v) => set({ beta2: v })}
             min={0.5}
@@ -113,10 +113,10 @@ export function BiasCorrection() {
         </>
       }
       readouts={[
-        { label: 'uncorrected step at t = 1', value: formatNumber(trace.uncorrected[0] ?? NaN) },
+        { label: 'uncorrected step at $t = 1$', value: formatNumber(trace.uncorrected[0] ?? NaN) },
         { label: 'largest uncorrected |step|', value: `${formatNumber(peak.size)} at t = ${peak.at}` },
         { label: 'corrected step, mean over the second half', value: formatNumber(lateMean) },
-        { label: 'μ/√(μ² + σ²)', value: formatNumber(snr) },
+        { label: '$\\mu/\\sqrt{\\mu^2 + \\sigma^2}$', value: formatNumber(snr) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} build={build} />

@@ -38,7 +38,7 @@ const LABELS: Record<Method, string> = {
   batch: 'batch norm: one channel, all examples',
   layer: 'layer norm: one example, all channels',
   instance: 'instance norm: one example, one channel',
-  group: 'group norm, G = 2: one example, two channels',
+  group: 'group norm, $G = 2$: one example, two channels',
 }
 
 /** Grid layout: column 2c + w, row 2n + h, so each example is a strip and each channel a 2 × 2 block. */

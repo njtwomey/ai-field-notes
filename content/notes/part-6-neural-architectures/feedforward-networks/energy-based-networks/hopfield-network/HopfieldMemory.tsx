@@ -145,7 +145,7 @@ export function HopfieldMemory() {
             ticks: { interval: 1 },
             format: (v) => (Number.isInteger(v) ? (letters[v] ?? '') : ''),
           },
-          y: { label: 'm', limits: [-1, 1] },
+          y: { label: '$m$', limits: [-1, 1] },
         },
       ),
     [positions, overlaps, letters, tk],
@@ -161,7 +161,7 @@ export function HopfieldMemory() {
           figure: fig,
           legend: false,
           x: { label: 'update', limits: xRange },
-          y: { label: 'energy E', limits: yRange },
+          y: { label: 'energy $E$', limits: yRange },
         },
       ),
     [updates, traj, shown, xRange, yRange, tk],
@@ -192,7 +192,7 @@ export function HopfieldMemory() {
         <>
           <Select label="scenario" value={scenario} options={SCENARIOS} onChange={chooseScenario} />
           <NumberField
-            label="stored letters P"
+            label="stored letters $P$"
             value={P}
             onChange={(v) => set({ P: v })}
             min={1}

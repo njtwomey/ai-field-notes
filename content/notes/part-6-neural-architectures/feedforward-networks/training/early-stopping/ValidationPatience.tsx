@@ -148,11 +148,11 @@ export function ValidationPatience() {
       width="fill"
       height="auto"
       title="Early stopping on a validation curve"
-      caption={`A network with two hidden tanh layers of width ${values.width} is trained by full-batch Adam on ${N_POINTS} noisy points of ${FREQUENCY} periods of a sine; another ${N_POINTS} points drawn the same way are the validation set. Every model and update is the engine's, and the stopping rule is that of its early-stopping callback. Left: the training loss, the validation loss and the mean squared distance of the network from the true function, after each epoch, on a log scale. The validation loss is evaluated every k epochs; the diamond is the evaluation with the lowest validation loss before training stops, and the dashed line is where it stops, P evaluations later (the shaded patience window). Right: the network at the returned checkpoint and at the last epoch. Changing P or k re-reads the same run; the other fields retrain it.`}
+      caption={`A network with two hidden tanh layers of width ${values.width} is trained by full-batch Adam on ${N_POINTS} noisy points of ${FREQUENCY} periods of a sine; another ${N_POINTS} points drawn the same way are the validation set. Every model and update is the engine's, and the stopping rule is that of its early-stopping callback. Left: the training loss, the validation loss and the mean squared distance of the network from the true function, after each epoch, on a log scale. The validation loss is evaluated every $k$ epochs; the diamond is the evaluation with the lowest validation loss before training stops, and the dashed line is where it stops, $P$ evaluations later (the shaded patience window). Right: the network at the returned checkpoint and at the last epoch. Changing $P$ or $k$ re-reads the same run; the other fields retrain it.`}
       controls={
         <>
           <NumberField
-            label="patience P (evaluations)"
+            label="patience $P$ (evaluations)"
             value={values.patience}
             onChange={(v) => set({ patience: v })}
             min={1}
@@ -161,7 +161,7 @@ export function ValidationPatience() {
             ladder={[1, 3, 5, 10, 20]}
           />
           <NumberField
-            label="evaluate every k epochs"
+            label="evaluate every $k$ epochs"
             value={values.every}
             onChange={(v) => set({ every: v })}
             min={1}

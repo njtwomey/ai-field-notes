@@ -125,7 +125,7 @@ export function BoltzmannLearning() {
               x: STATES,
               height: modelBars,
               width: 0.8,
-              name: 'model p(v), T = ' + formatNumber(temperature),
+              name: `model $p(\\mathbf{v})$, $T = ${formatNumber(temperature)}$`,
               colour: tk.tab0,
               opacity: 1,
             },
@@ -149,7 +149,7 @@ export function BoltzmannLearning() {
       ramp,
       centre: 0,
       range: [-bound, bound],
-      label: 'w',
+      label: '$w$',
     })
   }, [weights, units, bound, tk.mode])
   const buildWeights = useCallback(
@@ -166,7 +166,9 @@ export function BoltzmannLearning() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'KL(data ‖ model)', x: epochs, y: kls, colour: tk.tab0 }]),
+          lines([
+            { name: '$\\mathrm{KL}(\\text{data} \\parallel \\text{model})$', x: epochs, y: kls, colour: tk.tab0 },
+          ]),
           points([{ name: 'now', x: [epoch], y: [snap.kl], colour: tk.fg, size: 9 }]),
         ],
         { figure: fig, x: { label: 'epoch', limits: [0, EPOCHS] }, y: { label: 'KL (nats)', limits: klRange } },
@@ -215,7 +217,7 @@ export function BoltzmannLearning() {
             ladder={[0.05, 0.1, 0.25, 0.5, 1]}
           />
           <NumberField
-            label="display temperature T"
+            label="display temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.25}

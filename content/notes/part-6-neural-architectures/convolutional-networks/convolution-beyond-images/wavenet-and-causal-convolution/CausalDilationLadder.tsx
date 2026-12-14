@@ -194,7 +194,7 @@ export function CausalDilationLadder() {
         <>
           <Select label="dilations" value={schedule} options={SCHEDULES} onChange={(v) => set({ schedule: v })} />
           <NumberField
-            label="layers L"
+            label="layers $L$"
             value={L}
             onChange={(v) => set({ layers: v })}
             min={1}
@@ -202,11 +202,11 @@ export function CausalDilationLadder() {
             step={1}
             integer
           />
-          <Choice label="kernel k" value={k} options={KERNELS} onChange={(v) => set({ kernel: v })} />
+          <Choice label="kernel $k$" value={k} options={KERNELS} onChange={(v) => set({ kernel: v })} />
           <Choice label="padding" value={padding} options={PADDINGS} onChange={(v) => set({ padding: v })} />
         </>
       }
-      caption="Top: every connection from one output unit (layer L) down to the input (layer 0) in a stack of one-dimensional convolutions. Drag the output unit along the top row. With 2 taps and dilations 1, 2, 4, 8 the unit reads exactly the 16 inputs ending at its own time step, each through one path; the receptive field doubles with every layer added. Dilation 1 in every layer grows the field by one step per layer, dilation 2 in every layer skips every other input, and dilations 1, 4, 16 with 2 taps leave gaps. Bottom: the change in every output when the input at the dashed line is raised by 1, with every tap weight 1/k. Drag the perturbed input along the bottom row. With causal padding only outputs at or after the perturbed step change. Switch to centred padding, which splits the zeros between the two ends as PyTorch's 'same' padding does: outputs before the perturbed step change too, so a model trained this way reads the future."
+      caption="Top: every connection from one output unit (layer $L$) down to the input (layer 0) in a stack of one-dimensional convolutions. Drag the output unit along the top row. With 2 taps and dilations 1, 2, 4, 8 the unit reads exactly the 16 inputs ending at its own time step, each through one path; the receptive field doubles with every layer added. Dilation 1 in every layer grows the field by one step per layer, dilation 2 in every layer skips every other input, and dilations 1, 4, 16 with 2 taps leave gaps. Bottom: the change in every output when the input at the dashed line is raised by 1, with every tap weight $1/k$. Drag the perturbed input along the bottom row. With causal padding only outputs at or after the perturbed step change. Switch to centred padding, which splits the zeros between the two ends as PyTorch's 'same' padding does: outputs before the perturbed step change too, so a model trained this way reads the future."
       readouts={[
         { label: 'receptive field', value: `${net.size} steps` },
         { label: 'inputs the unit reads', value: `${tree.reached} of ${net.size}` },
