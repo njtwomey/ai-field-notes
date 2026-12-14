@@ -118,7 +118,7 @@ export function LoessExplorer() {
       caption={
         <>
           Drag the vertical line to move the target point x₀. The points inside the window get tricube weights, and a
-          weighted polynomial fitted to them gives the estimate at x₀ (the black dot). Sweeping x₀ traces the LOESS
+          weighted polynomial fitted to them gives the estimate at x₀ (the ink diamond). Sweeping x₀ traces the LOESS
           curve. Near the edges a local constant is pulled towards the interior; a local line is not. Three points are
           shifted up by 3; robustness iterations downweight them.
         </>

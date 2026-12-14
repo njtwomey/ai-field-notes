@@ -192,7 +192,7 @@ export function SolverComparison() {
       width="fill"
       height="auto"
       title="One signal, five solvers, three dictionaries"
-      caption="A signal of 64 samples made of a few cosines and a few spikes (grey dots), approximated over the spikes, the cosines of the orthonormal DCT, or both together (128 atoms). Top: the approximation (dashed) and its cosine part (orange line) and spike part (blue stems). Bottom: the coefficients each solver finds, cosines in orange and spikes in blue, with the true coefficients as black dots. Over one basis alone the code is dense; over the union, every method separates the two parts when the signal has few enough atoms, and fails in its own way when it has too many or when the penalty or step budget is wrong."
+      caption="A signal of 64 samples made of a few cosines and a few spikes (grey dots), approximated over the spikes, the cosines of the orthonormal DCT, or both together (128 atoms). Top: the approximation (dashed) and its cosine part (orange line) and spike part (blue stems). Bottom: the coefficients each solver finds, cosines in orange and spikes in blue, with the true coefficients as ink dots. Over one basis alone the code is dense; over the union, every method separates the two parts when the signal has few enough atoms, and fails in its own way when it has too many or when the penalty or step budget is wrong."
       controls={
         <>
           <Select width="auto" label="dictionary" value={dict} onChange={(v) => set({ dict: v })} options={DICTS} />

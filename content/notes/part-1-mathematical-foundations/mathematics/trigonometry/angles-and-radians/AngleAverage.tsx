@@ -85,7 +85,7 @@ export function AngleAverage() {
       width="fill"
       height="auto"
       title="Averaging angles"
-      caption="Drag the two headings a and b around the circle. Each is stored as an angle in [0°, 360°). The grey arrow is the arithmetic mean of the two stored numbers; the black arrow is the circular mean, the direction of the average of the two unit vectors. At the start, a ≈ 340° and b ≈ 30° are 50° apart across 0°: the circular mean is about 5° and the arithmetic mean about 185°, pointing the opposite way. The short arc marks the wrapped difference b − a in (−180°, 180°]."
+      caption="Drag the two headings a and b around the circle. Each is stored as an angle in [0°, 360°). The grey arrow is the arithmetic mean of the two stored numbers; the ink arrow is the circular mean, the direction of the average of the two unit vectors. At the start, a ≈ 340° and b ≈ 30° are 50° apart across 0°: the circular mean is about 5° and the arithmetic mean about 185°, pointing the opposite way. The short arc marks the wrapped difference b − a in (−180°, 180°]."
       readouts={[
         { label: 'a', value: deg(a) },
         { label: 'b', value: deg(b) },

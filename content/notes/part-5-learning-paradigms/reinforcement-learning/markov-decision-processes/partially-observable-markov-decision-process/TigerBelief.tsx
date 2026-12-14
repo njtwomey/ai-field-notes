@@ -149,7 +149,7 @@ export function TigerBelief() {
       height="auto"
       title="The tiger problem: beliefs and alpha vectors"
       caption={
-        'Left: the horizon-$H$ value $V_H(b)$ (black) is the upper envelope of the alpha vectors (thin lines, coloured by the action at the root of their plan), each linear in the belief $b$ = P(tiger left). Opening the right door is best when the tiger is almost surely on the left, opening the left door when it is almost surely on the right, and listening in between. Drag the vertical line to set the starting belief $b_0$. Right: one episode of the policy, starting from $b_0$. The shaded bands are the belief intervals where each action is chosen; each listen moves the belief by Bayes’ rule, and opening a door (triangle) resets it to 1/2. With accuracy 0.85 the agent opens a door once one side has been heard twice more than the other.'
+        'Left: the horizon-$H$ value $V_H(b)$ (ink) is the upper envelope of the alpha vectors (thin lines, coloured by the action at the root of their plan), each linear in the belief $b$ = P(tiger left). Opening the right door is best when the tiger is almost surely on the left, opening the left door when it is almost surely on the right, and listening in between. Drag the vertical line to set the starting belief $b_0$. Right: one episode of the policy, starting from $b_0$. The shaded bands are the belief intervals where each action is chosen; each listen moves the belief by Bayes’ rule, and opening a door (triangle) resets it to 1/2. With accuracy 0.85 the agent opens a door once one side has been heard twice more than the other.'
       }
       controls={
         <>

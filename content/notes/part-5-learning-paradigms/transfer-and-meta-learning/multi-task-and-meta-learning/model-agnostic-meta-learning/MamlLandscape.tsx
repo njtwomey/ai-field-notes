@@ -144,7 +144,7 @@ export function MamlLandscape() {
       width="fill"
       height="auto"
       title="Where MAML puts the initialisation"
-      caption="Three tasks with loss ½ a‖θ − c‖² and curvatures a = 1.6, 0.4 and 0.9. The contours show the summed loss after k gradient steps of size α from θ, the quantity MAML minimises. Drag the task optima (blue) and the initialisation θ. Arrows from θ point downhill along the pooled gradient (orange), the first-order MAML direction (green) and the exact MAML meta-gradient (black); dashed lines are the k inner steps on each task. Each method's fixed point is a weighted mean of the task optima. MAML gives little weight to a task that the inner steps already solve (αa near 1), so it sits near the flat task, where adaptation is slow."
+      caption="Three tasks with loss ½ a‖θ − c‖² and curvatures a = 1.6, 0.4 and 0.9. The contours show the summed loss after k gradient steps of size α from θ, the quantity MAML minimises. Drag the task optima (blue) and the initialisation θ. Arrows from θ point downhill along the pooled gradient (orange), the first-order MAML direction (green) and the exact MAML meta-gradient (ink); dashed lines are the k inner steps on each task. Each method's fixed point is a weighted mean of the task optima. MAML gives little weight to a task that the inner steps already solve (αa near 1), so it sits near the flat task, where adaptation is slow."
       controls={
         <>
           <NumberField

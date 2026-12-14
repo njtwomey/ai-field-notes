@@ -139,7 +139,7 @@ export function MixtureSeparation() {
       width="fill"
       height="auto"
       title="An overcomplete dictionary separates a mixture"
-      caption="A signal of 64 samples (grey dots) made of a few cosines and a few spikes, coded by orthogonal matching pursuit with s atoms. Top right: the relative error after s atoms over the 64 spikes (blue), the 64 cosines (orange), and their union of 128 atoms (black). Drag the vertical line to change s. Over one basis the error falls slowly, because each spike needs many cosines and the smooth part needs many spikes. Over the union it drops to zero once s reaches the number of atoms in the signal. Top left: the union's approximation (dashed) split into its cosine part (orange line) and its spike part (blue stems). Bottom: the atoms the union's pursuit has picked, in order, each multiplied by its coefficient and scaled to fit its row."
+      caption="A signal of 64 samples (grey dots) made of a few cosines and a few spikes, coded by orthogonal matching pursuit with s atoms. Top right: the relative error after s atoms over the 64 spikes (blue), the 64 cosines (orange), and their union of 128 atoms (ink). Drag the vertical line to change s. Over one basis the error falls slowly, because each spike needs many cosines and the smooth part needs many spikes. Over the union it drops to zero once s reaches the number of atoms in the signal. Top left: the union's approximation (dashed) split into its cosine part (orange line) and its spike part (blue stems). Bottom: the atoms the union's pursuit has picked, in order, each multiplied by its coefficient and scaled to fit its row."
       controls={
         <>
           <NumberField

@@ -94,7 +94,7 @@ export function PassAtK() {
       width="fill"
       height="auto"
       title="Estimating pass@$k$"
-      caption="Top: one problem with $n$ samples of which $c$ pass. The unbiased estimator $1 - \binom{n - c}{k} / \binom{n}{k}$ is the chance that $k$ samples drawn without replacement from the $n$ include a passing one; the plug-in estimate treats $c/n$ as the true pass rate and lies below it. Drag the vertical line to choose $k$. Bottom: if each sample passes with probability $p$, the count $c$ is binomial, and each estimator varies from one set of $n$ samples to the next. The unbiased estimator averages exactly to the true pass@$k$ (black), the plug-in falls short of it, and both are far less variable than checking whether any of exactly $k$ samples passed (grey band)."
+      caption="Top: one problem with $n$ samples of which $c$ pass. The unbiased estimator $1 - \binom{n - c}{k} / \binom{n}{k}$ is the chance that $k$ samples drawn without replacement from the $n$ include a passing one; the plug-in estimate treats $c/n$ as the true pass rate and lies below it. Drag the vertical line to choose $k$. Bottom: if each sample passes with probability $p$, the count $c$ is binomial, and each estimator varies from one set of $n$ samples to the next. The unbiased estimator averages exactly to the true pass@$k$ (ink), the plug-in falls short of it, and both are far less variable than checking whether any of exactly $k$ samples passed (grey band)."
       controls={
         <>
           <NumberField

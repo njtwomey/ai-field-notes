@@ -81,7 +81,7 @@ export function SlopeOfSine() {
       width="fill"
       height="auto"
       title="The slope of sine is cosine"
-      caption="Drag the vertical line to move x₀. Top: sin x with its tangent line at x₀ (orange) and the secant line through x₀ and x₀ + h (dashed green). Bottom: cos x, with two marks at x₀: the tangent's slope (black), which always lies on the cosine curve, and the secant's slope (green), the difference quotient (sin(x₀ + h) − sin x₀)/h. Shrink h and the green mark closes in on the black one. The slope of sin is largest, 1, where sin crosses zero going up, and zero at its peaks and troughs, which is where cos is 1 and 0."
+      caption="Drag the vertical line to move x₀. Top: sin x with its tangent line at x₀ (orange) and the secant line through x₀ and x₀ + h (dashed green). Bottom: cos x, with two marks at x₀: the tangent's slope (ink), which always lies on the cosine curve, and the secant's slope (green), the difference quotient (sin(x₀ + h) − sin x₀)/h. Shrink h and the green mark closes in on the ink one. The slope of sin is largest, 1, where sin crosses zero going up, and zero at its peaks and troughs, which is where cos is 1 and 0."
       controls={<NumberField label="step h" value={h} onChange={(v) => set({ h: v })} min={0.01} max={2} step={0.01} />}
       readouts={[
         { label: 'x₀', value: formatNumber(x0) },

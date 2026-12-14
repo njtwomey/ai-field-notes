@@ -98,7 +98,7 @@ export function TemplateSelection() {
       width="fill"
       height="auto"
       title="Choosing a prompt template by its development score"
-      caption="Each template has a true accuracy (black line), spread evenly over a band. Scoring every template on the same number of development examples gives noisy accuracies (bars), and the template with the highest score is kept (diamond). Its score is the largest of several noisy numbers, so it is biased upwards: on average it overstates the chosen template's true accuracy, and the chosen template is often not the best one. Right: averages over 400 draws as more templates are tried. Drag the vertical line to set the number of templates. The gap between the two coloured curves is what a report of the best development score overstates; a fresh test set removes it."
+      caption="Each template has a true accuracy (ink line), spread evenly over a band. Scoring every template on the same number of development examples gives noisy accuracies (bars), and the template with the highest score is kept (diamond). Its score is the largest of several noisy numbers, so it is biased upwards: on average it overstates the chosen template's true accuracy, and the chosen template is often not the best one. Right: averages over 400 draws as more templates are tried. Drag the vertical line to set the number of templates. The gap between the two coloured curves is what a report of the best development score overstates; a fresh test set removes it."
       controls={
         <>
           <NumberField

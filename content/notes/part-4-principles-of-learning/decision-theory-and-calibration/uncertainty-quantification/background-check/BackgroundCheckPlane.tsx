@@ -318,7 +318,7 @@ export function BackgroundCheckPlane() {
       width="fill"
       height="auto"
       title="Background Check in the plane"
-      caption="Three Gaussian classes are the foreground, drawn as coloured points. The map shows the decision of Background Check over the plane: one colour per class, and blank where the background is the most probable label. Grey points are held-out outliers from a Gaussian twice as wide as the data. Drag the black marker to read the four probabilities at any point. The readouts score held-out foreground points and the outliers. Set $\mu(0) = 0$ to reject only ambiguous points between classes, $\mu(1) = 0$ to reject only points far from the data."
+      caption="Three Gaussian classes are the foreground, drawn as coloured points. The map shows the decision of Background Check over the plane: one colour per class, and blank where the background is the most probable label. Grey points are held-out outliers from a Gaussian twice as wide as the data. Drag the ink marker to read the four probabilities at any point. The readouts score held-out foreground points and the outliers. Set $\mu(0) = 0$ to reject only ambiguous points between classes, $\mu(1) = 0$ to reject only points far from the data."
       controls={
         <>
           <Select

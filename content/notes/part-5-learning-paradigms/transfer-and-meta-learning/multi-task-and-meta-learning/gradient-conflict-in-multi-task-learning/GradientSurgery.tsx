@@ -136,7 +136,7 @@ export function GradientSurgery() {
       width="fill"
       height="auto"
       title="Summing, projecting and min-norm combining of two task gradients"
-      caption={`Left: drag the tips of the task gradients g₁ and g₂ (blue). The sum (yellow) can point against one task when they conflict. PCGrad (green) projects each gradient off the other where their inner product is negative, so neither task's loss rises to first order. MGDA (black, doubled so that equal weights give the sum) is the shortest vector in the segment between them; it has the same positive inner product with both. Right: ${STEPS} steps of gradient descent by each rule on L₁ = ½ s‖θ − c₁‖² and L₂ = ½‖θ − c₂‖², step size 0.9/(s + 1). Drag the two optima and the start. The grey segment is the Pareto set. Raise the scale s: the sum and PCGrad end near task 1, MGDA near task 2.`}
+      caption={`Left: drag the tips of the task gradients g₁ and g₂ (blue). The sum (yellow) can point against one task when they conflict. PCGrad (green) projects each gradient off the other where their inner product is negative, so neither task's loss rises to first order. MGDA (ink, doubled so that equal weights give the sum) is the shortest vector in the segment between them; it has the same positive inner product with both. Right: ${STEPS} steps of gradient descent by each rule on L₁ = ½ s‖θ − c₁‖² and L₂ = ½‖θ − c₂‖², step size 0.9/(s + 1). Drag the two optima and the start. The grey segment is the Pareto set. Raise the scale s: the sum and PCGrad end near task 1, MGDA near task 2.`}
       controls={
         <NumberField
           label="scale s of task 1"

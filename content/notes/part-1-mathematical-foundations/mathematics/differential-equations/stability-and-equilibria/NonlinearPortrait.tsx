@@ -160,7 +160,7 @@ export function NonlinearPortrait() {
         label: `(${formatNumber(p[0])}, ${formatNumber(p[1])})`,
         value: `${k.kind}; λ = ${formatEig(k.values[0], formatNumber)}, ${formatEig(k.values[1], formatNumber)}`,
       }))}
-      caption="Arrows show the vector field. Drag the black start point to launch a trajectory. Equilibria are marked on the plot and listed below, each classified by the eigenvalues of the Jacobian there. In the pendulum, lower the damping to zero and the stable spirals become centres; in the double well, starts on either side of the y-axis fall into different minima."
+      caption="Arrows show the vector field. Drag the ink start point to launch a trajectory. Equilibria are marked on the plot and listed below, each classified by the eigenvalues of the Jacobian there. In the pendulum, lower the damping to zero and the stable spirals become centres; in the double well, starts on either side of the y-axis fall into different minima."
     >
       <ResponsiveChart
         aspect={1.9}

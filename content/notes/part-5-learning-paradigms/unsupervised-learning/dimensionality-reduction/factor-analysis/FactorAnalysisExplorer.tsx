@@ -193,7 +193,7 @@ export function FactorAnalysisExplorer() {
         { label: 'PPCA closed-form maximum', value: run.ppcaLl.toFixed(4) },
         { label: 'PPCA shared noise $\\sigma^2$', value: run.ppcaNoise.toFixed(3) },
       ]}
-      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (black: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic $\sigma^2$). Middle: Communality (variance explained by factors). Bottom: the factor-analysis log-likelihood over omai's SVD-based maximum-likelihood iterations, rising above the maximum of the constrained PPCA model."
+      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (ink: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic $\sigma^2$). Middle: Communality (variance explained by factors). Bottom: the factor-analysis log-likelihood over omai's SVD-based maximum-likelihood iterations, rising above the maximum of the constrained PPCA model."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildNoise} />

@@ -147,7 +147,7 @@ export function GraphBuilder() {
       width="fill"
       height="auto"
       title="The graph decides where labels flow"
-      caption={`${N} points, ${perClass} labelled per class (black). Grey segments join points of the same class; red segments join the two classes, and every red edge is a path for labels to leak. Points are coloured by the harmonic label-propagation result on the graph; points in a component with no label stay unassigned (light grey). Small k, ε or b split the data into pieces, some without a label. Large values add red edges, and binary weights let a long red edge count as much as a short one. A Gaussian weight with small σ makes long edges nearly free to cut, which repairs much of the damage.${r.truncated ? ` The picture shows the ${MAX_DRAWN} strongest edges.` : ''}`}
+      caption={`${N} points, ${perClass} labelled per class (ink). Grey segments join points of the same class; red segments join the two classes, and every red edge is a path for labels to leak. Points are coloured by the harmonic label-propagation result on the graph; points in a component with no label stay unassigned (light grey). Small k, ε or b split the data into pieces, some without a label. Large values add red edges, and binary weights let a long red edge count as much as a short one. A Gaussian weight with small σ makes long edges nearly free to cut, which repairs much of the damage.${r.truncated ? ` The picture shows the ${MAX_DRAWN} strongest edges.` : ''}`}
       controls={
         <>
           <Select label="data" value={shape} options={SHAPES} onChange={(v) => set({ shape: v })} />

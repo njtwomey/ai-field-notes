@@ -116,7 +116,7 @@ export function BoxMuller() {
       width="fill"
       height="auto"
       title="Two uniforms in, two Gaussians out"
-      caption="Each uniform pair (u₁, u₂) on the left maps to one point on the right. The band of u₁ sets the ring: small u₁ gives a large radius √(−2 log u₁). u₂ sets the angle 2πu₂. The dashed circles are the images of u₁ = 1/3 and u₁ = 2/3. Drag the black point on either side to see where a single pair goes."
+      caption="Each uniform pair (u₁, u₂) on the left maps to one point on the right. The band of u₁ sets the ring: small u₁ gives a large radius √(−2 log u₁). u₂ sets the angle 2πu₂. The dashed circles are the images of u₁ = 1/3 and u₁ = 2/3. Drag the ink point on either side to see where a single pair goes."
       controls={
         <NumberField
           label="pairs"

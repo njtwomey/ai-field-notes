@@ -215,7 +215,7 @@ export function DoubleDescentExplorer() {
         { label: 'Train MSE', value: fmt(res.trainError[at]) },
         { label: 'Weight norm ‖w‖', value: fmt(res.weightNorm[at]) },
       ]}
-      caption="Left: test error (solid) and training error (dashed) across model capacity p, with a vertical guide at p = n. Right: cross-section of the true function (black) and the fitted function (colored) along a 1-D slice. Near p = n, weights explode to interpolate noise; for p ≫ n, the minimum-norm solution stabilizes into a smooth interpolant."
+      caption="Left: test error (solid) and training error (dashed) across model capacity p, with a vertical guide at p = n. Right: cross-section of the true function (grey) and the fitted function (blue) along a 1-D slice. Near p = n, weights explode to interpolate noise; for p ≫ n, the minimum-norm solution stabilizes into a smooth interpolant."
     >
       <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
         <ResponsiveChart

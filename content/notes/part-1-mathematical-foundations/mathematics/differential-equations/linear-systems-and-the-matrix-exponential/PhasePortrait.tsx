@@ -189,7 +189,7 @@ export function PhasePortrait() {
           value: `[[${formatNumber(E[0][0])}, ${formatNumber(E[0][1])}], [${formatNumber(E[1][0])}, ${formatNumber(E[1][1])}]]`,
         },
       ]}
-      caption="Arrows show the direction of Ax at each point; grey curves are trajectories from a ring of starts, and dashed lines are real eigenvectors. Drag the black point x₀. The coloured point is eᴬᵗx₀ at the chosen time. Change the entries of A, or pick a preset, and watch the portrait change type as the eigenvalues cross between real and complex or change sign."
+      caption="Arrows show the direction of Ax at each point; grey curves are trajectories from a ring of starts, and dashed lines are real eigenvectors. Drag the ink point x₀. The coloured point is eᴬᵗx₀ at the chosen time. Change the entries of A, or pick a preset, and watch the portrait change type as the eigenvalues cross between real and complex or change sign."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

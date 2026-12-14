@@ -130,7 +130,7 @@ export function SelfTrainingRounds() {
       width="fill"
       height="auto"
       title="Self-training round by round"
-      caption="Each point is an unlabelled x placed at the current model's P(y = 1 | x), so the points lie on the fitted curve. Points above the threshold τ or below 1 − τ (the two horizontal lines) are pseudo-labelled for the next round; the rest stay unlabelled. The two black points are the labelled points. Drag the upper line to change τ, and step through the rounds with the player. With τ = 0.9 the boundary first moves away from the Bayes boundary x = 0 (grey line) and then settles near it. With τ close to 1 no point qualifies and the model never changes; with τ near 0.5 nearly every point is pseudo-labelled at once."
+      caption="Each point is an unlabelled x placed at the current model's P(y = 1 | x), so the points lie on the fitted curve. Points above the threshold τ or below 1 − τ (the two horizontal lines) are pseudo-labelled for the next round; the rest stay unlabelled. The two ink points are the labelled points. Drag the upper line to change τ, and step through the rounds with the player. With τ = 0.9 the boundary first moves away from the Bayes boundary x = 0 (grey line) and then settles near it. With τ close to 1 no point qualifies and the model never changes; with τ near 0.5 nearly every point is pseudo-labelled at once."
       controls={
         <>
           <NumberField

@@ -95,7 +95,7 @@ export function PrincipalBranches() {
       width="fill"
       height="auto"
       title="Principal branches"
-      caption="Drag the horizontal line to a value y. Every marked point on the graph is an angle θ with f(θ) = y; there are infinitely many, a whole family repeating with the period. The bold stretch is the principal branch: [−π/2, π/2] for sine, [0, π] for cosine and (−π/2, π/2) for tangent. On it the function is one-to-one and takes every value in its range once, so the inverse function returns the single solution there (the black point). For sine and cosine, a line above 1 or below −1 meets the graph nowhere and the inverse is undefined."
+      caption="Drag the horizontal line to a value y. Every marked point on the graph is an angle θ with f(θ) = y; there are infinitely many, a whole family repeating with the period. The bold stretch is the principal branch: [−π/2, π/2] for sine, [0, π] for cosine and (−π/2, π/2) for tangent. On it the function is one-to-one and takes every value in its range once, so the inverse function returns the single solution there (the ink point). For sine and cosine, a line above 1 or below −1 meets the graph nowhere and the inverse is undefined."
       controls={
         <Choice<Fn> label="function" value={fn} options={['sin', 'cos', 'tan']} onChange={(v) => set({ fn: v })} />
       }

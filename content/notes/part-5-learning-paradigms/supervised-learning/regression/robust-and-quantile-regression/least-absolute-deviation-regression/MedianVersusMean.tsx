@@ -60,7 +60,7 @@ export function MedianVersusMean() {
       width="fill"
       height="auto"
       title="Mean and median lines under skewed noise"
-      caption={`${n} points on [0, 4] with noise exp(σz) − exp(σ²/2): mean zero, long right tail. The dashed lines are the true conditional mean (orange) and median (green); the solid lines are the least-squares and least-absolute-deviation fits. The two fits estimate different lines, separated by the gap between the noise's mean and median. Drag the black point up and down: it barely moves the median line while it sits among the data, and moves the mean line in proportion. Drag it far to the right and down: a point with extreme x is a leverage point, and it tilts both lines.`}
+      caption={`${n} points on [0, 4] with noise exp(σz) − exp(σ²/2): mean zero, long right tail. The dashed lines are the true conditional mean (orange) and median (green); the solid lines are the least-squares and least-absolute-deviation fits. The two fits estimate different lines, separated by the gap between the noise's mean and median. Drag the ink point up and down: it barely moves the median line while it sits among the data, and moves the mean line in proportion. Drag it far to the right and down: a point with extreme x is a leverage point, and it tilts both lines.`}
       controls={
         <>
           <NumberField

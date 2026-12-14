@@ -76,7 +76,7 @@ export function EcdfGap() {
       width="fill"
       height="auto"
       title="The largest gap between two empirical cdfs"
-      caption="The empirical distribution functions of a sample from N(0, 1) and a sample from an alternative. The black segment is the Kolmogorov–Smirnov statistic D, the largest vertical distance between them. A mean shift opens a gap in the middle, where the cdfs are steep, and D finds it easily; a change of spread or shape opens smaller gaps of opposite sign on either side, which a single maximum sees less well."
+      caption="The empirical distribution functions of a sample from N(0, 1) and a sample from an alternative. The ink segment is the Kolmogorov–Smirnov statistic D, the largest vertical distance between them. A mean shift opens a gap in the middle, where the cdfs are steep, and D finds it easily; a change of spread or shape opens smaller gaps of opposite sign on either side, which a single maximum sees less well."
       controls={
         <>
           <Choice

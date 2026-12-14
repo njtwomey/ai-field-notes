@@ -157,7 +157,7 @@ export function FlowCloud() {
         { label: 'patch area', value: formatNumber(moved.area) },
         { label: '$0.64 \\cdot \\exp(t \\cdot \\operatorname{div} f)$', value: formatNumber(predicted) },
       ]}
-      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow $\phi_t$ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the black point to move where the patch starts. The patch area always equals its starting area times $\exp(t \cdot \operatorname{div} f)$: it is preserved where the divergence is 0 and shrinks where it is negative."
+      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow $\phi_t$ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the ink point to move where the patch starts. The patch area always equals its starting area times $\exp(t \cdot \operatorname{div} f)$: it is preserved where the divergence is 0 and shrinks where it is negative."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

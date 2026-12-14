@@ -141,7 +141,7 @@ export function NegativeSubsamplingCalibration() {
           value: `${(raw[0] - weighted[0]).toFixed(2)} (−ln w = ${(-Math.log(keep)).toFixed(2)})`,
         },
       ]}
-      caption="Twenty thousand simulated impressions with one feature x and a known logistic click model (black). A logistic regression is fit to every click and a fraction w of the non-clicks. Its predictions are too high by a factor of about 1/w in the odds. The recalibration formula maps them back onto the true curve without refitting. Refitting with each kept non-click weighted by 1/w also recovers the curve, but its estimate is noisier at small w. The y-axis is logarithmic."
+      caption="Twenty thousand simulated impressions with one feature x and a known logistic click model (ink). A logistic regression is fit to every click and a fraction w of the non-clicks. Its predictions are too high by a factor of about 1/w in the odds. The recalibration formula maps them back onto the true curve without refitting. Refitting with each kept non-click weighted by 1/w also recovers the curve, but its estimate is noisier at small w. The y-axis is logarithmic."
     >
       <ResponsiveChart aspect={720 / 320} narrowAspect={1.3} build={build} />
     </FigureFrame>
