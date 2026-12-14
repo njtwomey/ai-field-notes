@@ -20,13 +20,13 @@ export function PivotedNormalisation() {
         [
           lines([
             { name: 'old normaliser Z', x: Z, y: Z, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
-            { name: 'pivoted (1 − s)p + sZ', x: Z, y: Z.map((z) => (1 - s) * p + s * z), colour: tk.tab0, width: 2 },
+            { name: 'pivoted $(1 - s)p + sZ$', x: Z, y: Z.map((z) => (1 - s) * p + s * z), colour: tk.tab0, width: 2 },
           ]),
-          points([{ name: 'pivot (p, p)', x: [p], y: [p], colour: tk.fg, symbol: 'diamond', size: 16 }]),
+          points([{ name: 'pivot $(p, p)$', x: [p], y: [p], colour: tk.fg, symbol: 'diamond', size: 16 }]),
         ],
         {
           figure: fig,
-          x: { label: 'old normalisation factor Z (document length)', limits: [0, 400] },
+          x: { label: 'old normalisation factor $Z$ (document length)', limits: [0, 400] },
           y: { label: 'normaliser', limits: [0, 400] },
         },
       ),
@@ -40,12 +40,12 @@ export function PivotedNormalisation() {
       width="fill"
       height="auto"
       title="Pivoted length normalisation"
-      caption="The dashed line is the old normalisation factor Z (cosine length or number of distinct terms). The pivoted factor is a line through (p, p) with slope s. Documents longer than the pivot get a smaller divisor, so their scores rise; shorter documents get a larger one. Drag the vertical line to move the pivot."
+      caption="The dashed line is the old normalisation factor $Z$ (cosine length or number of distinct terms). The pivoted factor is a line through the pivot $(p, p)$ (diamond) with slope $s$. Documents longer than the pivot get a smaller divisor, so their scores rise; shorter documents get a larger one. Drag the vertical line to move the pivot."
       controls={
         <>
-          <NumberField label="slope s" value={s} onChange={(v) => set({ slope: v })} min={0.05} max={1} step={0.05} />
+          <NumberField label="slope $s$" value={s} onChange={(v) => set({ slope: v })} min={0.05} max={1} step={0.05} />
           <NumberField
-            label="pivot p"
+            label="pivot $p$"
             value={p}
             onChange={(v) => set({ pivot: v })}
             min={20}

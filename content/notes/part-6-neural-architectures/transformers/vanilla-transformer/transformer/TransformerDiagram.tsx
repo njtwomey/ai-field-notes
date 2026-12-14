@@ -10,7 +10,7 @@ export function TransformerDiagram() {
       height="auto"
       exportFormats={[]}
       title="The encoder–decoder transformer"
-      caption="Left, one of the N encoder blocks: self-attention and a feed-forward network, each wrapped by a residual connection and a layer norm (post-norm). Right, one of the N decoder blocks, which adds masked self-attention over the target prefix and cross-attention whose keys and values come from the final encoder output. A linear layer and a softmax turn the last decoder state into next-token probabilities."
+      caption="Left, one of the $N$ encoder blocks: self-attention and a feed-forward network, each wrapped by a residual connection and a layer norm (post-norm). Right, one of the $N$ decoder blocks, which adds masked self-attention over the target prefix and cross-attention whose keys and values come from the final encoder output. A linear layer and a softmax turn the last decoder state into next-token probabilities."
     >
       <Diagram
         spec={transformer}

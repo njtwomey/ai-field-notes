@@ -48,8 +48,8 @@ export function NoveltyDecay() {
       cartesian(
         [
           lines([
-            { name: 'effect on day t', x: curves.ts, y: curves.effect, colour: t.tab0, width: 2 },
-            { name: 'estimate from days 0 to t', x: curves.later, y: curves.estimate, colour: t.tab1, width: 2 },
+            { name: 'effect on day $t$', x: curves.ts, y: curves.effect, colour: t.tab0, width: 2 },
+            { name: 'estimate from days 0 to $t$', x: curves.later, y: curves.estimate, colour: t.tab1, width: 2 },
             { name: 'long-run effect', x: [0, MAX_DAYS], y: [tInf, tInf], colour: t.fg, dash: 'dashed', width: 2 },
           ]),
         ],
@@ -67,11 +67,11 @@ export function NoveltyDecay() {
       width="fill"
       height="auto"
       title="A decaying effect and the estimate it produces"
-      caption="The treatment effect on a user t days after first exposure moves from τ₀ to the long-run value τ∞ with time constant λ. With τ₀ above τ∞ it is a novelty effect; below, a primacy effect. An experiment that runs for T days and averages over them reports the second curve, which approaches τ∞ only slowly, as λ/T. Drag the line labelled T, or use its slider, to change the experiment's length."
+      caption="The treatment effect on a user $t$ days after first exposure moves from $\tau_0$ to the long-run value $\tau_\infty$ (dashed) with time constant $\lambda$. With $\tau_0$ above $\tau_\infty$ it is a novelty effect; below, a primacy effect. An experiment that runs for $T$ days and averages over them reports the second curve, which approaches $\tau_\infty$ only slowly, as $\lambda/T$. Drag the line labelled $T$, or use its slider, to change the experiment's length."
       controls={
         <>
           <NumberField
-            label="experiment length T (days)"
+            label="experiment length $T$ (days)"
             value={days}
             onChange={(v) => set({ days: v })}
             min={1}
@@ -80,7 +80,7 @@ export function NoveltyDecay() {
             integer
           />
           <NumberField
-            label="initial effect τ₀ (%)"
+            label="initial effect $\tau_0$ (%)"
             value={t0}
             onChange={(v) => set({ t0: v })}
             min={-5}
@@ -88,7 +88,7 @@ export function NoveltyDecay() {
             step={0.5}
           />
           <NumberField
-            label="long-run effect τ∞ (%)"
+            label="long-run effect $\tau_\infty$ (%)"
             value={tInf}
             onChange={(v) => set({ tInf: v })}
             min={-5}
@@ -96,7 +96,7 @@ export function NoveltyDecay() {
             step={0.5}
           />
           <NumberField
-            label="time constant λ (days)"
+            label="time constant $\lambda$ (days)"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.5}
@@ -106,7 +106,7 @@ export function NoveltyDecay() {
         </>
       }
       readouts={[
-        { label: 'estimate after T days (%)', value: formatNumber(estimate) },
+        { label: 'estimate after $T$ days (%)', value: formatNumber(estimate) },
         { label: 'long-run effect (%)', value: formatNumber(tInf) },
         { label: 'bias (points)', value: formatNumber(estimate - tInf) },
       ]}
@@ -123,7 +123,7 @@ export function NoveltyDecay() {
             min={1}
             max={MAX_DAYS}
             step={1}
-            label="T"
+            label="$T$"
           />
         }
       />

@@ -59,7 +59,7 @@ export function CoordinateCheck() {
         [
           lines([
             ...(reference.length > 0
-              ? [{ name: 'proportional to n', x: LOG_W, y: reference, colour: t.muted, dash: 'dashed' as const }]
+              ? [{ name: 'proportional to $n$', x: LOG_W, y: reference, colour: t.muted, dash: 'dashed' as const }]
               : []),
             ...(sp.length === WIDTHS.length
               ? [
@@ -81,7 +81,7 @@ export function CoordinateCheck() {
         ],
         {
           figure: fig,
-          x: { label: 'width n', limits: [5, 10], ticks: { interval: 1 }, format: (v) => formatNumber(2 ** v) },
+          x: { label: 'width $n$', limits: [5, 10], ticks: { interval: 1 }, format: (v) => formatNumber(2 ** v) },
           y: { label: 'RMS change of the layer output', scale: 'log', limits: [1e-3, 1e2] },
         },
       )
@@ -95,7 +95,7 @@ export function CoordinateCheck() {
       height="auto"
       title="A coordinate check: update size against width"
       purpose="Compare how far each layer's outputs move in the first Adam steps as the network widens, under the standard parameterisation and under µP."
-      caption={`Networks with 8 inputs, two ReLU layers of width n and 4 outputs, trained in the worker by Adam on squared error against random targets, for the chosen number of steps on one batch of 64 Gaussian inputs. Each curve is the root-mean-square change, over the batch and the coordinates, of one layer's output between initialisation and the last step: the first hidden layer's features (input layer), the second's (hidden layer) or the network's output. Under the standard parameterisation every matrix has initial variance 1/fan-in and the same learning rate; the hidden layer's change then grows in proportion to n (the dashed line has slope 1) and the output's faster still. Under µP the hidden and output learning rates are scaled by n₀/n and the output initialisation shrinks with width; every layer's change stays roughly flat. The input layer's fan-in is fixed at 8, so it moves the same amount under both. At the base width n₀ the two parameterisations coincide; drag the vertical line to move it. With more steps under SP, the widest networks overshoot and their changes oscillate.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Networks with 8 inputs, two ReLU layers of width $n$ and 4 outputs, trained in the worker by Adam on squared error against random targets, for the chosen number of steps on one batch of 64 Gaussian inputs. Each curve is the root-mean-square change, over the batch and the coordinates, of one layer's output between initialisation and the last step: the first hidden layer's features (input layer), the second's (hidden layer) or the network's output. Under the standard parameterisation every matrix has initial variance 1/fan-in and the same learning rate; the hidden layer's change then grows in proportion to $n$ (the dashed line has slope 1) and the output's faster still. Under µP the hidden and output learning rates are scaled by $n_0/n$ and the output initialisation shrinks with width; every layer's change stays roughly flat. The input layer's fan-in is fixed at 8, so it moves the same amount under both. At the base width $n_0$ the two parameterisations coincide; drag the vertical line to move it. With more steps under SP, the widest networks overshoot and their changes oscillate.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice
@@ -146,7 +146,7 @@ export function CoordinateCheck() {
           value: mup.length > 0 ? `${formatNumber(ratio(mup), { digits: 3 })}×` : '…',
         },
         {
-          label: 'hidden learning rate at n = 1024, µP',
+          label: 'hidden learning rate at $n = 1024$, µP',
           value: formatNumber((values.learningRate * baseWidth) / 1024, { digits: 3 }),
         },
       ]}
@@ -163,7 +163,7 @@ export function CoordinateCheck() {
             min={5}
             max={10}
             step={1}
-            label="base width n₀"
+            label="base width $n_0$"
             colour={t.fg}
           />
         }

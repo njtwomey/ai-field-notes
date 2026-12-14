@@ -76,7 +76,7 @@ export function VitDiagram() {
       height="auto"
       exportFormats={[]}
       title="The vision transformer"
-      caption="Each patch is flattened and mapped by the same linear layer to a D-dimensional token, and a learned position embedding is added. A learned class token, tied to no patch, is prepended. After L encoder blocks the class token's state, which has attended to every patch, goes to the classification head; the patch outputs are unused for classification."
+      caption="Each patch is flattened and mapped by the same linear layer to a $D$-dimensional token, and a learned position embedding is added. A learned class token, tied to no patch, is prepended. After $L$ encoder blocks the class token's state, which has attended to every patch, goes to the classification head; the patch outputs are unused for classification."
     >
       <Diagram
         spec={spec}

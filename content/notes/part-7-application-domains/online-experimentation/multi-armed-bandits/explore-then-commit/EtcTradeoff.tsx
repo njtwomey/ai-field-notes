@@ -50,13 +50,22 @@ export function EtcTradeoff() {
           lines([
             { name: 'exact expected regret', x: curves.ms, y: curves.exactY, colour: t.tab0, width: 2 },
             { name: 'upper bound', x: curves.ms, y: curves.boundY, colour: t.tab1, dash: 'dashed', width: 2 },
-            { name: 'exploration cost mΔ', x: [0, mMax], y: [0, mMax * gap], colour: t.muted, width: 1, opacity: 0.7 },
+            {
+              name: 'exploration cost $m\\Delta$',
+              x: [0, mMax],
+              y: [0, mMax * gap],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+            },
           ]),
-          points([{ name: 'chosen m', x: [mNow], y: [curves.exact(mNow)], colour: t.fg, symbol: 'diamond', size: 10 }]),
+          points([
+            { name: 'chosen $m$', x: [mNow], y: [curves.exact(mNow)], colour: t.fg, symbol: 'diamond', size: 10 },
+          ]),
         ],
         {
           figure: fig,
-          x: { label: 'exploration pulls per arm m', limits: [0, mMax] },
+          x: { label: 'exploration pulls per arm $m$', limits: [0, mMax] },
           y: { label: 'expected regret', limits: yRange },
         },
       ),
@@ -68,12 +77,19 @@ export function EtcTradeoff() {
       width="fill"
       height="auto"
       title="How long to explore"
-      caption="Two arms with unit-variance Gaussian rewards and gap Δ. Explore-then-commit pulls each arm m times, then commits for the remaining T − 2m rounds to the arm with the higher sample mean. Drag along the chart, or type a value, to set m. Too little exploration commits to the wrong arm too often; too much wastes mΔ on the worse arm. The dashed curve is the bound used in the analysis, whose minimiser is the formula m."
+      caption="Two arms with unit-variance Gaussian rewards and gap $\Delta$. Explore-then-commit pulls each arm $m$ times, then commits for the remaining $T - 2m$ rounds to the arm with the higher sample mean. Drag the line labelled $m$, or type a value, to set $m$; the diamond marks the chosen $m$. Too little exploration commits to the wrong arm too often; too much wastes $m\Delta$ on the worse arm. The dashed curve is the bound used in the analysis, whose minimiser is the formula $m$."
       controls={
         <>
-          <NumberField label="gap Δ" value={gap} onChange={(v) => set({ gap: v })} min={0.02} max={1} step={0.01} />
           <NumberField
-            label="horizon T"
+            label="gap $\Delta$"
+            value={gap}
+            onChange={(v) => set({ gap: v })}
+            min={0.02}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="horizon $T$"
             value={T}
             onChange={(v) => set({ T: v })}
             min={100}
@@ -83,7 +99,7 @@ export function EtcTradeoff() {
             ladder={[100, 1000, 10000, 100000]}
           />
           <NumberField
-            label="exploration pulls per arm m"
+            label="exploration pulls per arm $m$"
             value={values.m}
             onChange={(v) => set({ m: v })}
             min={1}
@@ -98,7 +114,7 @@ export function EtcTradeoff() {
         { label: 'regret at m', value: formatNumber(curves.exact(mNow)) },
         { label: 'best m', value: `${curves.best} (regret ${formatNumber(curves.exact(curves.best))})` },
         {
-          label: 'formula m = ⌈4 ln(TΔ²/4)/Δ²⌉',
+          label: 'formula $m = \\lceil 4 \\ln(T\\Delta^2/4)/\\Delta^2 \\rceil$',
           value: `${curves.formula} (regret ${formatNumber(curves.exact(curves.formula))})`,
         },
         { label: 'never exploring, TΔ/2', value: formatNumber((T * gap) / 2) },
@@ -116,7 +132,7 @@ export function EtcTradeoff() {
             min={1}
             max={mMax}
             step={1}
-            label="m"
+            label="$m$"
           />
         }
       />

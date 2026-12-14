@@ -38,7 +38,7 @@ export function LoggingOverlap() {
         ],
         {
           figure: fig,
-          x: { label: 'logging exploration ε', limits: [0, 1] },
+          x: { label: 'logging exploration $\\varepsilon$', limits: [0, 1] },
           y: { label: 'effective sample size per row', limits: [0, 1] },
         },
       )
@@ -52,11 +52,11 @@ export function LoggingOverlap() {
       width="fill"
       height="auto"
       title="What exploration buys for later evaluation"
-      caption="An ε-greedy logging policy over K arms: it plays its greedy arm with probability 1 − ε + ε/K and each other arm with probability ε/K. A deterministic target policy agrees with the greedy arm on some contexts and picks another arm on a fraction ρ of them. The chart shows the effective sample size per logged row, 1/E[w²], as ε varies; drag the guide to set ε. Where the target disagrees, each matching row carries weight K/ε, so a small ε makes the log almost useless for evaluating a different policy. The muted curves are the extremes ρ = 0 and ρ = 1."
+      caption="An $\varepsilon$-greedy logging policy over $K$ arms: it plays its greedy arm with probability $1 - \varepsilon + \varepsilon/K$ and each other arm with probability $\varepsilon/K$. A deterministic target policy agrees with the greedy arm on some contexts and picks another arm on a fraction $\rho$ of them. The chart shows the effective sample size per logged row, $1/\mathbb{E}[w^2]$, as $\varepsilon$ varies; drag the guide to set $\varepsilon$. Where the target disagrees, each matching row carries weight $K/\varepsilon$, so a small $\varepsilon$ makes the log almost useless for evaluating a different policy. The grey curves are the extremes $\rho = 0$ and $\rho = 1$."
       controls={
         <>
           <NumberField
-            label="logging exploration ε"
+            label="logging exploration $\varepsilon$"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0.005}
@@ -64,8 +64,23 @@ export function LoggingOverlap() {
             step={0.005}
             format={(v) => v.toFixed(3)}
           />
-          <NumberField label="disagreement ρ" value={r} onChange={(v) => set({ rho: v })} min={0} max={1} step={0.01} />
-          <NumberField label="arms K" value={k} onChange={(v) => set({ arms: v })} min={2} max={20} step={1} integer />
+          <NumberField
+            label="disagreement $\rho$"
+            value={r}
+            onChange={(v) => set({ rho: v })}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="arms $K$"
+            value={k}
+            onChange={(v) => set({ arms: v })}
+            min={2}
+            max={20}
+            step={1}
+            integer
+          />
         </>
       }
       readouts={[
@@ -88,7 +103,7 @@ export function LoggingOverlap() {
             min={0.005}
             max={1}
             step={0.005}
-            label="ε"
+            label="$\varepsilon$"
           />
         }
       />

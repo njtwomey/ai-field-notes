@@ -143,7 +143,7 @@ function graphLayers(Z: Matrix, t: Tokens) {
 
 const MODES: { value: Mode; label: string }[] = [
   { value: 'gcn', label: 'tanh GCN' },
-  { value: 'linear', label: 'linear Â^K R' },
+  { value: 'linear', label: 'linear $\\hat{A}^K R$' },
 ]
 
 /** Zachary's karate club embedded by an untrained GCN or by linear propagation, coloured by the real split. */
@@ -200,7 +200,7 @@ export function KarateEmbedding() {
       controls={
         <>
           <NumberField
-            label="propagation layers K"
+            label="propagation layers $K$"
             value={layers}
             onChange={(v) => set({ layers: v })}
             min={0}
@@ -225,7 +225,7 @@ export function KarateEmbedding() {
         { label: `mean over ${SEEDS} seeds`, value: formatNumber(meanProbe) },
         { label: 'silhouette', value: formatNumber(silhouette(Z)) },
       ]}
-      caption="Each member of the club is placed at the 2-D output of a graph network whose weights were never trained, and coloured by the faction they joined when the club split. Grey lines are friendships. With 0 layers the points are a random projection and the factions are mixed; each propagation layer averages every node with its neighbours, and after two or three layers the two factions separate. Linear propagation, Â^K R with a random projection R, does the same without any non-linearity. Step the layers and the random seed with the arrows; the right panel is a force-directed drawing of the same graph for reference."
+      caption="Each member of the club is placed at the 2-D output of a graph network whose weights were never trained, and coloured by the faction they joined when the club split. Grey lines are friendships. With 0 layers the points are a random projection and the factions are mixed; each propagation layer averages every node with its neighbours, and after two or three layers the two factions separate. Linear propagation, $\hat{A}^K R$ with a random projection $R$ and $K$ layers, does the same without any non-linearity. Step the layers and the random seed with their fields; the right panel is a force-directed drawing of the same graph for reference."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={350 / 320} build={build} />

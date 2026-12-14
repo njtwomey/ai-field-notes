@@ -73,7 +73,7 @@ export function RaycasterGame() {
       height="auto"
       exportFormats={[]}
       title="A ray-casting renderer"
-      caption="Left: the first-person view. Each screen column is one ray from the eye through the projection plane; the column's wall slice is f / p pixels tall, where p is the hit's distance perpendicular to the projection plane and f = (W / 2) / tan(fov / 2). Faces met across a horizontal grid line are drawn darker, as in Wolfenstein 3D. Right: the same scene from above, with the camera (ink), its rays and their hits (yellow). Click the view, then walk with the arrow keys or W A S D (Q and E also turn, Shift runs). Press on the map to move the camera to that cell and drag to turn it. Reduce the rays to see the view as a few wide slices; turn on fish-eye to use the Euclidean distance, which bends straight walls."
+      caption="Left: the first-person view. Each screen column is one ray from the eye through the projection plane; the column's wall slice is $f / p$ pixels tall, where $p$ is the hit's distance perpendicular to the projection plane and $f = (W/2) / \tan(\mathrm{fov}/2)$, with $W$ the view's width in pixels. Faces met across a horizontal grid line are drawn darker, as in Wolfenstein 3D. Right: the same scene from above, with the camera (ink), its rays and their hits (amber). Click the view, then walk with the arrow keys or W A S D (Q and E also turn, Shift runs). Press on the map to move the camera to that cell and drag to turn it. Reduce the rays to see the view as a few wide slices; turn on fish-eye to use the Euclidean distance, which bends straight walls."
       controls={
         <>
           <Select label="map" value={state.world} options={MAPS} onChange={(v) => set({ world: v })} />

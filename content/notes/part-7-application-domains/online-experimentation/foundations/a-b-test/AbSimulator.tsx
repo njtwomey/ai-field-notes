@@ -119,7 +119,7 @@ export function AbSimulator() {
       width="fill"
       height="auto"
       title="One A/B test, and the thousands it could have been"
-      caption="Curves: the sampling distribution of the observed difference B − A when there is no effect, and when the true lift is as set. The test rejects $H_0$ when the observed difference lands beyond the short vertical lines; the shaded area under the true-lift curve is the power. The diamond is one simulated experiment, and the horizontal bar through it is its 95% confidence interval. Rerun to draw another experiment; power is also checked by simulating 400 of them."
+      caption="Curves: the sampling distribution of the observed difference B − A when there is no effect, and when the true lift is as set. The test rejects $H_0$ when the observed difference lands beyond the short vertical lines; the shaded area under the true-lift curve is the power. The diamond is one simulated experiment, and the horizontal bar through it is its 95% confidence interval. Change the seed to draw another experiment; power is also checked by simulating 400 of them."
       controls={
         <>
           <NumberField
@@ -163,7 +163,7 @@ export function AbSimulator() {
         { label: 'B − A', value: pp(r.one.diff) },
         { label: '95% CI', value: `${pp(r.one.ci[0])} to ${pp(r.one.ci[1])}` },
         { label: 'z, p', value: `${formatNumber(r.one.z)}, ${formatNumber(r.one.p)}` },
-        { label: 'decision', value: significant ? 'reject H₀' : 'no evidence of a difference' },
+        { label: 'decision', value: significant ? 'reject $H_0$' : 'no evidence of a difference' },
         { label: 'power, formula', value: `${(100 * power).toFixed(1)}%` },
         { label: 'power, simulated', value: `${(100 * r.simulatedPower).toFixed(1)}%` },
         { label: 'n per arm for 80% power', value: Number.isFinite(needed) ? needed.toLocaleString() : '—' },

@@ -45,7 +45,7 @@ export function EncodingHeatmap() {
       width="fill"
       height="auto"
       title="Sinusoidal positional encoding"
-      caption="Each row is one position t and each column one dimension of the encoding. Columns come in (sin, cos) pairs at a shared frequency. Low dimensions oscillate fast and high dimensions slowly, so each row is a distinct pattern. A smaller base raises every frequency."
+      caption="Each row is one position $t$ and each column one dimension of the encoding. Columns come in ($\sin$, $\cos$) pairs at a shared frequency. Low dimensions oscillate fast and high dimensions slowly, so each row is a distinct pattern. A smaller base raises every frequency."
       controls={
         <>
           <NumberField
@@ -58,7 +58,7 @@ export function EncodingHeatmap() {
             integer
           />
           <NumberField
-            label="d_model"
+            label="$d_{\text{model}}$"
             value={values.d}
             onChange={(v) => set({ d: v })}
             min={8}

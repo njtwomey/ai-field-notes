@@ -148,10 +148,17 @@ export function Exp3Figure() {
         colour: slotColour(t, p.slot),
         width: 2,
       }))
-      curves.push({ name: 'EXP3 bound √(2TK ln K)', x: result.ts, y: bound, colour: t.fg, dash: 'dashed', width: 2 })
+      curves.push({
+        name: 'EXP3 bound $\\sqrt{2TK \\ln K}$',
+        x: result.ts,
+        y: bound,
+        colour: t.fg,
+        dash: 'dashed',
+        width: 2,
+      })
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'round t', limits: [0, HORIZON] },
+        x: { label: 'round $t$', limits: [0, HORIZON] },
         y: { label: 'regret vs best fixed arm', limits: regretY },
       })
     },
@@ -163,7 +170,7 @@ export function Exp3Figure() {
         [
           lines(
             ARM_SLOTS.map((slot, i) => ({
-              name: `P(arm ${i + 1})`,
+              name: `$P$(arm ${i + 1})`,
               x: result.ts,
               y: result.probs.map((p) => p[i]),
               colour: slotColour(t, slot),
@@ -173,7 +180,7 @@ export function Exp3Figure() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [0, HORIZON] },
+          x: { label: 'round $t$', limits: [0, HORIZON] },
           y: { label: 'EXP3 probability', limits: [0, 1] },
         },
       ),
@@ -185,12 +192,12 @@ export function Exp3Figure() {
       width="fill"
       height="auto"
       title="EXP3 against a fixed sequence of rewards"
-      caption="Three arms whose 0/1 rewards for every round are fixed in advance. Left: regret against the best single arm in hindsight, averaged over seeded runs. The first sequence is built by simulating UCB1: each round the arm UCB1 is about to pull pays 0 and the others pay 1. UCB1 is deterministic, so it earns nothing, and its regret grows linearly. EXP3 randomises and, on the same sequence, stays under its √(2TK ln K) guarantee. On stochastic rewards EXP3 is worse than UCB1 and Thompson sampling, which exploit the stochastic structure. Right: EXP3's arm probabilities in one run. Too large a learning rate η commits early and reacts to noise; too small a rate learns slowly."
+      caption="Three arms whose 0/1 rewards for every round are fixed in advance. Left: regret against the best single arm in hindsight, averaged over seeded runs. The first sequence is built by simulating UCB1: each round the arm UCB1 is about to pull pays 0 and the others pay 1. UCB1 is deterministic, so it earns nothing, and its regret grows linearly. EXP3 randomises and, on the same sequence, stays under its dashed $\sqrt{2TK \ln K}$ guarantee, with $T$ rounds and $K$ arms. On stochastic rewards EXP3 is worse than UCB1 and Thompson sampling, which exploit the stochastic structure. Right: EXP3's arm probabilities in one run. Too large a learning rate $\eta$ commits early and reacts to noise; too small a rate learns slowly."
       controls={
         <>
           <Select label="rewards" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
           <NumberField
-            label="learning rate η (× tuned value)"
+            label="learning rate $\eta$ (× tuned value)"
             value={values.etaScale}
             onChange={(v) => set({ etaScale: v })}
             min={0.01}
@@ -206,8 +213,8 @@ export function Exp3Figure() {
           label: `${p.label}: regret`,
           value: formatNumber(result.sums.get(p.id)?.at(-1) ?? NaN),
         })),
-        { label: 'η', value: formatNumber(eta) },
-        { label: 'bound √(2TK ln K)', value: formatNumber(Math.sqrt(2 * HORIZON * K * Math.log(K))) },
+        { label: '$\\eta$', value: formatNumber(eta) },
+        { label: 'bound $\\sqrt{2TK \\ln K}$', value: formatNumber(Math.sqrt(2 * HORIZON * K * Math.log(K))) },
       ]}
     >
       {/* min-w-0: a chart's fixed-width canvas would otherwise set its column's minimum and push the grid past the frame. */}

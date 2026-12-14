@@ -72,7 +72,7 @@ export function MdeByDays() {
       width="fill"
       height="auto"
       title="Detectable lift against experiment duration"
-      caption="Relative minimum detectable effect of a conversion-rate test at α = 0.05 (two-sided) and 80% power, as the experiment runs. Each user visits on any given day with the chosen probability, so later days bring mostly returning users and the number of distinct users grows more slowly than the traffic. The dashed curve assumes every visitor is new, which gives the familiar 1/√days decline. The model holds each user's conversion probability fixed; in practice it rises with exposure. Drag the line labelled days, or use its slider."
+      caption="Relative minimum detectable effect of a conversion-rate test at $\alpha = 0.05$ (two-sided) and 80% power, as the experiment runs. Each user visits on any given day with the chosen probability, so later days bring mostly returning users and the number of distinct users grows more slowly than the traffic. The dashed curve assumes every visitor is new, which gives the familiar $1/\sqrt{\text{days}}$ decline. The model holds each user's conversion probability fixed; in practice it rises with exposure. Drag the line labelled days, or use its slider."
       controls={
         <>
           <NumberField
@@ -102,7 +102,7 @@ export function MdeByDays() {
             integer
           />
           <NumberField
-            label="daily visit probability π"
+            label="daily visit probability $\pi$"
             value={visit}
             onChange={(v) => set({ visit: v })}
             min={0.02}
@@ -110,7 +110,7 @@ export function MdeByDays() {
             step={0.01}
           />
           <NumberField
-            label="share in treatment q"
+            label="share in treatment $q$"
             value={q}
             onChange={(v) => set({ q: v })}
             min={0.05}

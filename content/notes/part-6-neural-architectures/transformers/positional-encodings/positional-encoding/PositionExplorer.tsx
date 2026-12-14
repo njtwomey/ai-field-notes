@@ -86,7 +86,7 @@ export function PositionExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'distance r = m − n', limits: xRange },
+          x: { label: 'distance $r = m - n$', limits: xRange },
           y: { label: 'logit', limits: yRange },
         },
       ),
@@ -107,8 +107,8 @@ export function PositionExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'key position j', limits: [-0.5, GRID - 0.5] },
-          y: { label: 'query position i', limits: [-0.5, GRID - 0.5] },
+          x: { label: 'key position $j$', limits: [-0.5, GRID - 0.5] },
+          y: { label: 'query position $i$', limits: [-0.5, GRID - 0.5] },
         },
       ),
     [r],
@@ -119,12 +119,12 @@ export function PositionExplorer() {
       width="fill"
       height="auto"
       title="Position scheme explorer"
-      caption="A fixed query and a fixed, similar key (d = 64) are placed at positions m and n = m − r, and each chart shows their attention logit. Top: logit against the distance r, for two absolute query positions; the curves coincide exactly when the scheme is relative. Bottom: the logit for every query position i and key position j from 0 to 31. A relative scheme gives a matrix that is constant along each diagonal. Shaw's offset vectors and T5's bucket biases are learned in practice; here they are fixed illustrative values. ALiBi and xPos are causal: cells with j > i are masked and drawn at the bottom of the scale."
+      caption="A fixed query and a fixed, similar key ($d = 64$) are placed at positions $m$ and $n = m - r$, and each chart shows their attention logit. Top: logit against the distance $r$, for two absolute query positions; the curves coincide exactly when the scheme is relative. Bottom: the logit for every query position $i$ and key position $j$ from 0 to 31. A relative scheme gives a matrix that is constant along each diagonal. Shaw's offset vectors and T5's bucket biases are learned in practice; here they are fixed illustrative values. ALiBi and xPos are causal: cells with $j > i$ are masked and drawn at the bottom of the scale."
       controls={
         <>
           <Select label="scheme" value={scheme} options={SCHEMES} onChange={(v) => set({ scheme: v })} />
           <NumberField
-            label="second query position m"
+            label="second query position $m$"
             value={m2}
             onChange={(v) => set({ m2: v })}
             min={M1}
@@ -135,7 +135,7 @@ export function PositionExplorer() {
           />
           {scheme === 'alibi' ? (
             <NumberField
-              label="ALiBi head h of 8"
+              label="ALiBi head $h$ of 8"
               value={values.head}
               onChange={(v) => set({ head: v })}
               min={1}

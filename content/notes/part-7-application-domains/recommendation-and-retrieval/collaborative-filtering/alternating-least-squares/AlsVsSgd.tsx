@@ -62,11 +62,11 @@ export function AlsVsSgd() {
       width="fill"
       height="auto"
       title="ALS against SGD"
-      caption="Both methods minimise the same regularised squared error for a rank-3 factorisation of a small ratings matrix. An ALS sweep solves every user's and then every item's ridge regression exactly, so the objective never increases. An SGD epoch takes one small step per rating; its progress depends on the step size. A small step converges slowly from the small random start; a large step gets close quickly but a fixed step keeps it bouncing slightly above the minimum. Step through sweeps with the arrows."
+      caption="Both methods minimise the same regularised squared error for a rank-3 factorisation of a small ratings matrix. An ALS sweep solves every user's and then every item's ridge regression exactly, so the objective never increases. An SGD epoch takes one small step per rating; its progress depends on the step size. A small step converges slowly from the small random start; a large step gets close quickly but a fixed step keeps it bouncing slightly above the minimum. Step through sweeps with the sweep field, or drag the line labelled sweep."
       controls={
         <>
           <NumberField
-            label="regularisation λ"
+            label="regularisation $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.05}
@@ -74,7 +74,7 @@ export function AlsVsSgd() {
             step={0.05}
           />
           <NumberField
-            label="SGD step size η"
+            label="SGD step size $\eta$"
             value={lr}
             onChange={(v) => set({ lr: v })}
             min={0.005}

@@ -202,7 +202,7 @@ export function BackretrievalToy() {
         [
           lines([
             {
-              name: 'random embedding: K / N',
+              name: 'random embedding: $K/N$',
               x: [0, 1],
               y: [chance, chance],
               colour: tk.muted,
@@ -239,7 +239,7 @@ export function BackretrievalToy() {
       width="fill"
       height="auto"
       title="Backretrieval in a toy world of captioned images"
-      caption="Each item has a latent meaning in the plane. Source texts (language A) sit at their meanings. Target texts (language B) describe different items, and the embedding model under test rotates and perturbs them. Images are the meanings plus image-feature noise; similarity is negative squared distance. Drag the query (or press anywhere in the left panel) to pick the nearest source text. Left: the arrow goes from the query to its nearest target text. Right: from that text's image, thin lines reach the K most similar source images, and the arrow reaches the query's own image; the query scores a hit when its image is among those K. Bottom: each point is one model from a grid of rotations and noise levels, with the current setting in ink. Backretrieval never sees the true translation, yet it ranks the models almost as the ground truth does."
+      caption="Each item has a latent meaning in the plane. Source texts (language A) sit at their meanings. Target texts (language B) describe different items, and the embedding model under test rotates and perturbs them. Images are the meanings plus image-feature noise; similarity is negative squared distance. Drag the query (or press anywhere in the left panel) to pick the nearest source text. Left: the arrow goes from the query to its nearest target text. Right: from that text's image, thin lines reach the $K$ most similar source images, and the arrow reaches the query's own image; the query scores a hit when its image is among those $K$. Bottom: each point is one model from a grid of rotations and noise levels, with the current setting in ink. Backretrieval never sees the true translation, yet it ranks the models almost as the ground truth does."
       controls={
         <>
           <NumberField
@@ -267,7 +267,7 @@ export function BackretrievalToy() {
             step={0.05}
           />
           <NumberField
-            label="items per language N"
+            label="items per language $N$"
             value={state.n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -276,7 +276,7 @@ export function BackretrievalToy() {
             integer
           />
           <NumberField
-            label="cut-off K"
+            label="cut-off $K$"
             value={state.k}
             onChange={(v) => set({ k: v })}
             min={1}

@@ -128,8 +128,8 @@ export function SetMatching() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x', limits: [0, W] },
-          y: { label: 'y', limits: [0, H] },
+          x: { label: '$x$', limits: [0, W] },
+          y: { label: '$y$', limits: [0, H] },
         },
       )
     },
@@ -146,7 +146,7 @@ export function SetMatching() {
       width="fill"
       height="auto"
       title="Matching predicted slots to objects"
-      caption="Two true objects (ink) and six predicted slots, each a box with probabilities of person, car and no object. The cost of giving object i to slot j is minus the slot's probability of the object's class, plus the L1 distance between the boxes in fractions of the image size, minus their generalised IoU, the last two weighted as shown (DETR uses 5 and 2). The Hungarian algorithm picks the one-to-one assignment of least total cost (blue); the other four slots, the near-duplicates 2 and 4 included, are trained to predict no object. Drag the centre of either object: when the person moves onto slot 2's box, the match switches from slot 1 to slot 2."
+      caption="Two true objects (ink) and six predicted slots, each a box with probabilities of person, car and no object. The cost of giving object $i$ to slot $j$ is minus the slot's probability of the object's class, plus the L1 distance between the boxes in fractions of the image size, minus their generalised IoU, the last two weighted as shown (DETR uses 5 and 2). The Hungarian algorithm picks the one-to-one assignment of least total cost (blue); the other four slots, the near-duplicates 2 and 4 included, are trained to predict no object. Drag the centre of either object: when the person moves onto slot 2's box, the match switches from slot 1 to slot 2."
       controls={
         <>
           <NumberField

@@ -109,12 +109,12 @@ export function CannyExplorer() {
       width="fill"
       height="auto"
       title="The stages of the Canny edge detector"
-      caption="Left: a test image with Gaussian noise of standard deviation 0.06. Right: one stage of the detector. The gradient magnitude marks edges as ridges several pixels wide. Non-maximum suppression thins each ridge to one pixel. Hysteresis keeps a pixel above the low threshold only if it connects to a pixel above the high threshold. A small σ lets noise through; a large σ rounds corners and merges nearby edges."
+      caption="Left: a test image with Gaussian noise of standard deviation 0.06. Right: one stage of the detector. The gradient magnitude marks edges as ridges several pixels wide. Non-maximum suppression thins each ridge to one pixel. Hysteresis keeps a pixel above the low threshold only if it connects to a pixel above the high threshold. A small $\sigma$ lets noise through; a large $\sigma$ rounds corners and merges nearby edges."
       controls={
         <>
           <Choice label="stage" value={values.stage} options={STAGES} onChange={(v) => set({ stage: v })} />
           <NumberField
-            label="smoothing σ (pixels)"
+            label="smoothing $\sigma$ (pixels)"
             value={values.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0}

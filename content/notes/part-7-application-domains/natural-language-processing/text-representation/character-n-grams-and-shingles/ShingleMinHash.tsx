@@ -80,7 +80,7 @@ export function ShingleMinHash() {
           lines([
             { name: 'MinHash estimate', x: xs, y: m.est.slice(0, state.K), colour: tk.tab0, width: 2 },
             {
-              name: 'true resemblance J',
+              name: 'true resemblance $J$',
               x: [1, state.K],
               y: [m.J, m.J],
               colour: tk.muted,
@@ -89,7 +89,7 @@ export function ShingleMinHash() {
               dash: 'dashed',
             },
             {
-              name: 'J ± 2 standard deviations',
+              name: '$J \\pm 2$ standard deviations',
               x: xs,
               y: sd.map((s) => Math.min(1, m.J + 2 * s)),
               colour: tk.tab1,
@@ -97,7 +97,7 @@ export function ShingleMinHash() {
               dash: 'dashed',
             },
             {
-              name: 'J − 2 sd',
+              name: '$J - 2$ sd',
               x: xs,
               y: sd.map((s) => Math.max(0, m.J - 2 * s)),
               colour: tk.tab1,
@@ -122,13 +122,13 @@ export function ShingleMinHash() {
       width="fill"
       height="auto"
       title="Shingles and MinHash"
-      caption="Edit the two texts or pick an example. Each text becomes its set of k-shingles (runs of k words or k characters). The resemblance J is the Jaccard similarity of the two sets. MinHash keeps, for each hash function, the smallest hash in each set; the fraction of functions whose minima agree estimates J. The estimate wanders early and settles inside the ±2 standard-deviation band √(J(1 − J)/K) as functions are added."
+      caption="Edit the two texts or pick an example. Each text becomes its set of $k$-shingles (runs of $k$ words or $k$ characters). The resemblance $J$ is the Jaccard similarity of the two sets. MinHash keeps, for each hash function, the smallest hash in each set; the fraction of functions whose minima agree estimates $J$. With $K$ hash functions the estimate has standard deviation $\sqrt{J(1 - J)/K}$; it wanders early and settles inside the dashed band of $\pm 2$ standard deviations as functions are added."
       controls={
         <>
           <Select label="example" value={state.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
           <Choice label="shingle unit" value={state.unit} options={UNITS} onChange={(v) => set({ unit: v })} />
           <NumberField
-            label="shingle size k"
+            label="shingle size $k$"
             value={state.k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -137,7 +137,7 @@ export function ShingleMinHash() {
             integer
           />
           <NumberField
-            label="hash functions K"
+            label="hash functions $K$"
             value={state.K}
             onChange={(v) => set({ K: v })}
             min={1}

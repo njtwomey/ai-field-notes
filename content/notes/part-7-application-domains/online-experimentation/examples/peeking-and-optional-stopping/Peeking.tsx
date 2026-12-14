@@ -30,7 +30,7 @@ const ALPHAS: { value: Alpha; label: string }[] = [
   { value: '0.1', label: '0.10' },
 ]
 const DESIGNS: { value: Design; label: string }[] = [
-  { value: 'naive', label: 'stop at first p < α' },
+  { value: 'naive', label: 'stop at first $p < \\alpha$' },
   { value: 'pocock', label: 'Pocock' },
   { value: 'obf', label: "O'Brien–Fleming" },
 ]
@@ -125,7 +125,7 @@ export function Peeking() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'look', limits: [0, K] }, y: { label: 'z-statistic', limits: [-Y, Y] } },
+        { figure: fig, x: { label: 'look', limits: [0, K] }, y: { label: '$z$-statistic', limits: [-Y, Y] } },
       )
     },
     [drawn, r.bounds, drawnPaths, lookAxis, K, t],
@@ -139,7 +139,7 @@ export function Peeking() {
       if (design === 'naive')
         curves.push({ name: 'exact', x: lookAxis, y: exactNaive.slice(0, K), colour: t.tab0, dash: 'dashed', width: 2 })
       curves.push({
-        name: 'α',
+        name: '$\\alpha$',
         x: [1, Math.max(K, 2)],
         y: [Number(alpha), Number(alpha)],
         colour: t.tab2,
@@ -149,7 +149,7 @@ export function Peeking() {
       return cartesian([lines(curves)], {
         figure: fig,
         x: { label: 'look', limits: rateX },
-        y: { label: 'P(false positive by this look)', limits: rateY },
+        y: { label: '$P$(false positive by this look)', limits: rateY },
       })
     },
     [lookAxis, r.cumulative, design, exactNaive, K, alpha, rateX, rateY, t],
@@ -160,11 +160,11 @@ export function Peeking() {
       width="fill"
       height="auto"
       title="Peeking at an A/A test"
-      caption="Each light line is one A/A experiment: both arms are identical, so any significant result is a false positive. The z-statistic is recomputed after each of K equal batches, and the experiment stops at the first look where it crosses the boundary; stopped experiments are drawn in the second colour. The lines are the first of 2000 simulated experiments, and the paths slider sets how many are drawn, not how many are simulated. With the fixed-sample threshold at every look, the chance of stopping somewhere grows with K, far above α. Pocock's boundary raises the threshold equally at every look; O'Brien–Fleming's starts very high and falls to about the fixed-sample value at the end. Both hold the overall false-positive rate at α."
+      caption="Each light line is one A/A experiment: both arms are identical, so any significant result is a false positive. The $z$-statistic is recomputed after each of $K$ equal batches, and the experiment stops at the first look where it crosses the dashed boundary; stopped experiments are drawn in orange, the others in blue. The lines are the first of 2000 simulated experiments, and the paths slider sets how many are drawn, not how many are simulated. With the fixed-sample threshold at every look, the chance of stopping somewhere grows with $K$, far above $\alpha$. Pocock's boundary raises the threshold equally at every look; O'Brien–Fleming's starts very high and falls to about the fixed-sample value at the end. Both hold the overall false-positive rate at $\alpha$."
       controls={
         <>
           <NumberField
-            label="looks K"
+            label="looks $K$"
             value={K}
             onChange={(v) => set({ looks: v })}
             min={1}
@@ -172,7 +172,7 @@ export function Peeking() {
             step={1}
             integer
           />
-          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Choice label="$\alpha$" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
           <Select label="stopping rule" value={design} options={DESIGNS} onChange={(v) => set({ design: v })} />
           <NumberField
             label="paths"

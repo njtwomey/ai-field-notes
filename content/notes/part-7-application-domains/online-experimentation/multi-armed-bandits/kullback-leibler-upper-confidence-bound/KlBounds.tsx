@@ -36,8 +36,8 @@ export function KlBounds() {
       cartesian(
         [
           lines([
-            { name: 'n kl(p̂, q)', x: GRID, y: divergence.kl, colour: t.tab2, width: 2 },
-            { name: '2n (q − p̂)², Hoeffding', x: GRID, y: divergence.quad, colour: t.tab0, width: 2 },
+            { name: '$n\\,\\mathrm{kl}(\\hat{p}, q)$', x: GRID, y: divergence.kl, colour: t.tab2, width: 2 },
+            { name: '$2n (q - \\hat{p})^2$, Hoeffding', x: GRID, y: divergence.quad, colour: t.tab0, width: 2 },
           ]),
           points([
             { name: 'indices', x: [kl, Math.min(hf, 1.2)], y: [lv, lv], colour: t.fg, symbol: 'diamond', size: 10 },
@@ -45,7 +45,7 @@ export function KlBounds() {
         ],
         {
           figure: fig,
-          x: { label: 'candidate mean q', limits: [0, 1] },
+          x: { label: 'candidate mean $q$', limits: [0, 1] },
           y: { label: 'divergence', limits: [0, yTop] },
         },
       ),
@@ -66,10 +66,10 @@ export function KlBounds() {
           lines([
             { name: 'KL-UCB index', x: COUNTS, y: byCount.kl, colour: t.tab2, width: 2 },
             { name: 'Hoeffding index', x: COUNTS, y: byCount.hoeffding, colour: t.tab0, width: 2 },
-            { name: 'sample mean p̂', x: [1, 200], y: [pv, pv], colour: t.muted, width: 1, opacity: 0.7 },
+            { name: 'sample mean $\\hat{p}$', x: [1, 200], y: [pv, pv], colour: t.muted, width: 1, opacity: 0.7 },
           ]),
         ],
-        { figure: fig, x: { label: 'pulls n', limits: [1, 200] }, y: { label: 'upper bound', limits: [0, 1.2] } },
+        { figure: fig, x: { label: 'pulls $n$', limits: [1, 200] }, y: { label: 'upper bound', limits: [0, 1.2] } },
       ),
     [byCount, pv, t],
   )
@@ -82,11 +82,11 @@ export function KlBounds() {
       width="fill"
       height="auto"
       title="Hoeffding and KL confidence bounds"
-      caption="Left: an arm with sample mean p̂ after n pulls. A candidate mean q is kept in the confidence set while the divergence n kl(p̂, q) is below the level ℓ (the horizontal line; drag it). The KL-UCB index is where the green curve crosses the line. Hoeffding's interval uses the parabola 2n(q − p̂)², which lies below the KL curve everywhere (Pinsker's inequality), so it crosses later and gives a wider interval. Drag p̂ (the vertical line) towards 0 or 1: the KL curve steepens and the KL bound becomes much tighter, while the parabola does not change shape. Right: both indices as the number of pulls grows."
+      caption="Left: an arm with sample mean $\hat{p}$ after $n$ pulls. A candidate mean $q$ is kept in the confidence set while the divergence $n\,\mathrm{kl}(\hat{p}, q)$ is below the level $\ell$ (the horizontal line; drag it). The KL-UCB index is where the green curve crosses the line. Hoeffding's interval uses the blue parabola $2n(q - \hat{p})^2$, which lies below the KL curve everywhere (Pinsker's inequality), so it crosses later and gives a wider interval; diamonds mark both crossings. Drag $\hat{p}$ (the vertical line) towards 0 or 1: the KL curve steepens and the KL bound becomes much tighter, while the parabola does not change shape. Right: both indices as the number of pulls grows."
       controls={
         <>
           <NumberField
-            label="sample mean p̂"
+            label="sample mean $\hat{p}$"
             value={pv}
             onChange={(v) => set({ p: v })}
             min={0.01}
@@ -94,7 +94,7 @@ export function KlBounds() {
             step={0.01}
           />
           <NumberField
-            label="pulls n"
+            label="pulls $n$"
             value={nv}
             onChange={(v) => set({ n: v })}
             min={1}
@@ -104,7 +104,7 @@ export function KlBounds() {
             format={(v) => String(v)}
           />
           <NumberField
-            label="level ℓ (ln t: ln 1000 ≈ 6.91)"
+            label="level $\ell$ ($\ln t$: $\ln 1000 \approx 6.91$)"
             value={lv}
             onChange={(v) => set({ level: v })}
             min={0.5}
@@ -117,7 +117,7 @@ export function KlBounds() {
         { label: 'KL-UCB index', value: formatNumber(kl) },
         { label: 'Hoeffding index', value: formatNumber(hf) },
         { label: 'width ratio, Hoeffding / KL', value: formatNumber((hf - pv) / Math.max(kl - pv, 1e-9)) },
-        { label: 'level as rounds t = e^ℓ', value: formatNumber(Math.exp(lv)) },
+        { label: 'level as rounds $t = e^{\\ell}$', value: formatNumber(Math.exp(lv)) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
@@ -134,7 +134,7 @@ export function KlBounds() {
                 min={0.01}
                 max={0.99}
                 step={0.01}
-                label="p̂"
+                label="$\hat{p}$"
               />
               <DraggableLine
                 axis="y"
@@ -143,7 +143,7 @@ export function KlBounds() {
                 min={0.5}
                 max={12}
                 step={0.01}
-                label="level ℓ"
+                label="level $\ell$"
               />
             </>
           }

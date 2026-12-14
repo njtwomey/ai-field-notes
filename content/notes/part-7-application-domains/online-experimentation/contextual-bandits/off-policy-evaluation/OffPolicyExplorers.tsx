@@ -99,11 +99,11 @@ export function OneLogExplorer() {
       cartesian(
         [
           histogram(logW, { name: 'weights', bins: 35, range: [-3, 2.5], colour: tk.tab0, opacity: 0.45 }),
-          referenceLines({ x: [{ value: 0, label: 'w = 1' }] }, { colour: tk.muted, dash: 'dashed' }),
+          referenceLines({ x: [{ value: 0, label: '$w = 1$' }] }, { colour: tk.muted, dash: 'dashed' }),
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ importance weight π(a|x) / π₀(a|x)', limits: [-3, 2.5] },
+          x: { label: '$\\log_{10}$ importance weight $\\pi(a \\mid x) / \\pi_0(a \\mid x)$', limits: [-3, 2.5] },
           y: { label: 'rounds', limits: countRange },
         },
       ),
@@ -132,7 +132,10 @@ export function OneLogExplorer() {
               size: 8,
             },
           ]),
-          referenceLines({ y: [{ value: p.trueValue, label: 'true V(π)' }] }, { colour: tk.muted, dash: 'dashed' }),
+          referenceLines(
+            { y: [{ value: p.trueValue, label: 'true $V(\\pi)$' }] },
+            { colour: tk.muted, dash: 'dashed' },
+          ),
         ],
         {
           figure: fig,
@@ -142,7 +145,7 @@ export function OneLogExplorer() {
             ticks: { interval: 1 },
             format: (v) => (Number.isInteger(v) ? (ESTIMATORS[v] ?? '') : ''),
           },
-          y: { label: 'V̂(π) with 95% interval', limits: vRange },
+          y: { label: '$\\hat{V}(\\pi)$ with 95% interval', limits: vRange },
         },
       ),
     [est, p.trueValue, vRange, tk],
@@ -158,7 +161,7 @@ export function OneLogExplorer() {
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="Logging policy & data" columns={3} collapsible={false}>
             <NumberField
-              label="Logging sharpness β₀"
+              label="Logging sharpness $\beta_0$"
               value={sharpness}
               onChange={(v) => set({ sharpness: v })}
               min={0}
@@ -167,7 +170,7 @@ export function OneLogExplorer() {
               ladder={[0, 1.5, 3, 5]}
             />
             <NumberField
-              label="Logged rounds n"
+              label="Logged rounds $n$"
               value={n}
               onChange={(v) => set({ n: v })}
               min={200}
@@ -210,12 +213,12 @@ export function OneLogExplorer() {
         </div>
       }
       readouts={[
-        { label: 'True target value V(π)', value: fmt(p.trueValue) },
-        { label: 'Logging policy value V(π₀)', value: fmt(p.loggingValue) },
+        { label: 'True target value $V(\\pi)$', value: fmt(p.trueValue) },
+        { label: 'Logging policy value $V(\\pi_0)$', value: fmt(p.loggingValue) },
         { label: 'Effective sample size', value: `${fmt(ess)} / ${n}` },
         { label: 'Maximum weight seen', value: fmt(Math.max(...weights)) },
       ]}
-      caption="Left: distribution of logged importance weights on a log₁₀ scale. When the logging policy is sharp, weights exceed 10 or 100. Right: 95% confidence intervals for IPS, clipped IPS (capped at M = 5), SNIPS, the Direct Method (DM), and Doubly Robust (DR). The direct method's interval is narrow but misses V(π) when the reward model is biased (0.82 against 0.761 at the defaults). Doubly Robust removes that bias in expectation, but on one log it still scatters about V(π) with an interval about as wide as SNIPS's (0.67 at the defaults); change the log draw seed to see it move while DM stays put. Clipping at M = 5 discards most of the value carried by large weights (0.18 at the defaults)."
+      caption="Left: distribution of logged importance weights on a $\log_{10}$ scale. When the logging policy is sharp, weights exceed 10 or 100. Right: 95% confidence intervals for IPS, clipped IPS (capped at $M = 5$), SNIPS, the Direct Method (DM), and Doubly Robust (DR). The direct method's interval is narrow but misses $V(\pi)$ when the reward model is biased (0.82 against 0.761 at the defaults). Doubly Robust removes that bias in expectation, but on one log it still scatters about $V(\pi)$ with an interval about as wide as SNIPS's (0.67 at the defaults); change the log draw seed to see it move while DM stays put. Clipping at $M = 5$ discards most of the value carried by large weights (0.18 at the defaults)."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildWeights} />
@@ -229,8 +232,8 @@ export function OneLogExplorer() {
 
 type Method = 'clip' | 'switch'
 const METHODS: { value: Method; label: string }[] = [
-  { value: 'clip', label: 'Clipped IPS (w ≤ M)' },
-  { value: 'switch', label: 'Switch-DR (use model above τ)' },
+  { value: 'clip', label: 'Clipped IPS ($w \\le M$)' },
+  { value: 'switch', label: 'Switch-DR (use model above $\\tau$)' },
 ]
 
 export function ClippingTradeoffExplorer() {
@@ -277,7 +280,7 @@ export function ClippingTradeoffExplorer() {
 
   const { caps, bias2, variance, mse, plainMse } = sweep
   const best = mse.indexOf(Math.min(...mse))
-  const plainName = method === 'clip' ? 'unclipped IPS (M = ∞)' : 'DR (τ = ∞)'
+  const plainName = method === 'clip' ? 'unclipped IPS ($M = \\infty$)' : 'DR ($\\tau = \\infty$)'
   const errRange = useHeldRange(decadeRange([...bias2, ...variance, ...mse, plainMse]), `${method}/${sharpness}`)
 
   const build = useCallback(
@@ -285,7 +288,7 @@ export function ClippingTradeoffExplorer() {
       cartesian(
         [
           lines([
-            { name: 'Bias²', x: caps, y: bias2, colour: tk.tab0, width: 2 },
+            { name: 'Bias$^2$', x: caps, y: bias2, colour: tk.tab0, width: 2 },
             { name: 'Variance', x: caps, y: variance, colour: tk.tab1, width: 2 },
             { name: 'MSE', x: caps, y: mse, colour: tk.fg, width: 2, markers: true },
           ]),
@@ -295,7 +298,7 @@ export function ClippingTradeoffExplorer() {
         {
           figure: fig,
           x: {
-            label: method === 'clip' ? 'Clipping threshold M' : 'Switch threshold τ',
+            label: method === 'clip' ? 'Clipping threshold $M$' : 'Switch threshold $\\tau$',
             scale: 'log',
             limits: [caps[0], caps[caps.length - 1]],
           },
@@ -315,7 +318,7 @@ export function ClippingTradeoffExplorer() {
         <ControlPanel title="Estimator & logging" columns={2} collapsible={false}>
           <Select label="Method" value={method} onChange={setMethod} options={METHODS} />
           <NumberField
-            label="Logging sharpness β₀"
+            label="Logging sharpness $\beta_0$"
             value={sharpness}
             onChange={setSharpness}
             min={1}
@@ -330,7 +333,7 @@ export function ClippingTradeoffExplorer() {
         { label: 'MSE at optimal threshold', value: fmt(mse[best]) },
         { label: `MSE of ${plainName}`, value: fmt(plainMse) },
       ]}
-      caption="Squared bias, variance, and MSE across 30 repeated log draws as a function of the weight threshold (log-log scale). Low thresholds suffer high bias; high thresholds suffer extreme variance. The minimum MSE marks the optimal bias-variance compromise. Once the threshold passes the largest weight, clipping changes nothing and the squared bias is that of the mean of 30 unbiased estimates, a sampling error that is tiny for these logs (about 10⁻⁸ with clipped IPS), not zero."
+      caption="Squared bias, variance, and MSE across 30 repeated log draws as a function of the weight threshold (log-log scale). Low thresholds suffer high bias; high thresholds suffer extreme variance. The green point marks the threshold of least MSE, the best bias-variance compromise. Once the threshold passes the largest weight, clipping changes nothing and the squared bias is that of the mean of 30 unbiased estimates, a sampling error that is tiny for these logs (about $10^{-8}$ with clipped IPS), not zero."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

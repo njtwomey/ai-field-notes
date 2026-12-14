@@ -131,7 +131,7 @@ export function CostCalculator() {
         [
           lines([
             { name: 'weights: 2 FLOPs per weight', x: LOG_N, y: curves.weights, colour: tk.tab3 },
-            { name: 'attention scores: 4Lnd', x: LOG_N, y: curves.scores, colour: tk.tab2 },
+            { name: 'attention scores: $4Lnd$', x: LOG_N, y: curves.scores, colour: tk.tab2 },
             { name: 'total', x: LOG_N, y: curves.total, colour: tk.fg, dash: 'dashed' },
           ]),
           ...(crossover >= 100 && crossover <= 1e6
@@ -151,7 +151,7 @@ export function CostCalculator() {
         ],
         {
           figure: fig,
-          x: { label: 'tokens in the cache, n', limits: [2, 6], ticks: { interval: 1 }, format: tokensLabel },
+          x: { label: 'tokens in the cache, $n$', limits: [2, 6], ticks: { interval: 1 }, format: tokensLabel },
           y: { label: 'forward GFLOPs per decoded token', scale: 'log' },
         },
       ),
@@ -184,7 +184,7 @@ export function CostCalculator() {
       height="auto"
       title="Where the parameters and the FLOPs of a transformer go"
       purpose="Pick a model or set its sizes to see how its parameters and its FLOPs per token split between components, and how the attention term grows with the context."
-      caption={`Top: the share of each component in the parameter count and in the FLOPs per token of training (forward and backward on sequences of n tokens), prefill (the forward pass over a prompt of n tokens) and decoding (one new token after n cached ones). The embedding holds parameters but costs no FLOPs, since a lookup multiplies nothing; the attention scores cost FLOPs but hold no parameters. Bottom: forward FLOPs of one decoded token against the number of cached tokens n. The weight term, two FLOPs per weight that multiplies the token, is flat; the score term, 4Lnd, grows linearly in n and passes it at the diamond, near ${tokensLabel(Math.log10(Math.max(1, crossover)))} tokens for this model. Counts leave out biases, positional tables and element-wise operations. Drag the vertical line to change n; the readouts use the training tokens D and the published size of the chosen model.`}
+      caption={`Top: the share of each component in the parameter count and in the FLOPs per token of training (forward and backward on sequences of $n$ tokens), prefill (the forward pass over a prompt of $n$ tokens) and decoding (one new token after $n$ cached ones). The embedding holds parameters but costs no FLOPs, since a lookup multiplies nothing; the attention scores cost FLOPs but hold no parameters. Bottom: forward FLOPs of one decoded token against the number of cached tokens $n$. The weight term, two FLOPs per weight that multiplies the token, is flat; the score term, $4Lnd$, grows linearly in $n$ and passes it at the diamond, near ${tokensLabel(Math.log10(Math.max(1, crossover)))} tokens for this model. Counts leave out biases, positional tables and element-wise operations. Drag the vertical line to change $n$; the readouts use the training tokens $D$ and the published size of the chosen model.`}
       controls={
         <>
           <Select label="model" value={values.preset} options={PRESETS} onChange={pick} />
@@ -293,7 +293,7 @@ export function CostCalculator() {
             min={2}
             max={6}
             step={0.01}
-            label="context n"
+            label="context $n$"
             colour={tk.fg}
           />
         }

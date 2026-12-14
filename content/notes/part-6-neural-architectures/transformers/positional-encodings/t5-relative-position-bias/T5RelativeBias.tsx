@@ -55,9 +55,9 @@ export function T5RelativeBias() {
       cartesian([heatmap(grid, { x: POS, y: POS, smooth: 'cells', ramp: palette.sequential, label: 'bucket' })], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'key position j', limits: [-0.5, BIAS_T - 0.5] },
+        x: { label: 'key position $j$', limits: [-0.5, BIAS_T - 0.5] },
         y: {
-          label: 'query position i (top: 0)',
+          label: 'query position $i$ (top: 0)',
           limits: [-0.5, BIAS_T - 0.5],
           format: (v) => String(BIAS_T - 1 - v),
         },
@@ -70,7 +70,7 @@ export function T5RelativeBias() {
         figure: fig,
         legend: false,
         x: { label: 'relative offset (key − query)', limits: fitRange(offsets, [0, 1], 0.02) },
-        y: { label: 'bucket index β(j − i)', limits: [0, buckets] },
+        y: { label: 'bucket index $\\beta(j - i)$', limits: [0, buckets] },
       }),
     [offsets, curve, buckets, tk],
   )
@@ -80,11 +80,11 @@ export function T5RelativeBias() {
       width="fill"
       height="auto"
       title="T5 relative position bucketing"
-      purpose="T5 assigns relative offsets to discrete buckets: small offsets are exact (1 bucket per integer shift), medium offsets are pooled logarithmically (wider buckets further out), and all offsets beyond maxDistance share the final bucket."
+      purpose="T5 assigns relative offsets to discrete buckets: small offsets are exact (1 bucket per integer shift), medium offsets are pooled logarithmically (wider buckets further out), and all offsets beyond the max distance share the final bucket."
       controls={
         <ControlPanel title="Buckets" columns={3} collapsible={false}>
           <NumberField
-            label="buckets B"
+            label="buckets $B$"
             value={buckets}
             onChange={(v) => set({ buckets: v })}
             min={8}
@@ -111,7 +111,7 @@ export function T5RelativeBias() {
         { label: 'bucket at offset −10', value: String(atMinus10) },
         { label: 'bucket at offset −100', value: String(atMinus100) },
       ]}
-      caption="Left: Toeplitz bucket assignment matrix over 24 tokens. Each diagonal has constant relative distance, mapping to identical bucket indices. In causal mode, upper triangle values are omitted. Right: Bucket index against relative position (j − i). Offsets near zero show a 1:1 staircase, transitions to a logarithmic curve as distance increases, and plateaus for distances exceeding maxDistance."
+      caption="Left: Toeplitz bucket assignment matrix over 24 tokens. Each diagonal has constant relative distance, mapping to identical bucket indices. With bidirectional off (causal), the upper triangle $j > i$ is omitted. Right: bucket index against the relative offset $j - i$. Near zero each offset has its own bucket (a 1:1 staircase); further out the buckets widen logarithmically, and every offset beyond the max distance shares the last bucket."
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={matrix} />

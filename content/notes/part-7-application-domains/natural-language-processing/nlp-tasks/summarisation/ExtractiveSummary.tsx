@@ -94,7 +94,7 @@ export function ExtractiveSummary() {
       width="fill"
       height="auto"
       title="Extractive summarisation with maximal marginal relevance"
-      caption="Each sentence of the article gets a relevance score: its position, the cosine similarity of its TF-IDF vector to the article's mean vector (centroid), or its PageRank in the graph of sentence similarities (TextRank). MMR then picks k sentences one at a time, each maximising λ × relevance − (1 − λ) × its largest similarity to a sentence already picked. The first bar of each sentence is its relevance, the second its largest similarity to the other picks, and diamonds mark the picks. At λ = 1 the centroid scorer picks sentences 1 and 8, which say the same thing. Below about λ = 0.62 it replaces sentence 8 with one that adds content (sentence 3 from λ = 0.61), and below about λ = 0.47 with sentence 7, a side detail. ROUGE compares the picks, in article order, with the reference summary."
+      caption="Each sentence of the article gets a relevance score: its position, the cosine similarity of its TF-IDF vector to the article's mean vector (centroid), or its PageRank in the graph of sentence similarities (TextRank). MMR then picks $k$ sentences one at a time, each maximising $\lambda \times \text{relevance} - (1 - \lambda) \times$ its largest similarity to a sentence already picked. The first bar of each sentence is its relevance, the second its largest similarity to the other picks, and diamonds mark the picks. At $\lambda = 1$ the centroid scorer picks sentences 1 and 8, which say the same thing. Below about $\lambda = 0.62$ it replaces sentence 8 with one that adds content (sentence 3 from $\lambda = 0.61$), and below about $\lambda = 0.47$ with sentence 7, a side detail. ROUGE compares the picks, in article order, with the reference summary."
       controls={
         <>
           <Choice
@@ -105,7 +105,7 @@ export function ExtractiveSummary() {
             width="auto"
           />
           <NumberField
-            label="sentences k"
+            label="sentences $k$"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -115,7 +115,7 @@ export function ExtractiveSummary() {
             ladder={[1, 2, 3, 4]}
           />
           <NumberField
-            label="relevance weight λ"
+            label="relevance weight $\lambda$"
             value={values.lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}

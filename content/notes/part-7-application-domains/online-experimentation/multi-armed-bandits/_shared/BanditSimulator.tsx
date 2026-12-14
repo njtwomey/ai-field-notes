@@ -133,7 +133,7 @@ export function BanditSimulator({
       }
       return cartesian(curves.length > 0 ? [lines(curves)] : [], {
         figure: fig,
-        x: { label: 'round t', limits: [0, T] },
+        x: { label: 'round $t$', limits: [0, T] },
         y: { label: 'cumulative regret', limits: regretY },
       })
     },
@@ -193,7 +193,7 @@ export function BanditSimulator({
             onChange={(v) => set({ armCount: v })}
           />
           <Choice
-            label="horizon T"
+            label="horizon $T$"
             value={values.horizon}
             options={HORIZONS.map((v) => ({ value: v, label: v }))}
             onChange={(v) => set({ horizon: v })}
@@ -219,7 +219,7 @@ export function BanditSimulator({
           />
           {tuningKeys.includes('epsilon') && (
             <NumberField
-              label="ε (constant ε-greedy)"
+              label="$\varepsilon$ (constant $\varepsilon$-greedy)"
               value={eps}
               onChange={(v) => set({ epsilon: v })}
               min={0}
@@ -229,7 +229,7 @@ export function BanditSimulator({
           )}
           {tuningKeys.includes('decayC') && (
             <NumberField
-              label="c (decaying ε = min(1, cK/t))"
+              label="$c$ (decaying $\varepsilon = \min(1, cK/t)$)"
               value={c}
               onChange={(v) => set({ decayC: v })}
               min={0.5}
@@ -240,7 +240,7 @@ export function BanditSimulator({
           )}
           {tuningKeys.includes('etcM') && (
             <NumberField
-              label="m (explore-then-commit pulls per arm)"
+              label="$m$ (explore-then-commit pulls per arm)"
               value={m}
               onChange={(v) => set({ etcM: v })}
               min={1}

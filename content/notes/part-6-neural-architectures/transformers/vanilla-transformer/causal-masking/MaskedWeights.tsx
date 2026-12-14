@@ -31,8 +31,8 @@ export function MaskedWeights() {
         [heatmap(w, { x: POS, y: POS, smooth: 'cells', ramp: palette.sequential, range: [0, 1], label: 'weight' })],
         {
           figure: fig,
-          x: { label: 'key position j', limits: [-0.5, N - 0.5] },
-          y: { label: 'query position i', limits: [-0.5, N - 0.5] },
+          x: { label: 'key position $j$', limits: [-0.5, N - 0.5] },
+          y: { label: 'query position $i$', limits: [-0.5, N - 0.5] },
         },
       ),
     [w],
@@ -42,7 +42,7 @@ export function MaskedWeights() {
       width="fill"
       height="auto"
       title="Causal mask on attention weights"
-      caption="Each row is one query position and holds its softmax weights over the key positions; every row sums to 1. With the mask on, scores for keys after the query are set to −∞ before the softmax, so those weights are exactly 0 and the rest of the row is renormalised. Query 0 can attend only to itself."
+      caption="Each row is one query position and holds its softmax weights over the key positions; every row sums to 1. With the mask on, scores for keys after the query are set to $-\infty$ before the softmax, so those weights are exactly 0 and the rest of the row is renormalised. Query 0 can attend only to itself."
       controls={<Toggle label="causal mask" value={values.masked} onChange={(v) => set({ masked: v })} />}
       readouts={[
         { label: 'mean weight on future keys', value: formatNumber(future) },

@@ -49,7 +49,7 @@ export function PorterTrace() {
       height="auto"
       exportFormats={[]}
       title="Porter's algorithm, one rule at a time"
-      caption="Type a word or pick one. Each row is a rule that fired, with the measure m of the stem it left. A step whose longest matching suffix fails its condition does nothing, so 'argument' keeps its 'ment'. The lower table shows the stems of a group of related words: which ones the stemmer joins, and which it wrongly joins or leaves apart."
+      caption="Type a word or pick one. Each row is a rule that fired, with the measure $m$ of the stem it left. A step whose longest matching suffix fails its condition does nothing, so 'argument' keeps its 'ment'. The lower table shows the stems of a group of related words: which ones the stemmer joins, and which it wrongly joins or leaves apart."
       controls={
         <>
           <Select label="example" value={state.example} options={EXAMPLES} onChange={(v) => set({ example: v })} />

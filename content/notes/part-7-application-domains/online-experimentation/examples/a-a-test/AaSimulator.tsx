@@ -120,7 +120,7 @@ export function AaSimulator() {
               opacity: 0.75,
             },
           ]),
-          lines([{ name: 'N(0, 2p(1 − p)/n)', ...r.dCurve, colour: t.tab1, width: 2 }]),
+          lines([{ name: '$\\mathcal{N}(0, 2p(1 - p)/n)$', ...r.dCurve, colour: t.tab1, width: 2 }]),
         ],
         {
           figure: fig,
@@ -136,11 +136,11 @@ export function AaSimulator() {
       width="fill"
       height="auto"
       title="A thousand experiments with nothing to find"
-      caption="Each experiment splits n users per arm, both converting at the same rate p, and runs a two-sided two-proportion z-test. Left: the p-values are close to uniform, so the share below α is about α; drag the line labelled α. Right: the observed differences B − A, in percentage points, against the normal curve with standard deviation √(2p(1 − p)/n). Differences of this size are what chance alone produces."
+      caption="Each experiment splits $n$ users per arm, both converting at the same rate $p$, and runs a two-sided two-proportion $z$-test. Left: the p-values are close to uniform, so the share below $\alpha$ is about $\alpha$; drag the line labelled $\alpha$. Right: the observed differences B − A, in percentage points, against the normal curve with standard deviation $\sqrt{2p(1 - p)/n}$. Differences of this size are what chance alone produces."
       controls={
         <>
           <NumberField
-            label="users per arm n"
+            label="users per arm $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={500}
@@ -149,7 +149,7 @@ export function AaSimulator() {
             integer
           />
           <NumberField
-            label="conversion rate p"
+            label="conversion rate $p$"
             value={rate}
             onChange={(v) => set({ rate: v })}
             min={0.01}
@@ -166,7 +166,7 @@ export function AaSimulator() {
             integer
           />
           <NumberField
-            label="significance level α"
+            label="significance level $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -196,7 +196,7 @@ export function AaSimulator() {
               min={0.01}
               max={0.2}
               step={0.01}
-              label="α"
+              label="$\alpha$"
             />
           }
         />

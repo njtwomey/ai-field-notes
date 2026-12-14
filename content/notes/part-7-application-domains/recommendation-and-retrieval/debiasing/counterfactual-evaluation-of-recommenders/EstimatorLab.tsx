@@ -193,9 +193,9 @@ export function EstimatorLab() {
             })),
           ),
           lines([
-            { name: 'true value V(π)', x: [0.5, 5.5], y: [TRUE_VALUE, TRUE_VALUE], colour: t.fg, dash: 'dashed' },
+            { name: 'true value $V(\\pi)$', x: [0.5, 5.5], y: [TRUE_VALUE, TRUE_VALUE], colour: t.fg, dash: 'dashed' },
             {
-              name: 'production CTR V(π₀)',
+              name: 'production CTR $V(\\pi_0)$',
               x: [0.5, 5.5],
               y: [productionCtr, productionCtr],
               colour: t.muted,
@@ -231,7 +231,11 @@ export function EstimatorLab() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'clip threshold M', limits: [1, M_MAX] }, y: { label: 'error', limits: errorTop } },
+        {
+          figure: fig,
+          x: { label: 'clip threshold $M$', limits: [1, M_MAX] },
+          y: { label: 'error', limits: errorTop },
+        },
       ),
     [clipCurve, stats.ips.rmse, stats.snips.rmse, errorTop, t],
   )
@@ -244,7 +248,7 @@ export function EstimatorLab() {
       controls={
         <>
           <NumberField
-            label="propensity skew β"
+            label="propensity skew $\beta$"
             value={skew}
             onChange={(v) => set({ skew: v })}
             min={0}
@@ -260,7 +264,7 @@ export function EstimatorLab() {
             step={0.05}
           />
           <NumberField
-            label="clip threshold M"
+            label="clip threshold $M$"
             value={clip}
             onChange={(v) => set({ clip: v })}
             min={1}
@@ -268,7 +272,7 @@ export function EstimatorLab() {
             step={0.5}
           />
           <Choice
-            label="impressions per log n"
+            label="impressions per log $n$"
             value={size}
             options={SIZE_OPTIONS}
             onChange={(v) => set({ size: v })}
@@ -277,8 +281,8 @@ export function EstimatorLab() {
         </>
       }
       readouts={[
-        { label: 'true value V(π)', value: formatNumber(TRUE_VALUE) },
-        { label: 'production CTR V(π₀)', value: formatNumber(productionCtr) },
+        { label: 'true value $V(\\pi)$', value: formatNumber(TRUE_VALUE) },
+        { label: 'production CTR $V(\\pi_0)$', value: formatNumber(productionCtr) },
         {
           label: 'smallest propensity, largest weight',
           value: `${formatNumber(Math.min(...logging))}, ${formatNumber(maxWeight)}`,
@@ -288,7 +292,7 @@ export function EstimatorLab() {
           value: `${formatNumber(stats[key].bias)}, ${formatNumber(stats[key].sd)}, ${formatNumber(stats[key].rmse)}`,
         })),
       ]}
-      caption="A production recommender shows one of six items on each of four product pages, with probabilities set by item popularity alone; the propensity skew β sharpens them. A new recommender, which follows the true click rates, is evaluated from 200 simulated logs. Top: the 200 estimates from each estimator against the true click rate of the new recommender (dashed ink) and the production click rate (dashed grey), which is what the log’s own average reports. Bottom: bias, spread and RMSE of clipped IPS as the clip threshold M varies; drag the guide to set M. The reward model used by the direct method and doubly robust blends the true click rates with a model that ignores the page; misspecification 1 is the page-blind model. Raise the skew and IPS spreads out; clip hard and the estimate falls below the truth; misspecify the model and the direct method is confidently wrong while doubly robust stays centred."
+      caption="A production recommender shows one of six items on each of four product pages, with probabilities set by item popularity alone; the propensity skew $\beta$ sharpens them. A new recommender, which follows the true click rates, is evaluated from 200 simulated logs. Top: the 200 estimates from each estimator against the true click rate of the new recommender (dashed ink) and the production click rate (dashed grey), which is what the log’s own average reports. Bottom: bias, spread and RMSE of clipped IPS as the clip threshold $M$ varies; drag the line labelled $M$ to set it. The reward model used by the direct method and doubly robust blends the true click rates with a model that ignores the page; misspecification 1 is the page-blind model. Raise the skew and IPS spreads out; clip hard and the estimate falls below the truth; misspecify the model and the direct method is confidently wrong while doubly robust stays centred."
     >
       <div className="grid gap-4">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={buildStrip} />
@@ -304,7 +308,7 @@ export function EstimatorLab() {
               min={1}
               max={M_MAX}
               step={0.5}
-              label="M"
+              label="$M$"
             />
           }
         />

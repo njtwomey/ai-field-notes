@@ -56,13 +56,13 @@ export function UnitMismatch() {
         [
           lines([
             { name: 'false-positive rate', x: curve.ms, y: curve.rate, colour: t.tab0, width: 2 },
-            { name: 'α', x: [1, M_MAX], y: [curve.a, curve.a], colour: t.tab1, dash: 'dashed', width: 2 },
+            { name: '$\\alpha$', x: [1, M_MAX], y: [curve.a, curve.a], colour: t.tab1, dash: 'dashed', width: 2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'page views per user, m', limits: [1, M_MAX] },
-          y: { label: 'P(significant A/A test)', limits: yRange },
+          x: { label: 'page views per user, $m$', limits: [1, M_MAX] },
+          y: { label: '$P$(significant A/A test)', limits: yRange },
         },
       ),
     [curve, yRange, t],
@@ -73,11 +73,11 @@ export function UnitMismatch() {
       width="fill"
       height="auto"
       title="A/A false positives when the analysis unit is finer than the randomisation unit"
-      caption="Users are randomised, but the test treats each of a user's m page views as an independent observation. Views of one user are correlated with intra-user correlation ρ, so the naive standard error is too small by a factor √(1 + (m − 1)ρ). The curve is the resulting probability that an A/A test is declared significant. Drag the line labelled m, or use its slider, to change the number of views per user."
+      caption="Users are randomised, but the test treats each of a user's $m$ page views as an independent observation. Views of one user are correlated with intra-user correlation $\rho$, so the naive standard error is too small by a factor $\sqrt{1 + (m - 1)\rho}$. The curve is the resulting probability that an A/A test is declared significant. Drag the line labelled $m$, or use its slider, to change the number of views per user."
       controls={
         <>
           <NumberField
-            label="page views per user, m"
+            label="page views per user, $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={1}
@@ -86,18 +86,18 @@ export function UnitMismatch() {
             integer
           />
           <NumberField
-            label="intra-user correlation ρ"
+            label="intra-user correlation $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0}
             max={0.5}
             step={0.01}
           />
-          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Choice label="$\alpha$" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
         </>
       }
       readouts={[
-        { label: 'design effect 1 + (m − 1)ρ', value: formatNumber(deff) },
+        { label: 'design effect $1 + (m - 1)\\rho$', value: formatNumber(deff) },
         { label: 'naive se ÷ true se', value: formatNumber(1 / Math.sqrt(deff)) },
         { label: 'A/A false-positive rate', value: formatNumber(falsePositiveRate(m, rho, Number(alpha))) },
       ]}
@@ -114,7 +114,7 @@ export function UnitMismatch() {
             min={1}
             max={M_MAX}
             step={1}
-            label="m"
+            label="$m$"
           />
         }
       />

@@ -8,10 +8,10 @@ import { linspace, toFlat } from 'omai-engine/tensor'
 
 // Minimal sample sizes: a line, a homography, the seven- and eight-point fundamental matrix.
 const MODELS = [
-  { s: 2, name: 's = 2 (line)' },
-  { s: 4, name: 's = 4 (homography)' },
-  { s: 7, name: 's = 7 (fundamental, 7-point)' },
-  { s: 8, name: 's = 8 (fundamental, 8-point)' },
+  { s: 2, name: '$s = 2$ (line)' },
+  { s: 4, name: '$s = 4$ (homography)' },
+  { s: 7, name: '$s = 7$ (fundamental, 7-point)' },
+  { s: 8, name: '$s = 8$ (fundamental, 8-point)' },
 ]
 
 const iterations = (p: number, w: number, s: number) => Math.log(1 - p) / Math.log(1 - w ** s)
@@ -41,8 +41,8 @@ export function RansacIterations() {
     (fig: Figure) =>
       cartesian([lines(MODELS.map((m, i) => ({ name: m.name, x: W, y: curves[i], colour: slotColour(tk, i) })))], {
         figure: fig,
-        x: { label: 'inlier ratio w', limits: [0.1, 0.95] },
-        y: { label: 'samples N', scale: 'log', limits: yRange },
+        x: { label: 'inlier ratio $w$', limits: [0.1, 0.95] },
+        y: { label: 'samples $N$', scale: 'log', limits: yRange },
       }),
     [curves, yRange, tk],
   )
@@ -53,11 +53,11 @@ export function RansacIterations() {
       width="fill"
       height="auto"
       title="How many RANSAC samples are enough"
-      caption="The number of random minimal samples N = log(1 − p) / log(1 − wˢ) needed to draw at least one sample of s inliers with probability p, when a fraction w of the correspondences are inliers. Drag the vertical line to set w. The cost explodes as w falls, and faster for larger s: at w = 0.3 a homography needs about 566 samples and an 8-point fundamental matrix about 70,000."
+      caption="The number of random minimal samples $N = \log(1 - p) / \log(1 - w^s)$ needed to draw at least one sample of $s$ inliers with probability $p$, when a fraction $w$ of the correspondences are inliers. Drag the vertical line to set $w$. The cost explodes as $w$ falls, and faster for larger $s$: at $w = 0.3$ and $p = 0.99$ a homography needs about 566 samples and an 8-point fundamental matrix about 70,000."
       controls={
         <>
           <NumberField
-            label="inlier ratio w"
+            label="inlier ratio $w$"
             value={values.w}
             onChange={(v) => set({ w: v })}
             min={0.1}
@@ -66,7 +66,7 @@ export function RansacIterations() {
             format={(v) => v.toFixed(2)}
           />
           <NumberField
-            label="success probability p"
+            label="success probability $p$"
             value={values.p}
             onChange={(v) => set({ p: v })}
             min={0.9}
@@ -77,7 +77,7 @@ export function RansacIterations() {
         </>
       }
       readouts={MODELS.map((m) => ({
-        label: `N for s = ${m.s}`,
+        label: `$N$ for $s = ${m.s}$`,
         value: Math.ceil(iterations(values.p, values.w, m.s)).toLocaleString('en-GB'),
       }))}
     >
@@ -94,7 +94,7 @@ export function RansacIterations() {
             min={0.1}
             max={0.95}
             step={0.01}
-            label="w"
+            label="$w$"
           />
         }
       />

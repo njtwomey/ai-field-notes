@@ -88,10 +88,17 @@ export function LogitGrowth() {
     [runs, stale, values.steps, t],
   )
   const buildLogits = useMemo(
-    () => panel('attentionLogit', 'largest |q·k| / √dₕ', 'attention logits', true, [1, 1e4]),
+    () =>
+      panel(
+        'attentionLogit',
+        'largest $|\\mathbf{q} \\cdot \\mathbf{k}| / \\sqrt{d_h}$',
+        'attention logits',
+        true,
+        [1, 1e4],
+      ),
     [panel],
   )
-  const buildLogZ = useMemo(() => panel('logZ', 'mean log Z', 'output log normaliser', false, [0, 8]), [panel])
+  const buildLogZ = useMemo(() => panel('logZ', 'mean $\\log Z$', 'output log normaliser', false, [0, 8]), [panel])
   const buildLoss = useMemo(() => panel('loss', 'nats per character', 'held-out loss', false, [2, 4]), [panel])
 
   const readout = (c: CharCurves | undefined, key: 'attentionLogit' | 'logZ' | 'loss') =>
@@ -102,7 +109,7 @@ export function LogitGrowth() {
       height="auto"
       title="Attention logits grow and log Z drifts; weight decay and z-loss hold them"
       purpose="Raise the learning rate to make the plain run's attention logits grow, and set the remedies of the second run to see which quantity each one holds."
-      caption={`The toy model of the schedules figure (one block of width 16, two heads, next-character prediction on nursery rhymes) trained twice in the worker at the same learning rate, after a 10-step warmup, with batches of 8 windows. The plain run uses AdamW (β₂ = 0.95) with no weight decay; the second adds decoupled weight decay, a z-loss on the output logits and, if set, a soft cap c·tanh(s/c) on the attention logits. First panel: the largest attention logit on 32 fixed windows, on a log scale. In the plain run at a high rate it grows by two orders of magnitude, the softmax saturates and the loss stalls; a diamond marks a run whose loss stopped being finite. Weight decay keeps the query and key weights, and with them the logits, bounded. Second panel: the mean log normaliser of the output softmax. The cross-entropy does not constrain it, so in the plain run it settles near 5 and stays there; the z-loss pulls it towards 0. The z-loss coefficient here is 100 times PaLM's 10⁻⁴, because the run is 150 steps rather than hundreds of thousands. Third panel: the held-out loss.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`The toy model of the schedules figure (one block of width 16, two heads, next-character prediction on nursery rhymes) trained twice in the worker at the same learning rate, after a 10-step warmup, with batches of 8 windows. The plain run uses AdamW ($\\beta_2 = 0.95$) with no weight decay; the second adds decoupled weight decay, a z-loss on the output logits and, if set, a soft cap $c \\tanh(s/c)$ on the attention logits. First panel: the largest attention logit on 32 fixed windows, on a log scale. In the plain run at a high rate it grows by two orders of magnitude, the softmax saturates and the loss stalls; a diamond marks a run whose loss stopped being finite. Weight decay keeps the query and key weights, and with them the logits, bounded. Second panel: the mean log normaliser of the output softmax. The cross-entropy does not constrain it, so in the plain run it settles near 5 and stays there; the z-loss pulls it towards 0. The z-loss coefficient here is 100 times PaLM's $10^{-4}$, because the run is 150 steps rather than hundreds of thousands. Third panel: the held-out loss.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
@@ -125,7 +132,7 @@ export function LogitGrowth() {
             ladder={[60, 150, 300]}
           />
           <NumberField
-            label="weight decay λ (remedies)"
+            label="weight decay $\lambda$ (remedies)"
             value={values.weightDecay}
             onChange={(v) => set({ weightDecay: v })}
             min={0}
@@ -143,7 +150,7 @@ export function LogitGrowth() {
             ladder={[0, 1e-4, 1e-3, 1e-2]}
           />
           <NumberField
-            label="attention soft cap c, 0 for none (remedies)"
+            label="attention soft cap $c$, 0 for none (remedies)"
             value={values.softCap}
             onChange={(v) => set({ softCap: Math.max(0, v) })}
             min={0}

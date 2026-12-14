@@ -63,7 +63,7 @@ export function RopeDecay() {
       width="fill"
       height="auto"
       title="Long-term decay of rotary scores"
-      caption="The decay bound is the mean over $j$ of the modulus of $S_j$ from Su et al.'s argument, normalised to 1 at distance 0; it bounds how large a rotary score can be at each distance. The second curve is the rotated score of a query with an identical key at distance $r$, when every pair contributes equally. Both fall with distance, with ripples. A larger base slows every rotation, so the fall is slower and reaches further."
+      caption="The decay bound is the mean over $j$ of the modulus of $S_j$ from Su et al.'s argument, normalised to 1 at distance 0; it bounds how large a rotary score can be at each distance. The second curve is the rotated score of a query with an identical key at distance $m - n$, when every pair contributes equally. Both fall with distance, with ripples. A larger base slows every rotation, so the fall is slower and reaches further."
       controls={
         <>
           <NumberField

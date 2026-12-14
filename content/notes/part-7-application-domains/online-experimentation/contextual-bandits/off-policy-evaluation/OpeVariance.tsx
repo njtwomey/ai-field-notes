@@ -28,7 +28,7 @@ const SIZE_OPTIONS: { value: Size; label: string }[] = SIZES.map((v) => ({
 }))
 const MODELS: { value: RewardModel; label: string }[] = [
   { value: 'constant', label: 'constant per arm (wrong)' },
-  { value: 'linear', label: 'linear in x (right)' },
+  { value: 'linear', label: 'linear in $x$ (right)' },
 ]
 const ESTIMATORS: { key: Key; label: string; short: string; slot: number }[] = [
   { key: 'ips', label: 'IPS', short: 'IPS', slot: 0 },
@@ -98,7 +98,7 @@ export function OpeVariance() {
         ],
         {
           figure: fig,
-          x: { label: 'logging exploration ε', limits: [0, 1] },
+          x: { label: 'logging exploration $\\varepsilon$', limits: [0, 1] },
           y: { label: 'RMSE', scale: 'log', limits: rmseRange },
         },
       ),
@@ -119,7 +119,7 @@ export function OpeVariance() {
           ),
           lines([
             {
-              name: 'true value V(π)',
+              name: 'true value $V(\\pi)$',
               x: [0.5, 4.5],
               y: [BEST_VALUE, BEST_VALUE],
               colour: tk.fg,
@@ -136,7 +136,7 @@ export function OpeVariance() {
             ticks: { interval: 1 },
             format: (v) => (Number.isInteger(v) ? (ESTIMATORS[v - 1]?.short ?? '') : ''),
           },
-          y: { label: 'estimate of V(π)', limits: stripRange },
+          y: { label: 'estimate of $V(\\pi)$', limits: stripRange },
         },
       ),
     [reps, stripRange, tk],
@@ -148,18 +148,23 @@ export function OpeVariance() {
       width="fill"
       height="auto"
       title="Estimator error and overlap"
-      caption="A target policy (the best policy for three arms whose mean reward is linear in a context x) is evaluated from logs of a policy that plays a poor arm with probability 1 − ε and a uniformly random arm otherwise. With small ε the target's actions are rarely logged, so importance weights reach 3/ε. Left: root-mean-squared error of each estimator over 120 simulated logs, on a log scale; drag the guide to set ε. Right: the 120 estimates at that ε against the true value. IPS is unbiased but its spread explodes as overlap shrinks, and it can exceed 1. SNIPS trades a small bias for much less spread. The direct method (DM) with a constant-per-arm model is stable but biased whatever ε; with the correct linear model it is nearly exact. Doubly robust (DR) corrects the model's bias with weighted residuals, so it inherits IPS's variance only in proportion to the residuals."
+      caption="A target policy (the best policy for three arms whose mean reward is linear in a context $x$) is evaluated from logs of a policy that plays a poor arm with probability $1 - \varepsilon$ and a uniformly random arm otherwise. With small $\varepsilon$ the target's actions are rarely logged, so importance weights reach $3/\varepsilon$. Left: root-mean-squared error of each estimator over 120 simulated logs, on a log scale; drag the guide to set $\varepsilon$. Right: the 120 estimates at that $\varepsilon$ against the true value. IPS is unbiased but its spread explodes as overlap shrinks, and it can exceed 1. SNIPS trades a small bias for much less spread. The direct method (DM) with a constant-per-arm model is stable but biased whatever $\varepsilon$; with the correct linear model it is nearly exact. Doubly robust (DR) corrects the model's bias with weighted residuals, so it inherits IPS's variance only in proportion to the residuals."
       controls={
         <>
           <NumberField
-            label="logging exploration ε"
+            label="logging exploration $\varepsilon$"
             value={state.eps}
             onChange={(v) => set({ eps: v })}
             min={0.02}
             max={1}
             step={0.01}
           />
-          <Select label="logged rows n" value={state.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />
+          <Select
+            label="logged rows $n$"
+            value={state.size}
+            options={SIZE_OPTIONS}
+            onChange={(v) => set({ size: v })}
+          />
           <Select
             label="reward model (DM, DR)"
             value={state.model}
@@ -178,7 +183,7 @@ export function OpeVariance() {
         </>
       }
       readouts={[
-        { label: 'true value V(π)', value: formatNumber(BEST_VALUE) },
+        { label: 'true value $V(\\pi)$', value: formatNumber(BEST_VALUE) },
         ...ESTIMATORS.map(({ key, label }) => {
           const xs = reps.map((r) => r[key])
           const m = meanOf(xs)
@@ -186,7 +191,7 @@ export function OpeVariance() {
           return { label: `${label}: bias, sd`, value: `${formatNumber(m - BEST_VALUE)}, ${formatNumber(sd)}` }
         }),
         { label: 'effective sample size (mean)', value: `${formatNumber(ess)} of ${n}` },
-        { label: 'largest weight 3/ε', value: formatNumber(3 / state.eps) },
+        { label: 'largest weight $3/\\varepsilon$', value: formatNumber(3 / state.eps) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
@@ -203,7 +208,7 @@ export function OpeVariance() {
               min={0.02}
               max={1}
               step={0.01}
-              label="ε"
+              label="$\varepsilon$"
             />
           }
         />

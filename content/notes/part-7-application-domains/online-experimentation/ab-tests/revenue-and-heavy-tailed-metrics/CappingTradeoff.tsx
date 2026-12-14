@@ -85,7 +85,7 @@ export function CappingTradeoff() {
       width="fill"
       height="auto"
       title="What capping revenue buys and costs"
-      caption="Revenue per user is zero for non-buyers and log-normal for buyers. Capping each user's revenue at c cuts the variance, but a change in the capped mean is smaller than the change in the true mean. The users needed for fixed power scale as variance ÷ effect², shown relative to no cap (1 = no gain; below 1 = capping helps). When the treatment raises purchase values, much of the effect sits in the tail that the cap removes; when it raises the purchase rate, the capped metric keeps most of it. Drag the line labelled cap, or use its slider; 0% means no cap."
+      caption="Revenue per user is zero for non-buyers and log-normal for buyers. Capping each user's revenue at $c$ cuts the variance, but a change in the capped mean is smaller than the change in the true mean. The users needed for fixed power scale as $\text{variance} / \text{effect}^2$, shown relative to no cap (1 = no gain; below 1 = capping helps). When the treatment raises purchase values, much of the effect sits in the tail that the cap removes; when it raises the purchase rate, the capped metric keeps most of it. Drag the line labelled cap, or use its slider; 0% means no cap."
       controls={
         <>
           <NumberField
@@ -97,7 +97,7 @@ export function CappingTradeoff() {
             step={0.25}
           />
           <NumberField
-            label="purchase rate p"
+            label="purchase rate $p$"
             value={state.p}
             onChange={(v) => set({ p: v })}
             min={0.01}
@@ -105,7 +105,7 @@ export function CappingTradeoff() {
             step={0.01}
           />
           <NumberField
-            label="log-normal σ of purchase value"
+            label="log-normal $\sigma$ of purchase value"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.4}

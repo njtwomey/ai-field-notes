@@ -136,7 +136,7 @@ export function SuccessiveElimination() {
         ],
         {
           figure: fig,
-          x: { label: 'round s (samples per surviving arm)', limits: boundsX },
+          x: { label: 'round $s$ (samples per surviving arm)', limits: boundsX },
           y: { label: 'confidence bounds', limits: [0, 1] },
         },
       ),
@@ -182,11 +182,11 @@ export function SuccessiveElimination() {
       width="fill"
       height="auto"
       title="Successive elimination"
-      caption="Five Bernoulli arms with draggable true means. In each round every surviving arm is sampled once, and each gets a Hoeffding interval whose width shrinks like √(log(s²/δ)/s). An arm is dropped when its upper bound falls below the highest lower bound. Arms far from the best go early; the runner-up survives longest, and its gap sets the total cost. The bars show where the samples went. Uniform sampling on the same data needs every arm to be sampled until the closest pair separates."
+      caption="Five Bernoulli arms with draggable true means. In each round every surviving arm is sampled once, and each gets a Hoeffding interval whose width shrinks like $\sqrt{\log(s^2/\delta)/s}$ after $s$ samples, with $\delta$ the error probability. An arm is dropped when its upper bound falls below the highest lower bound. Arms far from the best go early; the runner-up survives longest, and its gap sets the total cost. The bars show where the samples went. Uniform sampling on the same data needs every arm to be sampled until the closest pair separates."
       controls={
         <>
           <NumberField
-            label="error probability δ"
+            label="error probability $\delta$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0.001}
@@ -211,7 +211,7 @@ export function SuccessiveElimination() {
         { label: 'samples, successive elimination', value: samples.toLocaleString() },
         { label: 'samples, uniform with the same intervals', value: (k * result.uniformStop).toLocaleString() },
         { label: 'elimination rounds', value: result.eliminated.map((e, i) => `${i + 1}: ${e}`).join(', ') },
-        { label: 'complexity H = Σ 1/Δᵢ²', value: formatNumber(complexity) },
+        { label: 'complexity $H = \\sum_i 1/\\Delta_i^2$', value: formatNumber(complexity) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">

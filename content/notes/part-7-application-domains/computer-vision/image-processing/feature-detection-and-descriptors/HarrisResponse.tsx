@@ -99,13 +99,13 @@ export function HarrisResponse() {
       width="fill"
       height="auto"
       title="Corner response from the structure tensor"
-      caption="Left: the test image. Right: the corner response at every pixel, with detected corners (local maxima above the threshold) as diamonds. Harris's R = det M − k (tr M)² is positive at corners, negative along edges (one large eigenvalue) and near zero on flat regions. Raising k makes the detector stricter: points where one eigenvalue dominates turn negative. Shi–Tomasi uses the smaller eigenvalue, which is never negative. A wider integration window σ blurs the response and merges nearby corners."
+      caption="Left: the test image. Right: the corner response at every pixel, with detected corners (local maxima above the threshold) as diamonds. Harris's $R = \det M - k (\operatorname{tr} M)^2$ is positive at corners, negative along edges (one large eigenvalue) and near zero on flat regions. Raising $k$ makes the detector stricter: points where one eigenvalue dominates turn negative. Shi–Tomasi uses the smaller eigenvalue, which is never negative. A wider integration window $\sigma$ blurs the response and merges nearby corners."
       controls={
         <>
           <Choice label="response" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
           {harris ? (
             <NumberField
-              label="Harris k"
+              label="Harris $k$"
               value={values.k}
               onChange={(v) => set({ k: v })}
               min={0.01}
@@ -115,7 +115,7 @@ export function HarrisResponse() {
             />
           ) : null}
           <NumberField
-            label="window σ (pixels)"
+            label="window $\sigma$ (pixels)"
             value={values.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.7}
@@ -124,7 +124,7 @@ export function HarrisResponse() {
             format={(v) => v.toFixed(1)}
           />
           <NumberField
-            label="threshold (fraction of max |R|)"
+            label="threshold (fraction of max $|R|$)"
             value={values.frac}
             onChange={(v) => set({ frac: v })}
             min={0.01}

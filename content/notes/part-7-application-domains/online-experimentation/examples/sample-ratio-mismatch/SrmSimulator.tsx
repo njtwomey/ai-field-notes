@@ -123,7 +123,7 @@ export function SrmSimulator() {
           lines([
             { name: 'expected SRM p-value', x: curves.x, y: curves.srm, colour: t.tab0, width: 2 },
             {
-              name: `SRM threshold (p = ${SRM_ALPHA})`,
+              name: `SRM threshold ($p = ${SRM_ALPHA}$)`,
               x: [0, 100 * LOSS_MAX],
               y: [SRM_ALPHA, SRM_ALPHA],
               colour: t.tab2,

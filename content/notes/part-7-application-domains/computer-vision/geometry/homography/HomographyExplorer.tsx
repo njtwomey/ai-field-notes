@@ -142,8 +142,8 @@ export function HomographyExplorer() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x′', limits: X_RANGE },
-        y: { label: 'y′', limits: Y_RANGE },
+        x: { label: "$x'$", limits: X_RANGE },
+        y: { label: "$y'$", limits: Y_RANGE },
       })
     },
     [H, corners, tk],

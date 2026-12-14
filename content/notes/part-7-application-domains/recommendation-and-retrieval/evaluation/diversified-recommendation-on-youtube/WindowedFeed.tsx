@@ -136,7 +136,7 @@ export function WindowedFeed() {
       controls={
         <>
           <NumberField
-            label="α (off-diagonal scale)"
+            label="$\alpha$ (off-diagonal scale)"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}
@@ -145,7 +145,7 @@ export function WindowedFeed() {
             ladder={[0.5, 0.9, 1.5]}
           />
           <NumberField
-            label="σ (similarity width)"
+            label="$\sigma$ (similarity width)"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.1}
@@ -154,7 +154,7 @@ export function WindowedFeed() {
             ladder={[0.4, 0.8, 1.2]}
           />
           <NumberField
-            label="window size k"
+            label="window size $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -174,7 +174,7 @@ export function WindowedFeed() {
           value: `${formatNumber(BY_QUALITY.slice(0, 8).reduce((s, i) => s + VIDEOS[i].q, 0) / 8)}, ${formatNumber(feed.slice(0, 8).reduce((s, i) => s + VIDEOS[i].q, 0) / 8)}`,
         },
       ]}
-      caption="Thirty-two candidate videos in four topics; the pointwise scorer rates basketball highest, so sorting by quality opens the feed with a run of basketball. The DPP feed is built as YouTube built it: a greedy most-likely set of k videos for the top window, then the next k from the rest, and so on. Distances are Jaccard distances between the videos' tokens. With k = 1 each window is the single best video, which is the sorted feed again. Raising α or σ strengthens the repulsion; α above 1 can make the kernel non-PSD, and negative eigenvalues are then set to zero."
+      caption="Thirty-two candidate videos in four topics; the pointwise scorer rates basketball highest, so sorting by quality opens the feed with a run of basketball. The DPP feed is built as YouTube built it: a greedy most-likely set of $k$ videos for the top window, then the next $k$ from the rest, and so on. Distances are Jaccard distances between the videos' tokens. With $k = 1$ each window is the single best video, which is the sorted feed again. Raising $\alpha$ or $\sigma$ strengthens the repulsion; $\alpha$ above 1 can make the kernel non-PSD, and negative eigenvalues are then set to zero."
     >
       <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={build} />
     </FigureFrame>

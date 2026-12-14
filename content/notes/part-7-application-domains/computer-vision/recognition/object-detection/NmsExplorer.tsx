@@ -119,8 +119,8 @@ export function NmsExplorer() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x', limits: [0, 11] },
-          y: { label: 'y', limits: [0, 7.5] },
+          x: { label: '$x$', limits: [0, 11] },
+          y: { label: '$y$', limits: [0, 7.5] },
         },
       )
     },
@@ -132,7 +132,7 @@ export function NmsExplorer() {
       width="fill"
       height="auto"
       title="Greedy and soft non-maximum suppression"
-      caption="Ten candidate boxes around three objects; kept boxes are drawn solid with their score. People A and B stand close together, so their best boxes overlap with IoU 0.35. Greedy NMS keeps the highest-scoring box, deletes every remaining box whose IoU with it exceeds the IoU threshold, and repeats. At a threshold of 0.3 the best box for B is deleted by A's box, and a worse box for B survives instead. At 0.7 duplicates of A and C survive. Soft-NMS deletes nothing: it multiplies each remaining score by exp(−IoU² / σ) for every box kept before it, and the score threshold then removes the duplicates. B's best box falls only from 0.90 to 0.70, while the duplicates of A, B and C fall below 0.25."
+      caption="Ten candidate boxes around three objects; kept boxes are drawn solid with their score. People A and B stand close together, so their best boxes overlap with IoU 0.35. Greedy NMS keeps the highest-scoring box, deletes every remaining box whose IoU with it exceeds the IoU threshold, and repeats. At a threshold of 0.3 the best box for B is deleted by A's box, and a worse box for B survives instead. At 0.7 duplicates of A and C survive. Soft-NMS deletes nothing: it multiplies each remaining score by $\exp(-\mathrm{IoU}^2/\sigma)$ for every box kept before it, and the score threshold then removes the duplicates. B's best box falls only from 0.90 to 0.70, while the duplicates of A, B and C fall below 0.25."
       controls={
         <>
           <Choice
@@ -154,7 +154,7 @@ export function NmsExplorer() {
             />
           ) : (
             <NumberField
-              label="decay width σ"
+              label="decay width $\sigma$"
               value={sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.05}

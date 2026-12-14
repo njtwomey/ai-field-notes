@@ -153,7 +153,7 @@ export function LoopSimulation() {
       controls={
         <>
           <NumberField
-            label="exploration share ε"
+            label="exploration share $\varepsilon$"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0.05}
@@ -174,7 +174,7 @@ export function LoopSimulation() {
         { label: 'click rate', value: formatNumber(traces.ctr.regret[t - 1]) },
         { label: 'with exploration', value: formatNumber(traces.explore.regret[t - 1]) },
       ]}
-      caption="Forty items with hidden appeal; each round a hundred users see a five-item slate with position bias π(k) = 1/k, and the system re-ranks from the clicks it has logged. Ranking by total clicks locks in at once: the items with a head start are the only ones ever shown, they collect all the clicks, and exposure stays concentrated (Gini near 0.9). Ranking by click rate lets a shown item whose rate falls be replaced by an untried one, so more items get a chance. Random exploration shows every item; it lowers concentration and, depending on the seed, costs or saves reward. Regret is the expected clicks lost per user against always showing the five best items. Play to watch the exposure concentrate round by round, or step through the rounds with the arrows; change the seed to redraw the items."
+      caption="Forty items with hidden appeal; each round a hundred users see a five-item slate with position bias $\pi(k) = 1/k$ at slot $k$, and the system re-ranks from the clicks it has logged. Ranking by total clicks locks in at once: the items with a head start are the only ones ever shown, they collect all the clicks, and exposure stays concentrated (Gini near 0.9). Ranking by click rate lets a shown item whose rate falls be replaced by an untried one, so more items get a chance. Random exploration shows every item; it lowers concentration and, depending on the seed, costs or saves reward. Regret is the expected clicks lost per user against always showing the five best items. Play to watch the exposure concentrate round by round, or step through the rounds with the player's step buttons; change the seed to redraw the items."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

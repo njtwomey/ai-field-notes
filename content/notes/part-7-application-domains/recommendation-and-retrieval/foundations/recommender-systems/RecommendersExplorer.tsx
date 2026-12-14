@@ -84,7 +84,7 @@ export function RecommendersExplorer() {
       ]
       return cartesian(sets.length ? [points(sets)] : [], {
         figure: fig,
-        title: 'Joint PCA embedding space (users: gold, items: blue)',
+        title: 'Joint PCA embedding space (users: orange, items: blue)',
         x: { label: 'Latent PC 1', limits: MAP_RANGE },
         y: { label: 'Latent PC 2', limits: MAP_RANGE },
       })
@@ -160,7 +160,7 @@ export function RecommendersExplorer() {
         ...(stale ? [{ label: 'Training', value: `${Math.round(job.progress * 100)}%` }] : []),
       ]}
       caption={
-        'Interactive Recommender Systems (Rendle et al., 2009; Koren et al., 2009). Left: joint 2D PCA projection of user representations (gold dots) and item representations (blue dots). Right: evaluation curves showing Recall@10 and NDCG@10 on held-out user interactions. As Bayesian Personalised Ranking (BPR) optimises pairwise margins, users and their preferred items pull together in latent factor space.'
+        'Interactive Recommender Systems (Rendle et al., 2009; Koren et al., 2009). Left: joint 2D PCA projection of user representations (orange dots) and item representations (blue dots). Right: evaluation curves showing Recall@10 and NDCG@10 on held-out user interactions. As Bayesian Personalised Ranking (BPR) optimises pairwise margins, users and their preferred items pull together in latent factor space.'
       }
     >
       <div className="grid gap-4 md:grid-cols-2">

@@ -57,7 +57,7 @@ export function WarmUp() {
       width="fill"
       height="auto"
       title="Warming up a new item"
-      caption="An idealised linear-Gaussian model of a new item's latent vector. A collaborative ID embedding starts at the prior (it knows nothing) and improves as ratings arrive. A pure content embedding is available at once but never improves, because it does not use the item's ratings; its error is the part of the item's taste profile the features cannot explain. A hybrid starts from the content estimate and refines it with the ratings, so it is best at every count. Raise the feature quality to shrink the content error; step the number of ratings with the arrows."
+      caption="An idealised linear-Gaussian model of a new item's latent vector. A collaborative ID embedding starts at the prior (it knows nothing) and improves as ratings arrive. A pure content embedding is available at once but never improves, because it does not use the item's ratings; its error is the part of the item's taste profile the features cannot explain. A hybrid starts from the content estimate and refines it with the ratings, so it is best at every count. Raise the feature quality to shrink the content error; drag the line labelled $n$, or use its slider, to set the number of ratings."
       controls={
         <>
           <NumberField
@@ -69,7 +69,7 @@ export function WarmUp() {
             step={0.05}
           />
           <NumberField
-            label="rating noise σ"
+            label="rating noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}
@@ -106,7 +106,7 @@ export function WarmUp() {
             min={0}
             max={N_MAX}
             step={1}
-            label="n"
+            label="$n$"
           />
         }
       />

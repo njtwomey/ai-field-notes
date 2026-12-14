@@ -130,7 +130,7 @@ export function WinnersCurse() {
         ],
         {
           figure: fig,
-          x: { label: 'estimated effect θ̂', limits: xRange },
+          x: { label: 'estimated effect $\\hat{\\theta}$', limits: xRange },
           y: { label: 'density', limits: yRange },
         },
       ),
@@ -142,11 +142,11 @@ export function WinnersCurse() {
       width="fill"
       height="auto"
       title="Significant estimates overstate the effect"
-      caption="4,000 replications of the same A/B test with n users per arm. Each bar counts estimates of the difference in means (in units of the outcome's standard deviation). Only the orange tails reach significance. When power is low, those tails sit far from the true effect: the average significant estimate is several times too large, and some point the wrong way. Drag the true effect or raise n to watch the exaggeration shrink towards 1."
+      caption="4,000 replications of the same A/B test with $n$ users per arm. Each bar counts estimates of the difference in means (in units of the outcome's standard deviation). Only the orange tails reach significance. When power is low, those tails sit far from the true effect: the average significant estimate is several times too large, and some point the wrong way. Drag the true effect or raise $n$ to watch the exaggeration shrink towards 1."
       controls={
         <>
           <NumberField
-            label="true effect θ"
+            label="true effect $\theta$"
             value={effect}
             onChange={(v) => set({ effect: v })}
             min={0.02}
@@ -154,7 +154,7 @@ export function WinnersCurse() {
             step={0.01}
           />
           <NumberField
-            label="users per arm n"
+            label="users per arm $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -162,12 +162,12 @@ export function WinnersCurse() {
             step={10}
             integer
           />
-          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Choice label="$\alpha$" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
       readouts={[
-        { label: 'standard error s', value: formatNumber(s) },
+        { label: 'standard error $s$', value: formatNumber(s) },
         { label: 'power', value: `${formatNumber(exact.power)} (sim ${formatNumber(r.power)})` },
         { label: 'type S rate', value: `${formatNumber(exact.typeS)} (sim ${formatNumber(r.typeS)})` },
         {

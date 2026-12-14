@@ -136,7 +136,7 @@ export function ComputationTree() {
       height="auto"
       exportFormats={[]}
       title="Embedding one node with two layers"
-      caption="To embed node A, collect nodes one and two hops away. A type-specific projection maps users, dishes and restaurants to vectors of one size. Each layer pools a node's neighbours (weighted by the edges), projects the pooled vector with W, projects the node's own vector with B, and concatenates the two; layer 2 repeats this with new matrices to produce A's embedding. Redrawn from Liu et al. (2019), Uber Engineering."
+      caption="To embed node A, collect nodes one and two hops away. A type-specific projection maps users, dishes and restaurants to vectors of one size. Each layer pools a node's neighbours (weighted by the edges), projects the pooled vector with $W$, projects the node's own vector with $B$, and concatenates the two; layer 2 repeats this with new matrices to produce A's embedding. Redrawn from Liu et al. (2019), Uber Engineering."
     >
       <Diagram
         spec={tree}

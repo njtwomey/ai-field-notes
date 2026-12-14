@@ -108,7 +108,7 @@ export function LossGeometry() {
               min={-2}
               max={2}
               step={0.01}
-              label="v"
+              label="$v$"
             />
             <DraggableLine
               axis="x"
@@ -117,7 +117,7 @@ export function LossGeometry() {
               min={-2}
               max={2}
               step={0.01}
-              label="l"
+              label="$l$"
             />
             <DraggableLine
               axis="x"
@@ -126,7 +126,7 @@ export function LossGeometry() {
               min={-2}
               max={2}
               step={0.01}
-              label="n"
+              label="$n$"
             />
           </>
         }

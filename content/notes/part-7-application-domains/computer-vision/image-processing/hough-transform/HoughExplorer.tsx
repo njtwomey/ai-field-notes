@@ -210,8 +210,8 @@ export function HoughExplorer() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x (pixels)', limits: [AXIS[0], AXIS[AXIS.length - 1]] },
-        y: { label: 'y (pixels)', limits: [AXIS[0], AXIS[AXIS.length - 1]] },
+        x: { label: '$x$ (pixels)', limits: [AXIS[0], AXIS[AXIS.length - 1]] },
+        y: { label: '$y$ (pixels)', limits: [AXIS[0], AXIS[AXIS.length - 1]] },
       })
     },
     [imageLayer, peaks, hoveredCell, hoveredPoint, voters, added, g, tk],
@@ -252,8 +252,8 @@ export function HoughExplorer() {
       return cartesian([accumulatorLayer, ...marks], {
         figure: fig,
         legend: false,
-        x: { label: 'θ (degrees)', limits: [g.thetas[0], g.thetas[g.thetas.length - 1]] },
-        y: { label: 'ρ (pixels)', limits: [g.rhos[0], g.rhos[g.rhos.length - 1]] },
+        x: { label: '$\\theta$ (degrees)', limits: [g.thetas[0], g.thetas[g.thetas.length - 1]] },
+        y: { label: '$\\rho$ (pixels)', limits: [g.rhos[0], g.rhos[g.rhos.length - 1]] },
       })
     },
     [accumulatorLayer, peaks, hoveredPoint, marker, g, tk],
@@ -290,16 +290,7 @@ export function HoughExplorer() {
       width="fill"
       height="auto"
       title="Hough voting on edge points"
-      caption={
-        <>
-          Left: an image or its edge points, with the origin at the centre and y up, and the detected lines drawn over
-          it. Right: the accumulator. Each edge point adds one vote along its sinusoid ρ = x cos θ + y sin θ, and
-          diamonds mark the peaks. Hover over the image to see a point&apos;s sinusoid. Hover over the accumulator to
-          see that cell&apos;s line and the points that voted for it. Click the image to add a point. Every edge of the
-          corridor passes through one vanishing point, so its peaks lie on that point&apos;s sinusoid. The chessboard
-          gives two columns of peaks, at 15° and 105°. With circles, only the straight edge makes a sharp peak.
-        </>
-      }
+      caption="Left: an image or its edge points, with the origin at the centre and $y$ up, and the detected lines drawn over it. Right: the accumulator. Each edge point adds one vote along its sinusoid $\rho = x \cos\theta + y \sin\theta$, and diamonds mark the peaks. Hover over the image to see a point's sinusoid. Hover over the accumulator to see that cell's line and the points that voted for it. Click the image to add a point. Every edge of the corridor passes through one vanishing point, so its peaks lie on that point's sinusoid. The chessboard gives two columns of peaks, at 15° and 105°. With circles, only the straight edge makes a sharp peak."
       controls={
         <>
           <Select label="image" value={scene} options={SCENES} onChange={(v) => set({ scene: v })} />

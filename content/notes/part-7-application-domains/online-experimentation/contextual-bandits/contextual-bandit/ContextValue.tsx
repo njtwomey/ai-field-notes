@@ -25,8 +25,8 @@ const START: [number, number][] = [
 type Contexts = 'uniform' | 'low' | 'high'
 const CONTEXTS: { value: Contexts; label: string }[] = [
   { value: 'uniform', label: 'uniform' },
-  { value: 'low', label: 'mostly low x' },
-  { value: 'high', label: 'mostly high x' },
+  { value: 'low', label: 'mostly low $x$' },
+  { value: 'high', label: 'mostly high $x$' },
 ]
 /** Context densities on [0, 1]: uniform, Beta(1, 3) and Beta(3, 1). */
 const DENSITY: Record<Contexts, (x: number) => number> = {
@@ -77,7 +77,7 @@ export function ContextValue() {
               width: 2,
             })),
             {
-              name: 'best policy π*(x)',
+              name: 'best policy $\\pi^*(x)$',
               x: GRID,
               y: GRID.map((x) => Math.max(...ends.map((e) => e[0] + (e[1] - e[0]) * x))),
               colour: tk.fg,
@@ -88,8 +88,8 @@ export function ContextValue() {
         ],
         {
           figure: fig,
-          x: { label: 'context x', limits: [-0.05, 1.05] },
-          y: { label: 'expected reward μ(x, a)', limits: [0, 1] },
+          x: { label: 'context $x$', limits: [-0.05, 1.05] },
+          y: { label: 'expected reward $\\mu(x, a)$', limits: [0, 1] },
         },
       )
     },
@@ -116,7 +116,7 @@ export function ContextValue() {
       width="fill"
       height="auto"
       title="What the context is worth"
-      caption="Three arms whose expected reward depends on a context x in [0, 1], for example a user's position on some scale. Drag the end points of each line. The dashed upper envelope is the best policy π*(x), which picks the best arm for each context. A bandit that ignores x can at best learn the single arm with the highest average, and loses the difference between the two values in every round, however long it runs. When one arm is best for every x, the context is worthless."
+      caption="Three arms whose expected reward depends on a context $x$ in $[0, 1]$, for example a user's position on some scale. Drag the end points of each line. The dashed upper envelope is the best policy $\pi^*(x)$, which picks the best arm for each context. A bandit that ignores $x$ can at best learn the single arm with the highest average, and loses the difference between the policy's value and that arm's average in every round, however long it runs. When one arm is best for every $x$, the context is worthless."
       controls={
         <Choice
           label="context distribution"

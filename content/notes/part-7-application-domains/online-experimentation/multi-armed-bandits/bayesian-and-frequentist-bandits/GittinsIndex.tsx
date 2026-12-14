@@ -73,7 +73,7 @@ export function GittinsIndex() {
           lines([
             { name: 'Gittins index', x: COUNTS, y: curve, colour: t.tab0, width: 2 },
             {
-              name: 'posterior quantile at level γ',
+              name: 'posterior quantile at level $\\gamma$',
               x: COUNTS,
               y: quantiles,
               colour: t.tab1,
@@ -82,11 +82,11 @@ export function GittinsIndex() {
             },
             { name: 'posterior mean', x: [2, 100], y: [p, p], colour: t.fg, width: 2 },
           ]),
-          points([{ name: 'index at a + b', x: [m], y: [index], colour: t.fg, symbol: 'diamond', size: 10 }]),
+          points([{ name: 'index at $a + b$', x: [m], y: [index], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          x: { label: 'observations a + b', limits: [0, 100] },
+          x: { label: 'observations $a + b$', limits: [0, 100] },
           y: {
             label: 'value per round',
             limits: [Math.max(0, p - 0.1), Math.min(1, Math.max(...curve, ...quantiles) + 0.05)],
@@ -101,11 +101,11 @@ export function GittinsIndex() {
       width="fill"
       height="auto"
       title="The Gittins index of a Bernoulli arm"
-      caption="An arm whose success probability has posterior Beta(a, b), with posterior mean a / (a + b) held fixed while the number of observations a + b grows. The Gittins index is the constant reward λ at which a Bayesian who discounts by γ per round is indifferent between retiring to λ for ever and pulling the arm. It exceeds the posterior mean by an exploration bonus, the value of what the next pulls would reveal. The bonus shrinks as the posterior sharpens and grows with γ, which sets the effective horizon 1 / (1 − γ). Drag along the chart to read the index at a given a + b."
+      caption="An arm whose success probability has posterior $\mathrm{Beta}(a, b)$, with posterior mean $a / (a + b)$ held fixed while the number of observations $a + b$ grows. The Gittins index is the constant reward $\lambda$ at which a Bayesian who discounts by $\gamma$ per round is indifferent between retiring to $\lambda$ for ever and pulling the arm. It exceeds the posterior mean by an exploration bonus, the value of what the next pulls would reveal. The bonus shrinks as the posterior sharpens and grows with $\gamma$, which sets the effective horizon $1 / (1 - \gamma)$. Drag the line labelled $a + b$ to read the index (diamond) at a given number of observations."
       controls={
         <>
           <NumberField
-            label="posterior mean a / (a + b)"
+            label="posterior mean $a / (a + b)$"
             value={p}
             onChange={(v) => set({ mean: v })}
             min={0.05}
@@ -113,7 +113,7 @@ export function GittinsIndex() {
             step={0.01}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={g}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -121,7 +121,7 @@ export function GittinsIndex() {
             step={0.01}
           />
           <NumberField
-            label="observations a + b"
+            label="observations $a + b$"
             value={m}
             onChange={(v) => set({ count: v })}
             min={2}
@@ -135,7 +135,7 @@ export function GittinsIndex() {
       readouts={[
         { label: 'Gittins index', value: formatNumber(index) },
         { label: 'exploration bonus', value: formatNumber(index - p) },
-        { label: 'effective horizon 1 / (1 − γ)', value: formatNumber(1 / (1 - g)) },
+        { label: 'effective horizon $1 / (1 - \\gamma)$', value: formatNumber(1 / (1 - g)) },
       ]}
     >
       <ResponsiveChart
@@ -150,7 +150,7 @@ export function GittinsIndex() {
             min={2}
             max={100}
             step={1}
-            label="a + b"
+            label="$a + b$"
           />
         }
       />

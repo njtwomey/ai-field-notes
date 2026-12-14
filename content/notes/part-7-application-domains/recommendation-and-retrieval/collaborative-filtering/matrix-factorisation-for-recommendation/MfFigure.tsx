@@ -120,7 +120,7 @@ export function MfFigure() {
       width="fill"
       height="auto"
       title="Filling in a ratings matrix"
-      caption="Twelve users rate sixteen items on a 1–5 scale. The true ratings come from two hidden taste dimensions plus noise. Markers show which ratings were used for training and which were held out; every other cell is predicted by $\hat{r}$ = mean + $w_u \cdot v_i$. Play to watch the predictions fill in sweep by sweep (diamonds mark the sweep shown), or step through the sweeps with the arrows. Rank 1 underfits; a high rank with little regularisation fits the training ratings closely and predicts the held-out ones worse. A large $\lambda$ shrinks every prediction towards the mean."
+      caption="Twelve users rate sixteen items on a 1–5 scale. The true ratings come from two hidden taste dimensions plus noise. Markers show which ratings were used for training and which were held out; every other cell is predicted by $\hat{r}$ = mean + $w_u \cdot v_i$. Play to watch the predictions fill in sweep by sweep (diamonds mark the sweep shown), or step through the sweeps with the player's step buttons. Rank $d = 1$ underfits; a high rank with little regularisation fits the training ratings closely and predicts the held-out ones worse. A large $\lambda$ shrinks every prediction towards the mean."
       controls={
         <>
           <NumberField

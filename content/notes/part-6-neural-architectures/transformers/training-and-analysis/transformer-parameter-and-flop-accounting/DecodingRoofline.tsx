@@ -69,7 +69,7 @@ export function DecodingRoofline() {
         {
           figure: fig,
           x: {
-            label: 'batch size B (sequences decoded together)',
+            label: 'batch size $B$ (sequences decoded together)',
             limits: [0, 10],
             ticks: { interval: 1 },
             format: (v) => formatNumber(2 ** v),
@@ -89,7 +89,7 @@ export function DecodingRoofline() {
       height="auto"
       title="Decoding is bound by memory traffic"
       purpose="Change the batch size and the context to see when one decoding step is limited by reading weights and cache, and when by arithmetic."
-      caption={`Tokens generated per second by one H100 (989 TFLOP/s dense bf16, 3.35 TB/s) decoding B sequences together, each with ${formatNumber(context)} cached tokens, by the roofline model: a step takes the longer of its FLOPs at peak rate and its bytes at full bandwidth. Each step reads every weight once for the whole batch and every sequence's own KV cache. With the cache ignored (dotted), throughput would grow in proportion to B until it met the compute ceiling (dashed). The cache grows with B, so the solid curve flattens once the cache, not the weights, fills most of the traffic, and stays well below the ceiling: decoding remains memory-bound. A smaller cache, from grouped-query attention or a shorter context, raises the plateau. The model ignores memory capacity: the last readout says when the weights and caches exceed the 80 GB of one H100. Drag the vertical line to change B.`}
+      caption={`Tokens generated per second by one H100 (989 TFLOP/s dense bf16, 3.35 TB/s) decoding $B$ sequences together, each with ${formatNumber(context)} cached tokens, by the roofline model: a step takes the longer of its FLOPs at peak rate and its bytes at full bandwidth. Each step reads every weight once for the whole batch and every sequence's own KV cache. With the cache ignored (dotted), throughput would grow in proportion to $B$ until it met the compute ceiling (dashed). The cache grows with $B$, so the solid curve flattens once the cache, not the weights, fills most of the traffic, and stays well below the ceiling: decoding remains memory-bound. A smaller cache, from grouped-query attention or a shorter context, raises the plateau. The model ignores memory capacity: the last readout says when the weights and caches exceed the 80 GB of one H100. Drag the vertical line to change $B$.`}
       controls={
         <>
           <Select label="model" value={values.model} options={OPTIONS} onChange={(v) => set({ model: v })} />
@@ -134,7 +134,7 @@ export function DecodingRoofline() {
             min={0}
             max={10}
             step={1}
-            label="batch B"
+            label="batch $B$"
             colour={tk.fg}
           />
         }

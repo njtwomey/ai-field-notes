@@ -130,7 +130,7 @@ export function RegretVsEstimation() {
       })
       return cartesian(curves.length > 0 ? [lines(curves)] : [], {
         figure: fig,
-        x: { label: 'users t', limits: [0, T] },
+        x: { label: 'users $t$', limits: [0, T] },
         y: { label: 'lost conversions', limits: regretY },
       })
     },
@@ -147,7 +147,7 @@ export function RegretVsEstimation() {
       curves.push({ name: 'SE for 80% power', x: [0, T], y: [needed, needed], colour: t.fg, dash: 'dashed', width: 2 })
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'users t', limits: [0, T] },
+        x: { label: 'users $t$', limits: [0, T] },
         y: { label: 'SE of the lift', scale: 'log', limits: seY },
       })
     },
@@ -159,11 +159,11 @@ export function RegretVsEstimation() {
       width="fill"
       height="auto"
       title="Earning against learning"
-      caption="Two arms with conversion rates pA and pB = pA + lift. Left: cumulative regret, the conversions lost to showing the worse arm, averaged over seeded runs. Right: the standard error of the estimated lift that each design's allocation provides, on a log scale. The 50/50 test pays regret at a constant rate and reaches the precision needed for 80% power at the planned sample size (ETC ships the winner there). The bandits pay far less regret but starve the worse arm, so their standard error stalls well above the dashed line: they rarely have the data to show the lift is real. The floor on each arm's assignment probability buys back some precision at the cost of some regret."
+      caption="Two arms with conversion rates $p_A$ and $p_B = p_A + \text{lift}$. Left: cumulative regret, the conversions lost to showing the worse arm, averaged over seeded runs. Right: the standard error of the estimated lift that each design's allocation provides, on a log scale. The 50/50 test pays regret at a constant rate and reaches the precision needed for 80% power at the planned sample size (ETC ships the winner there). The bandits pay far less regret but starve the worse arm, so their standard error stalls well above the dashed line: they rarely have the data to show the lift is real. The floor on each arm's assignment probability buys back some precision at the cost of some regret."
       controls={
         <>
           <NumberField
-            label="conversion rate pA"
+            label="conversion rate $p_A$"
             value={pA}
             onChange={(v) => set({ base: v })}
             min={0.02}
@@ -171,7 +171,7 @@ export function RegretVsEstimation() {
             step={0.01}
           />
           <NumberField
-            label="lift pB − pA"
+            label="lift $p_B - p_A$"
             value={values.lift}
             onChange={(v) => set({ lift: v })}
             min={0.002}
@@ -180,7 +180,7 @@ export function RegretVsEstimation() {
             format={(v) => v.toFixed(3)}
           />
           <Choice
-            label="users T"
+            label="users $T$"
             value={values.horizon}
             options={HORIZONS.map((v) => ({ value: v, label: Number(v).toLocaleString() }))}
             onChange={(v) => set({ horizon: v })}

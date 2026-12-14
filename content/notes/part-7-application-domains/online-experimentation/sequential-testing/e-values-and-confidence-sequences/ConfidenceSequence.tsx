@@ -123,7 +123,7 @@ export function ConfidenceSequence() {
             { name: 'true mean', x: [1, N], y: [0, 0], colour: t.fg, dash: 'dashed', width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'observations n', limits: [1, N] }, y: { label: 'mean', limits: [-Y, Y] } },
+        { figure: fig, x: { label: 'observations $n$', limits: [1, N] }, y: { label: 'mean', limits: [-Y, Y] } },
       )
     },
     [r, drawn, t],
@@ -137,13 +137,13 @@ export function ConfidenceSequence() {
           lines([
             { name: 'pointwise interval', x: r.ns, y: r.missCi, colour: t.tab1, width: 2 },
             { name: 'confidence sequence', x: r.ns, y: r.missCs, colour: t.tab2, width: 2 },
-            { name: 'α', x: [1, N], y: [r.a, r.a], colour: t.fg, dash: 'dashed', width: 2 },
+            { name: '$\\alpha$', x: [1, N], y: [r.a, r.a], colour: t.fg, dash: 'dashed', width: 2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'observations n', limits: [1, N] },
-          y: { label: 'P(interval has missed by n)', limits: missY },
+          x: { label: 'observations $n$', limits: [1, N] },
+          y: { label: '$P$(interval has missed by $n$)', limits: missY },
         },
       ),
     [r, missY, t],
@@ -154,18 +154,18 @@ export function ConfidenceSequence() {
       width="fill"
       height="auto"
       title="Pointwise intervals against a confidence sequence"
-      caption="Left: running means of streams of standard normal observations with true mean 0, one light line per stream; the paths slider sets how many of the 200 simulated streams are drawn. After each observation, the pointwise interval x̄ ± z₁₋α/₂/√n has coverage 1 − α at that n; the confidence sequence is wider, and covers the true mean at every n simultaneously with probability at least 1 − α. Right: over 200 streams, the share whose interval has excluded the true mean at least once by observation n. For pointwise intervals it keeps rising, as with peeking; for the confidence sequence it stays below α. The mixing scale ρ sets the sample size at which the sequence is tightest."
+      caption="Left: running means of streams of standard normal observations with true mean 0, one thin blue line per stream; the paths slider sets how many of the 200 simulated streams are drawn. After each observation, the pointwise interval $\bar{x} \pm z_{1-\alpha/2}/\sqrt{n}$ (dashed) has coverage $1 - \alpha$ at that $n$; the confidence sequence is wider, and covers the true mean at every $n$ simultaneously with probability at least $1 - \alpha$. Right: over 200 streams, the share whose interval has excluded the true mean at least once by observation $n$. For pointwise intervals it keeps rising, as with peeking; for the confidence sequence it stays below $\alpha$. The mixing scale $\rho$ sets the sample size at which the sequence is tightest."
       controls={
         <>
           <NumberField
-            label="mixing scale ρ"
+            label="mixing scale $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={0.05}
             max={2}
             step={0.05}
           />
-          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Choice label="$\alpha$" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
           <NumberField
             label="paths"
             value={drawn}
@@ -180,9 +180,9 @@ export function ConfidenceSequence() {
         </>
       }
       readouts={[
-        { label: `pointwise: ever missed by n = ${N}`, value: formatNumber(r.finalCi) },
+        { label: `pointwise: ever missed by $n = ${N}$`, value: formatNumber(r.finalCi) },
         { label: 'sequence: ever missed', value: formatNumber(r.finalCs) },
-        { label: `width ratio at n = ${N}`, value: formatNumber(r.ratio) },
+        { label: `width ratio at $n = ${N}$`, value: formatNumber(r.ratio) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

@@ -134,7 +134,7 @@ export function UcbStepper() {
   const buildCounts = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = means.map((_, i) => ({
-        name: `N${i + 1}(t)`,
+        name: `$N_{${i + 1}}(t)$`,
         x: ts,
         y: counts.curves[i],
         colour: slotColour(tk, i),
@@ -144,7 +144,7 @@ export function UcbStepper() {
         const g = counts.guides[i]
         if (g)
           curves.push({
-            name: `c ln t / Δ² for arm ${i + 1}`,
+            name: `$c \\ln t / \\Delta^2$ for arm ${i + 1}`,
             x: ts,
             y: g,
             colour: slotColour(tk, i),
@@ -166,11 +166,11 @@ export function UcbStepper() {
       width="fill"
       height="auto"
       title="UCB1 round by round"
-      caption="Three Bernoulli arms whose true means are the draggable diamonds. Left: after t rounds, each arm's empirical mean (lower dot) and index (upper dot), the top of a confidence interval of half-width √(c ln t / N). The arm with the highest index is pulled next. Right: pull counts. Play to watch the intervals shrink and the pulls concentrate on the best arm, or drag the vertical line to move through the rounds. A suboptimal arm's count tracks the dashed curve c ln t / Δ², the count at which its index falls below the best mean. With c near 0 the policy is greedy and can lock onto a wrong arm; with large c it explores for longer."
+      caption="Three Bernoulli arms whose true means are the draggable diamonds. Left: after $t$ rounds, each arm's empirical mean (lower dot) and index (upper dot), the top of a confidence interval of half-width $\sqrt{c \ln t / N}$, with $N$ the arm's pull count. The arm with the highest index is pulled next. Right: pull counts. Play to watch the intervals shrink and the pulls concentrate on the best arm, or drag the vertical line to move through the rounds. A suboptimal arm's count tracks the dashed curve $c \ln t / \Delta^2$, with $\Delta$ its gap to the best mean, the count at which its index falls below the best mean. With $c$ near 0 the policy is greedy and can lock onto a wrong arm; with large $c$ it explores for longer."
       controls={
         <>
           <NumberField
-            label="exploration constant c (UCB1: 2)"
+            label="exploration constant $c$ (UCB1: 2)"
             value={c}
             onChange={(v) => set({ c: v })}
             min={0.05}

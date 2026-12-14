@@ -34,7 +34,7 @@ export function ConfoundingDag() {
       height="auto"
       exportFormats={[]}
       title="Why logged clicks are confounded"
-      caption="True relevance R causes clicks C. The logging policy π₀ decides exposure and position Z from its estimate of relevance and from past popularity P, and Z also causes clicks. A click is therefore correlated with anything that raised an item's position, not only with relevance. Clicks feed the next round's popularity, closing a feedback loop. Shaded nodes are observed; the double circle is latent."
+      caption="True relevance $R$ causes clicks $C$. The logging policy $\pi_0$ decides exposure and position $Z$ from its estimate of relevance and from past popularity $P$, and $Z$ also causes clicks. A click is therefore correlated with anything that raised an item's position, not only with relevance. Clicks feed the next round's popularity, closing a feedback loop. Shaded nodes are observed; the double circle is latent."
     >
       <Diagram
         spec={spec}

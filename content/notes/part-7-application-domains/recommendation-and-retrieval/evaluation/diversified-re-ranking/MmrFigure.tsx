@@ -109,7 +109,7 @@ export function MmrFigure() {
       controls={
         <>
           <NumberField
-            label="relevance weight λ"
+            label="relevance weight $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -117,7 +117,7 @@ export function MmrFigure() {
             step={0.05}
           />
           <NumberField
-            label="list length k"
+            label="list length $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -132,7 +132,7 @@ export function MmrFigure() {
         { label: 'intra-list diversity', value: pairs ? formatNumber(dist / pairs) : '–' },
         { label: 'clusters covered', value: `${clusters} of 3` },
       ]}
-      caption="Twenty-four candidates in an embedding space, in three clusters; cluster A is the most relevant. MMR adds one item at a time, choosing the item with the best trade-off between relevance and similarity to the items already chosen. The ink path joins the selected items in the order chosen. With λ = 1 the list is the top items by relevance, all from cluster A; lowering λ pulls in items from the other clusters. Step the list length with the arrows."
+      caption="Twenty-four candidates in an embedding space, in three clusters; cluster A is the most relevant. MMR adds one item at a time, choosing the item with the best trade-off between relevance and similarity to the items already chosen. The ink path joins the selected items in the order chosen. With $\lambda = 1$ the list is the top items by relevance, all from cluster A; lowering $\lambda$ pulls in items from the other clusters. Step the list length $k$ with its field."
     >
       <div className="mx-auto max-w-md">
         <ResponsiveChart square build={build} />

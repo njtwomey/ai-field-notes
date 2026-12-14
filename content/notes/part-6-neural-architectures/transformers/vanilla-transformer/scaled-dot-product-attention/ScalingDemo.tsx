@@ -65,21 +65,29 @@ export function ScalingDemo() {
     (x: number) => set({ logD: Math.min(MAX_LOG_D, Math.max(0, Math.round(Math.log2(Math.max(x, 1))))) }),
     [set],
   )
-  const dLine = <DraggableLine axis="x" value={d} onChange={onDrag} min={1} max={MAX_D} label="d" colour={tk.fg} />
+  const dLine = <DraggableLine axis="x" value={d} onChange={onDrag} min={1} max={MAX_D} label="$d$" colour={tk.fg} />
 
   const rawChart = useCallback(
     (fig: Figure) =>
       cartesian(
         [
           lines([
-            { name: '√d', x: SQRT_CURVE_X, y: SQRT_CURVE_Y, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            {
+              name: '$\\sqrt{d}$',
+              x: SQRT_CURVE_X,
+              y: SQRT_CURVE_Y,
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
           ]),
           points([
-            { name: 'std of QKᵀ', x: DIMS, y: sample.rawSd, colour: tk.tab0 },
-            { name: `d = ${d}`, x: [d], y: [row.rawSd], colour: tk.fg, size: 10 },
+            { name: 'std of $\\mathbf{Q}\\mathbf{K}^\\top$', x: DIMS, y: sample.rawSd, colour: tk.tab0 },
+            { name: `$d = ${d}$`, x: [d], y: [row.rawSd], colour: tk.fg, size: 10 },
           ]),
         ],
-        { figure: fig, x: { label: 'd', limits: [0, MAX_D] }, y: { label: 'std of logits', limits: [0, 40] } },
+        { figure: fig, x: { label: '$d$', limits: [0, MAX_D] }, y: { label: 'std of logits', limits: [0, 40] } },
       ),
     [sample, row, d, tk],
   )
@@ -89,11 +97,11 @@ export function ScalingDemo() {
         [
           lines([{ name: '1', x: [0, MAX_D], y: [1, 1], colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' }]),
           points([
-            { name: 'std of QKᵀ/√d', x: DIMS, y: scaledSd, colour: tk.tab1 },
-            { name: `d = ${d}`, x: [d], y: [row.scaledSd], colour: tk.fg, size: 10 },
+            { name: 'std of $\\mathbf{Q}\\mathbf{K}^\\top/\\sqrt{d}$', x: DIMS, y: scaledSd, colour: tk.tab1 },
+            { name: `$d = ${d}$`, x: [d], y: [row.scaledSd], colour: tk.fg, size: 10 },
           ]),
         ],
-        { figure: fig, x: { label: 'd', limits: [0, MAX_D] }, y: { label: 'std of logits', limits: [0, 2] } },
+        { figure: fig, x: { label: '$d$', limits: [0, MAX_D] }, y: { label: 'std of logits', limits: [0, 2] } },
       ),
     [scaledSd, row, d, tk],
   )
@@ -130,18 +138,11 @@ export function ScalingDemo() {
       width="fill"
       height="auto"
       title="Why divide by √d"
-      caption={
-        <>
-          Q and K are 16 × d matrices with independent standard normal entries. Top: the standard deviation of the 256
-          entries of QKᵀ at each d, raw (left, dashed √d) and divided by √d (right, dashed 1). Bottom: the softmax of
-          the first row of logits over the 16 keys at the chosen d. Change d with the slider or drag the vertical line
-          in either top chart; draw new matrices to see the scatter across seeds.
-        </>
-      }
+      caption="$\mathbf{Q}$ and $\mathbf{K}$ are $16 \times d$ matrices with independent standard normal entries. Top: the standard deviation of the 256 entries of $\mathbf{Q}\mathbf{K}^\top$ at each $d$, raw (left, dashed $\sqrt{d}$) and divided by $\sqrt{d}$ (right, dashed 1). Bottom: the softmax of the first row of logits over the 16 keys at the chosen $d$. Change $d$ with the slider or drag the vertical line in either top chart; change the seed to draw new matrices and see the scatter across seeds."
       controls={
         <>
           <NumberField
-            label="dimension d"
+            label="dimension $d$"
             value={values.logD}
             onChange={(v) => set({ logD: v })}
             min={0}

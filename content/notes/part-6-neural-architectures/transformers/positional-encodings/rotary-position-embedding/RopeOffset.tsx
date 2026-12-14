@@ -73,11 +73,11 @@ export function RopeOffset() {
       cartesian(
         [
           lines([
-            { name: `query at m = ${M1}`, x: OFFSETS, y: r.a, colour: tk.tab0 },
-            { name: `query at m = ${values.m2}`, x: OFFSETS, y: r.b, colour: tk.tab1, dash: 'dashed' },
+            { name: `query at $m = ${M1}$`, x: OFFSETS, y: r.a, colour: tk.tab0 },
+            { name: `query at $m = ${values.m2}$`, x: OFFSETS, y: r.b, colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'offset n − m', limits: xRange }, y: { label: 'score', limits: yRange } },
+        { figure: fig, x: { label: 'offset $n - m$', limits: xRange }, y: { label: 'score', limits: yRange } },
       ),
     [r, values.m2, xRange, yRange, tk],
   )
@@ -86,12 +86,12 @@ export function RopeOffset() {
       width="fill"
       height="auto"
       title="Score against offset: rotary versus added encodings"
-      caption="One fixed query vector and one fixed key vector (d = 64) are placed at positions m and n = m + offset, and the score q·k/√d is plotted against the offset. With RoPE the two curves coincide for every choice of m: the score depends only on n − m. With a sinusoid added to the query and key vectors (identity projections), moving the query to another absolute position changes the curve."
+      caption="One fixed query vector and one fixed key vector ($d = 64$) are placed at positions $m$ and $n = m + \text{offset}$, and the score $\mathbf{q}^\top \mathbf{k} / \sqrt{d}$ is plotted against the offset. With RoPE the two curves coincide for every choice of $m$: the score depends only on $n - m$. With a sinusoid added to the query and key vectors (identity projections), moving the query to another absolute position changes the curve."
       controls={
         <>
           <Choice label="encoding" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="second query position m"
+            label="second query position $m$"
             value={values.m2}
             onChange={(v) => set({ m2: v })}
             min={100}

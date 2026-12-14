@@ -127,14 +127,14 @@ export function CupedDemo() {
             },
           ]),
           lines([
-            { name: 'control, slope θ', ...r.lines.control, colour: tk.tab0, width: 2 },
-            { name: 'treatment, slope θ', ...r.lines.treatment, colour: tk.tab1, width: 2 },
+            { name: 'control, slope $\\theta$', ...r.lines.control, colour: tk.tab0, width: 2 },
+            { name: 'treatment, slope $\\theta$', ...r.lines.treatment, colour: tk.tab1, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'pre-experiment X', limits: [-3, 3] },
-          y: { label: 'outcome Y', limits: [-3.5, 3.5] },
+          x: { label: 'pre-experiment $X$', limits: [-3, 3] },
+          y: { label: 'outcome $Y$', limits: [-3.5, 3.5] },
         },
       ),
     [r, tk],
@@ -169,11 +169,11 @@ export function CupedDemo() {
       width="fill"
       height="auto"
       title="CUPED removes the variance explained by the pre-period"
-      caption="Left: one simulated experiment with 200 users per arm. Each point is a user's pre-experiment metric X and in-experiment metric Y, both standardised. The raw estimate is the difference in mean Y. CUPED draws a line of slope θ = cov(X, Y)/var(X) through each arm's means and reports the vertical gap between them, which corrects for one arm happening to contain heavier users. Right: the two estimators over 400 experiments. Both are centred on the true effect; the CUPED estimates are narrower by the factor √(1 − ρ²)."
+      caption="Left: one simulated experiment with 200 users per arm. Each point is a user's pre-experiment metric $X$ and in-experiment metric $Y$, both standardised. The raw estimate is the difference in mean $Y$. CUPED draws a line of slope $\theta = \operatorname{cov}(X, Y)/\operatorname{var}(X)$ through each arm's means and reports the vertical gap between them, which corrects for one arm happening to contain heavier users. Right: the two estimators over 400 experiments. Both are centred on the true effect; the CUPED estimates are narrower by the factor $\sqrt{1 - \rho^2}$, where $\rho$ is the correlation of $X$ and $Y$."
       controls={
         <>
           <NumberField
-            label="correlation ρ of X and Y"
+            label="correlation $\rho$ of $X$ and $Y$"
             value={state.rho}
             onChange={(v) => set({ rho: v })}
             min={0}
@@ -203,7 +203,7 @@ export function CupedDemo() {
         { label: 'this experiment: raw', value: formatNumber(r.one.raw) },
         { label: 'this experiment: CUPED', value: formatNumber(r.one.cuped) },
         { label: 'sd ratio, simulated', value: formatNumber(r.sdCuped / r.sdRaw) },
-        { label: '√(1 − ρ²)', value: formatNumber(Math.sqrt(1 - state.rho * state.rho)) },
+        { label: '$\\sqrt{1 - \\rho^2}$', value: formatNumber(Math.sqrt(1 - state.rho * state.rho)) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

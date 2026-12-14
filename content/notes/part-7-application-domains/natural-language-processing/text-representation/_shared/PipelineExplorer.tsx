@@ -118,7 +118,7 @@ export function PipelineExplorer() {
       height="auto"
       exportFormats={[]}
       title="From raw text to a bag of words"
-      caption="Pick a sentence or type one. Each switch is one pipeline step; the chips show the tokens after it (struck through when a stop list removes them), and the table shows the resulting features with their weight. Corpus vocabulary is the number of distinct features across all six sentences: watch it shrink with case folding and stemming, and grow with bigrams. Stemming uses Porter's 1980 rules; lemmatisation uses a small built-in dictionary."
+      caption="Pick a sentence or type one. Each control is one pipeline step; the chips show the tokens after it (struck through when a stop list removes them), and the table shows the resulting features with their weight. Corpus vocabulary is the number of distinct features across all six sentences: watch it shrink with case folding and stemming, and grow with bigrams. Stemming uses Porter's 1980 rules; lemmatisation uses a small built-in dictionary."
       controls={
         <>
           <Select label="sentence" value={sentence} options={SENTENCES} onChange={(v) => set({ sentence: v })} />

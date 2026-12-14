@@ -101,7 +101,7 @@ export function SequentialComparison() {
         {
           figure: fig,
           x: { label: 'look', limits: [1, r.xEnd] },
-          y: { label: 'boundary for |Z|', limits: [0, Z_MAX] },
+          y: { label: 'boundary for $|Z|$', limits: [0, Z_MAX] },
         },
       ),
     [r, t],
@@ -120,13 +120,13 @@ export function SequentialComparison() {
               colour: slotColour(t, rule.slot),
               width: 2,
             })),
-            { name: 'α', x: [1, r.xEnd], y: [r.a, r.a], colour: t.fg, dash: 'dashed' as const, width: 2 },
+            { name: '$\\alpha$', x: [1, r.xEnd], y: [r.a, r.a], colour: t.fg, dash: 'dashed' as const, width: 2 },
           ]),
         ],
         {
           figure: fig,
           x: { label: 'look', limits: [1, r.xEnd] },
-          y: { label: 'P(false positive by this look)', limits: rateY },
+          y: { label: '$P$(false positive by this look)', limits: rateY },
         },
       ),
     [r, rateY, t],
@@ -137,11 +137,11 @@ export function SequentialComparison() {
       width="fill"
       height="auto"
       title="Four stopping rules on an A/A test"
-      caption="An A/A test analysed at K equally spaced looks and stopped at the first look where |Z| reaches the boundary. Left: each rule's boundary; O'Brien–Fleming-type boundaries above the plotted range are not drawn. Right: the probability, with no true effect, of having stopped by each look. The fixed-sample threshold z₁₋α/₂ exceeds α from the second look on. The two alpha-spending designs spend exactly α by the last look, Pocock-type evenly and O'Brien–Fleming-type mostly at the end. The mSPRT, with its mixing scale set to the effect the full fixed-horizon test detects with 80% power, stays far below α because its guarantee covers checking after every observation."
+      caption="An A/A test analysed at $K$ equally spaced looks and stopped at the first look where $|Z|$ reaches the boundary. Left: each rule's boundary; O'Brien–Fleming-type boundaries above the plotted range are not drawn. Right: the probability, with no true effect, of having stopped by each look. The fixed-sample threshold $z_{1-\alpha/2}$ exceeds $\alpha$ from the second look on. The two alpha-spending designs spend exactly $\alpha$ by the last look, Pocock-type evenly and O'Brien–Fleming-type mostly at the end. The mSPRT, with its mixing scale set to the effect the full fixed-horizon test detects with 80% power, stays far below $\alpha$ because its guarantee covers checking after every observation."
       controls={
         <>
           <NumberField
-            label="looks K"
+            label="looks $K$"
             value={K}
             onChange={(v) => set({ looks: v })}
             min={1}
@@ -149,7 +149,7 @@ export function SequentialComparison() {
             step={1}
             integer
           />
-          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Choice label="$\alpha$" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
         </>
       }
       readouts={[

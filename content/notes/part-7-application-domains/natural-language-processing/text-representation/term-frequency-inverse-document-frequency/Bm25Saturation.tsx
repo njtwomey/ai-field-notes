@@ -49,12 +49,19 @@ export function Bm25Saturation() {
       width="fill"
       height="auto"
       title="BM25 saturates term frequency"
-      caption="The weight BM25 gives to a term's frequency tf in a document, before multiplying by the term's IDF. Raw tf (dashed) grows without limit; the BM25 factor rises steeply for the first few occurrences and levels off at k₁ + 1. k₁ sets how quickly it saturates; b sets how much a long document is penalised for its length. With b = 0 the three curves coincide."
+      caption="The weight BM25 gives to a term's frequency $\mathrm{tf}$ in a document, before multiplying by the term's IDF. Raw $\mathrm{tf}$ (dashed) grows without limit; the BM25 factor rises steeply for the first few occurrences and levels off at $k_1 + 1$. $k_1$ sets how quickly it saturates; $b$ sets how much a long document is penalised for its length. With $b = 0$ the three curves, for documents of half, once and twice the average length, coincide."
       controls={
         <>
-          <NumberField label="saturation k₁" value={k1} onChange={(v) => set({ k1: v })} min={0} max={3} step={0.05} />
           <NumberField
-            label="length normalisation b"
+            label="saturation $k_1$"
+            value={k1}
+            onChange={(v) => set({ k1: v })}
+            min={0}
+            max={3}
+            step={0.05}
+          />
+          <NumberField
+            label="length normalisation $b$"
             value={b}
             onChange={(v) => set({ b: v })}
             min={0}
@@ -64,7 +71,7 @@ export function Bm25Saturation() {
         </>
       }
       readouts={[
-        { label: 'asymptote k₁ + 1', value: formatNumber(k1 + 1) },
+        { label: 'asymptote $k_1 + 1$', value: formatNumber(k1 + 1) },
         { label: 'factor at tf = 1, average length', value: formatNumber((k1 + 1) / (1 + K)) },
         { label: 'factor at tf = 10, average length', value: formatNumber((10 * (k1 + 1)) / (10 + K)) },
       ]}

@@ -112,7 +112,7 @@ export function TsPosterior() {
   const buildDensity = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = means.map((_, i) => ({
-        name: `arm ${i + 1}: Beta(${1 + s[i]}, ${1 + n[i] - s[i]})`,
+        name: `arm ${i + 1}: $\\mathrm{Beta}(${1 + s[i]}, ${1 + n[i] - s[i]})$`,
         x: GRID,
         y: densities[i],
         colour: slotColour(tk, i),
@@ -120,7 +120,7 @@ export function TsPosterior() {
         area: true,
       }))
       const dots: PointSet[] = means.map((_, i) => ({
-        name: `arm ${i + 1}: draw θ̃`,
+        name: `arm ${i + 1}: draw $\\tilde{\\theta}$`,
         x: [draws[i]],
         y: [0],
         colour: slotColour(tk, i),
@@ -136,7 +136,7 @@ export function TsPosterior() {
       })
       return cartesian([lines(curves), points(dots)], {
         figure: fig,
-        x: { label: 'mean θ', limits: [0, 1] },
+        x: { label: 'mean $\\theta$', limits: [0, 1] },
         y: { label: 'posterior density', limits: densityY },
       })
     },
@@ -150,7 +150,7 @@ export function TsPosterior() {
         [
           lines(
             means.map((_, i) => ({
-              name: `P(arm ${i + 1} is best)`,
+              name: `$P$(arm ${i + 1} is best)`,
               x: rounds,
               y: traj.best.map((b) => b[i]),
               colour: slotColour(tk, i),
@@ -158,7 +158,11 @@ export function TsPosterior() {
             })),
           ),
         ],
-        { figure: fig, x: { label: 'round t', limits: [0, HORIZON] }, y: { label: 'P(best | data)', limits: [0, 1] } },
+        {
+          figure: fig,
+          x: { label: 'round $t$', limits: [0, HORIZON] },
+          y: { label: '$P$(best | data)', limits: [0, 1] },
+        },
       ),
     [means, rounds, traj, tk],
   )
@@ -168,7 +172,7 @@ export function TsPosterior() {
       width="fill"
       height="auto"
       title="Thompson sampling, one round at a time"
-      caption="Three Bernoulli arms with uniform Beta(1, 1) priors. Top: each arm's posterior after t rounds, the draw θ̃ from each posterior (dots on the axis) and the pulled arm, whose draw is largest. The vertical guides are the true means; drag one to change the problem. Play the rounds with the player or step through them. Early on the posteriors overlap and every arm is drawn highest sometimes; as the best arm's posterior sharpens it wins almost every draw. Bottom: the posterior probability that each arm is best, which is exactly the probability that Thompson sampling pulls it next. Drag the guide to move through the rounds."
+      caption="Three Bernoulli arms with uniform $\mathrm{Beta}(1, 1)$ priors. Top: each arm's posterior after $t$ rounds, the draw $\tilde{\theta}$ from each posterior (dots on the axis) and the pulled arm, whose draw is largest (ink diamond). The vertical guides are the true means $\mu_1$, $\mu_2$, $\mu_3$; drag one to change the problem. Play the rounds with the player or step through them. Early on the posteriors overlap and every arm is drawn highest sometimes; as the best arm's posterior sharpens it wins almost every draw. Bottom: the posterior probability that each arm is best, which is exactly the probability that Thompson sampling pulls it next. Drag the guide to move through the rounds."
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -204,7 +208,7 @@ export function TsPosterior() {
                   min={0.05}
                   max={0.95}
                   step={0.01}
-                  label={`μ${i + 1}`}
+                  label={`$\\mu_{${i + 1}}$`}
                   colour={slotColour(tk, i)}
                 />
               ))}

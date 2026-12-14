@@ -119,15 +119,15 @@ export function ImageFilterExplorer() {
       width="fill"
       height="auto"
       title="Filtering an image with a kernel"
-      caption="Left: the input. Right: the filtered image. Box and Gaussian kernels average and blur; the Gaussian has no ringing and is isotropic. Sobel kernels respond to horizontal and vertical intensity changes with a sign. The Laplacian of Gaussian (LoG) is zero on flat regions and changes sign across an edge. Unsharp masking adds back what a Gaussian blur removes. Switch the border rule to zero padding and watch a dark frame appear at the image boundary."
+      caption="Left: the input. Right: the filtered image. Box and Gaussian kernels average and blur; the Gaussian has no ringing and is isotropic. Sobel kernels respond to horizontal and vertical intensity changes with a sign. The Laplacian of Gaussian (LoG) is zero on flat regions and changes sign across an edge. Sharpen (unsharp masking) adds back what a Gaussian blur removes. The default border rule, zero padding, darkens a frame at the image boundary; switch to replicate or reflect and the frame disappears."
       controls={
         <>
           <Select label="kernel" value={kernel} options={KERNELS} onChange={(v) => set({ kernel: v })} />
           <Choice label="border" value={border} options={BORDERS} onChange={(v) => set({ border: v })} />
-          <Toggle label="add noise (σ = 0.08)" value={noisy} onChange={(v) => set({ noisy: v })} />
+          <Toggle label="add noise ($\sigma = 0.08$)" value={noisy} onChange={(v) => set({ noisy: v })} />
           {kernel === 'box' ? (
             <NumberField
-              label="box size k"
+              label="box size $k$"
               value={boxSize}
               onChange={(v) => set({ boxSize: v })}
               min={3}
@@ -140,7 +140,7 @@ export function ImageFilterExplorer() {
           ) : null}
           {kernel === 'gaussian' || kernel === 'log' || kernel === 'sharpen' ? (
             <NumberField
-              label="Gaussian σ (pixels)"
+              label="Gaussian $\sigma$ (pixels)"
               value={sigma}
               onChange={(v) => set({ sigma: v })}
               min={0.5}
