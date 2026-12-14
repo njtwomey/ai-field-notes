@@ -140,17 +140,6 @@ description = "With equal means, Welch stays near α everywhere. The pooled test
 args = ["sweep"]
 
 [[examples]]
-id = "singular-value-decomposition"
-title = "Truncated SVD and the Eckart–Young theorem in NumPy"
-module = "mlc.examples.svd"
-
-[[examples.runs]]
-name = "low-rank"
-title = "Low-rank approximation of a test image"
-description = "For every rank k, the spectral error equals σ_{k+1} and the Frobenius error equals the root sum of the discarded σᵢ², as Eckart–Young predicts."
-args = []
-
-[[examples]]
 id = "linear-models"
 title = "Linear models in scikit-learn on the diabetes data"
 module = "mlc.examples.linear_models"

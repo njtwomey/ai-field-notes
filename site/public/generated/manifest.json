@@ -210,25 +210,6 @@
     }
    ]
   },
-  "singular-value-decomposition": {
-   "id": "singular-value-decomposition",
-   "title": "Truncated SVD and the Eckart\u2013Young theorem in NumPy",
-   "module": "mlc.examples.svd",
-   "sources": [
-    "python/mlc/examples/svd/__main__.py",
-    "python/mlc/examples/svd/model.py"
-   ],
-   "runs": [
-    {
-     "name": "low-rank",
-     "title": "Low-rank approximation of a test image",
-     "description": "For every rank k, the spectral error equals \u03c3_{k+1} and the Frobenius error equals the root sum of the discarded \u03c3\u1d62\u00b2, as Eckart\u2013Young predicts.",
-     "command": "uv run python -m mlc.examples.svd",
-     "exit_code": 0,
-     "path": "runs/singular-value-decomposition/low-rank/run.json"
-    }
-   ]
-  },
   "linear-models": {
    "id": "linear-models",
    "title": "Linear models in scikit-learn on the diabetes data",
@@ -438,11 +419,6 @@
    "id": "ridge-regression/path",
    "title": "Ridge coefficients against \u03bb on the diabetes data",
    "path": "figures/ridge-regression/path.json"
-  },
-  "singular-value-decomposition/image": {
-   "id": "singular-value-decomposition/image",
-   "title": "A 64 \u00d7 64 test image and its SVD",
-   "path": "figures/singular-value-decomposition/image.json"
   },
   "stochastic-gradient-descent-for-linear-models/trajectories": {
    "id": "stochastic-gradient-descent-for-linear-models/trajectories",
