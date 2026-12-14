@@ -107,7 +107,7 @@ export function CancellationErrors() {
           />
         </>
       }
-      caption="Relative error of the naive formula, computed live in IEEE double precision, against an algebraically equal rearrangement that avoids subtracting nearly equal numbers. The naive error grows as x shrinks, as predicted by the rounding error in the large terms divided by the small result. For (1 − cos x)/x² the naive formula returns 0 below x ≈ 10⁻⁸."
+      caption="Relative error of the naive formula, computed live in IEEE double precision, against an algebraically equal rearrangement that avoids subtracting nearly equal numbers. The naive error grows as $x$ shrinks, as predicted by the rounding error in the large terms divided by the small result. For $(1 - \cos x)/x^2$ the naive formula returns 0 below $x \approx 10^{-8}$."
       readouts={[
         { label: 'x', value: x.toExponential(1) },
         { label: 'naive', value: naive.toPrecision(17) },

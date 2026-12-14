@@ -105,7 +105,7 @@ export function GradientField() {
       width="fill"
       height="auto"
       title="The gradient points uphill"
-      caption="Drag the round handle to choose a point. The arrow shows the direction of ∇f; its length in the readout is the steepest rate of increase. The orange segment is a direction u; drag its end, or use the slider, to turn it. The rate of change along u is ∇f · u, largest when u lines up with the arrow and zero when u runs along the contour."
+      caption="Drag the round handle to choose a point. The arrow shows the direction of $\nabla f$; its length in the readout is the steepest rate of increase. The orange segment is a direction $u$; drag its end, or use the slider, to turn it. The rate of change along $u$ is $\nabla f \cdot u$, largest when $u$ lines up with the arrow and zero when $u$ runs along the contour."
       controls={
         <>
           <Choice

@@ -78,8 +78,8 @@ export function TwoViews() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Two readings of A x"
-      caption="The arrows are the columns c₁ and c₂ of a 2 × 2 matrix A. Drag their tips, and drag the point x. The dashed route builds A x in the column view: go x₁ times along c₁, then x₂ times along c₂. The readout computes the same point in the row view, one dot product per row. Both give the same answer for every A and x."
+      title="Two readings of $Ax$"
+      caption="The arrows are the columns $c_1$ and $c_2$ of a $2 \times 2$ matrix $A$. Drag their tips, and drag the point $x$. The dashed route builds $Ax$ in the column view: go $x_1$ times along $c_1$, then $x_2$ times along $c_2$. The readout computes the same point in the row view, one dot product per row. Both give the same answer for every $A$ and $x$."
       readouts={[
         { label: 'A', value: `[[${f(row1[0])}, ${f(row1[1])}], [${f(row2[0])}, ${f(row2[1])}]]` },
         { label: 'x', value: `(${f(x[0])}, ${f(x[1])})` },

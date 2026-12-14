@@ -98,7 +98,7 @@ export function PolarFeatures() {
       width="fill"
       height="auto"
       title="Polar features make rings separable"
-      caption="Two classes of points lie on concentric rings of radius 1 and 2. Left: in Cartesian coordinates no straight line separates them. Right: the same points in polar coordinates, angle θ across and radius r up. The classes now occupy two horizontal bands, and the horizontal line r = r* separates them; drag it. The dashed circle on the left is the same boundary. A linear classifier on the features (r, θ), or on r alone, solves a problem that a linear classifier on (x, y) cannot. Widen the rings to make them overlap."
+      caption="Two classes of points lie on concentric rings of radius 1 and 2. Left: in Cartesian coordinates no straight line separates them. Right: the same points in polar coordinates, angle $\theta$ across and radius $r$ up. The classes now occupy two horizontal bands, and the horizontal line $r = r^*$ separates them; drag it. The dashed circle on the left is the same boundary. A linear classifier on the features $(r, \theta)$, or on $r$ alone, solves a problem that a linear classifier on $(x, y)$ cannot. Widen the rings to make them overlap."
       controls={
         <NumberField
           label="ring width (sd of r)"

@@ -113,7 +113,7 @@ export function InverseGraphs() {
       width="fill"
       height="auto"
       title="Inverse hyperbolic functions as reflections"
-      caption="Pick a function and drag the point along the forward curve (grey). Its reflection in the line y = x (dotted) lies on the inverse function (blue), and the dashed ink curve, the closed logarithmic form, lies exactly on top of it. For arsinh and arcosh the muted curve is log 2y: both grow like a logarithm for large arguments. arsinh is defined for every real number, arcosh only from 1, and artanh only on (−1, 1), where it is half the logit of (1 + y)/2."
+      caption="Pick a function and drag the point along the forward curve (grey). Its reflection in the line $y = x$ (dashed) lies on the inverse function (blue), and the dashed ink curve, the closed logarithmic form, lies exactly on top of it. For arsinh and arcosh the dashed grey curve is $\log 2y$: both grow like a logarithm for large arguments. arsinh is defined for every real number, arcosh only from 1, and artanh only on $(-1, 1)$, where it is half the logit of $(1 + y)/2$."
       controls={<Select label="function" value={values.fn} options={OPTIONS} onChange={(v) => set({ fn: v })} />}
       readouts={[
         { label: 'x', value: formatNumber(x0) },

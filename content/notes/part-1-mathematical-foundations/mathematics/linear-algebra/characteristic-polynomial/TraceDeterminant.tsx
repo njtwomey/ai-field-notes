@@ -98,7 +98,7 @@ export function TraceDeterminant() {
       width="fill"
       height="auto"
       title="Eigenvalues from the trace and determinant"
-      caption="Every 2 × 2 matrix with trace t and determinant d has the characteristic polynomial p(λ) = λ² − tλ + d, so its eigenvalues depend on (t, d) alone. Left: drag the point in the trace–determinant plane. Below the parabola d = t²/4 the discriminant t² − 4d is positive and there are two real eigenvalues; on it they coincide; above it they form a complex-conjugate pair with real part t/2. Right: the polynomial, with its real roots marked. Moving d shifts the parabola p up and down; once it clears the axis, the real roots are gone. The companion matrix in the readouts is one matrix with this polynomial."
+      caption="Every $2 \times 2$ matrix with trace $t$ and determinant $d$ has the characteristic polynomial $p(\lambda) = \lambda^2 - t\lambda + d$, so its eigenvalues depend on $(t, d)$ alone. Left: drag the point in the trace–determinant plane. Below the parabola $d = t^2/4$ the discriminant $t^2 - 4d$ is positive and there are two real eigenvalues; on it they coincide; above it they form a complex-conjugate pair with real part $t/2$. Right: the polynomial, with its real roots marked. Moving $d$ shifts the parabola $p$ up and down; once it clears the axis, the real roots are gone. The companion matrix in the readouts is one matrix with this polynomial."
       readouts={[
         { label: 'eigenvalues', value: eig },
         { label: 'discriminant t² − 4d', value: formatNumber(disc) },

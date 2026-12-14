@@ -95,7 +95,7 @@ export function UnitCircleTrace() {
       width="fill"
       height="auto"
       title="Sine and cosine from the unit circle"
-      caption="Drag the point around the circle, or drag the vertical line on the graph. The point at angle θ is (cos θ, sin θ): the blue segment is its x coordinate, cos θ, and the orange segment is its y coordinate, sin θ. The graph plots the two coordinates against θ over one turn; the bold part is the stretch already swept. Cosine starts at 1 and sine at 0; sine reaches 1 a quarter turn later, at θ = π/2, so the sine curve is the cosine curve shifted right by π/2. Each segment is a leg of a right triangle with hypotenuse 1, so cos²θ + sin²θ = 1 at every angle."
+      caption="Drag the point around the circle, or drag the vertical line on the graph. The point at angle $\theta$ is $(\cos\theta, \sin\theta)$: the blue segment is its $x$ coordinate, $\cos\theta$, and the orange segment is its $y$ coordinate, $\sin\theta$. The graph plots the two coordinates against $\theta$ over one turn; the bold part is the stretch already swept. Cosine starts at 1 and sine at 0; sine reaches 1 a quarter turn later, at $\theta = \pi/2$, so the sine curve is the cosine curve shifted right by $\pi/2$. Each segment is a leg of a right triangle with hypotenuse 1, so $\cos^2\theta + \sin^2\theta = 1$ at every angle."
       controls={
         <NumberField
           label="angle θ (rad)"

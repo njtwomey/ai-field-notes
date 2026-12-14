@@ -82,7 +82,7 @@ export function TangentLine() {
       width="fill"
       height="auto"
       title="Tangent and secant as lengths"
-      caption="Drag the point P around the unit circle. The dashed line through the origin and P cuts the circle twice; it meets the tangent line x = 1 (grey, touching the circle at (1, 0)) at the point (1, tan θ). The blue segment along the tangent line has signed length tan θ, and the orange segment from the origin has length |sec θ|: the triangle with vertices (0, 0), (cos θ, 0) and P, scaled by 1/cos θ, is the triangle with vertices (0, 0), (1, 0) and (1, tan θ). Near θ = π/2 the line becomes vertical and never meets x = 1, so tan θ and sec θ are undefined there. Switch on the second pair to see cot θ and csc θ on the line y = 1."
+      caption="Drag the point $P$ around the unit circle. The dashed line through the origin and $P$ cuts the circle twice; it meets the tangent line $x = 1$ (grey, touching the circle at $(1, 0)$) at the point $(1, \tan\theta)$. The blue segment along the tangent line has signed length $\tan\theta$, and the orange segment from the origin has length $|\sec\theta|$: the triangle with vertices $(0, 0)$, $(\cos\theta, 0)$ and $P$, scaled by $1/\cos\theta$, is the triangle with vertices $(0, 0)$, $(1, 0)$ and $(1, \tan\theta)$. Near $\theta = \pi/2$ the line becomes vertical and never meets $x = 1$, so $\tan\theta$ and $\sec\theta$ are undefined there. Switch on the second pair to see $\cot\theta$ and $\csc\theta$ on the line $y = 1$."
       controls={
         <>
           <NumberField

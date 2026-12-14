@@ -44,7 +44,7 @@ export function CheckpointTradeoff() {
       width="fill"
       height="auto"
       title="Memory against recomputation"
-      caption="A chain of n layers, with a checkpoint every s layers. The backward pass recomputes one segment at a time from its checkpoint, so peak memory is the ⌈n/s⌉ checkpoints plus the s activations of one segment. Drag s: storing every activation (s = 1) costs n, and so does checkpointing only the input (s = n). The minimum, about 2√n, is at s ≈ √n, for the price of one extra forward pass."
+      caption="A chain of $n$ layers, with a checkpoint every $s$ layers. The backward pass recomputes one segment at a time from its checkpoint, so peak memory is the $\lceil n/s \rceil$ checkpoints plus the $s$ activations of one segment. Drag $s$: storing every activation ($s = 1$) costs about $n$, and so does checkpointing only the input ($s = n$). The minimum, about $2\sqrt{n}$, is at $s \approx \sqrt{n}$, for the price of one extra forward pass."
       controls={
         <>
           <NumberField

@@ -49,7 +49,7 @@ export function SinusoidExplorer() {
       width="fill"
       height="auto"
       title="Amplitude, frequency and phase"
-      caption="The blue curve is y = A sin(ωt + φ); the dashed grey curve is the reference sin t, with A = 1, ω = 1 and φ = 0. Drag the first crest: its height is the amplitude A and its position sets the phase φ. The angular frequency ω squeezes the curve horizontally, so one cycle lasts T = 2π/ω. The phase moves the curve left by φ/ω; the vertical line marks the start of the first full cycle after t = 0, where the argument ωt + φ is a multiple of 2π."
+      caption="The blue curve is $y = A \sin(\omega t + \varphi)$; the dashed grey curve is the reference $\sin t$, with $A = 1$, $\omega = 1$ and $\varphi = 0$. Drag the first crest: its height is the amplitude $A$ and its position sets the phase $\varphi$. The angular frequency $\omega$ squeezes the curve horizontally, so one cycle lasts $T = 2\pi/\omega$. The phase moves the curve left by $\varphi/\omega$; the vertical line marks the start of the first full cycle after $t = 0$, where the argument $\omega t + \varphi$ is a multiple of $2\pi$."
       controls={
         <>
           <NumberField

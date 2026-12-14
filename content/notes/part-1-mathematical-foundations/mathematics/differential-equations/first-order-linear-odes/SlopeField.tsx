@@ -133,7 +133,7 @@ export function SlopeField() {
         label: `solution ${i + 1} at t = ${spec.t[1]}`,
         value: Number.isFinite(c.end) ? formatNumber(c.end) : 'left the plot',
       }))}
-      caption="Each short segment has the slope ẋ that the equation assigns to that point (t, x). A solution is a curve that is tangent to every segment it passes. Drag either ink point to move an initial condition; the curve through it is the unique solution with that starting value. Solutions never cross."
+      caption="Each short segment has the slope $\dot x$ that the equation assigns to that point $(t, x)$. A solution is a curve that is tangent to every segment it passes. Drag either ink point to move an initial condition; the curve through it is the unique solution with that starting value. Solutions never cross."
     >
       <ResponsiveChart
         aspect={1.9}

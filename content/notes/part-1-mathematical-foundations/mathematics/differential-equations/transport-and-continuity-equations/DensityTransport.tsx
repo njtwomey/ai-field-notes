@@ -241,7 +241,7 @@ export function DensityTransport() {
         { label: 'field', value: FIELDS[field].formula },
         { label: 'total mass', value: formatNumber(mass) },
       ]}
-      caption="Particles start from N(c, 0.5²) and each follows dx/dt = v(x, t). Left: their histogram at time t, and the density predicted by the continuity equation, computed by moving each point along its characteristic while its log-density falls at rate ∂v/∂x. Right: the density over x and time, with seven characteristics. Heat flow is the deterministic field whose density matches the heat equation: particles spread as if diffusing, but without noise. In heat-flow mode the histogram shows random walkers dX = dW from the same starts instead, and the dotted curve is the heat equation solved on a fixed grid: walkers, grid and characteristics agree. Drag the vertical line to move the start."
+      caption="Particles start from $\mathcal{N}(c, 0.5^2)$ and each follows $dx/dt = v(x, t)$. Left: their histogram at time $t$, and the density predicted by the continuity equation, computed by moving each point along its characteristic while its log-density falls at rate $\partial v / \partial x$. Right: the density over $x$ and time, with seven characteristics. Heat flow is the deterministic field whose density matches the heat equation: particles spread as if diffusing, but without noise. In heat-flow mode the histogram shows random walkers $dX = dW$ from the same starts instead, and the dotted curve is the heat equation solved on a fixed grid: walkers, grid and characteristics agree. Drag the vertical line to move the start."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart

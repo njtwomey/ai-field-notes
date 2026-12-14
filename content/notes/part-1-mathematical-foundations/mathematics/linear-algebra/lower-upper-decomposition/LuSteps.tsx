@@ -77,7 +77,7 @@ export function LuSteps() {
       playback={playback}
       exportFormats={[]}
       controls={<Player controller={playback} stamp={(f) => `step ${f + 1} of ${STEPS.length}`} />}
-      caption="Play or step through the factorisation of a 3 × 3 matrix and the solve that uses it. Each elimination step clears one entry below the diagonal and writes its multiplier into L; the ∗ entries of L are not yet known. When the matrix is upper triangular it is U. Forward substitution then solves Ly = b from the top, and back substitution solves Ux = y from the bottom. Earlier steps stay on screen, faded."
+      caption="Play or step through the factorisation of a $3 \times 3$ matrix and the solve that uses it. Each elimination step clears one entry below the diagonal and writes its multiplier into $L$; the $*$ entries of $L$ are not yet known. When the matrix is upper triangular it is $U$. Forward substitution then solves $Ly = b$ from the top, and back substitution solves $Ux = y$ from the bottom. Earlier steps stay on screen, faded."
     >
       <ol className="space-y-3">
         {STEPS.slice(0, step + 1).map((s, i) => (

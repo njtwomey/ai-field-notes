@@ -95,7 +95,7 @@ export function UnitCircle() {
       width="fill"
       height="auto"
       title="Every matrix turns circles into ellipses"
-      caption="Set the entries of A = [[a, b], [c, d]]. The dashed unit circle maps to the solid ellipse. The points vᵢ on the circle are the right singular vectors; A sends them to the arrows σᵢuᵢ, the ellipse's semi-axes. Make the rows proportional and the ellipse collapses to a segment: the matrix loses rank. The two round handles are the columns of A, the images A e₁ = (a, c) and A e₂ = (b, d); drag them to set the matrix."
+      caption="Set the entries of $A = [[a, b], [c, d]]$. The dashed unit circle maps to the solid ellipse. The points $v_i$ on the circle are the right singular vectors; $A$ sends them to the arrows $\sigma_i u_i$, the ellipse's semi-axes. Make the rows proportional and the ellipse collapses to a segment: the matrix loses rank. The two round handles are the columns of $A$, the images $Ae_1 = (a, c)$ and $Ae_2 = (b, d)$; drag them to set the matrix."
       controls={
         <>
           <NumberField label="a" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />

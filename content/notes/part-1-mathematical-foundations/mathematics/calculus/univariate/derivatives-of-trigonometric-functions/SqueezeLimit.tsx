@@ -111,8 +111,8 @@ export function SqueezeLimit() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Squeezing sin h / h"
-      caption="Drag the point P = (cos h, sin h) along the unit circle. A = (1, 0), and T = (1, tan h) is where the ray OP meets the tangent line x = 1. Three nested regions share the vertex O: the triangle OAP (blue, area ½ sin h), the sector OAP (orange, area ½ h, because the angle is in radians) and the triangle OAT (green, area ½ tan h). Their areas are in increasing order for every h in (0, π/2). Dividing by ½ sin h and taking reciprocals gives cos h ≤ sin h / h ≤ 1, drawn on the right. As h → 0 the lower bound cos h rises to 1, so sin h / h is squeezed to 1."
+      title="Squeezing $\sin h / h$"
+      caption="Drag the point $P = (\cos h, \sin h)$ along the unit circle, or the line $h$ on the right. $A = (1, 0)$, and $T = (1, \tan h)$ is where the ray $OP$ meets the tangent line $x = 1$. Three nested regions share the vertex $O$: the triangle $OAP$ (blue, area $\tfrac12 \sin h$), the sector $OAP$ (orange, area $\tfrac12 h$, because the angle is in radians) and the triangle $OAT$ (green, area $\tfrac12 \tan h$). Their areas are in increasing order for every $h$ in $(0, \pi/2)$. Dividing by $\tfrac12 \sin h$ and taking reciprocals gives $\cos h \le \sin h / h \le 1$, drawn on the right. As $h \to 0$ the lower bound $\cos h$ rises to 1, so $\sin h / h$ is squeezed to 1."
       controls={
         <NumberField
           label="angle h (rad)"

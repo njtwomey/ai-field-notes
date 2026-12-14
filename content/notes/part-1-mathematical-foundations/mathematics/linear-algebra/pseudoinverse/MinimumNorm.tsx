@@ -75,7 +75,7 @@ export function MinimumNorm() {
           step={0.1}
         />
       }
-      caption="One equation in two unknowns has a line of solutions. Drag the tip of the arrow a to change the coefficients, and set b with the slider. The pseudoinverse picks the solution A⁺b nearest the origin; the dashed path to it meets the line at a right angle, so A⁺b is parallel to a. Shrink a towards zero and A⁺b runs off to infinity; at a = 0 exactly, A⁺ = 0 and A⁺b jumps back to the origin."
+      caption="One equation in two unknowns has a line of solutions. Drag the tip of the arrow $a$ to change the coefficients, and set $b$ with the slider. The pseudoinverse picks the solution $A^+b$ nearest the origin; the dashed path to it meets the line at a right angle, so $A^+b$ is parallel to $a$. Shrink $a$ towards zero and $A^+b$ runs off to infinity; at $a = 0$ exactly, $A^+ = 0$ and $A^+b$ jumps back to the origin."
       readouts={[
         { label: 'A⁺', value: `(${formatNumber(r.pinv[0])}, ${formatNumber(r.pinv[1])})ᵀ` },
         { label: 'A⁺b', value: `(${formatNumber(r.x[0])}, ${formatNumber(r.x[1])})` },

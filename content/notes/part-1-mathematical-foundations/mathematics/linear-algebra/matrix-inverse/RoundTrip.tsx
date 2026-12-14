@@ -257,7 +257,7 @@ export function RoundTrip() {
       width="fill"
       height="auto"
       title="Map, then invert"
-      caption="The letter's points x are mapped to y = Ax, then mapped back by the inverse. With an invertible A the round trip returns every point exactly. Drag the tips of the columns Ae₁ and Ae₂ in the middle panel, or build A from a rotation, two stretches and a second rotation. Pull the second stretch to zero and A becomes singular: the letter collapses onto a line, no inverse exists, and the best recovery, the pseudoinverse, stays on a line. Add measurement noise to y to see a nearly singular A amplify small errors."
+      caption="The letter's points $x$ are mapped to $y = Ax$, then mapped back by the inverse. With an invertible $A$ the round trip returns every point exactly. Drag the tips of the columns $Ae_1$ and $Ae_2$ in the middle panel, or build $A$ from a rotation, two stretches and a second rotation. Pull the second stretch to zero and $A$ becomes singular: the letter collapses onto a line, no inverse exists, and the best recovery, the pseudoinverse, stays on a line. Add measurement noise to $y$ to see a nearly singular $A$ amplify small errors."
       controls={
         <>
           <Choice

@@ -99,7 +99,7 @@ export function ComplexMultiplication() {
       width="fill"
       height="auto"
       title="Multiplication rotates and scales"
-      caption="Drag the tips of z (blue) and w (orange). The ink arrow is the product zw. Its length is |z| |w| and its angle is arg z + arg w: the inner arc is arg z, and the outer arc continues from it by arg w to reach the product. Put w on the unit circle and multiplication by w is a pure rotation; put it on the positive real axis and it is a pure scaling. With w = i, the product is z turned a quarter turn anticlockwise."
+      caption="Drag the tips of $z$ (blue) and $w$ (orange). The ink arrow is the product $zw$. Its length is $|z|\,|w|$ and its angle is $\arg z + \arg w$: the inner arc is $\arg z$, and the outer arc continues from it by $\arg w$ to reach the product. Put $w$ on the unit circle and multiplication by $w$ is a pure rotation; put it on the positive real axis and it is a pure scaling. With $w = i$, the product is $z$ turned a quarter turn anticlockwise."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

@@ -103,7 +103,7 @@ export function BasisCoordinates() {
       width="fill"
       height="auto"
       title="Coordinates in a basis"
-      caption="Drag the tips of v₁ and v₂, and the point b. The grey grid marks the integer combinations of v₁ and v₂. The dashed route reaches b by going c₁ times along v₁, then c₂ times along v₂; (c₁, c₂) are the coordinates of b in this basis. Line the two vectors up and the grid collapses: the vectors become dependent, their span shrinks to a line, and most points b can no longer be reached."
+      caption="Drag the tips of $v_1$ and $v_2$, and the point $b$. The grey grid marks the integer combinations of $v_1$ and $v_2$. The dashed route reaches $b$ by going $c_1$ times along $v_1$, then $c_2$ times along $v_2$; $(c_1, c_2)$ are the coordinates of $b$ in this basis. Line the two vectors up and the grid collapses: the vectors become dependent, their span shrinks to a line, and most points $b$ can no longer be reached."
       readouts={[
         { label: 'c₁', value: r.c ? formatNumber(r.c[0]) : 'none' },
         { label: 'c₂', value: r.c ? formatNumber(r.c[1]) : 'none' },

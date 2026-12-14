@@ -87,7 +87,7 @@ export function UnitBalls() {
           <Toggle label="p = ∞" value={s.infinite} onChange={(infinite) => set({ infinite })} />
         </>
       }
-      caption="The solid curve is the unit sphere of the ℓp norm, the points with ‖x‖ₚ = 1; the faint curves are the ℓ1 diamond, the ℓ2 circle and the ℓ∞ square. Raise p and the ball swells from the diamond towards the square. Below p = 1 the ball caves in and stops being convex: the formula is no longer a norm. Drag x; the dashed curve is the ℓp sphere through it, and its size is ‖x‖ₚ."
+      caption="The solid curve is the unit sphere of the $\ell_p$ norm, the points with $\|x\|_p = 1$; the faint curves are the $\ell_1$ diamond, the $\ell_2$ circle and the $\ell_\infty$ square. Raise $p$ and the ball swells from the diamond towards the square. Below $p = 1$ the ball caves in and stops being convex: the formula is no longer a norm. Drag $x$; the dashed curve is the $\ell_p$ sphere through it, and its size is $\|x\|_p$."
       readouts={[
         { label: '‖x‖ₚ', value: formatNumber(r.norm) },
         { label: '‖x‖₁', value: formatNumber(pNorm(x, 1)) },

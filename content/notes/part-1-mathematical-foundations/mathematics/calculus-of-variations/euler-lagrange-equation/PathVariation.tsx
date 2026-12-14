@@ -103,7 +103,7 @@ export function PathVariation() {
       width="fill"
       height="auto"
       title="Perturbing the shortest path"
-      caption="Left: the straight line between the fixed end points and a perturbed path x + εη. Right: the functional along that family of paths. For every η that vanishes at both ends, J(ε) has zero slope at ε = 0, so the straight line is stationary, and here it is the minimum. Choose 'x (moves the end)' to see the slope at ε = 0 become nonzero: that perturbation leaves the admissible class, which is why the end-point terms matter. Drag the ε line or use the slider."
+      caption="Left: the straight line between the fixed end points and a perturbed path $x + \varepsilon\eta$. Right: the functional along that family of paths. For every $\eta$ that vanishes at both ends, $J(\varepsilon)$ has zero slope at $\varepsilon = 0$, so the straight line is stationary, and here it is the minimum. Choose 'x (moves the end)' to see the slope at $\varepsilon = 0$ become nonzero: that perturbation leaves the admissible class, which is why the end-point terms matter. Drag the $\varepsilon$ line or use the slider."
       controls={
         <>
           <Choice

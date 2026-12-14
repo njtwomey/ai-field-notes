@@ -57,7 +57,7 @@ export function BackpropStepper() {
       width="fill"
       height="auto"
       title="Backpropagation, one node at a time"
-      caption="For f(x, y) = (xy + sin x)², the forward pass fills in each node's value from the inputs. The backward pass then fills in each node's adjoint, ∂f/∂node, starting from f̄ = 1 and multiplying by one local derivative per edge. The adjoints of x and y are the gradient."
+      caption="For $f(x, y) = (xy + \sin x)^2$, the forward pass fills in each node's value from the inputs. The backward pass then fills in each node's adjoint, the derivative of $f$ with respect to that node, starting from $\bar f = 1$ and multiplying by one local derivative per edge. The adjoints of $x$ and $y$ are the gradient. Play or step through the two passes with the player."
       exportFormats={[]}
       controls={
         <>

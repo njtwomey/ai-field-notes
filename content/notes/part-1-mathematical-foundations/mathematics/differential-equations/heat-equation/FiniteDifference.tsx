@@ -87,7 +87,7 @@ export function FiniteDifference() {
         { label: 'max |u|', value: maxAbs > 1e4 ? maxAbs.toExponential(1) : formatNumber(maxAbs) },
         { label: 'saw-tooth multiplier 1 − 4r', value: formatNumber(1 - 4 * values.r) },
       ]}
-      caption="A box of heat evolved by the explicit finite-difference scheme on a grid with Δx = 0.05, against the exact solution (dashed). The ratio r = D Δt / Δx² sets the time step. For r ≤ ½ each new value is an average of three old values with non-negative weights, and the scheme is stable. Push r above ½ and step forward: a saw-tooth pattern on the grid scale grows until it swamps the solution."
+      caption="A box of heat evolved by the explicit finite-difference scheme on a grid with $\Delta x = 0.05$, against the exact solution (dashed). The ratio $r = D \Delta t / \Delta x^2$ sets the time step. For $r \le \tfrac12$ each new value is an average of three old values with non-negative weights, and the scheme is stable. Push $r$ above $\tfrac12$ and step forward: a saw-tooth pattern on the grid scale grows until it swamps the solution."
     >
       <ResponsiveChart aspect={2.1} narrowAspect={1.3} build={build} />
     </FigureFrame>

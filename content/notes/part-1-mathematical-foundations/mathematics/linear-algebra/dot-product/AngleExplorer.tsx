@@ -83,7 +83,7 @@ export function AngleExplorer() {
       width="fill"
       height="auto"
       title="Alignment, length and angle"
-      caption="Drag the tips of x and y. The solid segment along the dashed line is the shadow of y on the line through x; its signed length is ‖y‖ cos θ, and the dot product is that length times ‖x‖. At a right angle the shadow vanishes and the dot product is 0. Past a right angle the shadow points backwards and the dot product turns negative. Cosine similarity stays the same when either vector is stretched."
+      caption="Drag the tips of $x$ and $y$. The solid segment along the dashed line is the shadow of $y$ on the line through $x$; its signed length is $\|y\| \cos\theta$, and the dot product is that length times $\|x\|$. At a right angle the shadow vanishes and the dot product is 0. Past a right angle the shadow points backwards and the dot product turns negative. Cosine similarity stays the same when either vector is stretched."
       readouts={[
         { label: 'xᵀy', value: formatNumber(r.dot) },
         { label: '‖x‖', value: formatNumber(r.nx) },

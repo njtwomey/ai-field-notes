@@ -72,7 +72,7 @@ export function ArcLength() {
       width="fill"
       height="auto"
       title="An angle is an arc divided by a radius"
-      caption="Drag the point around the circle, or change the radius. The coloured arc has length s = rθ and the shaded sector has area ½r²θ. Changing r scales the arc and the sector but leaves θ = s/r unchanged, which is why the radian measures the angle alone. The numbered ticks sit one radius of arc apart: six fit in a full turn with 0.283 left over, because a full turn is 2π ≈ 6.283 radians. The dashed circle is the unit circle, on which arc length and angle are the same number."
+      caption="Drag the point around the circle, or change the radius. The coloured arc has length $s = r\theta$ and the shaded sector has area $\tfrac12 r^2 \theta$. Changing $r$ scales the arc and the sector but leaves $\theta = s/r$ unchanged, which is why the radian measures the angle alone. The numbered ticks sit one radius of arc apart: six fit in a full turn with 0.283 left over, because a full turn is $2\pi \approx 6.283$ radians. The dashed circle is the unit circle, on which arc length and angle are the same number."
       controls={
         <>
           <NumberField

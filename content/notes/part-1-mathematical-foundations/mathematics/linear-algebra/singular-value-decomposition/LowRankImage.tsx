@@ -108,7 +108,7 @@ export function LowRankImage() {
       width="fill"
       height="auto"
       title="Keeping the k largest singular values"
-      caption={`The rank-k approximation keeps the first k terms σᵢuᵢvᵢᵀ. The smooth gradient, the disc and the bar appear within a few terms; the diagonal band and the checkerboard need many, because they are not aligned with rows and columns. No other rank-k matrix is closer to the image. Below: the singular values on a log scale, the kept ones in colour. The image has rank ${r.rank}, so its last ${r.size - r.rank} singular values are exactly zero and are not drawn. Drag the dashed cut on the spectrum to choose k.`}
+      caption={`The rank-$k$ approximation keeps the first $k$ terms $\\sigma_i u_i v_i^\\top$. The smooth gradient, the disc and the bar appear within a few terms; the diagonal band and the checkerboard need many, because they are not aligned with rows and columns. No other rank-$k$ matrix is closer to the image. Below: the singular values on a log scale, the kept ones in blue. The image has rank ${r.rank}, so its last ${r.size - r.rank} singular values are exactly zero and are not drawn. Drag the dashed cut on the spectrum to choose $k$.`}
       controls={
         <NumberField
           label="rank k"

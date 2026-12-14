@@ -101,7 +101,7 @@ export function Warp() {
       width="fill"
       height="auto"
       title="The Jacobian is the local linear map"
-      caption="The blue grid is the plane after the warp f(x, y) = (x + a sin y, y + a sin x). Drag the round handle to move a small square: its exact image is the orange curve, and the Jacobian's parallelogram (dashed) nearly matches it. det J is the factor by which area is scaled there."
+      caption="The blue grid is the plane after the warp $f(x, y) = (x + a \sin y, \; y + a \sin x)$. Drag the round handle to move a small square: its exact image is the orange curve, and the Jacobian's parallelogram (dashed) nearly matches it. $\det J$ is the factor by which area is scaled there."
       controls={
         <NumberField
           label="warp strength a"

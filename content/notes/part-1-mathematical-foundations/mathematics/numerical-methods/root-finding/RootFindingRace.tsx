@@ -171,7 +171,7 @@ export function RootFindingRace() {
           onChange={(fn) => set({ fn })}
         />
       }
-      caption="Left: f with Newton's tangent steps from the start x₀; drag x₀ along the axis. Right: the error |xₖ − x*| after each step, on a log scale. Bisection halves its error each step. Newton's error is squared near a simple root, doubling the correct digits; the secant method is in between. At the double root of (x − 1)²(x + 2) Newton only halves the error, and bisection cannot start because f does not change sign."
+      caption="Left: $f$ with Newton's tangent steps from the start $x_0$; drag $x_0$ along the axis. Right: the error $|x_k - x^*|$ after each step, on a log scale. Bisection halves its error each step. Newton's error is squared near a simple root, doubling the correct digits; the secant method is in between. At the double root of $(x - 1)^2(x + 2)$ Newton only halves the error, and bisection cannot start because $f$ does not change sign."
       readouts={[
         { label: 'root x*', value: p.root.toPrecision(16) },
         { label: `Newton after ${runs.newton.length - 1} steps`, value: last.toPrecision(16) },

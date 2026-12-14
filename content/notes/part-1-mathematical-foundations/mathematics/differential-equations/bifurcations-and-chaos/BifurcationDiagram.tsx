@@ -222,7 +222,7 @@ export function BifurcationDiagram() {
         { label: 'current state $x_n$', value: `n = ${Math.floor((shown - 1) / 2)}: ${fmt(xn)}` },
         { label: 'late orbit cycle', value: Array.from(late, (v) => v.toFixed(3)).join(', ') },
       ]}
-      caption="Left: Attractor for each parameter value $r$ (log visit counts of 300 iterates after 400 discarded transients), with the Lyapunov exponent $\lambda(r)$ below. Drag the vertical handle to select $r$. Right: The 1D map $y = f(x)$, line $y = x$, and cobweb trajectory from initial point $x_0$ (drag to change). The vertical jump is $x_{n+1} = f(x_n)$, and the horizontal line to $y = x$ transfers the output as the next input."
+      caption="Left: the attractor for each parameter value $r$ (log visit counts of 300 iterates after 400 discarded transients), with the Lyapunov exponent $\lambda(r)$ below. Drag the vertical handle or play the parameter sweep to change $r$. Right: the 1D map $y = f(x)$, the line $y = x$ and the cobweb trajectory from the initial point $x_0$ (drag it along the axis). Play the cobweb steps to draw it one iterate at a time: the vertical jump is $x_{n+1} = f(x_n)$, and the horizontal line to $y = x$ transfers the output as the next input."
     >
       <div className="grid items-start gap-4 md:grid-cols-[1.6fr_1fr]">
         <div className="flex flex-col gap-1">

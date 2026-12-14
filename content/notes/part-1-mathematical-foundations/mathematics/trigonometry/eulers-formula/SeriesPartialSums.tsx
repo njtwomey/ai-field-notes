@@ -78,8 +78,8 @@ export function SeriesPartialSums() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Summing the exponential series of iθ"
-      caption="Each arrow is one term (iθ)ᵏ/k! of the exponential series, placed tip to tail from 0. Powers of i turn each term a quarter turn from the last: real terms (blue, k = 0, 4, 8, …), imaginary terms (orange), negative real (green) and negative imaginary (yellow). The real terms add up to the series of cos θ and the imaginary terms to the series of sin θ. Increase the number of terms n and the end of the chain closes in on the ink point cos θ + i sin θ on the unit circle; drag that point to change θ. Larger |θ| needs more terms, because the terms grow until k passes |θ| and only then shrink."
+      title="Summing the exponential series of $i\theta$"
+      caption="Each arrow is one term $(i\theta)^k/k!$ of the exponential series, placed tip to tail from 0. Powers of $i$ turn each term a quarter turn from the last: real terms (blue, $k = 0, 4, 8, \dots$), imaginary terms (orange), negative real (green) and negative imaginary (yellow). The real terms add up to the series of $\cos\theta$ and the imaginary terms to the series of $\sin\theta$. Increase the number of terms $n$ and the end of the chain closes in on the ink point $\cos\theta + i\sin\theta$ on the unit circle; drag that point to change $\theta$. Larger $|\theta|$ needs more terms, because the terms grow until $k$ passes $|\theta|$ and only then shrink."
       controls={
         <>
           <NumberField

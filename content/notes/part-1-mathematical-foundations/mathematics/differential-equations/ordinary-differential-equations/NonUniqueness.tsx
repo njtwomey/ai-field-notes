@@ -46,7 +46,7 @@ export function NonUniqueness() {
         { label: 'ẋ(3)', value: formatNumber(t <= c ? 0 : (t - c) / 2) },
         { label: '√x(3)', value: formatNumber(Math.sqrt(x)) },
       ]}
-      caption="Every curve here satisfies ẋ = √x and starts at x(0) = 0. The solution may rest at 0 for any length of time c and then leave along (t − c)²/4. Drag the vertical line, or use the slider, to choose c. The right side √x has an infinite slope at x = 0, so it is not Lipschitz there and uniqueness fails."
+      caption="Every curve here satisfies $\dot x = \sqrt{x}$ and starts at $x(0) = 0$. The solution may rest at 0 for any length of time $c$ and then leave along $(t - c)^2/4$. Drag the vertical line, or use the slider, to choose $c$. The right side $\sqrt{x}$ has an infinite slope at $x = 0$, so it is not Lipschitz there and uniqueness fails."
     >
       <ResponsiveChart
         aspect={2.1}

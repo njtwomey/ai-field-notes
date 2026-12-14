@@ -17,7 +17,7 @@ export function VanishingSpike() {
         [
           lines([
             {
-              name: `partial sum g_${N}`,
+              name: `partial sum $g_{${N}}$`,
               x: [0, 0, 1 / N, 1 / N, 1],
               y: [0, N, N, 0, 0],
               colour: tokens.tab0,
@@ -34,7 +34,7 @@ export function VanishingSpike() {
       width="fill"
       height="auto"
       title="A spike that keeps its area"
-      caption="The partial sum of the first N terms is a spike of height N on (0, 1/N). Its area is always 1, so the sum of the integrals is 1. But at any fixed x > 0 the spike moves past x once N > 1/x, so the partial sums tend to 0 everywhere and the integral of the sum is 0. Step N up with the arrows."
+      caption="The partial sum of the first $N$ terms is a spike of height $N$ on $(0, 1/N)$. Its area is always 1, so the sum of the integrals is 1. But at any fixed $x > 0$ the spike moves past $x$ once $N > 1/x$, so the partial sums tend to 0 everywhere and the integral of the sum is 0. Step $N$ up with the arrows."
       controls={
         <NumberField
           label="terms summed, N"

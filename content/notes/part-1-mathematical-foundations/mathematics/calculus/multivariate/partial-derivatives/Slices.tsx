@@ -132,7 +132,7 @@ export function Slices() {
       width="fill"
       height="auto"
       title="Partial derivatives are slopes of slices"
-      caption="Drag the point on the surface. The orange line holds y fixed and the green line holds x fixed; the two charts below show the surface along each line. The slope of each slice at the point, drawn dashed, is one partial derivative. On the ridge the slice across it is steep while the slice along it is nearly level."
+      caption="Drag the point on the surface. The orange line holds $y$ fixed and the green line holds $x$ fixed; the two smaller charts show the surface along each line. The slope of each slice at the point, drawn dashed, is one partial derivative. On the ridge the slice across it is steep while the slice along it is nearly level."
       controls={
         <Choice
           label="function"

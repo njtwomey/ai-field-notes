@@ -103,7 +103,7 @@ export function AngleSumRotation() {
       width="fill"
       height="auto"
       title="Angle sums from a rotated frame"
-      caption="Drag the end of u to set α and the ink arrow to set β. The blue arrows u and v are the x and y axes rotated by α. In that rotated frame the point at angle α + β has coordinates (cos β, sin β), so it is reached by going cos β along u (orange) and then sin β along v (green). Adding the x coordinates of the two legs gives cos(α + β) = cos α cos β − sin α sin β, and adding the y coordinates gives sin(α + β) = sin α cos β + cos α sin β. The readouts list each term."
+      caption="Drag the end of $u$ to set $\alpha$ and the ink arrow to set $\beta$. The blue arrows $u$ and $v$ are the $x$ and $y$ axes rotated by $\alpha$. In that rotated frame the point at angle $\alpha + \beta$ has coordinates $(\cos\beta, \sin\beta)$, so it is reached by going $\cos\beta$ along $u$ (orange) and then $\sin\beta$ along $v$ (green). Adding the $x$ coordinates of the two legs gives $\cos(\alpha + \beta) = \cos\alpha\cos\beta - \sin\alpha\sin\beta$, and adding the $y$ coordinates gives $\sin(\alpha + \beta) = \sin\alpha\cos\beta + \cos\alpha\sin\beta$. The readouts list each term."
       controls={
         <>
           <NumberField

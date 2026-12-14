@@ -107,7 +107,7 @@ export function TaylorExplorer() {
       width="fill"
       height="auto"
       title="Polynomials that hug a function"
-      caption="The dashed curve matches the function's value and first n derivatives at the expansion point. Raise the order and the match extends further. For log(1 + x) and 1/(1 − x) it never extends past the nearest singularity, however high the order. Drag the vertical line labelled a, or use the slider, to move the expansion point."
+      caption="The dashed curve matches the function's value and first $n$ derivatives at the expansion point. Raise the order and the match extends further. For $\log(1 + x)$ and $1/(1 - x)$ it never extends past the nearest singularity, however high the order. Drag the vertical line labelled $a$, or use the slider, to move the expansion point."
       controls={
         <>
           <Select

@@ -91,7 +91,7 @@ export function GaussianSampler() {
           <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={1} max={20} integer />
         </>
       }
-      caption="Each point starts as a pair of independent standard normal draws z. Multiplying by the Cholesky factor L of Σ gives x = Lz, whose covariance is LLᵀ = Σ. The first coordinate uses only z₁; the second mixes in z₁ through the off-diagonal entry of L, which creates the correlation. The ellipse is the contour two standard deviations out."
+      caption="Each point starts as a pair of independent standard normal draws $z$. Multiplying by the Cholesky factor $L$ of $\Sigma$ gives $x = Lz$, whose covariance is $LL^\top = \Sigma$. The first coordinate uses only $z_1$; the second mixes in $z_1$ through the off-diagonal entry of $L$, which creates the correlation. The ellipse is the contour two standard deviations out."
       readouts={[
         {
           label: 'L',

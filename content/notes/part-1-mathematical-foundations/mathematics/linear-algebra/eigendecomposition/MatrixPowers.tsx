@@ -119,7 +119,7 @@ export function MatrixPowers() {
           <NumberField label="power k" value={state.k} onChange={(k) => set({ k })} min={1} max={20} step={1} integer />
         </>
       }
-      caption="Set the entries of A = [[a, b], [c, d]] and drag the starting point x. The path joins x, Ax, A²x, … up to Aᵏx. Write x in the eigenbasis: each application multiplies the coordinate along eigenvector i by λᵢ, so the component with the largest |λ| takes over and the path turns towards that direction. Eigenvalues above 1 in size push the path out; below 1 pull it in. Complex eigenvalues have no real eigen-directions, and the path spirals."
+      caption="Set the entries of $A = [[a, b], [c, d]]$ and drag the starting point $x$. The path joins $x, Ax, A^2x, \dots$ up to $A^kx$. Write $x$ in the eigenbasis: each application multiplies the coordinate along eigenvector $i$ by $\lambda_i$, so the component with the largest $|\lambda|$ takes over and the path turns towards that direction. Eigenvalues above 1 in size push the path out; below 1 pull it in. Complex eigenvalues have no real eigen-directions, and the path spirals."
       readouts={[
         { label: 'eigenvalues', value: eigText },
         { label: 'Aᵏx', value: `(${formatNumber(last[0])}, ${formatNumber(last[1])})` },

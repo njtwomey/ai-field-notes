@@ -127,8 +127,8 @@ export function TanhVersusSigmoid() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="tanh, the sigmoid and saturation"
-      caption="Top: tanh x (blue), the logistic sigmoid σ(x) (orange), and 2σ(2x) − 1 (dashed), which lies exactly on tanh. Bottom: the derivatives. tanh′(0) = 1 and σ′(0) = 1/4, and both fall off exponentially: at |x| = 3, tanh′ is below 0.01. Drag the vertical line to a pre-activation x. Backpropagation through L units all at that input multiplies the gradient by f′(x) once per unit; the readouts give that factor. Away from 0 it vanishes quickly for both functions, faster for the sigmoid. Softsign (green) saturates polynomially, so its derivative decays more slowly."
+      title="$\tanh$, the sigmoid and saturation"
+      caption="Top: $\tanh x$ (blue), the logistic sigmoid $\sigma(x)$ (orange), and $2\sigma(2x) - 1$ (dashed), which lies exactly on $\tanh$. Bottom: the derivatives. $\tanh'(0) = 1$ and $\sigma'(0) = 1/4$, and both fall off exponentially: at $|x| = 3$, $\tanh'$ is below 0.01. Drag the vertical line to a pre-activation $x$. Backpropagation through $L$ units all at that input multiplies the gradient by $f'(x)$ once per unit; the readouts give that factor. Away from 0 it vanishes quickly for both functions, faster for the sigmoid. Softsign (green) saturates polynomially, so its derivative decays more slowly."
       controls={
         <>
           <NumberField

@@ -124,7 +124,7 @@ export function StabilityRegion() {
         { label: 'amplification |R(z)|', value: fmt(a) },
         { label: 'linearly stable', value: a <= 1 + 1e-12 ? 'yes' : 'no' },
       ]}
-      caption="Colour: log₁₀ of the amplification factor |R(z)|, clipped to ±1.5. Blue region (|R| ≤ 1) indicates stability; red (|R| > 1) indicates exponential growth/divergence. The contour is the stability boundary |R| = 1. Drag point z to probe the response. Notice that implicit Euler and trapezoid cover the entire left half-plane (A-stability), allowing arbitrarily large steps on stiff decay modes."
+      caption="Colour: $\log_{10}$ of the amplification factor $|R(z)|$, clipped to $\pm 1.5$. The blue region ($|R| \le 1$) is stable; in the red region ($|R| > 1$) errors grow exponentially. The contour is the stability boundary $|R| = 1$. Drag the point $z$ to probe the response. Implicit Euler and the implicit trapezoid rule cover the entire left half-plane (A-stability), which allows arbitrarily large steps on stiff decaying modes."
     >
       <ResponsiveChart
         aspect={1.25}

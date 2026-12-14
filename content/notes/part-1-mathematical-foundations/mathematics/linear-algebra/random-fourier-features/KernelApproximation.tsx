@@ -89,7 +89,7 @@ export function KernelApproximation() {
           <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={1} max={20} integer />
         </>
       }
-      caption="The exact curve is the Gaussian kernel k(0, x). Each light curve is one estimate z(0)ᵀz(x), built from its own independent draw of D random cosine features; the draws slider sets how many. The estimates scatter evenly about the exact curve because each is unbiased, and their spread shrinks like 1/√D: a tenfold increase in D cuts the error by about a factor of three. Change the seed to see a different set of draws."
+      caption="The exact curve is the Gaussian kernel $k(0, x)$. Each light curve is one estimate $z(0)^\top z(x)$, built from its own independent draw of $D$ random cosine features; the draws slider sets how many. The estimates scatter evenly about the exact curve because each is unbiased, and their spread shrinks like $1/\sqrt{D}$: a tenfold increase in $D$ cuts the error by about a factor of three. Change the seed to see a different set of draws."
       readouts={[{ label: 'largest error on the plot (mean over draws)', value: formatNumber(r.maxErr) }]}
     >
       <ResponsiveChart aspect={2.2} narrowAspect={1.3} build={build} />

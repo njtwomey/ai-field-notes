@@ -98,7 +98,7 @@ export function Atan2Quadrants() {
       width="fill"
       height="auto"
       title="Why atan2 needs both coordinates"
-      caption="Drag the point (x, y). The ink arrow points to it and the blue arc sweeps its angle atan2(y, x), measured from the positive x-axis, anticlockwise positive, in (−180°, 180°]. The dashed orange ray is the direction arctan(y/x). In quadrants I and IV the two agree. In quadrants II and III the ratio y/x is the same as for the opposite point (−x, −y), and arctan returns the direction of that opposite point, off by 180°. On the y-axis the ratio is undefined, but atan2 returns ±90°."
+      caption="Drag the point $(x, y)$. The ink arrow points to it and the blue arc sweeps its angle $\operatorname{atan2}(y, x)$, measured from the positive $x$-axis, anticlockwise positive, in $(-180^\circ, 180^\circ]$. The dashed orange ray is the direction $\arctan(y/x)$. In quadrants I and IV the two agree. In quadrants II and III the ratio $y/x$ is the same as for the opposite point $(-x, -y)$, and arctan returns the direction of that opposite point, off by $180^\circ$. On the $y$-axis the ratio is undefined, but atan2 returns $\pm 90^\circ$."
       readouts={[
         { label: 'quadrant', value: quadrant(x, y) },
         { label: 'r = √(x² + y²)', value: formatNumber(g.r) },

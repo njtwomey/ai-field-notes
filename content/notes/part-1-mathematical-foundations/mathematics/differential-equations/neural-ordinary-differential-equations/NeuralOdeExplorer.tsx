@@ -239,7 +239,7 @@ export function NeuralOdeExplorer() {
         },
         { label: 'state dimension', value: run ? run.stateDim : 2 },
       ]}
-      caption="Each model is trained with Adam on 240 points of a disc (r ≤ 0.5, class 0) inside a ring (1 ≤ r ≤ 1.5, class 1) followed by a linear read-out, or on 40 points of the reflection x ↦ −x on [−1, 1]. The player moves the points along the trained flow. At the defaults (80 steps, rate 0.01, RK4 with step 0.1) the final losses on the disc are 0.29 for the neural ODE, 0.06 for the augmented one and 0.008 for the ResNet. On the reflection the neural ODE stays at 0.35, the loss of predicting 0 everywhere, because one-dimensional trajectories cannot cross; the augmented model reaches 0.0004 by passing points around each other in the extra dimension. The ResNet's steps of 1/10 keep it close to a flow, so it also stays at 0.35."
+      caption="Each model is trained with Adam on 240 points of a disc ($r \le 0.5$, class 0) inside a ring ($1 \le r \le 1.5$, class 1) followed by a linear read-out, or on 40 points of the reflection $x \mapsto -x$ on $[-1, 1]$. The player moves the points along the trained flow. At the defaults (80 steps, rate 0.01, RK4 with step 0.1) the final losses on the disc are 0.29 for the neural ODE, 0.06 for the augmented one and 0.008 for the ResNet. On the reflection the neural ODE stays at 0.35, the loss of predicting 0 everywhere, because one-dimensional trajectories cannot cross; the augmented model reaches 0.0004 by passing points around each other in the extra dimension. The ResNet's steps of 1/10 keep it close to a flow, so it also stays at 0.35."
       playback={player}
     >
       <div className="grid gap-4 md:grid-cols-2">

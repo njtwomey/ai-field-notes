@@ -92,7 +92,7 @@ export function RungeExplorer() {
       width="fill"
       height="auto"
       title="Runge's phenomenon"
-      caption="Raise the degree n with equispaced nodes: the interpolant converges in the middle and oscillates ever more wildly near ±1. Switch to Chebyshev nodes: the error falls at every x. The lower panel shows why. The node polynomial ω sets the size of the error term, and the Lebesgue function bounds how much the interpolant can amplify errors in the data."
+      caption="Raise the degree $n$ with equispaced nodes: the interpolant converges in the middle and oscillates ever more wildly near $\pm 1$. Switch to Chebyshev nodes: the error falls at every $x$. The lower panel shows why. The node polynomial $\omega$ sets the size of the error term, and the Lebesgue function bounds how much the interpolant can amplify errors in the data."
       controls={
         <>
           <NumberField

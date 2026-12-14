@@ -54,7 +54,7 @@ export function SmoothMax() {
       width="fill"
       height="auto"
       title="Log-sum-exp is a smooth maximum"
-      caption="Two logits, z₁ = x and z₂ = 0. The orange curve is log-sum-exp at temperature τ; it lies above max(x, 0) by at most τ log 2, and it approaches the maximum as τ shrinks. Its slope is the softmax probability of the first logit (green), a smoothed step that sharpens into an indicator as τ → 0. Drag the line labelled z₁ to read the values."
+      caption="Two logits, $z_1 = x$ and $z_2 = 0$. The orange curve is log-sum-exp at temperature $\tau$; it lies above $\max(x, 0)$ by at most $\tau \log 2$, and it approaches the maximum as $\tau$ shrinks. Its slope is the softmax probability of the first logit (green), a smoothed step that sharpens into an indicator as $\tau \to 0$. Drag the line labelled $z_1$ to read the values."
       controls={
         <>
           <NumberField

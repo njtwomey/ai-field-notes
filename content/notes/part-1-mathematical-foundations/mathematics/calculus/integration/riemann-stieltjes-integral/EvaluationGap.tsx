@@ -91,7 +91,7 @@ export function EvaluationGap() {
       width="fill"
       height="auto"
       title="When the evaluation point matters"
-      caption="∫₀¹ g dg computed with 2ᵏ equal steps, evaluating the integrand at the left or the right end of each step. The gap between the two sums is Σ(Δg)². For the smooth g = t² it shrinks to 0 and both sums reach ½. For a unit jump at 0.5 the gap stays at 1: the integral does not exist. For a Brownian path the gap settles at the elapsed time 1 while the total variation Σ|Δg| keeps growing. Drag the vertical line or use the slider to change the resolution."
+      caption="$\int_0^1 g \, dg$ computed with $2^k$ equal steps, evaluating the integrand at the left or the right end of each step. The gap between the two sums is $\sum (\Delta g)^2$. For the smooth $g = t^2$ it shrinks to 0 and both sums reach $\tfrac12$. For a unit jump at 0.5 the gap stays at 1: the integral does not exist. For a Brownian path the gap settles at the elapsed time 1 while the total variation $\sum |\Delta g|$ keeps growing. Drag the vertical line or use the slider to change the resolution."
       controls={
         <>
           <Choice

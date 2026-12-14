@@ -185,16 +185,7 @@ export function SecantTangent() {
       width="fill"
       height="auto"
       title="From secant to tangent"
-      caption={
-        <>
-          Left: the secant (solid) is the straight line through P = (a, f(a)) and Q = (a + h, f(a + h)). Its slope is
-          rise over run, (f(a + h) − f(a)) / h; the dotted legs show the run h and the rise. Drag P along the curve to
-          move a, and drag Q towards P to shrink h. As Q closes in on P from either side, the secant turns into the
-          tangent (dashed), whose slope is f'(a). Right: the secant slope for every h at this a. It is undefined at h =
-          0 (a gap), and f'(a) is the height the curve approaches there. For |x| at a = 0 the two sides approach −1 and
-          +1, so there is no limit; for ∛x at a = 0 both sides shoot up and the tangent is vertical.
-        </>
-      }
+      caption="Left: the secant (solid) is the straight line through $P = (a, f(a))$ and $Q = (a + h, f(a + h))$. Its slope is rise over run, $(f(a + h) - f(a))/h$; the dashed legs show the run $h$ and the rise. Drag $P$ along the curve to move $a$, and drag $Q$ towards $P$ to shrink $h$. As $Q$ closes in on $P$ from either side, the secant turns into the tangent (dashed), whose slope is $f'(a)$. Right: the secant slope for every $h$ at this $a$; drag the line $h$ to set the step. It is undefined at $h = 0$ (a gap), and $f'(a)$ is the height the curve approaches there. For $|x|$ at $a = 0$ the two sides approach $-1$ and $+1$, so there is no limit; for $\sqrt[3]{x}$ at $a = 0$ both sides shoot up and the tangent is vertical."
       controls={
         <Select
           label="function f(x)"

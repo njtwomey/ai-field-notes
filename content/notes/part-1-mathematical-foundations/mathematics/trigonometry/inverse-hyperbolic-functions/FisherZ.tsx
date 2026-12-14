@@ -109,7 +109,7 @@ export function FisherZ() {
       width="fill"
       height="auto"
       title="Fisher's z-transformation"
-      caption="Each panel summarises 2,000 samples of n pairs from a bivariate normal distribution with correlation ρ. Left: the sample correlations r pile up against the bound at ±1 and are skewed away from it when ρ is large, and their spread shrinks as |ρ| grows. Right: the same samples after z = artanh r. The histogram is nearly symmetric and matches the normal curve with mean artanh ρ and standard deviation 1/√(n − 3) for every ρ, which is what makes confidence intervals for a correlation simple."
+      caption="Each panel summarises 2,000 samples of $n$ pairs from a bivariate normal distribution with correlation $\rho$. Left: the sample correlations $r$ pile up against the bound at $\pm 1$ and are skewed away from it when $\rho$ is large, and their spread shrinks as $|\rho|$ grows. Right: the same samples after $z = \operatorname{artanh} r$. The histogram is nearly symmetric and matches the normal curve with mean $\operatorname{artanh} \rho$ and standard deviation $1/\sqrt{n - 3}$ for every $\rho$, which is what makes confidence intervals for a correlation simple."
       controls={
         <>
           <NumberField

@@ -129,7 +129,7 @@ export function KernelRegression() {
           />
         </>
       }
-      caption="Kernel ridge regression solves (K + λI)α = y for the N × N Gram matrix K and predicts f(x) = Σ αᵢ k(x, xᵢ). The model is linear in the kernel's features but not in x. The right panel shows K with the points sorted by x: the Gaussian kernel makes each point similar only to its neighbours, and the width sets how far that reaches. A narrow width with small λ chases the noise; a wide one smooths it away. The polynomial kernel can only produce cubics, and the linear kernel only straight lines."
+      caption="Kernel ridge regression solves $(K + \lambda I)\alpha = y$ for the $N \times N$ Gram matrix $K$ and predicts $f(x) = \sum_i \alpha_i k(x, x_i)$. The model is linear in the kernel's features but not in $x$. The right panel shows $K$ with the points sorted by $x$: the Gaussian kernel makes each point similar only to its neighbours, and the width sets how far that reaches. A narrow width with small $\lambda$ chases the noise; a wide one smooths it away. The polynomial kernel can only produce cubics, and the linear kernel only straight lines."
       readouts={[
         { label: 'training RMSE', value: formatNumber(r.rmse) },
         { label: 'largest |αᵢ|', value: formatNumber(r.alphaMax) },

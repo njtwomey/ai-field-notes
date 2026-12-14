@@ -90,8 +90,8 @@ export function QuadraticForm() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The quadratic form xᵀAx"
-      caption="Set the entries of the symmetric matrix A = [[a, b], [b, c]]. Colour shows xᵀAx: red is positive, blue is negative. The arrows are the eigenvectors. Along each one the form grows like λᵢ times the squared distance, so the signs of the two eigenvalues decide the shape. Both positive gives a bowl; one zero gives a trough; opposite signs give a saddle."
+      title="The quadratic form $x^\top A x$"
+      caption="Set the entries of the symmetric matrix $A = [[a, b], [b, c]]$. Colour shows $x^\top A x$: red is positive, blue is negative. The arrows are the eigenvectors. Along each one the form grows like $\lambda_i$ times the squared distance, so the signs of the two eigenvalues decide the shape. Both positive gives a bowl; one zero gives a trough; opposite signs give a saddle."
       controls={
         <>
           <NumberField label="a" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />

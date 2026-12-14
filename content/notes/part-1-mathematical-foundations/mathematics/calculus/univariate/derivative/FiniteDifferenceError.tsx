@@ -104,7 +104,7 @@ export function FiniteDifferenceError() {
       width="fill"
       height="auto"
       title="Choosing the step of a finite difference"
-      caption="The error of the forward quotient (f(a + h) − f(a)) / h and the central quotient (f(a + h) − f(a − h)) / 2h against the exact derivative, on log–log axes. Read from the right: for large h the truncation error falls with slope 1 (forward) and 2 (central). Below the best h, rounding takes over: f(a + h) and f(a) agree in most of their digits, the subtraction leaves only noise, and dividing by a tiny h magnifies it, so the error grows like 1/h. At the far left, h is below the spacing of floating-point numbers near a, so a + h rounds to a and the step is lost entirely. Drag the vertical line to choose h. Single precision moves the best steps to much larger h."
+      caption="The error of the forward quotient $(f(a + h) - f(a))/h$ and the central quotient $(f(a + h) - f(a - h))/2h$ against the exact derivative, on log–log axes. Read from the right: for large $h$ the truncation error falls with slope 1 (forward) and 2 (central). Below the best $h$, rounding takes over: $f(a + h)$ and $f(a)$ agree in most of their digits, the subtraction leaves only noise, and dividing by a tiny $h$ magnifies it, so the error grows like $1/h$. At the far left, $h$ is below the spacing of floating-point numbers near $a$, so $a + h$ rounds to $a$ and the step is lost entirely. Drag the vertical line to choose $h$. Single precision moves the best steps to much larger $h$."
       controls={
         <>
           <Select

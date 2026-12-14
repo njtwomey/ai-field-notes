@@ -295,7 +295,7 @@ export function RiemannianManifoldsExplorer() {
           </div>
         </div>
       }
-      caption="Riemannian geometry on the sphere $S^2$. Left: 2D projection of the unit sphere. Point $p$ (blue) serves as base point; the green curve shows the true geodesic $\exp_p(tv)$ swept by the tangent vector. The amber point denotes the unconstrained flat Euclidean step $p + v$ (which escapes the sphere), while the purple point shows the retraction $R_p(v) = (p+v)/\|p+v\|$ commonly used in Riemannian SGD. Right: The flat tangent space $T_p S^2$ equipped with inner product $g_p = I$. The red circle denotes injectivity radius $\pi$."
+      caption="Riemannian geometry on the unit sphere $S^2$. Left: the sphere seen side on (ambient $x$ across, $z$ up). The orange point is the base point $p$; the ink curve is the geodesic $\exp_p(tv)$ traced by the tangent vector $v$, ending at the ink point $\exp_p(v)$. The comparison overlay adds either the green flat Euclidean step $p + v$, which leaves the sphere, or the amber retraction $R_p(v) = (p + v)/\|p + v\|$ used in Riemannian SGD. Right: the flat tangent space $T_p S^2$ with inner product $g_p = I$; drag the tip of $v$ to set its direction and length. The dashed grey circle marks the injectivity radius $\pi$."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart square build={buildSphere} />

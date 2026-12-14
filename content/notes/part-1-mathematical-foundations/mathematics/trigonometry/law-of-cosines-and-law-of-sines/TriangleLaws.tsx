@@ -156,7 +156,7 @@ export function TriangleLaws() {
       width="fill"
       height="auto"
       title="The laws of cosines and sines"
-      caption="Drag the vertices A, B and C. Side a is opposite A, b opposite B and c opposite C. The first group of readouts checks the law of cosines at C: c² equals a² + b² − 2ab cos C for every triangle, and the correction −2ab cos C is zero when C is a right angle, negative when C is acute and positive when C is obtuse. The second group checks the law of sines: the three ratios side / sin(opposite angle) agree, and their common value is 2R, the diameter of the dashed circumscribed circle. Push C towards the line AB and the circle grows without bound as the triangle flattens."
+      caption="Drag the vertices $A$, $B$ and $C$. Side $a$ is opposite $A$, $b$ opposite $B$ and $c$ opposite $C$. The second group of readouts checks the law of cosines at $C$: $c^2$ equals $a^2 + b^2 - 2ab\cos C$ for every triangle, and the correction $-2ab\cos C$ is zero when $C$ is a right angle, negative when $C$ is acute and positive when $C$ is obtuse. The third group checks the law of sines: the three ratios of a side to the sine of its opposite angle agree, and their common value is $2R$, the diameter of the dashed circumscribed circle. Push $C$ towards the line $AB$ and the circle grows without bound as the triangle flattens."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart

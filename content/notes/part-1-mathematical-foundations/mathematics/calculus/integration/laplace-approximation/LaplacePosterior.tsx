@@ -72,7 +72,7 @@ export function LaplacePosterior() {
       width="fill"
       height="auto"
       title="Exact posterior and its Laplace approximation"
-      caption="A coin's bias θ after the given heads and tails, under a beta prior. The shaded curve is the exact beta posterior; the dashed curve is the Gaussian at its mode with variance from the curvature there. With few flips near 0 or 1 the posterior is skewed and the Gaussian spills outside [0, 1]; as the flips grow the two curves merge and the evidence ratio approaches 1. With no heads or no tails and a flat prior, the mode is on the boundary and there is no Laplace approximation."
+      caption="A coin's bias $\theta$ after the given heads and tails, under a beta prior. The shaded curve is the exact beta posterior; the dashed curve is the Gaussian at its mode with variance from the curvature there. With few flips near 0 or 1 the posterior is skewed and the Gaussian spills outside $[0, 1]$; as the flips grow the two curves merge and the evidence ratio approaches 1. With no heads or no tails and a flat prior, the mode is on the boundary and there is no Laplace approximation."
       controls={
         <>
           <NumberField

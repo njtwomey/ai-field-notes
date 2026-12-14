@@ -82,7 +82,7 @@ export function Curvature() {
       width="fill"
       height="auto"
       title="Curvature from the Hessian"
-      caption="The surface has Hessian H at the origin, built from two eigenvalues λ₁, λ₂ and an eigenvector q₁ (drag its tip, or use the angle slider); q₂ is perpendicular. Red is above the value at the origin and blue below. Both eigenvalues positive: a minimum, red all round. Both negative: a maximum. Opposite signs: a saddle, rising along one eigenvector and falling along the other. A zero eigenvalue leaves a flat direction, where second derivatives cannot decide."
+      caption="The surface has Hessian $H$ at the origin, built from two eigenvalues $\lambda_1, \lambda_2$ and an eigenvector $q_1$ (drag its tip, or use the angle slider); $q_2$ is perpendicular. Red is above the value at the origin and blue below. Both eigenvalues positive: a minimum, red all round. Both negative: a maximum. Opposite signs: a saddle, rising along one eigenvector and falling along the other. A zero eigenvalue leaves a flat direction, where second derivatives cannot decide."
       controls={
         <>
           <NumberField

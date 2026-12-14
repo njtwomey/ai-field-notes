@@ -198,7 +198,7 @@ export function PlaneMaps() {
           value: which === 'henon' ? 'dissipative (det J = −b)' : 'symplectic (det J = 1)',
         },
       ]}
-      caption="30,000 iterates in phase space (one orbit for Hénon; 40 orbits started along θ = π for the standard map). Play the iteration slider to watch the trajectory advance step by step. The Hénon orbit collapses onto the Cantor-like strange attractor; the standard map transitions from smooth invariant KAM curves to chaotic diffusion as K increases."
+      caption="30,000 iterates in phase space (one orbit for Hénon; 40 orbits started along $\theta = \pi$ for the standard map). Press play to draw the first orbit (red) one iterate at a time. The Hénon orbit collapses onto the Cantor-like strange attractor; the standard map transitions from smooth invariant KAM curves to chaotic diffusion as $K$ increases."
       playback={player}
     >
       <ResponsiveChart aspect={1.6} narrowAspect={1.1} build={build} />

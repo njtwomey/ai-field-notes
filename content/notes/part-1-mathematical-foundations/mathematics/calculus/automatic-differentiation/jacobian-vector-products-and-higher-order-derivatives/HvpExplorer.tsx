@@ -131,7 +131,7 @@ export function HvpExplorer() {
       ]}
       width="fill"
       height="auto"
-      title="Hessian-Vector Product: Action of H without Materializing Matrices"
+      title="Hessian-Vector Product: Action of $H$ without Materializing Matrices"
       purpose="hvp(q, x, v) computes the action of the Hessian H · v via a forward-over-reverse pass in O(n) operations, without computing or storing the O(n²) Hessian matrix."
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -179,7 +179,7 @@ export function HvpExplorer() {
           </ControlPanel>
         </div>
       }
-      caption="Drag the tip of vector v on the chart. hvp(q, x, v) stretches v predominantly along the dominant eigenvector of Q (the major axis of the ellipse Q · unit circle). Increasing the condition number κ magnifies this directional elongation. Notice that shifting x has zero effect on the result, as the Hessian of a quadratic function is constant everywhere."
+      caption="Drag the tip of vector $v$ on the chart. $\mathrm{hvp}(q, x, v)$ stretches $v$ most along the dominant eigenvector of $Q$ (the major axis of the ellipse $Q \cdot$ unit circle). Increasing the condition number $\kappa$ magnifies this directional elongation. Shifting $x$ has no effect on the result, because the Hessian of a quadratic function is constant everywhere."
     >
       <ResponsiveChart
         aspect={1.5}
@@ -392,7 +392,7 @@ export function HigherOrderDerivativesExplorer() {
           </ControlPanel>
         </div>
       }
-      caption="Drag the handle at x₀ along the curve. The osculating circle of radius R = 1/|κ| matches f in value, tangent slope, and second-order curvature. At inflection points where f″ ≈ 0, curvature vanishes and radius diverges to infinity. The lower plot displays f′ and f″ computed purely via algorithmic differentiation."
+      caption="Drag the vertical line at $x_0$ to move the evaluation point along the curve. The osculating circle of radius $R = 1/|\kappa|$ matches $f$ in value, tangent slope and second-order curvature. At inflection points where $f'' \approx 0$, curvature vanishes and the radius diverges to infinity. The lower plot shows $f'$ and $f''$ computed purely by algorithmic differentiation."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart

@@ -231,7 +231,7 @@ export function PoincareDiskExplorer() {
           <Toggle label="Circular arc geodesics" value={showGeodesics} onChange={setShowGeodesics} />
         </>
       }
-      caption="The Poincaré disk model $\mathbb{D}^2 = \{u \in \mathbb{R}^2 : \|u\| < 1\}$. The outer boundary $\|u\| = 1$ represents infinity; as points approach the perimeter, the metric tensor $g_u = 4/(1 - \|u\|^2)^2 I$ diverges, giving the disk infinite volume. Tree hierarchy nodes (organisms → classes → families) are connected by circular arc geodesics that meet the boundary at right angles. Notice how leaf nodes appear crowded in Euclidean terms near the edge but remain far apart in intrinsic hyperbolic distance. Pan the translation sliders to apply Möbius isometries $u \oplus v$: nodes moving toward the center dilate, while nodes near the edge contract, preserving all hyperbolic distances identically."
+      caption="The Poincaré disk model $\mathbb{D}^2 = \{u \in \mathbb{R}^2 : \|u\| < 1\}$. The outer boundary $\|u\| = 1$ represents infinity; as points approach it, the metric tensor $g_u = 4/(1 - \|u\|^2)^2 I$ diverges, giving the disk infinite area. A three-level tree (one root, three classes and nine families, coloured by depth) is joined by circular-arc geodesics that meet the boundary at right angles. Leaf nodes look crowded near the edge in Euclidean terms but stay far apart in hyperbolic distance. The translation sliders, or dragging the ink focal node, apply a Möbius isometry $u \oplus v$: nodes moving toward the centre spread out, nodes moving toward the edge contract, and every hyperbolic distance is preserved."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart

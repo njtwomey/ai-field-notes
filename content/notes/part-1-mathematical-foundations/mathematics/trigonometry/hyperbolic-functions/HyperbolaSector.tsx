@@ -74,7 +74,7 @@ export function HyperbolaSector() {
       width="fill"
       height="auto"
       title="The hyperbolic sector"
-      caption="Drag the point along the right branch of the unit hyperbola x² − y² = 1. The point is (cosh t, sinh t): the green segment is cosh t and the yellow segment is sinh t. The shaded region between the x-axis, the ray to the point and the hyperbola has area t/2, computed in the readouts from the shaded polygon. On the unit circle (grey) a sector of angle θ also has area θ/2, which is the sense in which t is a hyperbolic angle. The ray meets the tangent line x = 1 at height tanh t (orange); as t grows the ray approaches the asymptote y = x (dashed), so tanh t approaches 1 but never reaches it."
+      caption="Drag the point along the right branch of the unit hyperbola $x^2 - y^2 = 1$. The point is $(\cosh t, \sinh t)$: the green segment is $\cosh t$ and the yellow segment is $\sinh t$. The shaded region between the $x$-axis, the ray to the point and the hyperbola has area $t/2$, computed in the readouts from the shaded polygon. On the unit circle (grey) a sector of angle $\theta$ also has area $\theta/2$, which is the sense in which $t$ is a hyperbolic angle. The ray meets the tangent line $x = 1$ at height $\tanh t$ (orange); as $t$ grows the ray approaches the asymptote $y = x$ (dashed), so $\tanh t$ approaches 1 but never reaches it."
       controls={
         <NumberField
           label="parameter t"

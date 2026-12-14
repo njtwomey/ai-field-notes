@@ -271,7 +271,7 @@ export function MetricGeodesicsExplorer() {
           </span>
         </div>
       }
-      caption="Geodesic path finding in metric spaces. In flat Euclidean space (L₂), the shortest path is the familiar straight line. Under a Riemannian conformal metric g(x) = c(x) I (where the background heatmap denotes local metric cost c(x)), the geodesic curve balances distance against local metric cost, sweeping around the high-cost central peak (Fermat's principle of least action). Drag endpoints A and B to observe how geodesics smoothly bend into optimal curved trajectories."
+      caption="Geodesic path finding under the chosen metric. In flat Euclidean space ($L_2$), the shortest path is the familiar straight line. Under a Riemannian conformal metric $g(x) = c(x) I$ (the background heatmap shows the local metric cost $c(x)$), the geodesic balances distance against cost and sweeps around the high-cost central peak, as light does in Fermat's principle of least time. Drag the endpoints $A$ and $B$ to bend the geodesic, and the point $C$ to compare the detour $A \to C \to B$ with $d(A, B)$."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart

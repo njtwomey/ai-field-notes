@@ -178,7 +178,7 @@ export function SolverComparison() {
           value: Number.isFinite(r.error) ? r.error.toExponential(1) : 'blew up',
         })),
       ]}
-      caption="Left: each method's solution with step size h against the exact solution (dashed). Right: the error at the final time for every step size, on log–log axes; the slopes are the orders 1, 2, 4 and 1. Drag the vertical line or use the slider to change h. On the stiff problem, the explicit methods blow up once h exceeds their stability limit, while implicit Euler stays stable for every h."
+      caption="Left: each method's solution with step size $h$ against the exact solution (dashed). Right: the error at the final time for every step size, on log–log axes; the slopes are the orders 1, 2, 4 and 1. Drag the vertical line or use the slider to change $h$. On the stiff problem, the explicit methods blow up once $h$ exceeds their stability limit, while implicit Euler stays stable for every $h$."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart aspect={1.2} build={buildPaths} />

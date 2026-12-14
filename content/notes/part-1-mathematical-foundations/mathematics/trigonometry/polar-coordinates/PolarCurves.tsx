@@ -132,7 +132,7 @@ export function PolarCurves() {
           </div>
         </>
       }
-      caption="Play or scrub θ. The dashed ray is the direction at angle θ; the point sits on it at distance r = f(θ) from the origin, and the left plot traces the curve it draws. The right plot shows the same function as an ordinary graph of r against θ. Where r is negative (the rose, and the circle r = 2 cos θ past θ = π/2), the point lies on the opposite ray, behind the origin. The circle r = 2 cos θ is traced completely by θ ∈ [0, π]; the three-petal rose by θ ∈ [0, π] as well, and the second half of its sweep retraces it."
+      caption="Play or scrub $\theta$. The dashed ray is the direction at angle $\theta$; the point sits on it at distance $r = f(\theta)$ from the origin, and the left plot traces the curve it draws. The right plot shows the same function as an ordinary graph of $r$ against $\theta$. Where $r$ is negative (the rose, and the circle $r = 2\cos\theta$ past $\theta = \pi/2$), the point lies on the opposite ray, behind the origin. The circle $r = 2\cos\theta$ is traced completely by $\theta \in [0, \pi]$; the three-petal rose by $\theta \in [0, \pi]$ as well, and the second half of its sweep retraces it."
       readouts={[
         { label: 'θ', value: `${formatNumber(theta)} rad = ${formatNumber(toDegrees(theta))}°` },
         { label: 'r = f(θ)', value: formatNumber(r) },

@@ -114,7 +114,7 @@ export function Composition() {
           />
         </>
       }
-      caption="A rotates by the chosen angle. B stretches the first coordinate and shears. The dashed letter F is the input. A B applies B first and then A; B A applies them the other way round. The two images differ unless the angle is a multiple of 180° or B is the identity (stretch 1, shear 0), the only cases here in which the two maps commute."
+      caption="$A$ rotates by the chosen angle. $B$ stretches the first coordinate and shears. The dashed letter F is the input. $AB$ applies $B$ first and then $A$; $BA$ applies them the other way round. The two images differ unless the angle is a multiple of $180^\circ$ or $B$ is the identity (stretch 1, shear 0), the only cases here in which the two maps commute."
       readouts={[
         { label: 'A B', value: show(r.AB) },
         { label: 'B A', value: show(r.BA) },

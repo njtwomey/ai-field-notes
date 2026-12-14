@@ -92,7 +92,7 @@ export function SignedArea() {
       width="fill"
       height="auto"
       title="Area and orientation"
-      caption="The matrix A = [[a, b], [c, d]] sends the dashed unit square to the solid parallelogram, whose sides are the columns A e₁ and A e₂. Drag their tips. The area of the parallelogram is |det A|. Swing A e₂ past the line through A e₁ and the determinant changes sign: the letter F comes out mirrored. With the two columns on one line the square collapses to a segment and det A = 0."
+      caption="The matrix $A = [[a, b], [c, d]]$ sends the dashed unit square to the solid parallelogram, whose sides are the columns $Ae_1$ and $Ae_2$. Drag their tips. The area of the parallelogram is $|\det A|$. Swing $Ae_2$ past the line through $Ae_1$ and the determinant changes sign: the letter F comes out mirrored. With the two columns on one line the square collapses to a segment and $\det A = 0$."
       controls={
         <>
           <NumberField label="a" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />

@@ -135,7 +135,7 @@ export function PerturbSolve() {
           />
         </>
       }
-      caption="Each equation of the 2 × 2 system A x = b is a dashed line on the right, and the solution x is where they cross. The circle on the left holds every right-hand side within distance r of b. On the right, the same circle solved through A⁻¹ becomes an ellipse. Shrink the angle φ between the lines: the ellipse stretches along the lines and the condition number grows. Drag b on the left or x on the right."
+      caption="Each equation of the $2 \times 2$ system $Ax = b$ is a dashed line on the right, and the solution $x$ is where they cross. The circle on the left holds every right-hand side within distance $r$ of $b$. On the right, the same circle solved through $A^{-1}$ becomes an ellipse. Shrink the angle $\varphi$ between the lines: the ellipse stretches along the lines and the condition number grows. Drag $b$ on the left or $x$ on the right."
       readouts={[
         { label: 'κ₂(A) = σ₁/σ₂', value: formatNumber(r.kappa) },
         { label: 'largest ‖δx‖ = r/σ₂', value: formatNumber(state.radius / r.sMin) },

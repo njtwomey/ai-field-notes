@@ -104,7 +104,7 @@ export function RiemannSums() {
       width="fill"
       height="auto"
       title="Area as a limit, and its rate of change"
-      caption="Left: rectangles whose heights are taken at the left end, the midpoint or the right end of each piece. Their total area approaches the integral as n grows; the midpoint rule gets there fastest. Right: the accumulated area F(x). Drag the line labelled x; the dashed tangent has slope exactly f(x), the height of the curve on the left."
+      caption="Left: rectangles whose heights are taken at the left end, the midpoint or the right end of each piece. Their total area approaches the integral as $n$ grows; the midpoint rule gets there fastest. Right: the accumulated area $F(x)$. Drag the line labelled $x$; the dashed tangent has slope exactly $f(x)$, the height of the curve on the left."
       controls={
         <>
           <Choice

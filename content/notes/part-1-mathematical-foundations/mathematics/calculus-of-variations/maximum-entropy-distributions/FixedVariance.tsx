@@ -53,7 +53,7 @@ export function FixedVariance() {
       width="fill"
       height="auto"
       title="Same variance, different entropy"
-      caption="Four densities with mean 0 and the same standard deviation σ. Among all densities on the real line with a given variance, the Gaussian has the largest entropy; the others are more concentrated somewhere, which lowers their entropy. Changing σ shifts every entropy by the same log σ, so the ranking and the gaps never change."
+      caption="Four densities with mean 0 and the same standard deviation $\sigma$. Among all densities on the real line with a given variance, the Gaussian has the largest entropy; the others are more concentrated somewhere, which lowers their entropy. Changing $\sigma$ shifts every entropy by the same $\log \sigma$, so the ranking and the gaps never change."
       controls={
         <NumberField
           label="standard deviation σ"

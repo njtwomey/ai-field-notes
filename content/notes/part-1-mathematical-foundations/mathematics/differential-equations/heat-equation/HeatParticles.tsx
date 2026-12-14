@@ -163,7 +163,7 @@ export function HeatParticles() {
         { label: 'particle variance', value: formatNumber(stats.variance) },
         { label: 'predicted variance', value: formatNumber(predicted) },
       ]}
-      caption="2000 particles start in two bumps and take steps of ±0.1 every 0.01 time units. Left: their histogram at time t against the heat-equation solution with D = ½, the two bumps each widened to variance 0.25² + t. Right: the solution u(x, t) over time as a heat map, with the paths of some walkers as light lines; the paths slider sets how many. Drag the two vertical lines to move the starting bumps; step the time to watch both spread."
+      caption="2000 particles start in two bumps and take steps of $\pm 0.1$ every 0.01 time units. Left: their histogram at time $t$ against the heat-equation solution with $D = \tfrac12$, the two bumps each widened to variance $0.25^2 + t$. Right: the solution $u(x, t)$ over time as a heat map, with the paths of some walkers as light lines; the paths slider sets how many. Drag the two vertical lines to move the starting bumps; step the time to watch both spread."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart

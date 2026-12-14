@@ -162,7 +162,7 @@ export function SquareGeometry() {
       width="fill"
       height="auto"
       title="Completing the square, as a construction"
-      caption="Solve x² + bx = c. Left: the square of side x and two strips of width b/2 form an L-shaped gnomon of area c. The gnomon is a square of side x + b/2 missing its dashed corner of area (b/2)². Adding that corner to both sides gives (x + b/2)² = c + (b/2)², so the side of the completed square is known, and x is that side minus b/2. Right: the parabola x² + bx − c crosses zero at the same x, and at a negative root that has no geometric meaning. Drag the vertex, or use the sliders."
+      caption="Solve $x^2 + bx = c$. Left: the square of side $x$ and two strips of width $b/2$ form an L-shaped gnomon of area $c$. The gnomon is a square of side $x + b/2$ missing its dashed corner of area $(b/2)^2$. Adding that corner to both sides gives $(x + b/2)^2 = c + (b/2)^2$, so the side of the completed square is known, and $x$ is that side minus $b/2$. Right: the parabola $x^2 + bx - c$ crosses zero at the same $x$, and at a negative root that has no geometric meaning. Drag the vertex, or use the sliders."
       controls={
         <>
           <NumberField label="b" value={b} onChange={(v) => set({ b: v })} {...B} />

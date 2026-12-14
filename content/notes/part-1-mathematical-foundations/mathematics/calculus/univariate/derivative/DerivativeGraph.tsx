@@ -128,7 +128,7 @@ export function DerivativeGraph() {
       width="fill"
       height="auto"
       title="The derivative as a function"
-      caption="Top: f with its tangent at a. Bottom: f', whose height at each x is the slope of f there. Drag the point on either panel to move a. Where f rises, f' is above zero; where f falls, f' is below zero; at a peak or a trough of f the tangent is flat and f' crosses zero. For |x| the slope jumps from −1 to +1 at 0, so f' has a gap there."
+      caption="Top: $f$ with its tangent at $a$. Bottom: $f'$, whose height at each $x$ is the slope of $f$ there. Drag the point on the top panel or the vertical line on the bottom one to move $a$. Where $f$ rises, $f'$ is above zero; where $f$ falls, $f'$ is below zero; at a peak or a trough of $f$ the tangent is flat and $f'$ crosses zero. For $|x|$ the slope jumps from $-1$ to $+1$ at 0, so $f'$ has a gap there."
       controls={
         <Select
           label="function f(x)"

@@ -22,10 +22,10 @@ const keep = chain(onGrid(0.1), inBox([-R, R], [-R, R]))
 const fmt = (v: Vec) => `(${formatNumber(v[0])}, ${formatNumber(v[1])})`
 
 const STAGES = [
-  'Start: two independent vectors v₁ and v₂.',
-  'Step 1: q₁ = v₁ / ‖v₁‖.',
-  'Step 2: subtract the projection (q₁ᵀv₂) q₁ from v₂, leaving w₂.',
-  'Step 3: q₂ = w₂ / ‖w₂‖.',
+  'Start: two independent vectors $v_1$ and $v_2$.',
+  'Step 1: $q_1 = v_1 / \\|v_1\\|$.',
+  'Step 2: subtract the projection $(q_1^\\top v_2)\\, q_1$ from $v_2$, leaving $w_2$.',
+  'Step 3: $q_2 = w_2 / \\|w_2\\|$.',
 ]
 
 /** Gram–Schmidt on two vectors in the plane, one step at a time. */
@@ -93,7 +93,7 @@ export function GramSchmidtStepper() {
       height="auto"
       title="Gram–Schmidt, one step at a time"
       playback={playback}
-      caption={`${STAGES[step]} Drag the ends of v₁ and v₂ to change the inputs at any step. The arrows are the orthonormal basis q₁, q₂. Make v₂ nearly parallel to v₁ and w₂ becomes tiny: dividing by its length is where rounding errors grow.`}
+      caption={`${STAGES[step]} Drag the ends of $v_1$ and $v_2$ to change the inputs at any step. The arrows are the orthonormal basis $q_1, q_2$. Make $v_2$ nearly parallel to $v_1$ and $w_2$ becomes tiny: dividing by its length is where rounding errors grow.`}
       controls={<Player controller={playback} stamp={(f) => `step ${f}`} />}
       readouts={[
         { label: 'r₁₁ = ‖v₁‖', value: formatNumber(r.n1) },

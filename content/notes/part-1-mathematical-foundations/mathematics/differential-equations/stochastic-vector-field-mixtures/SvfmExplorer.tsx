@@ -300,7 +300,7 @@ export function SvfmExplorer() {
         { label: 'Solver steps', value: run ? run.gridTimes.length - 1 : '—' },
       ]}
       caption={
-        'Stochastic Vector Field Mixtures (SVFM; Twomey et al., 2020). Standard Neural ODEs are deterministic and cannot model trajectory splitting (bifurcations) or path crossing in 1D without violating Picard–Lindelöf uniqueness. SVFM parameterises a mixture of vector fields with learned switching probabilities $\\pi_k(t)$, allowing stochastic routing across multiple trajectories while preserving smoothness via transport and variance path regularisation.'
+        'Stochastic Vector Field Mixtures (SVFM; Twomey et al., 2020). Left: trajectories $x(t)$ of the trained model (blue), the states at the current time $t$ (orange) and the training targets (green); the flow animation moves the states forward in time. Right: for SVFM, the average posterior weight $\\pi_k(t)$ of each component over time; for the neural ODE, the training loss. A neural ODE is deterministic, so by Picard–Lindelöf uniqueness its 1D trajectories can neither split (one start, several futures) nor cross. SVFM mixes $K$ vector fields with learned switching probabilities $\\pi_k(t)$, so trajectories can be routed stochastically between fields, and the transport and variance path losses keep them smooth.'
       }
       playback={player}
     >

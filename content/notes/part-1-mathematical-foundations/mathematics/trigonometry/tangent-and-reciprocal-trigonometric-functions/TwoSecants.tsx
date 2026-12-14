@@ -112,7 +112,7 @@ export function TwoSecants() {
       width="fill"
       height="auto"
       title="Two meanings of secant"
-      caption="Left: the secant function sec θ = 1/cos θ (blue) with cos θ (dashed). Drag θ: sec θ is large where cos θ is small and undefined where cos θ = 0, at odd multiples of π/2. Right: a secant line of the curve y = x³/4 − x + 1, the line through the points above a and b; drag either vertical line. Its slope is the difference quotient (f(b) − f(a))/(b − a), and that slope is the tangent of the angle α the line makes with the x-axis. Bring b towards a and the secant line turns into the dashed tangent line at a, whose slope is the derivative f′(a). Nothing on the right involves 1/cos: the two uses share only the Latin secare, to cut."
+      caption="Left: the secant function $\sec\theta = 1/\cos\theta$ (blue) with $\cos\theta$ (dashed). Drag $\theta$: $\sec\theta$ is large where $\cos\theta$ is small and undefined where $\cos\theta = 0$, at odd multiples of $\pi/2$. Right: a secant line of the curve $y = x^3/4 - x + 1$, the line through the points above $a$ and $b$; drag either vertical line. Its slope is the difference quotient $(f(b) - f(a))/(b - a)$, and that slope is the tangent of the angle $\alpha$ the line makes with the $x$-axis. Bring $b$ towards $a$ and the secant line turns into the dashed tangent line at $a$, whose slope is the derivative $f'(a)$. Nothing on the right involves $1/\cos$: the two uses share only the Latin secare, to cut."
       controls={
         <>
           <NumberField
