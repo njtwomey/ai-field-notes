@@ -19,7 +19,7 @@ export function CuspRegularity() {
     <ConstrainedExplorer
       problem={PROBLEM}
       title="Regularity fails at a cusp"
-      caption="Left: contours of f(x, y) = x (grey, vertical lines), the cusp x³ = y², and the arrow of ∇f = (1, 0) against the normal ∇g = (3x², −2y). Drag the point along the curve, or set t, where the point is (t², t³). The minimum is the cusp at the origin. There ∇g = 0, the normal is undefined, and the least-squares λ grows without bound as the point approaches it."
+      caption="Left: contours of $f(x, y) = x$ (grey, vertical lines), the cusp $x^3 = y^2$, and the arrow of $\nabla f = (1, 0)$ against the normal $\nabla g = (3x^2, -2y)$. Drag the point along the curve, or set $t$, where the point is $(t^2, t^3)$. The minimum is the cusp at the origin. There $\nabla g = 0$, the normal is undefined, and the least-squares $\lambda$ grows without bound as the point approaches it."
       initialT={0.6}
       tStep={0.01}
       xLabel="x"

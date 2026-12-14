@@ -96,7 +96,7 @@ export function PowerCurves() {
       width="fill"
       height="auto"
       title="α, β and power"
-      caption="The blue curve is the test statistic when there is no effect; the orange curve is the same statistic when the effect is real. Shaded blue: rejections that are false (α). Shaded orange: real effects the test misses (β). Power is 1 − β. Raise n or the effect: the curves separate and β shrinks. Lower α: the cut-off moves out and β grows. Drag the dashed lines to move the cut-off, which sets α, or the mean under H₁, which sets the effect."
+      caption="The blue curve is the test statistic when there is no effect; the orange curve is the same statistic when the effect is real. Shaded blue: rejections that are false ($\alpha$). Shaded orange: real effects the test misses ($\beta$). Power is $1 - \beta$. Raise $n$ or the effect: the curves separate and $\beta$ shrinks. Lower $\alpha$: the cut-off moves out and $\beta$ grows. Drag the dashed ink lines to move the cut-off, which sets $\alpha$, or the mean under $H_1$, which sets the effect."
       controls={
         <>
           <NumberField

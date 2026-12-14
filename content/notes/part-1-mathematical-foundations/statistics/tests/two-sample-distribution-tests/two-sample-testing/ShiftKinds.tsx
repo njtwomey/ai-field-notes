@@ -81,7 +81,7 @@ export function ShiftKinds() {
       width="fill"
       height="auto"
       title="Three ways two samples can differ"
-      caption="Histograms of a sample from N(0, 1) and a sample from an alternative, with both true densities. The readouts give each test's p-value; a p-value below 0.05 rejects the hypothesis that the two samples share a distribution. The t-test compares means, so it misses a change of spread or shape. Mann–Whitney compares which sample tends to be larger, so it misses them too. The Kolmogorov–Smirnov, energy, MMD and classifier tests compare whole distributions. Set δ to 0 to see the tests reject about 5% of the time when nothing differs."
+      caption="Histograms of a sample from N(0, 1) and a sample from an alternative, with both true densities. The readouts give each test's p-value; a p-value below 0.05 rejects the hypothesis that the two samples share a distribution. The t-test compares means, so it misses a change of spread or shape. Mann–Whitney compares which sample tends to be larger, so it misses them too. The Kolmogorov–Smirnov, energy, MMD and classifier tests compare whole distributions. Set $\delta$ to 0 to see the tests reject about 5% of the time when nothing differs."
       controls={
         <>
           <Choice

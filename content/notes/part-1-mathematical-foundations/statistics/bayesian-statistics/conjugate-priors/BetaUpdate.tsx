@@ -65,7 +65,7 @@ export function BetaUpdate() {
       width="fill"
       height="auto"
       title="Beta–Binomial updating"
-      caption="A Beta prior with mean m and strength κ = a + b (pseudo-observations), updated with k successes in n trials. The posterior Beta(a + k, b + n − k) sits between the prior and the likelihood; its mean gives weight n/(κ + n) to the data. The shaded band is the central 95% credible interval. A strong prior needs many trials to move; with n much larger than κ the prior hardly matters."
+      caption="A Beta prior (dashed) with mean $m$ and strength $\kappa = a + b$ (pseudo-observations), updated with $k$ successes in $n$ trials. The posterior $\mathrm{Beta}(a + k, b + n - k)$ sits between the prior and the likelihood; its mean gives weight $n/(\kappa + n)$ to the data. The shaded band is the central 95% credible interval. A strong prior needs many trials to move; with $n$ much larger than $\kappa$ the prior hardly matters."
       controls={
         <>
           <NumberField

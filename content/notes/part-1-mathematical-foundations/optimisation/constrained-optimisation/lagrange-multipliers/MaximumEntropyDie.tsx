@@ -59,7 +59,7 @@ export function MaximumEntropyDie() {
       width="fill"
       height="auto"
       title="Maximum entropy on a die with a known mean"
-      caption="Left: the distribution on the faces 1 to 6 with the largest entropy among those with mean μ. It has the form pₖ ∝ exp(−λ₁k), where λ₁ is the multiplier of the mean constraint. Set μ with the slider, or drag the vertical line on the right. Right: the maximum entropy H*(μ); the dashed tangent has slope λ₁. At μ = 3.5 the constraint costs nothing, λ₁ = 0, and the answer is uniform."
+      caption="Left: the distribution on the faces 1 to 6 with the largest entropy among those with mean $\mu$. It has the form $p_k \propto \exp(-\lambda_1 k)$, where $\lambda_1$ is the multiplier of the mean constraint. Set $\mu$ with the slider, or drag the vertical line on the right. Right: the maximum entropy $H^*(\mu)$; the dashed tangent has slope $\lambda_1$. At $\mu = 3.5$ the constraint costs nothing, $\lambda_1 = 0$, and the answer is uniform."
       controls={<NumberField label="target mean μ" value={state.mu} onChange={(mu) => set({ mu })} {...MU} />}
       readouts={[
         { label: 'p', value: `(${p.map((v) => v.toFixed(3)).join(', ')})` },

@@ -95,7 +95,7 @@ export function GumbelMax() {
       width="fill"
       height="auto"
       title="Sampling a category by perturbing its logits"
-      caption="Add independent Gumbel noise to each logit and take the largest: over 4,000 draws, each category wins with exactly its softmax probability (left). Replacing the argmax by a softmax at temperature τ gives the Gumbel-softmax, a continuous sample on the simplex. The right panel shows its first coordinate. At small τ the samples are almost one-hot, so y₁ sits near 0 or 1. At large τ they flatten towards the centre of the simplex."
+      caption="Add independent Gumbel noise to each logit and take the largest: over 4,000 draws, each category wins with exactly its softmax probability (left). Replacing the argmax by a softmax at temperature $\tau$ gives the Gumbel-softmax, a continuous sample on the simplex. The right panel shows its first coordinate. At small $\tau$ the samples are almost one-hot, so $y_1$ sits near 0 or 1. At large $\tau$ they flatten towards the centre of the simplex."
       controls={
         <>
           {logit('logit 1', state.l1, (l1) => set({ l1 }))}

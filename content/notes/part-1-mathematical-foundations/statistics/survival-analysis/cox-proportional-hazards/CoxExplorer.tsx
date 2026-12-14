@@ -285,7 +285,7 @@ export function CoxExplorer() {
         ],
         {
           figure: fig,
-          title: 'Partial log-likelihood profile ℓ(β₁)',
+          title: 'Partial log-likelihood profile $\\ell(\\beta_1)$',
           x: { label: 'treatment coefficient β₁', limits: [-3, 3] },
           y: { label: 'partial log-likelihood ℓ(β)' },
         },
@@ -311,7 +311,7 @@ export function CoxExplorer() {
         ],
         {
           figure: fig,
-          title: 'Newton optimization trajectory in (β₁, β₂)',
+          title: 'Newton optimization trajectory in $(\\beta_1, \\beta_2)$',
           x: { label: 'β₁ (treatment)', limits: [-3, 2] },
           y: { label: 'β₂ (feature)', limits: [-2, 3] },
         },
@@ -325,7 +325,7 @@ export function CoxExplorer() {
       height="auto"
       title="Cox proportional hazards: survival curves & partial likelihood"
       purpose="Explore the semiparametric Cox proportional hazards model, baseline hazard estimation, and partial likelihood optimization under Breslow and Efron ties."
-      caption="Interactive exploration of the Cox semiparametric model. In 'Survival curves' view, compare non-parametric Kaplan–Meier step curves, semiparametric Cox survival predictions (Breslow baseline), and true Weibull curves across treatment arms. In 'Partial likelihood' view, observe Newton's optimization steps on ℓ(β) and examine how Breslow vs Efron tie approximations diverge when event times are tied."
+      caption="Simulated Weibull survival times for a control arm (blue) and a treated arm (orange). In the survival-curves view, the left panel shows Kaplan–Meier steps with 95% bands and censoring marks; the right panel shows the Cox survival predictions with a Breslow baseline (steps), the accelerated failure time fits (thin lines) and the true Weibull curves (dashed ink). In the partial-likelihood view, the left panel is the partial log-likelihood $\ell(\beta_1)$ under the Efron (blue) and Breslow (dashed orange) tie approximations, with the current Newton iterate in ink; the right panel is the Newton path in $(\beta_1, \beta_2)$ towards the true coefficients (ink). Press play to step through Newton's method. Rounding the times creates ties, and the two approximations then diverge."
       controls={
         <>
           <Select width="auto" label="Explorer view" value={view} onChange={setView} options={VIEWS} />

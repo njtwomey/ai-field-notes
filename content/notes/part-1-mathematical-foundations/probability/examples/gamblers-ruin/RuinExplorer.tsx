@@ -134,7 +134,7 @@ export function RuinExplorer() {
       width="fill"
       height="auto"
       title="Ruin or riches"
-      caption="Left: sample paths of the gambler's fortune, one bet per step, until it reaches 0 or the target, drawn as light lines; the paths slider sets how many are drawn, not how many are simulated. Right: the exact probability of reaching the target against the starting fortune, with the share of simulated runs that did. Drag the line labelled start to change the starting fortune. A small edge against the gambler, such as p = 18/38 ≈ 0.474 in American roulette, makes a large target almost unreachable."
+      caption="Left: sample paths of the gambler's fortune, one bet per step, until it reaches 0 or the target, drawn as light lines; the paths slider sets how many are drawn, not how many are simulated. Right: the exact probability of reaching the target against the starting fortune, with the share of simulated runs that did. Drag the line labelled start to change the starting fortune. A small edge against the gambler, such as $p = 18/38 \approx 0.474$ in American roulette, makes a large target almost unreachable."
       controls={
         <>
           <NumberField

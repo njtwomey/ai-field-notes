@@ -79,7 +79,7 @@ export function Coverage() {
       width="fill"
       height="auto"
       title="Fifty intervals from fifty samples"
-      caption="Each vertical line is one interval computed from a fresh sample of size n. The procedure covers the true mean in a fixed fraction of samples; any single interval either covers it or does not. With the normal quantile and an estimated standard deviation, the intervals are too narrow when n is small."
+      caption="Each vertical line is one interval computed from a fresh sample of size $n$: blue intervals cover the true mean (dashed), orange ones miss it. The procedure covers the true mean in a fixed fraction of samples; any single interval either covers it or does not. With the normal quantile and an estimated standard deviation, the intervals are too narrow when $n$ is small."
       controls={
         <>
           <NumberField

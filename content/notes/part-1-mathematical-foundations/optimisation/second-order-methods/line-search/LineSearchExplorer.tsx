@@ -190,7 +190,7 @@ export function LineSearchExplorer() {
           : [points([{ name: 'start', x: [0], y: [currentState.value], colour: tokens.fg }])],
         {
           figure: fig,
-          title: '1D line search φ(α) & Armijo line',
+          title: 'Line search $\\phi(\\alpha)$ & Armijo line',
           x: { label: 'step length α' },
           y: { label: 'f(x − α∇f)' },
         },
@@ -204,7 +204,7 @@ export function LineSearchExplorer() {
       height="auto"
       title="Line search trials along descent direction"
       purpose="Visualize step acceptance and rejection along the negative gradient under the Armijo sufficient-decrease and Wolfe curvature conditions."
-      caption="Left: the Rosenbrock surface with evaluated trial points (blue dots) along the negative gradient and the trajectory up to the current iteration. Right: 1D slice φ(α) = f(x − α∇f) showing the Armijo sufficient-decrease line, evaluated trial steps, and the accepted step."
+      caption="Left: the Rosenbrock surface with the trial points of the current line search (green dots) along the negative gradient and the path up to the current iteration (orange). Press play to step through the iterations. Right: the one-dimensional slice $\phi(\alpha) = f(x - \alpha \nabla f)$ with the Armijo sufficient-decrease line, the trial steps (green) and the accepted step (ink)."
       playback={playback}
       controls={
         <>

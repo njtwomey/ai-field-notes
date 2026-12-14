@@ -72,7 +72,7 @@ export function LikelihoodRatioRegion() {
       width="fill"
       height="auto"
       title="The likelihood ratio chooses the critical region"
-      caption="Under H₁ the observation has standard deviation σ₁ instead of 1. The shaded area is the most powerful critical region at level α, weighted by the H₁ density: its area is the power. When σ₁ > 1 the region is both tails; when σ₁ < 1 it is a narrow band around zero. An upper-tailed test at the same level is much weaker."
+      caption="Under $H_1$ the observation has standard deviation $\sigma_1$ instead of 1. The shaded area is the most powerful critical region at level $\alpha$, weighted by the $H_1$ density: its area is the power. When $\sigma_1 > 1$ the region is both tails; when $\sigma_1 < 1$ it is a narrow band around zero. An upper-tailed test at the same level is much weaker."
       controls={
         <>
           <NumberField

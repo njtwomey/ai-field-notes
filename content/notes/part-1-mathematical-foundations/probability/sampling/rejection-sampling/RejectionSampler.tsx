@@ -99,7 +99,7 @@ export function RejectionSampler() {
       width="fill"
       height="auto"
       title="Accept what falls under the curve"
-      caption="Each proposal x is drawn uniformly on [0, 1] and given a uniform height between 0 and M. It is kept when the height falls under the target density. Kept points are uniform under the curve, so their x values follow the target. A larger M wastes more proposals: the acceptance rate is 1/M. When M drops below the peak of the target, the envelope no longer covers it, the tops of the bumps are cut off, and the histogram on the right is wrong."
+      caption="Each proposal $x$ is drawn uniformly on $[0, 1]$ and given a uniform height between 0 and $M$. It is kept when the height falls under the target density. Kept points are uniform under the curve, so their $x$ values follow the target. A larger $M$ wastes more proposals: the acceptance rate is $1/M$. When $M$ drops below the peak of the target, the envelope no longer covers it, the tops of the bumps are cut off, and the histogram on the right is wrong."
       controls={
         <>
           <NumberField

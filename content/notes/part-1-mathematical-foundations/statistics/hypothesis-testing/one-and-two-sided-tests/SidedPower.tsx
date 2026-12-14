@@ -47,7 +47,7 @@ export function SidedPower() {
       width="fill"
       height="auto"
       title="Where each test spends its α"
-      caption="Power of a z-test against a true standardised effect δ. The one-sided test is more powerful for δ > 0 and has almost no power for δ < 0. The two-sided test is symmetric. Both reject a true null (δ = 0) with probability α. Drag the line labelled δ, or use its slider, to read both powers."
+      caption="Power of a $z$-test against a true standardised effect $\delta$. The one-sided test is more powerful for $\delta > 0$ and has almost no power for $\delta < 0$. The two-sided test is symmetric. Both reject a true null ($\delta = 0$) with probability $\alpha$ (dashed). Drag the line labelled $\delta$, or use its slider, to read both powers."
       controls={
         <>
           <NumberField

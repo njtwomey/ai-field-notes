@@ -115,7 +115,7 @@ export function DisjointSupports() {
       width="fill"
       height="auto"
       title="Shifting a distribution: Wasserstein against bin-wise divergences"
-      caption="The right-hand distribution is the left one shifted by θ. Move the slider, or drag the vertical line on the right chart. The Wasserstein distance grows linearly with the shift. For the uniform shape, total variation and Jensen–Shannon stop changing at θ = 1, where the supports separate, and KL is infinite for every θ > 0. For the narrow Gaussian KL is finite, θ²/(2σ²), but TV and JS still saturate."
+      caption="The distribution $q$ is $p$ shifted by $\theta$. Move the slider, or drag the vertical line on the right chart. The Wasserstein distance grows linearly with the shift. For the uniform shape, total variation and Jensen–Shannon stop changing at $\theta = 1$, where the supports separate, and KL is infinite for every $\theta > 0$. For the narrow Gaussian KL is finite, $\theta^2/(2\sigma^2)$, but TV and JS still saturate."
       controls={
         <>
           <NumberField label="shift θ" value={state.theta} onChange={(theta) => set({ theta })} {...THETA} />

@@ -47,7 +47,7 @@ export function BinomialLimit() {
       width="fill"
       height="auto"
       title="The law of rare events"
-      caption="Split an interval into n pieces, each holding an event with probability λ/n. As n grows, the binomial count (dashed) approaches the Poisson pmf (points). The distance between them is bounded by λ²/n."
+      caption="Split an interval into $n$ pieces, each holding an event with probability $\lambda/n$. As $n$ grows, the binomial count (dashed) approaches the Poisson pmf (points). The distance between them is bounded by $\lambda^2/n$."
       controls={
         <>
           <NumberField

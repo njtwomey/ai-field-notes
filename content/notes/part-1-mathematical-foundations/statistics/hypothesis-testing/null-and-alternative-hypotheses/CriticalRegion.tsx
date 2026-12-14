@@ -102,7 +102,7 @@ export function CriticalRegion() {
       width="fill"
       height="auto"
       title="Critical region for a defect rate"
-      caption="Grey and blue bars are the distribution of the defect count S when the defect rate is 1%. The blue bars, S ≥ c, form the critical region: its total probability is the size of the test, at most α. The dashed line is the distribution of S under an alternative defect rate. Its mass over the critical region is the power."
+      caption="Grey and blue bars are the distribution of the defect count $S$ when the defect rate is 1%. The blue bars, $S \ge c$, form the critical region: its total probability is the size of the test, at most $\alpha$. The dashed line is the distribution of $S$ under an alternative defect rate. Its mass over the critical region is the power."
       controls={
         <>
           <NumberField

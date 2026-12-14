@@ -77,7 +77,7 @@ export function HuffmanCode() {
       width="fill"
       height="auto"
       title="Huffman coding"
-      caption="Each symbol gets a binary codeword; no codeword is a prefix of another, so a stream of codewords decodes without separators. Bars: Huffman's code lengths. Diamonds: the ideal lengths −log₂ p, which only an entropy-achieving code would use. Circles: Shannon's rounded-up lengths ⌈−log₂ p⌉. For the dyadic distribution every probability is a power of 1/2 and Huffman meets the entropy exactly."
+      caption="Each symbol gets a binary codeword; no codeword is a prefix of another, so a stream of codewords decodes without separators. Bars: Huffman's code lengths. Ink diamonds: the ideal lengths $-\log_2 p$, which only an entropy-achieving code would use. Circles: Shannon's rounded-up lengths $\lceil -\log_2 p \rceil$. For the dyadic distribution every probability is a power of 1/2 and Huffman meets the entropy exactly."
       controls={
         <Select
           width="auto"

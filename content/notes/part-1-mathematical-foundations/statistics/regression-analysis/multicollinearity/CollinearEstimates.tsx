@@ -62,7 +62,7 @@ export function CollinearEstimates() {
       width="fill"
       height="auto"
       title="Correlated predictors make coefficients unstable"
-      caption="Each dot is the least-squares estimate from one of 300 independent samples of size n, with true coefficients (1, 1). As the correlation ρ between the two predictors grows, the cloud stretches along the line β̂₁ + β̂₂ = 2: the data determine the sum of the coefficients well and their split poorly. The standard deviation of each coefficient grows like √VIF = 1/√(1 − ρ²)."
+      caption="Each dot is the least-squares estimate from one of 300 independent samples of size $n$, with true coefficients $(1, 1)$ (ink). As the correlation $\rho$ between the two predictors grows, the cloud stretches along the line $\hat\beta_1 + \hat\beta_2 = 2$: the data determine the sum of the coefficients well and their split poorly. The standard deviation of each coefficient grows like $\sqrt{\mathrm{VIF}} = 1/\sqrt{1 - \rho^2}$."
       controls={
         <>
           <NumberField

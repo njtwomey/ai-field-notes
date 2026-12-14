@@ -86,7 +86,7 @@ export function GroupDelayDemo() {
       width="fill"
       height="auto"
       title="Group delay moves the envelope"
-      caption="A Gaussian tone burst at carrier frequency ω₀ passes through a filter. The envelope of the output is delayed by the group delay −dφ/dω at ω₀; the carrier inside it is shifted by the phase delay −φ/ω₀. For the linear-phase FIR filter the two are equal, 20 samples at every frequency. For the Butterworth filter the group delay depends on ω₀ and grows sharply near its cutoff at 0.35π, so different frequencies arrive at different times."
+      caption="A Gaussian tone burst (grey) at carrier frequency $\omega_0$ passes through a filter. The envelope of the output (dashed) is delayed by the group delay $-d\varphi/d\omega$ at $\omega_0$; the carrier inside it is shifted by the phase delay $-\varphi/\omega_0$. For the linear-phase FIR filter the two are equal, 20 samples at every frequency. For the Butterworth filter the group delay depends on $\omega_0$ and grows sharply near its cutoff at $0.35\pi$, so different frequencies arrive at different times."
       controls={
         <>
           <Select label="filter" value={values.key} options={FILTER_OPTIONS} onChange={(v) => set({ key: v })} />

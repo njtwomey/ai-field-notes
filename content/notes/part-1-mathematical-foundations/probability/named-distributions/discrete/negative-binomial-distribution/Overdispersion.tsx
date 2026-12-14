@@ -56,7 +56,7 @@ export function Overdispersion() {
       width="fill"
       height="auto"
       title="Same mean, more spread"
-      caption="Both distributions have mean μ. The negative binomial (points) has variance μ + μ²/r, the Poisson (dashed) has variance μ. Small r gives a long right tail and many more zeros. As r grows the negative binomial approaches the Poisson."
+      caption="Both distributions have mean $\mu$. The negative binomial (points) has variance $\mu + \mu^2/r$, the Poisson (dashed) has variance $\mu$. Small $r$ gives a long right tail and many more zeros. As $r$ grows the negative binomial approaches the Poisson."
       controls={
         <>
           <NumberField

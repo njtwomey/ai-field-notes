@@ -138,7 +138,7 @@ export function PowerRace() {
       height="auto"
       playback={playback}
       title="Power, one experiment at a time"
-      caption={`Each experiment draws a fresh sample of n points from N(0, 1) and n from the alternative and runs all six tests. Left: each test's share of rejections so far, which settles on its power; the dashed line is α = 0.05, the share every test should reach when δ = 0. Right: the two samples of the latest experiment. Play to run the experiments. A mean shift is found best by the t-test, Mann–Whitney and the energy test. A change of spread or shape leaves the t-test and Mann–Whitney near α while the distribution tests climb, slowly for a change of shape; raise n to see them separate.${
+      caption={`Each experiment draws a fresh sample of $n$ points from N(0, 1) and $n$ from the alternative and runs all six tests. Left: each test's share of rejections so far, which settles on its power; the dashed grey line is $\\alpha = 0.05$, the share every test should reach when $\\delta = 0$. Right: the two samples of the latest experiment. Play to run the experiments. A mean shift is found best by the $t$-test, Mann–Whitney and the energy test. A change of spread or shape leaves the $t$-test and Mann–Whitney near $\\alpha$ while the distribution tests climb, slowly for a change of shape; raise $n$ to see them separate.${
         stale ? ` (Running experiments: ${Math.round(100 * job.progress)}%.)` : ''
       }${job.phase === 'error' ? ` (The simulation failed: ${String(job.error)}.)` : ''}`}
       controls={

@@ -147,7 +147,7 @@ export function DisplacementInterpolation() {
       width="fill"
       height="auto"
       title="Displacement interpolation against mixing"
-      caption="Move t from 0 to 1. The displacement interpolant moves every piece of mass along the optimal plan at constant speed: the two bumps of μ₀ slide together and merge into μ₁, and in 2-D the blob travels and spreads into the ring. The mixture never has mass in between: it fades μ₀ out and μ₁ in, and its spread at t = 0.5 is far larger than either end."
+      caption="Move $t$ from 0 to 1. The displacement interpolant moves every piece of mass along the optimal plan at constant speed: the two bumps of $\mu_0$ slide together and merge into $\mu_1$, and in the two-dimensional view the blob travels and spreads into the ring. The mixture never has mass in between: it fades $\mu_0$ out and $\mu_1$ in, and its spread at $t = 0.5$ is far larger than either end."
       controls={
         <>
           <NumberField label="t" value={state.t} onChange={(t) => set({ t })} min={0} max={1} step={0.01} />

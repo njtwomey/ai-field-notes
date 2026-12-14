@@ -67,7 +67,7 @@ export function IntervalCompare() {
       width="fill"
       height="auto"
       title="Equal-tailed and highest-density intervals"
-      caption="Posterior for a success probability after k successes in n trials with a uniform prior. The shaded region is the HPD interval: every point inside has higher density than every point outside, and its two ends sit on the same density level (grey line). The dashed lines mark the equal-tailed interval, which cuts equal probability from each tail. The two agree for a symmetric posterior (k = n/2) and differ most when k is near 0 or n."
+      caption="Posterior for a success probability after $k$ successes in $n$ trials with a uniform prior. The shaded region is the HPD interval: every point inside has higher density than every point outside, and its two ends sit on the same density level (grey line). The dashed lines mark the equal-tailed interval, which cuts equal probability from each tail. The two agree for a symmetric posterior ($k = n/2$) and differ most when $k$ is near 0 or $n$."
       controls={
         <>
           <NumberField

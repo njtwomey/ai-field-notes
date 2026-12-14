@@ -46,7 +46,7 @@ export function CircularWrap() {
       width="fill"
       height="auto"
       title="Circular convolution wraps around"
-      caption="A length-6 sequence convolved with a length-4 response. Linear convolution has 6 + 4 − 1 = 9 samples (bars). Multiplying N-point DFTs gives circular convolution (points): when N < 9 the samples past N fold back onto the start and add to them. From N = 9 the two agree."
+      caption="A length-6 sequence convolved with a length-4 response. Linear convolution has $6 + 4 - 1 = 9$ samples (bars). Multiplying $N$-point DFTs gives circular convolution (ink points): when $N < 9$ the samples past $N$ fold back onto the start and add to them. From $N = 9$ the two agree."
       controls={
         <NumberField
           label="DFT length N"

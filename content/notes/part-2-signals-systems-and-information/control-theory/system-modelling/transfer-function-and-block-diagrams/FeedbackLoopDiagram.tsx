@@ -50,7 +50,7 @@ export function FeedbackLoopDiagram() {
       height="auto"
       exportFormats={[]}
       title="The standard feedback loop"
-      caption="The controller C acts on the error e between the reference r and the measured output. The plant P turns the input u into the output y, to which the disturbance d adds. The sensor adds noise n. Each signal reaches y through S = 1/(1 + PC) or T = PC/(1 + PC)."
+      caption="The controller $C$ acts on the error $e$ between the reference $r$ and the measured output. The plant $P$ turns the input $u$ into the output $y$, to which the disturbance $d$ adds. The sensor adds noise $n$. Each signal reaches $y$ through $S = 1/(1 + PC)$ or $T = PC/(1 + PC)$."
     >
       <Diagram
         spec={spec}

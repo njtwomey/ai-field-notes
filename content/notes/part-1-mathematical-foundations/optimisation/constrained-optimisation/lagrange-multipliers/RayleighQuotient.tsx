@@ -64,7 +64,7 @@ export function RayleighQuotient() {
       }
       problem={prob}
       title="The Rayleigh quotient: stationary points are eigenvectors"
-      caption="Left: contours of xᵀAx (grey; ellipses when A is definite, hyperbolas when it is indefinite), the unit circle, and the arrow of ∇f = 2Ax against the circle's normal x. Drag the point around the circle, and set the entries of the symmetric matrix A with the sliders. Right: xᵀAx along the circle. The stationary points are ± the two eigenvectors; the values there are the eigenvalues."
+      caption="Left: contours of $x^\top A x$ (grey; ellipses when $A$ is definite, hyperbolas when it is indefinite), the unit circle, and the arrow of $\nabla f = 2Ax$ against the circle's normal $x$. Drag the point around the circle, and set the entries of the symmetric matrix $A$ with the sliders. Right: $x^\top A x$ along the circle. The stationary points are $\pm$ the two eigenvectors; the values there are the eigenvalues."
       xLabel="x₁"
       yLabel="x₂"
       tLabel="angle θ (degrees)"

@@ -111,7 +111,7 @@ export function CepstralPitch() {
       width="fill"
       height="auto"
       title="Pitch and envelope from the cepstrum"
-      caption="A voiced frame: a pulse train at f₀ through three formant resonances. Left: its log spectrum, harmonics riding on the formant envelope, and the envelope recovered by keeping only quefrencies below L. Right: the real cepstrum. The harmonics' regular spacing f₀ in frequency becomes a peak at quefrency 1/f₀ in the cepstrum; low quefrencies hold the slowly varying envelope. Too large an L lets the harmonic ripple back in."
+      caption="A voiced frame: a pulse train at $f_0$ through three formant resonances. Left: its log spectrum, harmonics riding on the formant envelope, and the envelope recovered by keeping only quefrencies below $L$. Right: the real cepstrum. The harmonics' regular spacing $f_0$ in frequency becomes a peak at quefrency $1/f_0$ in the cepstrum (ink point); low quefrencies hold the slowly varying envelope. Too large an $L$ lets the harmonic ripple back in."
       controls={
         <Controls>
           <NumberField

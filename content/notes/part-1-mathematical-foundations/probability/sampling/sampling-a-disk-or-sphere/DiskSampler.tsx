@@ -63,7 +63,7 @@ export function DiskSampler() {
       width="fill"
       height="auto"
       title="Uniform radius is not uniform area"
-      caption="Both panels draw the angle uniformly. On the left the radius is a uniform number U; on the right it is √U. The inner circle, of radius 1/√2, encloses exactly half of the disc's area, so a uniform sampler puts half its points inside it. R = U puts 1/√2 ≈ 71% of its points there and crowds the centre."
+      caption="Both panels draw the angle uniformly. On the left the radius is a uniform number $U$; on the right it is $\sqrt{U}$. The inner circle, of radius $1/\sqrt{2}$, encloses exactly half of the disc's area, so a uniform sampler puts half its points inside it. $R = U$ puts $1/\sqrt{2} \approx$ 71% of its points there and crowds the centre."
       controls={
         <NumberField
           label="points"

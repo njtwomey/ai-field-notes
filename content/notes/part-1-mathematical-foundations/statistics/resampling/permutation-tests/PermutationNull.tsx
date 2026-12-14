@@ -101,7 +101,7 @@ export function PermutationNull() {
       width="fill"
       height="auto"
       title="The permutation null distribution"
-      caption="Two groups of size n, the second shifted by δ. Each permutation reassigns the pooled observations to the two groups at random and recomputes the difference in means. Under the null hypothesis every assignment is equally likely, so the histogram is the exact reference distribution up to Monte Carlo error. The p-value is the fraction of permutations at least as extreme as the observed difference (in either direction), counting the observed labelling itself. With skewed data and small n it can differ from Welch's t-test, which relies on approximate normality."
+      caption="Two groups of size $n$, the second shifted by $\delta$. Each permutation reassigns the pooled observations to the two groups at random and recomputes the difference in means. Under the null hypothesis every assignment is equally likely, so the histogram is the exact reference distribution up to Monte Carlo error. The p-value is the fraction of permutations at least as extreme as the observed difference (in either direction), counting the observed labelling itself. With skewed data and small $n$ it can differ from Welch's $t$-test, which relies on approximate normality."
       controls={
         <>
           <NumberField

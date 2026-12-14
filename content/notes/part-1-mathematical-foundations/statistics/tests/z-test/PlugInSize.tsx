@@ -66,7 +66,7 @@ export function PlugInSize() {
       width="fill"
       height="auto"
       title="Plugging s into a z-test"
-      caption="The z-test assumes the population standard deviation σ is known. Replacing it with the sample standard deviation s and still using the normal critical value rejects a true null too often, because s is itself uncertain. The t-test uses the t distribution and has exactly size α for normal data."
+      caption="The $z$-test assumes the population standard deviation $\sigma$ is known. Replacing it with the sample standard deviation $s$ and still using the normal critical value rejects a true null too often, because $s$ is itself uncertain. The $t$-test uses the $t$ distribution and has exactly size $\alpha$ for normal data."
       controls={
         <>
           <NumberField

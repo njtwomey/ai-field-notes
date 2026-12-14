@@ -133,7 +133,7 @@ export function StandardisedSums() {
       width="fill"
       height="auto"
       title="Standardised sums approach the normal"
-      caption="Histogram of (Sₙ − nμ)/(σ√n) over 20,000 simulated sums of n draws, with the standard normal density. The uniform sum looks normal by n ≈ 5. The exponential needs tens of draws, and the heavily skewed log-normal needs far more. The distance to the normal shrinks like skewness/√n."
+      caption="Histogram of $(S_n - n\mu)/(\sigma\sqrt{n})$ over 20,000 simulated sums of $n$ draws, with the standard normal density (ink). The uniform sum looks normal by $n \approx 5$. The exponential needs tens of draws, and the heavily skewed log-normal needs far more. The distance to the normal shrinks like $\text{skewness}/\sqrt{n}$."
       controls={
         <>
           <Choice

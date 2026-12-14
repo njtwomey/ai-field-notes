@@ -81,7 +81,7 @@ export function MaskingThreshold() {
       width="fill"
       height="auto"
       title="Simultaneous masking"
-      caption="The threshold in quiet (dashed) and the global masking threshold (solid) with one or two masking tones. Each tone raises the threshold near it, spread over neighbouring critical bands with Schroeder's spreading function in Bark and lowered by a masking offset. The spread is asymmetric: masking reaches much further towards high frequencies than towards low ones. Any component, including quantisation noise, below the solid curve is inaudible. The horizontal axis is log₁₀ of frequency in Hz."
+      caption="The threshold in quiet (dashed) and the global masking threshold (solid) with one or two masking tones. Each tone raises the threshold near it, spread over neighbouring critical bands with Schroeder's spreading function in Bark and lowered by a masking offset. The spread is asymmetric: masking reaches much further towards high frequencies than towards low ones. Any component, including quantisation noise, below the solid curve is inaudible. The horizontal axis is $\log_{10}$ of frequency in Hz."
       controls={
         <>
           <NumberField

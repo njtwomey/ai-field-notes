@@ -65,7 +65,7 @@ export function ObserverDiagram() {
       height="auto"
       exportFormats={[]}
       title="Observer-based state feedback"
-      caption="The observer runs a copy of the plant model on the same input u. It compares the predicted output ŷ = Cx̂ with the measured output y and feeds the difference back through the observer gain L. The controller applies the state-feedback gain K to the estimate x̂ instead of the unmeasured state x."
+      caption="The observer runs a copy of the plant model on the same input $u$. It compares the predicted output $\hat y = C\hat x$ with the measured output $y$ and feeds the difference back through the observer gain $L$. The controller applies the state-feedback gain $K$ to the estimate $\hat x$ instead of the unmeasured state $x$."
     >
       <Diagram
         spec={spec}

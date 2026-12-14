@@ -85,8 +85,8 @@ export function CircleInSpace() {
         </>
       }
       problem={p}
-      title="Two constraints: the closest point to a on a circle in space"
-      caption="The plane x₁ + x₂ + x₃ = 1 meets the unit sphere in a circle. Left: the plane seen face on, with contours of f(x) = ‖x − a‖² (grey), the circle, and the in-plane parts of ∇f (arrow) and of the sphere's normal (thin line); the plane's own normal points out of the page. Drag the point around the circle, and move a with the sliders. Right: f along the circle. The readouts fit ∇f by λ₁∇g₁ + λ₂∇g₂ in three dimensions; the residual vanishes only at the closest and farthest points."
+      title="Two constraints: the closest point to $a$ on a circle in space"
+      caption="The plane $x_1 + x_2 + x_3 = 1$ meets the unit sphere in a circle. Left: the plane seen face on, with contours of $f(x) = \|x - a\|^2$ (grey), the circle, and the in-plane parts of $\nabla f$ (arrow) and of the sphere's normal (thin line); the plane's own normal points out of the page. Drag the point around the circle, and move $a$ with the sliders. Right: $f$ along the circle. The readouts fit $\nabla f$ by $\lambda_1 \nabla g_1 + \lambda_2 \nabla g_2$ in three dimensions; the residual vanishes only at the closest and farthest points."
       xLabel="s₁ along (1, −1, 0)/√2"
       yLabel="s₂ along (1, 1, −2)/√6"
       tLabel="angle θ (degrees)"

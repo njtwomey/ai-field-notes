@@ -107,7 +107,7 @@ export function BangBang() {
       width="fill"
       height="auto"
       title="Time-optimal control is bang-bang"
-      caption="The fastest way to bring a unit mass to rest at the origin with a force bounded by |u| ≤ 1. Drag the initial state (position x₁, velocity x₂). The minimum principle allows only u = +1 or u = −1 with at most one switch. Each arc is a parabola; the switch happens where the first parabola meets the switching curve (grey), the only curve along which full thrust in one direction ends exactly at the origin."
+      caption="The fastest way to bring a unit mass to rest at the origin with a force bounded by $|u| \le 1$. Drag the ink initial state (position $x_1$, velocity $x_2$). The minimum principle allows only $u = +1$ or $u = -1$ with at most one switch. Each arc is a parabola; the switch happens where the first parabola meets the switching curve (grey), the only curve along which full thrust in one direction ends exactly at the origin."
       readouts={[
         { label: 'first arc', value: `u = ${sol.sigma > 0 ? '+1' : '−1'}` },
         { label: 'switch time', value: formatNumber(sol.t1) },

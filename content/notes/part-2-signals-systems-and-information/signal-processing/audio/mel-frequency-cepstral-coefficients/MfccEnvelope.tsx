@@ -131,7 +131,7 @@ export function MfccEnvelope() {
       width="fill"
       height="auto"
       title="MFCCs as a compact envelope"
-      caption="One frame of a synthetic vowel through 26 mel bands. Left: the log-mel energies, and the curve rebuilt from only the first C cepstral coefficients by the inverse DCT. Right: the coefficients themselves. A dozen coefficients reproduce the formant envelope; the discarded high-order coefficients hold the fine detail, including harmonic ripple at low bands. Different vowels change the low-order coefficients most; changing f₀ barely moves them."
+      caption="One frame of a synthetic vowel through 26 mel bands. Left: the log-mel energies, and the curve rebuilt from only the first $C$ cepstral coefficients by the inverse DCT. Right: the coefficients themselves. A dozen coefficients reproduce the formant envelope; the discarded high-order coefficients hold the fine detail, including harmonic ripple at low bands. Different vowels change the low-order coefficients most; changing $f_0$ barely moves them."
       controls={
         <>
           <Select label="vowel" value={values.vowel} options={VOWEL_OPTIONS} onChange={(v) => set({ vowel: v })} />

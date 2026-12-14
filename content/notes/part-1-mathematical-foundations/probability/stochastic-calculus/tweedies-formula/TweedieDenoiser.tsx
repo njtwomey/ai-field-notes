@@ -140,7 +140,7 @@ export function TweedieDenoiser() {
       width="fill"
       height="auto"
       title="Tweedie's formula: the posterior mean from the noisy density alone"
-      caption="A signal x is drawn from a prior with two narrow bumps (40% and 60%) and observed with Gaussian noise, y = x + σε. The posterior p(x | y) is computed on a grid with Bayes' rule. Tweedie's formula gets its mean from the density of y alone: the arrow starts at y and moves by σ² times the slope of log p(y). Drag y or either prior bump. The denoiser view plots E[x | y] against y: it is pulled towards the bumps, and more strongly for larger σ."
+      caption="A signal $x$ is drawn from a prior with two narrow bumps (40% and 60%) and observed with Gaussian noise, $y = x + \sigma\varepsilon$. The posterior $p(x \mid y)$ is computed on a grid with Bayes' rule. Tweedie's formula gets its mean from the density of $y$ alone: the ink arrow starts at $y$ and moves by $\sigma^2$ times the slope of $\log p(y)$. Drag $y$ or either prior bump. The denoiser view plots $\mathbb{E}[x \mid y]$ against $y$: it is pulled towards the bumps, and more strongly for larger $\sigma$."
       controls={
         <>
           <Choice label="view" value={state.view} options={VIEWS} onChange={(v) => set({ view: v })} />

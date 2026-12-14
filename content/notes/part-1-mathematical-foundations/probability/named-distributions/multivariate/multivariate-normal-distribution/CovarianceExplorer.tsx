@@ -149,7 +149,7 @@ export function CovarianceExplorer() {
       width="fill"
       height="auto"
       title="Covariance as shape"
-      caption="Each sample is μ + a z₁ u₁ + b z₂ u₂ for a fixed set of standard-normal pairs z: the cloud is stretched by a along the principal axis u₁ and by b along the perpendicular axis u₂. Drag the tips of the two axes to stretch and turn them, or drag the mean. The contours are the points at Mahalanobis distance 1 (solid) and 2 (dashed), holding about 39% and 86% of the mass in two dimensions. Switch to the marginal sliders to set the same covariance through σ₁, σ₂ and ρ instead."
+      caption="Each sample is $\mu + a z_1 u_1 + b z_2 u_2$ for a fixed set of standard-normal pairs $z$: the cloud is stretched by $a$ along the principal axis $u_1$ and by $b$ along the perpendicular axis $u_2$. Drag the tips of the two axes to stretch and turn them, or drag the mean. The contours are the points at Mahalanobis distance 1 (solid) and 2 (dashed), holding about 39% and 86% of the mass in two dimensions. Switch to the marginal sliders to set the same covariance through $\sigma_1$, $\sigma_2$ and $\rho$ instead."
       controls={
         <>
           <Choice

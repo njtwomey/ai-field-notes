@@ -183,7 +183,7 @@ export function RootLocus() {
       width="fill"
       height="auto"
       title="Closed-loop poles as the gain grows"
-      caption="The closed-loop poles of 1 + K·G(s) = 0 for every K > 0 (lines). They start at the open-loop poles when K is small and end at the open-loop zeros, or run off to infinity along asymptotes. The large dots are the poles at the current gain; drag one along the locus, or use the slider, to change K. The loop is stable while every pole is left of the imaginary axis. The second plant is unstable on its own and needs K > 1; the third shows a zero pulling two poles off the imaginary axis."
+      caption="The closed-loop poles of $1 + K G(s) = 0$ for every $K > 0$ (blue lines). They start at the open-loop poles (orange) when $K$ is small and end at the open-loop zeros (green), or run off to infinity along asymptotes. The large ink dots are the poles at the current gain; drag one along the locus, or use the slider, to change $K$. The loop is stable while every pole is left of the imaginary axis. The second plant is unstable on its own and needs $K > 1$; the third shows a zero pulling two poles off the imaginary axis."
       controls={
         <>
           <Select label="open loop" value={key} options={PLANT_OPTIONS} onChange={(v) => set({ plant: v })} />

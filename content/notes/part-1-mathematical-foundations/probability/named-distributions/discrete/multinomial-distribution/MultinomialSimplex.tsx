@@ -62,7 +62,7 @@ export function MultinomialSimplex() {
       width="fill"
       height="auto"
       title="Three categories, n draws"
-      caption="Each cell is the probability of seeing x₁ draws of category 1 and x₂ of category 2 in n draws; category 3 takes the remaining n − x₁ − x₂. Cells above the diagonal are impossible. The weights are normalised to probabilities π. The mass sits near nπ and tilts along the diagonal, because one more draw in one category means one fewer elsewhere."
+      caption="Each cell is the probability of seeing $x_1$ draws of category 1 and $x_2$ of category 2 in $n$ draws; category 3 takes the remaining $n - x_1 - x_2$. Cells above the diagonal $x_1 + x_2 = n$ are impossible. The weights are normalised to probabilities $\pi$. The mass sits near $n\pi$ and tilts along the diagonal, because one more draw in one category means one fewer elsewhere."
       controls={
         <>
           <NumberField

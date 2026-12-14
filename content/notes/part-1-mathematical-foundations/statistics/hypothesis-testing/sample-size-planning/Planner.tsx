@@ -69,7 +69,7 @@ export function Planner() {
       width="fill"
       height="auto"
       title="Minimum detectable effect against sample size"
-      caption="The curve is the smallest standardised difference in means that a two-sided two-sample test detects with the chosen power, for n per group. It falls like 1/√n. Where it crosses the dashed target effect is the sample size needed. Drag the line labelled n, or use its slider, to read the effect detectable with that many observations."
+      caption="The curve is the smallest standardised difference in means that a two-sided two-sample test detects with the chosen power, for $n$ per group. It falls like $1/\sqrt{n}$. Where it crosses the dashed orange target effect is the sample size needed. Drag the line labelled $n$, or use its slider, to read the effect detectable with that many observations."
       controls={
         <>
           <NumberField

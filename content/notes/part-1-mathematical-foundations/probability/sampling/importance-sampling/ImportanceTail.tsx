@@ -97,7 +97,7 @@ export function ImportanceTail() {
       width="fill"
       height="auto"
       title="Importance sampling a tail probability"
-      caption={`The target is X ~ N(0, 1) and the quantity is P(X > t); drag the threshold or use its slider. Plain Monte Carlo sees the tail only through the few samples that land there. The proposal q = N(m, s²) puts samples in the tail and each is weighted by p/q. Readouts use N = ${N}. Moving m near t cuts the relative error by an order of magnitude. Shrinking s below 1/√2 ≈ 0.71 makes the variance infinite: the weights p/q then grow without bound in the far tail, although a single run can still look accurate. The effective sample size judges q as an approximation to p, not to the optimal proposal, so it is small exactly when the tail estimate is good.`}
+      caption={`The target is $X \\sim \\mathcal{N}(0, 1)$ and the quantity is $P(X > t)$; drag the threshold or use its slider. Plain Monte Carlo sees the tail only through the few samples that land there. The proposal $q = \\mathcal{N}(m, s^2)$ puts samples in the tail and each is weighted by $p/q$. Readouts use $N = ${N}$. Moving $m$ near $t$ cuts the relative error by an order of magnitude. Shrinking $s$ below $1/\\sqrt{2} \\approx 0.71$ makes the variance infinite: the weights $p/q$ then grow without bound in the far tail, although a single run can still look accurate. The effective sample size judges $q$ as an approximation to $p$, not to the optimal proposal, so it is small exactly when the tail estimate is good.`}
       controls={
         <>
           <NumberField label="threshold t" value={state.t} onChange={(t) => set({ t })} min={1} max={5} step={0.05} />

@@ -117,7 +117,7 @@ export function CouponCollector() {
       width="fill"
       height="auto"
       title="Collecting every coupon"
-      caption="Left: the distribution of the number of draws needed to collect all n coupons, over many simulated runs, with the exact mean. Right: the wait for the k-th new coupon. Each wait is geometric with success probability (n − k + 1)/n, so the last few coupons take most of the time."
+      caption="Left: the distribution of the number of draws needed to collect all $n$ coupons, over many simulated runs, with the exact mean. Right: the wait for the $k$-th new coupon. Each wait is geometric with success probability $(n - k + 1)/n$, so the last few coupons take most of the time."
       controls={
         <>
           <NumberField label="coupons n" value={state.n} onChange={(n) => set({ n })} min={2} max={100} integer />

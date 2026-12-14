@@ -121,7 +121,7 @@ export function PidStepResponse() {
       width="fill"
       height="auto"
       title="PID control of a third-order lag"
-      caption={`Unit step response of the plant 1/(s+1)³ under PID control, with a load disturbance of ${DIST} added to the plant input at t = ${T_DIST}. With P only the output settles short of the reference, with error 1/(1+Kp). Integral gain drives that error to zero, faster for larger Ki, and does the same for the disturbance, at the cost of more overshoot. Derivative gain adds damping. The Ziegler–Nichols settings (Kp = 4.8, Ki = 2.65, Kd = 2.18) respond fast but overshoot by about half. With the actuator limited to |u| ≤ ${U_MAX}, the integrator keeps accumulating while the input is saturated and the overshoot grows (windup); anti-windup stops the integration while saturated.`}
+      caption={`Unit step response of the plant $1/(s+1)^3$ under PID control, with a load disturbance of ${DIST} added to the plant input at $t = ${T_DIST}$. With P only the output settles short of the reference, with error $1/(1 + K_p)$. Integral gain drives that error to zero, faster for larger $K_i$, and does the same for the disturbance, at the cost of more overshoot. Derivative gain adds damping. The Ziegler–Nichols settings ($K_p = 4.8$, $K_i = 2.65$, $K_d = 2.18$) respond fast but overshoot by about half. With the actuator limited to $|u| \\le ${U_MAX}$, the integrator keeps accumulating while the input is saturated and the overshoot grows (windup); anti-windup stops the integration while saturated.`}
       controls={
         <>
           <NumberField

@@ -136,7 +136,7 @@ export function ClassifierField() {
       width="fill"
       height="auto"
       title="A classifier as a two-sample test"
-      caption="Left: p − ½, where p is the classifier's probability that a point came from Q, learned from the training half of each sample (small marks); the larger marks are the held-out halves it is scored on. Drag the marker to move Q's mean. Right: the law of the held-out accuracy if P and Q were the same, Binomial(n_test, ½) divided by n_test, and the accuracy reached (ink line). An accuracy far into the right tail rejects. With equal means and ρ near ±0.9 the classifier must learn a diagonal pattern; few neighbours make it noisy, too many wash the pattern out."
+      caption="Left: $p - 1/2$, where $p$ is the classifier's probability that a point came from $Q$, learned from the training half of each sample (small marks); the larger marks are the held-out halves it is scored on. Drag the marker to move $Q$'s mean. Right: the law of the held-out accuracy if $P$ and $Q$ were the same, $\mathrm{Binomial}(n_{\text{test}}, 1/2)$ divided by $n_{\text{test}}$, and the accuracy reached (ink line). An accuracy far into the right tail rejects. With equal means and $\rho$ near $\pm 0.9$ the classifier must learn a diagonal pattern; few neighbours make it noisy, too many wash the pattern out."
       controls={
         <>
           <NumberField

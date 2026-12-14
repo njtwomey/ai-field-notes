@@ -43,7 +43,7 @@ export function Overlap() {
       width="fill"
       height="auto"
       title="One effect size, three readings"
-      caption="Two groups with equal standard deviations whose means differ by d standard deviations. The shaded area is the overlap of the two distributions. Cohen's U₃ is the share of the treatment group above the control mean. The probability of superiority is the chance that a random treated unit exceeds a random control unit."
+      caption="Two groups with equal standard deviations whose means differ by $d$ standard deviations. The shaded area is the overlap of the two distributions. Cohen's $U_3$ is the share of the treatment group above the control mean. The probability of superiority is the chance that a random treated unit exceeds a random control unit."
       controls={
         <NumberField label="Cohen's d" value={state.d} onChange={(v) => set({ d: v })} min={0} max={3} step={0.05} />
       }

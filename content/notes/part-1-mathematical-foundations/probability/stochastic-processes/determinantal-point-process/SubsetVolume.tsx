@@ -80,7 +80,7 @@ export function SubsetVolume() {
       width="fill"
       height="auto"
       title="Probability as squared volume"
-      caption="Two items, each a vector: its length is the item's quality and its direction its features. Drag either tip. A determinantal point process with L = BᵀB gives the pair {1, 2} probability proportional to the squared area of the shaded parallelogram, so two similar items (nearly parallel vectors) rarely appear together however good each is. The second bars are independent items with the same inclusion probabilities: the pair is always less likely under the DPP, never more."
+      caption="Two items, each a vector: its length is the item's quality and its direction its features. Drag either tip. A determinantal point process with $L = B^\top B$ gives the pair $\{1, 2\}$ probability proportional to the squared area of the shaded parallelogram, so two similar items (nearly parallel vectors) rarely appear together however good each is. The second bars are independent items with the same inclusion probabilities: the pair is always less likely under the DPP, never more."
       readouts={[
         { label: 'cos angle', value: formatNumber(cos) },
         { label: 'det L = area²', value: formatNumber(area * area) },

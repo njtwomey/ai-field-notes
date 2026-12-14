@@ -144,7 +144,7 @@ export function CmaEsExplorer() {
         ],
         {
           figure: fig,
-          title: 'Best f(x) over generations',
+          title: 'Best $f(x)$ over generations',
           x: { label: 'generation', limits: [0, Math.max(1, totalSteps - 1)] },
           y: { label: 'best f(x) (log scale)', scale: 'log', limits: [FLOOR, 1e2] },
         },
@@ -158,7 +158,7 @@ export function CmaEsExplorer() {
       height="auto"
       title="CMA-ES on the multimodal Rastrigin function"
       purpose="Simulate covariance matrix adaptation evolution strategies on a multimodal landscape with adaptive search distributions."
-      caption="Left: the Rastrigin landscape with its lattice of local minima. CMA-ES samples candidate populations (blue dots) from N(m, σ²C), moves the mean along successful steps, and adapts the covariance C and step size σ. Right: best objective value found over generations. With large initial σ (e.g. 2.0–3.0), the search steps over local basins to reach the global minimum (0,0); with small initial σ (e.g. 0.3), it is trapped in the nearest local minimum."
+      caption="Left: the Rastrigin landscape with its lattice of local minima, the current population (green dots) drawn from $\mathcal{N}(m, \sigma^2 C)$ and the path of the mean (orange). CMA-ES moves the mean along successful steps and adapts the covariance $C$ and step size $\sigma$. Press play to step through the generations. Right: the best objective value found so far against the generation. With the default initial $\sigma = 2$ the search steps over the basins between the start $(3, 3)$ and the origin and ends at the global minimum $(0, 0)$ or in a basin next to it, depending on the seed (seed 1 ends at $(0, -1)$); with $\sigma = 0.3$ it stays in the local minimum at $(3, 3)$."
       playback={playback}
       controls={
         <>

@@ -32,8 +32,8 @@ export function LargestRectangle() {
       tStep={0.01}
       controls={<NumberField label="half-perimeter c" value={values.c} onChange={(c) => set({ c })} {...C} />}
       problem={p}
-      title="Maximise xy on x + y = c"
-      caption="Left: hyperbolas xy = const (grey), the line x + y = c, and the arrow of ∇f = (y, x) against the line's normal (1, 1). Drag the point along the line. Right, top: the area xy along the line. Right, bottom: the largest area f*(c) = c²/4 against c; drag the vertical line or use the slider. The dashed tangent has slope λ = c/2, the extra area per unit of extra half-perimeter."
+      title="Maximise $xy$ on $x + y = c$"
+      caption="Left: hyperbolas $xy = \text{const}$ (grey), the line $x + y = c$, and the arrow of $\nabla f = (y, x)$ against the line's normal $(1, 1)$. Drag the point along the line. Right, top: the area $xy$ along the line. Right, bottom: the largest area $f^*(c) = c^2/4$ against $c$; drag the vertical line or use the slider. The dashed tangent has slope $\lambda = c/2$, the extra area per unit of extra half-perimeter."
       xLabel="x"
       yLabel="y"
       tLabel="position t along the line"

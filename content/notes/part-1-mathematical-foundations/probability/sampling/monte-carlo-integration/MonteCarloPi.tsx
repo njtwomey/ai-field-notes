@@ -106,8 +106,8 @@ export function MonteCarloPi() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Estimating π by Monte Carlo"
-      caption={`Points are uniform on the unit square; 4 × the fraction inside the quarter disc estimates π. The left panel shows at most ${MAX_SHOWN} of the points. The right panel follows the estimate as samples accumulate, against log₁₀ n. The grey lines bound the band π ± 1.96 σ/√n with σ = 1.642: each tenfold increase in n narrows it by √10 ≈ 3.2, whatever the seed.`}
+      title="Estimating $\pi$ by Monte Carlo"
+      caption={`Points are uniform on the unit square; 4 times the fraction inside the quarter disc estimates $\\pi$. The left panel shows at most ${MAX_SHOWN} of the points. The right panel follows the estimate as samples accumulate, against $\\log_{10} n$. The grey lines bound the band $\\pi \\pm 1.96\\,\\sigma/\\sqrt{n}$ with $\\sigma = 1.642$: each tenfold increase in $n$ narrows it by $\\sqrt{10} \\approx 3.2$, whatever the seed.`}
       controls={
         <>
           <NumberField

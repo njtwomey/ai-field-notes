@@ -59,7 +59,7 @@ export function InformationDiagram() {
       width="fill"
       height="auto"
       title="The information diagram"
-      caption="X is a coin with P(X = 1) = a. Given X = 0, Y is a coin with P(Y = 1) = b; given X = 1, with P(Y = 1) = c. Each bar is a quantity in bits, laid on one axis. The bottom row splits the joint entropy H(X, Y) into what only X carries, what the two share, and what only Y carries. H(X) spans the first two pieces and H(Y) the last two, so I(X; Y) = H(X) + H(Y) − H(X, Y). Set b = c to make X and Y independent: the shared piece vanishes."
+      caption="$X$ is a coin with $P(X = 1) = a$. Given $X = 0$, $Y$ is a coin with $P(Y = 1) = b$; given $X = 1$, with $P(Y = 1) = c$. Each bar is a quantity in bits, laid on one axis. The bottom row splits the joint entropy $H(X, Y)$ into what only $X$ carries, what the two share, and what only $Y$ carries. $H(X)$ spans the first two pieces and $H(Y)$ the last two, so $I(X; Y) = H(X) + H(Y) - H(X, Y)$. Set $b = c$ to make $X$ and $Y$ independent: the shared piece vanishes."
       controls={
         <>
           <NumberField

@@ -94,7 +94,7 @@ export function SimplexSampler() {
       width="fill"
       height="auto"
       title="Three ways to split one into three"
-      caption="Each point is a probability vector (p₁, p₂, p₃), drawn in the triangle whose corners are the three one-hot vectors. The inner triangle, where no weight exceeds 1/2, covers a quarter of the area, so a uniform sampler puts 25% of its points there. Normalising uniform numbers crowds the centre. Normalising exponential numbers, or cutting the unit interval at sorted uniform points, is exactly uniform."
+      caption="Each point is a probability vector $(p_1, p_2, p_3)$, drawn in the triangle whose corners are the three one-hot vectors. The inner triangle, where no weight exceeds 1/2, covers a quarter of the area, so a uniform sampler puts 25% of its points there. Normalising uniform numbers crowds the centre. Normalising exponential numbers, or cutting the unit interval at sorted uniform points, is exactly uniform."
       controls={
         <>
           <Select

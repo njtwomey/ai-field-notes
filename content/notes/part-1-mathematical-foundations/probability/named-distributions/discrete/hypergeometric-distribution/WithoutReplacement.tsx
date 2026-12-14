@@ -60,7 +60,7 @@ export function WithoutReplacement() {
       width="fill"
       height="auto"
       title="Sampling without replacement"
-      caption="Draw n items from a population of N, a fraction K/N of which are successes. Without replacement (points) the count is hypergeometric. With replacement (dashed) it is binomial with p = K/N. Both have mean np. Without replacement the variance is smaller by the factor (N − n)/(N − 1). Grow N and the two coincide; shrink N towards n and the hypergeometric narrows until, at N = n, the count is always K."
+      caption="Draw $n$ items from a population of $N$, a fraction $K/N$ of which are successes. Without replacement (points) the count is hypergeometric. With replacement (dashed) it is binomial with $p = K/N$. Both have mean $np$. Without replacement the variance is smaller by the factor $(N - n)/(N - 1)$. Grow $N$ and the two coincide; shrink $N$ towards $n$ and the hypergeometric narrows until, at $N = n$, the count is always $K$."
       controls={
         <>
           <NumberField

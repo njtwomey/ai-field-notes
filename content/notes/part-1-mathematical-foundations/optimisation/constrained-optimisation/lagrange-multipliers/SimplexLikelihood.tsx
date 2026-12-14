@@ -146,7 +146,7 @@ export function SimplexLikelihood() {
       width="fill"
       height="auto"
       title="Maximum likelihood on the probability simplex"
-      caption="Left: the simplex of three-category distributions, with vertex i the distribution pᵢ = 1 (bottom left p₁, bottom right p₂, top p₃). Grey lines are contours of the log-likelihood ℓ(p) = Σ nᵢ log pᵢ, and the arrow is the part of ∇ℓ that lies along the simplex. Drag p, and set the counts with the sliders. Right: the partial derivatives nᵢ/pᵢ. At the maximum all three equal λ = N, so ∇ℓ is parallel to the normal 1 of the constraint and the arrow vanishes."
+      caption="Left: the simplex of three-category distributions, with vertex $i$ the distribution $p_i = 1$ (bottom left $p_1$, bottom right $p_2$, top $p_3$). Grey lines are contours of the log-likelihood $\ell(p) = \sum_i n_i \log p_i$, and the arrow is the part of $\nabla \ell$ that lies along the simplex. Drag $p$, and set the counts with the sliders. Right: the partial derivatives $n_i/p_i$. At the maximum all three equal $\lambda = N$, so $\nabla \ell$ is parallel to the normal $\mathbf{1}$ of the constraint and the arrow vanishes."
       controls={
         <>
           <NumberField label="count n₁" value={state.n1} onChange={(n1) => set({ n1 })} {...COUNT} />

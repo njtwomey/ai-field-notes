@@ -69,7 +69,7 @@ export function SizeStaircase() {
       width="fill"
       height="auto"
       title="The size of an exact test is a staircase"
-      caption="An exact test of a fair coin rejects when the number of heads reaches a critical count c. Only whole counts are possible, so the probability of rejecting a true null, the attained size, jumps with n and stays at or below the nominal level α (dashed)."
+      caption="An exact test of a fair coin rejects when the number of heads reaches a critical count $c$. Only whole counts are possible, so the probability of rejecting a true null, the attained size, jumps with $n$ and stays at or below the nominal level $\alpha$ (dashed). The ink point marks the chosen $n$."
       controls={
         <>
           <NumberField

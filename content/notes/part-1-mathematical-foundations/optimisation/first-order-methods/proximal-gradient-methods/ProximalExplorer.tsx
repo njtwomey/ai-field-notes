@@ -116,7 +116,7 @@ export function ProximalExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="ISTA versus FISTA on Lasso (L1 proximal gradient)"
+      title="ISTA versus FISTA on Lasso ($L_1$ proximal gradient)"
       purpose="Compare standard ISTA against accelerated FISTA for non-smooth L1-penalized optimization and observe sparsity patterns induced by the soft-thresholding proximal operator."
       caption="Left: objective gap $F(x_k) - F^*$ on a log scale over 300 iterations. ISTA converges at $O(1/k)$; accelerated FISTA (with Nesterov extrapolation) attains $O(1/k^2)$. Right: recovered coefficients $x_j$ against true values; increasing $\lambda$ increases sparsity via soft-thresholding."
       controls={

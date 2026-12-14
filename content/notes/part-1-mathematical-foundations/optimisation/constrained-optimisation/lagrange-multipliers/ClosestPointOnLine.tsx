@@ -35,7 +35,7 @@ export function ClosestPointOnLine() {
       controls={<NumberField label="constraint level c" value={values.c} onChange={(c) => set({ c })} {...C} />}
       problem={p}
       title="The closest point on a line, and the multiplier as a slope"
-      caption="Left: circles x² + y² = const (grey), the line x + 2y = c, and the arrow of ∇f against the line's normal (1, 2). Drag the point along the line, or set its position t. Right, top: f along the line. Right, bottom: the optimal value f*(c) = c²/5 against the level c; drag the vertical line or use the slider to move the constraint. The dashed tangent has slope λ = 2c/5, the multiplier at the optimum."
+      caption="Left: circles $x^2 + y^2 = \text{const}$ (grey), the line $x + 2y = c$, and the arrow of $\nabla f$ against the line's normal $(1, 2)$. Drag the point along the line, or set its position $t$. Right, top: $f$ along the line. Right, bottom: the optimal value $f^*(c) = c^2/5$ against the level $c$; drag the vertical line or use the slider to move the constraint. The dashed tangent has slope $\lambda = 2c/5$, the multiplier at the optimum."
       xLabel="x"
       yLabel="y"
       tLabel="position t along the line"

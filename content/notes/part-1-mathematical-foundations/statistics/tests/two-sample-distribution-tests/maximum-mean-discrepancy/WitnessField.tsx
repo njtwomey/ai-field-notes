@@ -110,7 +110,7 @@ export function WitnessField() {
       width="fill"
       height="auto"
       title="The witness function"
-      caption="A sample from P = N(0, I) and a sample from Q, over the witness function: the mean kernel similarity to P's points minus the mean similarity to Q's. Red marks where P is denser at the kernel's scale, blue where Q is. Drag the marker to move Q's mean. With the means equal, set ρ away from 0: both marginals stay N(0, 1), yet the witness picks out the diagonal along which Q stretches. A very narrow kernel makes the witness a set of spikes on single points; a very wide one smears it into a slope."
+      caption="A sample from $P = \mathcal{N}(0, I)$ and a sample from $Q$, over the witness function: the mean kernel similarity to $P$'s points minus the mean similarity to $Q$'s. Red marks where $P$ is denser at the kernel's scale, blue where $Q$ is. Drag the marker to move $Q$'s mean. With the means equal, set $\rho$ away from 0: both marginals stay $\mathcal{N}(0, 1)$, yet the witness picks out the diagonal along which $Q$ stretches. A very narrow kernel makes the witness a set of spikes on single points; a very wide one smears it into a slope."
       controls={
         <>
           <NumberField

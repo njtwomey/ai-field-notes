@@ -39,7 +39,7 @@ export function CanOfFixedVolume() {
       }
       problem={p}
       title="The can with least surface area for its volume"
-      caption="Left: contours of the surface area A(r, h) = 2πr² + 2πrh (grey) and the curve of cans with volume πr²h = V. Drag the point along the curve, or set the radius r. Right, top: the area along the curve against r. Right, bottom: the least area A*(V) against V; drag the vertical line or use the slider. The dashed tangent has slope λ = 2/r*, the extra area per unit of extra volume."
+      caption="Left: contours of the surface area $A(r, h) = 2\pi r^2 + 2\pi rh$ (grey) and the curve of cans with volume $\pi r^2 h = V$. Drag the point along the curve, or set the radius $r$. Right, top: the area along the curve against $r$. Right, bottom: the least area $A^*(V)$ against $V$; drag the vertical line or use the slider. The dashed tangent has slope $\lambda = 2/r^*$, the extra area per unit of extra volume."
       xLabel="radius r"
       yLabel="height h"
       tLabel="radius r"

@@ -170,7 +170,7 @@ export function PermutationBuild() {
       height="auto"
       playback={playback}
       title="Building the permutation null"
-      caption="Left: the pooled points, labelled as the first or second sample. At step 0 the labels are the real ones; each later step shuffles them, as the null hypothesis allows when both samples come from one distribution. Right: the MMD² of every shuffle so far, against the observed MMD² (ink line). Play to watch the null fill in and the p-value settle. Drag the marker to move Q's mean: near P's mean the observed value sits inside the null, far from it the observed value sits beyond every shuffle."
+      caption="Left: the pooled points, labelled as the first or second sample. At step 0 the labels are the real ones; each later step shuffles them, as the null hypothesis allows when both samples come from one distribution. Right: the $\mathrm{MMD}^2$ of every shuffle so far, against the observed $\mathrm{MMD}^2$ (ink line). Play to watch the null fill in and the p-value settle. Drag the marker to move $Q$'s mean: near $P$'s mean the observed value sits inside the null, far from it the observed value sits beyond every shuffle."
       controls={
         <>
           <NumberField

@@ -116,7 +116,7 @@ export function NotchDemo() {
       width="fill"
       height="auto"
       title="Notching out mains hum"
-      caption="Sampled at 1 kHz, a 7 Hz signal is contaminated by 50 Hz mains hum and its third harmonic at 150 Hz. A notch filter puts a pair of zeros on the unit circle at $f_0$ and a pair of poles just inside at radius $r$; the closer $r$ is to 1, the narrower the notch. Drag $f_0$ to 50 Hz to remove the fundamental; the 150 Hz harmonic remains. The comb filter notches every multiple of $f_0$ at once, including 0 Hz, which also removes any constant offset."
+      caption="Sampled at 1 kHz, a 7 Hz signal is contaminated by 50 Hz mains hum and its third harmonic at 150 Hz. A notch filter puts a pair of zeros on the unit circle at $f_0$ and a pair of poles just inside at radius $r$; the closer $r$ is to 1, the narrower the notch. It opens with $f_0$ at 50 Hz, which removes the fundamental and leaves the 150 Hz harmonic; drag $f_0$ to move the notch. The comb filter notches every multiple of $f_0$ at once, including 0 Hz, which also removes any constant offset."
       controls={
         <>
           <Choice label="filter" value={values.mode} options={MODES} onChange={(v) => set({ mode: v })} />

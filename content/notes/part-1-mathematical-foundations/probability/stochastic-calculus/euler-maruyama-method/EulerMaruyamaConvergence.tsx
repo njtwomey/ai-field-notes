@@ -145,7 +145,7 @@ export function EulerMaruyamaConvergence() {
       width="fill"
       height="auto"
       title="Euler–Maruyama converges as the step shrinks"
-      caption="Geometric Brownian motion $dX = X\,dt + 0.8 X\,dW$ from $X_0 = 1$, simulated with $2^k$ Euler–Maruyama steps on $[0, 1]$. Every step size uses the same Brownian paths, so the simulated and exact paths can be compared one by one (top; the paths field sets how many pairs are drawn, as light lines when there are several). The histogram and the strong error always use all 2,000 simulated paths; the histogram of $X_1$ approaches the exact log-normal law (bottom). The path error halves only every two halvings of the step (strong order ½); the error in the mean halves with every halving (weak order 1)."
+      caption="Geometric Brownian motion $dX = X\,dt + 0.8 X\,dW$ from $X_0 = 1$, simulated with $2^k$ Euler–Maruyama steps on $[0, 1]$. Every step size uses the same Brownian paths, so the simulated and exact paths can be compared one by one (top; the paths field sets how many pairs are drawn, as light lines when there are several). The histogram and the strong error always use all 2,000 simulated paths; the histogram of $X_1$ approaches the exact log-normal law (bottom). The path error halves only every two halvings of the step (strong order $\frac{1}{2}$); the error in the mean halves with every halving (weak order 1)."
       controls={
         <>
           <NumberField

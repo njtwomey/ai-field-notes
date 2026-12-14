@@ -81,7 +81,7 @@ export function ScaledWalks() {
       width="fill"
       height="auto"
       title="Scaled random walks converge to Brownian motion"
-      caption="Simple random walks with n steps of ±1, squeezed into time [0, 1] and scaled by 1/√n, drawn as light lines; the paths field sets how many. At every n the value at time t has mean 0 and variance ⌊nt⌋/n ≈ t; the dashed curves are ±2√t, and about 95% of the walks lie between them at any t. As n grows the steps vanish and the paths take the rough, self-similar look of Brownian motion. Walks with more than 256 steps are drawn at 256 evenly spaced times."
+      caption="Simple random walks with $n$ steps of $\pm 1$, squeezed into time $[0, 1]$ and scaled by $1/\sqrt{n}$, drawn as light lines; the paths field sets how many. At every $n$ the value at time $t$ has mean 0 and variance $\lfloor nt \rfloor/n \approx t$; the dashed grey curves are $\pm 2\sqrt{t}$, and about 95% of the walks lie between them at any $t$. As $n$ grows the steps vanish and the paths take the rough, self-similar look of Brownian motion. Walks with more than 256 steps are drawn at 256 evenly spaced times."
       controls={
         <>
           <Select label="steps n" value={state.steps} options={STEP_OPTIONS} onChange={(v) => set({ steps: v })} />
@@ -171,7 +171,7 @@ export function QuadraticVariation() {
       width="fill"
       height="auto"
       title="Quadratic variation of a Brownian path"
-      caption="A Brownian path on [0, 1] and its values on a partition into 2ᵏ equal intervals. As the partition refines, the sum of squared increments settles at 1, the length of the time interval. The sum of absolute increments keeps growing like √(2ᵏ · 2/π): the path has infinite length."
+      caption="A Brownian path on $[0, 1]$ (grey) and its values on a partition into $2^k$ equal intervals (blue). As the partition refines, the sum of squared increments settles at 1, the length of the time interval. The sum of absolute increments keeps growing like $\sqrt{2^k \cdot 2/\pi}$: the path has infinite length."
       controls={
         <NumberField
           label="k (2ᵏ intervals)"

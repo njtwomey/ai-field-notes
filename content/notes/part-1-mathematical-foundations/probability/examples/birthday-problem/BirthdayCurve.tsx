@@ -70,7 +70,7 @@ export function BirthdayCurve() {
       width="fill"
       height="auto"
       title="How many people until a shared birthday?"
-      caption="Probability that at least two of n people share a birthday, when each birthday is uniform on d days. Drag the line labelled n, or use its slider, to pick a group size; the marker is the share of simulated groups with a match. The curve passes one half near n = 1.18√d."
+      caption="Probability that at least two of $n$ people share a birthday, when each birthday is uniform on $d$ days. Drag the line labelled $n$, or use its slider, to pick a group size; the ink marker is the share of simulated groups with a match. The curve passes one half near $n = 1.18\sqrt{d}$."
       controls={
         <>
           <NumberField label="people n" value={state.n} onChange={(n) => set({ n })} min={2} max={200} integer />

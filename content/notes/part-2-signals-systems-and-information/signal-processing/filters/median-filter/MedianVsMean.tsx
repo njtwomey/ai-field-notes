@@ -62,7 +62,7 @@ export function MedianVsMean() {
       width="fill"
       height="auto"
       title="Running median against running mean"
-      caption="A step at n = 120 followed by a ramp, with small Gaussian noise and random impulses of ±2.5. The moving average spreads every impulse over its window and blurs the step. The median ignores an impulse as long as fewer than half the samples in the window are outliers, and passes the step unchanged. Raise the impulse rate until clusters of more than m impulses appear in one window: the median then fails too."
+      caption="A step at $n = 120$ followed by a ramp, with small Gaussian noise and random impulses of $\pm 2.5$. The moving average spreads every impulse over its window and blurs the step. The median ignores an impulse as long as fewer than half the samples in the window are outliers, and passes the step unchanged. Raise the impulse rate until clusters of more than $m$ impulses appear in one window: the median then fails too."
       controls={
         <>
           <NumberField

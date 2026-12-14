@@ -126,7 +126,7 @@ export function NelderMeadExplorer() {
       width="fill"
       height="auto"
       title="Nelder–Mead on the Rosenbrock function"
-      caption="Left: log₁₀(f + 0.1) for f(x, y) = (1 − x)² + 100(y − x²)², the simplex at the chosen iteration, and the path of its best vertex. Drag the start point; the first simplex has sides 0.4 along the axes. Right: the best function value per iteration on a log scale; drag the vertical line, or step the slider, to replay. Watch the simplex stretch along the valley with expansions and shrink across it with contractions."
+      caption="Left: $\log_{10}(f + 0.1)$ for $f(x, y) = (1 - x)^2 + 100(y - x^2)^2$, the simplex at the chosen iteration, and the path of its best vertex. Drag the start point; the first simplex has sides 0.4 along the axes. Right: the best function value per iteration on a log scale; drag the vertical line, or step the slider, to replay. Watch the simplex stretch along the valley with expansions and shrink across it with contractions."
       controls={
         <NumberField
           label="iteration"

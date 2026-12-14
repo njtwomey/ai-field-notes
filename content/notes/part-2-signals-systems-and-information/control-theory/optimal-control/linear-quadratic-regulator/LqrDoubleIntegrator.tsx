@@ -105,7 +105,7 @@ export function LqrDoubleIntegrator() {
       width="fill"
       height="auto"
       title="LQR on a double integrator"
-      caption="A unit mass on a frictionless track, pushed by a force u, sampled every 0.1 s. The regulator minimises Σ q₁·position² + q₂·velocity² + r·u². Drag the starting state in the phase plane (left). Raising q₁ relative to r buys a faster return to the origin with larger forces; raising r makes the controller frugal and slow; raising q₂ damps the motion. Whatever the weights, the closed loop is stable. The optimal cost x₀ᵀPx₀ equals the simulated sum once the state has settled within the 10 s shown."
+      caption="A unit mass on a frictionless track, pushed by a force $u$, sampled every 0.1 s. The regulator minimises $\sum q_1\,\text{position}^2 + q_2\,\text{velocity}^2 + r u^2$. Drag the starting state in the phase plane (left). Raising $q_1$ relative to $r$ buys a faster return to the origin with larger forces; raising $r$ makes the controller frugal and slow; raising $q_2$ damps the motion. Whatever the weights, the closed loop is stable. The optimal cost $x_0^\top P x_0$ equals the simulated sum once the state has settled within the 10 s shown."
       controls={
         <Controls>
           <NumberField

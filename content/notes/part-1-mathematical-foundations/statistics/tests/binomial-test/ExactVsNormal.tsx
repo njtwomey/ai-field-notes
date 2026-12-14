@@ -101,7 +101,7 @@ export function ExactVsNormal() {
       width="fill"
       height="auto"
       title="Exact binomial p-value and its normal approximation"
-      caption="Bars are the binomial distribution of the number of successes under H₀. The exact two-sided p-value adds up the coloured bars, the outcomes no more likely than the one observed. The normal curve approximates the bars; shifting the cut-off by half a bar, the continuity correction, matches the area of the bars much better. Drag the line labelled s to change the observed count."
+      caption="Bars are the binomial distribution of the number of successes under $H_0$. The exact two-sided p-value adds up the coloured bars, the outcomes no more likely than the one observed. The normal curve approximates the bars; shifting the cut-off by half a bar, the continuity correction, matches the area of the bars much better. Drag the line labelled $s$ to change the observed count."
       controls={
         <>
           <NumberField

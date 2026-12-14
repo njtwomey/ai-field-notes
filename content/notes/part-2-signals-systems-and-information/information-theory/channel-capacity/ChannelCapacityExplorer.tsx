@@ -143,7 +143,7 @@ export function ChannelCapacityExplorer() {
       height="auto"
       title="Blahut–Arimoto algorithm: channel capacity"
       purpose="Visualize iterative convergence of Blahut–Arimoto bounds towards channel capacity and the capacity-achieving input distribution across canonical noisy discrete channels."
-      caption="Top: lower bound $\log \sum p \exp(D(W(\cdot|x) \,\|\, q))$ and upper bound $\max_x D(W(\cdot|x) \,\|\, q)$ squeezing the capacity $C = \max_p I(X; Y)$ until meeting at the optimal mutual information. Bottom: the optimal capacity-achieving input distribution $p^*(x)$."
+      caption="Left: over the Blahut–Arimoto iterations from a uniform input, the lower bound $\log \sum p \exp(D(W(\cdot|x) \,\|\, q))$ (orange) and the upper bound $\max_x D(W(\cdot|x) \,\|\, q)$ (blue) squeeze the capacity $C = \max_p I(X; Y)$ until they meet at the optimal mutual information; the dashed green line is the mutual information of the current input. Right: the capacity-achieving input distribution $p^*(x)$."
       controls={
         <>
           <Select

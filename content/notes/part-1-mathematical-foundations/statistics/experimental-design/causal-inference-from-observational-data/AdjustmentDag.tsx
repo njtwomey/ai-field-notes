@@ -55,7 +55,7 @@ export function AdjustmentDag() {
       height="auto"
       exportFormats={[]}
       title="What to adjust for"
-      caption="The treatment W affects the outcome Y directly and through the mediator M. The confounder X causes both, opening the back-door path W ← X → Y (highlighted); adjusting for X (shaded) blocks it. Adjusting for M would remove part of the effect being estimated. The collider C is caused by both W and Y; the path through it is blocked until C is adjusted for, which opens it."
+      caption="The treatment $W$ affects the outcome $Y$ directly and through the mediator $M$. The confounder $X$ causes both, opening the back-door path $W \leftarrow X \rightarrow Y$ (highlighted); adjusting for $X$ (shaded) blocks it. Adjusting for $M$ would remove part of the effect being estimated. The collider $C$ is caused by both $W$ and $Y$; the path through it is blocked until $C$ is adjusted for, which opens it."
     >
       <Diagram
         spec={spec}

@@ -34,7 +34,7 @@ export function Allocation() {
       width="fill"
       height="auto"
       title="Unequal groups waste observations"
-      caption="Power of the pooled t-test for a fixed total number of observations, as a function of how many go to group 1. The standard error of the difference, σ√(1/n₁ + 1/n₂), is smallest for equal groups, so power peaks there. Mild imbalance costs little; strong imbalance costs a lot. Drag the line labelled n₁, or use its slider, to change the split."
+      caption="Power of the pooled $t$-test for a fixed total number of observations, as a function of how many go to group 1. The standard error of the difference, $\sigma\sqrt{1/n_1 + 1/n_2}$, is smallest for equal groups, so power peaks there. Mild imbalance costs little; strong imbalance costs a lot. Drag the line labelled $n_1$, or use its slider, to change the split."
       controls={
         <>
           <NumberField

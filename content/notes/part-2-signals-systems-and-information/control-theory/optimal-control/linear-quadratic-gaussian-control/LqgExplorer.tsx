@@ -194,7 +194,7 @@ export function LqgExplorer() {
         ],
         {
           figure: fig,
-          title: 'State trajectories: true p(t), estimated p̂(t) & full-state LQR',
+          title: 'State trajectories: true $p(t)$, estimated $\\hat p(t)$ & full-state LQR',
           x: { label: 'Time t (s)', limits: [0, STEPS * DT] },
           y: { label: 'Position p(t)', limits: [-1, 4] },
         },
@@ -212,7 +212,7 @@ export function LqgExplorer() {
         ],
         {
           figure: fig,
-          title: 'Control input u(t) and average quadratic cost J(t)',
+          title: 'Control input $u(t)$ and average quadratic cost $J(t)$',
           x: { label: 'Time t (s)', limits: [0, STEPS * DT] },
           y: { label: 'Control u(t) / Cost J', limits: [-4, 6] },
         },
@@ -226,7 +226,7 @@ export function LqgExplorer() {
       height="auto"
       title="Linear-Quadratic-Gaussian (LQG) Optimal Control"
       purpose="Simulate separation principle dynamics combining LQR state feedback and Kalman filter state estimation under process and measurement noise."
-      caption="Linear-Quadratic-Gaussian (LQG) closed-loop regulation of a double integrator (Anderson & Moore, 2007). Position p(0) = 3 must be driven to the origin under velocity disturbances W and noisy position measurements y = p + v. By the separation theorem, the optimal stochastic controller pairs the deterministic LQR feedback gain K with the Kalman filter estimate x̂, achieving certainty equivalence."
+      caption="A double integrator starts at rest at position $p(0) = 3$ and is regulated to the origin under process noise set by $W$ and noisy position measurements $y = p + v$ with variance $V$ (faint dots). Top: the true position $p(t)$ (blue), the Kalman estimate $\hat p(t)$ (orange) and, as a faint green line, the same regulator acting on the true state. Bottom: the input $u(t)$ (blue) and the running mean quadratic cost $J(t)$ (orange). By the separation theorem the LQG controller applies the LQR gain $K$ to the Kalman estimate $\hat x$ as if it were the true state (certainty equivalence). Press play to run the simulation; the filter noise mismatch gives the Kalman filter a wrong measurement variance $\hat V$."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">

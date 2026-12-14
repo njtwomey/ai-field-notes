@@ -38,7 +38,7 @@ export function SecondOrderTest() {
       }
       problem={p}
       title="The second-order test: curvature of the Lagrangian along the constraint"
-      caption="Left: contours of f(x, y) = x² + a·y² (grey), the unit circle, and the arrow of ∇f against the circle's normal. Drag the point around the circle and set a with the slider. For 0 < a < 1, f is convex, yet (±1, 0) is a constrained maximum: the curvature of the circle outweighs that of f. At a = 1, f is constant on the circle and every point is stationary."
+      caption="Left: contours of $f(x, y) = x^2 + a y^2$ (grey), the unit circle, and the arrow of $\nabla f$ against the circle's normal. Drag the point around the circle and set $a$ with the slider. For $0 < a < 1$, $f$ is convex, yet $(\pm 1, 0)$ is a constrained maximum: the curvature of the circle outweighs that of $f$. At $a = 1$, $f$ is constant on the circle and every point is stationary."
       xLabel="x"
       yLabel="y"
       tLabel="angle θ (degrees)"

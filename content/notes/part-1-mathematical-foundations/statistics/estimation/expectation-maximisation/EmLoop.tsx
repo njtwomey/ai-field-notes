@@ -53,7 +53,7 @@ export function EmLoop() {
       height="auto"
       exportFormats={[]}
       title="The EM iteration"
-      caption="The E-step computes the posterior of the latent variables at the current parameters, which makes the lower bound touch the log-likelihood ℓ there. The M-step maximises the bound over the parameters, so ℓ cannot fall. The loop stops when neither ℓ nor the parameters change much."
+      caption="The E-step computes the posterior of the latent variables at the current parameters, which makes the lower bound touch the log-likelihood $\ell$ there. The M-step maximises the bound over the parameters, so $\ell$ cannot fall. The loop stops when neither $\ell$ nor the parameters change much."
     >
       <Diagram
         spec={spec}

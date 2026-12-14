@@ -128,7 +128,7 @@ export function EvaluationPoint() {
       width="fill"
       height="auto"
       title="Where the integrand is evaluated changes the integral"
-      caption="Brownian paths on [0, 2]; the paths field sets how many. For each path the three solid lines are the running sums Σ W(τⱼ)(W(tⱼ₊₁) − W(tⱼ)) over 2ᵏ steps, with τⱼ the left end of each step (Itô), the average of the two ends (Stratonovich) or the right end. With one path the dashed curves are ½(W² − t), ½W² and ½(W² + t), on which the three sums settle as k grows. With several paths each sum is a light line and the dashed lines are the exact means 0, t/2 and t: the left and right sums separate by t on average, and the average-point sum sits halfway between. The gap on each path is Σ(ΔW)², which tends to t."
+      caption="Brownian paths on $[0, 2]$; the paths field sets how many. For each path the three solid lines are the running sums $\sum_j W(\tau_j)(W(t_{j+1}) - W(t_j))$ over $2^k$ steps, with $\tau_j$ the left end of each step (Itô), the average of the two ends (Stratonovich) or the right end. With one path the dashed curves are $\frac{1}{2}(W^2 - t)$, $\frac{1}{2}W^2$ and $\frac{1}{2}(W^2 + t)$, on which the three sums settle as $k$ grows. With several paths each sum is a light line and the dashed lines are the exact means $0$, $t/2$ and $t$: the left and right sums separate by $t$ on average, and the average-point sum sits halfway between. The gap on each path is $\sum_j (\Delta W_j)^2$, which tends to $t$."
       controls={
         <>
           <NumberField

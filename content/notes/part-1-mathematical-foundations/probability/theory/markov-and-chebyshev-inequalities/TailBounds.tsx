@@ -199,7 +199,7 @@ export function TailBounds() {
       width="fill"
       height="auto"
       title="Tail bounds against exact tails"
-      caption="Left: the distribution, with the tail event shaded. Right: the exact tail probability and the bound as the threshold moves. Markov uses a = c·E[X] and gives 1/c; Chebyshev uses μ ± kσ and gives 1/k². Drag a threshold line on either chart. The bounds hold for every distribution, so for any particular one they are loose."
+      caption="Left: the distribution, with the tail event shaded. Right: the exact tail probability and the bound as the threshold moves. Markov uses $a = c\,\mathbb{E}[X]$ and gives $1/c$; Chebyshev uses $\mu \pm k\sigma$ and gives $1/k^2$. Drag a threshold line on either chart. The bounds hold for every distribution, so for any particular one they are loose."
       controls={
         <>
           <Choice label="bound" value={state.bound} options={BOUNDS} onChange={(v) => set({ bound: v })} />

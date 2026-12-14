@@ -116,7 +116,7 @@ export function StepUp() {
       width="fill"
       height="auto"
       title="Benjamini–Hochberg on sorted p-values"
-      caption="The m p-values are sorted and plotted against their rank on a log scale. Benjamini–Hochberg rejects every test up to the last one below the line q·i/m. Bonferroni rejects only those below q/m. Drag the end of the BH line, or use the q slider, to change the target false discovery rate."
+      caption="The $m$ p-values are sorted and plotted against their rank on a log scale. Benjamini–Hochberg rejects every test up to the last one below the line $q i/m$. Bonferroni rejects only those below $q/m$. Drag the end of the BH line, or use the $q$ slider, to change the target false discovery rate."
       controls={
         <>
           <NumberField

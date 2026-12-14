@@ -119,7 +119,7 @@ export function RunningMeans() {
       width="fill"
       height="auto"
       title="Running means of independent draws"
-      caption="Independent sequences, each drawn as a light line showing the mean of its first n draws; the paths slider sets how many sequences. For the Bernoulli and exponential distributions the paths close in on μ inside the band μ ± 2σ/√n. The Cauchy distribution has no mean, and its running means keep jumping however large n is."
+      caption="Independent sequences, each drawn as a light line showing the mean of its first $n$ draws; the paths slider sets how many sequences. For the Bernoulli and exponential distributions the paths close in on $\mu$ (dashed) inside the band $\mu \pm 2\sigma/\sqrt{n}$. The Cauchy distribution has no mean, and its running means keep jumping however large $n$ is."
       controls={
         <>
           <Choice

@@ -223,8 +223,8 @@ export function IntegrandDistribution() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="The distribution of ∫ h dW for different integrands"
-      caption="Left-point sums of ∫ h dW over 200 steps, on 4,000 simulated Brownian paths. Top: the integrand h(t); for h = W, the first few sampled paths of W. Middle: the running integral ∫₀ᵗ h dW on the first few paths, as light lines, inside a band of ± 2 standard deviations, sd² = ∫₀ᵗ h(s)² ds (for h = W, t²/2); the paths field sets how many are drawn. Bottom: the histogram of all 4,000 values at the end of the interval against the theory. For a deterministic integrand the integral is Gaussian with variance ∫ h(t)² dt, whatever the integrand's shape. For the integrand h = W, which depends on the path, the integral is ½(W₁² − 1): mean 0 and variance ½ as the isometry says, but skewed, never below −½, and not Gaussian (dashed)."
+      title="The distribution of $\int h\,dW$ for different integrands"
+      caption="Left-point sums of $\int h\,dW$ over 200 steps, on 4,000 simulated Brownian paths. Top: the integrand $h(t)$; for $h = W$, the first few sampled paths of $W$. Middle: the running integral $\int_0^t h\,dW$ on the first few paths, as light lines, inside a band of $\pm 2$ standard deviations, $\mathrm{sd}^2 = \int_0^t h(s)^2\,ds$ (for $h = W$, $t^2/2$); the paths field sets how many are drawn. Bottom: the histogram of all 4,000 values at the end of the interval against the theory. For a deterministic integrand the integral is Gaussian with variance $\int h(t)^2\,dt$, whatever the integrand's shape. For the integrand $h = W$, which depends on the path, the integral is $\frac{1}{2}(W_1^2 - 1)$: mean 0 and variance $\frac{1}{2}$ as the isometry says, but skewed, never below $-\frac{1}{2}$, and not Gaussian (dashed)."
       controls={
         <>
           <Select

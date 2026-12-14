@@ -69,8 +69,8 @@ export function ProductToSum() {
       title="Products and sums of sinusoids"
       caption={
         product
-          ? 'The ink curve is sin(mt) sin(nt). The dashed curves are ½ cos((m − n)t) and −½ cos((m + n)t); at every t they add up to the ink curve. Multiplying two sinusoids creates the difference and sum frequencies and removes the originals, which is how a radio mixer shifts a signal in frequency. With m = n the slow term is the constant ½, the average of sin²(mt).'
-          : 'The ink curve is sin(mt) + sin(nt). It equals 2 sin((m + n)t/2) cos((m − n)t/2): a fast oscillation at the mean frequency inside the slow envelope ±2 cos((m − n)t/2) (dashed). Two close frequencies produce beats, swells that repeat every 2π/|m − n| in t. With m = n the envelope is flat.'
+          ? 'The ink curve is $\\sin(mt)\\sin(nt)$. The dashed curves are $\\frac{1}{2}\\cos((m - n)t)$ and $-\\frac{1}{2}\\cos((m + n)t)$; at every $t$ they add up to the ink curve. Multiplying two sinusoids creates the difference and sum frequencies and removes the originals, which is how a radio mixer shifts a signal in frequency. With $m = n$ the slow term is the constant $\\frac{1}{2}$, the average of $\\sin^2(mt)$.'
+          : 'The ink curve is $\\sin(mt) + \\sin(nt)$. It equals $2\\sin((m + n)t/2)\\cos((m - n)t/2)$: a fast oscillation at the mean frequency inside the slow envelope $\\pm 2\\cos((m - n)t/2)$ (dashed). Two close frequencies produce beats, swells that repeat every $2\\pi/|m - n|$ in $t$. With $m = n$ the envelope is flat.'
       }
       controls={
         <>

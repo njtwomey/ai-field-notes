@@ -85,7 +85,7 @@ export function SamplingDistribution() {
       width="fill"
       height="auto"
       title="The spread of the sample mean"
-      caption="Each bar counts sample means from 3,000 independent samples of size n. The population has mean 1 and standard deviation 1 in every case. The means spread with standard deviation 1/√n, the standard error, whatever the population's shape. For a skewed population the histogram is skewed at small n and becomes normal as n grows."
+      caption="Each bar counts sample means from 3,000 independent samples of size $n$. The population has mean 1 and standard deviation 1 in every case. The means spread with standard deviation $1/\sqrt{n}$, the standard error, whatever the population's shape. For a skewed population the histogram is skewed at small $n$ and becomes normal as $n$ grows."
       controls={
         <>
           <NumberField

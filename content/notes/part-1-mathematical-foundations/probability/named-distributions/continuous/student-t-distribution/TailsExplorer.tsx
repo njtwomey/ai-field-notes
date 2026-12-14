@@ -60,7 +60,7 @@ export function TailsExplorer() {
       width="fill"
       height="auto"
       title="Heavy tails"
-      caption="On a log scale the Gaussian density is a downward parabola and the t density falls far more slowly, because its tails decay as a power of x. Small ν gives far more mass beyond a few units. As ν grows the two curves merge. Drag the vertical line to move the threshold c."
+      caption="On a log scale the Gaussian density is a downward parabola and the t density falls far more slowly, because its tails decay as a power of $x$. Small $\nu$ gives far more mass beyond a few units. As $\nu$ grows the two curves merge. Drag the vertical line to move the threshold $c$."
       controls={
         <>
           <NumberField

@@ -74,7 +74,7 @@ export function PendulumLinearisation() {
       width="fill"
       height="auto"
       title="Where the linear pendulum stops being accurate"
-      caption="The damped pendulum released from rest at angle θ₀, simulated with the full sin θ (solid) and with its linearisation about the hanging equilibrium, sin θ ≈ θ (dashed). Drag the starting point on the vertical axis or use the slider. Below about 20° the curves are indistinguishable. At larger angles the true pendulum swings more slowly than the linear model predicts, so the two drift out of phase; the linear period 2π/3.12 ≈ 2.0 s does not depend on amplitude, the true one does."
+      caption="The damped pendulum released from rest at angle $\theta_0$, simulated with the full $\sin\theta$ (solid) and with its linearisation about the hanging equilibrium, $\sin\theta \approx \theta$ (dashed). Drag the starting point on the vertical axis or use the slider. Below about 20° the curves are indistinguishable. At larger angles the true pendulum swings more slowly than the linear model predicts, so the two drift out of phase; the linear period $2\pi/3.12 \approx 2.0$ s does not depend on amplitude, the true one does."
       controls={
         <NumberField
           label="initial angle θ₀ (degrees)"

@@ -55,7 +55,7 @@ export function ZeroPhaseDemo() {
       width="fill"
       height="auto"
       title="Forward–backward filtering removes the delay"
-      caption="A step at n = 80 and a pulse at n = 200 in noise. Filtering once with a Butterworth low-pass filter smooths the noise but delays and distorts the edges, because the filter's phase is not linear. Filtering forward, then backward in time, cancels the phase: the edges stay where they were and the pulse stays symmetric. The price is a squared magnitude response and a non-causal filter, usable only on recorded data."
+      caption="A step at $n = 80$ and a pulse at $n = 200$ in noise. Filtering once with a Butterworth low-pass filter smooths the noise but delays and distorts the edges, because the filter's phase is not linear. Filtering forward, then backward in time, cancels the phase: the edges stay where they were and the pulse stays symmetric. The price is a squared magnitude response and a non-causal filter, usable only on recorded data."
       controls={
         <>
           <NumberField

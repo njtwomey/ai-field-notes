@@ -53,7 +53,7 @@ export function PidDiagram() {
       height="auto"
       exportFormats={[]}
       title="The parallel PID controller"
-      caption="The error e feeds three branches in parallel: a gain on the present error, an integrator that accumulates past error, and a differentiator that extrapolates the error forward. Their sum is the plant input u. The measured output y is subtracted from the reference r to close the loop."
+      caption="The error $e$ feeds three branches in parallel: a gain on the present error, an integrator that accumulates past error, and a differentiator that extrapolates the error forward. Their sum is the plant input $u$. The measured output $y$ is subtracted from the reference $r$ to close the loop."
     >
       <Diagram
         spec={spec}

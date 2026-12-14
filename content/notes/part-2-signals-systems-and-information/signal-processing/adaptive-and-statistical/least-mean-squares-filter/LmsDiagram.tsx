@@ -43,7 +43,7 @@ export function LmsDiagram() {
       height="auto"
       exportFormats={[]}
       title="The LMS adaptive filter"
-      caption="An FIR filter with weights w[n] maps the last M input samples x[n] to the output y[n]. The error e[n] = d[n] − y[n] against the desired signal, multiplied by the input vector and the step size μ, updates the weights before the next sample arrives."
+      caption="An FIR filter with weights $w[n]$ maps the last $M$ input samples $x[n]$ to the output $y[n]$. The error $e[n] = d[n] - y[n]$ against the desired signal, multiplied by the input vector and the step size $\mu$, updates the weights before the next sample arrives."
     >
       <Diagram
         spec={spec}

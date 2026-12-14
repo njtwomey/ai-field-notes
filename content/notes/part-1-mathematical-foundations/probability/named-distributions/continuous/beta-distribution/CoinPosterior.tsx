@@ -66,7 +66,7 @@ export function CoinPosterior() {
       width="fill"
       height="auto"
       title="Learning a coin's bias"
-      caption="The prior (dashed) is Beta(α, β). Each flip adds 1 to α for heads or to β for tails, and the posterior (shaded) narrows around the true bias. A strong prior, with large α and β, needs more flips to move. Drag the vertical line at the true bias p to change it."
+      caption="The prior (dashed) is $\mathrm{Beta}(\alpha, \beta)$. Each flip adds 1 to $\alpha$ for heads or to $\beta$ for tails, and the posterior (shaded) narrows around the true bias. The flip buttons add 1, 10 or 100 flips. A strong prior, with large $\alpha$ and $\beta$, needs more flips to move. Drag the vertical line at the true bias $p$ to change it."
       controls={
         <>
           <NumberField label="prior α" value={state.a} onChange={(a) => set({ a })} min={0.5} max={30} step={0.5} />

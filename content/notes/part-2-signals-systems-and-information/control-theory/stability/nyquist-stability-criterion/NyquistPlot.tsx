@@ -104,8 +104,8 @@ export function NyquistPlot() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Counting encirclements of −1"
-      caption="The Nyquist plot of the loop transfer function L(s) = K·G(s): the image of the imaginary axis, solid for positive frequencies and dashed for negative ones (a mirror image). Arrows show increasing ω. The closed loop has Z = N + P poles in the right half-plane, where N counts clockwise encirclements of −1 and P counts open-loop poles in the right half-plane. For K/(s+1)³ the curve crosses the negative real axis at −K/8, so K > 8 gives two clockwise encirclements. For K/((s−1)(s+2)), which is unstable on its own, the loop needs one anticlockwise encirclement, which happens once K > 2."
+      title="Counting encirclements of $-1$"
+      caption="The Nyquist plot of the loop transfer function $L(s) = K G(s)$: the image of the imaginary axis, solid for positive frequencies and dashed for negative ones (a mirror image). Arrows show increasing $\omega$. The closed loop has $Z = N + P$ poles in the right half-plane, where $N$ counts clockwise encirclements of $-1$ (ink point) and $P$ counts open-loop poles in the right half-plane. For $K/(s+1)^3$ the curve crosses the negative real axis at $-K/8$, so $K > 8$ gives two clockwise encirclements. For $K/((s-1)(s+2))$, which is unstable on its own, the loop needs one anticlockwise encirclement, which happens once $K > 2$."
       controls={
         <>
           <Select label="loop" value={key} options={LOOP_OPTIONS} onChange={(v) => set({ loop: v })} />

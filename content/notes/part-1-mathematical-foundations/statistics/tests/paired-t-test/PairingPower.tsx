@@ -63,7 +63,7 @@ export function PairingPower() {
       width="fill"
       height="auto"
       title="Pairing pays when measurements correlate"
-      caption="Power of a two-sided t-test to detect a mean difference, for n pairs measured under both conditions against two independent groups of n. The paired design removes the variation shared within a pair, so its power grows with the correlation ρ between the two measurements. Below ρ = 0 pairing hurts. Drag the line labelled ρ, or use its slider."
+      caption="Power of a two-sided $t$-test to detect a mean difference, for $n$ pairs measured under both conditions against two independent groups of $n$. The paired design removes the variation shared within a pair, so its power grows with the correlation $\rho$ between the two measurements. Below $\rho = 0$ pairing hurts. Drag the line labelled $\rho$, or use its slider."
       controls={
         <>
           <NumberField

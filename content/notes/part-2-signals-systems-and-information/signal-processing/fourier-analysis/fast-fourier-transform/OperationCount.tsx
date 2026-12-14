@@ -49,7 +49,7 @@ export function OperationCount() {
       width="fill"
       height="auto"
       title="How much the FFT saves"
-      caption="Complex multiplications for a length-N transform, on a log₂ scale on both axes. The direct DFT grows as N², the radix-2 FFT as (N/2) log₂ N. The gap is the speed-up, and it widens without bound. Drag N or use the slider."
+      caption="Complex multiplications for a length-$N$ transform, on a $\log_2$ scale on both axes. The direct DFT grows as $N^2$, the radix-2 FFT as $(N/2) \log_2 N$. The gap is the speed-up, and it widens without bound. Drag $N$ or use the slider."
       controls={
         <NumberField
           label="log₂ N"

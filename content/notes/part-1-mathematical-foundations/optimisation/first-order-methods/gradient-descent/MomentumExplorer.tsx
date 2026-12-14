@@ -110,7 +110,7 @@ export function MomentumExplorer() {
       width="fill"
       height="auto"
       title="Momentum in a narrow valley"
-      caption="Left: log₁₀ cross-entropy of a 1-D logistic regression over weight w and bias b. The feature is not centred, so the valley is long and thin. Both optimisers use the same step size and start; drag the dot to move the start. Plain gradient descent reaches the valley floor quickly, then crawls along it. Momentum keeps its speed along the floor. With β near 1 it overshoots, and its loss rises and falls."
+      caption="Left: $\log_{10}$ cross-entropy of a one-dimensional logistic regression over weight $w$ and bias $b$. The feature is not centred, so the valley is long and thin. Both optimisers use the same step size and start; drag the dot to move the start. Plain gradient descent reaches the valley floor quickly, then crawls along it. Momentum keeps its speed along the floor. With $\beta$ near 1 it overshoots, and its loss rises and falls."
       controls={
         <>
           <NumberField

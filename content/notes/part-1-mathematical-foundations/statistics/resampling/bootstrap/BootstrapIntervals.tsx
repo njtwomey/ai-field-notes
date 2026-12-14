@@ -151,7 +151,7 @@ export function BootstrapIntervals() {
       width="fill"
       height="auto"
       title="The bootstrap distribution and three intervals"
-      caption="A sample of size n from a right-skewed log-normal distribution (true median 1, true mean 1.65) is resampled B times with replacement. The histogram is the bootstrap distribution of the statistic; the three bars above it are 95% intervals built from the same replicates. The percentile and BCa intervals follow the skew of the bootstrap distribution; the basic interval reflects it about θ̂. For the median of a small sample the histogram is spiky, because a resampled median can only take a few of the observed values."
+      caption="A sample of size $n$ from a right-skewed log-normal distribution (true median 1, true mean 1.65) is resampled $B$ times with replacement. The histogram is the bootstrap distribution of the statistic; the three bars above it are 95% intervals built from the same replicates. The percentile and BCa intervals follow the skew of the bootstrap distribution; the basic interval reflects it about the estimate $\hat\theta$ (dashed ink). For the median of a small sample the histogram is spiky, because a resampled median can only take a few of the observed values."
       controls={
         <>
           <Choice label="statistic" value={stat} options={STATS} onChange={(v) => set({ stat: v })} width="auto" />

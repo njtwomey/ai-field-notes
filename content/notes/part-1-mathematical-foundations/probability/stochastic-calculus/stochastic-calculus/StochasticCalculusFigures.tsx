@@ -115,7 +115,7 @@ export function RoughPath() {
       width="fill"
       height="auto"
       title="Why ordinary calculus fails on a Brownian path"
-      caption="Brownian paths on [0, 1], each sampled with step h = 2⁻ᵏ; the paths field sets how many. With several paths each one is a light line and the solid lines average them. The average slope |ΔW|/h grows like 1/√h without limit on every path, so no path has a derivative. The sum of squared increments settles at 1, the length of the interval, and the paths bunch ever closer around it as h shrinks: over a step of length h, (ΔW)² is about h. Drag the vertical line or use the field to change k. The y axis is logarithmic."
+      caption="Brownian paths on $[0, 1]$, each sampled with step $h = 2^{-k}$; the paths field sets how many. With several paths each one is a light line and the solid lines average them. The average slope $|\Delta W|/h$ grows like $1/\sqrt{h}$ without limit on every path, so no path has a derivative. The sum of squared increments settles at 1, the length of the interval, and the paths bunch ever closer around it as $h$ shrinks: over a step of length $h$, $(\Delta W)^2$ is about $h$. Drag the vertical line or use the field to change $k$. The $y$ axis is logarithmic."
       controls={
         <>
           <NumberField

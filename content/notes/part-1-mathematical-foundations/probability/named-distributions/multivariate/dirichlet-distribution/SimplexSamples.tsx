@@ -67,7 +67,7 @@ export function SimplexSamples() {
       width="fill"
       height="auto"
       title="Dirichlet samples on the simplex"
-      caption="Each point is a probability vector θ = (θ₁, θ₂, θ₃). The bottom-left corner is θ = (1, 0, 0), the bottom-right (0, 1, 0) and the top (0, 0, 1). Equal α below 1 pushes samples to the corners and edges (sparse vectors); α = 1 is uniform on the triangle; large α concentrates them around the mean α/α₀."
+      caption="Each point is a probability vector $\theta = (\theta_1, \theta_2, \theta_3)$. The bottom-left corner is $\theta = (1, 0, 0)$, the bottom-right $(0, 1, 0)$ and the top $(0, 0, 1)$; the ink point is the mean $\alpha/\alpha_0$. Equal $\alpha$ below 1 pushes samples to the corners and edges (sparse vectors); $\alpha = 1$ is uniform on the triangle; large $\alpha$ concentrates them around the mean."
       controls={
         <>
           {alphaField('α₁', state.a1, (a1) => set({ a1 }))}

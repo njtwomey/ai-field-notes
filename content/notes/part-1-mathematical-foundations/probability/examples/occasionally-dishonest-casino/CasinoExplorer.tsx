@@ -136,7 +136,7 @@ export function CasinoExplorer() {
         { label: 'Fraction sixes', value: formatNumber(sixesCount) },
         { label: 'Fraction loaded', value: formatNumber(loadedCount) },
       ]}
-      caption="Top: observed dice faces (1 to 6). Bottom: shaded grey area indicates true intervals where the loaded die was used; solid curve is the smoothed posterior P(loaded | all rolls); dashed line is the Viterbi maximum-probability path."
+      caption="Top: observed dice faces (1 to 6). Bottom: the shaded grey area marks the rolls made with the loaded die; the solid blue curve is the smoothed posterior $P(\text{loaded} \mid \text{all rolls})$; the dashed orange line is the Viterbi maximum-probability path. Choosing both under Inference adds the filtered posterior $P(\text{loaded} \mid \text{past})$ (dashed green)."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 200} narrowAspect={2.4} build={buildFaces} />

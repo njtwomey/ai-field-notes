@@ -81,9 +81,9 @@ export function TypeIErrorMaps() {
       title="How often each test rejects a true null"
       caption={`Both groups have the same mean, so every rejection is a false positive; a correct test rejects ${
         100 * ALPHA
-      }% of the time (the neutral colour). Group 1 has n₁ = ${N1}. Across the x-axis, group 2's standard deviation runs from a quarter to four times group 1's. Red means too many false positives, blue too few. Each cell is ${REPS.toLocaleString(
+      }% of the time (the neutral colour). Group 1 has $n_1 = ${N1}$. Across the x-axis, group 2's standard deviation runs from a quarter to four times group 1's. Red means too many false positives, blue too few. Each cell is ${REPS.toLocaleString(
         'en',
-      )} simulated experiments, computed in your browser: each group's sample mean and variance are drawn from their exact normal and χ² sampling laws. A cell's Monte Carlo standard deviation is about 0.007 at a true rate of 0.05.${status}`}
+      )} simulated experiments, computed in your browser: each group's sample mean and variance are drawn from their exact normal and $\\chi^2$ sampling laws. A cell's Monte Carlo standard deviation is about 0.007 at a true rate of 0.05.${status}`}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart aspect={1.05} build={buildPooled} />

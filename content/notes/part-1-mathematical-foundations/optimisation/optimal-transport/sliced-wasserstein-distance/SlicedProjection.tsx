@@ -117,7 +117,7 @@ export function SlicedProjection() {
       width="fill"
       height="auto"
       title="Slicing two point clouds"
-      caption="Drag the arrow tip to choose a direction θ, or drag the vertical line on the right. Every point is projected onto the line; in one dimension the optimal plan pairs the sorted projections, so each slice costs one sort. The clouds share a centre but are stretched along different axes. Near 45° and 135° their projections have similar spreads and the slice cost is smallest. The sliced distance averages the slices and is smaller than the exact W₂²."
+      caption="Drag the arrow tip to choose a direction $\theta$, or drag the vertical line on the right. Every point is projected onto the line; in one dimension the optimal plan pairs the sorted projections, so each slice costs one sort. The clouds share a centre but are stretched along different axes. Near 45° and 135° their projections have similar spreads and the slice cost is smallest. The sliced distance averages the slices and is smaller than the exact $W_2^2$."
       controls={
         <NumberField label="direction θ (degrees)" value={state.angle} onChange={setAngle} min={0} max={179} step={1} />
       }

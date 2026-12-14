@@ -100,7 +100,7 @@ export function RlsVsLms() {
       width="fill"
       height="auto"
       title="RLS against NLMS on correlated input"
-      caption="Both filters identify an 8-tap system from AR(1) input with correlation a; at n = 400 the system flips sign. RLS whitens the input through its inverse-correlation estimate P, so its convergence does not depend on the eigenvalue spread: it reaches the floor in a few tens of samples where NLMS takes hundreds. The forgetting factor λ sets RLS's memory, about 1/(1 − λ) samples: λ = 1 never forgets and cannot track the change; smaller λ tracks faster but leaves more excess error."
+      caption="Both filters identify an 8-tap system from AR(1) input with correlation $a$; at $n = 400$ the system flips sign. RLS whitens the input through its inverse-correlation estimate $P$, so its convergence does not depend on the eigenvalue spread: it reaches the floor in a few tens of samples where NLMS takes hundreds. The forgetting factor $\lambda$ sets RLS's memory, about $1/(1 - \lambda)$ samples: $\lambda = 1$ never forgets and cannot track the change; smaller $\lambda$ tracks faster but leaves more excess error."
       controls={
         <Controls>
           <NumberField

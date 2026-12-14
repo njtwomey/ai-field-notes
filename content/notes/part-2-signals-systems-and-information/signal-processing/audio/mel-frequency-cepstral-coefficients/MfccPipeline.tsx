@@ -60,7 +60,7 @@ export function MfccPipeline() {
       height="auto"
       exportFormats={[]}
       title="From audio to MFCCs"
-      caption="Each frame's power spectrum is pooled into mel-spaced bands and compressed by the logarithm; those three steps give the log-mel spectrogram. The DCT decorrelates the log energies, and truncating it to the first K coefficients keeps the smooth spectral envelope."
+      caption="Each frame's power spectrum is pooled into mel-spaced bands and compressed by the logarithm; those three steps give the log-mel spectrogram. The DCT decorrelates the log energies, and truncating it to the first $K$ coefficients keeps the smooth spectral envelope."
     >
       <Diagram
         spec={spec}

@@ -114,7 +114,7 @@ export function DivergenceGrowth() {
       width="fill"
       height="auto"
       title="Bounded and unbounded divergences"
-      caption="p = N(0, 1) is fixed and q = N(μ, 1) moves away from it. Left: the two densities and their mixture m, which the Jensen–Shannon divergence compares both against. Right: four divergences against μ. KL grows as μ²/2 without limit. Jensen–Shannon levels off at log 2 ≈ 0.693 nats, and total variation and squared Hellinger at 1, once the densities no longer overlap. Drag μ on either chart."
+      caption="$p = \mathcal{N}(0, 1)$ is fixed and $q = \mathcal{N}(\mu, 1)$ moves away from it. Left: the two densities and their mixture $m$ (grey), which the Jensen–Shannon divergence compares both against. Right: four divergences against $\mu$. KL grows as $\mu^2/2$ without limit. Jensen–Shannon levels off at $\log 2 \approx 0.693$ nats, and total variation and squared Hellinger at 1, once the densities no longer overlap. Drag $\mu$ on either chart."
       controls={<NumberField label="separation μ" value={mu} onChange={setMu} min={0} max={MU_MAX} step={0.05} />}
       readouts={[
         { label: 'KL', value: formatNumber(kl(mu)) },

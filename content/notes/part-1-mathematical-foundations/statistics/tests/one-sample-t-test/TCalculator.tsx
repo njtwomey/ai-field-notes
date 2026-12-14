@@ -73,7 +73,7 @@ export function TCalculator() {
       width="fill"
       height="auto"
       title="One-sample t-test from summary statistics"
-      caption="The curve is the t distribution with n − 1 degrees of freedom, the distribution of the statistic when H₀ is true. The shaded tails beyond ±t are the two-sided p-value. The dashed normal curve has thinner tails; the difference matters for small n."
+      caption="The curve is the $t$ distribution with $n - 1$ degrees of freedom, the distribution of the statistic when $H_0$ is true. The shaded tails beyond $\pm t$ are the two-sided p-value. The dashed normal curve has thinner tails; the difference matters for small $n$."
       controls={
         <>
           <NumberField

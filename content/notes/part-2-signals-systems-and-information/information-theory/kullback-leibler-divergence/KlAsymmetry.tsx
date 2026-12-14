@@ -126,8 +126,8 @@ export function KlAsymmetry() {
       title="Forward and reverse KL"
       caption={
         view === 'fit'
-          ? 'The target p is an equal mixture of two unit Gaussians. The best single Gaussian under forward KL(p ‖ q) matches the mean and variance of p and covers both modes. Under reverse KL(q ‖ p) the best Gaussian sits on one mode, because q is penalised for mass where p is small but not for missing a mode. Separate the modes to see the two fits diverge.'
-          : 'p is a standard Gaussian and q is another Gaussian. The two directions of KL differ. A q narrower than p makes KL(p ‖ q) grow quickly, because p puts mass where q is tiny.'
+          ? 'The target $p$ (shaded) is an equal mixture of two unit Gaussians. The best single Gaussian under forward $\\mathrm{KL}(p \\,\\|\\, q)$ (orange) matches the mean and variance of $p$ and covers both modes. Under reverse $\\mathrm{KL}(q \\,\\|\\, p)$ the best Gaussian (dashed green) sits on one mode, because $q$ is penalised for mass where $p$ is small but not for missing a mode. Separate the modes to see the two fits diverge.'
+          : '$p$ is a standard Gaussian (shaded) and $q$ is another Gaussian. The two directions of KL differ. A $q$ narrower than $p$ makes $\\mathrm{KL}(p \\,\\|\\, q)$ grow quickly, because $p$ puts mass where $q$ is tiny.'
       }
       controls={
         <>

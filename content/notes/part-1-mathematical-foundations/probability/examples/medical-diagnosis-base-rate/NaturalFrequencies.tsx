@@ -65,7 +65,7 @@ export function NaturalFrequencies() {
       width="fill"
       height="auto"
       title="1,000 people take the test"
-      caption="Each mark is a person. Of everyone who tests positive, what share is sick? Lower the prevalence: the false positives, drawn from the large healthy majority, soon outnumber the true positives."
+      caption="Each mark is a person: true positives blue, false positives orange, missed cases green and true negatives grey. The readouts give the share of positives who are sick, $P(D \mid +)$. Lower the prevalence: the false positives, drawn from the large healthy majority, soon outnumber the true positives."
       controls={
         <>
           <NumberField

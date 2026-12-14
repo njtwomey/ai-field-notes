@@ -97,7 +97,7 @@ export function PulseDetection() {
       width="fill"
       height="auto"
       title="Finding a known pulse in noise"
-      caption="A unit-energy pulse scaled to energy E arrives at an unknown time in unit-variance white noise, so the matched filter's peak SNR is E/σ². Top: the received signal, where the pulse is often invisible. Bottom: the correlation with the template, peaking at the arrival time with height about √E against noise of standard deviation 1. The chirp and the rectangle have the same energy and the same peak SNR; the chirp's narrower correlation peak locates the arrival more precisely."
+      caption="A unit-energy pulse scaled to energy $E$ arrives at an unknown time in unit-variance white noise, so the matched filter's peak SNR is $E/\sigma^2$. Top: the received signal, where the pulse is often invisible. Bottom: the correlation with the template, peaking at the arrival time (ink point) with height about $\sqrt{E}$ against noise of standard deviation 1. The chirp and the rectangle have the same energy and the same peak SNR; the chirp's narrower correlation peak locates the arrival more precisely."
       controls={
         <Controls>
           <Choice label="pulse" value={values.kind} options={TEMPLATES} onChange={(v) => set({ kind: v })} />

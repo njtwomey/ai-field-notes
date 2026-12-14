@@ -74,7 +74,7 @@ export function ScaleAndEntropy() {
       width="fill"
       height="auto"
       title="Differential entropy depends on scale"
-      caption="A Gaussian and a uniform distribution with the same standard deviation s. Left: their densities. Right: their differential entropies in bits against s. Halving s lowers both by exactly one bit, so for small s they become negative: a narrow density exceeds 1 and its log is positive. At every s the Gaussian has the higher entropy, by 0.25 bits, because it is the maximum-entropy distribution for a given variance. Drag s or use the slider."
+      caption="A Gaussian and a uniform distribution with the same standard deviation $s$. Left: their densities. Right: their differential entropies in bits against $s$. Halving $s$ lowers both by exactly one bit, so for small $s$ they become negative: a narrow density exceeds 1 and its log is positive. At every $s$ the Gaussian has the higher entropy, by 0.25 bits, because it is the maximum-entropy distribution for a given variance. Drag $s$ or use the slider."
       controls={<NumberField label="standard deviation s" value={s} onChange={setS} min={0.05} max={3} step={0.01} />}
       readouts={[
         { label: 'h(Gaussian)', value: `${formatNumber(hGauss(s))} bits` },

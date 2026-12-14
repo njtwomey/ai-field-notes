@@ -105,7 +105,7 @@ export function InverseTransform() {
       width="fill"
       height="auto"
       title="From uniform numbers to any distribution"
-      caption="Move u with the slider or drag the dashed line on the cdf: u maps across to the cdf and down to x = F⁻¹(u). Many uniform draws mapped this way form a histogram that matches the pdf. Only the quantile function changes between distributions."
+      caption="Move $u$ with the slider or drag the horizontal line at height $u$ on the cdf: $u$ maps across to the cdf and down to $x = F^{-1}(u)$. Many uniform draws mapped this way form a histogram that matches the pdf. Only the quantile function changes between distributions."
       controls={
         <>
           <Select

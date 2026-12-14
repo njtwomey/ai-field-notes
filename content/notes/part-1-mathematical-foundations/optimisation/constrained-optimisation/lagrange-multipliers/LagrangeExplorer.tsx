@@ -24,7 +24,7 @@ export function LagrangeExplorer() {
     <ConstrainedExplorer
       problem={PROBLEM}
       title="Gradients align at a constrained optimum"
-      caption="Left: contours of f(x, y) = (x − 2)² + 2(y − 1)² (grey), the constraint x² + y² = 1, and the level set of f through the current point (dashed). The arrow is the direction of ∇f; the thin line through the point is the circle's normal, the direction of ∇g. Drag the point around the circle. Right: f along the circle against the angle θ; drag the vertical line to move the point. Where the arrow lies on the normal line, the level set touches the circle and f along the circle is flat."
+      caption="Left: contours of $f(x, y) = (x - 2)^2 + 2(y - 1)^2$ (grey), the constraint $x^2 + y^2 = 1$, and the level set of $f$ through the current point (dashed). The arrow is the direction of $\nabla f$; the thin line through the point is the circle's normal, the direction of $\nabla g$. Drag the point around the circle. Right: $f$ along the circle against the angle $\theta$; drag the vertical line to move the point. Where the arrow lies on the normal line, the level set touches the circle and $f$ along the circle is flat."
       initialT={120}
       tStep={0.5}
       xLabel="x"

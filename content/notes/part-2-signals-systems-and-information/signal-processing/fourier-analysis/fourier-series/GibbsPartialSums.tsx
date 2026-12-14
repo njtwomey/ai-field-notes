@@ -53,7 +53,7 @@ export function GibbsPartialSums() {
       width="fill"
       height="auto"
       title="The Gibbs phenomenon"
-      caption="Partial Fourier sums of a square wave with odd harmonics up to K. Adding harmonics squeezes the ripple toward the jumps, but the first peak beside each jump never shrinks: it tends to 1.179, an overshoot of about 9% of the jump from −1 to +1. The sums converge at every point away from the jumps, but not uniformly."
+      caption="Partial Fourier sums of a square wave with odd harmonics up to $K$. Adding harmonics squeezes the ripple toward the jumps, but the first peak beside each jump never shrinks: it tends to 1.179, an overshoot of about 9% of the jump from $-1$ to $+1$. The sums converge at every point away from the jumps, but not uniformly."
       controls={
         <NumberField
           label="highest harmonic K"

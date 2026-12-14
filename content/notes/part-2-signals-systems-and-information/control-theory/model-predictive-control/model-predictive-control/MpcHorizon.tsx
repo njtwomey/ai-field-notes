@@ -174,7 +174,7 @@ export function MpcHorizon() {
       width="fill"
       height="auto"
       title="Receding horizon with an input limit"
-      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to $|u| \le u_{\max}$; sample time 0.2 s, stage cost $\text{position}^2 + 0.01 u^2$. At every step MPC solves a quadratic program over the next $N$ inputs, applies the first, and re-plans. The coloured segment is the plan made at step $k$: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost $x^\top P x$ from the LQR makes even $N = 1$ behave like saturated LQR, and a longer horizon lets the controller brake in time."
+      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to $|u| \le u_{\max}$; sample time 0.2 s, stage cost $\text{position}^2 + 0.01 u^2$. At every step MPC solves a quadratic program over the next $N$ inputs, applies the first, and re-plans. The green segment is the plan made at step $k$: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost $x^\top P x$ from the LQR makes even $N = 1$ behave like saturated LQR, and a longer horizon lets the controller brake in time."
       controls={
         <>
           <NumberField
