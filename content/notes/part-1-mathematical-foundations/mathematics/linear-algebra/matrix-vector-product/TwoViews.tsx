@@ -79,7 +79,7 @@ export function TwoViews() {
       width="fill"
       height="auto"
       title="Two readings of $Ax$"
-      caption="The arrows are the columns $c_1$ and $c_2$ of a $2 \times 2$ matrix $A$. Drag their tips, and drag the point $x$. The dashed route builds $Ax$ in the column view: go $x_1$ times along $c_1$, then $x_2$ times along $c_2$. The readout computes the same point in the row view, one dot product per row. Both give the same answer for every $A$ and $x$."
+      caption="The arrows are the columns $c_1$ and $c_2$ of a $2 \times 2$ matrix $A$. Drag their tips (the green handles), and drag the point $x$. The dashed route builds $Ax$ in the column view: go $x_1$ times along $c_1$, then $x_2$ times along $c_2$. The readout computes the same point in the row view, one dot product per row. Both give the same answer for every $A$ and $x$."
       readouts={[
         { label: 'A', value: `[[${f(row1[0])}, ${f(row1[1])}], [${f(row2[0])}, ${f(row2[1])}]]` },
         { label: 'x', value: `(${f(x[0])}, ${f(x[1])})` },
@@ -98,7 +98,7 @@ export function TwoViews() {
               points={[c1, c2, x] as Point2[]}
               onChange={(p) => setPoints(p.slice(0, 3) as Vec[])}
               constrain={keep}
-              colour={(i) => (i === 2 ? tk.tab0 : tk.fg)}
+              colour={(i) => (i === 2 ? tk.tab0 : tk.tab2)}
               labels={['c₁', 'c₂', 'x']}
             />
           }

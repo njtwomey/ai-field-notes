@@ -118,7 +118,7 @@ export function TripleRanking() {
       width="fill"
       height="auto"
       title="Ranking the tail of a triple"
-      caption={`TransE fitted in two dimensions to 14 triples about a family (parentOf and grandparentOf). Each person is a point and each relation a translation: the arrow runs from the head (diamond) to head + relation, and a candidate tail scores minus its distance from the arrow's tip. Candidates inside the dashed circle outrank the true tail. Orange points are every true tail of the query's head and relation; the raw rank counts them as competitors, the filtered rank does not. Drag any person, or the arrow's tip to change the relation's vector, and watch the ranks and the scores over all 14 triples change. Because Ann and Bob are both parents of Cara and Dev, the fit places Cara and Dev close together, and the arrow cannot point at one without the other.`}
+      caption={`TransE fitted in two dimensions to 14 triples about a family (parentOf and grandparentOf). Each person is a point and each relation a translation: the arrow runs from the head (diamond) to head + relation, and a candidate tail scores minus its distance from the arrow's tip. Candidates inside the dashed circle outrank the true tail. Orange points are every true tail of the query's head and relation; the raw rank counts them as competitors, the filtered rank does not. Drag any person, or the arrow's tip to change the relation's vector (the head and the tip have green handles), and watch the ranks and the scores over all 14 triples change. Because Ann and Bob are both parents of Cara and Dev, the fit places Cara and Dev close together, and the arrow cannot point at one without the other.`}
       controls={
         <>
           <Select label="query triple" value={query} options={QUERIES} onChange={(v) => set({ query: v })} />
@@ -149,7 +149,7 @@ export function TripleRanking() {
               points={[...plane.entities, tip]}
               constrain={inBox(box.x, box.y)}
               onChange={onDrag}
-              colour={(i) => (i === PEOPLE.length || i === h ? t.fg : answers.has(i) ? t.tab1 : t.tab0)}
+              colour={(i) => (i === PEOPLE.length || i === h ? t.tab2 : answers.has(i) ? t.tab1 : t.tab0)}
               labels={[...PEOPLE, `tip of ${PEOPLE[h]} + ${RELATIONS[r]}`]}
             />
           }

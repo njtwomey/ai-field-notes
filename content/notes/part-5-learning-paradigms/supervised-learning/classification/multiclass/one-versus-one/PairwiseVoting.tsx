@@ -204,8 +204,8 @@ export function PairwiseVoting() {
           away from their two classes, often far from all data, and the four rules disagree mostly there (switch on
           &ldquo;show where the rules disagree&rdquo;). Highlighting a pair draws its boundary in ink and shrinks the
           points of the two classes it never saw: its votes there come from an incompetent classifier. Drag a class mean
-          to move its cluster, and the diamond to read the pairwise probabilities, votes, decision DAG and coupled
-          probabilities at that point.
+          to move its cluster, and the pink handle on the diamond to read the pairwise probabilities, votes, decision
+          DAG and coupled probabilities at that point.
         </>
       }
       controls={
@@ -269,7 +269,7 @@ export function PairwiseVoting() {
           overlay={
             <DraggablePoints
               points={handles}
-              colour={(i) => (i < K ? slots[i] : t.fg)}
+              colour={(i) => (i < K ? slots[i] : t.tab4)}
               labels={[...centres.map((_, k) => `mean ${k + 1}`), 'probe']}
               onChange={(pts) => setHandles(pts.map((q): Vec2 => [clamp(q[0]), clamp(q[1])]))}
             />

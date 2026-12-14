@@ -105,7 +105,7 @@ export function OptionsFourRooms() {
       width="fill"
       height="auto"
       title="Hallway options in the four-rooms domain"
-      caption={`Four rooms joined by four hallways; each move succeeds with probability 2/3 and otherwise goes one of the other three ways; every episode starts in a random cell, and reaching G pays 1 and ends it ($\\gamma = ${GAMMA}$, $\\varepsilon$-greedy with $\\varepsilon = ${EPSILON}$). Left: steps per training episode, averaged over ${runs} runs and over blocks of ${BLOCK} episodes, on a log scale. Blue learns over the four moves; orange and green learn over the four moves plus eight hallway options, by SMDP Q-learning (one update when an option ends) and by intra-option Q-learning (every option whose policy agrees with the move learns from every step). Right: one hallway option's policy (arrows) over the cells where it may start, and the hallway where it terminates (diamond). Drag G. With G on a hallway the options reach it in a few choices; with G inside a room the options carry the agent past it, and SMDP Q-learning must learn to stop using them there.`}
+      caption={`Four rooms joined by four hallways; each move succeeds with probability 2/3 and otherwise goes one of the other three ways; every episode starts in a random cell, and reaching G pays 1 and ends it ($\\gamma = ${GAMMA}$, $\\varepsilon$-greedy with $\\varepsilon = ${EPSILON}$). Left: steps per training episode, averaged over ${runs} runs and over blocks of ${BLOCK} episodes, on a log scale. Blue learns over the four moves; orange and green learn over the four moves plus eight hallway options, by SMDP Q-learning (one update when an option ends) and by intra-option Q-learning (every option whose policy agrees with the move learns from every step). Right: one hallway option's policy (arrows) over the cells where it may start, and the hallway where it terminates (diamond). Drag G (the amber handle). With G on a hallway the options reach it in a few choices; with G inside a room the options carry the agent past it, and SMDP Q-learning must learn to stop using them there.`}
       controls={
         <>
           <NumberField
@@ -167,7 +167,7 @@ export function OptionsFourRooms() {
               <DraggablePoints
                 points={[ROOMS.xy(goal)]}
                 labels={['goal']}
-                colour={() => t.fg}
+                colour={() => t.tab3}
                 constrain={onFreeCell(ROOMS, goal)}
                 onChange={(pts) => {
                   const p = pts[0]

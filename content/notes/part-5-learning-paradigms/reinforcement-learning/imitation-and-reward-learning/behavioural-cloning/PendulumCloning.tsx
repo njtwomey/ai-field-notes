@@ -152,7 +152,7 @@ export function PendulumCloning() {
       height="auto"
       playback={playback}
       title="Behavioural cloning of a pendulum swing-up"
-      caption={`Left: the phase plane of Pendulum-v1 (angle and angular velocity). Grey dots are the states of the expert's demonstrations; each labels one state with the expert's torque. An MLP with 64 ReLU units is fitted to these labels by Adam on squared error, then run on its own. Drag the start (the dot on the grid of starts): the blue path is the expert's episode and the orange path the clone's, over ${HORIZON} steps of 0.05 s; play to watch both pendulum states (diamonds) travel their paths, with the whole episodes faint. Green grid starts end balanced under the clone, red ones do not. Right: the mean cumulative cost over ${TESTS} test starts drawn as Pendulum-v1 draws its starts. The clone follows the expert for about a second, then leaves the states it was trained on and the gap keeps growing.`}
+      caption={`Left: the phase plane of Pendulum-v1 (angle and angular velocity). Grey dots are the states of the expert's demonstrations; each labels one state with the expert's torque. An MLP with 64 ReLU units is fitted to these labels by Adam on squared error, then run on its own. Drag the start (the amber dot on the grid of starts): the blue path is the expert's episode and the orange path the clone's, over ${HORIZON} steps of 0.05 s; play to watch both pendulum states (diamonds) travel their paths, with the whole episodes faint. Green grid starts end balanced under the clone, red ones do not. Right: the mean cumulative cost over ${TESTS} test starts drawn as Pendulum-v1 draws its starts. The clone follows the expert for about a second, then leaves the states it was trained on and the gap keeps growing.`}
       controls={
         <>
           <NumberField
@@ -219,7 +219,7 @@ export function PendulumCloning() {
               <DraggablePoints
                 points={[start]}
                 labels={['start state']}
-                colour={() => t.fg}
+                colour={() => t.tab3}
                 constrain={chain(onGrid(STEP, 1), inBox([-Math.PI, Math.PI], [-3, 3]))}
                 onChange={(pts) => {
                   const p = pts[0]

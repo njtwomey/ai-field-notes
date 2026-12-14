@@ -198,7 +198,7 @@ export function SplineTransform() {
         { label: "$\\log g'(x)$", value: formatNumber(at.logDerivative) },
         { label: '$g^{-1}(g(x))$', value: formatNumber(at.back) },
       ]}
-      caption="Five bins on $[-3, 3]$: the two end knots are fixed at the corners and the spline is the identity outside them. Drag the four interior knots; each stays between its neighbours, so every bin rises and the spline is increasing. The derivative at each interior knot is either the harmonic mean of the two neighbouring bin slopes, which follows the knots smoothly, or 1. Drag the ink point along the curve to read $g(x)$, its log-derivative (the layer's log-determinant, green in the middle panel) and the exact inverse, computed by solving one quadratic. Right: a single spline turns a standard normal into the density of $y = g(z)$ (orange), which is high where the spline is flat and can have several modes, which no affine map can produce."
+      caption="Five bins on $[-3, 3]$: the two end knots are fixed at the corners and the spline is the identity outside them. Drag the four interior knots; each stays between its neighbours, so every bin rises and the spline is increasing. The derivative at each interior knot is either the harmonic mean of the two neighbouring bin slopes, which follows the knots smoothly, or 1. Drag the amber point along the curve to read $g(x)$, its log-derivative (the layer's log-determinant, green in the middle panel) and the exact inverse, computed by solving one quadratic. Right: a single spline turns a standard normal into the density of $y = g(z)$ (orange), which is high where the spline is flat and can have several modes, which no affine map can produce."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart
@@ -209,7 +209,7 @@ export function SplineTransform() {
             <DraggablePoints
               points={handles}
               labels={['knot 1', 'knot 2', 'knot 3', 'knot 4', 'query point on the curve']}
-              colour={(i) => (i === 4 ? t.fg : t.tab0)}
+              colour={(i) => (i === 4 ? t.tab3 : t.tab0)}
               constrainEach={(i) => (i === 4 ? onGraph(g, VIEW) : between(i))}
               onChange={(pts) => {
                 const q = pts[4]

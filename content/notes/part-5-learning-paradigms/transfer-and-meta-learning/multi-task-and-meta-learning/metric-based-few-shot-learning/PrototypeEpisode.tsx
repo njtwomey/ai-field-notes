@@ -196,7 +196,7 @@ export function PrototypeEpisode() {
       width="fill"
       height="auto"
       title="Prototypes and query assignment in a 3-way episode"
-      caption="Each class's prototype (ink diamond) is the mean of its support embeddings (large dots: class 1 blue, class 2 orange, class 3 green). Dashed lines in the class colours join the query to each prototype. A query goes to the class whose prototype is nearest: the shading is the largest softmax probability over the negative distances, and the ink lines are the region boundaries. With squared Euclidean distance the boundaries are straight lines, the perpendicular bisectors of the prototypes, because the classifier is linear in the embedding. With cosine similarity they are rays from the origin, so classes that differ in length but not in direction are confused. Drag the query (the ink handle) or any support point; a sampled episode also scores 10 queries per class (small dots, crosses mark the misassigned)."
+      caption="Each class's prototype (ink diamond) is the mean of its support embeddings (large dots: class 1 blue, class 2 orange, class 3 green). Dashed lines in the class colours join the query to each prototype. A query goes to the class whose prototype is nearest: the shading is the largest softmax probability over the negative distances, and the ink lines are the region boundaries. With squared Euclidean distance the boundaries are straight lines, the perpendicular bisectors of the prototypes, because the classifier is linear in the embedding. With cosine similarity they are rays from the origin, so classes that differ in length but not in direction are confused. Drag the query (the amber handle) or any support point; a sampled episode also scores 10 queries per class (small dots, crosses mark the misassigned)."
       controls={
         <>
           <Select label="episode" value={episode} options={EPISODES} onChange={(v) => set({ episode: v as Episode })} />
@@ -239,7 +239,7 @@ export function PrototypeEpisode() {
           <DraggablePoints
             points={handles}
             constrain={inBox([lo + pad, hi - pad], [lo + pad, hi - pad])}
-            colour={(i) => (i === 0 ? t.fg : (colours[classOf(i)] ?? t.fg))}
+            colour={(i) => (i === 0 ? t.tab3 : (colours[classOf(i)] ?? t.fg))}
             labels={['query', ...handles.slice(1).map((_, i) => `support point ${i + 1}, class ${classOf(i + 1) + 1}`)]}
             onChange={(pts) => {
               const [q, ...rest] = pts

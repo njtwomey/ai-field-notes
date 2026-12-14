@@ -170,7 +170,7 @@ export function ScoreGeometry() {
       width="fill"
       height="auto"
       title="Three ways to score a decoder state against the encoder states"
-      caption="Five encoder states of the source 'the black cat sleeps .' (blue) and the decoder state $\mathbf{h}_t$ (ink diamond) as points in a plane. Drag any of them. The colour is the score a key would get at each point under the chosen function. Dot and general scores are linear in the key: their contours are straight lines, so the key furthest along $\mathbf{h}_t$ (dot) or along $\mathbf{W}^\top \mathbf{h}_t$ (general, grey diamond) wins, and a long key can beat a well-aimed short one. $\mathbf{W}$ here is a rotation by the angle times the scale, standing for a learned map between the decoder's and the encoder's coordinates. The concat score is a layer of eight tanh units with weights drawn at random from the seed, as at initialisation: its field is bounded and curved. Right: the attention weights of the five words under the dot (orange), general (green) and concat (amber) scores. The local-p window keeps positions within $D$ of $p_t$ and multiplies their softmax weights by a Gaussian with $\sigma = D/2$, so the weights sum to less than 1."
+      caption="Five encoder states of the source 'the black cat sleeps .' (blue) and the decoder state $\mathbf{h}_t$ (ink diamond, pink handle) as points in a plane. Drag any of them. The colour is the score a key would get at each point under the chosen function. Dot and general scores are linear in the key: their contours are straight lines, so the key furthest along $\mathbf{h}_t$ (dot) or along $\mathbf{W}^\top \mathbf{h}_t$ (general, grey diamond) wins, and a long key can beat a well-aimed short one. $\mathbf{W}$ here is a rotation by the angle times the scale, standing for a learned map between the decoder's and the encoder's coordinates. The concat score is a layer of eight tanh units with weights drawn at random from the seed, as at initialisation: its field is bounded and curved. Right: the attention weights of the five words under the dot (orange), general (green) and concat (amber) scores. The local-p window keeps positions within $D$ of $p_t$ and multiplies their softmax weights by a Gaussian with $\sigma = D/2$, so the weights sum to less than 1."
       controls={
         <>
           <Select label="heatmap" value={values.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
@@ -250,7 +250,7 @@ export function ScoreGeometry() {
                     keys: rest.map((p) => [snap(p[0]), snap(p[1])]),
                   })
                 }}
-                colour={(i) => (i === 0 ? t.fg : t.tab0)}
+                colour={(i) => (i === 0 ? t.tab4 : t.tab0)}
                 labels={['decoder state', ...WORDS.map((word) => `encoder state of "${word}"`)]}
               />
             }

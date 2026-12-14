@@ -102,7 +102,7 @@ export function SuccessorRooms() {
       width="fill"
       height="auto"
       title="Successor representation of a random walk in four rooms"
-      caption={`The policy is the uniform random walk over the four moves, and nothing ends the walk. Left: row $s$ of the successor matrix $M = (I - \\gamma P)^{-1}$, the expected discounted number of visits to each cell $s'$ from the start $s$ (drag $s$). The row sums to $1/(1 - \\gamma)$; the colour scale stops at the largest entry other than $s$ itself. Right: column $g$ of $M$, which is the value $v = Mr$ of the reward vector $r$ that pays 1 in cell $g$ and 0 elsewhere (drag $g$). Moving $g$ reads a new column of the same matrix, so the values for a new reward cost no new learning. With the TD estimate, $M$ is learnt along one random walk by moving row $M(s, \\cdot)$ towards $e_s + \\gamma M(s', \\cdot)$ after each step.`}
+      caption={`The policy is the uniform random walk over the four moves, and nothing ends the walk. Left: row $s$ of the successor matrix $M = (I - \\gamma P)^{-1}$, the expected discounted number of visits to each cell $s'$ from the start $s$ (drag the blue handle on $s$). The row sums to $1/(1 - \\gamma)$; the colour scale stops at the largest entry other than $s$ itself. Right: column $g$ of $M$, which is the value $v = Mr$ of the reward vector $r$ that pays 1 in cell $g$ and 0 elsewhere (drag the blue handle on $g$). Moving $g$ reads a new column of the same matrix, so the values for a new reward cost no new learning. With the TD estimate, $M$ is learnt along one random walk by moving row $M(s, \\cdot)$ towards $e_s + \\gamma M(s', \\cdot)$ after each step.`}
       controls={
         <>
           <NumberField
@@ -170,7 +170,7 @@ export function SuccessorRooms() {
               <DraggablePoints
                 points={[ROOMS.xy(start)]}
                 labels={['start s']}
-                colour={() => t.fg}
+                colour={() => t.tab0}
                 constrain={onFreeCell(ROOMS, start)}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -190,7 +190,7 @@ export function SuccessorRooms() {
               <DraggablePoints
                 points={[ROOMS.xy(goal)]}
                 labels={['goal g']}
-                colour={() => t.fg}
+                colour={() => t.tab0}
                 constrain={onFreeCell(ROOMS, goal)}
                 onChange={(pts) => {
                   const p = pts[0]

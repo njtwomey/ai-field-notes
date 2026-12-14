@@ -103,7 +103,7 @@ export function BasisCoordinates() {
       width="fill"
       height="auto"
       title="Coordinates in a basis"
-      caption="Drag the tips of $v_1$ and $v_2$, and the point $b$. The grey grid marks the integer combinations of $v_1$ and $v_2$. The dashed route reaches $b$ by going $c_1$ times along $v_1$, then $c_2$ times along $v_2$; $(c_1, c_2)$ are the coordinates of $b$ in this basis. Line the two vectors up and the grid collapses: the vectors become dependent, their span shrinks to a line, and most points $b$ can no longer be reached."
+      caption="Drag the tips of $v_1$ and $v_2$ (the orange handles), and the point $b$. The grey grid marks the integer combinations of $v_1$ and $v_2$. The dashed route reaches $b$ by going $c_1$ times along $v_1$, then $c_2$ times along $v_2$; $(c_1, c_2)$ are the coordinates of $b$ in this basis. Line the two vectors up and the grid collapses: the vectors become dependent, their span shrinks to a line, and most points $b$ can no longer be reached."
       readouts={[
         { label: 'c₁', value: r.c ? formatNumber(r.c[0]) : 'none' },
         { label: 'c₂', value: r.c ? formatNumber(r.c[1]) : 'none' },
@@ -121,7 +121,7 @@ export function BasisCoordinates() {
               points={[v1, v2, b] as Point2[]}
               onChange={(p) => setPoints(p.slice(0, 3) as Vec[])}
               constrain={keep}
-              colour={(i) => (i === 2 ? tk.tab2 : tk.fg)}
+              colour={(i) => (i === 2 ? tk.tab2 : tk.tab1)}
               labels={['v₁', 'v₂', 'b']}
             />
           }

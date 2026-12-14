@@ -122,7 +122,7 @@ export function MaxEntIrlGrid() {
       width="fill"
       height="auto"
       title="Maximum-entropy inverse reinforcement learning on a gridworld"
-      caption="Left: the true reward $r(s) = \theta_{\mathrm{goal}} \cdot [s$ is the goal$] + \theta_{\mathrm{mud}} \cdot [s$ is mud$]$ (mud cells outlined) and the expert's demonstrations from S, 40 steps each. The expert is soft-optimal: it picks each move with probability proportional to $\exp Q(s, a)$, so it wanders but prefers high-value moves. A move slips sideways with probability 0.1. Middle: the reward recovered by maximum-entropy IRL after $k$ gradient steps, with the most likely move of its maximum-entropy policy. Right: the two recovered weights against the true ones (dashed). Each step moves $\theta$ by the learning rate times the gap between the demonstrations' discounted feature counts and the counts the current policy expects. Drag the goal; step through the iterations with the player or drag the vertical line."
+      caption="Left: the true reward $r(s) = \theta_{\mathrm{goal}} \cdot [s$ is the goal$] + \theta_{\mathrm{mud}} \cdot [s$ is mud$]$ (mud cells outlined) and the expert's demonstrations from S, 40 steps each. The expert is soft-optimal: it picks each move with probability proportional to $\exp Q(s, a)$, so it wanders but prefers high-value moves. A move slips sideways with probability 0.1. Middle: the reward recovered by maximum-entropy IRL after $k$ gradient steps, with the most likely move of its maximum-entropy policy. Right: the two recovered weights against the true ones (dashed). Each step moves $\theta$ by the learning rate times the gap between the demonstrations' discounted feature counts and the counts the current policy expects. Drag the goal (the green handle); step through the iterations with the player or drag the vertical line."
       controls={
         <>
           <NumberField
@@ -192,7 +192,7 @@ export function MaxEntIrlGrid() {
               <DraggablePoints
                 points={[goal]}
                 labels={['goal']}
-                colour={() => t.fg}
+                colour={() => t.tab2}
                 constrain={chain(onGrid(1), inBox([0, W - 1], [0, H - 1]))}
                 onChange={(pts) => {
                   const p = pts[0]

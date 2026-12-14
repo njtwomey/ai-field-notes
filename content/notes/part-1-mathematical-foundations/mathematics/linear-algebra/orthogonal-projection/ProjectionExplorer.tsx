@@ -73,7 +73,7 @@ export function ProjectionExplorer() {
           step={1}
         />
       }
-      caption="Drag the point $x$ to move it. Drag the tip of the arrow $u$, or use the slider, to turn the line. The projection $p$ is the point on the line closest to $x$. The residual $x - p$ always meets the line at a right angle, so its dot product with $u$ is zero."
+      caption="Drag the point $x$ to move it. Drag the green handle at the tip of the arrow $u$, or use the slider, to turn the line. The projection $p$ is the point on the line closest to $x$. The residual $x - p$ always meets the line at a right angle, so its dot product with $u$ is zero."
       readouts={[
         { label: 'coefficient uᵀx', value: formatNumber(r.c) },
         { label: 'p', value: `(${formatNumber(r.p[0])}, ${formatNumber(r.p[1])})` },
@@ -94,7 +94,7 @@ export function ProjectionExplorer() {
                 set({ direction: Math.round(((((Math.atan2(b, a) * 180) / Math.PI) % 180) + 180) % 180) })
               }}
               constrainEach={(i) => (i === 0 ? keepX : onUnitCircle)}
-              colour={(i) => (i === 0 ? tk.tab1 : tk.fg)}
+              colour={(i) => (i === 0 ? tk.tab1 : tk.tab2)}
               labels={['x', 'u']}
             />
           }
