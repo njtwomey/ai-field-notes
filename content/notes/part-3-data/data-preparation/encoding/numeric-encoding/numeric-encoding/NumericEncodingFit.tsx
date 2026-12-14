@@ -160,7 +160,7 @@ export function NumericEncodingFit() {
           figure: fig,
           title: 'Features',
           legend: false,
-          x: { label: 'x', limits: [a - pad, b + pad] },
+          x: { label: '$x$', limits: [a - pad, b + pad] },
           y: { label: 'feature value', limits: [-0.1, 1.1] },
         },
       )
@@ -181,8 +181,8 @@ export function NumericEncodingFit() {
         {
           figure: fig,
           title: 'Fit',
-          x: { label: 'x', limits: [a - pad, b + pad] },
-          y: { label: 'y', limits: yFit },
+          x: { label: '$x$', limits: [a - pad, b + pad] },
+          y: { label: '$y$', limits: yFit },
         },
       ),
     [view, a, b, pad, yFit, t],
@@ -192,7 +192,7 @@ export function NumericEncodingFit() {
       width="fill"
       height="auto"
       title="One number, several encodings"
-      caption={`Left: the encoding's features as functions of x, on a range 30% wider than the training data (between the dashed lines). Degree 0 B-splines are bin indicators, degree 1 are hat functions (a piecewise-linear encoding) and degree 3 are smooth cubic bumps; ticks mark the knots, and one feature is dropped because the model has an intercept. The raw value has no features to draw. Right: 120 noisy training points (noise standard deviation ${NOISE}), the true function (dashed) and a linear regression fitted on the features. Quantile knots follow the data's density; outside the training range, 'constant' holds every feature at its boundary value and 'continue' extends the end polynomials. The test error is measured inside the training range; ${NOISE} is the best achievable.`}
+      caption={`Left: the encoding's features as functions of $x$, on a range 30% wider than the training data (between the grey dashed lines). Degree 0 B-splines are bin indicators, degree 1 are hat functions (a piecewise-linear encoding) and degree 3 are smooth cubic bumps; ticks mark the knots, and one feature is dropped because the model has an intercept. The raw value has no features to draw. Right: 120 noisy training points (grey, noise standard deviation ${NOISE}), the true function (ink, dashed) and a linear regression fitted on the features (blue). Quantile knots follow the data's density; outside the training range, 'constant' holds every feature at its boundary value and 'continue' extends the end polynomials. The test error is measured inside the training range; ${NOISE} is the best achievable.`}
       controls={
         <>
           <Choice label="true function" value={fn} options={FUNCTIONS} onChange={(v) => set({ fn: v })} />

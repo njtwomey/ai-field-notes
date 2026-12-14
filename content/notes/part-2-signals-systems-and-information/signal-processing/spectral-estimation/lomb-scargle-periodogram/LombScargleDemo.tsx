@@ -94,7 +94,7 @@ export function LombScargleDemo() {
         ],
         {
           figure: fig,
-          x: { label: 'ω / π (rad/s)', limits: [0, 1.2] },
+          x: { label: '$\\omega / \\pi$ (rad/s)', limits: [0, 1.2] },
           y: { label: 'normalised power (dB)', limits: [-50, 5] },
         },
       ),
@@ -106,7 +106,7 @@ export function LombScargleDemo() {
       width="fill"
       height="auto"
       title="Irregular samples: fit, don't interpolate"
-      caption="Samples at jittered times with a gap, mean spacing 1 s, of cos(0.3πt) + 0.5 cos(0.8πt) plus noise; the 0.8π component should sit 6 dB below the 0.3π one. Lomb–Scargle fits sinusoids at the actual sample times and keeps that ratio. Interpolating onto a regular grid first acts as a low-pass filter, attenuating the high-frequency component, and invents data in the gap. Lomb–Scargle is also defined above the pseudo-Nyquist frequency π rad/s, where it shows aliases whose strength depends on how irregular the sampling is."
+      caption="Samples at jittered times with a gap, mean spacing 1 s, of $\cos(0.3\pi t) + 0.5\cos(0.8\pi t)$ plus noise; the $0.8\pi$ component should sit 6 dB below the $0.3\pi$ one. Lomb–Scargle fits sinusoids at the actual sample times and keeps that ratio. Interpolating onto a regular grid first acts as a low-pass filter, attenuating the high-frequency component, and invents data in the gap. Lomb–Scargle is also defined above the pseudo-Nyquist frequency $\pi$ rad/s, where it shows aliases whose strength depends on how irregular the sampling is."
       controls={
         <>
           <NumberField
@@ -139,8 +139,8 @@ export function LombScargleDemo() {
       }
       readouts={[
         { label: 'samples', value: r.count },
-        { label: '0.8π vs 0.3π, Lomb–Scargle', value: `${formatNumber(r.lsRatio)} dB` },
-        { label: '0.8π vs 0.3π, interpolated', value: `${formatNumber(r.interpRatio)} dB` },
+        { label: '$0.8\\pi$ vs $0.3\\pi$, Lomb–Scargle', value: `${formatNumber(r.lsRatio)} dB` },
+        { label: '$0.8\\pi$ vs $0.3\\pi$, interpolated', value: `${formatNumber(r.interpRatio)} dB` },
         { label: 'true', value: '−6.0 dB' },
       ]}
     >

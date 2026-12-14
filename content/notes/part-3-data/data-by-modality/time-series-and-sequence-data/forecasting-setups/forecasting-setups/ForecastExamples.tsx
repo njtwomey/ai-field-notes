@@ -53,7 +53,7 @@ export function ForecastExamples() {
             { name: 'horizon target', x: series.t, y: view.target, colour: t.tab1, width: 3 },
           ]),
         ],
-        { figure: fig, title: 'one example', x: { label: 'time t', limits: [0, T] }, y: { label: 'y' } },
+        { figure: fig, title: 'one example', x: { label: 'time $t$', limits: [0, T] }, y: { label: '$y$' } },
       ),
     [series, view, t],
   )
@@ -64,7 +64,7 @@ export function ForecastExamples() {
           ...(view.inputs.length > 0 ? [segments(view.inputs, { name: 'inputs', colour: t.tab0, width: 2 })] : []),
           ...(view.targets.length > 0 ? [segments(view.targets, { name: 'targets', colour: t.tab1, width: 2 })] : []),
         ],
-        { figure: fig, title: 'all examples', x: { label: 'time t', limits: [0, T] }, y: { label: 'example' } },
+        { figure: fig, title: 'all examples', x: { label: 'time $t$', limits: [0, T] }, y: { label: 'example' } },
       ),
     [view, t],
   )
@@ -73,11 +73,11 @@ export function ForecastExamples() {
       width="fill"
       height="auto"
       title="From one series to training examples"
-      caption={`Top: a monthly series of ${T} values. At the forecast origin, the input is the look-back window of the last L values and the target is the next H values. Drag the origin to move the example. Bottom: every example the series yields when the origin moves in steps of the stride, one row per example, the first at the bottom; inputs in one colour, targets in the other. Neighbouring examples overlap whenever the stride is shorter than L + H, and a target value of one example is an input value of a later one, so examples must be split by time, not at random.`}
+      caption={`Top: a monthly series of ${T} values. At the forecast origin, the input is the look-back window of the last $L$ values and the target is the next $H$ values. Drag the origin to move the example. Bottom: every example the series yields when the origin moves in steps of the stride, one row per example, the first at the bottom; inputs in one colour, targets in the other. Neighbouring examples overlap whenever the stride is shorter than $L + H$, and a target value of one example is an input value of a later one, so examples must be split by time, not at random.`}
       controls={
         <>
           <NumberField
-            label="look-back L"
+            label="look-back $L$"
             value={lookback}
             onChange={(v) => set({ lookback: v })}
             min={1}
@@ -86,7 +86,7 @@ export function ForecastExamples() {
             ladder={[12, 24, 48]}
           />
           <NumberField
-            label="horizon H"
+            label="horizon $H$"
             value={horizon}
             onChange={(v) => set({ horizon: v })}
             min={1}

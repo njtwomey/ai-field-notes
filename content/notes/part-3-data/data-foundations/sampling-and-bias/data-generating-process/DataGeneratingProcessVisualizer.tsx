@@ -9,7 +9,7 @@ import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select
 type ViewMode = 'collider_sample' | 'full_population'
 
 const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
-  { value: 'collider_sample', label: 'Selected Cohort (Collider conditioning: X1 + X2 >= tau)' },
+  { value: 'collider_sample', label: 'Selected Cohort (Collider conditioning: $x_1 + x_2 \\ge \\tau$)' },
   { value: 'full_population', label: 'Full Population Data-Generating Process' },
 ]
 
@@ -94,7 +94,7 @@ export function DataGeneratingProcessVisualizer() {
                 ]),
                 points([
                   {
-                    name: 'Selected Units (S=1)',
+                    name: 'Selected Units ($S = 1$)',
                     x: results.selectedX1,
                     y: results.selectedX2,
                     colour: t.tab0,
@@ -103,7 +103,7 @@ export function DataGeneratingProcessVisualizer() {
                 ]),
                 lines([
                   {
-                    name: 'Population Flat Trend (r=0)',
+                    name: 'Population Flat Trend ($r = 0$)',
                     x: results.xGrid,
                     y: results.popZeroY,
                     colour: t.tab0,
@@ -136,8 +136,8 @@ export function DataGeneratingProcessVisualizer() {
         {
           figure: fig,
           title: 'True Independence vs Conditioning on a Collider',
-          x: { label: 'Attribute 1 (X1) [e.g., Coding Competence]', limits: [-2.5, 2.5] },
-          y: { label: 'Attribute 2 (X2) [e.g., Social Charm]', limits: [-2.5, 2.5] },
+          x: { label: 'Attribute 1 ($x_1$) [e.g., Coding Competence]', limits: [-2.5, 2.5] },
+          y: { label: 'Attribute 2 ($x_2$) [e.g., Social Charm]', limits: [-2.5, 2.5] },
         },
       ),
     [results, values, t],
@@ -148,7 +148,7 @@ export function DataGeneratingProcessVisualizer() {
       width="fill"
       height="auto"
       title="Data-Generating Process and Collider Selection Bias (Berkson's Fallacy)"
-      caption="Attributes X1 and X2 are completely independent in the true data-generating process (r ~ 0.0). However, when conditioning on admission or dataset inclusion (X1 + X2 >= tau), an artificial negative correlation emerges in the observed data: high X1 compensates for low X2, creating a spurious trade-off."
+      caption="Sixty units whose attributes $x_1$ and $x_2$ lie on a noisy ring of radius 1.5 around the origin, nearly uncorrelated over the whole population. A unit is selected when $x_1 + x_2 \ge \tau$. The full-population view shows the selected units (blue), the unselected ones (orange) and a flat reference line (blue, dashed); the selected-cohort view shows only the selected units with their least-squares line (green). Selection keeps one arc of the ring, along which high $x_1$ goes with low $x_2$: at the default $\tau = 0.8$ the 9 selected units have correlation $-0.59$, against $-0.13$ in the whole population."
       controls={
         <>
           <Select
@@ -158,7 +158,7 @@ export function DataGeneratingProcessVisualizer() {
             onChange={(v) => set({ viewMode: v })}
           />
           <NumberField
-            label="selection hurdle threshold tau (admission / recording cutoff)"
+            label="selection hurdle threshold $\tau$ (admission / recording cutoff)"
             value={values.threshold}
             onChange={(v) => set({ threshold: v })}
             min={-0.5}

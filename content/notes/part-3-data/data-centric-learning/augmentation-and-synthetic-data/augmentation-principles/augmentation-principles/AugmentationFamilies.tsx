@@ -32,8 +32,8 @@ const FAMILIES: { value: Family; label: string }[] = [
 /** The strength each family opens at, its largest value and its unit. */
 const STRENGTH: Record<Family, { start: number; max: number; step: number; label: string }> = {
   rotation: { start: 90, max: 180, step: 5, label: 'largest rotation (degrees)' },
-  jitter: { start: 0.3, max: 0.6, step: 0.01, label: 'jitter standard deviation σ' },
-  scaling: { start: 0.6, max: 0.95, step: 0.01, label: 'largest change of radius s' },
+  jitter: { start: 0.3, max: 0.6, step: 0.01, label: 'jitter standard deviation $\\sigma$' },
+  scaling: { start: 0.6, max: 0.95, step: 0.01, label: 'largest change of radius $s$' },
 }
 
 const HANDLE_RADIUS = 1.25
@@ -156,8 +156,8 @@ export function AugmentationFamilies() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: VIEW },
-        y: { label: 'x₂', limits: VIEW },
+        x: { label: '$x_1$', limits: VIEW },
+        y: { label: '$x_2$', limits: VIEW },
       })
     },
     [result, arcLine, t],
@@ -208,7 +208,7 @@ export function AugmentationFamilies() {
       width="fill"
       height="auto"
       title="Which transformations preserve the label"
-      caption={`Two noisy concentric circles of radii 1 and ${FACTOR}; the class depends only on the radius. A network with two hidden layers of 16 tanh units learns from the points on one arc (grey), with every training point transformed afresh at each step: rotated about the centre by up to the chosen angle, jittered by Gaussian noise of standard deviation σ, or scaled from the centre by a factor between 1 − s and 1 + s. Left: the training points, four transformed copies of each, the copies whose true (Bayes) label differs from the label they carry as ink diamonds, the network's boundary (ink) and the Bayes boundary (dashed). Drag the grey handle to change the arc. Right: test accuracy on the whole circles, and the share of copies whose label changed, at each strength of the family. Rotation changes no label and fills the circles in. Jitter and scaling change labels at similar rates, but only jitter moves the boundary, once σ passes about 0.4.`}
+      caption={`Two noisy concentric circles of radii 1 and ${FACTOR}; the class depends only on the radius. A network with two hidden layers of 16 tanh units learns from the points on one arc (grey), with every training point transformed afresh at each step: rotated about the centre by up to the chosen angle, jittered by Gaussian noise of standard deviation $\\sigma$, or scaled from the centre by a factor between $1 - s$ and $1 + s$. Left: the training points, four transformed copies of each, the copies whose true (Bayes) label differs from the label they carry as ink diamonds, the network's boundary (ink) and the Bayes boundary (dashed). Drag the grey handle to change the arc. Right: test accuracy on the whole circles, and the share of copies whose label changed, at each strength of the family. Rotation changes no label and fills the circles in. Jitter and scaling change labels at similar rates, but only jitter moves the boundary, once $\\sigma$ passes about 0.4.`}
       controls={
         <>
           <Choice

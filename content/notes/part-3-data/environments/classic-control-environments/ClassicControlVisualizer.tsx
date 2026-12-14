@@ -232,7 +232,7 @@ export function ClassicControlVisualizer() {
       width="fill"
       height="auto"
       title="Classic control benchmarks: state dynamics, feedback policies, and physical constraints"
-      caption="Simulating classic control environments from the Gymnasium benchmark suite. In CartPole, the agent must balance an inherently unstable inverted pendulum. In MountainCar, the motor cannot climb the hill directly and must accumulate gravitational potential energy by rocking. In Pendulum, continuous torque must swing up and stabilize non-linear rotational dynamics."
+      caption="One state variable over time (blue) for three Gymnasium environments, chosen with the selector, under a feedback policy or random actions, simulated for the chosen number of steps; the green dashed line marks zero. CartPole shows the pole's angle in degrees: the cart must keep an unstable inverted pendulum upright, and the episode ends once the angle passes 12° or the cart leaves the track. MountainCar shows the car's position: the motor is too weak to climb the hill directly, so the car must rock back and forth to build momentum to reach the goal at 0.5. Pendulum shows the angle from upright, in radians: a limited continuous torque must pump energy into the pendulum to swing it up and then hold it."
       controls={
         <>
           <Select

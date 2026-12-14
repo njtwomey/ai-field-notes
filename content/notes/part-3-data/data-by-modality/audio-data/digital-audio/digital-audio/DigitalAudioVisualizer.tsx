@@ -12,7 +12,7 @@ const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
   },
   {
     value: 'quantization_sqnr',
-    label: 'Quantization: Bit Depth B vs Signal-to-Quantization-Noise Ratio (Oppenheim 2010)',
+    label: 'Quantization: Bit Depth $B$ vs Signal-to-Quantization-Noise Ratio (Oppenheim 2010)',
   },
   { value: 'resampling_comparison', label: 'Downsampling: Anti-Aliasing Filter Cutoff vs High-Frequency Rejection' },
 ]
@@ -143,7 +143,7 @@ export function DigitalAudioVisualizer() {
                 visualizerMode === 'nyquist_aliasing'
                   ? 'Digitized Apparent Frequency Trajectory'
                   : visualizerMode === 'quantization_sqnr'
-                    ? 'Quantization SQNR Scaling (6.02 B + 1.76 dB)'
+                    ? 'Quantization SQNR Scaling ($6.02B + 1.76$ dB)'
                     : 'Polyphase Anti-Aliasing Filter Response',
               x: results.x,
               y: results.y,

@@ -137,7 +137,7 @@ export function SemiStructuredDataVisualizer() {
                   ? 'Pivoted Matrix Sparsity Rate'
                   : visualizerMode === 'schema_drift_polymorphism'
                     ? 'Type Collision Probability'
-                    : 'Exploded Row Count (N x L)',
+                    : 'Exploded Row Count ($N \\times L$)',
               x: results.x,
               y: results.y,
               colour: tk.tab0,
@@ -171,7 +171,7 @@ export function SemiStructuredDataVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="ingested documents N"
+            label="ingested documents $N$"
             value={recordVolume}
             onChange={(v) => set({ recordVolume: v })}
             min={100}
@@ -179,7 +179,7 @@ export function SemiStructuredDataVisualizer() {
             step={50}
           />
           <NumberField
-            label="attribute / key diversity factor K"
+            label="attribute / key diversity factor $K$"
             value={heterogeneityFactor}
             onChange={(v) => set({ heterogeneityFactor: v })}
             min={2}

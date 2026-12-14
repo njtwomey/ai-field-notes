@@ -133,7 +133,7 @@ export function TargetPopulationVisualizer() {
       width="fill"
       height="auto"
       title="Target Population Shift and the Transportability Gap"
-      caption="A model trained on an accessible study cohort (blue, centered at age 32) achieves 5.2% internal validation error. When deployed on the older target population (orange), true error jumps to 22.8%. Naive evaluation blinds engineers to external validity failure; importance weighting correctly anticipates the true deployment loss."
+      caption="The age distribution of a study sample (blue, mean 32, standard deviation 8) and of the target population a model is deployed on (green, standard deviation 10, mean set by the field), with the model's error rate at each age (orange, dashed), which rises past age 48. At the default target mean of 52 the error over the study sample is 7.5% and over the target population 24.1%. Importance weighting of the study sample by $w(x) = P_t(x) / P_s(x)$, capped at 15, raises the estimate to 18.2%: closer, but short, because the sample holds few people of the target's ages."
       controls={
         <>
           <Select

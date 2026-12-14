@@ -157,7 +157,7 @@ export function TargetedDataCollectionVisualizer() {
       width="fill"
       height="auto"
       title="Targeted Data Collection & Flywheel Diagnostics"
-      caption="Evaluating targeted acquisition mechanisms: Sample efficiency across rare slice prevalences, counterfactual data injection to break spurious shortcuts, and production trigger yields."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Collection yield: the number of examples to collect and label for a given number from a rare slice, by uniform sampling (blue, with markers), which needs that number divided by the slice prevalence $\pi_k$, and by targeted collection (green, dashed), which needs 15% more than the target. Counterfactual injection: out-of-distribution accuracy (blue) rises and reliance on the shortcut (green, dashed) falls as the share of counterfactual examples grows; the share field moves only the readouts. Deployment triggers: the share of high-value examples collected by random, uncertainty, out-of-distribution and user-friction triggers (blue) against the random rate of 3.5% (green, dashed)."
       controls={
         <>
           <Select

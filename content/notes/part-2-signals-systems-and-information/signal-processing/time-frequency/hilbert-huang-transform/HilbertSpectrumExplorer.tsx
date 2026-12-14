@@ -78,7 +78,7 @@ export function HilbertSpectrumExplorer() {
   const signalRange = useHeldRange(padRange(extentOf(r.x) ?? [-1, 1], 0.05), values.signal)
   const buildSignal = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'x', x: TIME, y: Array.from(r.x), colour: tokens.tab0 }])], {
+      cartesian([lines([{ name: '$x$', x: TIME, y: Array.from(r.x), colour: tokens.tab0 }])], {
         figure: fig,
         legend: false,
         x: { limits: [0, N - 1] },
@@ -113,8 +113,8 @@ export function HilbertSpectrumExplorer() {
       cartesian(
         [
           lines([
-            { name: 'marginal h(f)', x: r.hs.freqs, y: r.marginal, colour: tokens.tab0 },
-            { name: 'Fourier |X(f)|', x: r.hs.freqs, y: r.fourier, colour: tokens.tab1, dash: 'dashed' },
+            { name: 'marginal $h(f)$', x: r.hs.freqs, y: r.marginal, colour: tokens.tab0 },
+            { name: 'Fourier $|X(f)|$', x: r.hs.freqs, y: r.fourier, colour: tokens.tab1, dash: 'dashed' },
           ]),
         ],
         {

@@ -93,7 +93,7 @@ export function CensoringCoarseningVisualizer() {
             ? [
                 lines([
                   {
-                    name: 'Kaplan-Meier S(t) (Unbiased Censored Product)',
+                    name: 'Kaplan-Meier $S(t)$ (Unbiased Censored Product)',
                     x: results.tGrid,
                     y: results.kmCurve,
                     colour: t.tab0,
@@ -123,7 +123,7 @@ export function CensoringCoarseningVisualizer() {
                 ]),
                 lines([
                   {
-                    name: 'Observation Window Cutoff C',
+                    name: 'Observation Window Cutoff $C$',
                     x: results.xIndices,
                     y: results.cutoffLine,
                     colour: t.tab2,
@@ -137,11 +137,11 @@ export function CensoringCoarseningVisualizer() {
           figure: fig,
           title: 'Censored Survival Profile vs Naive Complete-Case Distortion',
           x: {
-            label: values.viewMode === 'survival_km' ? 'Duration / Timeline t (Days)' : 'Entity Observation Index',
+            label: values.viewMode === 'survival_km' ? 'Duration / Timeline $t$ (Days)' : 'Entity Observation Index',
             limits: values.viewMode === 'survival_km' ? [0, 62] : [0.5, 30.5],
           },
           y: {
-            label: values.viewMode === 'survival_km' ? 'Survival Probability S(t)' : 'Recorded Duration (Days)',
+            label: values.viewMode === 'survival_km' ? 'Survival Probability $S(t)$' : 'Recorded Duration (Days)',
             limits: values.viewMode === 'survival_km' ? [0, 1.05] : [0, 60],
           },
         },
@@ -154,11 +154,11 @@ export function CensoringCoarseningVisualizer() {
       width="fill"
       height="auto"
       title="Right-Censoring and Information Loss in Duration Telemetry"
-      caption="When an observation window terminates at time C, entities that have not yet failed or churned are right-censored. Treating censored times as actual event occurrences produces severe downward bias in duration estimates; Kaplan-Meier and Tobit models properly condition on survival."
+      caption="Thirty entities with event times from 8 to 80 days are observed up to a cutoff $C$; an entity still without an event at $C$ is right-censored and recorded at $C$. The Kaplan-Meier view compares the product-limit survival curve $S(t)$ (blue), which counts a censored entity as at risk until $C$, with the naive share of recorded durations above $t$ (green, dashed), which drops to zero at $C$ because it treats every censored entity as an event there. The durations view shows each entity's recorded duration (blue) against the cutoff (green, dashed). The readouts compare the true mean duration with the mean of the recorded durations, which censoring biases downwards."
       controls={
         <>
           <NumberField
-            label="study observation window cutoff C (days)"
+            label="study observation window cutoff $C$ (days)"
             value={values.censoringThreshold}
             onChange={(v) => set({ censoringThreshold: v })}
             min={15}

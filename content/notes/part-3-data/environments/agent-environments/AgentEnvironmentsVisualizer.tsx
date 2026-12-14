@@ -123,7 +123,7 @@ export function AgentEnvironmentsVisualizer() {
       width="fill"
       height="auto"
       title="Web, tool-use, and embodied agent environments: grounding, error recovery, and task horizons"
-      caption="Simulating multi-step autonomous agent execution in WebArena, OSWorld, and ALFWorld. Open-loop planning fails when real environments present unexpected state transitions (e.g. dynamic cookie banners, missing bash dependencies, or moved household items), halting progress. Closed-loop ReAct agents parse observations at each step, ground actions in live DOM/system state, and execute recovery sub-plans to achieve verified task completion."
+      caption="Task completion against interaction steps for an agent that meets an unexpected change of state at step 3, from an illustrative rule; the step field sets the length $H$ of the task. An open-loop plan (orange) makes progress until step 3 and then stalls. A closed-loop ReAct agent (blue) reads the observation at every step, makes half a step of progress while it recovers at step 3 and ends at $100 - 50/H$ percent, 94% for the default 8 steps. The readouts count the successful tool calls and the recoveries."
       controls={
         <>
           <Select

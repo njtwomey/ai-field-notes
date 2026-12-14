@@ -52,11 +52,11 @@ export function FlipAndSlide() {
     (fig: Figure) =>
       cartesian(
         [
-          barsAt(K, X_AT_K, 'x[k]', tk.tab0),
-          points([{ name: 'h[n − k]', x: K, y: r.flipped, colour: tk.tab1 }]),
-          points([{ name: 'product x[k] h[n − k]', x: K, y: r.products, colour: tk.fg }]),
+          barsAt(K, X_AT_K, '$x[k]$', tk.tab0),
+          points([{ name: '$h[n - k]$', x: K, y: r.flipped, colour: tk.tab1 }]),
+          points([{ name: 'product $x[k]\\,h[n - k]$', x: K, y: r.products, colour: tk.fg }]),
         ],
-        { figure: fig, x: { label: 'k', limits: [-4.5, 11.5] }, y: { label: 'value', limits: topRange } },
+        { figure: fig, x: { label: '$k$', limits: [-4.5, 11.5] }, y: { label: 'value', limits: topRange } },
       ),
     [r, topRange, tk],
   )
@@ -64,10 +64,10 @@ export function FlipAndSlide() {
     (fig: Figure) =>
       cartesian(
         [
-          barsAt(OUT_INDEX, partial, 'y[m], m ≤ n', tk.tab0),
-          points([{ name: 'y[n]', x: [n], y: [Y[n]], colour: tk.fg }]),
+          barsAt(OUT_INDEX, partial, '$y[m]$, $m \\le n$', tk.tab0),
+          points([{ name: '$y[n]$', x: [n], y: [Y[n]], colour: tk.fg }]),
         ],
-        { figure: fig, x: { label: 'n', limits: [-4.5, 11.5] }, y: { label: 'y[n]', limits: bottomRange } },
+        { figure: fig, x: { label: '$n$', limits: [-4.5, 11.5] }, y: { label: '$y[n]$', limits: bottomRange } },
       ),
     [n, partial, bottomRange, tk],
   )
@@ -77,10 +77,10 @@ export function FlipAndSlide() {
       width="fill"
       height="auto"
       title="Flip and slide"
-      caption="To compute y[n], reverse the impulse response and slide it so its origin sits at n. Multiply it sample by sample with x and add up the products. Step n forward: the reversed response slides right, and each sum gives the next output sample. Drag the line labelled n in the lower chart, or step n with its field."
+      caption="To compute $y[n]$, reverse the impulse response and slide it so its origin sits at $n$. Multiply it sample by sample with $x$ and add up the products. Step $n$ forward: the reversed response slides right, and each sum gives the next output sample. Drag the vertical line in the lower chart, or step $n$ with its field."
       controls={
         <NumberField
-          label="output index n"
+          label="output index $n$"
           value={n}
           onChange={(v) => set({ n: v })}
           min={0}
@@ -90,8 +90,8 @@ export function FlipAndSlide() {
         />
       }
       readouts={[
-        { label: 'n', value: n },
-        { label: 'Σ x[k] h[n − k]', value: formatNumber(r.sum) },
+        { label: '$n$', value: n },
+        { label: '$\\sum_k x[k]\\,h[n - k]$', value: formatNumber(r.sum) },
         { label: 'output length', value: `${X.length} + ${H.length} − 1 = ${Y.length}` },
       ]}
     >
@@ -109,7 +109,7 @@ export function FlipAndSlide() {
               min={0}
               max={Y.length - 1}
               step={1}
-              label="n"
+              label="$n$"
             />
           }
         />

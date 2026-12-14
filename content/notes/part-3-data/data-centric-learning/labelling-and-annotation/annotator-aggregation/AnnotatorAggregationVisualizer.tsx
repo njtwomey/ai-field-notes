@@ -143,7 +143,7 @@ export function AnnotatorAggregationVisualizer() {
       width="fill"
       height="auto"
       title="Annotator Aggregation & Consensus Modeling Explorer"
-      caption="Comparing consensus aggregation strategies: Dawid-Skene down-weights noisy crowd raters using inferred log-odds weights, while soft distribution labels preserve natural human ambiguity to improve probability calibration."
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Dawid-Skene: the voting weight $\ln(p / (1 - p))$ that each of five annotators receives from its accuracy $p$ (blue line, orange markers) against the equal weight of a majority vote (green, dashed); a larger noisy fraction lowers the accuracy, and so the weight, of the two noisy annotators. Soft labels: the cross-entropy against a soft label of 60% for class 1 (blue), lowest at a predicted probability of 60%, and against the hard label (green, dashed), which keeps falling towards 100%. GLAD: the probability of a correct annotation against annotator expertise $\alpha$ (blue), a sigmoid that steepens with the difficulty field $\beta$, against chance at 50% (green, dashed)."
       controls={
         <>
           <Select

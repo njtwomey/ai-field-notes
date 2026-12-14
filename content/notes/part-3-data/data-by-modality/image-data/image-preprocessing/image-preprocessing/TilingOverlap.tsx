@@ -76,11 +76,11 @@ export function TilingOverlap() {
       width="fill"
       height="auto"
       title="Tiling a large image with overlap"
-      caption={`A ${TISSUE_W} × ${TISSUE_H} stand-in for a whole-slide image with ${cells.length} cells, cut into square tiles of side p (blue outlines) at a stride of p − o, so neighbouring tiles share a band o pixels wide. Amber pixels fall in two tiles and red pixels in four; tiles that run past the right or bottom edge are padded. Ink diamonds mark cells that no single tile holds whole, which a detector would see only in pieces. Drag the blue handle (the first tile's corner) to change the tile size and the orange handle (the second tile's left edge) to change the overlap, or type them. At the opening p = 96 and o = 16, 15 tiles replace the 12 needed without overlap (25% more compute), 27.1% of the image is covered more than once, and every cell lies whole in some tile; with no overlap 11 cells are cut.`}
+      caption={`A ${TISSUE_W} × ${TISSUE_H} stand-in for a whole-slide image with ${cells.length} cells, cut into square tiles of side $p$ (blue outlines) at a stride of $p - o$, so neighbouring tiles share a band $o$ pixels wide. Amber pixels fall in two tiles and red pixels in four; tiles that run past the right or bottom edge are padded. Ink diamonds mark cells that no single tile holds whole, which a detector would see only in pieces. Drag the blue handle (the first tile's corner) to change the tile size and the orange handle (the second tile's left edge) to change the overlap, or type them. At the opening $p = 96$ and $o = 16$, 15 tiles replace the 12 needed without overlap (25% more compute), 27.1% of the image is covered more than once, and every cell lies whole in some tile; with no overlap 11 cells are cut.`}
       controls={
         <>
           <NumberField
-            label="tile size p"
+            label="tile size $p$"
             unit="px"
             value={p}
             onChange={(v) => set({ p: v, o: Math.min(o, Math.floor(v / 2)) })}
@@ -90,7 +90,7 @@ export function TilingOverlap() {
             ladder={[32, 64, 96, 128, 160]}
           />
           <NumberField
-            label="overlap o"
+            label="overlap $o$"
             unit="px"
             value={o}
             onChange={(v) => set({ o: v })}

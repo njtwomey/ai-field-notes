@@ -134,7 +134,7 @@ export function DataAcquisitionVisualizer() {
       width="fill"
       height="auto"
       title="The Economics of Data Acquisition: Cost vs Marginal Model Utility"
-      caption="Cheap uncurated web scrapes provide massive sample counts but hit a performance ceiling due to noise. Pure expert labeling is too costly to scale alone. A hybrid active learning strategy achieves the optimal Pareto frontier across all budget tiers."
+      caption="Test error against the acquisition budget for three ways of acquiring data, from illustrative power-law curves: a hybrid pipeline that spends 80% of the budget on a web scrape and 20% on expert labels (blue), expert labels alone (orange) and synthetic generation (green, dashed). The marker shows the chosen channel at the chosen budget; the uncurated web scrape has a marker but no curve, and its error stays above 26% at every budget. In these curves expert labels alone give the lowest error from 1,000 USD upwards and synthetic generation at 500 USD; the hybrid pipeline is never the lowest."
       controls={
         <>
           <Select

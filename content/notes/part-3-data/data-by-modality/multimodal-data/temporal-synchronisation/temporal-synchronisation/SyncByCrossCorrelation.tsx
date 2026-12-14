@@ -147,7 +147,7 @@ export function SyncByCrossCorrelation() {
       width="fill"
       height="auto"
       title="Finding an offset and a drift by cross-correlation"
-      caption={`Two devices sample one source at ${FS} samples per second for 12 s. Device B starts later by the true offset τ and its clock runs fast by the drift. Top: each record against its own clock; the two do not line up. Bottom left: the cross-correlation of the whole records (thick) and of the first and last 3 s (thin); each peak marks an offset estimate. Drag the dashed line to set the true offset. With drift, the early and late peaks separate, and the whole-record peak sits at the offset in the middle of the recording and flattens. Bottom right: B's samples placed at the corrected times τ̂ + t(1 + δ̂) from the two window estimates, now on top of A. Real clocks drift by tens of parts per million, not per cent; the drift here is exaggerated so that 12 s show it. Estimates move in steps of one sample (0.02 s), so the drift estimate moves in steps of about 0.2%.`}
+      caption={`Two devices sample one source at ${FS} samples per second for 12 s. Device B starts later by the true offset $\\tau$ and its clock runs fast by the drift. Top: each record against its own clock; the two do not line up. Bottom left: the cross-correlation of the whole records (thick) and of the first and last 3 s (thin); each peak marks an offset estimate. Drag the dashed line to set the true offset. With drift, the early and late peaks separate, and the whole-record peak sits at the offset in the middle of the recording and flattens. Bottom right: B's samples placed at the corrected times $\\hat{\\tau} + t(1 + \\hat{\\delta})$ from the two window estimates, now on top of A. Real clocks drift by tens of parts per million, not per cent; the drift here is exaggerated so that 12 s show it. Estimates move in steps of one sample (0.02 s), so the drift estimate moves in steps of about 0.2%.`}
       controls={
         <>
           <NumberField
@@ -170,13 +170,13 @@ export function SyncByCrossCorrelation() {
         </>
       }
       readouts={[
-        { label: 'true offset τ', value: `${formatNumber(tau)} s` },
+        { label: 'true offset $\\tau$', value: `${formatNumber(tau)} s` },
         { label: 'whole-record peak', value: `${formatNumber(view.whole.peak)} s` },
         {
           label: 'early, late window peaks',
           value: `${formatNumber(view.early.peak)} s, ${formatNumber(view.late.peak)} s`,
         },
-        { label: 'estimated drift δ̂', value: `${formatNumber(100 * view.driftHat)}%` },
+        { label: 'estimated drift $\\hat{\\delta}$', value: `${formatNumber(100 * view.driftHat)}%` },
         { label: 'peak correlation', value: formatNumber(view.whole.height) },
       ]}
     >
@@ -195,7 +195,7 @@ export function SyncByCrossCorrelation() {
               min={-1.2}
               max={1.2}
               step={0.01}
-              label="true offset τ"
+              label="true offset $\tau$"
             />
           }
         />

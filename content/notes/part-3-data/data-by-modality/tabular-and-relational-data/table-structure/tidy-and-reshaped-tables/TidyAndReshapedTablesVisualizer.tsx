@@ -170,7 +170,7 @@ export function TidyAndReshapedTablesVisualizer() {
             step={5}
           />
           <NumberField
-            label="repeated observation periods T"
+            label="repeated observation periods $T$"
             value={timeHorizon}
             onChange={(v) => set({ timeHorizon: v })}
             min={2}

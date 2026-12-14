@@ -247,7 +247,7 @@ export function HeartbeatDictionary() {
         ],
         {
           figure: fig,
-          x: { label: 'sample t', limits: [0, SHOWN - 1] },
+          x: { label: 'sample $t$', limits: [0, SHOWN - 1] },
           y: { label: 'amplitude', limits: traceRange },
         },
       ),
@@ -306,7 +306,7 @@ export function HeartbeatDictionary() {
           figure: fig,
           legend: false,
           x: { label: 'round', limits: [0, Math.max(states.length - 1, 1)] },
-          y: { label: '½‖Y − DX‖²', scale: 'log' },
+          y: { label: '$\\frac{1}{2}\\|Y - DX\\|^2$', scale: 'log' },
         },
       ),
     [states, current, step, opacity, tk],
@@ -339,7 +339,7 @@ export function HeartbeatDictionary() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'sample t', limits: [c * STRIDE, c * STRIDE + shownL - 1] },
+          x: { label: 'sample $t$', limits: [c * STRIDE, c * STRIDE + shownL - 1] },
           y: { label: 'amplitude' },
         },
       ),
@@ -351,7 +351,7 @@ export function HeartbeatDictionary() {
       width="fill"
       height="auto"
       title="A dictionary learnt from a heartbeat"
-      caption={`Top: ${SHOWN} samples of an electrocardiogram (grey) and its rebuild (blue): every window of ${L} samples, taken every ${STRIDE} samples less its mean, is coded with s atoms by orthogonal matching pursuit, and the overlapping rebuilds are averaged. The synthetic trace has beats of 54 to 66 samples, a fraction of them ectopic (wide, with no P wave), plus baseline wander and noise. The recorded trace is lead MLII of MIT-BIH Arrhythmia Database record 208 (in mV), decimated from 360 Hz to 90 Hz so that a beat spans about 53 samples; about one beat in five is a premature ventricular beat. Drag the dashed window to choose one. Middle: the learnt atoms, each scaled to fit its cell, in order of use down each column; the atoms the chosen window uses are coloured. Bottom: the chosen window (grey dots), its rebuild (dashed) and the s atoms that make it, each times its coefficient (orange). Right: the training objective by round. Play the rounds: the initial atoms are random windows, and the learnt ones become the QRS spike, the T wave, the P wave and the ectopic shape. Many atoms are the same spike at different shifts, because a window can start anywhere in a beat; convolutional sparse coding shares one atom across all shifts instead. Once the atoms are learnt, the rebuild keeps the beats and removes part of the noise: its RMS error against the clean trace falls below the noise level σ, because white noise is not sparse in these atoms.`}
+      caption={`Top: ${SHOWN} samples of an electrocardiogram (grey) and its rebuild (blue): every window of ${L} samples, taken every ${STRIDE} samples less its mean, is coded with $s$ atoms by orthogonal matching pursuit, and the overlapping rebuilds are averaged. The synthetic trace has beats of 54 to 66 samples, a fraction of them ectopic (wide, with no P wave), plus baseline wander and noise. The recorded trace is lead MLII of MIT-BIH Arrhythmia Database record 208 (in mV), decimated from 360 Hz to 90 Hz so that a beat spans about 53 samples; about one beat in five is a premature ventricular beat. Drag the dashed window to choose one. Middle: the learnt atoms, each scaled to fit its cell, in order of use down each column; the atoms the chosen window uses are coloured. Bottom: the chosen window (grey dots), its rebuild (dashed) and the $s$ atoms that make it, each times its coefficient (orange). Right: the training objective by round. Play the rounds: the initial atoms are random windows, and the learnt ones become the QRS spike, the T wave, the P wave and the ectopic shape. Many atoms are the same spike at different shifts, because a window can start anywhere in a beat; convolutional sparse coding shares one atom across all shifts instead. Once the atoms are learnt, the rebuild keeps the beats and removes part of the noise: its RMS error against the clean trace falls below the noise level $\\sigma$, because white noise is not sparse in these atoms.`}
       playback={playback}
       controls={
         <>
@@ -367,7 +367,7 @@ export function HeartbeatDictionary() {
                 ladder={[0, 0.1, 0.3]}
               />
               <NumberField
-                label="noise σ"
+                label="noise $\sigma$"
                 value={noise}
                 onChange={(v) => set({ noise: v })}
                 min={0}
@@ -394,9 +394,9 @@ export function HeartbeatDictionary() {
               ladder={[0, 60, 170, 270]}
             />
           )}
-          <Choice label="window length L" value={L} onChange={(v) => set({ L: v })} options={LENGTHS} />
+          <Choice label="window length $L$" value={L} onChange={(v) => set({ L: v })} options={LENGTHS} />
           <NumberField
-            label="atoms k"
+            label="atoms $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}
@@ -404,7 +404,7 @@ export function HeartbeatDictionary() {
             integer
             ladder={[8, 16, 24, 32]}
           />
-          <NumberField label="atoms per window s" value={s} onChange={(v) => set({ s: v })} min={1} max={6} integer />
+          <NumberField label="atoms per window $s$" value={s} onChange={(v) => set({ s: v })} min={1} max={6} integer />
           <Select
             width="auto"
             label="dictionary update"

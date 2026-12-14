@@ -120,13 +120,13 @@ export function SparseDenoising() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'noisy signal y', x: SAMPLES, y: r.y, colour: tk.muted, size: 4 }]),
+          points([{ name: 'noisy signal $y$', x: SAMPLES, y: r.y, colour: tk.muted, size: 4 }]),
           lines([
             { name: 'clean signal', x: SAMPLES, y: CLEAN, colour: tk.fg, dash: 'dashed' },
-            { name: 'reconstruction Dx̂', x: SAMPLES, y: r.recon, colour: tk.tab0 },
+            { name: 'reconstruction $D\\hat{x}$', x: SAMPLES, y: r.recon, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'sample i', limits: [-1, M] }, y: { label: 'signal', limits: [-2.2, 2.2] } },
+        { figure: fig, x: { label: 'sample $i$', limits: [-1, M] }, y: { label: 'signal', limits: [-2.2, 2.2] } },
       ),
     [r, tk],
   )
@@ -134,13 +134,13 @@ export function SparseDenoising() {
     (fig: Figure) =>
       cartesian(
         [
-          atomBars(r.x, 'coefficients x̂', tk.tab0),
+          atomBars(r.x, 'coefficients $\\hat{x}$', tk.tab0),
           points([{ name: 'true coefficients', x: TRUE_AT, y: TRUE_AT.map((j) => TRUE_X[j]), colour: tk.fg, size: 7 }]),
           ...guideLine([M - 0.5, M - 0.5], [-5, 5], 'cosines | spikes', tk.muted),
         ],
         {
           figure: fig,
-          x: { label: 'atom j (cosines, then spikes)', limits: [-1, K] },
+          x: { label: 'atom $j$ (cosines, then spikes)', limits: [-1, K] },
           y: { label: 'coefficient', limits: [-5, 5] },
         },
       ),
@@ -150,7 +150,7 @@ export function SparseDenoising() {
     (fig: Figure) =>
       cartesian(
         [
-          atomBars(r.corr, '|dⱼᵀy|', tk.muted),
+          atomBars(r.corr, '$|d_j^\\top y|$', tk.muted),
           ...(method === 'iht'
             ? guideLine([-1, K], [r.kept, r.kept], `the first step keeps the ${s} atoms on or above`, tk.fg)
             : []),
@@ -158,8 +158,8 @@ export function SparseDenoising() {
         {
           figure: fig,
           // Room past the last atom for the λ handle and its label, clear of the bars.
-          x: { label: 'atom j (cosines, then spikes)', limits: [-1, K + 12] },
-          y: { label: '|dⱼᵀy|', limits: [0, 6] },
+          x: { label: 'atom $j$ (cosines, then spikes)', limits: [-1, K + 12] },
+          y: { label: '$|d_j^\\top y|$', limits: [0, 6] },
         },
       ),
     [r, method, s, tk],
@@ -198,7 +198,7 @@ export function SparseDenoising() {
                 {
                   x: [LAMBDAS[0]],
                   y: [r.error],
-                  labels: ['basis pursuit: the limit λ → 0'],
+                  labels: ['basis pursuit: the limit $\\lambda \\to 0$'],
                   labelColour: tk.fg,
                   labelOffset: [0, -24],
                   colour: tk.fg,
@@ -211,8 +211,11 @@ export function SparseDenoising() {
         ],
         {
           figure: fig,
-          x: method === 'iht' ? { label: 'sparsity s', limits: errorX } : { label: 'λ', scale: 'log', limits: errorX },
-          y: { label: '‖Dx̂ − clean‖ / ‖clean‖', limits: [0, 1.1] },
+          x:
+            method === 'iht'
+              ? { label: 'sparsity $s$', limits: errorX }
+              : { label: '$\\lambda$', scale: 'log', limits: errorX },
+          y: { label: '$\\|D\\hat{x} - \\text{clean}\\| / \\|\\text{clean}\\|$', limits: [0, 1.1] },
         },
       ),
     [swept, sweptStale, r, method, s, lambda, errorX, tk],
@@ -223,13 +226,13 @@ export function SparseDenoising() {
       width="fill"
       height="auto"
       title="Denoising a signal that is sparse over cosines and spikes"
-      caption="The clean signal (dashed) is three cosines and two spikes: five atoms of a dictionary of 64 cosines and 64 spikes. Top left: the noisy samples and the reconstruction. Top right: the coefficients found (bars) and the true ones (dots). Bottom left: how strongly each atom correlates with the noisy signal; for the lasso, drag the horizontal line to set λ, and with the line above the tallest bar every coefficient is zero. Bottom right: the reconstruction error across λ (or across s for hard thresholding), with the current setting marked; the dashed line is the error of the noisy signal itself. The exact fit of basis pursuit uses 64 atoms and reproduces the noise. As λ grows the lasso drops atoms until about the five true ones remain, but it also shrinks every kept coefficient towards zero, so its error climbs again. Hard thresholding at s = 5 keeps the five true atoms at full size and has the smallest error."
+      caption="The clean signal (dashed) is three cosines and two spikes: five atoms of a dictionary of 64 cosines and 64 spikes. Top left: the noisy samples and the reconstruction. Top right: the coefficients found (bars) and the true ones (dots). Bottom left: how strongly each atom correlates with the noisy signal; for the lasso, drag the horizontal line to set $\lambda$, and with the line above the tallest bar every coefficient is zero. Bottom right: the reconstruction error across $\lambda$ (or across $s$ for hard thresholding), with the current setting marked; the dashed line is the error of the noisy signal itself. The exact fit of basis pursuit uses 64 atoms and reproduces the noise. As $\lambda$ grows the lasso drops atoms until about the five true ones remain, but it also shrinks every kept coefficient towards zero, so its error climbs again. Hard thresholding at $s = 5$ keeps the five true atoms at full size and has the smallest error."
       controls={
         <>
           <Select width="auto" label="method" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
           {method === 'lasso' && (
             <NumberField
-              label="λ"
+              label="$\lambda$"
               value={lambda}
               onChange={(v) => set({ lambda: v })}
               min={LAMBDA.min}
@@ -240,7 +243,7 @@ export function SparseDenoising() {
           )}
           {method === 'iht' && (
             <NumberField
-              label="sparsity s"
+              label="sparsity $s$"
               value={s}
               onChange={(v) => set({ s: v })}
               min={1}
@@ -262,9 +265,16 @@ export function SparseDenoising() {
       readouts={[
         { label: 'non-zero coefficients', value: `${r.nonZeros} of ${K} (true: ${TRUTH.size})` },
         { label: 'true atoms found', value: `${r.found} of ${TRUTH.size}` },
-        { label: '‖Dx̂ − clean‖ / ‖clean‖', value: formatNumber(r.error) },
-        { label: '‖y − clean‖ / ‖clean‖ (the noise)', value: formatNumber(r.noise) },
-        ...(method === 'lasso' ? [{ label: 'λ at which x̂ = 0: ‖Dᵀy‖∞', value: formatNumber(r.lambdaMax) }] : []),
+        { label: '$\\|D\\hat{x} - \\text{clean}\\| / \\|\\text{clean}\\|$', value: formatNumber(r.error) },
+        { label: '$\\|y - \\text{clean}\\| / \\|\\text{clean}\\|$ (the noise)', value: formatNumber(r.noise) },
+        ...(method === 'lasso'
+          ? [
+              {
+                label: '$\\lambda$ at which $\\hat{x} = 0$: $\\|D^\\top y\\|_\\infty$',
+                value: formatNumber(r.lambdaMax),
+              },
+            ]
+          : []),
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
@@ -282,7 +292,7 @@ export function SparseDenoising() {
                 onChange={(v) => set({ lambda: v })}
                 min={LAMBDA.min}
                 max={LAMBDA.max}
-                label="λ"
+                label="$\lambda$"
               />
             ) : undefined
           }

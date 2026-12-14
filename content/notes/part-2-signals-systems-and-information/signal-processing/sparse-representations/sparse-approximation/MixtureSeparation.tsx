@@ -87,7 +87,11 @@ export function MixtureSeparation() {
           columns([{ x: I, height: view.spk, width: 0.4, name: 'spike part', colour: tk.tab0, opacity: 0.85 }]),
           lines([{ name: 'approximation', x: I, y: view.approx, colour: tk.fg, width: 1, dash: 'dashed' }]),
         ],
-        { figure: fig, x: { label: 'sample i', limits: [-0.5, M - 0.5] }, y: { label: 'value', limits: signalRange } },
+        {
+          figure: fig,
+          x: { label: 'sample $i$', limits: [-0.5, M - 0.5] },
+          y: { label: 'value', limits: signalRange },
+        },
       ),
     [truth, view, signalRange, tk],
   )
@@ -103,7 +107,7 @@ export function MixtureSeparation() {
         ],
         {
           figure: fig,
-          x: { label: 'atoms used s', limits: [0, MAX_STEPS] },
+          x: { label: 'atoms used $s$', limits: [0, MAX_STEPS] },
           y: { label: 'relative error', scale: 'log', limits: [1e-6, 1] },
         },
       ),
@@ -126,7 +130,7 @@ export function MixtureSeparation() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'sample i', limits: [0, M - 1] },
+          x: { label: 'sample $i$', limits: [0, M - 1] },
           y: { label: 'atoms picked, in order', limits: [-(view.rows.length - 1) - 0.6, 0.9] },
         },
       ),
@@ -139,7 +143,7 @@ export function MixtureSeparation() {
       width="fill"
       height="auto"
       title="An overcomplete dictionary separates a mixture"
-      caption="A signal of 64 samples (grey dots) made of a few cosines and a few spikes, coded by orthogonal matching pursuit with s atoms. Top right: the relative error after s atoms over the 64 spikes (blue), the 64 cosines (orange), and their union of 128 atoms (ink). Drag the vertical line to change s. Over one basis the error falls slowly, because each spike needs many cosines and the smooth part needs many spikes. Over the union it drops to zero once s reaches the number of atoms in the signal. Top left: the union's approximation (dashed) split into its cosine part (orange line) and its spike part (blue stems). Bottom: the atoms the union's pursuit has picked, in order, each multiplied by its coefficient and scaled to fit its row."
+      caption="A signal of 64 samples (grey dots) made of a few cosines and a few spikes, coded by orthogonal matching pursuit with $s$ atoms. Top right: the relative error after $s$ atoms over the 64 spikes (blue), the 64 cosines (orange), and their union of 128 atoms (ink). Drag the vertical line to change $s$. Over one basis the error falls slowly, because each spike needs many cosines and the smooth part needs many spikes. Over the union it drops to zero once $s$ reaches the number of atoms in the signal. Top left: the union's approximation (dashed) split into its cosine part (orange line) and its spike part (blue stems). Bottom: the atoms the union's pursuit has picked, in order, each multiplied by its coefficient and scaled to fit its row."
       controls={
         <>
           <NumberField
@@ -162,7 +166,7 @@ export function MixtureSeparation() {
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           <NumberField
-            label="atoms used s"
+            label="atoms used $s$"
             value={s}
             onChange={(v) => set({ s: v })}
             min={0}

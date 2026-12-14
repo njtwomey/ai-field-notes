@@ -102,7 +102,7 @@ export function DataMonitoringAlertVisualizer() {
       width="fill"
       height="auto"
       title="Production data monitoring: alert thresholds, false alarm fatigue, and detection latency"
-      caption="Calibrating production data monitoring thresholds (Sculley et al. 2015, Breck et al. 2017). Setting sensitive alert thresholds (Z < 2.0 sigma) catches upstream pipeline ingestion drops and schema breakages rapidly, but floods on-call engineering teams with dozens of spurious alerts per month, inducing alert fatigue. Calibrating thresholds near Z = 3.0 standard deviations preserves high signal-to-noise ratios while bounding incident detection latency."
+      caption="False alarms per month against the alert threshold $Z$, in standard deviations (blue), from an illustrative curve; the marker shows the chosen threshold. A threshold of $Z = 2$ raises about 24 false alarms a month, enough to make on-call engineers ignore pages; $Z = 3$ raises about 3. The readouts add the mean time to detect a real incident, which grows with $Z$: about 16 hours at $Z = 3$."
       controls={
         <>
           <Select
@@ -112,7 +112,7 @@ export function DataMonitoringAlertVisualizer() {
             onChange={(v) => set({ metricFocus: v })}
           />
           <NumberField
-            label="alert threshold sensitivity (Z-score deviation sigma)"
+            label="alert threshold sensitivity $Z$ (standard deviations)"
             value={thresholdZ}
             onChange={(v) => set({ thresholdZ: v })}
             min={1.5}

@@ -218,11 +218,11 @@ export function PatchDictionary() {
   )
   const buildImage = useCallback((fig: Figure) => imageChart(fig, images[0], 'image'), [imageChart, images])
   const buildLearnt = useCallback(
-    (fig: Figure) => imageChart(fig, images[1], `learnt, s = ${s}`),
+    (fig: Figure) => imageChart(fig, images[1], `learnt, $s = ${s}$`),
     [imageChart, images, s],
   )
   const buildCosines = useCallback(
-    (fig: Figure) => imageChart(fig, images[2], `cosines, s = ${s}`),
+    (fig: Figure) => imageChart(fig, images[2], `cosines, $s = ${s}$`),
     [imageChart, images, s],
   )
   const mosaicChart = useCallback(
@@ -260,7 +260,7 @@ export function PatchDictionary() {
           title: 'training objective',
           legend: false,
           x: { label: 'round', limits: [0, Math.max(states.length - 1, 1)] },
-          y: { label: '½‖Y − DX‖²', scale: 'log' },
+          y: { label: '$\\frac{1}{2}\\|Y - DX\\|^2$', scale: 'log' },
         },
       ),
     [curve, step, states, tk],
@@ -271,12 +271,12 @@ export function PatchDictionary() {
       width="fill"
       height="auto"
       title="A dictionary learnt from image patches"
-      caption={`Top: a 60 × 60 test image cut into 100 tiles of 6 × 6 pixels; each tile, less its mean, is coded with s atoms by orthogonal matching pursuit and rebuilt, over the learnt dictionary and over the 35 non-constant atoms of the 2-D discrete cosine transform. Bottom: the atoms and the training objective by round. Each atom is scaled so that its entry of largest magnitude shows as +1 (red positive, blue negative), the learnt ones in order of use, most used first; boxes mark the atoms the chosen tile uses. The dictionary is trained on ${TRAIN} patches at random positions (flat patches skipped), starting from ${k} of them; play the rounds to watch noisy patches turn into edges at the angles of the image's shapes, stripes at the stripes' angle and period, and corners. Drag the box on the left image to choose a tile. With the same s, the learnt dictionary rebuilds the image better than the cosine basis even when it has fewer atoms, because its atoms are cut to this image; the cosines are not, so a sharp edge spreads over many of them.`}
+      caption={`Top: a 60 × 60 test image cut into 100 tiles of 6 × 6 pixels; each tile, less its mean, is coded with $s$ atoms by orthogonal matching pursuit and rebuilt, over the learnt dictionary and over the 35 non-constant atoms of the 2-D discrete cosine transform. Bottom: the atoms and the training objective by round. Each atom is scaled so that its entry of largest magnitude shows as +1 (red positive, blue negative), the learnt ones in order of use, most used first; boxes mark the atoms the chosen tile uses. The dictionary is trained on ${TRAIN} patches at random positions (flat patches skipped), starting from ${k} of them; play the rounds to watch noisy patches turn into edges at the angles of the image's shapes, stripes at the stripes' angle and period, and corners. Drag the point in the box on the left image to choose a tile. With the same $s$, the learnt dictionary rebuilds the image better than the cosine basis even when it has fewer atoms, because its atoms are cut to this image; the cosines are not, so a sharp edge spreads over many of them.`}
       playback={playback}
       controls={
         <>
           <NumberField
-            label="atoms k"
+            label="atoms $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={8}
@@ -284,7 +284,7 @@ export function PatchDictionary() {
             integer
             ladder={[16, 24, 36, 48]}
           />
-          <NumberField label="atoms per patch s" value={s} onChange={(v) => set({ s: v })} min={1} max={4} integer />
+          <NumberField label="atoms per patch $s$" value={s} onChange={(v) => set({ s: v })} min={1} max={4} integer />
           <Select
             width="auto"
             label="dictionary update"

@@ -159,7 +159,7 @@ export function SiftingExplorer() {
     (): Line[] =>
       s
         ? [
-            line('h (being sifted)', s.h, { colour: tokens.tab0 }),
+            line('$h$ (being sifted)', s.h, { colour: tokens.tab0 }),
             line('upper envelope', s.upper, { colour: tokens.tab1 }),
             line('lower envelope', s.lower, { colour: tokens.tab1, dash: 'dashed' }),
             line('mean of envelopes', s.mean, { colour: tokens.fg }),
@@ -237,7 +237,7 @@ export function SiftingExplorer() {
         ...(readout.frac !== undefined
           ? [
               {
-                label: 'Rilling: share with σ > 0.05, max σ',
+                label: 'Rilling: share with $\\sigma > 0.05$, max $\\sigma$',
                 value: `${formatNumber(readout.frac)}, ${formatNumber(readout.maxSigma ?? 0)}`,
               },
             ]

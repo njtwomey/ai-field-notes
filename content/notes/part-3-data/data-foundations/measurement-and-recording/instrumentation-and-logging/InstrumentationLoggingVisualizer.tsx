@@ -106,7 +106,7 @@ export function InstrumentationLoggingVisualizer() {
       width="fill"
       height="auto"
       title="Event Time, Processing Time Skew and Out-of-Order Logging"
-      caption="Mobile and distributed telemetry introduces severe latency skew: events 2 and 5 occurred early but arrived late due to network buffering. Evaluating streaming features on processing time causes temporal inversions, leaking future context into historical inference windows."
+      caption="Ten events with their time of occurrence on the client clock (blue) and their time of arrival at the server (orange), in minutes, with the watermark, each event time plus the allowed lateness $\delta$ (green, dashed). Events 2, 5 and 8 arrive 8, 14 and 9 minutes late, after events that happened later, so ordering by arrival time inverts pairs of events; an event whose orange marker lies above the watermark arrives too late for its window and is dropped. The readouts count the inverted pairs and the events captured and dropped for the chosen lateness."
       controls={
         <>
           <Select
@@ -116,7 +116,7 @@ export function InstrumentationLoggingVisualizer() {
             onChange={(v) => set({ timeDomain: v })}
           />
           <NumberField
-            label="watermark allowable lateness buffer delta (minutes)"
+            label="watermark allowable lateness buffer $\delta$ (minutes)"
             value={values.watermarkLag}
             onChange={(v) => set({ watermarkLag: v })}
             min={2}

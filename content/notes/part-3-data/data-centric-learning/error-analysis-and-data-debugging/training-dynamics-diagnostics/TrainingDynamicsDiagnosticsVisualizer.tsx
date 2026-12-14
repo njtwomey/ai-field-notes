@@ -182,7 +182,7 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
       width="fill"
       height="auto"
       title="Training Dynamics & Dataset Cartography Diagnostics"
-      caption="Evaluating per-example learning dynamics: Dataset cartography coordinate partitions (easy, ambiguous, hard-to-learn), epoch-by-epoch true class probabilities, and forgetting event distributions."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Cartography: the largest variability $\sigma_i$ of an example's true-class probability across epochs against its mean confidence $\mu_i$ (blue, with markers), highest for ambiguous examples near 50% confidence, against a variability threshold of 15% (green, dashed); observing fewer than 20 epochs $E$ lowers the curve, and the cohort choice changes only the readouts. Trajectories: the true-class probability across epochs of one example from the chosen cohort (blue; an ambiguous one for the full dataset) against a reference example (green, dashed), an easy one for the ambiguous and hard cohorts and a mislabelled one for the easy cohort. Forgetting: the share of examples by the number of forgetting events (blue); the 42% never forgotten are marked by a green dashed spike at zero events."
       controls={
         <>
           <Select

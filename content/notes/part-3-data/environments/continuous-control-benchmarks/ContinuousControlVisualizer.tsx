@@ -137,7 +137,7 @@ export function ContinuousControlVisualizer() {
           figure: fig,
           title: 'Forward body displacement over time',
           x: { label: 'simulation time step $t$ ($\\Delta t$ = 0.05 s)', limits: [0, 60] },
-          y: { label: 'forward displacement x (meters)', limits: [0, 12] },
+          y: { label: 'forward displacement $x$ (meters)', limits: [0, 12] },
         },
       ),
     [results, t],
@@ -148,7 +148,7 @@ export function ContinuousControlVisualizer() {
       width="fill"
       height="auto"
       title="Continuous control locomotion benchmarks: state dimensions, forward velocity, and torque penalty"
-      caption="Evaluating continuous control locomotion benchmarks across the MuJoCo suite. The reward function balances forward progress against energy expenditure: $r = v_{\mathrm{forward}} - c_{\mathrm{ctrl}} \|a\|^2$. A coordinated policy achieves steady forward velocity ($v_x > 3$ m/s) with modest torque effort, maximizing return. In contrast, uncoordinated motor chattering expends high torque with negligible forward displacement, and causes unstable systems like Hopper to collapse."
+      caption="Forward displacement $x(t)$ of a simulated MuJoCo robot over 60 steps of 0.05 s (blue), from illustrative velocity profiles for three robots chosen with the selector. The reward at each step is $r = v_{\mathrm{forward}} - c_{\mathrm{ctrl}} \|a\|^2$, forward speed less a penalty on the squared torque, and the readouts give the episode's net return. A coordinated gait moves steadily forward with moderate torque, at about 3.5 m/s for HalfCheetah. Uncoordinated joint chatter spends more torque and barely moves, and Hopper falls at step 19."
       controls={
         <>
           <Select

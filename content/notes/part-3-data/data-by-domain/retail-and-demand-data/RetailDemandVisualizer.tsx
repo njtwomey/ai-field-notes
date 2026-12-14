@@ -79,7 +79,7 @@ export function RetailDemandVisualizer() {
             ? [
                 lines([
                   {
-                    name: 'Latent True Demand D(t)',
+                    name: 'Latent True Demand $D(t)$',
                     x: results.days,
                     y: results.baseDemand,
                     colour: tokens.tab0,
@@ -88,7 +88,7 @@ export function RetailDemandVisualizer() {
                 ]),
                 points([
                   {
-                    name: 'Observed Sales S(t) = min(D, I)',
+                    name: 'Observed Sales $S(t) = \\min(D, I)$',
                     x: results.days,
                     y: results.sales,
                     colour: tokens.tab1,
@@ -115,7 +115,7 @@ export function RetailDemandVisualizer() {
                   },
                 ]),
                 points([
-                  { name: 'Observed Sales S(t)', x: results.days, y: results.sales, colour: tokens.tab1, size: 6 },
+                  { name: 'Observed Sales $S(t)$', x: results.days, y: results.sales, colour: tokens.tab1, size: 6 },
                 ]),
               ]),
         ],

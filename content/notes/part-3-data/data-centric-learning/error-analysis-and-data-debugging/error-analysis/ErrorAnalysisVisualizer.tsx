@@ -15,8 +15,8 @@ type ConfidenceLevel = 'high' | 'marginal' | 'all'
 
 const CONFIDENCE_LEVEL_OPTIONS: { value: ConfidenceLevel; label: string }[] = [
   { value: 'all', label: 'All Misclassifications' },
-  { value: 'high', label: 'High-Confidence Blunders (p > 0.90)' },
-  { value: 'marginal', label: 'Boundary Indecision (0.45 < p < 0.55)' },
+  { value: 'high', label: 'High-Confidence Blunders ($p > 0.90$)' },
+  { value: 'marginal', label: 'Boundary Indecision ($0.45 < p < 0.55$)' },
 ]
 
 export function ErrorAnalysisVisualizer() {
@@ -180,7 +180,7 @@ export function ErrorAnalysisVisualizer() {
       width="fill"
       height="auto"
       title="Systematic Error Analysis & Failure Attribution Explorer"
-      caption="Evaluating error analysis methodology: Pareto category attribution across confidence slices, sampling scheme efficiency for rare failure modes, and engineering ROI of data debugging versus model re-architecting."
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Error taxonomy: the share of errors in each of six categories (blue, with markers) and their cumulative share (green, dashed) for the chosen prediction slice; high-confidence errors concentrate in label errors, errors near the boundary spread across categories. Sampling: the coverage of rare failure modes against the number of errors inspected, for slice-stratified sampling (blue) and uniform random sampling (green, dashed). Intervention return: the error reduction of five interventions, from cleaning labels to a grid search (blue), and the reduction per engineering day (green, dashed). The audit sample size moves only the readouts."
       controls={
         <>
           <Select
@@ -190,7 +190,7 @@ export function ErrorAnalysisVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="audit sample size N_errors"
+            label="audit sample size $N$"
             value={values.auditSampleSize}
             onChange={(v) => set({ auditSampleSize: v })}
             min={25}

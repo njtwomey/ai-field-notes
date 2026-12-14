@@ -53,7 +53,7 @@ export function DelayedAndPartialLabelsVisualizer() {
             : elapsedDays >= 21
               ? 'Matured cohort: minimal right-censoring bias'
               : 'Moderate delay: requires delayed feedback survival modeling',
-        axisXLabel: 'Elapsed Observation Days (t - t_click)',
+        axisXLabel: 'Elapsed Observation Days ($t - t_{\\text{click}}$)',
         axisYLabel: 'Conversion Rate Prevalence (%)',
         xRange: [0, 31] as [number, number],
         yRange: [0, 15] as [number, number],
@@ -77,8 +77,8 @@ export function DelayedAndPartialLabelsVisualizer() {
           c < 0.25
             ? 'Sparse positive labels: naive models severely underestimate true risk'
             : 'Controlled PU setting: Elkan-Noto rescaling restores unbiased posteriors',
-        axisXLabel: 'Naive Apparent Score P(s=1 | x) [%]',
-        axisYLabel: 'Calibrated Posterior P(y=1 | x) [%]',
+        axisXLabel: 'Naive Apparent Score $P(s = 1 \\mid x)$ [%]',
+        axisYLabel: 'Calibrated Posterior $P(y = 1 \\mid x)$ [%]',
         xRange: [0, 60] as [number, number],
         yRange: [0, 105] as [number, number],
       }
@@ -134,7 +134,7 @@ export function DelayedAndPartialLabelsVisualizer() {
                 visualizerMode === 'delayed_feedback'
                   ? 'Observed Conversion Rate'
                   : visualizerMode === 'pu_correction'
-                    ? 'Calibrated True Posterior P(y=1|x)'
+                    ? 'Calibrated True Posterior $P(y = 1 \\mid x)$'
                     : 'Zero-Imputation Gradient Distortion',
               x: results.x,
               y: results.y,
@@ -167,7 +167,7 @@ export function DelayedAndPartialLabelsVisualizer() {
       width="fill"
       height="auto"
       title="Delayed Feedback & Partial Supervision Diagnostics"
-      caption="Interactive exploration of delayed conversion dynamics, positive-unlabelled (PU) probability rescaling, and multi-label partial annotation masking."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Delayed feedback: the conversion rate observed a given number of days after the click (blue, with markers) climbs towards the lifetime rate of 12% (green, dashed); the markers turn orange while the observation window is shorter than 5 days, and the window field moves only the readouts. Positive-unlabelled calibration: the posterior $P(y = 1 \mid x)$ recovered by dividing the apparent score $P(s = 1 \mid x)$ by the label frequency $c$ (blue), against the apparent score itself (green, dashed). Partial multi-label masks: the spurious push towards zero that zero-imputing missing labels gives each of eight classes, ranked by missingness (blue), against the masked loss, which gives none (green, dashed)."
       controls={
         <>
           <Select
@@ -186,7 +186,7 @@ export function DelayedAndPartialLabelsVisualizer() {
             integer
           />
           <NumberField
-            label="PU label frequency c = P(s=1 | y=1)"
+            label="PU label frequency $c = P(s = 1 \mid y = 1)$"
             value={values.labelFrequency}
             onChange={(v) => set({ labelFrequency: v })}
             min={0.1}

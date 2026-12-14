@@ -100,8 +100,8 @@ export function MissingIndicatorFit() {
         ],
         {
           figure: fig,
-          x: { label: 'x (missing values filled with the mean)', limits: [-3, 3] },
-          y: { label: 'y', limits: [-4, 4] },
+          x: { label: '$x$ (missing values filled with the mean)', limits: [-3, 3] },
+          y: { label: '$y$', limits: [-4, 4] },
         },
       ),
     [view, t],
@@ -111,7 +111,7 @@ export function MissingIndicatorFit() {
       width="fill"
       height="auto"
       title="A missing-value indicator"
-      caption={`300 rows of y = x + noise (standard deviation ${NOISE}). Some x values are removed, either completely at random or, under MNAR, more often when x is large, and are then filled with the mean of the observed x (the coloured column of points at x = ${formatNumber(view.fill)}). Mean imputation alone fits one line through all the rows. Adding an indicator column, 1 where x was missing, lets the model shift its prediction for the filled rows by a learned amount (the diamond): under MNAR the filled rows have large y, and the shift recovers most of it. Under MCAR the filled rows look like any other rows and the indicator adds nothing. Test errors use 2000 fresh rows with the same missingness.`}
+      caption={`300 rows of $y = x$ plus noise of standard deviation ${NOISE} (grey). Some $x$ values are removed, either completely at random or, under MNAR, more often when $x$ is large, and are then filled with the mean of the observed $x$ (the orange column of points at $x = ${formatNumber(view.fill)}$). Mean imputation alone fits one line through all the rows (green, dashed). Adding an indicator column, 1 where $x$ was missing, lets the model shift its prediction for the filled rows by a learned amount: the blue line is its prediction for observed rows and the blue diamond its prediction for a filled row. Under MNAR the filled rows have large $y$, and the shift recovers most of it. Under MCAR the filled rows look like any other rows and the indicator adds nothing. Test errors use 2000 fresh rows with the same missingness.`}
       controls={
         <>
           <Select label="missingness" value={mechanism} options={MECHANISMS} onChange={(v) => set({ mechanism: v })} />

@@ -122,7 +122,7 @@ export function ProceduralGenerationVisualizer() {
         {
           figure: fig,
           title: 'Training score vs unseen test score as a function of training seeds',
-          x: { label: 'training set diversity: number of unique procedural seeds K', limits: [0, 500] },
+          x: { label: 'training set diversity: number of unique procedural seeds $K$', limits: [0, 500] },
           y: { label: 'mean benchmark score (max 10.0)', limits: [0, 10.5] },
         },
       ),
@@ -134,11 +134,11 @@ export function ProceduralGenerationVisualizer() {
       width="fill"
       height="auto"
       title="Procedural generation in reinforcement learning: training seeds versus generalization gap"
-      caption="Evaluating the generalization gap in procedurally generated environments (Procgen benchmark). When trained on a small number of levels (K < 50), deep neural policies achieve near-perfect training return by memorizing level-specific obstacle placements and textures, but fail completely on unseen test seeds. Scaling training diversity to K > 200 and applying visual data augmentations forces the policy to learn invariant semantic features, closing the generalization gap."
+      caption="Mean score on the training levels (blue) and on unseen test levels (orange) against the number $K$ of procedurally generated training levels, from illustrative curves; the markers show the chosen $K$. Without regularisation, a policy trained on 50 levels scores 9.6 on them by memorising their layouts but 1.4 on new ones, and its test score passes 8 only beyond about 320 levels. With data augmentation and weight decay the training score is slightly lower, the test score rises sooner, and the gap stays below 2 points from 200 levels on."
       controls={
         <>
           <NumberField
-            label="training level seed count (K levels)"
+            label="training level seed count ($K$ levels)"
             value={state.numTrainingLevels}
             onChange={(v) => set({ numTrainingLevels: v })}
             min={10}

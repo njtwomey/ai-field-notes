@@ -114,7 +114,7 @@ export function SchemaEvolutionVisualizer() {
       width="fill"
       height="auto"
       title="Schema evolution: mutation failure modes and downstream model distortion"
-      caption="Evaluating the impact of schema mutations on downstream machine learning pipelines (Polyzotis et al. 2018, Breck et al. 2017). Unlike databases where schema changes produce explicit SQL errors, machine learning pipelines fail silently. Unit changes (e.g. converting duration from seconds to milliseconds) shift numerical scales by 1,000x, pushing inputs far beyond the model's support. Enforcing schema registries and semantic contracts prevents unversioned schema alterations from entering production."
+      caption="Prediction distortion against the share of production traffic a schema change affects, from an illustrative linear curve for each kind of change chosen with the selector: a change of unit, such as seconds to milliseconds, distorts 95% of the affected predictions, a renamed or removed column 65%, a historical backfill 55% and a new category 42%. The marker shows the chosen share; the curve and marker turn orange once the distortion passes 50%. None of these changes raises an error in the pipeline; the readouts name the contract that would catch each one."
       controls={
         <>
           <Select

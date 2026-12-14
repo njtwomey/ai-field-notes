@@ -116,7 +116,7 @@ export function UserGeneratedContentVisualizer() {
           figure: fig,
           title: 'Operating Threshold Dynamics',
           x: {
-            label: 'Automated Moderation Filter Threshold (tau)',
+            label: 'Automated Moderation Filter Threshold ($\\tau$)',
             limits: [0.15, 0.85],
           },
           y: {
@@ -145,7 +145,7 @@ export function UserGeneratedContentVisualizer() {
             options={ANALYSIS_VIEW_OPTIONS}
           />
           <NumberField
-            label="automated toxicity classifier operating threshold tau"
+            label="automated toxicity classifier operating threshold $\tau$"
             value={values.threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.2}

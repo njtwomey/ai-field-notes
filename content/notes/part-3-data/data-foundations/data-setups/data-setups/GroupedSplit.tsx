@@ -51,7 +51,7 @@ export function GroupedSplit() {
             { name: 'class 1', x: view.class1.x, y: view.class1.y, colour: t.tab1 },
           ]),
         ],
-        { figure: fig, title: 'Rows, coloured by class', x: { label: 'x₁' }, y: { label: 'x₂' } },
+        { figure: fig, title: 'Rows, coloured by class', x: { label: '$x_1$' }, y: { label: '$x_2$' } },
       ),
     [view, t],
   )

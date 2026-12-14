@@ -122,7 +122,7 @@ export function TimeToEventDataVisualizer() {
                   ? 'Naive Imputation (Censoring Treated as Event)'
                   : visualizerMode === 'landmarking_dynamics'
                     ? 'Initial Baseline Cohort (100%)'
-                    : 'Biased 1 - KM Treating Competing Risks as Censored',
+                    : 'Biased $1 - \\mathrm{KM}$ Treating Competing Risks as Censored',
               x: results.x,
               y: results.baseline,
               colour: tk.tab2,

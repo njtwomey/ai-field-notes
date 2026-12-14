@@ -81,7 +81,7 @@ export function DeletionMethodsExplorer() {
       width="fill"
       height="auto"
       title="Exponential row loss in complete-case analysis"
-      caption="Under independent missingness across features with per-column rate $p$, the probability of retaining a complete row decays exponentially as $(1 - p)^D$. Even with a modest 5% missingness rate, scaling to $D = 40$ features discards over 87% of observations. Pairwise deletion preserves $(1 - p)^2 \approx$ 90% of records for each bivariate cell, but risks producing non-positive semi-definite covariance matrices."
+      caption="Under independent missingness with rate $p$ in each column, a row is complete with probability $(1 - p)^D$, which falls exponentially with the number of features $D$. The chart shows the share of complete rows against $D$ for the chosen $p$ (blue, with the chosen $D$ as a marker) and for $p$ of 2% (orange, dashed) and 10% (green, dashed). At a rate of 5%, 40 features discard over 87% of the rows. Pairwise deletion keeps $(1 - p)^2 \approx 90\%$ of the rows for each pair of features, but its covariance matrix need not be positive semi-definite."
       controls={
         <>
           <NumberField

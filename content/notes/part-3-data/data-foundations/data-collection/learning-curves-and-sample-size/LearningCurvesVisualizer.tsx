@@ -147,7 +147,7 @@ export function LearningCurvesVisualizer() {
       width="fill"
       height="auto"
       title="Learning Curves, Power-Law Scaling and Test Set Uncertainty Bounds"
-      caption="Validation error decays toward the irreducible Bayes floor following power-law scaling ($N^{-\alpha}$). The generalization gap shrinks with more training data, while the evaluation test set size dictates whether measured metric improvements are statistically significant or noise."
+      caption="Error against the training set size $N$ (in thousands), from illustrative power-law curves. Validation error (blue) falls towards the Bayes floor of 4% (green, dashed) as a power of $N$ with exponent $-0.42$; training error (orange) rises towards the same floor, so the gap between them shrinks with more data. The blue marker shows the chosen $N$. The test-set view adds the 95% margin of error of a validation error measured on $N_{\mathrm{test}}$ test rows (blue, dashed); an improvement smaller than that margin cannot be told apart from noise."
       controls={
         <>
           <Select

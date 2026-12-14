@@ -81,7 +81,7 @@ export function FeatureFreshnessVisualizer() {
         {
           figure: fig,
           title: 'Predictive utility decay vs feature staleness (hours)',
-          x: { label: 'feature staleness / lag tau (hours)', limits: [0, 48] },
+          x: { label: 'feature staleness / lag $\\tau$ (hours)', limits: [0, 48] },
           y: { label: 'model predictive accuracy (AUC)', limits: [0.5, 0.9] },
         },
       ),
@@ -93,7 +93,7 @@ export function FeatureFreshnessVisualizer() {
       width="fill"
       height="auto"
       title="Feature freshness, serving latency budgets, and model accuracy decay"
-      caption="Evaluating the trade-offs of feature freshness in production serving (Polyzotis et al. 2018, Zinkevich 2017). Highly dynamic behavioral features (e.g. click sequence, session intent, inventory count) decay in predictive power as staleness tau grows. Batch precomputation delivers ultra-low serving latency (<2ms) via key-value caches but serves stale features. On-demand compute eliminates staleness but risks breaching strict P99 latency budgets. Streaming near-real-time pipelines balance latency against freshness."
+      caption="Model AUC against the staleness $\tau$ of its features in hours (blue), from an illustrative exponential decay from 0.88 for fresh features towards 0.5; the marker shows the chosen staleness. Features a day old give an AUC of about 0.59. The selector sets the serving architecture, whose 99th-percentile lookup latency the readouts show: 1.8 ms for batch precomputation, 7.5 ms for streaming and 68 ms for on-demand computation, which breaks a 50 ms budget. The staleness is set separately with the field."
       controls={
         <>
           <Select

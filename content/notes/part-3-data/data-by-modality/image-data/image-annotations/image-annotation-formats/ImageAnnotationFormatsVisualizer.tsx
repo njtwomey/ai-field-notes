@@ -161,7 +161,7 @@ export function ImageAnnotationFormatsVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="canvas image resolution W = H (pixels)"
+            label="canvas image resolution $W = H$ (pixels)"
             value={canvasSize}
             onChange={(v) => set({ canvasSize: v })}
             min={512}
@@ -169,7 +169,7 @@ export function ImageAnnotationFormatsVisualizer() {
             step={256}
           />
           <NumberField
-            label="polygon boundary vertices K"
+            label="polygon boundary vertices $K$"
             value={vertexCount}
             onChange={(v) => set({ vertexCount: v })}
             min={6}

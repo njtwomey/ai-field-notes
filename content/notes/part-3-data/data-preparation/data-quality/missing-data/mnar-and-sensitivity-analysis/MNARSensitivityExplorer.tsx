@@ -121,7 +121,7 @@ export function MNARSensitivityExplorer() {
       width="fill"
       height="auto"
       title="Tipping-point sensitivity analysis under MNAR departures"
-      caption="Evaluating the robustness of a treatment effect under non-ignorable dropout. Under baseline MAR ($\delta = 0$), the effect is positive and statistically significant ($p < 0.05$). As the hypothetical deficit $\delta$ among dropouts grows more severe, the adjusted effect shrinks linearly: $\Delta(\delta) = \Delta_{\mathrm{MAR}} + p_{\mathrm{mis}} \delta$. The tipping point marks the exact degree of negative selection required before the confidence interval covers zero."
+      caption="The treatment effect $\Delta(\delta) = \Delta_{\mathrm{MAR}} + p_{\mathrm{mis}} \delta$ when the dropouts in the treatment arm, a share $p_{\mathrm{mis}}$ set by the dropout rate, are assumed to have outcomes $\delta$ units away from what MAR predicts (blue, with the chosen $\delta$ as a marker), with its 95% confidence bounds (orange lines) and zero (green, dashed). Under MAR ($\delta = 0$) the effect is 1.6 and significant ($p < 0.05$). The effect falls linearly as $\delta$ grows more negative; the tipping point $\delta^*$ in the readouts is the value at which the lower bound reaches zero, about $-2.9$ at the default dropout rate of 0.3."
       controls={
         <>
           <NumberField

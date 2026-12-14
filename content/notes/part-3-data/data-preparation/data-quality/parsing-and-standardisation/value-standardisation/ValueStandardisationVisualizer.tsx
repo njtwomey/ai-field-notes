@@ -72,7 +72,7 @@ export function ValueStandardisationVisualizer() {
       width="fill"
       height="auto"
       title="Entity canonicalisation and value standardisation"
-      caption="Value standardisation collapses equivalence classes of heterogeneous representations into canonical formats. In raw multi-source ingestion, six records for two products exhibit five distinct category strings, three currency units, three weight units, and four date dialects. Standardisation case-folds and aliases categories, applies point-in-time exchange rates, normalizes physical units to SI kilograms, and standardizes dates to ISO 8601."
+      caption="Six records of two products from different sources, shown raw or standardised with the selector. The raw records write the category six ways and use three currencies, three weight units and five date formats. Standardisation trims and case-folds the categories and maps aliases such as 'Cell Phone' to one name, converts prices to US dollars at a fixed exchange rate, weights to kilograms and dates to ISO 8601."
       exportFormats={[]}
       controls={
         <>

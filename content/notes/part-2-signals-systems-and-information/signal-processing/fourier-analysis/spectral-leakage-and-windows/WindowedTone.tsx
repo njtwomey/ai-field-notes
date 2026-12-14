@@ -23,7 +23,7 @@ const TAPERS: { value: Taper; label: string }[] = [
   { value: 'hann', label: 'Hann' },
   { value: 'hamming', label: 'Hamming' },
   { value: 'blackman', label: 'Blackman' },
-  { value: 'kaiser', label: 'Kaiser β=8.6' },
+  { value: 'kaiser', label: 'Kaiser $\\beta = 8.6$' },
 ]
 const FINE = Array.from({ length: PAD / 2 + 1 }, (_, k) => (k * N) / PAD)
 const BINS = Array.from({ length: N / 2 + 1 }, (_, k) => k)
@@ -83,8 +83,8 @@ export function WindowedTone() {
     (fig: Figure) =>
       cartesian([lines([{ name: 'window', x: SAMPLES, y: Array.from(r.w), colour: tk.tab1 }])], {
         figure: fig,
-        x: { label: 'n', limits: [0, N - 1] },
-        y: { label: 'w[n]', limits: [0, 1.05] },
+        x: { label: '$n$', limits: [0, N - 1] },
+        y: { label: '$w[n]$', limits: [0, 1.05] },
       }),
     [r, tk],
   )

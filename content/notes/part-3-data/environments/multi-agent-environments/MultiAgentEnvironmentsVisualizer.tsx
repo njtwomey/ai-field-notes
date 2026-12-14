@@ -145,7 +145,7 @@ export function MultiAgentEnvironmentsVisualizer() {
           ]),
           lines([{ name: 'agent 1 trajectory (blue)', x: results.a0X, y: results.a0Y, colour: t.tab0, width: 2 }]),
           lines([{ name: 'agent 2 trajectory (orange)', x: results.a1X, y: results.a1Y, colour: t.tab1, width: 2 }]),
-          lines([{ name: 'agent 3 trajectory (green)', x: results.a2X, y: results.a2Y, colour: t.tab3, width: 2 }]),
+          lines([{ name: 'agent 3 trajectory (amber)', x: results.a2X, y: results.a2Y, colour: t.tab3, width: 2 }]),
           points([
             {
               name: 'agent current positions',
@@ -179,7 +179,7 @@ export function MultiAgentEnvironmentsVisualizer() {
       width="fill"
       height="auto"
       title="Multi-agent reinforcement learning: decentralized execution, credit assignment, and collision avoidance"
-      caption="Simulating multi-agent coordination in PettingZoo / Multi-Agent Particle Environments. Under Independent Q-Learning (IQL), agents treat others as passive environment noise; multiple agents greedily contest the same landmark, causing collisions and leaving distant targets uncovered. Under Centralized Training with Decentralized Execution (CTDE), agents learn factored joint-action values, achieving conflict-free target partitioning."
+      caption="Paths of three agents (blue, orange, amber) in a two-dimensional arena over 50 steps, with three landmarks (green) and the agents' final positions (blue), from illustrative motion rules; the selectors choose the task and the training regime. In cooperative navigation each landmark should be covered by one agent. Trained with centralised training and decentralised execution (CTDE), each agent heads to its own landmark. As independent learners (IQL), each agent treats the others as part of the environment: two agents head for the same landmark and collide, and a landmark is left uncovered. In predator-prey, CTDE predators close in on fixed points around the centre, while independent predators drift. The collision penalty changes only the readouts."
       controls={
         <>
           <Select

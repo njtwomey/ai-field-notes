@@ -99,7 +99,7 @@ export function ConstraintRepairExplorer() {
       width="fill"
       height="auto"
       title="Integrity constraints, conflict hypergraphs, and holistic repair"
-      caption="Evaluating relational repair under Functional Dependencies (Role → Department) and Denial Constraints (Salary > 0 and Salary ≤ Manager.Salary). The raw database has three conflicting cells. Minimum cardinality repair alters the fewest cells to restore logical consistency, but sets Frank's salary to $1 (unrealistic). Probabilistic repair (HoloClean) couples logical constraint satisfiability with learned feature priors, restoring realistic statistical distributions."
+      caption="Six employee records under a functional dependency (role determines department) and two denial constraints (salary is positive and no higher than the manager's salary). The unrepaired table has three violating cells, in red: Dana's department, Evan's salary above his manager's and Frank's negative salary. Each repair, chosen with the selector, changes those three cells, shown in green, and leaves the table consistent. Minimum-cardinality repair changes as few cells as possible and accepts any value that satisfies the constraints, such as a salary of 1 dollar for Frank. Probabilistic repair (HoloClean) also weighs how likely each value is given the other records, and gives Evan and Frank salaries typical of their roles."
       exportFormats={[]}
       controls={
         <>

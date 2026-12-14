@@ -118,7 +118,7 @@ export function OutlierDetectionExplorer() {
       width="fill"
       height="auto"
       title="Masking and swamping under five detectors"
-      caption="Eighty inliers (a dense cluster of 50 and a sparse cluster of 30), one isolated outlier at (−2.5, 2.5) and a tight cluster of planted outliers at (3.2, −2.5), 15 by default. The two Mahalanobis detectors flag squared distances above the 97.5% quantile of χ²₂, 7.38, and draw that ellipse dashed; the other three flag the highest fraction of scores. Orange points are flagged outliers, green points are inliers flagged by mistake (swamping) and ink diamonds are outliers that were missed (masking). At the defaults the sample covariance stretches over the cluster and flags none of the 16 outliers, not even the isolated one; the minimum covariance determinant with support 0.75 flags all 16 and one inlier. The k-nearest-neighbour distance and the local outlier factor flag 1 of 16 at k = 5, and the k-nearest-neighbour distance flags all 16 at k = 25. The isolation forest flags 8 of 16 when each tree sees all 96 rows and 16 of 16 on subsamples of ψ = 16."
+      caption="Eighty inliers (a dense cluster of 50 and a sparse cluster of 30), one isolated outlier at $(-2.5, 2.5)$ and a tight cluster of planted outliers at $(3.2, -2.5)$, 15 by default. The two Mahalanobis detectors flag squared distances above the 97.5% quantile of $\chi^2_2$, 7.38, and draw that ellipse dashed; the other three flag the highest fraction of scores. Orange points are flagged outliers, green points are inliers flagged by mistake (swamping) and ink diamonds are outliers that were missed (masking). At the defaults the sample covariance stretches over the cluster and flags none of the 16 outliers, not even the isolated one; the minimum covariance determinant with support 0.75 flags all 16 and one inlier. The k-nearest-neighbour distance and the local outlier factor flag 1 of 16 at $k = 5$, and the k-nearest-neighbour distance flags all 16 at $k = 25$. The isolation forest flags 8 of 16 when each tree sees all 96 rows and 16 of 16 on subsamples of $\psi = 16$."
       controls={
         <>
           <Select
@@ -139,7 +139,7 @@ export function OutlierDetectionExplorer() {
           />
           {values.detector === 'mcd' && (
             <NumberField
-              label="support fraction h / N"
+              label="support fraction $h / N$"
               value={values.support}
               onChange={(v) => set({ support: v })}
               min={0.5}
@@ -150,7 +150,7 @@ export function OutlierDetectionExplorer() {
           )}
           {(values.detector === 'knn' || values.detector === 'lof') && (
             <NumberField
-              label="neighbours k"
+              label="neighbours $k$"
               value={values.k}
               onChange={(v) => set({ k: v })}
               min={2}
@@ -162,7 +162,7 @@ export function OutlierDetectionExplorer() {
           )}
           {values.detector === 'iforest' && (
             <NumberField
-              label="subsample size ψ (capped at N)"
+              label="subsample size $\psi$ (capped at $N$)"
               value={values.psi}
               onChange={(v) => set({ psi: v })}
               min={8}

@@ -90,7 +90,7 @@ export function DatasetDocumentationVisualizer() {
       width="fill"
       height="auto"
       title="Dataset Provenance, Datasheet Completeness and Governance Auditing"
-      caption="Documenting dataset provenance, collection mechanisms, labeling methodologies, and license terms (Gebru et al. 2021) is critical for enterprise safety. Unaudited web scrapes introduce severe copyright, ToS, and regulatory liabilities when ingested into production pipelines."
+      caption="Audit scores of a dataset on five datasheet pillars, from intent and composition to collection, cleaning and licensing (blue), against the compliance threshold (green, dashed), from illustrative values for three levels of documentation: an uncurated web scrape, an academic benchmark and an audited enterprise dataset with a full datasheet (Gebru et al. 2021). A dataset passes when its mean score reaches the threshold and no pillar falls more than 15 points below it. At the defaults the academic benchmark scores 60% on average and is blocked by a threshold of 70%."
       controls={
         <>
           <Select

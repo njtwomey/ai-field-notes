@@ -87,7 +87,7 @@ export function NormaliseSeries() {
         ],
         {
           figure: fig,
-          x: { label: 'month t', limits: [0, N] },
+          x: { label: 'month $t$', limits: [0, N] },
           y: { label: mode === 'raw' ? 'sales' : 'normalised value' },
         },
       )
@@ -104,7 +104,7 @@ export function NormaliseSeries() {
         <>
           <Select label="normalisation" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField
-            label="window length L (per window)"
+            label="window length $L$ (per window)"
             value={window}
             onChange={(v) => set({ window: v })}
             min={4}

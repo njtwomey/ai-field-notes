@@ -102,14 +102,20 @@ export function PredictionTimeMissingnessExplorer() {
         [
           lines([
             {
-              name: 'ground truth response (when X₂ is observed)',
+              name: 'ground truth response (when $x_2$ is observed)',
               x: results.xGrid,
               y: results.trueCurve,
               colour: t.tab2,
               dash: 'dashed',
               width: 1.5,
             },
-            { name: 'serving model prediction ŷ', x: results.xGrid, y: results.predCurve, colour: t.tab0, width: 2.5 },
+            {
+              name: 'serving model prediction $\\hat{y}$',
+              x: results.xGrid,
+              y: results.predCurve,
+              colour: t.tab0,
+              width: 2.5,
+            },
             {
               name: 'uncertainty upper bound',
               x: results.xGrid,
@@ -140,8 +146,8 @@ export function PredictionTimeMissingnessExplorer() {
         {
           figure: fig,
           title: 'Serving prediction response across feature values',
-          x: { label: 'observed query feature X₁', limits: [-2.0, 2.0] },
-          y: { label: 'model prediction ŷ vs ground truth y', limits: [-3.0, 5.0] },
+          x: { label: 'observed query feature $x_1$', limits: [-2.0, 2.0] },
+          y: { label: 'model prediction $\\hat{y}$ vs ground truth $y$', limits: [-3.0, 5.0] },
         },
       ),
     [results, t],
@@ -152,7 +158,7 @@ export function PredictionTimeMissingnessExplorer() {
       width="fill"
       height="auto"
       title="Prediction-time missingness strategies and fallback calibration"
-      caption="When vulnerable feature X₂ is missing at prediction time, different production strategies respond differently. Native tree routing routes queries down pre-compiled default branches with zero latency overhead, but risks silent divergence if production missingness exceeds training rates. Frozen training imputers ensure stateless repeatability. Dedicated fallback cascades invoke a model trained without X₂, guaranteeing calibrated marginal uncertainty."
+      caption="A target $y = 1.5 x_1 + 2 x_2$ is served for queries whose $x_2$, truly 0.8, is missing. The chart shows the true response (green, dashed), the served prediction against $x_1$ (blue, with the chosen query as a marker) and an uncertainty band (orange lines), from illustrative rules for three serving strategies chosen with the selector. Native tree routing sends the query down a default branch that behaves as if $x_2 = 0.1$, with a band that widens as the production missingness rate grows. A frozen imputer with a missingness indicator adds a fixed offset of 0.3. A fallback model trained without $x_2$ predicts $1.5 x_1$ with a fixed band of about $\pm 1.2$. All three fall short of the target, which depends on the missing value."
       controls={
         <>
           <Select
@@ -170,7 +176,7 @@ export function PredictionTimeMissingnessExplorer() {
             step={0.05}
           />
           <NumberField
-            label="query feature X₁ value"
+            label="query feature $x_1$ value"
             value={values.inputX}
             onChange={(v) => set({ inputX: v })}
             min={-2.0}
@@ -180,9 +186,9 @@ export function PredictionTimeMissingnessExplorer() {
         </>
       }
       readouts={[
-        { label: 'serving prediction ŷ', value: results.predY.toFixed(2) },
-        { label: 'ground truth y', value: results.trueY.toFixed(2) },
-        { label: 'absolute error |y - ŷ|', value: results.errorAbs.toFixed(2) },
+        { label: 'serving prediction $\\hat{y}$', value: results.predY.toFixed(2) },
+        { label: 'ground truth $y$', value: results.trueY.toFixed(2) },
+        { label: 'absolute error $|y - \\hat{y}|$', value: results.errorAbs.toFixed(2) },
         { label: 'serving latency', value: `${results.latencyMs.toFixed(1)} ms` },
         { label: 'operational risk', value: results.riskLevel },
       ]}

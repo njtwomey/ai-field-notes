@@ -159,9 +159,7 @@ export function DataValuationVisualizer() {
       width="fill"
       height="auto"
       title="Data Valuation, Shapley Values & Influence Function Explorer"
-      caption={
-        'Evaluating data valuation mechanics: Data Shapley distributions separating high-value anchors from label noise, the redundancy failure mode of Leave-One-Out (LOO), and test-point influence attribution.'
-      }
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Shapley distribution: the Data Shapley values of training rows ranked from most to least valuable (blue, with markers) against zero (green, dashed); a few anchors carry large positive values, and the share of rows set by the label noise rate takes negative values. Leave-one-out against Shapley: for $k$ identical copies of one informative row, leave-one-out (green, dashed) gives each copy zero once $k > 1$, while Data Shapley (blue) splits the value equally, $10/k$ per copy; the copies field moves only the readouts. Influence: the influence of ten training rows on the loss at one test point (blue) against zero (green, dashed); the five with negative influence lower that loss and the five with positive influence raise it."
       controls={
         <>
           <Select

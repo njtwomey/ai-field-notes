@@ -115,16 +115,16 @@ export function SolverComparison() {
     (fig: Figure) =>
       cartesian(
         [
-          points([{ name: 'signal y', x: I, y: made.y, colour: tk.muted, size: 4 }]),
+          points([{ name: 'signal $y$', x: I, y: made.y, colour: tk.muted, size: 4 }]),
           ...(made.offset.cos >= 0
             ? [lines([{ name: 'cosine part', x: I, y: view.cosSignal, colour: tk.tab1, width: 2.5 }])]
             : []),
           ...(made.offset.spk >= 0 ? [barsAt(I, view.spk, 0.35, 'spike part', tk.tab0)] : []),
-          lines([{ name: 'approximation Dx', x: I, y: view.approx, colour: tk.fg, width: 1, dash: 'dashed' }]),
+          lines([{ name: 'approximation $Dx$', x: I, y: view.approx, colour: tk.fg, width: 1, dash: 'dashed' }]),
         ],
         {
           figure: fig,
-          x: { label: 'sample i', limits: [-0.5, M - 0.5] },
+          x: { label: 'sample $i$', limits: [-0.5, M - 0.5] },
           y: { label: 'value', limits: rangeOf([...made.y, ...view.cosSignal, ...view.spk, ...view.approx]) },
         },
       ),
@@ -171,7 +171,7 @@ export function SolverComparison() {
         ],
         {
           figure: fig,
-          x: { label: 'atom: cosine frequency k, or spike position i', limits: [-0.5, M - 0.5] },
+          x: { label: 'atom: cosine frequency $k$, or spike position $i$', limits: [-0.5, M - 0.5] },
           y: {
             label: 'coefficient',
             limits: rangeOf([
@@ -199,7 +199,7 @@ export function SolverComparison() {
           <Select width="auto" label="method" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
           {(method === 'omp' || method === 'iht') && (
             <NumberField
-              label="non-zeros s"
+              label="non-zeros $s$"
               value={s}
               onChange={(v) => set({ s: v })}
               min={1}
@@ -222,7 +222,7 @@ export function SolverComparison() {
           )}
           {method === 'lasso' && (
             <NumberField
-              label="penalty λ"
+              label="penalty $\lambda$"
               value={lambda}
               onChange={(v) => set({ lambda: v })}
               min={0.001}
@@ -250,7 +250,7 @@ export function SolverComparison() {
             integer
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -264,7 +264,7 @@ export function SolverComparison() {
         { label: 'non-zeros found', value: `${view.nonzeros} (true ${cosines + spikes})` },
         { label: 'relative error against the clean signal', value: formatNumber(view.err) },
         { label: 'residual norm', value: formatNumber(result.residualNorm) },
-        { label: 'coherence μ', value: formatNumber(mu) },
+        { label: 'coherence $\\mu$', value: formatNumber(mu) },
         { label: 'guaranteed recovery below', value: `${formatNumber(coherenceSparsityBound(mu))} non-zeros` },
       ]}
     >

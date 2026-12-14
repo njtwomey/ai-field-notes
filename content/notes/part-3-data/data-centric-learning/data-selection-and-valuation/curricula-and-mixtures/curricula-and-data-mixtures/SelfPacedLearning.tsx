@@ -82,8 +82,8 @@ export function SelfPacedLearning() {
         {
           figure: f,
           title: 'training rows and decision boundaries',
-          x: { label: 'x₁', limits: RANGE },
-          y: { label: 'x₂', limits: RANGE },
+          x: { label: '$x_1$', limits: RANGE },
+          y: { label: '$x_2$', limits: RANGE },
           aspect: 'equal',
         },
       )
@@ -135,7 +135,7 @@ export function SelfPacedLearning() {
       width="fill"
       height="auto"
       title="Self-paced learning with flipped labels"
-      caption={`Two Gaussian classes with means (∓1.5, 0) and unit covariance, 200 training rows; each class-0 label is flipped to 1 with the chosen probability. Round 0 fits an L2-penalised logistic regression to every row (dashed green line); its boundary moves left of the Bayes boundary x₁ = 0 (dotted) because the flipped rows pull it into class 0. Round 1 keeps the rows whose loss under that fit is below λ₁, the loss quantile at the start fraction, and refits on them; each later round multiplies λ by the growth factor μ and reselects under the latest fit. Grey rows are left out; crosses mark flipped labels. Right: accuracy on 2000 clean test rows (ink), the share of rows selected (amber) and the Bayes accuracy (dotted). ${best > 0 ? `In this draw the accuracy rises from ${formatNumber(study.ermAccuracy)} to ${formatNumber(steps[best]?.accuracy ?? 0)} at round ${best} (Bayes ${formatNumber(study.bayesAccuracy)}) and falls back once λ admits the flipped rows.` : 'In this draw no round beats the fit on every row.'} Step through the rounds with the player.`}
+      caption={`Two Gaussian classes with means $(\\mp 1.5, 0)$ and unit covariance, 200 training rows; each class-0 label is flipped to 1 with the chosen probability. Round 0 fits an $L_2$-penalised logistic regression to every row (dashed green line); its boundary moves left of the Bayes boundary $x_1 = 0$ (grey, dotted) because the flipped rows pull it into class 0. Round 1 keeps the rows whose loss under that fit is below $\\lambda_1$, the loss quantile at the start fraction, and refits on them; each later round multiplies $\\lambda$ by the growth factor $\\mu$ and reselects under the latest fit; the current round's boundary is the ink line. Grey rows are left out; crosses mark flipped labels. Right: accuracy on 2000 clean test rows (ink, with the current round as an ink diamond), the share of rows selected (amber), the accuracy of the fit on every row (green, dashed) and the Bayes accuracy (grey, dotted). ${best > 0 ? `In this draw the accuracy rises from ${formatNumber(study.ermAccuracy)} to ${formatNumber(steps[best]?.accuracy ?? 0)} at round ${best} (Bayes ${formatNumber(study.bayesAccuracy)}) and falls back once $\\lambda$ admits the flipped rows.` : 'In this draw no round beats the fit on every row.'} Step through the rounds with the player.`}
       controls={
         <>
           <NumberField

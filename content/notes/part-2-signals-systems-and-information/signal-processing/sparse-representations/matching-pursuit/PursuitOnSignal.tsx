@@ -107,14 +107,14 @@ export function PursuitOnSignal() {
       cartesian(
         [
           lines([
-            { name: 'residual r', x: SAMPLES, y: view.r, colour: tk.tab2, dash: 'dashed' },
-            { name: 'signal y', x: SAMPLES, y: problem.y, colour: tk.muted, width: 3 },
-            { name: 'approximation Dx', x: SAMPLES, y: view.approx, colour: drawn },
+            { name: 'residual $r$', x: SAMPLES, y: view.r, colour: tk.tab2, dash: 'dashed' },
+            { name: 'signal $y$', x: SAMPLES, y: problem.y, colour: tk.muted, width: 3 },
+            { name: 'approximation $Dx$', x: SAMPLES, y: view.approx, colour: drawn },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'sample i', limits: [-0.5, N - 0.5] },
+          x: { label: 'sample $i$', limits: [-0.5, N - 0.5] },
           y: { label: 'value', limits: [-1.15 * peak, 1.15 * peak] },
         },
       ),
@@ -141,8 +141,8 @@ export function PursuitOnSignal() {
         ],
         {
           figure: fig,
-          x: { label: 'atom j (cosines 0–63, spikes 64–127)', limits: [-1, 2 * N] },
-          y: { label: '|correlation with r|', limits: [0, 1.05 * top] },
+          x: { label: 'atom $j$ (cosines 0–63, spikes 64–127)', limits: [-1, 2 * N] },
+          y: { label: '|correlation with $r$|', limits: [0, 1.05 * top] },
         },
       ),
     [view, next, problem, top, tk],
@@ -158,7 +158,7 @@ export function PursuitOnSignal() {
           ]),
           points([
             {
-              name: 'step t',
+              name: 'step $t$',
               x: [mpNow.t, ompNow.t],
               y: [Math.max(mpNow.residualNorm, FLOOR), Math.max(ompNow.residualNorm, FLOOR)],
               colour: tk.fg,
@@ -168,8 +168,8 @@ export function PursuitOnSignal() {
         ],
         {
           figure: fig,
-          x: { label: 'step t', limits: [0, count - 1] },
-          y: { label: 'residual norm ‖r‖', scale: 'log', limits: [FLOOR, normTop] },
+          x: { label: 'step $t$', limits: [0, count - 1] },
+          y: { label: 'residual norm $\\|r\\|$', scale: 'log', limits: [FLOOR, normTop] },
         },
       ),
     [decay, mpNow, ompNow, count, normTop, tk],
@@ -219,8 +219,8 @@ export function PursuitOnSignal() {
       readouts={[
         { label: 'next atom', value: next === undefined ? '·' : atomLabel(next) },
         { label: 'atoms used / steps', value: `${distinct} / ${current.t}` },
-        { label: '‖r‖, matching pursuit', value: formatNumber(mpNow.residualNorm) },
-        { label: '‖r‖, orthogonal matching pursuit', value: formatNumber(ompNow.residualNorm) },
+        { label: '$\\|r\\|$, matching pursuit', value: formatNumber(mpNow.residualNorm) },
+        { label: '$\\|r\\|$, orthogonal matching pursuit', value: formatNumber(ompNow.residualNorm) },
         { label: "orthogonal matching pursuit found the signal's atoms", value: exact ? 'yes' : 'no' },
       ]}
     >

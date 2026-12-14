@@ -125,7 +125,7 @@ export function IndustrialMaintenanceVisualizer() {
       width="fill"
       height="auto"
       title="Industrial sensor and maintenance data: run-to-failure trajectories and sensor drift"
-      caption="Evaluating prognostic health management (PHM) and Remaining Useful Life (RUL) estimation (Saxena et al. 2008, Jardine et al. 2006). In run-to-failure records (e.g. NASA C-MAPSS turbofans), machinery operates normally until an inflection threshold, after which wear accelerates exponentially. Training algorithms clip target RUL (piecewise linear target) during healthy operation. Sensor replacements introduce discrete step-function baseline jumps that must be differentiated from mechanical wear."
+      caption="Evaluating prognostic health management (PHM) and Remaining Useful Life (RUL) estimation (Saxena et al. 2008, Jardine et al. 2006). In run-to-failure records (e.g. NASA C-MAPSS turbofans), machinery operates normally until an inflection threshold, after which wear accelerates. Training algorithms clip target RUL (piecewise linear target) during healthy operation. Sensor replacements introduce discrete step-function baseline jumps that must be differentiated from mechanical wear."
       controls={
         <>
           <Select
@@ -136,7 +136,7 @@ export function IndustrialMaintenanceVisualizer() {
             options={ANALYSIS_MODE_OPTIONS}
           />
           <NumberField
-            label="operating lifetime cycles elapsed t"
+            label="operating lifetime cycles elapsed $t$"
             value={values.cycleCount}
             onChange={(v) => set({ cycleCount: v })}
             min={10}

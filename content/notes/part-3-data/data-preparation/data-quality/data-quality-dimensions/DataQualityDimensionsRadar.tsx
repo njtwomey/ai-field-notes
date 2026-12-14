@@ -105,7 +105,7 @@ export function DataQualityDimensionsRadar() {
       width="fill"
       height="auto"
       title="The six dimensions of data quality across machine learning workloads"
-      caption="Evaluating the six fundamental dimensions of data quality across workload contexts. In clinical trials, completeness and accuracy are non-negotiable. In real-time fraud scoring, timeliness (sub-second latency) supersedes completeness. In web-scale LLM pre-training, uniqueness (aggressive near-deduplication) is paramount. Data cleaning is an inductive modeling decision calibrated to specific workload failure modes."
+      caption="Scores out of 100 on six dimensions of data quality (accuracy, completeness, consistency, validity, uniqueness and timeliness) for four workloads chosen with the selector, from illustrative profiles; the lowest-scoring dimension is outlined in red. The cleaning budget raises every score, timeliness least. Clinical trials score highest on uniqueness, accuracy and validity and lowest on timeliness; fraud scoring is strongest on timeliness and weakest on completeness; web-corpus pre-training is strongest on uniqueness and weakest on completeness."
       exportFormats={[]}
       controls={
         <>

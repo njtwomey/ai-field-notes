@@ -158,7 +158,7 @@ export function LabellingAndAnnotationVisualizer() {
       width="fill"
       height="auto"
       title="Data Annotation Architecture & Efficiency Explorer"
-      caption="Evaluating data labeling architectures: Active learning achieves higher model accuracy with far fewer labels than random sampling; Dawid-Skene probabilistic aggregation outperforms majority vote under noisy crowds."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves; an orange marker shows the chosen setting. Active learning: accuracy against the number of labels for uncertainty sampling (blue) and uniform random sampling (green, dashed). Label economics: the label quality of four workflows, from one human label to active learning with adjudication (blue), and their relative cost scaled by 30 (green, dashed). Aggregation: the accuracy of the consensus of three annotators against each annotator's error rate, for Dawid-Skene (blue) and majority vote (green, dashed)."
       controls={
         <>
           <Select

@@ -129,7 +129,7 @@ export function AugmentationGallery() {
       case 'rotation':
         return (
           <NumberField
-            label="largest angle θ (degrees)"
+            label="largest angle $\theta$ (degrees)"
             value={degrees}
             onChange={(v) => set({ degrees: v })}
             min={0}
@@ -141,7 +141,7 @@ export function AugmentationGallery() {
       case 'colour':
         return (
           <NumberField
-            label="jitter strength s"
+            label="jitter strength $s$"
             value={strength}
             onChange={(v) => set({ strength: v })}
             min={0}
@@ -164,7 +164,7 @@ export function AugmentationGallery() {
         return (
           <>
             <NumberField
-              label="operations N"
+              label="operations $N$"
               value={count}
               onChange={(v) => set({ count: v })}
               min={1}
@@ -172,7 +172,7 @@ export function AugmentationGallery() {
               integer
             />
             <NumberField
-              label="magnitude M"
+              label="magnitude $M$"
               value={magnitude}
               onChange={(v) => set({ magnitude: v })}
               min={0}
@@ -192,7 +192,7 @@ export function AugmentationGallery() {
       width="fill"
       height="auto"
       title="One image, nine augmented copies"
-      caption={`A ${SIZE} × ${SIZE} image of two shapes with their bounding boxes (pink), and ${COPIES} copies under one augmentation, each with its own random draw, written under it. Flips and padded crops move the boxes with the pixels; a padded crop fills the uncovered border with zeros. A random resized crop takes a window of random area and aspect ratio (its size and top-left corner are written under it) and stretches it to the full image. A rotation turns the image about its centre; each box becomes the smallest upright box around its turned corners, which is looser than the box of the turned shape. Colour jitter scales brightness, contrast and saturation by factors in [1 − 0.8 s, 1 + 0.8 s] and turns the hue by up to 0.2 s of a full turn; the label gives the brightness factor and the hue turn. Cutout writes a grey square at a uniform centre. RandAugment applies N operations drawn uniformly from 14, all at magnitude M, where M = 10 is the largest setting AutoAugment used. The mask view shows the per-pixel classes, which geometric augmentations move by nearest-neighbour sampling so that every pixel keeps a valid class.`}
+      caption={`A ${SIZE} × ${SIZE} image of two shapes with their bounding boxes (pink), and ${COPIES} copies under one augmentation, each with its own random draw, written under it. Flips and padded crops move the boxes with the pixels; a padded crop fills the uncovered border with zeros. A random resized crop takes a window of random area and aspect ratio (its size and top-left corner are written under it) and stretches it to the full image. A rotation turns the image about its centre; each box becomes the smallest upright box around its turned corners, which is looser than the box of the turned shape. Colour jitter scales brightness, contrast and saturation by factors in $[1 - 0.8s, 1 + 0.8s]$ and turns the hue by up to $0.2s$ of a full turn; the label gives the brightness factor and the hue turn. Cutout writes a grey square at a uniform centre. RandAugment applies $N$ operations drawn uniformly from 14, all at magnitude $M$, where $M = 10$ is the largest setting AutoAugment used. The mask view shows the per-pixel classes, which geometric augmentations move by nearest-neighbour sampling so that every pixel keeps a valid class.`}
       controls={
         <>
           <Select

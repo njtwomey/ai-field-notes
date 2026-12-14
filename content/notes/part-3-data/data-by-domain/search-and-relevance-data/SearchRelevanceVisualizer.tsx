@@ -85,7 +85,7 @@ export function SearchRelevanceVisualizer() {
         [
           lines([
             {
-              name: 'Examination P(Examined | k)',
+              name: 'Examination $P(\\text{examined} \\mid k)$',
               x: results.ranks,
               y: results.examinationProb,
               colour: tokens.tab0,
@@ -94,7 +94,7 @@ export function SearchRelevanceVisualizer() {
           ]),
           points([
             {
-              name: 'Observed Click P(Click | k)',
+              name: 'Observed Click $P(\\text{click} \\mid k)$',
               x: results.ranks,
               y: results.clickProb,
               colour: tokens.tab1,
@@ -134,7 +134,7 @@ export function SearchRelevanceVisualizer() {
             options={MODEL_TYPE_OPTIONS}
           />
           <NumberField
-            label="user browsing persistence (continuation probability gamma)"
+            label="user browsing persistence (continuation probability $\gamma$)"
             value={values.persistenceGamma}
             onChange={(v) => set({ persistenceGamma: v })}
             min={0.4}

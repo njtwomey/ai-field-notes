@@ -90,7 +90,7 @@ export function SelectiveLabelsVisualizer() {
         [
           lines([
             {
-              name: 'Latent Population Truth P(Default | X)',
+              name: 'Latent Population Truth $P(\\text{default} \\mid X)$',
               x: results.scores,
               y: results.trueDefaultProb,
               colour: t.tab0,
@@ -99,7 +99,7 @@ export function SelectiveLabelsVisualizer() {
           ]),
           lines([
             {
-              name: 'Approval Threshold Cutoff (tau)',
+              name: 'Approval Threshold Cutoff ($\\tau$)',
               x: results.cutoffX,
               y: results.cutoffY,
               colour: t.tab2,
@@ -146,7 +146,7 @@ export function SelectiveLabelsVisualizer() {
       width="fill"
       height="auto"
       title="The Selective Labels Dilemma: Missing Outcomes on Rejected Applications"
-      caption="Under selective labels, outcome Y (loan default) is observed only for applicants who passed the approval threshold tau. Training exclusively on approved cases blinds the model to the unobserved counterfactual default rate of rejected applicants, leading to severe evaluation and policy skew."
+      caption="The default probability of loan applicants against their underwriting score (blue line), with the approval cutoff $\tau$ (green, dashed). In the selective-labels view only approved applicants, those at or above $\tau$, have observed outcomes (blue markers); below $\tau$ nothing is observed, so a model trained on these labels never sees the high default rates of the rejected. The exploration view approves a random fraction $\epsilon$ of the rejected applicants, whose outcomes reveal the default rate below $\tau$ (orange markers). The readouts give the approval rate and the default rates of the approved and rejected pools."
       controls={
         <>
           <Select
@@ -156,7 +156,7 @@ export function SelectiveLabelsVisualizer() {
             onChange={(v) => set({ viewMode: v })}
           />
           <NumberField
-            label="underwriting score approval threshold tau (applicants below tau rejected)"
+            label="underwriting score approval threshold $\tau$ (applicants below $\tau$ rejected)"
             value={values.approvalCutoff}
             onChange={(v) => set({ approvalCutoff: v })}
             min={520}
@@ -165,7 +165,7 @@ export function SelectiveLabelsVisualizer() {
             integer
           />
           <NumberField
-            label="randomized exploration pass rate on rejected pool (epsilon)"
+            label="randomized exploration pass rate on rejected pool $\epsilon$"
             value={values.explorationRate}
             onChange={(v) => set({ explorationRate: v })}
             min={0.0}

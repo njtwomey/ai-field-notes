@@ -112,7 +112,10 @@ export function DataLoadingShufflingVisualizer() {
             strategy === 'shuffle_window'
               ? 'Autocorrelation decay across batch lags'
               : 'Padding waste reduction as length buckets increase',
-          x: { label: strategy === 'shuffle_window' ? 'batch lag distance' : 'length bucket count K', limits: [1, 16] },
+          x: {
+            label: strategy === 'shuffle_window' ? 'batch lag distance' : 'length bucket count $K$',
+            limits: [1, 16],
+          },
           y: {
             label: strategy === 'shuffle_window' ? 'sample autocorrelation (%)' : 'padding token overhead (%)',
             limits: [0, 65],
@@ -127,7 +130,7 @@ export function DataLoadingShufflingVisualizer() {
       width="fill"
       height="auto"
       title="Training loader dynamics: length bucketing, padding waste, and shuffle buffers"
-      caption="Dynamics of data loader optimization in deep learning pipelines. In variable-length sequence models (transformers, speech architectures), naive random batching pads every sequence to the maximum length in that batch, squandering over 55% of accelerator FLOPs on uninformative pad tokens. Length bucketing sorts samples into discrete length bins, reducing padding waste below 8% and yielding a >2x training speedup. In streaming sharded loaders, shuffle buffer capacity dictates how rapidly batch autocorrelation decays toward ideal uniform permutations."
+      caption="One field, read according to the selector, with illustrative curves; the marker shows the chosen setting. Length bucketing: the share of padding tokens against the number of length buckets $K$ (blue), falling from 60% with one bucket towards 5%; at the default $K = 8$ it is 15%. Naive batching: padding stays near 58% whatever the field (orange). Shuffle buffer: the autocorrelation between batches against their lag (blue), whose decay rate the field sets."
       controls={
         <>
           <Select
@@ -137,7 +140,7 @@ export function DataLoadingShufflingVisualizer() {
             onChange={(v) => set({ strategy: v })}
           />
           <NumberField
-            label="bucketing granularity (number of discrete length bins K)"
+            label="bucketing granularity (number of discrete length bins $K$)"
             value={parameterLevel}
             onChange={(v) => set({ parameterLevel: v })}
             min={1}

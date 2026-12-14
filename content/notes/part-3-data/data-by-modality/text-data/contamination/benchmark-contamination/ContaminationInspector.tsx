@@ -114,7 +114,7 @@ export function ContaminationInspector() {
         {
           figure: fig,
           title: 'overlap decay as n-gram length increases',
-          x: { label: 'n-gram length n', limits: [2, 15] },
+          x: { label: '$n$-gram length $n$', limits: [2, 15] },
           y: { label: 'benchmark n-gram overlap rate', limits: [0, 1] },
         },
       ),
@@ -126,12 +126,12 @@ export function ContaminationInspector() {
       width="fill"
       height="auto"
       title="Benchmark contamination detection by n-gram overlap"
-      caption="Overlap fraction between a test benchmark prompt and three candidate training documents as n-gram length n varies from 2 to 15. Common vocabulary causes clean text to share 2-grams and 3-grams by coincidence, but overlap collapses to zero for n ≥ 5. Verbatim contamination retains high overlap even at n = 8 or n = 13. Drag the n-gram handle to observe the sensitivity of contamination auditing."
+      caption="Overlap fraction between a test benchmark prompt and three candidate training documents as $n$-gram length $n$ varies from 2 to 15. Common vocabulary causes clean text to share 2-grams and 3-grams by coincidence, but overlap collapses to zero for $n \ge 5$. Verbatim contamination retains high overlap even at $n = 8$ or $n = 13$. Drag the n-gram handle to observe the sensitivity of contamination auditing."
       controls={
         <>
           <Select label="training document" value={docKey} options={DOC_OPTIONS} onChange={(v) => set({ docKey: v })} />
           <NumberField
-            label="n-gram length n"
+            label="n-gram length $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -167,7 +167,7 @@ export function ContaminationInspector() {
             min={2}
             max={15}
             step={1}
-            label={`n=${n}`}
+            label={`$n = ${n}$`}
           />
         }
       />

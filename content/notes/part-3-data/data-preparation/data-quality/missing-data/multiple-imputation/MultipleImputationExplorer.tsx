@@ -116,15 +116,27 @@ export function MultipleImputationExplorer() {
             },
           ]),
           points([
-            { name: 'imputation point estimates Q̂^(m)', x: results.impX, y: results.impY, colour: t.tab1, size: 5 },
-            { name: 'pooled point estimate Q̄', x: results.pooledX, y: results.pooledY, colour: t.tab0, size: 7 },
+            {
+              name: 'imputation point estimates $\\hat{Q}^{(m)}$',
+              x: results.impX,
+              y: results.impY,
+              colour: t.tab1,
+              size: 5,
+            },
+            {
+              name: 'pooled point estimate $\\bar{Q}$',
+              x: results.pooledX,
+              y: results.pooledY,
+              colour: t.tab0,
+              size: 7,
+            },
           ]),
         ],
         {
           figure: fig,
           title: 'Individual imputation estimates vs Rubin pooled inference',
-          x: { label: 'imputation dataset m (1..M) and pooled estimate', limits: [0.5, results.maxX] },
-          y: { label: 'parameter estimate Q̂ (with 95% CI)', limits: [1.0, 3.0] },
+          x: { label: 'imputation dataset $m$ ($1, \\dots, M$) and pooled estimate', limits: [0.5, results.maxX] },
+          y: { label: 'parameter estimate $\\hat{Q}$ (with 95% CI)', limits: [1.0, 3.0] },
         },
       ),
     [results, t],
@@ -135,11 +147,11 @@ export function MultipleImputationExplorer() {
       width="fill"
       height="auto"
       title="Rubin's pooling rules and total variance decomposition"
-      caption="Across M completed datasets, substantive estimates Q̂^(m) fluctuate around the pooled mean. Each individual imputation reports an overly optimistic confidence interval based strictly on within-imputation variance Ū. Rubin's rules expand the pooled confidence interval by adding between-imputation variance (1 + 1/M)B, faithfully propagating missing-data uncertainty into the final inference."
+      caption="The estimates $\hat{Q}^{(m)}$ from $M$ imputed datasets, each with its 95% confidence interval from the within-imputation variance alone (orange), and the pooled estimate $\bar{Q}$ with Rubin's interval (blue, at the right). Rubin's rules add the between-imputation variance $(1 + 1/M)B$ to the mean within-imputation variance $\bar{U}$, so the pooled interval carries the uncertainty that the missing data add; a single imputation's interval leaves it out. The estimates are illustrative draws around a true value of 2, with a spread between imputations that grows with the missingness fraction."
       controls={
         <>
           <NumberField
-            label="imputations M"
+            label="imputations $M$"
             value={values.M}
             onChange={(v) => set({ M: v })}
             min={2}
@@ -165,10 +177,10 @@ export function MultipleImputationExplorer() {
         </>
       }
       readouts={[
-        { label: 'pooled estimate Q̄', value: results.qBar.toFixed(3) },
-        { label: 'total SE √T', value: results.seTotal.toFixed(3) },
-        { label: 'within SE √Ū', value: results.seWithin.toFixed(3) },
-        { label: 'between SE √((1+1/M)B)', value: results.seBetween.toFixed(3) },
+        { label: 'pooled estimate $\\bar{Q}$', value: results.qBar.toFixed(3) },
+        { label: 'total SE $\\sqrt{T}$', value: results.seTotal.toFixed(3) },
+        { label: 'within SE $\\sqrt{\\bar{U}}$', value: results.seWithin.toFixed(3) },
+        { label: 'between SE $\\sqrt{(1 + 1/M)B}$', value: results.seBetween.toFixed(3) },
         { label: 'missing info (FMI)', value: `${(results.fmi * 100).toFixed(1)}%` },
       ]}
     >

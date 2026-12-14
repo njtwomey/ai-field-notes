@@ -171,7 +171,7 @@ export function MultiTableDataVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="root parent entities N_users"
+            label="root parent entities $N_{\mathrm{users}}$"
             value={entityCount}
             onChange={(v) => set({ entityCount: v })}
             min={100}
@@ -179,7 +179,7 @@ export function MultiTableDataVisualizer() {
             step={50}
           />
           <NumberField
-            label="child branching factor k"
+            label="child branching factor $k$"
             value={fanoutFactor}
             onChange={(v) => set({ fanoutFactor: v })}
             min={2}

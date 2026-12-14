@@ -20,9 +20,9 @@ export function MixtureWeights() {
     const tempered = temperatureWeights(SIZES, temperature)
     const unimax = unimaxWeights(SIZES, budget, maxEpochs)
     return [
-      { name: 'proportional (T = 1)', weights: proportional, colour: t.tab0 },
-      { name: `temperature T = ${formatNumber(temperature)}`, weights: tempered, colour: t.tab1 },
-      { name: `UniMax, N = ${maxEpochs}`, weights: unimax, colour: t.tab2 },
+      { name: 'proportional ($T = 1$)', weights: proportional, colour: t.tab0 },
+      { name: `temperature $T = ${formatNumber(temperature)}$`, weights: tempered, colour: t.tab1 },
+      { name: `UniMax, $N = ${maxEpochs}$`, weights: unimax, colour: t.tab2 },
     ].map((m) => ({ ...m, epochs: epochsPerDomain(m.weights, SIZES, budget) }))
   }, [temperature, maxEpochs, budget, t])
 
@@ -39,7 +39,7 @@ export function MixtureWeights() {
           figure: f,
           title: 'share of training tokens',
           x: { label: 'domain' },
-          y: { label: 'sampling weight αₖ', limits: [0, 1] },
+          y: { label: 'sampling weight $\\alpha_k$', limits: [0, 1] },
         },
       ),
     [methods],
@@ -54,7 +54,12 @@ export function MixtureWeights() {
             methods.map((m) => ({ name: m.name, values: m.epochs, colour: m.colour })),
           ),
         ],
-        { figure: f, title: 'passes over each domain', x: { label: 'domain' }, y: { label: 'epochs αₖ D / Uₖ' } },
+        {
+          figure: f,
+          title: 'passes over each domain',
+          x: { label: 'domain' },
+          y: { label: 'epochs $\\alpha_k D / U_k$' },
+        },
       ),
     [methods],
   )
@@ -66,7 +71,7 @@ export function MixtureWeights() {
       width="fill"
       height="auto"
       title="Mixture weights and the repetition they cause"
-      caption={`Four domains with 1000, 200, 50 and 10 billion unique tokens, and a training budget of D = ${formatNumber(budget)} billion tokens. Proportional sampling (T = 1) gives maths ${formatNumber(100 * (methods[0]?.weights[3] ?? 0))}% of the tokens. Temperature sampling raises each size to the power 1/T before normalising: it raises the share of small domains and, with it, the number of passes over them. UniMax spreads the budget as evenly as it can over the domains, with no domain repeated more than N times; the share a capped domain cannot use goes to the larger ones. Muennighoff et al. found up to about four epochs nearly as useful as fresh data.`}
+      caption={`Four domains with 1000, 200, 50 and 10 billion unique tokens, and a training budget of $D = ${formatNumber(budget)}$ billion tokens. Left: the share of training tokens each domain receives under each scheme; right: the number of passes over each domain. Proportional sampling ($T = 1$) gives maths ${formatNumber(100 * (methods[0]?.weights[3] ?? 0))}% of the tokens. Temperature sampling raises each size to the power $1/T$ before normalising: it raises the share of small domains and, with it, the number of passes over them. UniMax spreads the budget as evenly as it can over the domains, with no domain repeated more than $N$ times; the share a capped domain cannot use goes to the larger ones. Muennighoff et al. found up to about four epochs nearly as useful as fresh data.`}
       controls={
         <>
           <NumberField

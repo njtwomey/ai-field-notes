@@ -44,12 +44,12 @@ function analyse(
   x: number[],
   basis: BasisId,
 ): { c: number[]; synth: (c: number[]) => number[]; name: (j: number) => string } {
-  if (basis === 'spikes') return { c: x, synth: (c) => c, name: (j) => `spike at i = ${j}` }
+  if (basis === 'spikes') return { c: x, synth: (c) => c, name: (j) => `spike at $i = ${j}$` }
   if (basis === 'cosines')
     return {
       c: toFlat(dct(x, 2, { norm: 'ortho' })),
       synth: (c) => toFlat(idct(c, 2, { norm: 'ortho' })),
-      name: (j) => `cosine k = ${j}`,
+      name: (j) => `cosine $k = ${j}$`,
     }
   // omai lists [approximation, coarsest detail, …, finest detail]; the coefficients here run approximation, then the
   // details from the finest to the coarsest.
@@ -70,7 +70,7 @@ function analyse(
     let at = 1
     for (let level = 1; level < parts.length; level++) {
       const len = parts[level].length
-      if (j < at + len) return `Haar, width ${2 ** level}, at i = ${(j - at) * 2 ** level}`
+      if (j < at + len) return `Haar, width ${2 ** level}, at $i = ${(j - at) * 2 ** level}$`
       at += len
     }
     return `Haar ${j}`
@@ -141,7 +141,7 @@ export function BasisSparsity() {
           ]),
           points([{ name: 'samples', x: T, y: x, colour: tk.muted, size: 3 }]),
         ],
-        { figure: fig, x: { label: 'sample i', limits: [0, N - 1] }, y: { label: 'value' } },
+        { figure: fig, x: { label: 'sample $i$', limits: [0, N - 1] }, y: { label: 'value' } },
       ),
     [x, approx, s, shown, slots, tk],
   )
@@ -161,7 +161,7 @@ export function BasisSparsity() {
         ],
         {
           figure: fig,
-          x: { label: 'terms kept s', limits: [0, N] },
+          x: { label: 'terms kept $s$', limits: [0, N] },
           y: { label: 'relative error', scale: 'log', limits: [1e-4, 1] },
         },
       ),
@@ -190,7 +190,7 @@ export function BasisSparsity() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'sample i', limits: [0, N - 1] },
+          x: { label: 'sample $i$', limits: [0, N - 1] },
           y: { label: 'atoms used, largest coefficient first', limits: [-(atoms.length - 1) - 0.6, 0.9] },
         },
       ),
@@ -202,7 +202,7 @@ export function BasisSparsity() {
       width="fill"
       height="auto"
       title="The same signal is sparse in one basis and dense in another"
-      caption="Left: a signal of 64 samples (grey) and its best approximation with s terms of the chosen basis, the s coefficients of largest magnitude. Right: the relative error of the best s-term approximation in each orthonormal basis, the root of the energy left in the dropped coefficients. Drag the vertical line to change s. Below: the atoms of the chosen basis that the approximation uses, each multiplied by its coefficient and scaled to fit its row, largest coefficient first (at most eight); the approximation on the left is the sum of all s kept atoms. The smooth signal needs few cosines, the steps few Haar wavelets, the spikes few spikes. No basis serves the smooth signal with spikes added: its error falls slowly in all three."
+      caption="Left: a signal of 64 samples (grey) and its best approximation with $s$ terms of the chosen basis, the $s$ coefficients of largest magnitude. Right: the relative error of the best $s$-term approximation in each orthonormal basis, the root of the energy left in the dropped coefficients. Drag the vertical line to change $s$. Below: the atoms of the chosen basis that the approximation uses, each multiplied by its coefficient and scaled to fit its row, largest coefficient first (at most eight); the approximation on the left is the sum of all $s$ kept atoms. The smooth signal needs few cosines, the steps few Haar wavelets, the spikes few spikes. No basis serves the smooth signal with spikes added: its error falls slowly in all three."
       controls={
         <>
           <Select
@@ -219,7 +219,7 @@ export function BasisSparsity() {
             options={BASES.map((b) => ({ value: b.id, label: b.label }))}
           />
           <NumberField
-            label="terms kept s"
+            label="terms kept $s$"
             value={s}
             onChange={(v) => set({ s: v })}
             min={1}

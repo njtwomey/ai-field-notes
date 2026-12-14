@@ -63,7 +63,12 @@ export function SyncByCrossCorrelation() {
             { name: 'sensor B', x: view.ts, y: view.b, colour: tk.tab1 },
           ]),
         ],
-        { figure: fig, title: 'raw streams', x: { label: 'sample t', limits: [0, SHOWN - 1] }, y: { label: 'value' } },
+        {
+          figure: fig,
+          title: 'raw streams',
+          x: { label: 'sample $t$', limits: [0, SHOWN - 1] },
+          y: { label: 'value' },
+        },
       ),
     [view, tk],
   )
@@ -72,22 +77,22 @@ export function SyncByCrossCorrelation() {
       cartesian(
         [
           histogram(view.k, {
-            name: 'r(k)',
+            name: '$r(k)$',
             bins: view.k.flatMap((k) => [k - 0.4, k + 0.4]),
             weights: view.r,
             colour: tk.tab2,
             opacity: 1,
           }),
           referenceLines(
-            { x: [{ value: view.best, label: `k = ${view.best}` }] },
+            { x: [{ value: view.best, label: `$k = ${view.best}$` }] },
             { colour: tk.muted, dash: 'dashed' },
           ),
         ],
         {
           figure: fig,
           title: 'cross-correlation',
-          x: { label: 'lag k (samples)', limits: [-MAX_LAG - 1, MAX_LAG + 1] },
-          y: { label: 'r(k)', limits: [-1, 1] },
+          x: { label: 'lag $k$ (samples)', limits: [-MAX_LAG - 1, MAX_LAG + 1] },
+          y: { label: '$r(k)$', limits: [-1, 1] },
         },
       ),
     [view, tk],
@@ -104,7 +109,7 @@ export function SyncByCrossCorrelation() {
         {
           figure: fig,
           title: 'after alignment',
-          x: { label: 'sample t', limits: [0, SHOWN - 1] },
+          x: { label: 'sample $t$', limits: [0, SHOWN - 1] },
           y: { label: 'value' },
         },
       ),
@@ -115,7 +120,7 @@ export function SyncByCrossCorrelation() {
       width="fill"
       height="auto"
       title="Aligning two streams by cross-correlation"
-      caption="Sensor A records a process; sensor B records a smoothed copy of it some samples later, with its own noise. Top: the raw streams, offset in time. Bottom left: their cross-correlation r(k) at each lag k; the peak is the lag at which B best matches A. The smoothing filter adds one sample of delay, so the peak sits at the true delay plus one. Bottom right: B moved back by the estimated lag, on top of A. The signal itself has a standard deviation of about 6. While the noise is no larger than that, the peak stays at the right lag and only its height falls; at several times that size the peak flattens and the estimate wanders."
+      caption="Sensor A records a process; sensor B records a smoothed copy of it some samples later, with its own noise. Top: the raw streams, offset in time. Bottom left: their cross-correlation $r(k)$ at each lag $k$; the peak is the lag at which B best matches A. The smoothing filter adds one sample of delay, so the peak sits at the true delay plus one. Bottom right: B moved back by the estimated lag, on top of A. The signal itself has a standard deviation of about 6. While the noise is no larger than that, the peak stays at the right lag and only its height falls; at several times that size the peak flattens and the estimate wanders."
       controls={
         <>
           <NumberField

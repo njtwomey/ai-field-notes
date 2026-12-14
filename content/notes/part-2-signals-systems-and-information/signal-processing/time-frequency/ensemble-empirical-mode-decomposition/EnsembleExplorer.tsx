@@ -102,7 +102,7 @@ export function EnsembleExplorer() {
     }
   }, [values.method, values.epsilon, values.trials])
 
-  const signal = useMemo((): Trace[] => [{ name: 'x', y: Array.from(X), muted: false }], [])
+  const signal = useMemo((): Trace[] => [{ name: '$x$', y: Array.from(X), muted: false }], [])
   const panels = useMemo(
     () =>
       r.d.imfs.slice(0, SHOWN).map((c, i) => {
@@ -120,7 +120,7 @@ export function EnsembleExplorer() {
       width="fill"
       height="auto"
       title="Noise cures mode mixing"
-      caption="The signal is a slow sine plus two short bursts of a fast sine. Grey lines show the true bursts and the true slow sine behind the IMF that matches each best. Plain EMD puts the bursts and pieces of the slow sine into the same first IMF. Ensemble EMD adds white noise of standard deviation ε times the signal's, decomposes each noisy copy with 10 sifts per IMF, and averages; the bursts then stay in one IMF and the slow sine in another. Its reconstruction error is the averaged noise, which falls as one over the square root of the ensemble size. CEEMDAN reconstructs the signal to rounding error."
+      caption="The signal is a slow sine plus two short bursts of a fast sine. Grey lines show the true bursts and the true slow sine behind the IMF that matches each best. Plain EMD puts the bursts and pieces of the slow sine into the same first IMF. Ensemble EMD adds white noise of standard deviation $\varepsilon$ times the signal's, decomposes each noisy copy with 10 sifts per IMF, and averages; the bursts then stay in one IMF and the slow sine in another. Its reconstruction error is the averaged noise, which falls as one over the square root of the ensemble size. CEEMDAN reconstructs the signal to rounding error."
       controls={
         <>
           <Choice
@@ -131,7 +131,7 @@ export function EnsembleExplorer() {
             width="auto"
           />
           <NumberField
-            label="noise level ε"
+            label="noise level $\varepsilon$"
             value={values.epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0.02}

@@ -124,7 +124,7 @@ export function DataStoragePipelineVisualizer() {
       width="fill"
       height="auto"
       title="Storage format layout and data pipeline throughput dynamics"
-      caption="Evaluating storage layouts and data pipeline throughput. Sequential sharded formats (WebDataset / TFRecord) maximize linear streaming bandwidth from local NVMe or cloud object storage, bypassing random IOPS bottlenecks to prevent GPU starvation (Mohan et al. 2021). Columnar formats (Apache Parquet) excel at feature engineering via column projection and dictionary compression. Text formats (JSON Lines, CSV) incur severe CPU parsing overheads, bottlenecking modern accelerators even with multiple worker processes."
+      caption="Ingest throughput against the number of prefetch workers for the chosen storage format (blue), from illustrative per-worker rates of 180 MB/s for sharded sequential records, 140 for chunked arrays, 120 for columnar files and 28 for text records, less a coordination cost of 4% per extra worker; the marker shows the chosen number of workers. Sharded records stream fastest and meet an accelerator demand of 1,200 MB/s with 9 workers. Text records, which must be parsed row by row, reach only 280 MB/s with 16 workers, and the readouts show the accelerator idle most of the time."
       controls={
         <>
           <Select

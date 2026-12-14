@@ -140,7 +140,7 @@ export function MeasurementScalesVisualizer() {
       width="fill"
       height="auto"
       title="Stevens' Measurement Scales and Admissible Mathematical Operations"
-      caption="Nominal and ordinal scales do not support arithmetic subtraction or Euclidean distances. Monotonic transformations leave median and rank order invariant but warp arithmetic means, while circular quantities require trigonometric projections to avoid 23-hour boundary discontinuities."
+      caption="Two demonstrations, chosen with the selector, that share one field. Ordinal: five ranks transformed by $f(x) = x^k$ (blue line, orange markers); any $k > 0$ keeps the order of the ranks, so the median stays the middle rank, but the mean of the transformed values changes with $k$. Circular: the distance of each hour of the day from a reference hour, 5.75 times the field's value rounded to a whole hour, measured along a line (green, dashed) and around the clock (blue); along the line 23:00 and 00:00 are 23 hours apart, around the clock 1 hour. Encoding the hour $h$ as $(\sin(2\pi h / 24), \cos(2\pi h / 24))$ keeps such neighbouring hours close."
       controls={
         <>
           <Select

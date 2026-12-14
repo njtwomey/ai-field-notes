@@ -164,7 +164,7 @@ export function CausalDiscoveryVisualizer() {
       width="fill"
       height="auto"
       title="Algorithmic Causal Discovery Explorer"
-      caption="Evaluating causal structure estimation: PC algorithm collider orientation via conditioning, LiNGAM non-Gaussian residual independence testing, and NOTEARS continuous acyclic optimization."
+      caption="Three causal discovery principles, chosen with the selector, drawn from illustrative points (blue) and reference lines (green, dashed). Collider: two causes $X_1$ and $X_2$ of a common effect $Z$ are independent, but within a slice of fixed $Z$ they are strongly negatively related, which is how the PC algorithm orients $X_1 \to Z \leftarrow X_2$. LiNGAM: regressing the cause on the effect leaves a residual whose spread changes with $Y$, so the residual is not independent of the regressor and the reverse direction is rejected. NOTEARS: as the $L_1$ penalty $\lambda$ grows, the weight of a spurious edge (blue) falls to zero while the true edge (green, dashed) keeps most of its weight; the $\lambda$ field moves only the readouts."
       controls={
         <>
           <Select

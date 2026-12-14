@@ -23,10 +23,10 @@ const SAMPLINGS: { value: Sampling; label: string }[] = [
   { value: 'even', label: 'evenly spaced' },
 ]
 const METHODS: { value: Method; label: string }[] = [
-  { value: 'bp', label: 'basis pursuit (least ℓ1)' },
+  { value: 'bp', label: 'basis pursuit (least $\\ell_1$)' },
   { value: 'omp', label: 'orthogonal matching pursuit' },
   { value: 'iht', label: 'iterative hard thresholding (knows s)' },
-  { value: 'l2', label: 'least energy (least ℓ2)' },
+  { value: 'l2', label: 'least energy (least $\\ell_2$)' },
 ]
 
 /** An s-sparse DCT spectrum and m sample times, random or evenly spaced, from one seed. */
@@ -105,7 +105,7 @@ export function FewSamples() {
           ]),
           points([{ name: 'samples', x: p.times, y: p.y, colour: tk.fg, size: 8 }]),
         ],
-        { figure: fig, x: { label: 'time sample i', limits: [-1, N] }, y: { label: 'signal', limits: [-lim, lim] } },
+        { figure: fig, x: { label: 'time sample $i$', limits: [-1, N] }, y: { label: 'signal', limits: [-lim, lim] } },
       ),
     [p, xh, lim, tk],
   )
@@ -122,7 +122,11 @@ export function FewSamples() {
           }),
           points([{ name: 'true', x: truthK, y: truthK.map((k) => p.c[k]), colour: tk.fg, size: 7 }]),
         ],
-        { figure: fig, x: { label: 'DCT index k', limits: [-1, N] }, y: { label: 'coefficient', limits: [-top, top] } },
+        {
+          figure: fig,
+          x: { label: 'DCT index $k$', limits: [-1, N] },
+          y: { label: 'coefficient', limits: [-top, top] },
+        },
       ),
     [ch, truthK, p, top, tk],
   )
@@ -132,11 +136,11 @@ export function FewSamples() {
       width="fill"
       height="auto"
       title="A whole signal from a few samples"
-      caption="A signal of 128 samples made of s cosines (its DCT has s non-zero coefficients) is observed only at the m dots. Top: the true signal (grey) and the reconstruction (blue). Bottom: the true DCT coefficients (dots) and the recovered ones (bars). Basis pursuit and orthogonal matching pursuit recover the signal exactly once m is a few times s, even though most cosines oscillate faster than the dots could follow if they were evenly spaced. The least-energy solution never does: it is zero at every unobserved time. Switch to evenly spaced samples and raise the seed to see the regular pattern fail more often."
+      caption="A signal of 128 samples made of $s$ cosines (its DCT has $s$ non-zero coefficients) is observed only at the $m$ dots. Top: the true signal (grey) and the reconstruction (blue). Bottom: the true DCT coefficients (dots) and the recovered ones (bars). Basis pursuit and orthogonal matching pursuit recover the signal exactly once $m$ is a few times $s$, even though most cosines oscillate faster than the dots could follow if they were evenly spaced. The least-energy solution never does: it is zero at every unobserved time. Switch to evenly spaced samples and raise the seed to see the regular pattern fail more often."
       controls={
         <>
           <NumberField
-            label="samples m"
+            label="samples $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={4}
@@ -145,7 +149,7 @@ export function FewSamples() {
             ladder={[16, 24, 32, 48, 64]}
           />
           <NumberField
-            label="cosines s"
+            label="cosines $s$"
             value={s}
             onChange={(v) => set({ s: v })}
             min={1}
@@ -159,7 +163,7 @@ export function FewSamples() {
         </>
       }
       readouts={[
-        { label: 'm / n', value: formatNumber(m / N) },
+        { label: '$m / n$', value: formatNumber(m / N) },
         { label: 'relative error', value: err < 1e-6 ? '< 10⁻⁶' : formatNumber(err) },
         { label: 'non-zero coefficients', value: `${nonzero} (true ${s})` },
       ]}

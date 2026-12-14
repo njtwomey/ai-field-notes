@@ -104,15 +104,23 @@ export function WhiteningPanels() {
   const t = useTokens()
   const buildRaw = useCallback(
     (fig: Figure) =>
-      panel(fig, t, { title: 'centred rows', rows: view.raw, x: ['x₁', [-7, 7]], y: ['x₂', [-5, 5]], axes: view.axes }),
+      panel(fig, t, {
+        title: 'centred rows',
+        rows: view.raw,
+        x: ['$x_1$', [-7, 7]],
+        y: ['$x_2$', [-5, 5]],
+        axes: view.axes,
+      }),
     [view, t],
   )
   const buildPca = useCallback(
-    (fig: Figure) => panel(fig, t, { title: 'PCA-whitened', rows: view.pca, x: ['z₁', [-4, 4]], y: ['z₂', [-4, 4]] }),
+    (fig: Figure) =>
+      panel(fig, t, { title: 'PCA-whitened', rows: view.pca, x: ['$z_1$', [-4, 4]], y: ['$z_2$', [-4, 4]] }),
     [view, t],
   )
   const buildZca = useCallback(
-    (fig: Figure) => panel(fig, t, { title: 'ZCA-whitened', rows: view.zca, x: ['z₁', [-4, 4]], y: ['z₂', [-4, 4]] }),
+    (fig: Figure) =>
+      panel(fig, t, { title: 'ZCA-whitened', rows: view.zca, x: ['$z_1$', [-4, 4]], y: ['$z_2$', [-4, 4]] }),
     [view, t],
   )
   return (
@@ -120,11 +128,11 @@ export function WhiteningPanels() {
       width="fill"
       height="auto"
       title="PCA and ZCA whitening of the same rows"
-      caption="Left: 300 rows from a two-dimensional normal distribution with the chosen standard deviations and correlation, centred, with the principal axes drawn two standard deviations long. Middle: PCA whitening rotates the rows onto the principal axes and divides each axis by its standard deviation. Right: ZCA whitening does the same and then rotates back to the original axes. Both clouds have identity covariance; the three coloured rows show that PCA whitening turns and may flip the picture while ZCA whitening keeps each row near where it started. A regulariser ε above 0 shrinks the low-variance axis less than full whitening would, so the whitened cloud stays elongated."
+      caption="Left: 300 rows from a two-dimensional normal distribution with the chosen standard deviations and correlation, centred, with the principal axes drawn two standard deviations long. Middle: PCA whitening rotates the rows onto the principal axes and divides each axis by its standard deviation. Right: ZCA whitening does the same and then rotates back to the original axes. Both clouds have identity covariance; the three coloured rows show that PCA whitening turns and may flip the picture while ZCA whitening keeps each row near where it started. A regulariser $\epsilon$ above 0 shrinks the low-variance axis less than full whitening would, so the whitened cloud stays elongated."
       controls={
         <>
           <NumberField
-            label="standard deviation of x₁"
+            label="standard deviation of $x_1$"
             value={sd1}
             onChange={(v) => set({ sd1: v })}
             min={0.3}
@@ -132,7 +140,7 @@ export function WhiteningPanels() {
             step={0.1}
           />
           <NumberField
-            label="standard deviation of x₂"
+            label="standard deviation of $x_2$"
             value={sd2}
             onChange={(v) => set({ sd2: v })}
             min={0.3}
@@ -140,7 +148,7 @@ export function WhiteningPanels() {
             step={0.1}
           />
           <NumberField
-            label="correlation ρ"
+            label="correlation $\rho$"
             value={rho}
             onChange={(v) => set({ rho: v })}
             min={-0.95}
@@ -148,7 +156,7 @@ export function WhiteningPanels() {
             step={0.05}
           />
           <NumberField
-            label="regulariser ε"
+            label="regulariser $\epsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0}

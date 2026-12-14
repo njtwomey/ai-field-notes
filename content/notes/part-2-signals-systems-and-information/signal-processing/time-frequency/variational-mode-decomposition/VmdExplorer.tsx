@@ -159,7 +159,7 @@ export function VmdExplorer() {
     (fig: Figure) => {
       const iterations = Array.from({ length: full.omega.length }, (_, i) => i)
       const curves = Array.from({ length: K }, (_, k): Curve => ({
-        name: `ω${k + 1}`,
+        name: `$\\omega_{${k + 1}}$`,
         x: iterations,
         y: full.omega.map((o) => o[k]),
         colour: slotColour(tokens, k),
@@ -178,7 +178,7 @@ export function VmdExplorer() {
       width="fill"
       height="auto"
       title="VMD, one ADMM iteration at a time"
-      caption="Top left: the magnitude spectrum of the mirrored signal (grey) and of each mode after the chosen iteration, with a vertical line at each centre frequency. Top right: the centre frequencies over the iterations, starting spread evenly over [0, 0.5); drag the vertical line to step through them. Bottom: the modes. With the right number of modes the centre frequencies lock onto the tones within a few iterations. Too few modes and a tone is dropped (the widget runs without the reconstruction constraint, τ = 0); too many and a tone is split between two modes. VMD separates the two tones at 0.10 and 0.12 cycles per sample, which EMD returns as one IMF. A small α widens the filters and lets the noise into every mode."
+      caption="Top left: the magnitude spectrum of the mirrored signal (grey) and of each mode after the chosen iteration, with a vertical line at each centre frequency. Top right: the centre frequencies over the iterations, starting spread evenly over [0, 0.5); drag the vertical line to step through them. Bottom: the modes. With the right number of modes the centre frequencies lock onto the tones within a few iterations. Too few modes and a tone is dropped (the widget runs without the reconstruction constraint, $\tau = 0$); too many and a tone is split between two modes. VMD separates the two tones at 0.10 and 0.12 cycles per sample, which EMD returns as one IMF. A small $\alpha$ widens the filters and lets the noise into every mode."
       playback={walk}
       controls={
         <>
@@ -190,7 +190,7 @@ export function VmdExplorer() {
             width="auto"
           />
           <NumberField
-            label="modes K"
+            label="modes $K$"
             value={values.K}
             onChange={(v) => set({ K: v })}
             min={1}
@@ -199,7 +199,7 @@ export function VmdExplorer() {
             ladder={[1, 2, 3, 4, 5]}
           />
           <NumberField
-            label="bandwidth penalty α"
+            label="bandwidth penalty $\alpha$"
             value={values.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}

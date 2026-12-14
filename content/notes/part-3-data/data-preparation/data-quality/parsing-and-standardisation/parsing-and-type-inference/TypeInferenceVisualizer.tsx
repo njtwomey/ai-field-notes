@@ -80,7 +80,7 @@ export function TypeInferenceVisualizer() {
       width="fill"
       height="auto"
       title="Silent data corruption across type inference paradigms"
-      caption="Evaluating raw CSV parsing hazards. A naive heuristic parser guesses column types from string patterns: it strips leading zeros from ID strings, converts the ISO country code 'NA' (Namibia) into a missing null, treats the hardware error sentinel -999 as a genuine physical measurement, and falls back to slow Python object strings when encountering European comma decimals. Supplying an explicit schema contract with custom null sentinels preserves ground truth integrity."
+      caption="Five raw CSV rows as each parser, chosen with the selector, reads them; corrupted cells are shown in red. A naive parser guesses each column's type from its strings: it strips the leading zeros from the IDs, reads the country code 'NA' (Namibia) as missing, keeps the error sentinel -999 as a measurement, and leaves the comma decimal '23,4' as a string. A strict schema declares the types, the null sentinels and the decimal separator, and reads every cell correctly."
       exportFormats={[]}
       controls={
         <>

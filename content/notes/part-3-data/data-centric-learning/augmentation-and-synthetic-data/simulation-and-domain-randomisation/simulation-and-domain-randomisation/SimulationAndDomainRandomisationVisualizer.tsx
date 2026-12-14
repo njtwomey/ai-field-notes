@@ -53,7 +53,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
             : randomizationRange >= 9
               ? 'Over-randomisation: extreme unphysical variance degrades policy capability'
               : 'Optimal Domain Randomisation: real world appears as one more simulation variation',
-        axisXLabel: 'Randomisation Parameter Breadth sigma (Textures, Lighting, Dynamics)',
+        axisXLabel: 'Randomisation Breadth $\\sigma$ (Textures, Lighting, Dynamics)',
         axisYLabel: 'Task Performance Accuracy (%)',
         xRange: [-0.5, 10.5] as [number, number],
         yRange: [0, 105] as [number, number],
@@ -158,9 +158,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
       width="fill"
       height="auto"
       title="Simulation-to-Real Transfer & Domain Randomisation Inspector"
-      caption={
-        'Quantifying sim-to-real transfer: Domain randomisation variance vs real-world zero-shot accuracy, domain adversarial alignment via gradient reversal, and multi-factor ablation synergy.'
-      }
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Randomisation breadth: real-world zero-shot accuracy (blue, with markers) rises with the randomisation breadth $\sigma$ to a peak near $\sigma = 7$ and then falls, while accuracy in simulation (green, dashed) declines slowly; the breadth field moves only the readouts. Domain adversarial adaptation: the domain discrepancy under gradient reversal (blue) decays over training, faster for a larger weight $\lambda$, against the unadapted discrepancy (green, dashed). Factor synergy: real-world success with no randomisation, visual only, dynamics only and both (blue), against a simulation ceiling of 98% (green, dashed)."
       controls={
         <>
           <Select
@@ -170,7 +168,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="simulation parameter randomization breadth sigma"
+            label="randomisation breadth $\sigma$"
             value={randomizationRange}
             onChange={(v) => set({ randomizationRange: v })}
             min={1}
@@ -179,7 +177,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
             integer
           />
           <NumberField
-            label="gradient reversal adaptation weight lambda"
+            label="gradient reversal weight $\lambda$"
             value={adversarialLambda}
             onChange={(v) => set({ adversarialLambda: v })}
             min={0.0}

@@ -88,7 +88,7 @@ export function AdvertisingConversionVisualizer() {
             label:
               values.modelingFocus === 'delayed_feedback'
                 ? 'attribution window duration (days)'
-                : 'downsampling factor (1 / w)',
+                : 'downsampling factor ($1 / w$)',
             limits: [1, 30],
           },
           y: {
@@ -108,7 +108,7 @@ export function AdvertisingConversionVisualizer() {
       width="fill"
       height="auto"
       title="Advertising and conversion data: delayed feedback horizons and negative downsampling"
-      caption="Evaluating conversion dynamics in ad ranking pipelines. Conversions arrive with substantial delays (hours to weeks) after ad impressions. Truncating the attribution window to 7 days captures only ~72% of true conversions, introducing false negative bias on recent clicks (Chapelle 2014). For massive negative impression logs, downsampling negatives by rate w accelerates training by 10-30x, requiring exact calibration correction p = p' / (p' + (1 - p')/w) to restore unbiased probabilities (He et al. 2014, McMahan et al. 2013)."
+      caption="Evaluating conversion dynamics in ad ranking pipelines. Conversions arrive with substantial delays (hours to weeks) after ad impressions. Truncating the attribution window to 7 days captures about 72% of true conversions, introducing false negative bias on recent clicks (Chapelle 2014). For massive negative impression logs, downsampling negatives by rate $w$ accelerates training by 10-30x, requiring exact calibration correction $p = p' / (p' + (1 - p')/w)$ to restore unbiased probabilities (He et al. 2014, McMahan et al. 2013)."
       controls={
         <>
           <Select

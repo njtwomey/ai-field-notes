@@ -236,7 +236,7 @@ export function GridWorldsVisualizer() {
       width="fill"
       height="auto"
       title="Discrete grid worlds: state cardinality, stochastic transitions, and path risk"
-      caption="Evaluating discrete reinforcement learning benchmarks. In Cliff Walking (4x12), Q-learning learns the optimal dangerous path hugging the cliff edge (13 steps), which suffers catastrophic penalties (-100) under stochastic slips. In contrast, SARSA incorporates policy exploration into its value updates, discovering the longer but safe path along the upper perimeter."
+      caption="A grid map with hazard cells (orange) and one episode's path (blue), for three environments chosen with the selector, from illustrative paths. In Cliff Walking (4 × 12) the cliff lines the bottom row between start and goal. The path that Q-learning learns hugs the cliff edge and reaches the goal in 13 steps, but a step along the edge can slip into the cliff, which costs $-100$ and returns the agent to the start. The path that SARSA learns, which accounts for its own exploration, goes round by the top row in 17 steps and never falls; an $\epsilon$-greedy walk wanders over the grid. The policy and slip settings apply to Cliff Walking only; Frozen Lake and Taxi show one fixed path."
       controls={
         <>
           <Select

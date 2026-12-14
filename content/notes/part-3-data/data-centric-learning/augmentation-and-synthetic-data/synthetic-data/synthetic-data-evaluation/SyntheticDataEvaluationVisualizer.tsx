@@ -158,9 +158,7 @@ export function SyntheticDataEvaluationVisualizer() {
       width="fill"
       height="auto"
       title="Synthetic Data Evaluation & Fidelity-Diversity Inspector"
-      caption={
-        'Quantifying synthetic data quality: The Precision (fidelity) versus Recall (diversity) frontier, Train on Synthetic Test on Real (TSTR) utility comparisons, and NNDR memorisation detection.'
-      }
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Precision against recall: the precision-recall frontier of a current generator (blue, with markers) against a mode-dropping GAN (green, dashed) whose precision collapses beyond 50% recall; the truncation $\psi$ moves the operating point in the readouts. Utility matrix: accuracy for the four combinations of training and testing on real or synthetic data (TRTR, TSTR, TRTS, TSTS; blue) against the real-data ceiling (green, dashed); TSTS scores highest although it never touches real data. Memorisation: the distribution of nearest-neighbour distance ratios (NNDR) for a generalising generator (blue), centred near 55%, and for one that copies training rows (green, dashed), which piles up near zero; the cutoff field changes only a readout."
       controls={
         <>
           <Select
@@ -170,7 +168,7 @@ export function SyntheticDataEvaluationVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="generator truncation / temperature psi"
+            label="generator truncation $\psi$"
             value={truncationPsi}
             onChange={(v) => set({ truncationPsi: v })}
             min={0.2}

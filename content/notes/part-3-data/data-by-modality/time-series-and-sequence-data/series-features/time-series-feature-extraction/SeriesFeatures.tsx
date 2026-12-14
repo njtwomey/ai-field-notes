@@ -21,8 +21,8 @@ const NARROW = 350 / PANEL
 
 const KINDS = [
   { value: 'seasonal', label: 'season of period 12 with a trend' },
-  { value: 'persistent', label: 'AR(1), φ = 0.9' },
-  { value: 'alternating', label: 'AR(1), φ = −0.6' },
+  { value: 'persistent', label: 'AR(1), $\\phi = 0.9$' },
+  { value: 'alternating', label: 'AR(1), $\\phi = -0.6$' },
   { value: 'walk', label: 'random walk' },
   { value: 'noise', label: 'white noise' },
 ] as const
@@ -101,7 +101,7 @@ export function SeriesFeatures() {
         {
           figure: fig,
           title: 'series and rolling statistics',
-          x: { label: 'time t', limits: [0, N] },
+          x: { label: 'time $t$', limits: [0, N] },
           y: { label: 'y' },
         },
       ),
@@ -123,7 +123,7 @@ export function SeriesFeatures() {
         {
           figure: fig,
           title: 'autocorrelation',
-          x: { label: 'lag k', limits: [-0.5, MAX_LAG + 0.5] },
+          x: { label: 'lag $k$', limits: [-0.5, MAX_LAG + 0.5] },
           y: { label: 'autocorrelation', limits: [-1, 1] },
         },
       ),
@@ -144,7 +144,7 @@ export function SeriesFeatures() {
       width="fill"
       height="auto"
       title="Features of a series"
-      caption="Top: the series with its trailing rolling mean and a band of one rolling standard deviation over the last m steps. Bottom left: the sample autocorrelation at lags 0 to 36, with the band outside which a lag's autocorrelation is significant for white noise. Bottom right: the periodogram. A season shows as a peak in the autocorrelation at its period and a spike in the spectrum at its frequency; a persistent series has slowly decaying autocorrelations and power at low frequencies; an alternating series has autocorrelations that change sign and power at high frequencies; white noise has neither. The readouts are the kind of numbers a feature vector holds."
+      caption="Top: the series with its trailing rolling mean and a band of one rolling standard deviation over the last $m$ steps. Bottom left: the sample autocorrelation at lags 0 to 36, with the band outside which a lag's autocorrelation is significant for white noise. Bottom right: the periodogram. A season shows as a peak in the autocorrelation at its period and a spike in the spectrum at its frequency; a persistent series has slowly decaying autocorrelations and power at low frequencies; an alternating series has autocorrelations that change sign and power at high frequencies; white noise has neither. The readouts are the kind of numbers a feature vector holds."
       controls={
         <>
           <Select label="series" value={kind} options={KINDS} onChange={(v) => set({ kind: v })} />

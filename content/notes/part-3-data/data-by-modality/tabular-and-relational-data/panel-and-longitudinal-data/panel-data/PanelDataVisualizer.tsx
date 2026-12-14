@@ -171,7 +171,7 @@ export function PanelDataVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="cross-sectional entities N"
+            label="cross-sectional entities $N$"
             value={entityCount}
             onChange={(v) => set({ entityCount: v })}
             min={50}
@@ -179,7 +179,7 @@ export function PanelDataVisualizer() {
             step={25}
           />
           <NumberField
-            label="repeated observation periods T"
+            label="repeated observation periods $T$"
             value={timePeriods}
             onChange={(v) => set({ timePeriods: v })}
             min={2}

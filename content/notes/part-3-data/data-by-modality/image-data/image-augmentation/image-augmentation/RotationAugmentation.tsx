@@ -94,7 +94,7 @@ export function RotationAugmentation() {
                     markers: true,
                   },
                   {
-                    name: `trained with rotations up to ±${values.maxAngle}°`,
+                    name: `trained with rotations up to $\\pm ${values.maxAngle}^\\circ$`,
                     x: result.angles,
                     y: result.augmented,
                     colour: t.tab1,
@@ -122,11 +122,11 @@ export function RotationAugmentation() {
       width="fill"
       height="auto"
       title="Rotation augmentation on digit glyphs"
-      caption={`A multilayer perceptron with one hidden layer of 64 units, trained by full-batch Adam on ${10 * values.perClass} ${SIDE} × ${SIDE} digit glyphs, once on the stored images and once with every image turned afresh at each step by an angle drawn uniformly from [−θ, θ]. Top: a training 6 and seven turned copies the augmented network trains on. Bottom: accuracy on 500 test glyphs, each turned by the angle on the horizontal axis, clockwise or anticlockwise at random. Drag the vertical line to set θ; the networks retrain in a few seconds. The augmented network keeps its accuracy up to about θ and loses it beyond. At θ = 180° its accuracy is nearly flat in the test angle, but lower on upright digits, and it reads about a third of upright 6s and 9s as the other digit, because a half turn maps one onto the other.`}
+      caption={`A multilayer perceptron with one hidden layer of 64 units, trained by full-batch Adam on ${10 * values.perClass} ${SIDE} × ${SIDE} digit glyphs, once on the stored images and once with every image turned afresh at each step by an angle drawn uniformly from $[-\\theta, \\theta]$. Top: a training 6 and seven turned copies the augmented network trains on. Bottom: accuracy on 500 test glyphs, each turned by the angle on the horizontal axis, clockwise or anticlockwise at random. Drag the vertical line to set $\\theta$; the networks retrain in a few seconds. The augmented network keeps its accuracy up to about $\\theta$ and loses it beyond. At $\\theta = 180^\\circ$ its accuracy is nearly flat in the test angle, but lower on upright digits, and it reads about a third of upright 6s and 9s as the other digit, because a half turn maps one onto the other.`}
       controls={
         <>
           <NumberField
-            label="largest training angle θ (degrees)"
+            label="largest training angle $\theta$ (degrees)"
             value={values.maxAngle}
             onChange={(v) => set({ maxAngle: v })}
             min={0}

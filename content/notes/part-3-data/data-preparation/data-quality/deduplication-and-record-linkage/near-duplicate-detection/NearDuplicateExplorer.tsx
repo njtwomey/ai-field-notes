@@ -173,7 +173,7 @@ export function NearDuplicateExplorer() {
       width="fill"
       height="auto"
       title="Near-duplicate detection with MinHash and SimHash"
-      caption="Compare two texts using $k$-shingles and hashing. MinHash estimates Jaccard similarity via the fraction of matching minimum hashes across $K$ permutations. SimHash compresses token vectors into a 64-bit fingerprint where Hamming distance reflects cosine similarity. The S-curve shows the LSH candidate collision probability $1 - (1 - s^r)^b$ (with $r = 4$ rows per band). Drag the threshold handle to set the boundary between duplicates and distinct texts."
+      caption="Two texts are compared through their sets of $k$-shingles. MinHash estimates the Jaccard similarity of the sets as the fraction of $K$ random permutations on which their minimum hashes agree; SimHash compresses the tokens into a 64-bit fingerprint whose share of agreeing bits tracks cosine similarity. The blue S-curve is the probability that locality-sensitive hashing (LSH) makes a pair of similarity $s$ a candidate, $1 - (1 - s^r)^b$, with $r = 4$ rows in each of $b = K / 4$ bands; the orange dashed line marks the pair's similarity under the chosen method. Drag the threshold to set the similarity above which the pair counts as a near-duplicate."
       controls={
         <>
           <Select label="example" value={values.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />

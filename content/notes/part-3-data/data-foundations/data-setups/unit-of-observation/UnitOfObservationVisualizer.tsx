@@ -129,7 +129,7 @@ export function UnitOfObservationVisualizer() {
       width="fill"
       height="auto"
       title="Row Grain and Effective Sample Size Under Clustered Dependence"
-      caption="When rows represent repeated measurements of the same underlying entity (user, patient, vehicle), within-cluster correlation deflates statistical degrees of freedom. A dataset with 10,000 nominal rows provides far less statistical precision than 10,000 independent samples."
+      caption="A dataset of 10,000 rows recorded on entities with $m$ rows each, whose rows within an entity have intra-class correlation $\rho$. The design effect $1 + (m - 1)\rho$ divides the row count to give the effective sample size $N_{\mathrm{eff}}$. The selector shows either $N_{\mathrm{eff}}$ against $\rho$ for the chosen $m$ (blue) or the design effect against $m$ for the chosen $\rho$ (green), each with the chosen setting as an orange marker. At the defaults, $m = 10$ and $\rho = 0.15$, the design effect is 2.35 and the 10,000 rows carry the information of about 4,255 independent ones."
       controls={
         <>
           <Select

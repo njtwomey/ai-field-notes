@@ -43,10 +43,10 @@ export function VarianceStabilising() {
         [
           lines([
             { name: 'variance of x', x: MEANS, y: view.raw, colour: t.tab0, markers: true },
-            { name: 'variance of √x', x: MEANS, y: view.root, colour: t.tab1, markers: true },
-            { name: 'variance of log(1 + x)', x: MEANS, y: view.log, colour: t.tab2, markers: true },
+            { name: 'variance of $\\sqrt{x}$', x: MEANS, y: view.root, colour: t.tab1, markers: true },
+            { name: 'variance of $\\log(1 + x)$', x: MEANS, y: view.log, colour: t.tab2, markers: true },
             {
-              name: '1/4',
+              name: '$1/4$',
               x: [MEANS[0], MEANS[last]],
               y: [0.25, 0.25],
               colour: t.muted,
@@ -56,7 +56,7 @@ export function VarianceStabilising() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'mean μ', scale: 'log' }, y: { label: 'variance', scale: 'log' } },
+        { figure: fig, x: { label: 'mean $\\mu$', scale: 'log' }, y: { label: 'variance', scale: 'log' } },
       ),
     [view, last, t],
   )
@@ -65,12 +65,12 @@ export function VarianceStabilising() {
       width="fill"
       height="auto"
       title="Variance against mean, before and after a transform"
-      caption={`For each mean μ from 0.25 to 128, ${DRAWS} counts are drawn and three variances are measured: of the counts, of their square roots and of log(1 + x). Both axes are logarithmic. Poisson counts have variance μ, a line of slope 1; their square roots have variance close to 1/4 once μ exceeds about 3, which is what variance-stabilising means. log(1 + x) over-corrects Poisson counts: its variance keeps falling, roughly as 1/μ. Negative binomial counts have variance μ + μ²/r, and for them the logarithm stabilises the variance at large μ while the square root does not.`}
+      caption={`For each mean $\\mu$ from 0.25 to 128, ${DRAWS} counts $x$ are drawn and three variances are measured: of the counts (blue), of their square roots (orange) and of $\\log(1 + x)$ (green). Both axes are logarithmic. Poisson counts have variance $\\mu$, a line of slope 1; their square roots have variance close to $1/4$ (grey, dashed) once $\\mu$ exceeds about 3, which is what variance-stabilising means. $\\log(1 + x)$ over-corrects Poisson counts: its variance keeps falling, roughly as $1/\\mu$. Negative binomial counts have variance $\\mu + \\mu^2/r$, and for them the logarithm stabilises the variance at large μ while the square root does not.`}
       controls={
         <>
           <Choice label="counts" value={family} options={FAMILIES} onChange={(v) => set({ family: v })} />
           <NumberField
-            label="negative binomial r"
+            label="negative binomial $r$"
             value={r}
             onChange={(v) => set({ r: v })}
             min={0.5}
@@ -81,8 +81,8 @@ export function VarianceStabilising() {
       }
       readouts={[
         { label: `variance of x at μ = ${MEANS[last]}`, value: formatNumber(view.raw[last]) },
-        { label: 'of √x', value: formatNumber(view.root[last]) },
-        { label: 'of log(1 + x)', value: formatNumber(view.log[last]) },
+        { label: 'of $\\sqrt{x}$', value: formatNumber(view.root[last]) },
+        { label: 'of $\\log(1 + x)$', value: formatNumber(view.log[last]) },
       ]}
     >
       <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />

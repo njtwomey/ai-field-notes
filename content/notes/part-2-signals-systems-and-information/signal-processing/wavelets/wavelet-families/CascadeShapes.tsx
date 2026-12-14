@@ -36,19 +36,19 @@ export function CascadeShapes() {
 
   const buildPhi = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'φ (scaling function)', x: r.t, y: r.phi, colour: tokens.tab0 }])], {
+      cartesian([lines([{ name: '$\\phi$ (scaling function)', x: r.t, y: r.phi, colour: tokens.tab0 }])], {
         figure: fig,
-        x: { label: 't', limits: tRange },
-        y: { label: 'φ(t)', limits: phiRange },
+        x: { label: '$t$', limits: tRange },
+        y: { label: '$\\phi(t)$', limits: phiRange },
       }),
     [r, tRange, phiRange, tokens],
   )
   const buildPsi = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'ψ (wavelet)', x: r.t, y: r.psi, colour: tokens.tab1 }])], {
+      cartesian([lines([{ name: '$\\psi$ (wavelet)', x: r.t, y: r.psi, colour: tokens.tab1 }])], {
         figure: fig,
-        x: { label: 't', limits: tRange },
-        y: { label: 'ψ(t)', limits: psiRange },
+        x: { label: '$t$', limits: tRange },
+        y: { label: '$\\psi(t)$', limits: psiRange },
       }),
     [r, tRange, psiRange, tokens],
   )
@@ -58,7 +58,7 @@ export function CascadeShapes() {
       width="fill"
       height="auto"
       title="Daubechies scaling functions and wavelets"
-      caption="The scaling function φ and wavelet ψ, drawn by the cascade algorithm: start from a single impulse and repeatedly upsample and filter with √2·h, which iterates the two-scale equation. After a few iterations the samples settle on the limit functions, supported on [0, L − 1] for a filter of length L. Haar gives boxes. Daubechies wavelets with more vanishing moments are longer and smoother, but none of them is symmetric. The db2 functions are continuous but have no continuous derivative: their Hölder exponent is about 0.55."
+      caption="The scaling function $\phi$ and wavelet $\psi$, drawn by the cascade algorithm: start from a single impulse and repeatedly upsample and filter with $\sqrt{2}\,h$, which iterates the two-scale equation. After a few iterations the samples settle on the limit functions, supported on $[0, L - 1]$ for a filter of length $L$. Haar gives boxes. Daubechies wavelets with more vanishing moments are longer and smoother, but none of them is symmetric. The db2 functions are continuous but have no continuous derivative: their Hölder exponent is about 0.55."
       controls={
         <>
           <Select label="family" value={values.family} onChange={(v) => set({ family: v })} options={FAMILIES} />

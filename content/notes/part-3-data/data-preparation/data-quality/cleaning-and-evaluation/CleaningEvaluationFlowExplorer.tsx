@@ -57,7 +57,7 @@ export function CleaningEvaluationFlowExplorer() {
       width="fill"
       height="auto"
       title="Impact of data cleaning protocols on evaluation validity and production performance"
-      caption="Contrasting data cleaning protocols across the machine learning lifecycle. A rigorous pipeline fits cleaning transformations strictly on training data, freezes the transformer, and applies it identically to test features and serving payloads. Global cleaning leaks test distributions into training. Manually editing test features inflates test scores on an idealized synthetic distribution, causing catastrophic accuracy collapse when deployed to raw production streams."
+      caption="What each cleaning protocol, chosen with the selector, does at three stages (training, the test features and the production API), with illustrative test and production accuracies in the readouts. Fitting the cleaning on the training data and freezing it gives a test accuracy within 0.3 points of production. Cleaning before the split leaks test statistics into training: 92.8% on test, 71.4% in production. Hand-editing the test set evaluates a cleaner world than production sees: 95.1% on test, 68.0% in production."
       exportFormats={[]}
       controls={
         <>

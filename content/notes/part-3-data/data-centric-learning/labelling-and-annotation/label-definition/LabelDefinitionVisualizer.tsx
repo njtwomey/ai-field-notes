@@ -141,7 +141,7 @@ export function LabelDefinitionVisualizer() {
           x: {
             label:
               visualizerMode === 'maturity'
-                ? 'Observation Elapsed Days After Event (t_pred)'
+                ? 'Observation Elapsed Days After Event ($t_{\\text{pred}}$)'
                 : visualizerMode === 'censoring_trap'
                   ? 'Historical Monthly Ingestion Cohort (1: Oldest, 12: Current Month)'
                   : 'Outcome Definition Stringency (1: 7d Late, 2: 30d, 3: 60d, 4: 90d Default, 5: Charge-Off)',
@@ -159,7 +159,7 @@ export function LabelDefinitionVisualizer() {
       width="fill"
       height="auto"
       title="Label Definition & Outcome Horizon Explorer"
-      caption="Evaluating label definition mechanics: Cumulative conversion maturity trade-offs, the severe risk of immature cohort label depression, and definition sensitivity across delinquency stringency thresholds."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Maturity: the share of events labelled positive against the days allowed for the outcome (blue, with markers), still rising at 90 days, with a spike at the chosen window (green, dashed). Immature cohorts: the positive rate of twelve monthly cohorts (blue) against the true rate of 15% (green, dashed); when the immature cohorts are kept, the four most recent ones have not had time to show their outcomes, their rate falls towards zero and the markers turn orange. Definition sensitivity: the positive rate under five definitions of default, from 7 days late to charge-off (blue), against 5% (green, dashed)."
       controls={
         <>
           <Select

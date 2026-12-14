@@ -7,9 +7,9 @@ type GeometryOption = 'linear' | 'parabolic' | 'circular' | 'sinusoidal'
 
 const GEOMETRY_OPTIONS: { value: GeometryOption; label: string }[] = [
   { value: 'linear', label: 'Linear Monotone ($Y = X$)' },
-  { value: 'parabolic', label: 'Parabolic Symmetry ($Y = X^2$, Pearson = 0)' },
-  { value: 'circular', label: 'Circular Manifold ($X^2 + Y^2 = 1$)' },
-  { value: 'sinusoidal', label: 'Sinusoidal Wave ($Y = \\sin(2\\pi X)$)' },
+  { value: 'parabolic', label: 'Parabolic Symmetry ($Y = X^2 - 1.5$, Pearson = 0)' },
+  { value: 'circular', label: 'Circular Manifold ($X^2 + Y^2 = 1.6^2$)' },
+  { value: 'sinusoidal', label: 'Sinusoidal Wave ($Y = 1.8 \\sin(\\pi X)$)' },
 ]
 
 export function DependenceMeasuresVisualizer() {
@@ -110,7 +110,7 @@ export function DependenceMeasuresVisualizer() {
       width="fill"
       height="auto"
       title="Bivariate Dependence Measures: Linear vs Non-Linear Sensitivity"
-      caption="Evaluating classical correlation versus non-linear dependence metrics. Pearson and Spearman correlations collapse to ~0.00 on symmetric, circular, or periodic manifolds, while Distance Correlation and Mutual Information reliably quantify statistical association."
+      caption="Forty points (blue) on one of four relationships between $X$ and $Y$, chosen with the selector, with a deterministic jitter whose size the noise field sets. The readouts give Pearson's $r$, Spearman's $\rho$, the distance correlation (dCor) and the mutual information (MI) as illustrative values, not values computed from the points. On the line all four are high. On the parabola, the circle and the sine wave, Pearson's and Spearman's correlations are near zero, because none of these relationships is monotone, while distance correlation and mutual information stay well above zero."
       controls={
         <>
           <Select

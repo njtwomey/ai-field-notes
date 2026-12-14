@@ -135,7 +135,7 @@ export function AnnotationOperationsVisualizer() {
       width="fill"
       height="auto"
       title="Annotation Operations & Quality Control Explorer"
-      caption="Operational management of labeling workflows: Tracking rater fidelity via hidden gold questions, diagnosing longitudinal session fatigue surges, and optimizing multi-tier adjudication funnels."
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Gold monitoring: the accuracy of each of five annotators on hidden gold questions (blue) against the minimum accuracy cutoff (green, dashed); annotators below the line are quarantined, and the enforcement choice changes only the readouts. Fatigue: the error rate over eight 30-minute intervals of one session (blue line), which crosses the tolerance of 8% (green, dashed) after the fourth interval. Escalation funnel: the share of items that reach each of four review stages (blue) against a target of 15% (green, dashed)."
       controls={
         <>
           <Select

@@ -72,7 +72,7 @@ export function DenoiseExplorer() {
             { name: 'true signal', x: T, y: TRUTH, colour: tokens.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, 1] }, y: { label: 'value', limits: [-8, 6] } },
+        { figure: fig, x: { label: '$t$', limits: [0, 1] }, y: { label: 'value', limits: [-8, 6] } },
       ),
     [r, tokens],
   )
@@ -82,11 +82,11 @@ export function DenoiseExplorer() {
       width="fill"
       height="auto"
       title="Thresholding wavelet coefficients"
-      caption="HeaviSine, a sinusoid with two jumps, plus white Gaussian noise; 1,024 samples and a 6-level orthogonal DWT. Detail coefficients smaller than the threshold λ are set to zero (hard) or shrunk toward zero by λ (soft); the approximation is kept. λ is a multiple of the universal threshold σ̂√(2 ln N), with σ̂ estimated from the finest details by the median absolute deviation. At multiplier 0 nothing is removed; at 1, soft thresholding gives a visibly smooth estimate that keeps the jumps sharp."
+      caption="HeaviSine, a sinusoid with two jumps, plus white Gaussian noise; 1,024 samples and a 6-level orthogonal DWT. Detail coefficients smaller than the threshold $\lambda$ are set to zero (hard) or shrunk toward zero by $\lambda$ (soft); the approximation is kept. $\lambda$ is a multiple of the universal threshold $\hat{\sigma}\sqrt{2 \ln N}$, with $\hat{\sigma}$ estimated from the finest details by the median absolute deviation. At multiplier 0 nothing is removed; at 1, soft thresholding gives a visibly smooth estimate that keeps the jumps sharp."
       controls={
         <>
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.1}
@@ -106,8 +106,8 @@ export function DenoiseExplorer() {
         </>
       }
       readouts={[
-        { label: 'σ̂ (MAD)', value: formatNumber(r.sigmaHat) },
-        { label: 'λ', value: formatNumber(r.lambda) },
+        { label: '$\\hat{\\sigma}$ (MAD)', value: formatNumber(r.sigmaHat) },
+        { label: '$\\lambda$', value: formatNumber(r.lambda) },
         { label: 'details kept', value: `${r.kept} of ${r.total}` },
         { label: 'MSE noisy', value: formatNumber(r.mseNoisy) },
         { label: 'MSE denoised', value: formatNumber(r.mseClean) },

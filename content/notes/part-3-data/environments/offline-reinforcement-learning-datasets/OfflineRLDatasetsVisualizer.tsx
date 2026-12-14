@@ -134,7 +134,7 @@ export function OfflineRLDatasetsVisualizer() {
         [
           points([
             {
-              name: 'logged dataset transitions (state, action) in D',
+              name: 'logged dataset transitions (state, action) in $\\mathcal{D}$',
               x: results.dataS,
               y: results.dataA,
               colour: t.tab2,
@@ -143,7 +143,7 @@ export function OfflineRLDatasetsVisualizer() {
           ]),
           lines([
             {
-              name: 'ground-truth optimal policy a*(s)',
+              name: 'ground-truth optimal policy $a^*(s)$',
               x: results.evalS,
               y: results.optimalA,
               colour: t.tab1,
@@ -164,8 +164,8 @@ export function OfflineRLDatasetsVisualizer() {
         {
           figure: fig,
           title: 'Logged offline dataset transitions and learned policy manifold',
-          x: { label: 'continuous state s', limits: [-2.8, 2.8] },
-          y: { label: 'continuous action a', limits: [-2.5, 2.5] },
+          x: { label: 'continuous state $s$', limits: [-2.8, 2.8] },
+          y: { label: 'continuous action $a$', limits: [-2.5, 2.5] },
         },
       ),
     [state, results, t],
@@ -176,7 +176,7 @@ export function OfflineRLDatasetsVisualizer() {
       width="fill"
       height="auto"
       title="Offline reinforcement learning: dataset behavioral coverage, OOD extrapolation, and conservatism"
-      caption="Evaluating offline reinforcement learning datasets. The offline dataset D provides logged transitions without environment interactions. In standard Q-learning, the policy queries actions outside the behavioral support of the dataset, where function approximators hallucinate erroneous high values, causing policy collapse upon deployment. Conservative Q-Learning (CQL) introduces a value penalty that anchors Q-values to the dataset support, guaranteeing reliable policy extraction."
+      caption="Logged state-action pairs of an offline dataset (green), for three datasets chosen with the selector, with the optimal policy $a^*(s) = \sin s$ (orange, dashed) and the policy learned from the data (blue), from illustrative rules. Standard Q-learning picks actions outside the data's support, where its value estimates are extrapolated and too high: with expert data its policy jumps to extreme actions wherever $|s| > 1.2$. Conservative Q-learning (CQL) penalises the values of actions outside the data and keeps its policy near the logged actions; with expert data it recovers the optimal policy. The penalty weight $\alpha$ changes only the readouts."
       controls={
         <>
           <Select
@@ -192,7 +192,7 @@ export function OfflineRLDatasetsVisualizer() {
             onChange={(v) => set({ estimator: v })}
           />
           <NumberField
-            label="CQL conservative penalty weight alpha"
+            label="CQL conservative penalty weight $\alpha$"
             value={state.conservatismAlpha}
             onChange={(v) => set({ conservatismAlpha: v })}
             min={0.5}

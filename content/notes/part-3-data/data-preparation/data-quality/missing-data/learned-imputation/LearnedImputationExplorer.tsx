@@ -149,8 +149,8 @@ export function LearnedImputationExplorer() {
         {
           figure: fig,
           title: 'Learned conditional expectation and imputed points',
-          x: { label: 'observed feature X₁', limits: [-3, 3] },
-          y: { label: 'imputed feature X₂', limits: [-2.5, 2.5] },
+          x: { label: 'observed feature $X_1$', limits: [-3, 3] },
+          y: { label: 'imputed feature $X_2$', limits: [-2.5, 2.5] },
         },
       ),
     [results, values.imputer, t],
@@ -161,7 +161,7 @@ export function LearnedImputationExplorer() {
       width="fill"
       height="auto"
       title="Non-linear manifold recovery across learned imputation architectures"
-      caption="Evaluating imputers on a non-linear sinusoidal feature manifold. Unconditional mean imputation collapses across all structure. Linear and low-rank models fail to capture non-linear curvature, producing severe reconstruction error. MissForest (iterative non-parametric tree ensembles) traces the underlying non-linear manifold, dramatically reducing normalized root mean square error (NRMSE)."
+      caption="120 points on $X_2 = 1.5 \sin X_1$ plus Gaussian noise of standard deviation $\sigma$, with $X_2$ removed at random from about 35% of them. The observed points are blue; the imputer's curve of $X_2$ given $X_1$ (blue for the forest, green for the others) fills in the missing values (orange). The mean fills every gap with one value; linear regression and the low-rank option, drawn as the regression line shrunk by 0.85, follow only the overall trend; the forest option, drawn with a Gaussian kernel smoother of bandwidth 0.35 in place of MissForest's trees, follows the sine and gives the lowest normalised root mean square error (NRMSE) in the readouts."
       controls={
         <>
           <Select
@@ -171,7 +171,7 @@ export function LearnedImputationExplorer() {
             onChange={(v) => set({ imputer: v })}
           />
           <NumberField
-            label="manifold noise σ"
+            label="manifold noise $\sigma$"
             value={values.noiseLevel}
             onChange={(v) => set({ noiseLevel: v })}
             min={0.1}

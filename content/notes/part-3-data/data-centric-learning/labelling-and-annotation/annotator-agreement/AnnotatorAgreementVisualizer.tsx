@@ -152,7 +152,7 @@ export function AnnotatorAgreementVisualizer() {
       width="fill"
       height="auto"
       title="Annotator Agreement & Reliability Explorer"
-      caption="Evaluating inter-rater agreement: Feinstein's prevalence paradox where high observed agreement produces paradoxically low kappa, spatial/span IoU degradation, and human agreement as an empirical model ceiling."
+      caption="Three views, chosen with the selector, each drawn from illustrative values; an orange marker shows the chosen setting. Kappa paradox: with observed agreement fixed at 92% (green, dashed), Cohen's $\kappa$ (blue, scaled by 100) falls as the prevalence of the majority class rises. Overlap: the intersection over union (IoU) of two annotators' boxes against the boundary jitter between them (blue), against the strict threshold of 0.75 (green, dashed). Ceiling: the highest plausible model accuracy against human agreement (blue), just under the human agreement itself (green, dashed)."
       controls={
         <>
           <Select

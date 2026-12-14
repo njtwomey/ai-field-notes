@@ -113,7 +113,7 @@ export function OutlierTreatmentExplorer() {
           ]),
           lines([
             {
-              name: 'true uncorrupted relationship (β = 1.0)',
+              name: 'true uncorrupted relationship ($\\beta = 1$)',
               x: results.curveX,
               y: results.trueLine,
               colour: t.tab2,
@@ -132,8 +132,8 @@ export function OutlierTreatmentExplorer() {
         {
           figure: fig,
           title: 'Regression response under outlier treatments',
-          x: { label: 'predictor feature X', limits: [-2.5, 2.5] },
-          y: { label: 'target Y', limits: [-11, 4] },
+          x: { label: 'predictor feature $X$', limits: [-2.5, 2.5] },
+          y: { label: 'target $Y$', limits: [-11, 4] },
         },
       ),
     [results, values.treatment, t],
@@ -144,7 +144,7 @@ export function OutlierTreatmentExplorer() {
       width="fill"
       height="auto"
       title="Impact of outlier treatments on linear regression geometry"
-      caption="Comparing model sensitivity to gross errors and high-leverage outliers. Under unadjusted OLS, squared error loss penalizes large residuals quadratically, allowing five corrupted points to drag the slope from +1.0 down into negative territory. Trimming restores the clean slope by deleting suspect rows. Winsorising caps extreme residuals, limiting influence while keeping sample size intact. The Huber M-estimator employs linear residual penalties to achieve robustness without data deletion."
+      caption="Fifty-five points on the line $Y = X$ with noise of standard deviation 0.4 (blue), and five gross errors near $X = 2$ placed the chosen distance below zero (orange), with the true line (green, dashed) and the fitted line (orange for ordinary least squares, blue for the treatments). Least squares weighs each residual by its square, so the five errors pull the slope from 1 to about 0.44 at the default distance of 6. Trimming deletes the five errors and recovers the slope. The Huber M-estimator penalises large residuals linearly and keeps every row. Winsorising caps the target at its 8th percentile, which here is the highest of the five errors, so it barely changes the fit."
       controls={
         <>
           <Select

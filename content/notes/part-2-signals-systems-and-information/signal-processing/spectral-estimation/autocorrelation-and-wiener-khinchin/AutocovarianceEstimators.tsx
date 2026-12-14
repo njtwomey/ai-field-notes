@@ -30,14 +30,14 @@ export function AutocovarianceEstimators() {
       cartesian(
         [
           lines([
-            { name: 'unbiased (divide by N − m)', x: r.lags, y: r.unbiased, colour: tk.tab2 },
-            { name: 'biased (divide by N)', x: r.lags, y: r.biased, colour: tk.tab0 },
-            { name: 'true r[m]', x: r.lags, y: r.truth, colour: tk.tab1, dash: 'dashed' },
+            { name: 'unbiased (divide by $N - m$)', x: r.lags, y: r.unbiased, colour: tk.tab2 },
+            { name: 'biased (divide by $N$)', x: r.lags, y: r.biased, colour: tk.tab0 },
+            { name: 'true $r[m]$', x: r.lags, y: r.truth, colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'lag m', limits: [0, maxLag] },
+          x: { label: 'lag $m$', limits: [0, maxLag] },
           y: { label: 'autocovariance', limits: [-2 * r0, 2 * r0] },
         },
       ),
@@ -49,11 +49,11 @@ export function AutocovarianceEstimators() {
       width="fill"
       height="auto"
       title="Biased against unbiased autocovariance"
-      caption="Sample autocovariances of N samples of an AR(1) process x[n] = a x[n−1] + e[n], with the true r[m] = aᵐ / (1 − a²) dashed. The unbiased estimator divides each lag's sum by the N − m terms in it; at large lags it averages only a handful of products and swings wildly. The biased estimator divides by N, shrinking large lags towards zero; it is positive semidefinite and its transform is the periodogram."
+      caption="Sample autocovariances of $N$ samples of an AR(1) process $x[n] = a\,x[n-1] + e[n]$, with the true $r[m] = a^m / (1 - a^2)$ dashed. The unbiased estimator divides each lag's sum by the $N - m$ terms in it; at large lags it averages only a handful of products and swings wildly. The biased estimator divides by $N$, shrinking large lags towards zero; it is positive semidefinite and its transform is the periodogram."
       controls={
         <>
           <NumberField
-            label="AR coefficient a"
+            label="AR coefficient $a$"
             value={a}
             onChange={(v) => set({ a: v })}
             min={-0.95}
@@ -61,7 +61,7 @@ export function AutocovarianceEstimators() {
             step={0.05}
           />
           <NumberField
-            label="samples N"
+            label="samples $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={50}
@@ -83,9 +83,9 @@ export function AutocovarianceEstimators() {
         </>
       }
       readouts={[
-        { label: 'true r[0] = 1/(1 − a²)', value: formatNumber(r0) },
-        { label: 'true S(0) = 1/(1 − a)²', value: formatNumber(1 / (1 - a) ** 2) },
-        { label: 'true S(π) = 1/(1 + a)²', value: formatNumber(1 / (1 + a) ** 2) },
+        { label: 'true $r[0] = 1/(1 - a^2)$', value: formatNumber(r0) },
+        { label: 'true $S(0) = 1/(1 - a)^2$', value: formatNumber(1 / (1 - a) ** 2) },
+        { label: 'true $S(\\pi) = 1/(1 + a)^2$', value: formatNumber(1 / (1 + a) ** 2) },
       ]}
     >
       <ResponsiveChart aspect={2.4} narrowAspect={1.4} build={build} />

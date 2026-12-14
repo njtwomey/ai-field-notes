@@ -49,11 +49,11 @@ export function DownsamplingAliasing() {
       width="fill"
       height="auto"
       title="Shrinking fine detail: aliasing and the anti-aliasing filter"
-      caption={`A ${ZONE_N} × ${ZONE_N} zone plate, whose rings get finer with distance from the centre, shrunk by a factor k with two resampling methods. Inside the dashed ring the rings are coarse enough for the smaller grid, and an ideal result keeps them; outside it they are finer than the output can hold, and an ideal result is flat grey. Moiré is the RMS contrast left outside the ring and detail kept is the RMS contrast inside it, both as a share of the source's contrast. Choose k and the method in each panel. At the opening k = 4, nearest-neighbour sampling keeps 98% of the detail but fills the outside with phantom zone plates (99% moiré), while a Gaussian blur (σ = (k − 1)/2 source pixels, scikit-image's default) before bilinear sampling cuts the moiré to 12% and keeps 71% of the detail; area averaging leaves 22% moiré, and bilinear interpolation without a filter leaves 62%.`}
+      caption={`A ${ZONE_N} × ${ZONE_N} zone plate, whose rings get finer with distance from the centre, shrunk by a factor $k$ with two resampling methods. Inside the dashed ring the rings are coarse enough for the smaller grid, and an ideal result keeps them; outside it they are finer than the output can hold, and an ideal result is flat grey. Moiré is the RMS contrast left outside the ring and detail kept is the RMS contrast inside it, both as a share of the source's contrast. Choose $k$ and the method in each panel. At the opening $k = 4$, nearest-neighbour sampling keeps 98% of the detail but fills the outside with phantom zone plates (99% moiré), while a Gaussian blur ($\\sigma = (k - 1)/2$ source pixels, scikit-image's default) before bilinear sampling cuts the moiré to 12% and keeps 71% of the detail; area averaging leaves 22% moiré, and bilinear interpolation without a filter leaves 62%.`}
       controls={
         <>
           <NumberField
-            label="shrink factor k"
+            label="shrink factor $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}

@@ -21,6 +21,7 @@ type Vec = [number, number]
 const R = 2.2
 const MAX_STEPS = 30
 const FLOOR = 1e-12
+
 const SUB = ['₁', '₂', '₃', '₄']
 
 type DictionaryId = 'spread' | 'coherent' | 'four'
@@ -44,7 +45,9 @@ const METHOD_OPTIONS: { value: Method; label: string }[] = [
 
 /** The signal y stays in [−2, 2]² on a grid of 0.05, as its two coordinates did. */
 const KEEP_Y = chain(onGrid(0.05), inBox([-2, 2], [-2, 2]))
-const atomName = (j: number) => `d${SUB[j]}`
+const atomName = (j: number) => `$d_${j + 1}$`
+/** The same name as plain text, for a readout value (values are not set as TeX). */
+const atomText = (j: number) => `d${SUB[j]}`
 
 /** An arrow with a label at its tip. */
 type Arrow = { from: Vec; to: Vec; label?: string }
@@ -159,14 +162,14 @@ export function PursuitGeometry() {
           ...arrowLayers(layers.path, method === 'mp' ? tk.tab0 : tk.tab1, 1.5, 7),
           lines([
             {
-              name: 'residual r',
+              name: 'residual $r$',
               x: [layers.approx[0], y[0]],
               y: [layers.approx[1], y[1]],
               colour: tk.tab2,
               dash: 'dashed',
             },
           ]),
-          points([{ name: 'signal y', x: [y[0]], y: [y[1]], colour: tk.fg, size: 9 }]),
+          points([{ name: 'signal $y$', x: [y[0]], y: [y[1]], colour: tk.fg, size: 9 }]),
         ],
         {
           figure: fig,
@@ -188,7 +191,7 @@ export function PursuitGeometry() {
           ]),
           points([
             {
-              name: 'step t',
+              name: 'step $t$',
               x: [mpNow.t, ompNow.t],
               y: [Math.max(mpNow.residualNorm, FLOOR), Math.max(ompNow.residualNorm, FLOOR)],
               colour: tk.fg,
@@ -198,20 +201,20 @@ export function PursuitGeometry() {
         ],
         {
           figure: fig,
-          x: { label: 'step t', limits: [0, count - 1] },
-          y: { label: 'residual norm ‖r‖', scale: 'log', limits: [FLOOR, 10] },
+          x: { label: 'step $t$', limits: [0, count - 1] },
+          y: { label: 'residual norm $\\|r\\|$', scale: 'log', limits: [FLOOR, 10] },
         },
       ),
     [decay, mpNow, ompNow, count, tk],
   )
 
-  const picked = current.support.map(atomName).join(', ') || 'none'
+  const picked = current.support.map(atomText).join(', ') || 'none'
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Pursuit in the plane: one atom per step"
-      caption="Left: the atoms d₁, d₂, … are unit arrows and their spans are faint lines. Drag the signal y. The coloured arrows build the approximation Dx, and the dashed line is the residual r = y − Dx. Matching pursuit adds a multiple of one atom per step, so its path runs parallel to the atoms and zigzags between two of them, closing the gap by a constant factor each time. Orthogonal matching pursuit refits both chosen coefficients at step 2 and lands on y exactly. Right: the residual norm of both pursuits on a log scale. With only two atoms 25° apart, each matching pursuit step shrinks the residual by the factor cos 25° ≈ 0.91, so the zigzag is slow."
+      caption="Left: the atoms $d_1, d_2, \ldots$ are unit arrows and their spans are faint lines. Drag the signal $y$. The coloured arrows build the approximation $Dx$, and the dashed line is the residual $r = y - Dx$. Matching pursuit adds a multiple of one atom per step, so its path runs parallel to the atoms and zigzags between two of them, closing the gap by a constant factor each time. Orthogonal matching pursuit refits both chosen coefficients at step 2 and lands on $y$ exactly. Right: the residual norm of both pursuits on a log scale. With the dictionary of two atoms $25^\circ$ apart, each matching pursuit step shrinks the residual by the factor $\cos 25^\circ \approx 0.91$, so the zigzag is slow."
       playback={playback}
       controls={
         <>
@@ -236,8 +239,8 @@ export function PursuitGeometry() {
       }
       readouts={[
         { label: 'atoms picked', value: picked },
-        { label: '‖r‖, matching pursuit', value: formatNumber(mpNow.residualNorm) },
-        { label: '‖r‖, orthogonal matching pursuit', value: formatNumber(ompNow.residualNorm) },
+        { label: '$\\|r\\|$, matching pursuit', value: formatNumber(mpNow.residualNorm) },
+        { label: '$\\|r\\|$, orthogonal matching pursuit', value: formatNumber(ompNow.residualNorm) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

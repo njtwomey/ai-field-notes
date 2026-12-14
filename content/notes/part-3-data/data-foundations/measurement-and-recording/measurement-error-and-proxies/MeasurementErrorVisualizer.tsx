@@ -122,7 +122,7 @@ export function MeasurementErrorVisualizer() {
       width="fill"
       height="auto"
       title="Classical Measurement Error and Attenuation Bias (Regression Dilution)"
-      caption="Random additive measurement error in features ($W = X^* + U$) attenuates regression coefficients toward zero. Even if a feature has a strong true causal effect ($\beta = 1.0$), high sensor noise dilutes the learned slope, leading models and practitioners to falsely dismiss vital predictors."
+      caption="A feature $X^*$ with unit variance is observed as $W = X^* + U$, with noise $U$ of standard deviation $\sigma_u$. Regressing the target on $W$ multiplies the true slope $\beta = 1$ by the reliability ratio $\lambda = 1 / (1 + \sigma_u^2)$. The selector shows either the true relationship (blue) and the attenuated regression line (green, dashed), or $\lambda$ against $\sigma_u$ (blue) with the chosen $\sigma_u$ as an orange marker. At the default $\sigma_u = 0.8$ the learned slope is 0.61, so a strong predictor looks 39% weaker than it is."
       controls={
         <>
           <Select
@@ -147,7 +147,7 @@ export function MeasurementErrorVisualizer() {
           label: 'Observed Learned Slope',
           value: `${results.betaAttenuated.toFixed(2)} (${results.biasLossPct.toFixed(0)}% dilution)`,
         },
-        { label: 'Reliability Ratio (lambda)', value: `${results.reliability.toFixed(3)}` },
+        { label: 'Reliability Ratio ($\\lambda$)', value: `${results.reliability.toFixed(3)}` },
         {
           label: 'Attenuated Attenuation',
           value: results.biasLossPct > 40 ? 'Severe false negative risk' : 'Mild shrinkage',

@@ -168,9 +168,7 @@ export function PhysiologicalSignalsVisualizer() {
       width="fill"
       height="auto"
       title="Physiological Signals: Signal Conditioning, Subject-Wise Generalization, and Artefact Screening"
-      caption={
-        'Processing electrophysiological recordings: Respiratory baseline wander and powerline filtering, optimistic evaluation leakage under record-level splits, and motion artefact signal quality index (SQI) screening.'
-      }
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Signal conditioning: a synthetic ECG with respiratory baseline wander and alternating powerline hum (blue, with markers) over the clean trace (green, dashed); the wander level sets the size of both artefacts. Evaluation integrity: accuracy against cohort size for a subject-wise split (blue), which rises with the number of subjects, and for a random window split (green, dashed), which stays at 98% because windows of one subject fall on both sides of the split; the cohort field moves only the readouts. Motion artefact rejection: the share of epochs that pass a signal quality index (SQI) screen (blue) falls as motion grows, against a 70% usable threshold (green, dashed); the motion level moves only the readouts."
       controls={
         <>
           <Select
@@ -180,7 +178,7 @@ export function PhysiologicalSignalsVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="patient subject cohort N_subjects"
+            label="patient cohort size $N$"
             value={subjectCohort}
             onChange={(v) => set({ subjectCohort: v })}
             min={10}

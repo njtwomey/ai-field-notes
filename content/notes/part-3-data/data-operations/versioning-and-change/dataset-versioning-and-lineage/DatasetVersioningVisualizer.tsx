@@ -107,7 +107,7 @@ export function DatasetVersioningVisualizer() {
       width="fill"
       height="auto"
       title="Dataset versioning, copy-on-write storage, and model lineage provenance"
-      caption="Evaluating dataset versioning architectures for machine learning reproducibility (Polyzotis et al. 2018, Zaharia et al. 2018). In production, models must be auditably linked to the exact training data that produced them. Unversioned mutable databases overwrite records, permanently destroying reproducibility. Modern lakehouses (Delta Lake, Apache Iceberg) use append-only transaction logs to enable 'as-of' time-travel queries, preserving historical snapshots via copy-on-write file sharing without duplicating full terabyte datasets."
+      caption="Storage footprint against the number of dataset revisions committed, for three versioning schemes chosen with the selector, from illustrative values: unversioned overwrites stay at 100 GB but keep no history (orange), a transaction log with copy-on-write files adds 8.5 GB per revision, and content-addressed hashing adds 12 GB (blue). The marker shows the revision an as-of query reaches for the chosen number of days in the past, one revision per 10 days back from the latest. The readouts say whether that revision can be restored."
       controls={
         <>
           <Select

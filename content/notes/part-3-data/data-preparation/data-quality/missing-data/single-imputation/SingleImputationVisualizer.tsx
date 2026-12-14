@@ -16,7 +16,7 @@ const METHOD_OPTIONS: { value: Method; label: string }[] = [
   { value: 'mean', label: 'unconditional mean' },
   { value: 'deterministic', label: 'deterministic regression' },
   { value: 'stochastic', label: 'stochastic regression' },
-  { value: 'knn', label: 'k-nearest neighbour (k=3)' },
+  { value: 'knn', label: 'k-nearest neighbour ($k = 3$)' },
 ]
 
 export function SingleImputationVisualizer() {
@@ -162,8 +162,8 @@ export function SingleImputationVisualizer() {
         {
           figure: fig,
           title: 'Single imputation points and reference geometry',
-          x: { label: 'feature X (observed)', limits: [-3, 3] },
-          y: { label: 'target Y (observed or imputed)', limits: [-3, 3] },
+          x: { label: 'feature $X$ (observed)', limits: [-3, 3] },
+          y: { label: 'target $Y$ (observed or imputed)', limits: [-3, 3] },
         },
       ),
     [results, values.method, t],
@@ -174,7 +174,7 @@ export function SingleImputationVisualizer() {
       width="fill"
       height="auto"
       title="Variance collapse and correlation distortion under single imputation"
-      caption="Unconditional mean imputation collapses imputed points onto a horizontal spike at the sample mean, artificially shrinking sample variance and diluting correlation. Deterministic regression places imputations directly on the fitted line, eliminating residual error and exaggerating correlation. Stochastic regression restores realistic dispersion by adding residual Gaussian noise. In all cases, treating the single imputed dataset as real data causes downstream standard errors to be severely underestimated."
+      caption="140 draws of $Y = 0.8 X + \varepsilon$ with noise $\varepsilon$ of standard deviation 0.6, with the chosen fraction of $Y$ missing and filled by single imputation. Observed points are blue and imputed values orange. Mean imputation puts every filled value on the observed mean (orange, dashed), which shrinks the variance of $Y$ and weakens its correlation with $X$. Deterministic regression puts them on the fitted line (green, dashed) with no residual scatter, which strengthens the correlation. Stochastic regression adds Gaussian noise with the residual variance and restores the scatter. Nearest-neighbour imputation fills each value with the mean $Y$ of the 3 observed rows nearest in $X$. Whatever the method, analysing the filled dataset as if it were complete understates standard errors, because it ignores the uncertainty of the filled values."
       controls={
         <>
           <Select
@@ -202,9 +202,12 @@ export function SingleImputationVisualizer() {
         </>
       }
       readouts={[
-        { label: 'imputed variance Var(Y)', value: `${results.varImpY.toFixed(2)} (${varRatio.toFixed(0)}% of true)` },
         {
-          label: 'correlation Corr(X, Y)',
+          label: 'imputed variance $\\mathrm{Var}(Y)$',
+          value: `${results.varImpY.toFixed(2)} (${varRatio.toFixed(0)}% of true)`,
+        },
+        {
+          label: 'correlation $\\mathrm{Corr}(X, Y)$',
           value: `${results.corrImp.toFixed(2)} (true: ${results.trueCorr.toFixed(2)})`,
         },
         { label: 'complete cases', value: `${results.nObs} / ${SAMPLE_SIZE}` },

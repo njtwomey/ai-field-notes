@@ -96,7 +96,7 @@ export function AprioriLattice() {
       height="auto"
       title="Apriori on the itemset lattice"
       playback={playback}
-      caption={`The 31 non-empty itemsets of the five items B (bread), M (milk), E (eggs), J (jam) and C (cola), one row per size, with lines from each itemset to its supersets one item larger. Step through Apriori (omai-engine's aprioriAlgorithm) on the ten baskets of the worked example: each level joins frequent itemsets that share all but their last item, prunes candidates with an infrequent subset without counting them, and counts the rest. At a minimum count of 3, cola is infrequent at level 1, so no larger itemset containing it is ever generated, and at level 3 BMJ and BEJ are pruned because MJ and EJ are infrequent. Brute force would count all 31 itemsets.`}
+      caption={`The 31 non-empty itemsets of the five items B (bread), M (milk), E (eggs), J (jam) and C (cola), one row per size, with lines from each itemset to its supersets one item larger. Grey itemsets are not generated yet; counted ones are blue when frequent and orange when infrequent, pruned ones green, and the current candidates ink diamonds. Step through Apriori with the player (omai-engine's aprioriAlgorithm) on the ten baskets of the worked example: each level joins frequent itemsets that share all but their last item, prunes candidates with an infrequent subset without counting them, and counts the rest. At a minimum count of 3, cola is infrequent at level 1, so no larger itemset containing it is ever generated, and at level 3 BMJ and BEJ are pruned because MJ and EJ are infrequent. Brute force would count all 31 itemsets.`}
       controls={
         <>
           <NumberField

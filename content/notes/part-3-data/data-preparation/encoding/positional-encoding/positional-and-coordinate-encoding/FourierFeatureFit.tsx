@@ -74,7 +74,7 @@ export function FourierFeatureFit() {
             { name: 'fitted', x: view.grid.x, y: view.fit, colour: t.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-0.7, 0.7] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-0.7, 0.7] } },
       ),
     [view, t],
   )
@@ -83,12 +83,12 @@ export function FourierFeatureFit() {
       width="fill"
       height="auto"
       title="Fourier features resolve fine detail"
-      caption={`200 noisy samples (noise standard deviation ${NOISE}) of the Doppler function, which oscillates fast near x = 0 and slowly near x = 1. A least-squares fit on the raw coordinate can only be a line. A ridge regression on D random Fourier features cos(ωx + b), with frequencies ω drawn from a normal distribution of standard deviation 1/ℓ, fits detail down to a scale of about the lengthscale ℓ: a long ℓ smooths away the fast oscillations, a short ℓ fits the noise and the test error rises again. The test error uses 500 fresh samples; ${NOISE} is the best achievable.`}
+      caption={`200 noisy samples (noise standard deviation ${NOISE}) of the Doppler function, which oscillates fast near $x = 0$ and slowly near $x = 1$. A least-squares fit on the raw coordinate can only be a line. A ridge regression on $D$ random Fourier features $\\cos(\\omega x + b)$, with frequencies $\\omega$ drawn from a normal distribution of standard deviation $1/\\ell$, fits detail down to a scale of about the lengthscale $\\ell$: a long $\\ell$ smooths away the fast oscillations, a short $\\ell$ fits the noise and the test error rises again. The test error uses 500 fresh samples; ${NOISE} is the best achievable.`}
       controls={
         <>
           <Choice label="encoding" value={encoding} options={ENCODINGS} onChange={(v) => set({ encoding: v })} />
           <NumberField
-            label="lengthscale ℓ"
+            label="lengthscale $\ell$"
             value={lengthscale}
             onChange={(v) => set({ lengthscale: v })}
             min={0.001}
@@ -97,7 +97,7 @@ export function FourierFeatureFit() {
             ladder={[0.1, 0.03, 0.01, 0.003]}
           />
           <NumberField
-            label="features D"
+            label="features $D$"
             value={components}
             onChange={(v) => set({ components: v })}
             min={2}

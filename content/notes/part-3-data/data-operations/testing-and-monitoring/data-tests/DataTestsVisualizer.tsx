@@ -6,9 +6,12 @@ import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select
 type AssertionType = 'split_overlap' | 'join_invariant' | 'golden_regression'
 
 const ASSERTION_TYPE_OPTIONS: { value: AssertionType; label: string }[] = [
-  { value: 'split_overlap', label: 'Split-Overlap Invariant (Assert Train ∩ Test == ∅: Breck et al. 2017)' },
+  {
+    value: 'split_overlap',
+    label: 'Split-Overlap Invariant (Assert $\\text{Train} \\cap \\text{Test} = \\emptyset$: Breck et al. 2017)',
+  },
   { value: 'join_invariant', label: 'Join Multiplicity Invariant (Assert RowCount(Out) == RowCount(Base))' },
-  { value: 'golden_regression', label: 'Golden Sample Regression (Assert |f(x) - f_golden(x)| < 1e-6)' },
+  { value: 'golden_regression', label: 'Golden Sample Regression (Assert $|f(x) - f_{\\text{golden}}(x)| < 10^{-6}$)' },
 ]
 
 export function DataTestsVisualizer() {
@@ -106,7 +109,7 @@ export function DataTestsVisualizer() {
       width="fill"
       height="auto"
       title="Automated data pipeline unit testing and CI assertion dynamics"
-      caption="Evaluating unit test assertions for data engineering pipelines (Breck et al. 2017). Split-overlap assertions verify that training and test partitions share zero overlapping entity identifiers, preventing data leakage before model training commences. Join multiplicity tests verify that dimensional joins do not silently duplicate rows via 1-to-many Cartesian expansion. Golden sample assertions verify numerical determinism across software dependency updates."
+      caption="The probability that a data test checking 150 rows catches a defect, $1 - (1 - p)^{150}$, against the share $p$ of defective rows, from 0% to 10%; the marker shows the chosen defect rate, and the curve turns from blue to orange once any defect is injected. One defective row in a hundred is caught with probability 78%, and 3% or more with probability 99%. The selector names the assertion (split overlap, join multiplicity or a golden sample) whose failure message the readouts show; the curve is the same for all three."
       controls={
         <>
           <Select

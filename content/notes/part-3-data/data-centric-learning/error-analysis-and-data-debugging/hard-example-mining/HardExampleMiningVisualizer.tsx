@@ -42,7 +42,7 @@ export function HardExampleMiningVisualizer() {
           alpha > 0.6
             ? 'Large margin: admits too many hard negatives, risking training instability and collapse'
             : 'Balanced semi-hard regime: non-zero gradients without local minima traps',
-        axisXLabel: 'Negative Distance d(a, n)',
+        axisXLabel: 'Negative Distance $d(a, n)$',
         axisYLabel: 'Triplet Margin Loss Value',
         xRange: [0.05, 1.85] as [number, number],
         yRange: [0, 1.2] as [number, number],
@@ -154,7 +154,7 @@ export function HardExampleMiningVisualizer() {
       width="fill"
       height="auto"
       title="Hard-Example Mining & Negative Sampling Dynamics"
-      caption="Interactive exploration of metric learning margin geometries, online hard example mining (OHEM) loss pruning, and the false negative contamination hazard in aggressive negative mining."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Triplet geometry: the triplet loss against the anchor-negative distance $d(a, n)$ for a positive at distance 0.6 (blue, with markers), against zero (green, dashed); the margin $\alpha$ moves the distance at which the loss reaches zero. Online hard example mining (OHEM): the loss of 128 candidate proposals sorted from largest to smallest (blue), with a spike at the cutoff rank $K$ (green, dashed). False negatives: the rate at which mined negatives are in fact positives rises steeply with their similarity to the anchor (blue), against an acceptable rate of 5% (green, dashed)."
       controls={
         <>
           <Select
@@ -164,7 +164,7 @@ export function HardExampleMiningVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="triplet margin alpha"
+            label="triplet margin $\alpha$"
             value={values.margin}
             onChange={(v) => set({ margin: v })}
             min={0.2}
@@ -172,7 +172,7 @@ export function HardExampleMiningVisualizer() {
             step={0.05}
           />
           <NumberField
-            label="OHEM selected hard samples K (from 128 proposals)"
+            label="OHEM selected hard samples $K$ (from 128 proposals)"
             value={values.miningTopK}
             onChange={(v) => set({ miningTopK: v })}
             min={8}

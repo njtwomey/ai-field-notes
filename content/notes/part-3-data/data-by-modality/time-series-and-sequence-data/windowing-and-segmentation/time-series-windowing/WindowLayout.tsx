@@ -72,7 +72,12 @@ export function WindowLayout() {
             { name: 'fast activity', x: series.t, y: series.fast, colour: tk.tab1 },
           ]),
         ],
-        { figure: fig, title: 'series and its labels', x: { label: 'time step t', limits: [0, N] }, y: { label: 'x' } },
+        {
+          figure: fig,
+          title: 'series and its labels',
+          x: { label: 'time step $t$', limits: [0, N] },
+          y: { label: 'x' },
+        },
       ),
     [series, tk],
   )
@@ -93,7 +98,7 @@ export function WindowLayout() {
         {
           figure: fig,
           title: 'windows',
-          x: { label: 'time step t', limits: [0, N] },
+          x: { label: 'time step $t$', limits: [0, N] },
           y: { label: 'window', limits: [0, ROWS + 1] },
         },
       ),
@@ -104,7 +109,7 @@ export function WindowLayout() {
       width="fill"
       height="auto"
       title="Sliding windows over a labelled series"
-      caption={`Top: a series that switches between a slowly wandering activity and a rapidly alternating one at ${CHANGEPOINTS.length} labelled changes. Bottom: the windows, staggered over ${ROWS} rows so that overlapping ones can be told apart. A window inside one activity takes that activity's colour; a window that straddles a change, in grey, has no single label. Drag the end of the first window to set its length L and the start of the second to set the stride s. Longer windows give more context per example and more mixed windows; a stride shorter than the length makes neighbouring windows share samples.`}
+      caption={`Top: a series that switches between a slowly wandering activity and a rapidly alternating one at ${CHANGEPOINTS.length} labelled changes. Bottom: the windows, staggered over ${ROWS} rows so that overlapping ones can be told apart. A window inside one activity takes that activity's colour; a window that straddles a change, in grey, has no single label. Drag the end of the first window to set its length $L$ and the start of the second to set the stride $s$. Longer windows give more context per example and more mixed windows; a stride shorter than the length makes neighbouring windows share samples.`}
       controls={
         <>
           <NumberField

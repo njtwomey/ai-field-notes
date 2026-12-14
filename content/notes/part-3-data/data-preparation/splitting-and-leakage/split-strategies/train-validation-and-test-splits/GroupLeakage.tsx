@@ -84,8 +84,8 @@ export function GroupLeakage() {
           figure: fig,
           title: 'rows',
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-4, 4] },
-          y: { label: 'x₂', limits: [-4, 4] },
+          x: { label: '$x_1$', limits: [-4, 4] },
+          y: { label: '$x_2$', limits: [-4, 4] },
         },
       ),
     [view, t],
@@ -133,7 +133,7 @@ export function GroupLeakage() {
       width="fill"
       height="auto"
       title="Random splits of grouped rows overstate accuracy"
-      caption={`Left: rows from entities (patients, users, devices). Each entity has a centre and one label, and its rows scatter around the centre; the label depends on the first coordinate plus noise, so the best possible accuracy on a new entity is well below 1. Right: the accuracy of a k-nearest-neighbour classifier estimated three ways: by random 5-fold cross-validation, by grouped 5-fold cross-validation (each entity wholly in one fold), and by training on all rows and testing on ${NEW_ENTITIES} entities never seen. Widen the spread, set one row per entity or raise k to see the gap between the random estimate and the other two shrink.`}
+      caption={`Left: rows from entities (patients, users, devices). Each entity has a centre and one label, and its rows scatter around the centre; the label depends on the first coordinate plus noise, so the best possible accuracy on a new entity is well below 1. Right: the accuracy of a k-nearest-neighbour classifier estimated three ways: by random 5-fold cross-validation, by grouped 5-fold cross-validation (each entity wholly in one fold), and by training on all rows and testing on ${NEW_ENTITIES} entities never seen. Widen the spread, set one row per entity or raise $k$ to see the gap between the random estimate and the other two shrink.`}
       controls={
         <>
           <NumberField
@@ -163,7 +163,7 @@ export function GroupLeakage() {
             step={0.01}
           />
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}

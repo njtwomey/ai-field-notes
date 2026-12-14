@@ -75,7 +75,7 @@ export function BlockingAndMatching() {
       width="fill"
       height="auto"
       title="Candidate blocking and the Fellegi-Sunter decision rule"
-      caption="Topological blocking reduces the $N(N-1)/2$ search space to candidate pairs within a window $w$ of sorted keys. Candidate pairs are scored by their Fellegi-Sunter log-weight $R = \sum_k w_k$. Two decision thresholds split pairs into non-matches ($R \le T_\lambda$), clerical review ($T_\lambda < R < T_\mu$), and definite matches ($R \ge T_\mu$). Drag the threshold handles to balance automated classification against clerical review burden."
+      caption="Blocking compares a record only with the records within a window $w$ of it in sorted key order, which cuts the $N(N - 1)/2$ pairs of $N = 1000$ records to about $Nw$ candidates. Each candidate pair is scored by its Fellegi-Sunter match weight $R = \sum_k w_k$, summed over the comparison fields. The chart shows the distribution of $R$ for non-matches (blue) and matches (orange), which separate further as fields are added. Pairs with $R \le T_\lambda$ are non-matches, pairs with $R \ge T_\mu$ are matches, and pairs in between go to clerical review. Drag the two dashed thresholds, $T_\lambda$ (blue) and $T_\mu$ (orange)."
       controls={
         <>
           <NumberField

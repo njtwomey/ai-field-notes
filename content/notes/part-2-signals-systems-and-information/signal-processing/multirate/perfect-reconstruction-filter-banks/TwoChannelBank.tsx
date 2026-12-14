@@ -65,7 +65,7 @@ export function TwoChannelBank() {
       height="auto"
       exportFormats={[]}
       title="A two-channel filter bank"
-      caption="The analysis filters H₀ (lowpass) and H₁ (highpass) split the input, and each branch keeps every second sample. The synthesis side inserts zeros between samples, filters with G₀ and G₁ and adds the branches. The downsamplers create aliasing in each branch; perfect reconstruction chooses the four filters so that the aliasing cancels in the sum."
+      caption="The analysis filters $H_0$ (lowpass) and $H_1$ (highpass) split the input, and each branch keeps every second sample. The synthesis side inserts zeros between samples, filters with $G_0$ and $G_1$ and adds the branches. The downsamplers create aliasing in each branch; perfect reconstruction chooses the four filters so that the aliasing cancels in the sum."
     >
       <Diagram
         spec={spec}

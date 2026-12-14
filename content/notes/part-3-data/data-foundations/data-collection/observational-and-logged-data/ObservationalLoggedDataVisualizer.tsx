@@ -117,7 +117,7 @@ export function ObservationalLoggedDataVisualizer() {
       width="fill"
       height="auto"
       title="Observational Confounding and Counterfactual Causal Adjustment"
-      caption="The true intervention effect is beneficial (tau = -4.0). Under confounded logging policies, sicker users receive treatment disproportionately. Naive correlation shows a sign inversion (appearing harmful), whereas inverse propensity scoring (IPS) recovers the true causal benefit."
+      caption="A logging policy treats a unit with probability $\pi_0(A = 1 \mid X)$, rising with its severity score $X$ from 1 to 10 at a rate set by the confounding strength $\gamma$ (blue line, orange markers). The outcome is $2X$ without treatment and $2X - 4$ with it, so the true effect is $-4$, a benefit. Because sicker units are treated more often, the naive difference of means is $+3.7$ at the default $\gamma = 0.7$, the wrong sign, and it changes sign once $\gamma$ passes about 0.25; inverse propensity scoring (IPS) recovers $-4$. The estimator choice changes only the readouts."
       controls={
         <>
           <Select

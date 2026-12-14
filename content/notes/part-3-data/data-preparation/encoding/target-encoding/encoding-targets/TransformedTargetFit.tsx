@@ -14,8 +14,8 @@ import { toFlat } from 'omai-engine/tensor'
 
 type TargetMap = 'none' | 'log' | 'box-cox'
 const MAPS: { value: TargetMap; label: string }[] = [
-  { value: 'none', label: 'none: fit y' },
-  { value: 'log', label: 'log y' },
+  { value: 'none', label: 'none: fit $y$' },
+  { value: 'log', label: '$\\log y$' },
   { value: 'box-cox', label: 'Box–Cox' },
 ]
 const GRID = Array.from({ length: 101 }, (_, i) => i / 100)
@@ -99,7 +99,7 @@ export function TransformedTargetFit() {
             { name: 'predictive mean', x: GRID, y: view.expected, colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-4, 14] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-4, 14] } },
       ),
     [view, t],
   )
@@ -108,7 +108,7 @@ export function TransformedTargetFit() {
       width="fill"
       height="auto"
       title="Back-transforming a transformed target"
-      caption="300 positive, right-skewed responses: gamma-distributed with a mean that varies with x (dashed). A regression on cubic spline features of x is fitted to y, to log y, or to a Box–Cox transform of y, and mapped back. The point prediction (solid) is the inverse transform of the fitted value: for a log target that is the median of y, which lies below the mean. The predictive mean (second curve) pushes the whole fitted distribution back through the inverse transform. The shaded band is the 90% predictive interval: fitting y directly gives a symmetric Gaussian band that runs below zero, which a positive quantity cannot do. Raising the noise widens the gap between median and mean. Averages are over 2000 test points."
+      caption="300 positive, right-skewed responses (grey): gamma-distributed with a mean that varies with $x$ (ink, dashed). A regression on cubic spline features of $x$ is fitted to $y$, to $\log y$, or to a Box–Cox transform of $y$, and mapped back. The point prediction (blue) is the inverse transform of the fitted value: for a log target that is the median of $y$, which lies below the mean. The predictive mean (orange) pushes the whole fitted distribution back through the inverse transform. The green band is the 90% predictive interval: fitting $y$ directly gives a symmetric Gaussian band that runs below zero, which a positive quantity cannot do. Raising the noise widens the gap between median and mean. Averages are over 2000 test points."
       controls={
         <>
           <Choice label="target transform" value={map} options={MAPS} onChange={(v) => set({ map: v })} />

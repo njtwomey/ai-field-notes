@@ -191,7 +191,7 @@ export function ArcadeVideoGameVisualizer() {
       width="fill"
       height="auto"
       title="Arcade Learning Environment: pixel preprocessing, frame stacking, and POMDP dynamics"
-      caption="Evaluating visual reinforcement learning in the Arcade Learning Environment (ALE). A single raw frame creates a Partially Observable MDP (POMDP) because instantaneous velocity and projectile direction cannot be inferred from a single static image. Stacking k=4 consecutive downsampled 84x84 frames resolves direction and acceleration while reducing network bandwidth by 72% relative to raw RGB video."
+      caption="A sketch of one observation of an Atari game, chosen with the selector, after each preprocessing pipeline: bricks or invaders (orange), the paddle or player (green) and the ball or projectile (blue). A single frame, raw or downsampled to 84 × 84 grayscale, shows only where the ball is, so its direction of motion cannot be seen and the game becomes partially observable (a POMDP). Stacking the last $k = 4$ downsampled frames shows the ball's last four positions (blue, dashed), from which its velocity can be read, in 28 KB per observation against 98 KB for one raw RGB frame, 72% less. The sticky-action probability, the chance that the previous action repeats, appears only in the readouts."
       controls={
         <>
           <Select

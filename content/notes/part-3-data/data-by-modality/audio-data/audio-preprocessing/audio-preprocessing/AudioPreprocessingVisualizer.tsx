@@ -176,7 +176,7 @@ export function AudioPreprocessingVisualizer() {
             options={VISUALIZER_MODE_OPTIONS}
           />
           <NumberField
-            label="pre-emphasis coefficient alpha"
+            label="pre-emphasis coefficient $\alpha$"
             value={values.filterAlpha}
             onChange={(v) => set({ filterAlpha: v })}
             min={0.85}

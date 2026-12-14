@@ -97,14 +97,14 @@ export function LargeScaleProcessingVisualizer() {
           x: {
             label:
               processingParadigm === 'count_min_sketch'
-                ? 'sketch width table columns w'
+                ? 'sketch width table columns $w$'
                 : 'distributed partitions / buffer scale',
             limits: [100, 2000],
           },
           y: {
             label:
               processingParadigm === 'count_min_sketch'
-                ? 'point query error bound epsilon (%)'
+                ? 'point query error bound $\\varepsilon$ (%)'
                 : 'straggler runtime / buffer MB',
             limits: [0, Math.max(120, Math.ceil(results.yGrid[0] || 100))],
           },
@@ -118,7 +118,7 @@ export function LargeScaleProcessingVisualizer() {
       width="fill"
       height="auto"
       title="Large-scale data processing: sketches, distributed skew, and out-of-core pipelines"
-      caption="Evaluating architectural strategies for data exceeding main memory. Streaming sketches (Count-Min Sketch: Cormode & Muthukrishnan 2005) estimate frequency statistics in constant sub-linear memory with provable error bounds ε = e/w, avoiding multi-gigabyte hash tables. In distributed clusters (MapReduce: Dean & Ghemawat 2004), skewed join keys produce severe stragglers where a single partition bottlenecks the entire cluster. Out-of-core streaming engines process terabyte-scale datasets on a single machine by streaming chunked columnar blocks through bounded RAM buffers."
+      caption="One curve per challenge, chosen with the selector, against a shared scale field, from illustrative formulas; the marker shows the chosen scale. Count-Min sketch: the error bound $\varepsilon = e / w$ of a point query, as a percentage, falls as the sketch width $w$ grows, while the sketch holds only $5w$ counters. Join skew: the runtime of the slowest partition falls only slowly as partitions are added, because the most frequent join key stays in one partition. Out-of-core streaming: the resident memory of the buffer grows linearly with the buffer scale."
       controls={
         <>
           <Select
@@ -128,7 +128,7 @@ export function LargeScaleProcessingVisualizer() {
             onChange={(v) => set({ processingParadigm: v })}
           />
           <NumberField
-            label="configuration scale (sketch width w / partition count)"
+            label="configuration scale (sketch width $w$ / partition count)"
             value={scaleParameter}
             onChange={(v) => set({ scaleParameter: v })}
             min={100}

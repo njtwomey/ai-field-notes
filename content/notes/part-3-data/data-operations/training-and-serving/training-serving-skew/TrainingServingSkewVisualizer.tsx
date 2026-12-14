@@ -98,8 +98,8 @@ export function TrainingServingSkewVisualizer() {
         ],
         {
           figure: fig,
-          title: 'Model performance loss vs feature discrepancy delta',
-          x: { label: 'feature discrepancy magnitude delta (%)', limits: [0, 30] },
+          title: 'Model performance loss vs feature discrepancy $\\delta$',
+          x: { label: 'feature discrepancy magnitude $\\delta$ (%)', limits: [0, 30] },
           y: { label: 'model accuracy loss (% degradation)', limits: [0, 50] },
         },
       ),
@@ -111,7 +111,7 @@ export function TrainingServingSkewVisualizer() {
       width="fill"
       height="auto"
       title="Training-serving skew: feature divergence mechanisms and model performance degradation"
-      caption="Evaluating the impact of training-serving skew (Polyzotis et al. 2018, Breck et al. 2017). When feature transformations are reimplemented across training (Python/Spark) and serving (Java/C++), subtle bugs—such as different string tokenization rules, timezone offsets, or disparate default imputations—introduce numerical discrepancy delta. As discrepancy widens, the model suffers sharp degradation on production traffic while offline validation metrics remain deceptively high."
+      caption="The loss of model accuracy against the size $\delta$ of the discrepancy between a feature's training and serving values (blue), from an illustrative saturating curve for each cause of skew chosen with the selector: reimplemented logic, which saturates near 45%, batch against streaming aggregation, different default values, and stale caches, which saturates near 22%. The marker shows the chosen discrepancy; the curve and marker turn orange once the population stability index (PSI) in the readouts passes 0.25. At the default $\delta = 10\%$, reimplemented logic costs 25% of the accuracy."
       controls={
         <>
           <Select
@@ -121,7 +121,7 @@ export function TrainingServingSkewVisualizer() {
             onChange={(v) => set({ skewMechanism: v })}
           />
           <NumberField
-            label="feature value discrepancy magnitude delta (%)"
+            label="feature value discrepancy magnitude $\delta$ (%)"
             value={discrepancyPct}
             onChange={(v) => set({ discrepancyPct: v })}
             min={0}

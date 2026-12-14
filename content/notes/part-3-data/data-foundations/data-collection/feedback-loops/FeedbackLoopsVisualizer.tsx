@@ -7,7 +7,7 @@ type FeedbackMode = 'exposure_share' | 'catalog_entropy'
 
 const FEEDBACK_MODE_OPTIONS: { value: FeedbackMode; label: string }[] = [
   { value: 'exposure_share', label: 'Category A Exposure Concentration (%) over Retraining Rounds' },
-  { value: 'catalog_entropy', label: 'Catalog Diversity Entropy H(p) = -sum p*log(p)' },
+  { value: 'catalog_entropy', label: 'Catalog Diversity Entropy $H(p) = -\\sum p \\log_2 p$' },
 ]
 
 export function FeedbackLoopsVisualizer() {
@@ -103,7 +103,7 @@ export function FeedbackLoopsVisualizer() {
       width="fill"
       height="auto"
       title="Runaway Feedback Loops and Performative Distribution Shift"
-      caption="When an AI system trains on historical interaction data influenced by its own past predictions, small initial random advantages compound exponentially. Without deliberate randomized exploration (epsilon), the system collapses into an uninformative monoculture."
+      caption="Two categories, A and B, start with exposure shares of 55% and 45%. Each retraining round sharpens A's share $p$ to $p^{1.45} / (p^{1.45} + (1 - p)^{1.45})$ and then mixes in a fraction $\epsilon$ of uniform exploration. The selector shows either A's share of exposure over ten rounds (blue line, orange markers) against the balanced 50% (green, dashed), or the Shannon entropy of the two shares in bits. At the default $\epsilon = 0.05$ A's share reaches 94% by round 10; at $\epsilon = 0.2$ it stays below 70%, and at $\epsilon = 0.3$ it stays near 55%."
       controls={
         <>
           <Select
@@ -113,7 +113,7 @@ export function FeedbackLoopsVisualizer() {
             onChange={(v) => set({ feedbackMode: v })}
           />
           <NumberField
-            label="randomized exploration injection rate (epsilon)"
+            label="randomized exploration injection rate $\epsilon$"
             value={values.explorationEpsilon}
             onChange={(v) => set({ explorationEpsilon: v })}
             min={0.0}

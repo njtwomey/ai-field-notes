@@ -52,10 +52,10 @@ export function PowerTransformFit() {
   const t = useTokens()
   const buildData = useCallback(
     (fig: Figure) =>
-      cartesian([histogram(view.x, { name: 'x', bins: 30, density: true, colour: t.tab0, opacity: 0.45 })], {
+      cartesian([histogram(view.x, { name: '$x$', bins: 30, density: true, colour: t.tab0, opacity: 0.45 })], {
         figure: fig,
         title: 'data',
-        x: { label: 'x' },
+        x: { label: '$x$' },
         y: { label: 'density' },
       }),
     [view, t],
@@ -89,11 +89,11 @@ export function PowerTransformFit() {
       width="fill"
       height="auto"
       title="A power transform removes skew"
-      caption="Left: 400 draws of exp(0.5 + σZ) + shift, with Z standard normal; σ sets the skew. Right: the same values after the power transform, standardised, against a standard normal density. With λ by maximum likelihood, Box–Cox picks λ close to 0, the logarithm, because log-normal data are normal after a log. Set λ by hand to see 1 leave the skew in place and values below the fitted λ over-correct it into a left skew. A negative shift makes some values negative, which Box–Cox cannot take; Yeo–Johnson still applies."
+      caption="Left: 400 draws of $\exp(0.5 + \sigma Z)$ plus a shift, with $Z$ standard normal; $\sigma$ sets the skew (blue). Right: the same values after the power transform, standardised (orange), against a standard normal density (grey, dashed). With $\lambda$ by maximum likelihood, Box–Cox picks $\lambda$ close to 0, the logarithm, because log-normal data are normal after a log. Set $\lambda$ by hand to see 1 leave the skew in place and values below the fitted $\lambda$ over-correct it into a left skew. A negative shift makes some values negative, which Box–Cox cannot take; Yeo–Johnson still applies."
       controls={
         <>
           <NumberField
-            label="skew σ"
+            label="skew $\sigma$"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.1}
@@ -102,9 +102,9 @@ export function PowerTransformFit() {
           />
           <NumberField label="shift" value={shift} onChange={(v) => set({ shift: v })} min={-3} max={3} step={0.1} />
           <Choice label="transform" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
-          <Toggle label="λ by maximum likelihood" value={fitted} onChange={(v) => set({ fitted: v })} />
+          <Toggle label="$\lambda$ by maximum likelihood" value={fitted} onChange={(v) => set({ fitted: v })} />
           <NumberField
-            label="λ by hand"
+            label="$\lambda$ by hand"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={-1}
@@ -114,8 +114,8 @@ export function PowerTransformFit() {
         </>
       }
       readouts={[
-        { label: 'λ by maximum likelihood', value: blocked ? '–' : formatNumber(view.mle) },
-        { label: 'λ used', value: blocked ? '–' : formatNumber(view.used) },
+        { label: '$\\lambda$ by maximum likelihood', value: blocked ? '–' : formatNumber(view.mle) },
+        { label: '$\\lambda$ used', value: blocked ? '–' : formatNumber(view.used) },
         { label: 'skewness before', value: formatNumber(skewness(view.x)) },
         { label: 'skewness after', value: blocked ? 'Box–Cox needs positive values' : formatNumber(skewness(view.z)) },
       ]}

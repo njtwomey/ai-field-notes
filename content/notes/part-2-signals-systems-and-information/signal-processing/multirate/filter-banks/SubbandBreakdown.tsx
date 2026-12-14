@@ -135,7 +135,7 @@ export function SubbandBreakdown() {
       cartesian([lines([{ name: 'input', x: TIME, y: r.x, colour: tk.tab0 }])], {
         figure: fig,
         x: { label: 'time (s)', limits: T_RANGE },
-        y: { label: 'x', limits: inputRange },
+        y: { label: '$x$', limits: inputRange },
       }),
     [r, inputRange, tk],
   )
@@ -160,7 +160,7 @@ export function SubbandBreakdown() {
             { name: 'sum of all bands', x: TIME, y: r.sum, colour: tk.tab1, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'time (s)', limits: T_RANGE }, y: { label: 'x', limits: sumRange } },
+        { figure: fig, x: { label: 'time (s)', limits: T_RANGE }, y: { label: '$x$', limits: sumRange } },
       ),
     [r, shift, sumRange, tk],
   )
@@ -170,11 +170,11 @@ export function SubbandBreakdown() {
       width="fill"
       height="auto"
       title="A signal broken into bands, and put back together"
-      caption="The input holds four events in turn: a 500 Hz tone, a chirp rising from 1 to 3.5 kHz, a click, and two tones at 1.5 kHz and 3 kHz together. A K-channel DFT filter bank splits it into bands of width fs/K. The map shows each band's magnitude over time: the tone lights one band, the chirp climbs through the bands, the click fills every band for an instant, and the final pair lights two bands at once. The trace below follows one band; drag the line on the map to choose it. Summing all the bands reproduces the input, delayed by the prototype's centre, to rounding error."
+      caption="The input holds four events in turn: a 500 Hz tone, a chirp rising from 1 to 3.5 kHz, a click, and two tones at 1.5 kHz and 3 kHz together. A $K$-channel DFT filter bank splits it into bands of width $f_s/K$. The map shows each band's magnitude over time: the tone lights one band, the chirp climbs through the bands, the click fills every band for an instant, and the final pair lights two bands at once. The trace below follows one band; drag the line on the map to choose it. Summing all the bands reproduces the input, delayed by the prototype's centre, to rounding error."
       controls={
         <>
           <NumberField
-            label="channels K"
+            label="channels $K$"
             value={values.channels}
             onChange={(v) => set({ channels: v })}
             min={4}
@@ -184,7 +184,7 @@ export function SubbandBreakdown() {
             ladder={[4, 8, 16, 32]}
           />
           <NumberField
-            label="band shown (0 to K/2)"
+            label="band shown (0 to $K/2$)"
             value={values.band}
             onChange={(v) => set({ band: v })}
             min={0}

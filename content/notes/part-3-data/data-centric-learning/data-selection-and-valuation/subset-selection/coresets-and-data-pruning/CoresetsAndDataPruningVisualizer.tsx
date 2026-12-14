@@ -78,7 +78,7 @@ export function CoresetsAndDataPruningVisualizer() {
         stat2: `CRAIG gradient error: ${currCraig.toFixed(1)}%`,
         stat3: `Random gradient error: ${currRand.toFixed(1)}%`,
         warning: `CRAIG achieves ${(currRand / currCraig).toFixed(1)}x tighter gradient fidelity, accelerating training by ${speedup}x`,
-        axisXLabel: 'Coreset Selection Budget |S| (% of Full Batch)',
+        axisXLabel: 'Coreset Selection Budget $|S|$ (% of Full Batch)',
         axisYLabel: 'Full Batch Gradient Approximation Error (%)',
         xRange: [3, 52] as [number, number],
         yRange: [0, 85] as [number, number],
@@ -158,7 +158,7 @@ export function CoresetsAndDataPruningVisualizer() {
       width="fill"
       height="auto"
       title="Coresets, Data Pruning & Distillation Inspector"
-      caption="Evaluating training subset compression: Non-linear pruning scaling laws beating power law scaling, CRAIG submodular gradient matching, and dataset distillation efficiency."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Pruning: test error against the share of the data kept, for pruning by a difficulty score (blue, with markers) and for uniform subsampling (green, dashed). Gradient matching: the error of the full-batch gradient approximated from a subset, for a CRAIG coreset (blue) and a random subset (green, dashed), against the subset size $|S|$. Distillation: test accuracy against images per class (IPC), for distilled synthetic images (blue) and real images sampled at random (green, dashed). The retention and coreset fields move only the readouts."
       controls={
         <>
           <Select
@@ -177,7 +177,7 @@ export function CoresetsAndDataPruningVisualizer() {
             integer
           />
           <NumberField
-            label="CRAIG coreset size |S| (%)"
+            label="CRAIG coreset size $|S|$ (%)"
             value={values.coresetFraction}
             onChange={(v) => set({ coresetFraction: v })}
             min={5}

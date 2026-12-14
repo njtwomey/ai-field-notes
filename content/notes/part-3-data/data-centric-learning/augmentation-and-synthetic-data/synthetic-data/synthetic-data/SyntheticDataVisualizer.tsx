@@ -165,9 +165,7 @@ export function SyntheticDataVisualizer() {
       width="fill"
       height="auto"
       title="Synthetic Data Dynamics, Model Collapse & Privacy Inspector"
-      caption={
-        'Evaluating synthetic data generation mechanics: Autophagous recursive model collapse and tail event erasure across generations, Train on Synthetic Test on Real (TSTR) utility frontiers, and Differential Privacy trade-offs.'
-      }
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Model collapse: the density after $g$ rounds of training on the previous generation's output (blue, with markers), narrower and shifted, against the original standard normal (green, dashed); the generation field sets $g$. Synthetic share: real-test accuracy as the share of synthetic training data grows, for a calibrated generator (blue) and an uncalibrated one (green, dashed). Differential privacy: downstream utility (blue) and membership-inference risk (green, dashed) both rise with the budget $\varepsilon$; the $\varepsilon$ field moves only the readouts."
       controls={
         <>
           <Select

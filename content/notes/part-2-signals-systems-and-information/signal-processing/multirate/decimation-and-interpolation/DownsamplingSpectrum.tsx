@@ -62,16 +62,24 @@ export function DownsamplingSpectrum() {
   const before = useCallback(
     (fig: Figure) =>
       cartesian(
-        [lines([{ name: values.filtered ? 'after anti-aliasing filter' : 'input x[n]', ...r.input, colour: tk.tab0 }])],
-        { figure: fig, x: { label: 'ω/π (input rate)', limits: [0, 1] }, y: { label: 'dB', limits: [-80, 5] } },
+        [
+          lines([
+            { name: values.filtered ? 'after anti-aliasing filter' : 'input $x[n]$', ...r.input, colour: tk.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: '$\\omega/\\pi$ (input rate)', limits: [0, 1] },
+          y: { label: 'dB', limits: [-80, 5] },
+        },
       ),
     [r, values.filtered, tk],
   )
   const after = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: `y[n] = x[${M}n]`, ...r.output, colour: tk.tab1 }])], {
+      cartesian([lines([{ name: `$y[n] = x[${M}n]$`, ...r.output, colour: tk.tab1 }])], {
         figure: fig,
-        x: { label: 'ω/π (output rate)', limits: [0, 1] },
+        x: { label: '$\\omega/\\pi$ (output rate)', limits: [0, 1] },
         y: { label: 'dB', limits: [-80, 5] },
       }),
     [r, M, tk],
@@ -82,11 +90,11 @@ export function DownsamplingSpectrum() {
       width="fill"
       height="auto"
       title="Downsampling folds the spectrum"
-      caption="The input is ten tones at ω/π = 0.05, 0.15, …, 0.95, with amplitudes falling from 1 to 0.1. Keeping every M-th sample stretches the band [0, π/M] across the whole output band, and every tone above π/M folds back onto a new frequency: a tone at ω lands at Mω reduced into [0, π]. Switch on the anti-aliasing filter, a lowpass with cutoff π/M before the downsampler, and the high tones are removed instead of folded."
+      caption="The input is ten tones at $\omega/\pi = 0.05, 0.15, \ldots, 0.95$, with amplitudes falling from 1 to 0.1. Keeping every $M$-th sample stretches the band $[0, \pi/M]$ across the whole output band, and every tone above $\pi/M$ folds back onto a new frequency: a tone at $\omega$ lands at $M\omega$ reduced into $[0, \pi]$. Switch on the anti-aliasing filter, a lowpass with cutoff $\pi/M$ before the downsampler, and the high tones are removed instead of folded."
       controls={
         <>
           <NumberField
-            label="downsampling factor M"
+            label="downsampling factor $M$"
             value={values.factor}
             onChange={(v) => set({ factor: v })}
             min={1}
@@ -96,7 +104,7 @@ export function DownsamplingSpectrum() {
             format={(v) => String(v)}
           />
           <Toggle
-            label="anti-aliasing lowpass before ↓M"
+            label="anti-aliasing lowpass before $\downarrow M$"
             value={values.filtered}
             onChange={(v) => set({ filtered: v })}
           />
@@ -104,8 +112,11 @@ export function DownsamplingSpectrum() {
       }
       readouts={[
         { label: 'output Nyquist, in input units', value: `π/${M}` },
-        { label: 'tones above π/M', value: `${aliased} of ${TONES.length}` },
-        { label: 'where the tones land (ω/π of the output)', value: r.landed.map((v) => v.toFixed(2)).join(', ') },
+        { label: 'tones above $\\pi/M$', value: `${aliased} of ${TONES.length}` },
+        {
+          label: 'where the tones land ($\\omega/\\pi$ of the output)',
+          value: r.landed.map((v) => v.toFixed(2)).join(', '),
+        },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

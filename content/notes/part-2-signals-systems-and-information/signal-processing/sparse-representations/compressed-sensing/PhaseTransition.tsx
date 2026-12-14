@@ -149,11 +149,11 @@ export function PhaseTransition() {
   )
   const buildGrid = useCallback(
     (fig: Figure) =>
-      cartesian([...surface, lines([{ name: 'm = 2s', x: [0, 1], y: [0.5, 0.5], colour: tk.fg, dash: 'dashed' }])], {
+      cartesian([...surface, lines([{ name: '$m = 2s$', x: [0, 1], y: [0.5, 0.5], colour: tk.fg, dash: 'dashed' }])], {
         figure: fig,
         legend: false,
-        x: { label: 'δ = m / n (measurements per unknown)', limits: [0, 1] },
-        y: { label: 'ρ = s / m (non-zeros per measurement)', limits: [0, 1.03] },
+        x: { label: '$\\delta = m / n$ (measurements per unknown)', limits: [0, 1] },
+        y: { label: '$\\rho = s / m$ (non-zeros per measurement)', limits: [0, 1.03] },
       }),
     [surface, tk],
   )
@@ -170,7 +170,7 @@ export function PhaseTransition() {
           }),
           points([{ name: 'true', x: truthJ, y: truthJ.map((j) => one.p.x[j]), colour: tk.fg, size: 7 }]),
         ],
-        { figure: fig, x: { label: 'entry j', limits: [-1, N] }, y: { label: 'value', limits: [-top, top] } },
+        { figure: fig, x: { label: 'entry $j$', limits: [-1, N] }, y: { label: 'value', limits: [-top, top] } },
       ),
     [one, truthJ, top, tk],
   )
@@ -180,7 +180,7 @@ export function PhaseTransition() {
       width="fill"
       height="auto"
       title="Where recovery switches on: the phase transition"
-      caption="Left: the share of trials in which an s-sparse vector of length n = 64 is recovered exactly from m Gaussian measurements, for each δ = m/n and ρ = s/m (colour bar: 0 never, 1 always). The grid fills column by column. The solid contour marks a 50% success rate; the dashed line is m = 2s, above which some s-sparse vectors share their measurements with another, so no method recovers every one; a typical one can still be recovered. Drag the point to pick a cell; right: its first trial, the true entries (dots) and the recovered ones (bars). Switch to basis pursuit: its boundary lies higher, most clearly at large δ, where it crosses the dashed line."
+      caption="Left: the share of trials in which an $s$-sparse vector of length $n = 64$ is recovered exactly from $m$ Gaussian measurements, for each $\delta = m/n$ and $\rho = s/m$ (colour bar: 0 never, 1 always). The grid fills column by column. The solid contour marks a 50% success rate; the dashed line is $m = 2s$, above which some $s$-sparse vectors share their measurements with another, so no method recovers every one; a typical one can still be recovered. Drag the point to pick a cell; right: its first trial, the true entries (dots) and the recovered ones (bars). Switch to basis pursuit: its boundary lies higher, most clearly at large $\delta$, where it crosses the dashed line."
       controls={
         <>
           <Select width="auto" label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />

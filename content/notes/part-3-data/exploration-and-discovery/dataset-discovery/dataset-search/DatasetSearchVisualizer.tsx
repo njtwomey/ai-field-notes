@@ -133,7 +133,7 @@ export function DatasetSearchVisualizer() {
               discoveryType === 'fanout'
                 ? 'Resulting Table Row Count (Thousands)'
                 : discoveryType === 'joinable'
-                  ? 'Key Containment Score C(Q, T)'
+                  ? 'Key Containment Score $C(Q, T)$'
                   : 'Schema Unionability Alignment Score',
             limits: discoveryType === 'fanout' ? [0, 110] : [0, 1.05],
           },
@@ -147,7 +147,7 @@ export function DatasetSearchVisualizer() {
       width="fill"
       height="auto"
       title="Dataset Discovery & Table Augmentation Explorer"
-      caption="Evaluating automated data discovery across joinable table containment, unionable schema compatibility, and the critical hazard of 1-to-N join fan-out row multiplication."
+      caption="Three dataset-search tasks, chosen with the selector, over five candidate tables, from illustrative scores. Joinable search: the containment $C(Q, T)$ of the query's key values in each table (blue) against the chosen threshold (green, dashed); tables above it can be joined to enrich the query. Unionable search: how well each table's schema aligns with the query's (blue) against a threshold of 0.75 (green, dashed); tables above it can be appended as more rows. Fan-out: the row count of a base table of 10,000 rows as four tables are joined in turn (blue, orange once each key matches more than 1.5 rows), against the original count (green, dashed); a key that matches several rows multiplies the rows and copies one entity into several rows that can land on both sides of a split."
       controls={
         <>
           <Select
@@ -157,7 +157,7 @@ export function DatasetSearchVisualizer() {
             onChange={(v) => set({ discoveryType: v })}
           />
           <NumberField
-            label="containment threshold C(Q, T)"
+            label="containment threshold $C(Q, T)$"
             value={state.containmentCutoff}
             onChange={(v) => set({ containmentCutoff: v })}
             min={0.2}

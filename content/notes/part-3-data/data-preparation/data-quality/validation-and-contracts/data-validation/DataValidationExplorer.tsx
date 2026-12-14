@@ -68,7 +68,7 @@ export function DataValidationExplorer() {
       width="fill"
       height="auto"
       title="Automated batch data validation suite and circuit breaking"
-      caption="Evaluating an incoming production batch against an automated validation contract. Five formal assertions monitor structural types, primary key uniqueness, nullability bounds, domain value ranges, and population stability (PSI). If any contractual assertion fails, automated circuit breakers halt the scoring pipeline, quarantining the tainted payload and preventing training-serving skew or corrupted predictions."
+      caption="Five checks run on an incoming batch, with their results in the table: column types, uniqueness of the primary key, a share of nulls of at most 3%, the range of values (which always passes here) and a population stability index (PSI) of at most 0.10. The selector injects a schema anomaly and the fields set the null fraction and the drift. A single failed check trips the circuit breaker, which quarantines the batch instead of scoring it."
       exportFormats={[]}
       controls={
         <>

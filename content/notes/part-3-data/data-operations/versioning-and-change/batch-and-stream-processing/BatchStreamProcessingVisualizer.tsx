@@ -85,7 +85,7 @@ export function BatchStreamProcessingVisualizer() {
         {
           figure: fig,
           title: 'Stream window completeness vs watermark delay slack',
-          x: { label: 'watermark allowed lateness slack tau (minutes)', limits: [1, 60] },
+          x: { label: 'watermark allowed lateness slack $\\tau$ (minutes)', limits: [1, 60] },
           y: { label: 'stream window event completeness (%)', limits: [50, 102] },
         },
       ),
@@ -97,7 +97,7 @@ export function BatchStreamProcessingVisualizer() {
       width="fill"
       height="auto"
       title="Batch and stream processing: event time, watermarks, and window completeness"
-      caption="Evaluating stream processing trade-offs under the Dataflow model (Akidau et al. 2015). In stream processing, events arrive out of order due to mobile offline queues and network retries. Watermarks advance event time, balancing trigger latency against completeness. Short watermark slack triggers window aggregations rapidly but discards late-arriving events, producing streaming feature values that systematically disagree with finalized offline batch computations."
+      caption="The share of a window's events that have arrived when the watermark closes it, against the allowed lateness $\tau$ in minutes (blue), from an illustrative curve that starts near 58% and passes 95% at about 28 minutes; the marker shows the chosen lateness, with which the window fires $\tau + 1.2$ minutes after its events. The selector chooses which consequence of the missing events the readouts describe: the watermark's completeness, the events dropped as late, or the disagreement between the streaming value and the nightly batch value."
       controls={
         <>
           <Select
@@ -107,7 +107,7 @@ export function BatchStreamProcessingVisualizer() {
             onChange={(v) => set({ processingMode: v })}
           />
           <NumberField
-            label="watermark allowed lateness slack tau (minutes)"
+            label="watermark allowed lateness slack $\tau$ (minutes)"
             value={slackMinutes}
             onChange={(v) => set({ slackMinutes: v })}
             min={1}

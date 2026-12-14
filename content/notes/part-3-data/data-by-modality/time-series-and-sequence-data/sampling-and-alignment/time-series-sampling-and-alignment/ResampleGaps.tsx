@@ -97,7 +97,7 @@ export function ResampleGaps() {
           ]),
           rug(view.t, { name: 'sample times', colour: tk.muted }),
         ],
-        { figure: fig, x: { label: 'time t', limits: [0, SPAN] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: 'time $t$', limits: [0, SPAN] }, y: { label: '$y$', limits: [-2, 2] } },
       ),
     [view, tk],
   )
@@ -106,12 +106,12 @@ export function ResampleGaps() {
       width="fill"
       height="auto"
       title="Resampling across gaps"
-      caption="Dots: a sinusoid sampled at irregular times, with three gaps that cover about a third of the span. Squares: the series resampled onto a regular grid of step Δ by the chosen interpolant. Dashed: the true curve. Inside the observed stretches every interpolant is close to the truth. Inside a gap each one invents a curve that the data do not support: linear interpolation draws a straight chord, the monotone cubic never overshoots the neighbouring samples, and the natural spline can swing past them. The error readout compares the grid values with the true curve."
+      caption="Dots: a sinusoid sampled at irregular times, with three gaps that cover about a third of the span. Squares: the series resampled onto a regular grid of step $\Delta$ by the chosen interpolant. Dashed: the true curve. Inside the observed stretches every interpolant is close to the truth. Inside a gap each one invents a curve that the data do not support: linear interpolation draws a straight chord, the monotone cubic never overshoots the neighbouring samples, and the natural spline can swing past them. The error readout compares the grid values with the true curve."
       controls={
         <>
           <Select label="interpolation" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="grid step Δ"
+            label="grid step $\Delta$"
             value={step}
             onChange={(v) => set({ step: v })}
             min={0.05}

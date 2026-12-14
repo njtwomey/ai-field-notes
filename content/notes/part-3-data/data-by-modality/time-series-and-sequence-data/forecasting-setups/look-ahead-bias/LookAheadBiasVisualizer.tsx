@@ -178,7 +178,7 @@ export function LookAheadBiasVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="smoothing filter window W"
+            label="smoothing filter window $W$"
             value={windowSize}
             onChange={(v) => set({ windowSize: v })}
             min={3}
@@ -187,7 +187,7 @@ export function LookAheadBiasVisualizer() {
             integer
           />
           <NumberField
-            label="forecasting step horizon H"
+            label="forecasting step horizon $H$"
             value={horizonSteps}
             onChange={(v) => set({ horizonSteps: v })}
             min={1}

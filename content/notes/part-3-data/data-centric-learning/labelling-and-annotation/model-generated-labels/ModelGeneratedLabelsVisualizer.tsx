@@ -45,7 +45,7 @@ export function ModelGeneratedLabelsVisualizer() {
             : threshold > 0.92
               ? 'Extreme threshold starvation: minimal coverage stalls self-training progression'
               : 'Optimal operating point: high precision with substantial training volume',
-        axisXLabel: 'Model Confidence Threshold tau (%)',
+        axisXLabel: 'Model Confidence Threshold $\\tau$ (%)',
         axisYLabel: 'Metric Percentage (%)',
         xRange: [48, 100] as [number, number],
         yRange: [0, 105] as [number, number],
@@ -174,7 +174,7 @@ export function ModelGeneratedLabelsVisualizer() {
       width="fill"
       height="auto"
       title="Model-Generated Supervision & Human Anchoring Inspector"
-      caption="Quantifying model-generated label dynamics: self-training confidence threshold trade-offs, human cognitive anchoring during pre-filled QA review, and temperature-scaled knowledge distillation."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Confidence threshold: the share of unlabelled data kept as pseudo-labels (blue, with markers) and the error rate of those labels (green, dashed) both fall as the confidence threshold $\tau$ rises; the threshold field moves only the readouts. Anchoring: the error rate after human review of pre-filled labels rises with the drafting model's error rate (blue line, orange markers), against the error of labelling from a blank slate (green, dashed). Distillation: the teacher's soft targets over five classes at the chosen temperature $T$ (blue) against the one-hot label (green, dashed); a higher temperature flattens them."
       controls={
         <>
           <Select
@@ -184,7 +184,7 @@ export function ModelGeneratedLabelsVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="confidence acceptance threshold tau"
+            label="confidence acceptance threshold $\tau$"
             value={values.threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.5}
@@ -192,7 +192,7 @@ export function ModelGeneratedLabelsVisualizer() {
             step={0.02}
           />
           <NumberField
-            label="distillation temperature tau"
+            label="distillation temperature $T$"
             value={values.temperature}
             onChange={(v) => set({ temperature: v })}
             min={1.0}

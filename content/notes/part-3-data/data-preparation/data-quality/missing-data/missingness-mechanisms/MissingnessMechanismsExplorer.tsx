@@ -163,7 +163,7 @@ export function MissingnessMechanismsExplorer() {
       width="fill"
       height="auto"
       title="Rubin missingness mechanisms and estimation bias"
-      caption="Simulated bivariate Gaussian sample with missingness introduced in $Y$. Under MCAR, missingness is independent of all variables: observed cases form an unbiased sample of the population. Under MAR, missingness depends only on observed $X$: the marginal mean of $Y$ is shifted, but the conditional regression slope $\beta_1$ remains asymptotically unbiased. Under MNAR, missingness depends directly on unobserved $Y$: truncation induces severe attenuation bias in both the marginal mean and the regression slope."
+      caption="160 draws of $Y = 0.75 X + \varepsilon$, with $X$ standard normal and noise $\varepsilon$ of standard deviation 0.6, with the chosen fraction of the $Y$ values removed. Observed points are blue and removed ones orange; the complete-case regression line (blue) is drawn with the true line of slope 0.75 (green, dashed). Under MCAR each value is removed by an independent coin flip, and the observed rows are a random sample. Under MAR values are removed mostly where $X$ is large: the mean of the observed $Y$ is shifted, but the regression slope $\beta_1$ stays unbiased. Under MNAR values are removed mostly where $Y$ itself is large: the observed mean falls and the slope flattens."
       controls={
         <>
           <Select

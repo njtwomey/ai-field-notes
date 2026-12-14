@@ -64,26 +64,39 @@ export function NormBalls() {
       cartesian(
         [
           lines([
-            { name: 'solutions of a·x = b', x: g.line.x, y: g.line.y, colour: tk.fg },
-            { name: 'smallest ℓ2 ball', x: g.circle.x, y: g.circle.y, colour: tk.tab0, dash: 'dashed' },
-            { name: 'smallest ℓ1 ball', x: g.diamond.x, y: g.diamond.y, colour: tk.tab1 },
+            { name: 'solutions of $a^\\top x = b$', x: g.line.x, y: g.line.y, colour: tk.fg },
+            { name: 'smallest $\\ell_2$ ball', x: g.circle.x, y: g.circle.y, colour: tk.tab0, dash: 'dashed' },
+            { name: 'smallest $\\ell_1$ ball', x: g.diamond.x, y: g.diamond.y, colour: tk.tab1 },
             ...(half
-              ? [{ name: 'smallest ℓ½ ball', x: g.quarter.x, y: g.quarter.y, colour: tk.tab2, dash: 'dashed' as const }]
+              ? [
+                  {
+                    name: 'smallest $\\ell_{1/2}$ ball',
+                    x: g.quarter.x,
+                    y: g.quarter.y,
+                    colour: tk.tab2,
+                    dash: 'dashed' as const,
+                  },
+                ]
               : []),
           ]),
-          points([{ name: 'ℓ1 solution', x: [g.l1[0]], y: [g.l1[1]], colour: tk.tab1, size: 10 }]),
+          points([{ name: '$\\ell_1$ solution', x: [g.l1[0]], y: [g.l1[1]], colour: tk.tab1, size: 10 }]),
           points([
             {
               x: [px],
               y: [py],
-              labels: ['ℓ2 solution'],
+              labels: ['$\\ell_2$ solution'],
               symbol: 'none',
               labelOffset: [6, -12],
               labelColour: tk.fg,
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-R, R] },
+          y: { label: '$x_2$', limits: [-R, R] },
+        },
       ),
     [g, half, px, py, tk],
   )
@@ -92,16 +105,16 @@ export function NormBalls() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Why the ℓ1 ball finds a sparse solution"
-      caption="One equation in two unknowns: every point of the line solves it. The ℓ2 solution (the handle; drag it) is the foot of the perpendicular from the origin, where the smallest circle meets the line; both of its coordinates are non-zero. The smallest ℓ1 ball, a diamond, first meets the line at one of its corners, which lie on the axes, so the ℓ1 solution has one non-zero coordinate. The corner it meets is on the axis of the larger coordinate of the ℓ2 solution. When the two coordinates have equal size the line is parallel to an edge of the diamond and every point of that edge is an ℓ1 solution. The ℓ½ ball is pointier still and meets the line at the same corner."
-      controls={<Toggle label="show the ℓ½ ball" value={half} onChange={(v) => set({ half: v })} />}
+      title="Why the $\ell_1$ ball finds a sparse solution"
+      caption="One equation in two unknowns: every point of the line solves it. The $\ell_2$ solution (the handle; drag it) is the foot of the perpendicular from the origin, where the smallest circle meets the line; both of its coordinates are non-zero. The smallest $\ell_1$ ball, a diamond, first meets the line at one of its corners, which lie on the axes, so the $\ell_1$ solution has one non-zero coordinate. The corner it meets is on the axis of the larger coordinate of the $\ell_2$ solution. When the two coordinates have equal size the line is parallel to an edge of the diamond and every point of that edge is an $\ell_1$ solution. The $\ell_{1/2}$ ball is pointier still and meets the line at the same corner."
+      controls={<Toggle label="show the $\ell_{1/2}$ ball" value={half} onChange={(v) => set({ half: v })} />}
       readouts={[
-        { label: 'ℓ2 solution', value: show(g.p) },
+        { label: '$\\ell_2$ solution', value: show(g.p) },
         { label: 'its non-zeros', value: String(nonZeros(g.p)) },
-        { label: 'ℓ1 solution', value: g.tie ? 'an edge (not unique)' : show(g.l1) },
+        { label: '$\\ell_1$ solution', value: g.tie ? 'an edge (not unique)' : show(g.l1) },
         { label: 'its non-zeros', value: g.tie ? '1 or 2' : String(nonZeros(g.l1)) },
         {
-          label: '‖x‖₁ of each',
+          label: '$\\|x\\|_1$ of each',
           value: `${formatNumber(Math.abs(g.p[0]) + Math.abs(g.p[1]))} vs ${formatNumber(Math.abs(g.l1[0]) + Math.abs(g.l1[1]))}`,
         },
       ]}
@@ -113,7 +126,7 @@ export function NormBalls() {
           overlay={
             <DraggablePoints
               points={[[px, py]]}
-              labels={['ℓ2 solution']}
+              labels={['$\\ell_2$ solution']}
               colour={tk.fg}
               constrain={KEEP_P}
               onChange={(pts) => {

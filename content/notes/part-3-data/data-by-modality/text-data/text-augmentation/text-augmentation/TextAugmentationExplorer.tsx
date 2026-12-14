@@ -138,7 +138,7 @@ export function TextAugmentationExplorer() {
             { name: 'semantic fidelity', x: tradeOff.alphas, y: tradeOff.fidelity, colour: tk.tab0 },
             { name: 'lexical novelty', x: tradeOff.alphas, y: tradeOff.novelty, colour: tk.tab1 },
             {
-              name: 'recommended α=0.15',
+              name: 'recommended $\\alpha = 0.15$',
               x: [0.15, 0.15],
               y: [0, 1.05],
               colour: tk.muted,
@@ -151,7 +151,7 @@ export function TextAugmentationExplorer() {
         {
           figure: fig,
           title: 'fidelity and diversity across mutation rate',
-          x: { label: 'mutation strength α', limits: [0.05, 0.4] },
+          x: { label: 'mutation strength $\\alpha$', limits: [0.05, 0.4] },
           y: { label: 'index score', limits: [0, 1.05] },
         },
       ),
@@ -163,7 +163,7 @@ export function TextAugmentationExplorer() {
       width="fill"
       height="auto"
       title="Text augmentation trade-off: lexical novelty vs semantic preservation"
-      caption="Trade-off between lexical diversity (novelty) and semantic label preservation (fidelity) as mutation rate α varies. Small perturbation (α ≈ 0.1 to 0.15) generates diverse linguistic variants without corrupting class labels. Excessive mutation rates (α > 0.3) disrupt grammatical syntax and invert semantic polarity. Drag the mutation handle to adjust the transformation strength."
+      caption="Trade-off between lexical diversity (novelty) and semantic label preservation (fidelity) as mutation rate $\alpha$ varies. Small perturbation ($\alpha \approx 0.1$ to $0.15$) generates diverse linguistic variants without corrupting class labels. Excessive mutation rates ($\alpha > 0.3$) disrupt grammatical syntax and invert semantic polarity. Drag the mutation handle to adjust the transformation strength."
       controls={
         <>
           <Select
@@ -179,7 +179,7 @@ export function TextAugmentationExplorer() {
             onChange={(v) => set({ technique: v })}
           />
           <NumberField
-            label="mutation strength α"
+            label="mutation strength $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}
@@ -190,7 +190,7 @@ export function TextAugmentationExplorer() {
         </>
       }
       readouts={[
-        { label: 'mutation strength α', value: alpha.toFixed(2) },
+        { label: 'mutation strength $\\alpha$', value: alpha.toFixed(2) },
         { label: 'semantic fidelity', value: `${(currentFidelity * 100).toFixed(0)}%` },
         { label: 'lexical novelty', value: `${(currentNovelty * 100).toFixed(0)}%` },
         { label: 'augmented preview', value: transformed.slice(0, 28) + '...' },
@@ -208,7 +208,7 @@ export function TextAugmentationExplorer() {
             min={0.05}
             max={0.4}
             step={0.05}
-            label={`α=${alpha.toFixed(2)}`}
+            label={`$\\alpha = ${alpha.toFixed(2)}$`}
           />
         }
       />
