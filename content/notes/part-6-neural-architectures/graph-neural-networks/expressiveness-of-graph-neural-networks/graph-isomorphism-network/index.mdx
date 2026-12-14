@@ -14,8 +14,9 @@ updated: 2026-10-17
 import { AggregatorComparison } from './AggregatorComparison'
 
 <Definition>
-A graph isomorphism network (GIN) is a <NoteLink to="message-passing-neural-network">message passing network</NoteLink>
-whose layer $k$ updates the vector $\hvec_v^{(k-1)} \in \reals^{d}$ of every node $v$ by
+A graph isomorphism network (<Gloss name="gin" form="short" />) is a
+<NoteLink to="message-passing-neural-network">message passing network</NoteLink> whose layer $k$ updates the vector
+$\hvec_v^{(k-1)} \in \reals^{d}$ of every node $v$ by
 
 $$
 \hvec_v^{(k)} = \mathrm{MLP}^{(k)}\paren{(1 + \epsilon^{(k)})\,\hvec_v^{(k-1)} + \sum_{u \in \Ncal(v)} \hvec_u^{(k-1)}},

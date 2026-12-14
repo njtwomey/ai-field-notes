@@ -16,9 +16,9 @@ import { RqVaeTraining } from './RqVaeTraining'
 import { SemanticIdMap } from './SemanticIdMap'
 
 <Definition>
-A **residual-quantised variational autoencoder** (RQ-VAE) has an encoder $\zvec_e(\xvec)$, a decoder, and $D$ stages of
-quantisation <Cite id="lee2022rqvae" />. Starting from the residual $\rvec_0 = \zvec_e$, stage $d$ picks the codeword
-nearest to the residual and subtracts it:
+A **residual-quantised variational autoencoder** (<Gloss name="rq-vae" form="short" />) has an encoder $\zvec_e(\xvec)$,
+a decoder, and $D$ stages of quantisation <Cite id="lee2022rqvae" />. Starting from the residual $\rvec_0 = \zvec_e$,
+stage $d$ picks the codeword nearest to the residual and subtracts it:
 
 $$
 k_d = \argmin_{j}\, \norm{\rvec_{d-1} - \evec_{d,j}}^2, \qquad \rvec_d = \rvec_{d-1} - \evec_{d,k_d}.

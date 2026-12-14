@@ -16,9 +16,9 @@ import { PerplexityNeighbourhood } from './PerplexityNeighbourhood'
 import { TsneExplorer } from './TsneExplorer'
 
 <Definition>
-**t-distributed stochastic neighbour embedding** (t-SNE) maps points $\xvec_1, \dots, \xvec_n \in \reals^D$ to points
-$\yvec_1, \dots, \yvec_n \in \reals^m$, usually $m = 2$ <Cite id="vandermaaten2008" />. It defines symmetric
-affinities $p_{ij}$ from Gaussian neighbourhoods in the data and
+**t-distributed stochastic neighbour embedding** (<Gloss name="t-sne" form="short" />) maps points
+$\xvec_1, \dots, \xvec_n \in \reals^D$ to points $\yvec_1, \dots, \yvec_n \in \reals^m$, usually $m = 2$
+<Cite id="vandermaaten2008" />. It defines symmetric affinities $p_{ij}$ from Gaussian neighbourhoods in the data and
 
 $$
 q_{ij} = \frac{\paren{1 + \norm{\yvec_i - \yvec_j}^2}^{-1}}{\sum_{k \ne l}\paren{1 + \norm{\yvec_k - \yvec_l}^2}^{-1}}

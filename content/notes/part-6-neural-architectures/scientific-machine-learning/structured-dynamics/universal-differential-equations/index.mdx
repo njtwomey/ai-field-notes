@@ -21,9 +21,10 @@ updated: 2026-12-05
 import { UdeLotka } from './UdeLotka'
 
 <Definition>
-A **universal differential equation** (UDE) is a differential equation whose right-hand side combines known mechanistic
-terms with one or more <NoteLink to="universal-approximation-theorem">universal approximators</NoteLink>, usually neural
-networks, that stand for the unknown parts. For an <Gloss name="ode" /> with state $\xvec \in \reals^n$ it has the form
+A **universal differential equation** (<Gloss name="ude" form="short" />) is a differential equation whose right-hand
+side combines known mechanistic terms with one or more <NoteLink to="universal-approximation-theorem">universal
+approximators</NoteLink>, usually neural networks, that stand for the unknown parts. For an <Gloss name="ode" /> with
+state $\xvec \in \reals^n$ it has the form
 
 $$
 \dot{\xvec} = \fvec\paren{\xvec, t, \uvec_{\thetavec}(\xvec, t)},

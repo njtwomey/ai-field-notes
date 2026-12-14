@@ -22,8 +22,8 @@ updated: 2026-10-17
 import { Propagation } from './Propagation'
 
 <Definition>
-A graph convolutional network (GCN) layer maps node features $\Hmat \in \reals^{N \times F}$ on a graph with adjacency
-matrix $\Amat \in \set{0, 1}^{N \times N}$ to
+A graph convolutional network (<Gloss name="gcn" form="short" />) layer maps node features
+$\Hmat \in \reals^{N \times F}$ on a graph with adjacency matrix $\Amat \in \set{0, 1}^{N \times N}$ to
 $$
 \Hmat' = \sigma\paren{\hat\Amat \Hmat \Wmat}, \qquad \hat\Amat = \tilde\Dmat^{-1/2} \tilde\Amat \tilde\Dmat^{-1/2},
 \qquad \tilde\Amat = \Amat + \I,

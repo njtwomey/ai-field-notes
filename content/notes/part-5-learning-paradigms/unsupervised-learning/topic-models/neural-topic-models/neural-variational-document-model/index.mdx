@@ -15,9 +15,9 @@ updated: 2026-09-27
 import { NtmDiagram } from '../_shared/NtmDiagram'
 
 <Definition>
-The **neural variational document model** (NVDM) is a generative model of a document's <NoteLink to="bag-of-words">bag
-of words</NoteLink> with one continuous latent vector per document <Cite id="miao2016nvdm" />. For a vocabulary of $V$
-words and a latent dimension $K$:
+The **neural variational document model** (<Gloss name="nvdm" form="short" />) is a generative model of a document's
+<NoteLink to="bag-of-words">bag of words</NoteLink> with one continuous latent vector per document
+<Cite id="miao2016nvdm" />. For a vocabulary of $V$ words and a latent dimension $K$:
 
 1. Draw $\hvec_d \sim \Gauss(\zeros, \Imat_K)$.
 2. For each word position $n = 1, \dots, N_d$, draw $w_{dn} \sim \Cat\paren{\operatorname{softmax}(\Rmat^\top\hvec_d +

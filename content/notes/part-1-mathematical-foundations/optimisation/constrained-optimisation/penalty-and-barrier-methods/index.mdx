@@ -105,8 +105,8 @@ For the lasso, $f = \tfrac12\norm{\Dmat\xvec - \bvec}^2$ and $g = \lambda\norm{\
 $\xvec - \zvec = \zeros$. The $\xvec$-update is a <NoteLink to="ridge-regression">ridge regression</NoteLink> and the
 $\zvec$-update is soft-thresholding (see <NoteLink to="proximal-gradient-methods">proximal gradient methods</NoteLink>).
 
-ADMM converges for convex problems under mild conditions, often slowly to high accuracy but quickly to modest accuracy,
-and it distributes naturally across machines when $f$ is a sum over data shards.
+<Gloss name="admm" form="short" /> converges for convex problems under mild conditions, often slowly to high accuracy
+but quickly to modest accuracy, and it distributes naturally across machines when $f$ is a sum over data shards.
 
 ## Worked example
 

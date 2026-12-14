@@ -16,8 +16,9 @@ Let pairs $(\xvec, y)$ be drawn from an unknown distribution $\Dcal$, and let $\
 predicting $h(\xvec)$ when the target is $y$. The **risk** of a predictor $h$ is
 $R(h) = \expect_{(\xvec, y) \sim \Dcal}[\ell(h(\xvec), y)]$. Given a sample $S = ((\xvec_i, y_i))_{i=1}^m$ of $m$ pairs
 drawn independently from $\Dcal$, the **empirical risk** is
-$\hat R_S(h) = \frac{1}{m}\sum_{i=1}^m \ell(h(\xvec_i), y_i)$. **Empirical risk minimisation** (ERM) returns
-$\hat h = \argmin_{h \in \Hcal} \hat R_S(h)$ over a fixed **hypothesis class** $\Hcal$ <Cite id="vapnik1998" />.
+$\hat R_S(h) = \frac{1}{m}\sum_{i=1}^m \ell(h(\xvec_i), y_i)$. **Empirical risk minimisation**
+(<Gloss name="erm" form="short" />) returns $\hat h = \argmin_{h \in \Hcal} \hat R_S(h)$ over a fixed **hypothesis
+class** $\Hcal$ <Cite id="vapnik1998" />.
 </Definition>
 
 ## Risk, empirical risk and the Bayes risk

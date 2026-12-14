@@ -15,13 +15,13 @@ updated: 2026-09-27
 import { DeepSadFigure } from './DeepSadFigure'
 
 <Definition>
-Deep semi-supervised <NoteLink to="anomaly-detection">anomaly detection</NoteLink> (Deep SAD), introduced by Ruff and
-colleagues <Cite id="ruff2020" />, trains a network $\phi(\cdot\,; \Wcal)$ on $n$ unlabelled inputs
-$\xvec_1, \dots, \xvec_n$ and $m$ labelled inputs $(\tilde\xvec_1, \tilde y_1), \dots, (\tilde\xvec_m, \tilde y_m)$,
-where $\tilde y_j = +1$ marks a known normal input and $\tilde y_j = -1$ a known anomaly. Unlabelled and labelled normal
-inputs are pulled towards a fixed centre $\cvec$, as in <NoteLink to="deep-support-vector-data-description" />. Labelled
-anomalies are penalised by the inverse of their squared distance from $\cvec$, which pushes them away. The anomaly score
-is $s(\xvec) = \norm{\phi(\xvec) - \cvec}^2$.
+Deep semi-supervised <NoteLink to="anomaly-detection">anomaly detection</NoteLink>
+(<Gloss name="deep-sad" form="short" />), introduced by Ruff and colleagues <Cite id="ruff2020" />, trains a network
+$\phi(\cdot\,; \Wcal)$ on $n$ unlabelled inputs $\xvec_1, \dots, \xvec_n$ and $m$ labelled inputs
+$(\tilde\xvec_1, \tilde y_1), \dots, (\tilde\xvec_m, \tilde y_m)$, where $\tilde y_j = +1$ marks a known normal input
+and $\tilde y_j = -1$ a known anomaly. Unlabelled and labelled normal inputs are pulled towards a fixed centre $\cvec$,
+as in <NoteLink to="deep-support-vector-data-description" />. Labelled anomalies are penalised by the inverse of their
+squared distance from $\cvec$, which pushes them away. The anomaly score is $s(\xvec) = \norm{\phi(\xvec) - \cvec}^2$.
 </Definition>
 
 ## Intuition

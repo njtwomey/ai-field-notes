@@ -31,14 +31,15 @@ updated: 2026-12-05
 import { MadeConnectivity } from './MadeConnectivity'
 
 <Definition>
-The **neural autoregressive distribution estimator** (NADE) and the **masked autoencoder for distribution estimation**
-(MADE) are neural models of a joint distribution over $d$ variables $\xvec = (x_1, \dots, x_d)$ that output every
-conditional of the chain rule, $p(\xvec) = \prod_{i=1}^d p(x_i \mid x_{<i})$, where $x_{<i} = (x_1, \dots, x_{i-1})$.
-NADE computes conditional $i$ from a hidden layer $\hvec_i \in \reals^H$
-that is shared by all conditionals and updated by one column of weights per observed variable
-<Cite id="larochelle2011nade" />. MADE takes an ordinary <NoteLink to="autoencoder">autoencoder</NoteLink> and
-multiplies each weight matrix by a fixed binary mask, chosen so that output $i$ is a function of $x_{<i}$ only; one
-forward pass then gives all $d$ conditionals <Cite id="germain2015" />.
+The **neural autoregressive distribution estimator** (<Gloss name="nade" form="short" />) and the **masked autoencoder
+for distribution estimation** (<Gloss name="made" form="short" />) are neural models of a joint distribution over $d$
+variables $\xvec = (x_1, \dots, x_d)$ that output every conditional of the chain rule,
+$p(\xvec) = \prod_{i=1}^d p(x_i \mid x_{<i})$, where $x_{<i} = (x_1, \dots, x_{i-1})$. NADE computes conditional $i$
+from a hidden layer $\hvec_i \in \reals^H$ that is shared by all conditionals and updated by one column of weights per
+observed variable <Cite id="larochelle2011nade" />. MADE takes an ordinary
+<NoteLink to="autoencoder">autoencoder</NoteLink> and multiplies each weight matrix by a fixed binary mask, chosen so
+that output $i$ is a function of $x_{<i}$ only; one forward pass then gives all $d$ conditionals
+<Cite id="germain2015" />.
 </Definition>
 
 ## Problem

@@ -15,8 +15,8 @@ import { SgldLogistic } from './SgldLogistic'
 
 <Definition>
 Let $\thetavec \in \reals^d$ have prior $p(\thetavec)$ and let the data $x_1, \dots, x_N$ be independent given
-$\thetavec$. **Stochastic gradient Langevin dynamics** (SGLD) draws a random minibatch $S_t$ of $n$ indices at step $t$
-and updates
+$\thetavec$. **Stochastic gradient Langevin dynamics** (<Gloss name="sgld" form="short" />) draws a random minibatch
+$S_t$ of $n$ indices at step $t$ and updates
 
 $$
 \thetavec_{t+1} = \thetavec_t + \frac{\epsilon_t}{2}\paren{\nabla\log p(\thetavec_t) + \frac{N}{n}\sum_{i \in S_t}

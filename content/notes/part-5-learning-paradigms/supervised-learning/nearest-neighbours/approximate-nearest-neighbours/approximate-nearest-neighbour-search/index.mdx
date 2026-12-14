@@ -23,12 +23,12 @@ updated: 2026-09-27
 ---
 
 <Definition>
-**Approximate nearest-neighbour search** (ANN search) answers nearest-neighbour queries over a fixed set of vectors
-$\set{\xvec_1, \dots, \xvec_n} \subset \reals^d$ without guaranteeing exact answers. Given a query $\qvec$, it returns
-$k$ points that are, with high probability or on most queries, the $k$ closest under a distance or similarity. The
-stored set is preprocessed into an **index** once, so that each query touches only a small part of the data. Quality is
-measured by **recall**, the fraction of true neighbours returned, and cost by **queries per second** and **memory per
-vector**.
+**Approximate nearest-neighbour search** (<Gloss name="ann-search" form="short" /> search) answers nearest-neighbour
+queries over a fixed set of vectors $\set{\xvec_1, \dots, \xvec_n} \subset \reals^d$ without guaranteeing exact answers.
+Given a query $\qvec$, it returns $k$ points that are, with high probability or on most queries, the $k$ closest under a
+distance or similarity. The stored set is preprocessed into an **index** once, so that each query touches only a small
+part of the data. Quality is measured by **recall**, the fraction of true neighbours returned, and cost by **queries per
+second** and **memory per vector**.
 </Definition>
 
 ## The problem

@@ -15,12 +15,13 @@ import { AgentLoopDiagram } from './AgentLoopDiagram'
 import { FeedbackKinds } from './FeedbackKinds'
 
 <Definition>
-**Reinforcement learning** (RL) is the problem of learning to act from reward. An agent interacts with an environment
-modelled as a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>: at each step $t$ it observes a
-state $S_t$, takes an action $A_t$, and receives a reward $R_{t+1}$ and a next state $S_{t+1}$. Its goal is a policy
-$\pi(a \mid s)$ that maximises the expected discounted return $\expect_\pi[\sum_{t \ge 0} \gamma^t R_{t+1}]$, with
-discount $\gamma \in [0, 1)$. Unlike planning, RL does not assume the transition probabilities and rewards are known; it
-learns from the transitions it experiences <Cite id="sutton2018" />.
+**Reinforcement learning** (<Gloss name="rl" form="short" />) is the problem of learning to act from reward. An agent
+interacts with an environment modelled as a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>:
+at each step $t$ it observes a state $S_t$, takes an action $A_t$, and receives a reward $R_{t+1}$ and a next state
+$S_{t+1}$. Its goal is a policy $\pi(a \mid s)$ that maximises the expected discounted return
+$\expect_\pi[\sum_{t \ge 0} \gamma^t R_{t+1}]$, with discount $\gamma \in [0, 1)$. Unlike planning, RL does not assume
+the transition probabilities and rewards are known; it learns from the transitions it experiences
+<Cite id="sutton2018" />.
 </Definition>
 
 ## What it is for

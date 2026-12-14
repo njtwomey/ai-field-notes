@@ -17,8 +17,9 @@ import { ctm } from '../_shared/plates'
 import { CorrelatedProportions } from './CorrelatedProportions'
 
 <Definition>
-The **correlated topic model** (CTM) is <NoteLink to="latent-dirichlet-allocation">LDA</NoteLink> with a logistic-normal
-prior on each document's topic proportions <Cite id="blei2005ctm" /> <Cite id="blei2007ctm" />. Each document draws
+The **correlated topic model** (<Gloss name="correlated-topic-model" form="short" />) is
+<NoteLink to="latent-dirichlet-allocation">LDA</NoteLink> with a logistic-normal prior on each document's topic
+proportions <Cite id="blei2005ctm" /> <Cite id="blei2007ctm" />. Each document draws
 $\etavec_d \sim \Gauss(\muvec, \Sigmamat)$ in $\reals^K$ and sets $\thetavec_d = \operatorname{softmax}(\etavec_d)$,
 with entries $\theta_{dk} = \exp(\eta_{dk})/\sum_j \exp(\eta_{dj})$. Words are then generated as in LDA. The covariance
 $\Sigmamat$ encodes which topics tend to appear together.

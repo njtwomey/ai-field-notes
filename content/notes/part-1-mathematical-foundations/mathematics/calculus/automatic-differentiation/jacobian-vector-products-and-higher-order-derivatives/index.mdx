@@ -18,10 +18,10 @@ import { HvpExplorer, HigherOrderDerivativesExplorer } from './HvpExplorer'
 For $\fvec : \reals^n \to \reals^m$ with <NoteLink to="jacobian">Jacobian</NoteLink>
 $\Jmat = \partial\fvec/\partial\xvec \in \reals^{m \times n}$ at $\xvec$:
 
-- the **Jacobian-vector product** (JVP) maps a tangent $\vvec \in \reals^n$ to $\Jmat\vvec \in \reals^m$, and is what
-  <NoteLink to="forward-mode-autodiff">forward mode</NoteLink> computes;
-- the **vector-Jacobian product** (VJP) maps a cotangent $\uvec \in \reals^m$ to $\uvec^\top\Jmat \in \reals^n$, and is
-  what reverse mode computes.
+- the **Jacobian-vector product** (<Gloss name="jvp" form="short" />) maps a tangent $\vvec \in \reals^n$ to
+  $\Jmat\vvec \in \reals^m$, and is what <NoteLink to="forward-mode-autodiff">forward mode</NoteLink> computes;
+- the **vector-Jacobian product** (<Gloss name="vjp" form="short" />) maps a cotangent $\uvec \in \reals^m$ to
+  $\uvec^\top\Jmat \in \reals^n$, and is what reverse mode computes.
 
 Each costs a small constant multiple of evaluating $\fvec$, and neither forms $\Jmat$ <Cite id="griewank2008" />.
 </Definition>

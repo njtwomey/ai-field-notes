@@ -38,9 +38,10 @@ hours, $n$ runs are out of reach.
 The $n$ leave-one-out posteriors differ from the full posterior by one point each, so one set of full-posterior draws
 should be almost enough. <NoteLink to="importance-sampling">Importance sampling</NoteLink> reweights draws from one
 distribution to estimate expectations under a nearby one. The difficulty is that the weights can have infinite variance
-exactly for the points that matter most, the influential ones. PSIS-LOO stabilises the weights and reports when the
-stabilisation is not enough. It answers the first question of <NoteLink to="model-selection">model selection</NoteLink>,
-how well a candidate predicts, at the cost of one posterior fit.
+exactly for the points that matter most, the influential ones. <Gloss name="psis-loo" form="short" /> stabilises the
+weights and reports when the stabilisation is not enough. It answers the first question of
+<NoteLink to="model-selection">model selection</NoteLink>, how well a candidate predicts, at the cost of one posterior
+fit.
 
 ## Mechanism
 

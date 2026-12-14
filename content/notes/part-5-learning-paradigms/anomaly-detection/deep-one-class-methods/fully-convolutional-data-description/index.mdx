@@ -13,13 +13,13 @@ updated: 2026-09-27
 ---
 
 <Definition>
-Fully convolutional data description (FCDD), introduced by Liznerski and colleagues <Cite id="liznerski2021" />, is a
-deep one-class detector for images whose network contains only convolution and pooling layers. The network maps an image
-$\Xmat$ to a $u \times v$ grid $\phi(\Xmat)$. Each cell is passed through the pseudo-Huber function
-$a \mapsto \sqrt{a^2 + 1} - 1$ to give a non-negative heatmap $A(\Xmat)$. The mean of $A(\Xmat)$ is the
-<NoteLink to="anomaly-detection">anomaly score</NoteLink>, and $A(\Xmat)$, upsampled to the image size, shows which
-regions raised it. Training uses normal images and a set of anomalous images, which may be unrelated natural images or
-synthetic corruptions.
+Fully convolutional data description (<Gloss name="fcdd" form="short" />), introduced by Liznerski and colleagues
+<Cite id="liznerski2021" />, is a deep one-class detector for images whose network contains only convolution and pooling
+layers. The network maps an image $\Xmat$ to a $u \times v$ grid $\phi(\Xmat)$. Each cell is passed through the
+pseudo-Huber function $a \mapsto \sqrt{a^2 + 1} - 1$ to give a non-negative heatmap $A(\Xmat)$. The mean of $A(\Xmat)$
+is the <NoteLink to="anomaly-detection">anomaly score</NoteLink>, and $A(\Xmat)$, upsampled to the image size, shows
+which regions raised it. Training uses normal images and a set of anomalous images, which may be unrelated natural
+images or synthetic corruptions.
 </Definition>
 
 ## Intuition

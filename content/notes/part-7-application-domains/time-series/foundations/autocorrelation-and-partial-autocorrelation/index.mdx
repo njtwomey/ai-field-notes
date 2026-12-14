@@ -30,10 +30,10 @@ updated: 2026-09-27
 
 <Definition>
 For a weakly stationary series with autocovariance $\gamma(h) = \cov(x_t, x_{t+h})$, the **autocorrelation function
-(ACF)** is $\rho(h) = \gamma(h)/\gamma(0)$. The **partial autocorrelation function (PACF)** at lag $h \ge 1$ is the
-last coefficient $\phi_{hh}$ of the best linear predictor of $x_t$ from $x_{t-1}, \dots, x_{t-h}$. Equivalently,
-$\phi_{hh}$ is the correlation between $x_t$ and $x_{t-h}$ after each has been linearly regressed on
-$x_{t-1}, \dots, x_{t-h+1}$ <Cite id="brockwell1991" />.
+(<Gloss name="acf" form="short" />)** is $\rho(h) = \gamma(h)/\gamma(0)$. The **partial autocorrelation function
+(PACF)** at lag $h \ge 1$ is the last coefficient $\phi_{hh}$ of the best linear predictor of $x_t$ from
+$x_{t-1}, \dots, x_{t-h}$. Equivalently, $\phi_{hh}$ is the correlation between $x_t$ and $x_{t-h}$ after each has been
+linearly regressed on $x_{t-1}, \dots, x_{t-h+1}$ <Cite id="brockwell1991" />.
 </Definition>
 
 ## Intuition
@@ -45,8 +45,8 @@ chains. Once $x_{t-1}$ is accounted for, $x_{t-2}$ adds nothing, so $\phi_{22} =
 
 The two functions together are the main tool for choosing the orders of an ARMA model
 (<NoteLink to="box-jenkins-method">Box–Jenkins method</NoteLink>). A moving-average process of order $q$ has an ACF that
-is exactly 0 beyond lag $q$. An <Gloss name="ar">autoregressive process</Gloss> of order $p$ has a PACF that is exactly
-0 beyond lag $p$.
+is exactly 0 beyond lag $q$. An <Gloss name="ar">autoregressive process</Gloss> of order $p$ has a
+<Gloss name="pacf" form="short" /> that is exactly 0 beyond lag $p$.
 
 ## The sample ACF
 

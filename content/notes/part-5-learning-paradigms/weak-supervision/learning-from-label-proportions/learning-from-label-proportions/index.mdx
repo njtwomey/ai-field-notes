@@ -14,9 +14,9 @@ updated: 2026-09-27
 import { ProportionLoss } from './ProportionLoss'
 
 <Definition>
-In **learning from label proportions** (LLP), $n$ instances $\xvec_1, \dots, \xvec_n$ are partitioned into $K$
-disjoint bags $B_1, \dots, B_K$. The instance labels $y_i \in \set{1, \dots, c}$ are hidden. For each bag the
-**proportions** $\pivec_k = (\pi_{k,1}, \dots, \pi_{k,c})$ are given, with
+In **learning from label proportions** (<Gloss name="llp" form="short" />), $n$ instances $\xvec_1, \dots, \xvec_n$ are
+partitioned into $K$ disjoint bags $B_1, \dots, B_K$. The instance labels $y_i \in \set{1, \dots, c}$ are hidden. For
+each bag the **proportions** $\pivec_k = (\pi_{k,1}, \dots, \pi_{k,c})$ are given, with
 $\pi_{k,h} = \abs{\set{i \in B_k : y_i = h}}/\abs{B_k}$. The task is to learn an instance classifier, or to recover the
 instance labels, from the bags and their proportions <Cite id="quadrianto2009" />.
 </Definition>

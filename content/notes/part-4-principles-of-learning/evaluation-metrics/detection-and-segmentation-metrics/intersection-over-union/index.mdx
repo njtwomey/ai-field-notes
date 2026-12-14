@@ -33,11 +33,12 @@ $$
 
 ## IoU
 
-IoU is the Jaccard index of two sets, applied to regions of the plane <Cite id="jaccard1912" />. It is 1 for identical
-regions and 0 for disjoint ones, and it is invariant to the scale of the scene: doubling every coordinate leaves it
-unchanged, so a 5-pixel error lowers IoU more on a small box than on a large one. That scale invariance is why detection
-benchmarks threshold IoU (a detection counts as correct at $\text{IoU} \ge 0.5$) rather than threshold coordinate
-errors. $1 - \text{IoU}$ is a proper distance on sets: it satisfies the triangle inequality.
+<Gloss name="iou" form="short" /> is the Jaccard index of two sets, applied to regions of the plane
+<Cite id="jaccard1912" />. It is 1 for identical regions and 0 for disjoint ones, and it is invariant to the scale of
+the scene: doubling every coordinate leaves it unchanged, so a 5-pixel error lowers IoU more on a small box than on a
+large one. That scale invariance is why detection benchmarks threshold IoU (a detection counts as correct at
+$\text{IoU} \ge 0.5$) rather than threshold coordinate errors. $1 - \text{IoU}$ is a proper distance on sets: it
+satisfies the triangle inequality.
 
 **Worked example.** $A = [0, 4] \times [0, 4]$ and $B = [2, 6] \times [2, 6]$ overlap in a $2 \times 2$ square. The
 intersection is 4 and the union $16 + 16 - 4 = 28$, so $\text{IoU} = 4/28 = 0.143$.

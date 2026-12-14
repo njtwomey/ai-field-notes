@@ -24,8 +24,9 @@ $$
 $$
 
 It estimates $-2\,\expect\brack{\sum_{i=1}^n \log f(Y_i^0 \mid \hat\thetavec)}$, where $Y_1^0, \dots, Y_n^0$ is a fresh
-sample from $g$ independent of the data. Among models fitted to the same data, the one with the smallest AIC is expected
-to give new data the highest likelihood <Cite id="akaike1973" /> <Cite id="akaike1974" />.
+sample from $g$ independent of the data. Among models fitted to the same data, the one with the smallest
+<Gloss name="aic" form="short" /> is expected to give new data the highest likelihood <Cite id="akaike1973" />
+<Cite id="akaike1974" />.
 </Definition>
 
 ## Intuition
@@ -152,9 +153,9 @@ to data whose true variance is $\tau^2$. The score is $s(y) = y - \mu_0$ and the
 is $-1$. So $J = 1$, $K = \var(Y) = \tau^2$, and the correct penalty is $2\tau^2$ instead of $2$. With $\tau^2 = 4$ the
 fit of the mean is four times as noisy as the model believes, and its optimism is four times as large.
 
-TIC is rarely used. $\hat\Kmat$ is a noisy estimate, and its error often exceeds the error of assuming $\Kmat = \Jmat$.
-For a model close enough to $g$ to be worth choosing, $\trace(\Kmat\Jmat^{-1})$ is close to $p$
-<Cite id="burnham2002" />.
+<Gloss name="tic" form="short" /> is rarely used. $\hat\Kmat$ is a noisy estimate, and its error often exceeds the error
+of assuming $\Kmat = \Jmat$. For a model close enough to $g$ to be worth choosing, $\trace(\Kmat\Jmat^{-1})$ is close to
+$p$ <Cite id="burnham2002" />.
 
 ## AICc for small samples
 
@@ -187,10 +188,11 @@ $$
 \operatorname{AICc} = -2\log\hat L + \frac{2pn}{n - p - 1} = \AIC + \frac{2p(p + 1)}{n - p - 1}
 $$
 
-<Cite id="sugiura1978" /> <Cite id="hurvich1989" />. The extra term vanishes as $n \to \infty$, so AICc and AIC agree in
-large samples. With $n = 20$ and $q = 5$ coefficients, $p = 6$ and the exact penalty is $240/13 = 18.5$, against AIC's 12.
-AIC undercharges by more than three parameters, and so it favours large models in small samples. Burnham and Anderson
-recommend AICc whenever $n/p < 40$ <Cite id="burnham2002" />. Hurvich and Tsai derived the same correction for
+<Cite id="sugiura1978" /> <Cite id="hurvich1989" />. The extra term vanishes as $n \to \infty$, so
+<Gloss name="aicc" form="short" /> and AIC agree in large samples. With $n = 20$ and $q = 5$ coefficients, $p = 6$ and
+the exact penalty is $240/13 = 18.5$, against AIC's 12. AIC undercharges by more than three parameters, and so it
+favours large models in small samples. Burnham and Anderson recommend AICc whenever $n/p < 40$
+<Cite id="burnham2002" />. Hurvich and Tsai derived the same correction for
 <NoteLink to="autoregressive-model">autoregressive models</NoteLink>, where it is the default criterion of several
 order-selection tools <Cite id="hurvich1989" />.
 

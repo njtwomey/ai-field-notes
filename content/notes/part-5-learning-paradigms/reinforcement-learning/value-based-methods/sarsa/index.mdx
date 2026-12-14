@@ -28,9 +28,9 @@ with $Q(s, \cdot) = 0$ at terminal states <Cite id="rummery1994" /> <Cite id="su
 
 ## Intuition
 
-SARSA is <NoteLink to="temporal-difference-learning">TD(0)</NoteLink> applied to action values, combined with a policy
-that keeps changing to follow them. The TD part evaluates the current policy $\pi$: the target
-$R_{t+1} + \gamma Q(S_{t+1}, A_{t+1})$ is a sample of the <NoteLink to="bellman-equations">Bellman expectation
+<Gloss name="sarsa" form="short" /> is <NoteLink to="temporal-difference-learning">TD(0)</NoteLink> applied to action
+values, combined with a policy that keeps changing to follow them. The TD part evaluates the current policy $\pi$: the
+target $R_{t+1} + \gamma Q(S_{t+1}, A_{t+1})$ is a sample of the <NoteLink to="bellman-equations">Bellman expectation
 equation</NoteLink>
 
 $$

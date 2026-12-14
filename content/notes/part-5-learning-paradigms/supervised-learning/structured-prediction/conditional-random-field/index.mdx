@@ -17,7 +17,8 @@ import { CrfGraph } from './CrfGraph'
 
 <Definition>
 Let $\xvec \in \reals^{N \times D}$ be a sequence of $N$ observations and $\yvec \in \Ycal^N$ its sequence of labels. A
-linear-chain conditional random field (CRF) with feature functions $\fvec$ and weights $\lambdavec \in \reals^J$ is
+linear-chain conditional random field (<Gloss name="crf" form="short" />) with feature functions $\fvec$ and weights
+$\lambdavec \in \reals^J$ is
 
 $$
 P_{\text{CRF}}(\yvec \mid \xvec) = \frac{1}{Z_{\text{CRF}}} \prod_{n=1}^{N} \exp\{\lambdavec^\top \fvec(y_{n-1}, y_n, \xvec, n)\},

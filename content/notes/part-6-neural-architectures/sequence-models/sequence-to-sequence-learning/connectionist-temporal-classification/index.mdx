@@ -14,12 +14,12 @@ updated: 2026-12-05
 import { CtcLattice } from './CtcLattice'
 
 <Definition>
-Connectionist temporal classification (CTC) is a loss for a network that reads $T$ input frames and must output a label
-sequence $\yvec = (y_1, \dots, y_S)$ with $S \le T$, when the training data do not say which frames carry which label
-<Cite id="graves2006" />. The network outputs, at every frame, a distribution over the labels plus a blank symbol
-$\varnothing$. A frame-level path is mapped to a labelling by merging repeated symbols and then deleting blanks, and
-$p(\yvec \mid \xvec)$ is the total probability of all paths that map to $\yvec$. The loss $-\log p(\yvec \mid \xvec)$ is
-computed exactly by a forward recursion in $O(TS)$ time.
+Connectionist temporal classification (<Gloss name="ctc" form="short" />) is a loss for a network that reads $T$ input
+frames and must output a label sequence $\yvec = (y_1, \dots, y_S)$ with $S \le T$, when the training data do not say
+which frames carry which label <Cite id="graves2006" />. The network outputs, at every frame, a distribution over the
+labels plus a blank symbol $\varnothing$. A frame-level path is mapped to a labelling by merging repeated symbols and
+then deleting blanks, and $p(\yvec \mid \xvec)$ is the total probability of all paths that map to $\yvec$. The loss
+$-\log p(\yvec \mid \xvec)$ is computed exactly by a forward recursion in $O(TS)$ time.
 </Definition>
 
 ## Problem

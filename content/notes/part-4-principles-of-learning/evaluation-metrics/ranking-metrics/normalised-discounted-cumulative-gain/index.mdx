@@ -21,8 +21,8 @@ $$
 \text{DCG}@k = \sum_{i=1}^{k} \frac{g_i}{\log_2(i + 1)}, \qquad \text{NDCG}@k = \frac{\text{DCG}@k}{\text{IDCG}@k},
 $$
 
-where $\text{IDCG}@k$ is the DCG@k of the same items sorted by decreasing grade. A common variant replaces the gain
-$g_i$ by $2^{g_i} - 1$, which weights highly relevant items more.
+where $\text{IDCG}@k$ is the <Gloss name="dcg" form="short" />@k of the same items sorted by decreasing grade. A common
+variant replaces the gain $g_i$ by $2^{g_i} - 1$, which weights highly relevant items more.
 </Definition>
 
 ## The two ingredients
@@ -68,11 +68,11 @@ built on a user who stops at the first satisfying result disagrees. <Gloss name=
 averages $1/r$ over the rank $r$ at which the reader stops <Cite id="chapelle2009err" />.
 
 Take list A with a single grade-3 item at rank 1, and list B with grades $(1, 1, 2, 1, 1)$ in its top five, from a
-collection with six relevant items. With linear gains and the unretrieved relevant items counted as grade 1 in the
-ideal ranking, NDCG@10 is $0.566$ for A and $0.801$ for B, so NDCG prefers B's several fair results. With
-$g_{\max} = 3$, ERR@10 is $0.875$ for A and $0.301$ for B, because A's first item satisfies the reader with probability
-$7/8$ and the reader rarely looks further. The two metrics describe different users, and the choice between them is a
-claim about which user the system serves.
+collection with six relevant items. With linear gains and the unretrieved relevant items counted as grade 1 in the ideal
+ranking, <Gloss name="ndcg" form="short" />@10 is $0.566$ for A and $0.801$ for B, so NDCG prefers B's several fair
+results. With $g_{\max} = 3$, ERR@10 is $0.875$ for A and $0.301$ for B, because A's first item satisfies the reader
+with probability $7/8$ and the reader rarely looks further. The two metrics describe different users, and the choice
+between them is a claim about which user the system serves.
 
 <Callout variant="note" title="Source">
 The A-versus-B ranking comparison in the figure below, and the overview of evaluation it comes from, are adapted from

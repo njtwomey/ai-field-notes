@@ -15,11 +15,11 @@ updated: 2026-12-11
 import { MulticlassReductions } from '../_shared/MulticlassReductions'
 
 <Definition>
-**One-versus-rest** (OvR, also one-versus-all) reduces a classification problem with $K$ classes to $K$ binary problems.
-Problem $k$ relabels every training example as positive if its class is $k$ and negative otherwise, and a binary learner
-fits a real-valued score $f_k(\xvec)$ to it. The multiclass prediction is the class with the largest score,
-$\hat y(\xvec) = \argmax_{k} f_k(\xvec)$ <Cite id="rifkin2004defense" />. The rule makes the Bayes decision when the $K$
-scores are one common increasing function of the class probabilities.
+**One-versus-rest** (<Gloss name="ovr" form="short" />, also one-versus-all) reduces a classification problem with $K$
+classes to $K$ binary problems. Problem $k$ relabels every training example as positive if its class is $k$ and negative
+otherwise, and a binary learner fits a real-valued score $f_k(\xvec)$ to it. The multiclass prediction is the class with
+the largest score, $\hat y(\xvec) = \argmax_{k} f_k(\xvec)$ <Cite id="rifkin2004defense" />. The rule makes the Bayes
+decision when the $K$ scores are one common increasing function of the class probabilities.
 </Definition>
 
 ## Problem

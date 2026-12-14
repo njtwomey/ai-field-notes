@@ -14,9 +14,9 @@ updated: 2026-09-27
 import { DpSgdStep } from './DpSgdStep'
 
 <Definition>
-**Differentially private stochastic gradient descent** (DP-SGD) trains a model with parameters $\thetavec$ so that the
-final parameters are $(\varepsilon, \delta)$-differentially private with respect to the training examples
-<Cite id="abadi2016dp" />. Each step samples a lot of examples, computes each example's
+**Differentially private stochastic gradient descent** (<Gloss name="dp-sgd" form="short" />) trains a model with
+parameters $\thetavec$ so that the final parameters are $(\varepsilon, \delta)$-differentially private with respect to
+the training examples <Cite id="abadi2016dp" />. Each step samples a lot of examples, computes each example's
 <NoteLink to="gradient">gradient</NoteLink>, clips it to $\ell_2$ norm at most $C$, adds Gaussian noise with
 <NoteLink to="variance-and-covariance">standard deviation</NoteLink> $\sigma C$ to the sum, and takes a step with the
 noisy average. A **privacy accountant** converts the noise multiplier $\sigma$, the sampling probability $q$ and the

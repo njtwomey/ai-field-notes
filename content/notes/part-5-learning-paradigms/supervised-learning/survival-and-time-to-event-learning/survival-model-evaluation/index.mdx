@@ -172,8 +172,9 @@ censored to 0.76 with 67% censored, while Uno's C with $\tau = 5$ years stays be
   Use held-out data, cross-validation by subject, or
   <NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag estimates</NoteLink> for forests.
 - **Concordance is about ranking only.** Multiplying every predicted risk by 10, or shifting every curve, leaves the
-  C-index unchanged. A model can rank well and give absolute probabilities that are far off; check calibration at the
-  horizons that matter, by comparing mean predicted survival with Kaplan–Meier in groups of predicted risk.
+  <Gloss name="c-index" form="short" /> unchanged. A model can rank well and give absolute probabilities that are far
+  off; check calibration at the horizons that matter, by comparing mean predicted survival with Kaplan–Meier in groups
+  of predicted risk.
 - **Harrell's C under heavy censoring.** For scores whose ranking changes over time, $C_H$ moves with the study's
   censoring pattern; Uno's C with a stated $\tau$ or time-dependent AUC curves are the safer report.
 - **The sign of the score.** A predicted time must be negated, or flagged as a time, before it enters a concordance

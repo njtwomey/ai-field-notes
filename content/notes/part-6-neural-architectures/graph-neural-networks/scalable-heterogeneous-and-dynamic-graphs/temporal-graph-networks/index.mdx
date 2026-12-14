@@ -24,10 +24,11 @@ import { TemporalMemory } from './TemporalMemory'
 
 <Definition>
 A continuous-time dynamic graph is a time-ordered stream of events, such as interactions $(u, v, t, \evec_{uv}(t))$
-between nodes $u$ and $v$ at time $t$ with edge features $\evec_{uv}(t)$. A temporal graph network (TGN) keeps a memory
-vector $\svec_i(t)$ for every node. Each event updates the memories of the nodes it involves by a learned recurrent
-cell. A node's embedding at query time $t$ combines its memory with an attention-weighted aggregate over its recent
-neighbours, with the elapsed times encoded as features <Cite id="rossi2020tgn" />.
+between nodes $u$ and $v$ at time $t$ with edge features $\evec_{uv}(t)$. A temporal graph network
+(<Gloss name="tgn" form="short" />) keeps a memory vector $\svec_i(t)$ for every node. Each event updates the memories
+of the nodes it involves by a learned recurrent cell. A node's embedding at query time $t$ combines its memory with an
+attention-weighted aggregate over its recent neighbours, with the elapsed times encoded as features
+<Cite id="rossi2020tgn" />.
 </Definition>
 
 ## Intuition

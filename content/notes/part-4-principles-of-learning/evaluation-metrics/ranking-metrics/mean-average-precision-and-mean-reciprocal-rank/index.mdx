@@ -20,9 +20,9 @@ $$
 \text{AP} = \frac{1}{R}\sum_{k=1}^{n} P@k \cdot \text{rel}_k .
 $$
 
-Mean average precision (MAP) averages AP over queries. The reciprocal rank of a query is $1/r$, where $r$ is the rank
-of the first relevant item (0 if none is retrieved), and mean reciprocal rank (MRR) averages it over queries
-<Cite id="voorhees1999" />.
+Mean average precision (<Gloss name="mean-average-precision" form="short" />) averages AP over queries. The reciprocal
+rank of a query is $1/r$, where $r$ is the rank of the first relevant item (0 if none is retrieved), and mean reciprocal
+rank (MRR) averages it over queries <Cite id="voorhees1999" />.
 </Definition>
 
 ## Average precision
@@ -51,10 +51,10 @@ recall.
 
 ## Mean reciprocal rank
 
-MRR looks only at the first relevant item. It suits tasks with one right answer, or where the user stops at the first
-useful result: <Gloss name="qa">question answering</Gloss>, known-item search, and next-item recommendation. It is a
-harmonic-style average of ranks, so it rewards moving the first hit from rank 2 to rank 1 (a gain of 0.5) far more than
-from rank 10 to rank 9 (a gain of about 0.011).
+<Gloss name="mrr" form="short" /> looks only at the first relevant item. It suits tasks with one right answer, or where
+the user stops at the first useful result: <Gloss name="qa">question answering</Gloss>, known-item search, and next-item
+recommendation. It is a harmonic-style average of ranks, so it rewards moving the first hit from rank 2 to rank 1 (a
+gain of 0.5) far more than from rank 10 to rank 9 (a gain of about 0.011).
 
 **Worked example.** Three queries have their first relevant item at ranks 1, 3 and 2:
 

@@ -20,8 +20,8 @@ $$
 p_s(c, \xvec) = p(c, x_s)\prod_{j=1}^{d} p(x_j \mid c, x_s),
 $$
 
-where the factor for $j = s$ is 1. **Averaged one-dependence estimators** (AODE) predict with the mean of the SPODEs
-whose super-parent value $x_s$ occurs at least $m$ times in the training data:
+where the factor for $j = s$ is 1. **Averaged one-dependence estimators** (<Gloss name="aode" form="short" />) predict
+with the mean of the SPODEs whose super-parent value $x_s$ occurs at least $m$ times in the training data:
 
 $$
 \hat y(\xvec) = \argmax_c \sum_{s \,:\, F(x_s) \ge m} \hat p(c, x_s)\prod_{j=1}^{d}\hat p(x_j \mid c, x_s),

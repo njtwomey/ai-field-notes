@@ -14,11 +14,11 @@ updated: 2026-12-05
 import { SelfConsistency } from './SelfConsistency'
 
 <Definition>
-Chain-of-thought (CoT) <NoteLink to="prompting">prompting</NoteLink> elicits a sequence of intermediate reasoning steps,
-the **rationale** $r$, before the final answer $a$. Few-shot CoT puts worked examples with written rationales in the
-prompt <Cite id="wei2022b" />. Zero-shot CoT appends an instruction such as "Let's think step by step"
-<Cite id="kojima2022" />. **Self-consistency** samples several rationales and returns the answer that the most samples
-reach <Cite id="wang2023" />.
+Chain-of-thought (<Gloss name="cot" form="short" />) <NoteLink to="prompting">prompting</NoteLink> elicits a sequence of
+intermediate reasoning steps, the **rationale** $r$, before the final answer $a$. Few-shot CoT puts worked examples with
+written rationales in the prompt <Cite id="wei2022b" />. Zero-shot CoT appends an instruction such as "Let's think step
+by step" <Cite id="kojima2022" />. **Self-consistency** samples several rationales and returns the answer that the most
+samples reach <Cite id="wang2023" />.
 </Definition>
 
 ## Problem

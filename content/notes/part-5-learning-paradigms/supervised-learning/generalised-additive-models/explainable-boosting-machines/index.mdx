@@ -21,10 +21,10 @@ $$
 g\paren{\expect[y \mid \xvec]} = \beta_0 + \sum_{j=1}^d f_j(x_j) + \sum_{(j,k) \in \Pcal}f_{jk}(x_j, x_k)
 $$
 
-<Cite id="lou2013" />. An **explainable boosting machine** (EBM) fits a GA²M by gradient boosting: it cycles through the
-terms, and for each one fits a shallow tree on that term's features alone to the current pseudo-residuals, adding it
-with a small <Gloss name="learning-rate">learning rate</Gloss>. Each fitted term is a piecewise-constant function of one
-or two features <Cite id="nori2019" />.
+<Cite id="lou2013" />. An **explainable boosting machine** (<Gloss name="explainable-boosting-machine" form="short" />)
+fits a GA²M by gradient boosting: it cycles through the terms, and for each one fits a shallow tree on that term's
+features alone to the current pseudo-residuals, adding it with a small <Gloss name="learning-rate">learning
+rate</Gloss>. Each fitted term is a piecewise-constant function of one or two features <Cite id="nori2019" />.
 </Definition>
 
 ## From spline GAMs to boosted shape functions

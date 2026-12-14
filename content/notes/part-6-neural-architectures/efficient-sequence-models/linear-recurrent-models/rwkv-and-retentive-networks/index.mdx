@@ -239,7 +239,7 @@ every regular language with a fixed number of layers. RWKV-7 models from 0.1B to
 
 ## Comparison
 
-| Property                 | Softmax attention            | RetNet                               | RWKV (original)                     |
+| Property                 | Softmax attention            | RetNet                               | <Gloss name="rwkv" form="short" /> (original)                     |
 | ------------------------ | ---------------------------- | ------------------------------------ | ----------------------------------- |
 | State per layer and head | KV cache, grows with $n$     | matrix, $d \times d_v$               | two vectors, $2d$                   |
 | Token interaction        | $\exp(\qvec^\tr\kvec)$       | $\qvec\kvec^\tr$ times $\gamma^{n-m}$ | $e^{k_i}$ times per-channel decay   |

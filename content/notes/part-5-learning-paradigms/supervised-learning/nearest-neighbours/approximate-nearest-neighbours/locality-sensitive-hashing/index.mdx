@@ -28,12 +28,12 @@ updated: 2026-09-27
 import { LshSCurve } from './LshSCurve'
 
 <Definition>
-A family $\Hcal$ of hash functions is **$(r, cr, p_1, p_2)$-sensitive** for a distance $D$ if, for $h$ drawn at
-random from $\Hcal$ and any two points $\xvec, \yvec$: when $D(\xvec, \yvec) \le r$, $\pr(h(\xvec) = h(\yvec)) \ge p_1$;
-when $D(\xvec, \yvec) \ge cr$, $\pr(h(\xvec) = h(\yvec)) \le p_2$; and $p_1 > p_2$. Here $c > 1$ is the approximation
-factor. **Locality-sensitive hashing** (LSH) builds $L$ hash tables, each keyed by $k$ concatenated functions from
-$\Hcal$, and answers a query by checking the exact distance to every point that shares a bucket with it in some table
-<Cite id="indyk1998" />.
+A family $\Hcal$ of hash functions is **$(r, cr, p_1, p_2)$-sensitive** for a distance $D$ if, for $h$ drawn at random
+from $\Hcal$ and any two points $\xvec, \yvec$: when $D(\xvec, \yvec) \le r$, $\pr(h(\xvec) = h(\yvec)) \ge p_1$; when
+$D(\xvec, \yvec) \ge cr$, $\pr(h(\xvec) = h(\yvec)) \le p_2$; and $p_1 > p_2$. Here $c > 1$ is the approximation factor.
+**Locality-sensitive hashing** (<Gloss name="lsh" form="short" />) builds $L$ hash tables, each keyed by $k$
+concatenated functions from $\Hcal$, and answers a query by checking the exact distance to every point that shares a
+bucket with it in some table <Cite id="indyk1998" />.
 </Definition>
 
 ## Intuition

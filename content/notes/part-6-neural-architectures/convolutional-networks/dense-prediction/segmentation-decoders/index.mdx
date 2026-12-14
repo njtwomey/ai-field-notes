@@ -69,11 +69,12 @@ the image-wide context the largest rate was meant to give.
 
 ### Pyramid pooling
 
-PSPNet's pyramid pooling module average-pools the final feature map into $1 \times 1$, $2 \times 2$, $3 \times 3$
-and $6 \times 6$ bins <Cite id="zhao2017pspnet" />. A $1 \times 1$ convolution reduces each pooled map to $1/N$ of the
-input channels, with $N = 4$ levels. Each is bilinearly upsampled to the map's size and concatenated with the map
-itself. A pixel then carries its own features, a summary of the quarter, ninth and thirty-sixth of the image around it,
-and a summary of the whole image. ASPP samples context at a few spacings; pyramid pooling averages over fixed regions.
+PSPNet's pyramid pooling module average-pools the final feature map into $1 \times 1$, $2 \times 2$, $3 \times 3$ and
+$6 \times 6$ bins <Cite id="zhao2017pspnet" />. A $1 \times 1$ convolution reduces each pooled map to $1/N$ of the input
+channels, with $N = 4$ levels. Each is bilinearly upsampled to the map's size and concatenated with the map itself. A
+pixel then carries its own features, a summary of the quarter, ninth and thirty-sixth of the image around it, and a
+summary of the whole image. <Gloss name="aspp" form="short" /> samples context at a few spacings; pyramid pooling
+averages over fixed regions.
 
 ### Decoders with fine encoder features
 

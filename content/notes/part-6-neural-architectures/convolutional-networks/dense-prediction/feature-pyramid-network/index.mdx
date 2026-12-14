@@ -15,11 +15,11 @@ import { FpnDiagram } from './FpnDiagram'
 import { LevelAssignment } from './LevelAssignment'
 
 <Definition>
-A feature pyramid network (FPN) takes the stage outputs $C_2, \dots, C_5$ of a convolutional backbone, at strides 4,
-8, 16 and 32, and builds pyramid levels $P_2, \dots, P_5$ of the same sizes with a fixed number $d$ of channels (256).
-It projects each $C_\ell$ by a lateral $1 \times 1$ convolution, adds the merged map of the level above upsampled by a
-factor 2, and smooths the sum with a $3 \times 3$ convolution. A detector or segmenter then predicts at every level
-with one shared head, assigning each object to a level by its size.
+A feature pyramid network (<Gloss name="fpn" form="short" />) takes the stage outputs $C_2, \dots, C_5$ of a
+convolutional backbone, at strides 4, 8, 16 and 32, and builds pyramid levels $P_2, \dots, P_5$ of the same sizes with a
+fixed number $d$ of channels (256). It projects each $C_\ell$ by a lateral $1 \times 1$ convolution, adds the merged map
+of the level above upsampled by a factor 2, and smooths the sum with a $3 \times 3$ convolution. A detector or segmenter
+then predicts at every level with one shared head, assigning each object to a level by its size.
 </Definition>
 
 ## Intuition

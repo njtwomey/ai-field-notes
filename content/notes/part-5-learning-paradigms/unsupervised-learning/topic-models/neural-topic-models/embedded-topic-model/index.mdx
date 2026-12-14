@@ -16,9 +16,9 @@ import { NtmDiagram } from '../_shared/NtmDiagram'
 import { EtmTopicVector } from './EtmTopicVector'
 
 <Definition>
-The **embedded topic model** (ETM) is a topic model in which every word $v$ has an embedding $\rhovec_v \in \reals^L$
-and every topic $k$ has an embedding $\alphavec_k \in \reals^L$ in the same space <Cite id="dieng2020etm" />. Topic
-$k$'s distribution over the $V$ words is
+The **embedded topic model** (<Gloss name="etm" form="short" />) is a topic model in which every word $v$ has an
+embedding $\rhovec_v \in \reals^L$ and every topic $k$ has an embedding $\alphavec_k \in \reals^L$ in the same space
+<Cite id="dieng2020etm" />. Topic $k$'s distribution over the $V$ words is
 
 $$
 \beta_{kv} = \frac{\exp(\rhovec_v^\top\alphavec_k)}{\sum_{u=1}^V\exp(\rhovec_u^\top\alphavec_k)} .

@@ -15,11 +15,11 @@ updated: 2026-09-26
 import { RunLengthPosterior } from './RunLengthPosterior'
 
 <Definition>
-Bayesian online <NoteLink to="change-point-detection">changepoint detection</NoteLink> (BOCPD) models a sequence
-$x_1, x_2, \dots$ as segments whose parameters are drawn independently, and infers after each new observation the
-posterior $P(r_t \mid x_{1:t})$ over the run length $r_t$: the number of observations since the most recent changepoint
-<Cite id="adams2007" />. A message-passing recursion updates this posterior exactly, one observation at a time, in time
-and memory linear in $t$.
+Bayesian online <NoteLink to="change-point-detection">changepoint detection</NoteLink>
+(<Gloss name="bocpd" form="short" />) models a sequence $x_1, x_2, \dots$ as segments whose parameters are drawn
+independently, and infers after each new observation the posterior $P(r_t \mid x_{1:t})$ over the run length $r_t$: the
+number of observations since the most recent changepoint <Cite id="adams2007" />. A message-passing recursion updates
+this posterior exactly, one observation at a time, in time and memory linear in $t$.
 </Definition>
 
 ## The model

@@ -49,9 +49,9 @@ density level. When a data set holds a dense cluster and a sparse one, every rad
 - A radius small enough to separate two dense clusters leaves the sparse cluster as noise.
 - A radius large enough to hold the sparse cluster together merges the two dense clusters.
 
-OPTICS does not choose a radius. It computes the order in which DBSCAN would discover points at every radius at once,
-and for each point the smallest radius at which it joins the points before it. Any DBSCAN clustering, and a hierarchy
-of clusters at different densities, can then be read from that record.
+<Gloss name="optics" form="short" /> does not choose a radius. It computes the order in which DBSCAN would discover
+points at every radius at once, and for each point the smallest radius at which it joins the points before it. Any
+DBSCAN clustering, and a hierarchy of clusters at different densities, can then be read from that record.
 
 ## The ordering
 

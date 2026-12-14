@@ -32,9 +32,10 @@ $$
 where $\bar\Lambdamat = \diag(\bar\lambda_1, \dots, \bar\lambda_P)$, $\bar\Bmat \in \complex^{P \times H}$,
 $\Cmat \in \complex^{H \times P}$ and $\Dmat$ is diagonal. S5 obtains $\bar\Lambdamat$ and $\bar\Bmat$ by discretising a
 continuous system with one learned step per state, and computes all $L$ states with a parallel scan
-<Cite id="smith2023s5" />. The **linear recurrent unit** (LRU) is the same recurrence reached from the recurrent-network
-side: the eigenvalues are learned directly as $\lambda_j = \exp(-e^{\nu_j} + i e^{\theta_j})$, initialised on a ring
-of radii near 1, and the input is scaled by $\gamma_j = \sqrt{1 - \abs{\lambda_j}^2}$ <Cite id="orvieto2023" />.
+<Cite id="smith2023s5" />. The **linear recurrent unit** (<Gloss name="lru" form="short" />) is the same recurrence
+reached from the recurrent-network side: the eigenvalues are learned directly as
+$\lambda_j = \exp(-e^{\nu_j} + i e^{\theta_j})$, initialised on a ring of radii near 1, and the input is scaled by
+$\gamma_j = \sqrt{1 - \abs{\lambda_j}^2}$ <Cite id="orvieto2023" />.
 </Definition>
 
 ## Intuition

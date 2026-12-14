@@ -23,8 +23,8 @@ import { TreeShapProxy } from './TreeShapProxy'
 
 <Definition>
 For a model $f$, an input $\xvec$ with $M$ features and a **<Gloss name="value-function">value function</Gloss>** $v(S)$
-giving the model's expected output when only the features in $S \subseteq \set{1, \dots, M}$ are known, the **SHAP
-value** of feature $j$ is its Shapley value
+giving the model's expected output when only the features in $S \subseteq \set{1, \dots, M}$ are known, the
+**<Gloss name="shap" form="short" /> value** of feature $j$ is its Shapley value
 
 $$
 \phi_j = \sum_{S \subseteq \set{1, \dots, M} \setminus \set{j}} \frac{\abs{S}!\,(M - \abs{S} - 1)!}{M!}\big[v(S \cup \set{j}) - v(S)\big].

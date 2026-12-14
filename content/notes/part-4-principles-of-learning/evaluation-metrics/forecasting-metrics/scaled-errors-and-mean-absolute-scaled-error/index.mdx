@@ -28,10 +28,10 @@ absolute scaled error is $\operatorname{MASE} = \frac1h\sum_t \abs{q_t}$ over th
 ## A benchmark in the denominator
 
 <NoteLink to="percentage-errors">Percentage errors</NoteLink> remove scale by dividing each error by its own actual
-value, which fails at zero and distorts small values. MASE removes scale by dividing every error by one constant: the
-in-sample mean absolute error of the seasonal naive forecast. That constant is positive unless the training series
-repeats exactly with period $m$ (for $m = 1$, never changes), so MASE is defined for series with zeros and for
-intermittent demand.
+value, which fails at zero and distorts small values. <Gloss name="mase" form="short" /> removes scale by dividing every
+error by one constant: the in-sample mean absolute error of the seasonal naive forecast. That constant is positive
+unless the training series repeats exactly with period $m$ (for $m = 1$, never changes), so MASE is defined for series
+with zeros and for intermittent demand.
 
 $\operatorname{MASE} < 1$ means the forecast's errors are smaller than the naive method's typical
 one-step error in sample. $\operatorname{MASE} = 2$ means they are twice as large.

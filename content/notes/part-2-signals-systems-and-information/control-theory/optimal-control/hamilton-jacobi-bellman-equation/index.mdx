@@ -43,11 +43,12 @@ $$
 V(\xvec + \fvec\Delta t, t + \Delta t) = V(\xvec, t) + \frac{\partial V}{\partial t}\Delta t + \nabla_{\xvec}V^\top\fvec\,\Delta t + o(\Delta t).
 $$
 
-$V(\xvec, t)$ appears on both sides and cancels. Dividing by $\Delta t$ and letting $\Delta t \to 0$ gives the HJB
-equation. The discrete-time version, $V_k(\xvec) = \min_{\uvec}[\ell(\xvec, \uvec) + V_{k+1}(\fvec(\xvec, \uvec))]$, is
-the Bellman equation of dynamic programming, and in the stochastic setting of <Gloss name="mdp">Markov decision
-processes</Gloss> it is the <NoteLink to="bellman-equations">Bellman optimality equation</NoteLink> of
-<Gloss name="rl">reinforcement learning</Gloss> <Cite id="bertsekas2017" />.
+$V(\xvec, t)$ appears on both sides and cancels. Dividing by $\Delta t$ and letting $\Delta t \to 0$ gives the
+<Gloss name="hjb" form="short" /> equation. The discrete-time version,
+$V_k(\xvec) = \min_{\uvec}[\ell(\xvec, \uvec) + V_{k+1}(\fvec(\xvec, \uvec))]$, is the Bellman equation of dynamic
+programming, and in the stochastic setting of <Gloss name="mdp">Markov decision processes</Gloss> it is the
+<NoteLink to="bellman-equations">Bellman optimality equation</NoteLink> of <Gloss name="rl">reinforcement
+learning</Gloss> <Cite id="bertsekas2017" />.
 
 The expression being minimised is the Hamiltonian $H(\xvec, \uvec, \lambdavec) = \ell + \lambdavec^\top\fvec$ with
 $\lambdavec = \nabla_{\xvec}V$. So HJB reads $-\partial_t V = \min_{\uvec}H(\xvec, \uvec, \nabla V)$, and the costate of

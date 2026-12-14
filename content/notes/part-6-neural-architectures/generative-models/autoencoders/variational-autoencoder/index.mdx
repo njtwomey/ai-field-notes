@@ -17,9 +17,9 @@ import { VaeDiagram } from './VaeDiagram'
 import { VaeExplorer } from './VaeExplorer'
 
 <Definition>
-A **variational autoencoder** (VAE) is a latent-variable generative model together with an approximate-inference
-network, both trained by maximising the <Gloss name="elbo">evidence lower bound (ELBO)</Gloss> <Cite id="kingma2014" />
-<Cite id="rezende2014" />.
+A **variational autoencoder** (<Gloss name="vae" form="short" />) is a latent-variable generative model together with an
+approximate-inference network, both trained by maximising the <Gloss name="elbo">evidence lower bound (ELBO)</Gloss>
+<Cite id="kingma2014" /> <Cite id="rezende2014" />.
 
 - The **generative model**, or **decoder**, draws a latent $\zvec \in \reals^k$ from a prior $p(\zvec) =
   \Gauss(\zeros, \Imat)$ and then an observation $\xvec \in \reals^d$ from $p_{\thetavec}(\xvec \mid \zvec)$, a simple

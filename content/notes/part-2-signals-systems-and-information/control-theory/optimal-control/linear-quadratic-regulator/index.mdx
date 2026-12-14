@@ -15,7 +15,8 @@ import { LqrDoubleIntegrator } from './LqrDoubleIntegrator'
 
 <Definition>
 For the linear system $\xvec_{k+1} = \Amat\xvec_k + \Bmat\uvec_k$ with $\xvec_k \in \reals^n$ and
-$\uvec_k \in \reals^m$, the **linear-quadratic regulator** (LQR) chooses the inputs that minimise
+$\uvec_k \in \reals^m$, the **linear-quadratic regulator** (<Gloss name="lqr" form="short" />) chooses the inputs that
+minimise
 
 $$
 J = \sum_{k=0}^{N-1}\paren{\xvec_k^\top\Qmat\xvec_k + \uvec_k^\top\Rmat\uvec_k} + \xvec_N^\top\Qmat_f\xvec_N,

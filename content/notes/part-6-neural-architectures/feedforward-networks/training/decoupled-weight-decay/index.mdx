@@ -66,12 +66,12 @@ same argument applies to <NoteLink to="adagrad-and-rmsprop">AdaGrad and RMSProp<
 
 ### AdamW
 
-AdamW computes $\hat\mvec_t$ and $\hat\vvec_t$ from the loss gradient alone and subtracts $\eta_t\lambda\thetavec_{t-1}$
-separately. Every coordinate shrinks by the same factor $1 - \eta_t\lambda$ per step. The decay is multiplied by the
-schedule $\eta_t$, so it decays with the learning rate; see <NoteLink to="learning-rate-schedules">learning-rate
-schedules</NoteLink>. Loshchilov and Hutter found that with decoupled decay, the best $\lambda$ depends much less on the
-step size, so the two can be tuned separately, and that decoupled decay let Adam compete with
-<NoteLink to="momentum-and-nesterov">SGD with momentum</NoteLink> in test error on
+<Gloss name="adamw" form="short" /> computes $\hat\mvec_t$ and $\hat\vvec_t$ from the loss gradient alone and subtracts
+$\eta_t\lambda\thetavec_{t-1}$ separately. Every coordinate shrinks by the same factor $1 - \eta_t\lambda$ per step. The
+decay is multiplied by the schedule $\eta_t$, so it decays with the learning rate; see
+<NoteLink to="learning-rate-schedules">learning-rate schedules</NoteLink>. Loshchilov and Hutter found that with
+decoupled decay, the best $\lambda$ depends much less on the step size, so the two can be tuned separately, and that
+decoupled decay let Adam compete with <NoteLink to="momentum-and-nesterov">SGD with momentum</NoteLink> in test error on
 <NoteLink to="image-classification">image classification</NoteLink> <Cite id="loshchilov2019" />.
 
 ## Worked example

@@ -15,7 +15,8 @@ import { LooShortcut } from './LooShortcut'
 
 <Definition>
 Let $\hat f^{-i}$ be the model fitted to all the data except point $i$, and write $\hat y_i^{-i} = \hat f^{-i}(\xvec_i)$
-for its prediction at the left-out point. The **leave-one-out** (LOO) estimate of prediction error is
+for its prediction at the left-out point. The **leave-one-out** (<Gloss name="loo" form="short" />) estimate of
+prediction error is
 
 $$
 \operatorname{LOO} = \frac{1}{n}\sum_{i=1}^n \ell\paren{y_i, \hat y_i^{-i}}.

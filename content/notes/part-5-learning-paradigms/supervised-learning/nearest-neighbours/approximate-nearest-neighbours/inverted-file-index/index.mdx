@@ -31,12 +31,12 @@ updated: 2026-09-27
 import { IvfProbe } from './IvfProbe'
 
 <Definition>
-An **inverted file index** (IVF) partitions $\reals^d$ with a **coarse quantiser**: $k'$ centroids
-$\cvec_1, \dots, \cvec_{k'}$ learnt by k-means. Each database vector is appended to the **inverted list** of its nearest
-centroid. A query $\qvec$ finds its $w$ nearest centroids and computes distances only to the vectors in those $w$
-lists. The parameter $w$ is called **nprobe**, and $k'$ is called **nlist**. **IVFADC** stores in each list the
-<NoteLink to="product-quantisation">product-quantisation</NoteLink> code of the residual $\xvec - \cvec(\xvec)$ instead
-of the vector itself <Cite id="jegou2011" />.
+An **inverted file index** (<Gloss name="ivf" form="short" />) partitions $\reals^d$ with a **coarse quantiser**: $k'$
+centroids $\cvec_1, \dots, \cvec_{k'}$ learnt by k-means. Each database vector is appended to the **inverted list** of
+its nearest centroid. A query $\qvec$ finds its $w$ nearest centroids and computes distances only to the vectors in
+those $w$ lists. The parameter $w$ is called **nprobe**, and $k'$ is called **nlist**. **IVFADC** stores in each list
+the <NoteLink to="product-quantisation">product-quantisation</NoteLink> code of the residual $\xvec - \cvec(\xvec)$
+instead of the vector itself <Cite id="jegou2011" />.
 </Definition>
 
 ## Problem

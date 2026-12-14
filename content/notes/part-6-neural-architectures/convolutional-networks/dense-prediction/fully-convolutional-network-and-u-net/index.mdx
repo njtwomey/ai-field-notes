@@ -15,13 +15,13 @@ import { OutputStrideBoundary } from './OutputStrideBoundary'
 import { UNetShapes } from './UNetShapes'
 
 <Definition>
-A fully convolutional network (FCN) is a network built only from convolutions, pooling and pointwise nonlinearities,
-with every fully connected layer of a classifier rewritten as a convolution. It maps an image of any size $H \times W$
-to a score map of $K$ class scores at each of $H/s \times W/s$ positions, where $s$ is the output stride. U-Net is an
-FCN with a contracting path (encoder) that halves the resolution at each stage and an expanding path (decoder) that
-doubles it again, joined at every resolution by a <NoteLink to="residual-network">skip connection</NoteLink> that
-concatenates the encoder's <NoteLink to="convolutional-layer">feature map</NoteLink> with the decoder's upsampled one.
-Its output has a class score for every pixel.
+A fully convolutional network (<Gloss name="fcn" form="short" />) is a network built only from convolutions, pooling and
+pointwise nonlinearities, with every fully connected layer of a classifier rewritten as a convolution. It maps an image
+of any size $H \times W$ to a score map of $K$ class scores at each of $H/s \times W/s$ positions, where $s$ is the
+output stride. U-Net is an FCN with a contracting path (encoder) that halves the resolution at each stage and an
+expanding path (decoder) that doubles it again, joined at every resolution by a <NoteLink to="residual-network">skip
+connection</NoteLink> that concatenates the encoder's <NoteLink to="convolutional-layer">feature map</NoteLink> with the
+decoder's upsampled one. Its output has a class score for every pixel.
 </Definition>
 
 ## Intuition

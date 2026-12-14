@@ -14,8 +14,8 @@ updated: 2026-09-27
 import { HgpReplicates } from './HgpReplicates'
 
 <Definition>
-A hierarchical Gaussian process (HGP) models $n$ related functions $f_1, \dots, f_n$, called replicates, as
-deviations from one shared function $g$ <Cite id="hensman2013hgp" />:
+A hierarchical Gaussian process (<Gloss name="hgp" form="short" />) models $n$ related functions $f_1, \dots, f_n$,
+called replicates, as deviations from one shared function $g$ <Cite id="hensman2013hgp" />:
 
 $$
 g \sim \GP\paren{0, k_g}, \qquad f_i \mid g \sim \GP\paren{g, k_f}, \quad i = 1, \dots, n.

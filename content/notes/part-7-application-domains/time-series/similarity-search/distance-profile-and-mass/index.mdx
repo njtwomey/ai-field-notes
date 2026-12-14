@@ -18,9 +18,9 @@ import { DistanceProfileExplorer } from './DistanceProfileExplorer'
 Let $x_1, \dots, x_n$ be a <NoteLink to="time-series">time series</NoteLink> and $Q = (q_0, \dots, q_{m-1})$ a query of
 length $m \le n$. Write $T_i = (x_i, \dots, x_{i+m-1})$ for the subsequence starting at $i$. The distance profile of $Q$
 is the vector $D_i = d(Q, T_i)$ for $i = 1, \dots, n - m + 1$, where $d$ is the Euclidean distance after z-normalising
-both arguments to mean 0 and <NoteLink to="variance-and-covariance">standard deviation</NoteLink> 1. MASS (Mueen's
-Algorithm for Similarity Search) computes the whole vector in $O(n \log n)$ time with the fast Fourier transform
-<Cite id="mueen-mass" />.
+both arguments to mean 0 and <NoteLink to="variance-and-covariance">standard deviation</NoteLink> 1.
+<Gloss name="mass" form="short" /> (Mueen's Algorithm for Similarity Search) computes the whole vector in $O(n \log n)$
+time with the fast Fourier transform <Cite id="mueen-mass" />.
 </Definition>
 
 ## Problem

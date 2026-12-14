@@ -13,13 +13,13 @@ updated: 2026-09-27
 ---
 
 <Definition>
-Hierarchical Gaussian process <NoteLink to="anomaly-detection">anomaly detection</NoteLink> (HGPAD) finds whole
-<NoteLink to="time-series">time series</NoteLink> that do not conform to a collection <Cite id="twomey2019" />. It fits
-a <NoteLink to="hierarchical-gaussian-process">hierarchical Gaussian process</NoteLink> to training series of one class,
-treating each series as a replicate of a shared latent function, with hyperparameters $\thetavec$ set by
-<NoteLink to="empirical-bayes-for-hyperparameters">maximum marginal likelihood</NoteLink>. It scores a test series
-$\yvec_*$, observed at inputs $\xvec_*$, by $S(\yvec_*) = -\ln p(\yvec_* \mid \xvec_*, \thetavec)$ under the fitted
-model, and ranks series by score.
+Hierarchical Gaussian process <NoteLink to="anomaly-detection">anomaly detection</NoteLink>
+(<Gloss name="hgpad" form="short" />) finds whole <NoteLink to="time-series">time series</NoteLink> that do not conform
+to a collection <Cite id="twomey2019" />. It fits a <NoteLink to="hierarchical-gaussian-process">hierarchical Gaussian
+process</NoteLink> to training series of one class, treating each series as a replicate of a shared latent function,
+with hyperparameters $\thetavec$ set by <NoteLink to="empirical-bayes-for-hyperparameters">maximum marginal
+likelihood</NoteLink>. It scores a test series $\yvec_*$, observed at inputs $\xvec_*$, by
+$S(\yvec_*) = -\ln p(\yvec_* \mid \xvec_*, \thetavec)$ under the fitted model, and ranks series by score.
 </Definition>
 
 ## Problem

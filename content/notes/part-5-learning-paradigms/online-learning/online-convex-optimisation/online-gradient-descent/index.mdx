@@ -15,8 +15,9 @@ updated: 2026-12-11
 import { OgdRegret } from './OgdRegret'
 
 <Definition>
-**Online gradient descent** (OGD) is an algorithm for <NoteLink to="online-convex-optimisation" />. It starts from any
-$\wvec_1 \in \Wcal$. After playing $\wvec_t$ and observing a subgradient $\gvec_t \in \partial f_t(\wvec_t)$, it sets
+**Online gradient descent** (<Gloss name="ogd" form="short" />) is an algorithm for
+<NoteLink to="online-convex-optimisation" />. It starts from any $\wvec_1 \in \Wcal$. After playing $\wvec_t$ and
+observing a subgradient $\gvec_t \in \partial f_t(\wvec_t)$, it sets
 
 $$
 \wvec_{t+1} = \Pi_\Wcal\paren{\wvec_t - \eta_t\gvec_t}, \qquad \Pi_\Wcal(\vvec) = \argmin_{\wvec \in \Wcal}\norm{\wvec - \vvec}_2,

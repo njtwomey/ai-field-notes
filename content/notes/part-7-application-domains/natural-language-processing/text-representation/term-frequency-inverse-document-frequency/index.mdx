@@ -31,10 +31,10 @@ so that a term counts for more when it is frequent in the document and rare in t
 
 In raw counts, the most frequent terms, such as "the" and "of", occur in nearly every document and dominate every
 <NoteLink to="dot-product">dot product and cosine similarity</NoteLink>, yet say nothing about what a document is about.
-A <NoteLink to="stop-words">stop list</NoteLink> deletes some of them outright. TF-IDF instead scales every term by a
-weight that falls smoothly to zero for a term found in every document. The logarithmic TF, the inverse document
-frequency (IDF) variants and the normalisations that production systems combine are catalogued in
-<NoteLink to="term-weighting-variants">TF-IDF weighting variants</NoteLink>.
+A <NoteLink to="stop-words">stop list</NoteLink> deletes some of them outright. <Gloss name="tf-idf" form="short" />
+instead scales every term by a weight that falls smoothly to zero for a term found in every document. The logarithmic
+TF, the inverse document frequency (<Gloss name="idf" form="short" />) variants and the normalisations that production
+systems combine are catalogued in <NoteLink to="term-weighting-variants">TF-IDF weighting variants</NoteLink>.
 
 ## Why the inverse document frequency
 

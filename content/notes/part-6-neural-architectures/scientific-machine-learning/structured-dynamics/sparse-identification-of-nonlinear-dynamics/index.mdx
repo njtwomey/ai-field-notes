@@ -23,11 +23,11 @@ updated: 2026-12-05
 import { SindyLorenz } from './SindyLorenz'
 
 <Definition>
-**Sparse identification of nonlinear dynamics** (SINDy) fits an <Gloss name="ode">ordinary differential equation</Gloss>
-$\dot{\xvec} = \fvec(\xvec)$ with state $\xvec \in \reals^n$ to sampled trajectories by writing each component of
-$\fvec$ as a sparse linear combination of $k$ candidate functions. With the $m$ sampled states stacked in
-$\Xmat \in \reals^{m \times n}$, their time derivatives in $\dot{\Xmat} \in \reals^{m \times n}$, and the candidates
-evaluated on every sample in the library matrix $\Thetamat(\Xmat) \in \reals^{m \times k}$, SINDy solves
+**Sparse identification of nonlinear dynamics** (<Gloss name="sindy" form="short" />) fits an <Gloss name="ode">ordinary
+differential equation</Gloss> $\dot{\xvec} = \fvec(\xvec)$ with state $\xvec \in \reals^n$ to sampled trajectories by
+writing each component of $\fvec$ as a sparse linear combination of $k$ candidate functions. With the $m$ sampled states
+stacked in $\Xmat \in \reals^{m \times n}$, their time derivatives in $\dot{\Xmat} \in \reals^{m \times n}$, and the
+candidates evaluated on every sample in the library matrix $\Thetamat(\Xmat) \in \reals^{m \times k}$, SINDy solves
 
 $$
 \dot{\Xmat} \approx \Thetamat(\Xmat)\,\Ximat, \qquad \Ximat \in \reals^{k \times n} \text{ sparse},

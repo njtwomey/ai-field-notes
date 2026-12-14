@@ -14,9 +14,9 @@ updated: 2026-09-27
 import { LstmCellDiagram } from './LstmCellDiagram'
 
 <Definition>
-An LSTM keeps two vectors per step, a cell state $\cvec_t \in \reals^n$ and a hidden state $\hvec_t \in \reals^n$. From
-the input $\xvec_t$ and $\hvec_{t-1}$ it computes a forget gate $\fvec_t$, an input gate $\ivec_t$, an output gate
-$\ovec_t$ and a candidate $\gvec_t$, then updates
+An <Gloss name="lstm" form="short" /> keeps two vectors per step, a cell state $\cvec_t \in \reals^n$ and a hidden state
+$\hvec_t \in \reals^n$. From the input $\xvec_t$ and $\hvec_{t-1}$ it computes a forget gate $\fvec_t$, an input gate
+$\ivec_t$, an output gate $\ovec_t$ and a candidate $\gvec_t$, then updates
 $$
 \cvec_t = \fvec_t \odot \cvec_{t-1} + \ivec_t \odot \gvec_t, \qquad \hvec_t = \ovec_t \odot \tanh(\cvec_t),
 $$

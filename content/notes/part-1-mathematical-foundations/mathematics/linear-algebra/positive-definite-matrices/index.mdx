@@ -14,8 +14,9 @@ import { QuadraticForm } from './QuadraticForm'
 
 <Definition>
 A symmetric matrix $\Amat \in \reals^{n \times n}$ is **positive definite** (PD) if $\xvec^\top\Amat\xvec > 0$ for every
-nonzero $\xvec \in \reals^n$. It is **positive semi-definite** (PSD) if $\xvec^\top\Amat\xvec \ge 0$ for every
-$\xvec$. The notation is $\Amat \succ 0$ for PD and $\Amat \succeq 0$ for PSD <Cite id="horn2012" />.
+nonzero $\xvec \in \reals^n$. It is **positive semi-definite** (<Gloss name="positive-semi-definite" form="short" />) if
+$\xvec^\top\Amat\xvec \ge 0$ for every $\xvec$. The notation is $\Amat \succ 0$ for PD and $\Amat \succeq 0$ for PSD
+<Cite id="horn2012" />.
 </Definition>
 
 Every PD matrix is PSD. The converse fails: $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ is PSD but not PD, since

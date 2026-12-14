@@ -14,9 +14,10 @@ updated: 2026-12-11
 import { DiffusionSamplers } from './DiffusionSamplers'
 
 <Definition>
-**Denoising diffusion implicit models** (DDIM) are a family of samplers for a <Gloss name="diffusion-model">diffusion
-model</Gloss> trained with the DDPM noise-prediction loss <Cite id="song2021b" />. From $\xvec_t$, the network's noise
-estimate $\hat{\epsilonvec} = \epsilonvec_{\thetavec}(\xvec_t, t)$ gives a prediction of the clean data
+**Denoising diffusion implicit models** (<Gloss name="ddim" form="short" />) are a family of samplers for a
+<Gloss name="diffusion-model">diffusion model</Gloss> trained with the DDPM noise-prediction loss
+<Cite id="song2021b" />. From $\xvec_t$, the network's noise estimate
+$\hat{\epsilonvec} = \epsilonvec_{\thetavec}(\xvec_t, t)$ gives a prediction of the clean data
 $\hat{\xvec}_0 = \paren{\xvec_t - \sqrt{1 - \bar\alpha_t}\,\hat{\epsilonvec}} / \sqrt{\bar\alpha_t}$, and the sampler
 moves to an earlier step $s < t$ by
 

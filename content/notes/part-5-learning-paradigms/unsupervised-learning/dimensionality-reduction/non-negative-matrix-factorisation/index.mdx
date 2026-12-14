@@ -15,12 +15,12 @@ updated: 2026-12-11
 import { NmfGlyphsExplorer } from './NmfGlyphsExplorer'
 
 <Definition>
-**Non-negative matrix factorisation** (NMF) takes a matrix $\Vmat \in \reals^{d \times n}$ with $V_{i\mu} \ge 0$ and a
-rank $r < \min(d, n)$, and finds $\Wmat \in \reals^{d \times r}$ and $\Hmat \in \reals^{r \times n}$, both with
-non-negative entries, that minimise a divergence between $\Vmat$ and $\Wmat\Hmat$. The usual divergences are the
-squared Frobenius error $\norm{\Vmat - \Wmat\Hmat}_F^2 = \sum_{i\mu}(V_{i\mu} - (\Wmat\Hmat)_{i\mu})^2$ and the
-generalised <Gloss name="kl">Kullback–Leibler divergence</Gloss>
-$D(\Vmat \,\|\, \Wmat\Hmat) = \sum_{i\mu}\paren{V_{i\mu}\log\frac{V_{i\mu}}{(\Wmat\Hmat)_{i\mu}} - V_{i\mu} +
+**Non-negative matrix factorisation** (<Gloss name="nmf" form="short" />) takes a matrix $\Vmat \in \reals^{d \times n}$
+with $V_{i\mu} \ge 0$ and a rank $r < \min(d, n)$, and finds $\Wmat \in \reals^{d \times r}$ and
+$\Hmat \in \reals^{r \times n}$, both with non-negative entries, that minimise a divergence between $\Vmat$ and
+$\Wmat\Hmat$. The usual divergences are the squared Frobenius error
+$\norm{\Vmat - \Wmat\Hmat}_F^2 = \sum_{i\mu}(V_{i\mu} - (\Wmat\Hmat)_{i\mu})^2$ and the generalised
+<Gloss name="kl">Kullback–Leibler divergence</Gloss> $D(\Vmat \,\|\, \Wmat\Hmat) = \sum_{i\mu}\paren{V_{i\mu}\log\frac{V_{i\mu}}{(\Wmat\Hmat)_{i\mu}} - V_{i\mu} +
 (\Wmat\Hmat)_{i\mu}}$ <Cite id="lee2001" />.
 </Definition>
 

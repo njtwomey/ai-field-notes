@@ -40,8 +40,8 @@ $\varepsilon_t \sim \operatorname{WN}(0, \sigma^2)$. The polynomials are assumed
 ## Intuition
 
 A pure AR model needs many lags to mimic a moving-average effect, and a pure MA model needs many lags to mimic a
-decaying memory. An ARMA model has both parts and is usually more economical. An ARMA(1, 1) model with three
-parameters ($\phi$, $\theta$, $\sigma^2$) can match a pure AR model with many more lags.
+decaying memory. An <Gloss name="arma" form="short" /> model has both parts and is usually more economical. An ARMA(1, 1)
+model with three parameters ($\phi$, $\theta$, $\sigma^2$) can match a pure AR model with many more lags.
 
 Any stationary series without a deterministic part is an infinite moving average of its
 innovations, $x_t = \mu + \sum_{j \ge 0}\psi_j\varepsilon_{t-j}$ (Wold's decomposition) <Cite id="brockwell1991" />. An

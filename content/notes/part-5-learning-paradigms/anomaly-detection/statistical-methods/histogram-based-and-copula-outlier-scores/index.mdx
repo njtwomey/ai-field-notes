@@ -16,10 +16,10 @@ import { MarginalVersusJoint } from './MarginalVersusJoint'
 <Definition>
 For data $\xvec_1, \dots, \xvec_n \in \reals^d$, a per-feature outlier score estimates one univariate distribution for
 each of the $d$ features and adds up how unusual each coordinate of a point is. The **histogram-based outlier score**
-(HBOS) uses a histogram per feature and sums $-\log$ of the normalised bar height at each coordinate
-<Cite id="goldstein2012hbos" />. **COPOD** and **ECOD** use the empirical distribution function of each feature and sum
-$-\log$ of the fraction of the data at least as extreme as each coordinate, in the left or the right tail
-<Cite id="li2020copod" /> <Cite id="li2022ecod" />. All three treat the features as independent.
+(<Gloss name="hbos" form="short" />) uses a histogram per feature and sums $-\log$ of the normalised bar height at each
+coordinate <Cite id="goldstein2012hbos" />. **COPOD** and **ECOD** use the empirical distribution function of each
+feature and sum $-\log$ of the fraction of the data at least as extreme as each coordinate, in the left or the right
+tail <Cite id="li2020copod" /> <Cite id="li2022ecod" />. All three treat the features as independent.
 </Definition>
 
 ## Problem
@@ -69,8 +69,8 @@ the largest count.
 
 ### Tail probabilities: ECOD
 
-ECOD replaces the histogram by the empirical distribution function of each feature. For a value $z$ of feature $j$ it
-estimates the left and right tail probabilities
+<Gloss name="ecod" form="short" /> replaces the histogram by the empirical distribution function of each feature. For a
+value $z$ of feature $j$ it estimates the left and right tail probabilities
 
 $$
 \hat F_j(z) = \frac{1}{n}\sum_{i=1}^{n} \indicator\paren{x_{ij} \le z}, \qquad
@@ -109,14 +109,14 @@ feature $j$ the point lies, so the largest terms name the features that made the
 ### The copula view: COPOD
 
 COPOD computes the same three sums, reached through copulas <Cite id="li2020copod" />. By Sklar's theorem, a joint
-distribution function factors as $F(\xvec) = C(F_1(x_1), \dots, F_d(x_d))$, where the copula $C$ is a joint
-distribution on $[0, 1]^d$ with uniform marginals. COPOD maps each point to its empirical copula observation
-$\hat\uvec = (\hat F_1(x_1), \dots, \hat F_d(x_d))$ and asks how much copula mass lies below it. The derivation then
-approximates the empirical copula by the product of its marginals, the independence copula $C(\uvec) = \prod_j u_j$.
-The product shrinks toward zero as $d$ grows, so COPOD works with its negative logarithm,
+distribution function factors as $F(\xvec) = C(F_1(x_1), \dots, F_d(x_d))$, where the copula $C$ is a joint distribution
+on $[0, 1]^d$ with uniform marginals. <Gloss name="copod" form="short" /> maps each point to its empirical copula
+observation $\hat\uvec = (\hat F_1(x_1), \dots, \hat F_d(x_d))$ and asks how much copula mass lies below it. The
+derivation then approximates the empirical copula by the product of its marginals, the independence copula
+$C(\uvec) = \prod_j u_j$. The product shrinks toward zero as $d$ grows, so COPOD works with its negative logarithm,
 $-\log C(\hat\uvec) = -\sum_j \log \hat F_j(x_j)$, the sum $O_{\text{left}}$ above. Its right-tail and
-skewness-corrected versions and the final maximum match ECOD's. ECOD, from the same group of authors, drops the
-copula language and keeps the computation.
+skewness-corrected versions and the final maximum match ECOD's. ECOD, from the same group of authors, drops the copula
+language and keeps the computation.
 
 ## Worked example
 

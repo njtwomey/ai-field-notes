@@ -23,9 +23,9 @@ updated: 2026-09-27
 ---
 
 <Definition>
-The **multi-horizon quantile recurrent forecaster** (MQ-RNN) is a sequence-to-sequence network that outputs, at a
-forecast creation time $t$, a $K \times Q$ matrix of quantile forecasts $\hat y^{(q)}_{t+k}$ for horizons
-$k = 1, \dots, K$ and quantile levels $q \in \{q_1, \dots, q_Q\}$ <Cite id="wen2017" />:
+The **multi-horizon quantile recurrent forecaster** (<Gloss name="mq-rnn" form="short" />) is a sequence-to-sequence
+network that outputs, at a forecast creation time $t$, a $K \times Q$ matrix of quantile forecasts $\hat y^{(q)}_{t+k}$
+for horizons $k = 1, \dots, K$ and quantile levels $q \in \{q_1, \dots, q_Q\}$ <Cite id="wen2017" />:
 
 $$
 \hvec_t = \operatorname{LSTM}(\hvec_{t-1}, y_t, \xvec_t), \qquad

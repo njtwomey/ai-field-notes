@@ -21,11 +21,11 @@ updated: 2026-12-05
 import { DemonstrationLookup } from './DemonstrationLookup'
 
 <Definition>
-In-context learning (ICL) is the ability of a trained <Gloss name="language-model">language model</Gloss> to perform a
-task after conditioning on a prompt that contains $k$ demonstrations $(x_1, y_1), \dots, (x_k, y_k)$ followed by a query
-$x$, predicting $y$ from $p_{\thetavec}(y \mid x_1, y_1, \dots, x_k, y_k, x)$ with the weights $\thetavec$ fixed. The
-model is not trained on the task. Whatever it learns from the demonstrations is computed in the forward pass
-<Cite id="brown2020" />.
+In-context learning (<Gloss name="icl" form="short" />) is the ability of a trained
+<Gloss name="language-model">language model</Gloss> to perform a task after conditioning on a prompt that contains $k$
+demonstrations $(x_1, y_1), \dots, (x_k, y_k)$ followed by a query $x$, predicting $y$ from
+$p_{\thetavec}(y \mid x_1, y_1, \dots, x_k, y_k, x)$ with the weights $\thetavec$ fixed. The model is not trained on the
+task. Whatever it learns from the demonstrations is computed in the forward pass <Cite id="brown2020" />.
 </Definition>
 
 ## Intuition

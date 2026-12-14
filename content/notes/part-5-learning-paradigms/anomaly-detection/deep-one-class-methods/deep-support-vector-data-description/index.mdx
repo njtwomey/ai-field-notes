@@ -15,12 +15,12 @@ updated: 2026-09-27
 import { DeepSvddFigure } from './DeepSvddFigure'
 
 <Definition>
-Deep support vector data description (Deep SVDD), introduced by Ruff and colleagues <Cite id="ruff2018" />, trains a
-neural network $\phi(\cdot\,; \Wcal) : \reals^D \to \reals^d$ with weights $\Wcal = \set{\Wmat^1, \dots, \Wmat^L}$ so
-that the embeddings of normal training data lie inside a small hypersphere around a fixed centre $\cvec \in \reals^d$.
-The <NoteLink to="anomaly-detection">anomaly score</NoteLink> of an input $\xvec$ is its squared distance from the
-centre, $s(\xvec) = \norm{\phi(\xvec; \Wcal^*) - \cvec}^2$, where $\Wcal^*$ are the trained weights. The centre is fixed
-before training, and the network has no bias terms.
+Deep support vector data description (<Gloss name="deep-svdd" form="short" />), introduced by Ruff and colleagues
+<Cite id="ruff2018" />, trains a neural network $\phi(\cdot\,; \Wcal) : \reals^D \to \reals^d$ with weights
+$\Wcal = \set{\Wmat^1, \dots, \Wmat^L}$ so that the embeddings of normal training data lie inside a small hypersphere
+around a fixed centre $\cvec \in \reals^d$. The <NoteLink to="anomaly-detection">anomaly score</NoteLink> of an input
+$\xvec$ is its squared distance from the centre, $s(\xvec) = \norm{\phi(\xvec; \Wcal^*) - \cvec}^2$, where $\Wcal^*$ are
+the trained weights. The centre is fixed before training, and the network has no bias terms.
 </Definition>
 
 ## Intuition

@@ -62,9 +62,9 @@ maximum calibration error, the largest gap, is 0.225.
 - **Confidence ECE** for multiclass models bins only the top predicted probability and compares it with accuracy. It was
   popularised by Guo et al., who showed that modern neural networks are overconfident and that
   <NoteLink to="temperature-scaling">temperature scaling</NoteLink> largely fixes it <Cite id="guo2017" />.
-- **Classwise ECE** applies the binary ECE to each class's predicted probability and averages over classes. It detects
-  miscalibration in the probabilities of classes other than the predicted one, which confidence ECE ignores
-  <Cite id="kull2019" />.
+- **Classwise ECE** applies the binary <Gloss name="ece" form="short" /> to each class's predicted probability and
+  averages over classes. It detects miscalibration in the probabilities of classes other than the predicted one, which
+  confidence ECE ignores <Cite id="kull2019" />.
 - **Adaptive binning** uses equal-mass bins, each holding the same number of predictions, so bins are never nearly
   empty <Cite id="nixon2019" />.
 

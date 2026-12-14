@@ -14,9 +14,9 @@ updated: 2026-12-05
 import { RagDiagram } from './RagDiagram'
 
 <Definition>
-Retrieval-augmented generation (RAG) produces an output $y$ for an input $x$ in two stages. A **retriever** returns $k$
-passages $z_1, \dots, z_k$ from a document collection, ranked by relevance to $x$. A **generator**, a
-<Gloss name="language-model">language model</Gloss>, reads the passages and the input and produces
+Retrieval-augmented generation (<Gloss name="rag" form="short" />) produces an output $y$ for an input $x$ in two
+stages. A **retriever** returns $k$ passages $z_1, \dots, z_k$ from a document collection, ranked by relevance to $x$. A
+**generator**, a <Gloss name="language-model">language model</Gloss>, reads the passages and the input and produces
 $y \sim p_{\thetavec}(y \mid x, z_1, \dots, z_k)$. The collection is a non-parametric memory: it can be updated or
 inspected without retraining the generator, and the answer can cite the passages it used <Cite id="lewis2020" />.
 </Definition>

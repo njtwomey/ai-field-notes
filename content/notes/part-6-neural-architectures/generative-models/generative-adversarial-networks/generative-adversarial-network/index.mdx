@@ -17,11 +17,11 @@ import { GanDiagram } from './GanDiagram'
 import { GanExplorer } from './GanExplorer'
 
 <Definition>
-A **generative adversarial network** (GAN) consists of two networks <Cite id="goodfellow2014" />. The **generator**
-$G_{\thetavec} : \reals^k \to \reals^d$ maps noise $\zvec \sim p(\zvec)$, e.g. $\Gauss(\zeros, \Imat)$, to a sample
-$G(\zvec)$; the distribution of $G(\zvec)$ is written $p_g$. The **discriminator** $D_{\phivec} : \reals^d \to (0, 1)$
-outputs the probability that its input came from the data rather than from the generator. They play the two-player
-minimax game
+A **generative adversarial network** (<Gloss name="gan" form="short" />) consists of two networks
+<Cite id="goodfellow2014" />. The **generator** $G_{\thetavec} : \reals^k \to \reals^d$ maps noise
+$\zvec \sim p(\zvec)$, e.g. $\Gauss(\zeros, \Imat)$, to a sample $G(\zvec)$; the distribution of $G(\zvec)$ is written
+$p_g$. The **discriminator** $D_{\phivec} : \reals^d \to (0, 1)$ outputs the probability that its input came from the
+data rather than from the generator. They play the two-player minimax game
 
 $$
 \min_{G}\, \max_{D}\; V(D, G) = \expect_{\xvec \sim p_{\text{data}}}\brack{\log D(\xvec)} + \expect_{\zvec \sim

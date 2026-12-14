@@ -14,12 +14,13 @@ updated: 2026-12-12
 import { RvmFit } from './RvmFit'
 
 <Definition>
-The relevance vector machine (RVM) models a target as $y = \sum_{i=0}^{N} w_i\phi_i(\xvec) + \varepsilon$, with a bias
-$\phi_0 = 1$ and one <NoteLink to="kernel-trick">kernel function</NoteLink> $\phi_i(\xvec) = k(\xvec, \xvec_i)$ centred
-on each training input, and Gaussian noise $\varepsilon \sim \Gauss(0, \beta^{-1})$ <Cite id="tipping2001" />. Each
-weight has its own zero-mean Gaussian prior $w_i \sim \Gauss(0, \alpha_i^{-1})$. The precisions $\alpha_i$ and $\beta$
-are set by maximising the <NoteLink to="law-of-total-probability">marginal likelihood</NoteLink>. Most $\alpha_i$
-diverge, their weights are fixed at zero, and the training inputs that remain are the relevance vectors.
+The relevance vector machine (<Gloss name="rvm" form="short" />) models a target as
+$y = \sum_{i=0}^{N} w_i\phi_i(\xvec) + \varepsilon$, with a bias $\phi_0 = 1$ and one <NoteLink to="kernel-trick">kernel
+function</NoteLink> $\phi_i(\xvec) = k(\xvec, \xvec_i)$ centred on each training input, and Gaussian noise
+$\varepsilon \sim \Gauss(0, \beta^{-1})$ <Cite id="tipping2001" />. Each weight has its own zero-mean Gaussian prior
+$w_i \sim \Gauss(0, \alpha_i^{-1})$. The precisions $\alpha_i$ and $\beta$ are set by maximising the
+<NoteLink to="law-of-total-probability">marginal likelihood</NoteLink>. Most $\alpha_i$ diverge, their weights are fixed
+at zero, and the training inputs that remain are the relevance vectors.
 </Definition>
 
 ## Intuition

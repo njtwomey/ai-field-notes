@@ -32,11 +32,11 @@ name comes from the maximisation form, $\mu_{t-1} + \sqrt{\beta_t}\,\sigma_{t-1}
 
 ## Intuition
 
-GP-UCB carries the bandit rule <NoteLink to="upper-confidence-bound-algorithm">UCB1</NoteLink> to a continuum of arms
-whose values are correlated. UCB1 adds to each arm's sample mean a bonus that shrinks with the arm's pulls. GP-UCB adds
-to each candidate's posterior mean a multiple of its posterior standard deviation, which shrinks wherever evaluations
-are nearby. One evaluation narrows the posterior over a whole neighbourhood, so the method learns about candidates it
-has never tried.
+<Gloss name="gp-ucb" form="short" /> carries the bandit rule
+<NoteLink to="upper-confidence-bound-algorithm">UCB1</NoteLink> to a continuum of arms whose values are correlated. UCB1
+adds to each arm's sample mean a bonus that shrinks with the arm's pulls. GP-UCB adds to each candidate's posterior mean
+a multiple of its posterior standard deviation, which shrinks wherever evaluations are nearby. One evaluation narrows
+the posterior over a whole neighbourhood, so the method learns about candidates it has never tried.
 
 The rule is **optimism in the face of uncertainty**: act as if each candidate were as good as the posterior plausibly
 allows. Optimism corrects itself. If a candidate is chosen for its optimistic bound and turns out worse, the posterior

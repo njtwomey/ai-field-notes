@@ -22,12 +22,12 @@ updated: 2026-12-05
 import { P4Equivariance } from './P4Equivariance'
 
 <Definition>
-A group-equivariant convolutional network (G-CNN) replaces the translations of a convolutional layer by a larger
-group $G$, such as $p4$, the translations of the pixel grid combined with rotations by multiples of $90°$. Its first
-layer, the lifting convolution, correlates the image with every rotated copy of each filter and so produces one
-feature map per rotation. Later layers, group convolutions, correlate these stacks with filters that are themselves
-stacks over rotations. Rotating the input by $90°$ rotates every feature map and shifts the stack by one orientation
-<Cite id="cohen2016gcnn" />.
+A group-equivariant convolutional network (<Gloss name="g-cnn" form="short" />) replaces the translations of a
+convolutional layer by a larger group $G$, such as $p4$, the translations of the pixel grid combined with rotations by
+multiples of $90°$. Its first layer, the lifting convolution, correlates the image with every rotated copy of each
+filter and so produces one feature map per rotation. Later layers, group convolutions, correlate these stacks with
+filters that are themselves stacks over rotations. Rotating the input by $90°$ rotates every feature map and shifts the
+stack by one orientation <Cite id="cohen2016gcnn" />.
 </Definition>
 
 ## Intuition

@@ -16,8 +16,8 @@ import { DeepBeliefNetDiagram } from '../_shared/Diagrams'
 import { DbnExplorer } from './DbnExplorer'
 
 <Definition>
-A **deep belief network** (DBN) is a generative model of data $\vvec$ with <NoteLink to="multilayer-perceptron">hidden
-layers</NoteLink> $\hvec^{(1)}, \dots,
+A **deep belief network** (<Gloss name="deep-belief-network" form="short" />) is a generative model of data $\vvec$ with
+<NoteLink to="multilayer-perceptron">hidden layers</NoteLink> $\hvec^{(1)}, \dots,
 \hvec^{(L)}$ of binary units. The top two layers form a <NoteLink to="restricted-boltzmann-machine">restricted Boltzmann
 machine</NoteLink>, an undirected model $p(\hvec^{(L-1)}, \hvec^{(L)})$. Every lower layer is generated from the layer
 above by directed sigmoid connections, $p(h^{(l)}_i = 1 \mid \hvec^{(l+1)}) = \sigma(b^{(l)}_i + \sum_j

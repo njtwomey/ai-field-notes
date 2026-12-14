@@ -93,8 +93,8 @@ $q_j$ by $q_j^*$ computed from the current other factors <Cite id="bishop2006" /
 
 **Monotonicity.** Each update maximises the ELBO exactly over one factor with the others fixed, so it cannot lower the
 ELBO. The ELBO is bounded above by $\log p(\xvec)$, so the sequence of values converges. The limit is a stationary point
-of the ELBO over the factorised family. It is often only a local optimum, so CAVI is typically run from several
-initialisations.
+of the ELBO over the factorised family. It is often only a local optimum, so <Gloss name="cavi" form="short" /> is
+typically run from several initialisations.
 
 The full update equations for a non-trivial model, a Gaussian with unknown mean and precision, are derived in the worked
 example <NoteLink to="coordinate-ascent-variational-inference-for-a-gaussian">CAVI for a Gaussian with unknown mean and

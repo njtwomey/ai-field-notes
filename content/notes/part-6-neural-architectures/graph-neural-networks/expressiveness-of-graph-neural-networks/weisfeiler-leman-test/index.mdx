@@ -14,10 +14,10 @@ updated: 2026-10-17
 import { ColourRefinement } from './ColourRefinement'
 
 <Definition>
-Colour refinement, the 1-dimensional Weisfeiler-Leman test (1-WL), gives every node $v$ of a graph a colour
-$c^{(0)}(v)$, all equal or taken from node labels, and then repeats one rule. In round $t + 1$, node $v$ receives a new
-colour that is a one-to-one function of the pair formed by its old colour and the multiset of its neighbours' old
-colours:
+Colour refinement, the 1-dimensional Weisfeiler-Leman test (<Gloss name="wl" form="short" />), gives every node $v$ of a
+graph a colour $c^{(0)}(v)$, all equal or taken from node labels, and then repeats one rule. In round $t + 1$, node $v$
+receives a new colour that is a one-to-one function of the pair formed by its old colour and the multiset of its
+neighbours' old colours:
 
 $$
 c^{(t+1)}(v) = \operatorname{relabel}\paren{c^{(t)}(v),\ \mset{c^{(t)}(u) : u \in \Ncal(v)}}.

@@ -14,7 +14,8 @@ updated: 2026-12-05
 import { KvHeadSweep } from './KvHeadSweep'
 
 <Definition>
-Grouped-query attention (GQA) with $h$ query heads and $g$ key–value heads, where $g$ divides $h$, computes head $i$ as
+Grouped-query attention (<Gloss name="gqa" form="short" />) with $h$ query heads and $g$ key–value heads, where $g$
+divides $h$, computes head $i$ as
 $$
 \text{head}_i = \operatorname{Attention}\paren{\Xmat \Wmat_Q^{i},\ \Xmat \Wmat_K^{\gamma(i)},\ \Xmat \Wmat_V^{\gamma(i)}},
 \qquad \gamma(i) = \left\lfloor \frac{i}{h/g} \right\rfloor,
@@ -51,7 +52,7 @@ Only the vectors they compare against and average are shared within a group. In 
 heads are computed once and broadcast to the $h/g$ query heads of their group.
 
 **Cache size.** Per token and layer, multi-head attention caches $2 h d_k$ numbers. GQA caches $2 g d_k$, a reduction by
-$h/g$. MQA caches $2 d_k$, a reduction by $h$.
+$h/g$. <Gloss name="mqa" form="short" /> caches $2 d_k$, a reduction by $h$.
 
 **Arithmetic per byte.** While decoding, one new token attends to every cached token. For each cached token, each of the
 $h$ query heads computes one score, a dot product of width $d_k$, and adds one value of width $d_k$ to its output. That

@@ -38,9 +38,9 @@ distribution of $\yvec$, not of the one sample at hand.
 Stein's lemma removes that obstacle for Gaussian noise. It says the covariance equals $\sigma^2$ times the expected
 derivative $\partial\hat\mu_i/\partial y_i$. The derivative can be computed at the observed $\yvec$: nudge one
 observation and see how far its own fitted value follows. Summing over $i$ gives the **divergence** of the estimator,
-$\nabla\cdot\hat\muvec = \sum_i \partial\hat\mu_i/\partial y_i$, which acts as its degrees of freedom. SURE is the
-<Gloss name="rss">residual sum of squares</Gloss> corrected by that divergence, and it needs only one sample and no
-refitting.
+$\nabla\cdot\hat\muvec = \sum_i \partial\hat\mu_i/\partial y_i$, which acts as its degrees of freedom.
+<Gloss name="sure" form="short" /> is the <Gloss name="rss">residual sum of squares</Gloss> corrected by that
+divergence, and it needs only one sample and no refitting.
 
 SURE answers the first question of <NoteLink to="model-selection">model selection</NoteLink>, how well an estimator will
 do, for a whole family of estimators at once. Minimising it over a tuning parameter, such as a threshold or a penalty,

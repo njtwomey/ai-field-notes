@@ -12,9 +12,9 @@ updated: 2026-09-27
 ---
 
 <Definition>
-In **multiple-instance learning** (MIL) a training example is a **bag** $X = \set{\xvec_1, \dots, \xvec_K}$ of
-**instances** $\xvec_k \in \Xcal$, with a single label $Y \in \set{0, 1}$. Each instance has a label
-$y_k \in \set{0, 1}$ that is never observed. The **standard MI assumption** links them:
+In **multiple-instance learning** (<Gloss name="mil" form="short" />) a training example is a **bag**
+$X = \set{\xvec_1, \dots, \xvec_K}$ of **instances** $\xvec_k \in \Xcal$, with a single label $Y \in \set{0, 1}$. Each
+instance has a label $y_k \in \set{0, 1}$ that is never observed. The **standard MI assumption** links them:
 
 $$
 Y = 1 \iff \exists\, k : y_k = 1, \qquad\text{equivalently}\qquad Y = \max_k y_k.

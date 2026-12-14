@@ -101,10 +101,9 @@ Classical decomposition has three weaknesses. It loses $m/2$ values of trend at 
 pattern to be identical every year. A single outlier distorts both the trend and the seasonal index of its season.
 
 **STL** (seasonal-trend decomposition using loess) addresses all three <Cite id="cleveland1990" />. Loess is local
-weighted regression: the smoothed value at $t$ is a low-degree polynomial fitted by
-weighted least squares to the nearby points, with weights that fall
-to zero at the edge of a window. STL alternates two smoothers in an inner loop. Starting from $T^{(0)} = 0$, iteration
-$k$:
+weighted regression: the smoothed value at $t$ is a low-degree polynomial fitted by weighted least squares to the nearby
+points, with weights that fall to zero at the edge of a window. <Gloss name="stl" form="short" /> alternates two
+smoothers in an inner loop. Starting from $T^{(0)} = 0$, iteration $k$:
 
 1. **Detrend:** $y_t - T_t^{(k)}$.
 2. **Smooth each cycle-subseries.** The cycle-subseries are the values at one season (all Januaries, all Februaries).

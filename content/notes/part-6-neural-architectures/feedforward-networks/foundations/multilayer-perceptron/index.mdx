@@ -14,8 +14,8 @@ updated: 2026-12-11
 import { DecisionBoundary } from './DecisionBoundary'
 
 <Definition>
-A **multilayer perceptron** (MLP) with $L$ layers maps an input $\xvec \in \reals^{n_0}$ to an output
-$\hvec_L \in \reals^{n_L}$ through hidden vectors $\hvec_\ell \in \reals^{n_\ell}$:
+A **multilayer perceptron** (<Gloss name="mlp" form="short" />) with $L$ layers maps an input $\xvec \in \reals^{n_0}$
+to an output $\hvec_L \in \reals^{n_L}$ through hidden vectors $\hvec_\ell \in \reals^{n_\ell}$:
 
 $$
 \hvec_0 = \xvec, \qquad \avec_\ell = \Wmat_\ell\hvec_{\ell-1} + \bvec_\ell, \qquad \hvec_\ell = \phi_\ell(\avec_\ell),

@@ -125,8 +125,8 @@ $$
 = \frac{2}{l}\Kmat\brack{\Jmat\Kmat\alphavec - \yvec + \gamma_A l\,\alphavec + \frac{\gamma_I l}{n^2}\Lmat\Kmat\alphavec}.
 $$
 
-Setting the bracket to zero gives the **Laplacian regularised least squares** (LapRLS) solution
-<Cite id="belkin2006manifold" />:
+Setting the bracket to zero gives the **Laplacian regularised least squares** (<Gloss name="laprls" form="short" />)
+solution <Cite id="belkin2006manifold" />:
 
 $$
 \alphavec^* = \paren{\Jmat\Kmat + \gamma_A l\,\I + \frac{\gamma_I l}{n^2}\Lmat\Kmat}^{-1}\yvec.
@@ -205,8 +205,8 @@ The figure runs the same method on two moons with one label per class and tests 
 ## Cost
 
 - **Fitting.** LapRLS solves one dense $n \times n$ system, $O(n^3)$ time and $O(n^2)$ memory, with $n$ the number of
-  labelled plus unlabelled points. Forming $\Lmat\Kmat$ costs $O(n^2 k)$ on a $k$-nearest-neighbour graph. LapSVM adds
-  a quadratic programme in only $l$ variables.
+  labelled plus unlabelled points. Forming $\Lmat\Kmat$ costs $O(n^2 k)$ on a $k$-nearest-neighbour graph.
+  <Gloss name="lapsvm" form="short" /> adds a quadratic programme in only $l$ variables.
 - **Training in the primal.** Melacci and Belkin solve LapSVM in the primal by preconditioned <Gloss name="cg">conjugate
   gradient</Gloss> with <NoteLink to="early-stopping">early stopping</NoteLink>, which cuts the cost from $O(n^3)$ to
   $O(kn^2)$ with an empirically small number of steps $k$ <Cite id="melacci2011lapsvm" />.

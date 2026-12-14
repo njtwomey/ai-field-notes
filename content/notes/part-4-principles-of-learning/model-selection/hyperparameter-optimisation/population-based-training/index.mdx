@@ -14,13 +14,13 @@ updated: 2026-10-13
 import { PbtToy } from './PbtToy'
 
 <Definition>
-**Population-based training** (PBT) trains a population of $P$ models in parallel, each member $k$ with
-its own parameters $\thetavec_k$ and hyperparameters $\hvec_k$ <Cite id="jaderberg2017" />. Every few training steps a
-member is **ready**. It is scored on validation data and compared with the population. If it ranks poorly it
-**exploits**, copying the parameters, and usually the hyperparameters, of a better member. It then **explores**,
-perturbing the copied hyperparameters or resampling them from their prior, and training continues. The hyperparameters
-of each member change during training, so the search returns a **schedule** of hyperparameters along with a trained
-model.
+**Population-based training** (<Gloss name="pbt" form="short" />) trains a population of $P$ models in parallel, each
+member $k$ with its own parameters $\thetavec_k$ and hyperparameters $\hvec_k$ <Cite id="jaderberg2017" />. Every few
+training steps a member is **ready**. It is scored on validation data and compared with the population. If it ranks
+poorly it **exploits**, copying the parameters, and usually the hyperparameters, of a better member. It then
+**explores**, perturbing the copied hyperparameters or resampling them from their prior, and training continues. The
+hyperparameters of each member change during training, so the search returns a **schedule** of hyperparameters along
+with a trained model.
 </Definition>
 
 ## Problem

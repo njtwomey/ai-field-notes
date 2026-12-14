@@ -17,9 +17,9 @@ import { AgreementIdentity } from './AgreementIdentity'
 **Data programming** is a paradigm for building training sets without hand labelling, introduced by Ratner, De Sa, Wu,
 Selsam and Ré <Cite id="ratner2016" />. Users write $m$ **labelling functions** (LFs)
 $\lambda_i : \Xcal \to \set{-1, 0, +1}$, each encoding a heuristic that labels some inputs and **abstains** (outputs 0)
-on the rest. A **generative label model** $p(\Lambda, Y)$ over the LF outputs $\Lambda$ and the true label $Y$ is fitted
-to unlabelled data, and its posterior $p(Y \mid \Lambda = \lambdavec(\xvec))$ serves as a probabilistic training label
-for a discriminative **end model**.
+on the rest. A **generative label model** $p(\Lambda, Y)$ over the <Gloss name="labelling-function" form="short" />
+outputs $\Lambda$ and the true label $Y$ is fitted to unlabelled data, and its posterior
+$p(Y \mid \Lambda = \lambdavec(\xvec))$ serves as a probabilistic training label for a discriminative **end model**.
 </Definition>
 
 ## Labelling functions

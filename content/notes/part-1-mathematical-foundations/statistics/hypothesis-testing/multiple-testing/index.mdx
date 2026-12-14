@@ -41,8 +41,8 @@ report the significant ones produce <Gloss name="fp">false positives</Gloss> at 
   tests <Cite id="dunn1961" />.
 - **Holm.** Sort the <NoteLink to="p-value">p-values</NoteLink>, $p_{(1)} \le \dots \le p_{(m)}$. Reject
   $H_{(1)}, H_{(2)}, \dots$ in order while $p_{(i)} \le \alpha/(m - i + 1)$, and stop at the first failure. Holm also
-  controls the family-wise error rate (FWER) under any dependence and rejects everything Bonferroni rejects, often more
-  <Cite id="lehmann2005" />.
+  controls the family-wise error rate (<Gloss name="fwer" form="short" />) under any dependence and rejects everything
+  Bonferroni rejects, often more <Cite id="lehmann2005" />.
 
 <Derivation title="Why Holm controls the family-wise error rate">
 Let $m_0 \ge 1$ be the number of true nulls, and let $p^*$ be the smallest p-value among them. Consider the event
@@ -65,8 +65,8 @@ The **Benjamini–Hochberg** (<Gloss name="bh" />) procedure at level $q$ <Cite 
 2. Find the largest $k$ with $p_{(k)} \le q\, k / m$.
 3. Reject the hypotheses with the $k$ smallest p-values.
 
-BH controls the FDR at $q\, m_0/m \le q$, where $m_0$ is the number of true nulls, when the
-<NoteLink to="null-and-alternative-hypotheses">test statistics</NoteLink> are independent or positively dependent
+BH controls the <Gloss name="fdr" form="short" /> at $q\, m_0/m \le q$, where $m_0$ is the number of true nulls, when
+the <NoteLink to="null-and-alternative-hypotheses">test statistics</NoteLink> are independent or positively dependent
 <Cite id="benjamini2001" />.
 
 **Why BH controls the FDR, for independent p-values.** Write $V/\max(R, 1)$ as a sum over the true nulls $i$ of

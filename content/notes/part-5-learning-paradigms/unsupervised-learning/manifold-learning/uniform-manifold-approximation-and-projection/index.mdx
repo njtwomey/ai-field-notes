@@ -16,11 +16,12 @@ import { FuzzyMembership } from './FuzzyMembership'
 import { UmapExplorer } from './UmapExplorer'
 
 <Definition>
-**Uniform manifold approximation and projection** (UMAP) embeds points $\xvec_1, \dots, \xvec_n$ as
-$\yvec_1, \dots, \yvec_n \in \reals^m$ <Cite id="mcinnes2018" />. It builds a symmetric weighted graph on the data, with
-weights $w_{ij} \in [0, 1]$ from each point's $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, and a
-weighted graph on the embedding, with weights $v_{ij} = \paren{1 + a\norm{\yvec_i - \yvec_j}^{2b}}^{-1}$. It chooses the
-$\yvec_i$ to minimise the cross-entropy between the two sets of weights:
+**Uniform manifold approximation and projection** (<Gloss name="umap" form="short" />) embeds points
+$\xvec_1, \dots, \xvec_n$ as $\yvec_1, \dots, \yvec_n \in \reals^m$ <Cite id="mcinnes2018" />. It builds a symmetric
+weighted graph on the data, with weights $w_{ij} \in [0, 1]$ from each point's $k$
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, and a weighted graph on the embedding, with weights
+$v_{ij} = \paren{1 + a\norm{\yvec_i - \yvec_j}^{2b}}^{-1}$. It chooses the $\yvec_i$ to minimise the cross-entropy
+between the two sets of weights:
 
 $$
 C = \sum_{i \ne j}\LB w_{ij}\log\frac{w_{ij}}{v_{ij}} + (1 - w_{ij})\log\frac{1 - w_{ij}}{1 - v_{ij}}\RB.

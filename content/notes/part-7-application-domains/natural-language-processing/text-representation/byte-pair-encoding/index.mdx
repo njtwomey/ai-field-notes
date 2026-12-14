@@ -15,10 +15,11 @@ updated: 2026-09-27
 import { BpeSteps } from './BpeSteps'
 
 <Definition>
-Byte-pair encoding (BPE) learns an ordered list of merges from a corpus. It starts with every word split into single
-symbols (characters or bytes) and repeats one step until the vocabulary reaches a target size: count every adjacent
-pair of symbols, weighted by word frequency, and replace every occurrence of the most frequent pair $(a, b)$ by the new
-symbol $ab$. The vocabulary is the base symbols plus one new symbol per merge <Cite id="sennrich2016" />.
+Byte-pair encoding (<Gloss name="bpe" form="short" />) learns an ordered list of merges from a corpus. It starts with
+every word split into single symbols (characters or bytes) and repeats one step until the vocabulary reaches a target
+size: count every adjacent pair of symbols, weighted by word frequency, and replace every occurrence of the most
+frequent pair $(a, b)$ by the new symbol $ab$. The vocabulary is the base symbols plus one new symbol per merge
+<Cite id="sennrich2016" />.
 </Definition>
 
 ## Origin

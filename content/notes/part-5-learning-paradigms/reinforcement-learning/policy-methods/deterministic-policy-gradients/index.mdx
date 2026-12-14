@@ -83,7 +83,8 @@ the targets. **Twin delayed DDPG** makes three changes <Cite id="fujimoto2018" /
 adds the policy's <NoteLink to="entropy">entropy</NoteLink>, weighted by a temperature $\alpha$, to the reward. Its
 actor is trained through sampled actions by the <NoteLink to="reparameterisation-trick">reparameterisation
 trick</NoteLink>, so its gradient also flows through $\nabla_a Q$, as in the deterministic policy gradient. It keeps
-TD3's twin critics, and the entropy replaces DDPG's hand-set exploration noise <Cite id="haarnoja2018" />.
+<Gloss name="td3" form="short" />'s twin critics, and the entropy replaces <Gloss name="ddpg" form="short" />'s hand-set
+exploration noise <Cite id="haarnoja2018" />.
 
 ## Worked example
 

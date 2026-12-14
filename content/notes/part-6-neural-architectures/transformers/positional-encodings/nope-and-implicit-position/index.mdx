@@ -14,10 +14,10 @@ updated: 2026-12-05
 import { CausalCounting } from './CausalCounting'
 
 <Definition>
-A NoPE <NoteLink to="transformer">transformer</NoteLink> is a transformer with no positional encoding of any kind: no
-vectors added to the input, no position term in any attention score. In a causally masked decoder, position $t$ attends
-to exactly the keys at positions $1, \dots, t$, and this asymmetry lets the network compute position from the data
-<Cite id="haviv2022" /> <Cite id="kazemnejad2023" />.
+A <Gloss name="nope" form="short" /> <NoteLink to="transformer">transformer</NoteLink> is a transformer with no
+positional encoding of any kind: no vectors added to the input, no position term in any attention score. In a causally
+masked decoder, position $t$ attends to exactly the keys at positions $1, \dots, t$, and this asymmetry lets the network
+compute position from the data <Cite id="haviv2022" /> <Cite id="kazemnejad2023" />.
 </Definition>
 
 ## Intuition

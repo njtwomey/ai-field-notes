@@ -103,7 +103,7 @@ forward model's error, $\frac{\eta}{2}{\norm{\hat\phi(s') - \phi(s')}}^2$. Train
 model keeps only what the agent's actions affect, so the bonus ignores parts of the screen the agent cannot influence
 <Cite id="pathak2017" />.
 
-**Random network distillation** (RND) fixes a randomly initialised target
+**Random network distillation** (<Gloss name="rnd" form="short" />) fixes a randomly initialised target
 network $f$ and trains a predictor $\hat f$ to match it on visited states. The bonus of a state $s'$ is
 ${\norm{\hat f(s') - f(s')}}^2$. The predictor learns the target where the agent has been, so the error is small there
 and large on states unlike any visited one. RND normalises observations and bonuses with running statistics, and learns

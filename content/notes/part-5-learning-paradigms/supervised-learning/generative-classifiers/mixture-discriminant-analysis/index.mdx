@@ -14,8 +14,8 @@ updated: 2026-12-11
 import { MdaRegions } from './MdaRegions'
 
 <Definition>
-**Mixture discriminant analysis** (MDA) is a generative classifier in which each class $k \in \set{1, \dots, K}$ is a
-mixture of $R_k$ Gaussian **subclasses**, $p(\xvec \mid y = k) = \sum_{r=1}^{R_k}\pi_{kr}\,\Gauss(\xvec \mid \muvec_{kr},
+**Mixture discriminant analysis** (<Gloss name="mda" form="short" />) is a generative classifier in which each class
+$k \in \set{1, \dots, K}$ is a mixture of $R_k$ Gaussian **subclasses**, $p(\xvec \mid y = k) = \sum_{r=1}^{R_k}\pi_{kr}\,\Gauss(\xvec \mid \muvec_{kr},
 \Sigmamat)$, with one covariance $\Sigmamat$ shared by every subclass of every class. The subclass weights, means and
 the shared covariance are fitted by expectation-maximisation within each class, and a new point goes to the class with
 the largest posterior. With one subclass per class it is linear discriminant analysis.

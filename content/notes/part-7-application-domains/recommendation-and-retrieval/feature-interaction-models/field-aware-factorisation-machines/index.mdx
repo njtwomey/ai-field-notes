@@ -13,9 +13,9 @@ updated: 2026-09-27
 ---
 
 <Definition>
-In a **field-aware factorisation machine** (FFM) every feature belongs to one of $F$ fields, such as publisher,
-advertiser or gender, and $f(j)$ is the field of feature $j$. Each feature $i$ has one latent vector
-$\vvec_{i, g} \in \reals^k$ for every field $g$. The model is
+In a **field-aware factorisation machine** (<Gloss name="ffm" form="short" />) every feature belongs to one of $F$
+fields, such as publisher, advertiser or gender, and $f(j)$ is the field of feature $j$. Each feature $i$ has one latent
+vector $\vvec_{i, g} \in \reals^k$ for every field $g$. The model is
 
 $$
 \hat{y}(\xvec) = w_0 + \sum_{i=1}^{n} w_ix_i + \sum_{i=1}^{n}\sum_{j=i+1}^{n}\inner{\vvec_{i, f(j)}}{\vvec_{j, f(i)}}x_ix_j.

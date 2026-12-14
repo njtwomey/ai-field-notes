@@ -16,11 +16,11 @@ import { CocktailPartyExplorer } from './CocktailPartyExplorer'
 import { UnmixingDirection } from './UnmixingDirection'
 
 <Definition>
-**Independent component analysis** (ICA) assumes that each observation $\xvec \in \reals^d$ is a linear mixture of $d$
-unobserved sources, $\xvec = \Amat\svec$, where $\Amat$ is an unknown invertible $d \times d$ **mixing matrix** and the
-components $s_1, \dots, s_d$ of $\svec$ are statistically independent and non-Gaussian. From samples of $\xvec$ alone,
-ICA estimates an **unmixing matrix** $\Wmat$ such that $\yvec = \Wmat\xvec$ recovers the sources up to order, sign
-and scale <Cite id="comon1994" />.
+**Independent component analysis** (<Gloss name="ica" form="short" />) assumes that each observation
+$\xvec \in \reals^d$ is a linear mixture of $d$ unobserved sources, $\xvec = \Amat\svec$, where $\Amat$ is an unknown
+invertible $d \times d$ **mixing matrix** and the components $s_1, \dots, s_d$ of $\svec$ are statistically independent
+and non-Gaussian. From samples of $\xvec$ alone, ICA estimates an **unmixing matrix** $\Wmat$ such that
+$\yvec = \Wmat\xvec$ recovers the sources up to order, sign and scale <Cite id="comon1994" />.
 </Definition>
 
 ## The cocktail party problem

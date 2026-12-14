@@ -14,11 +14,11 @@ updated: 2026-09-27
 import { SiftingExplorer } from './SiftingExplorer'
 
 <Definition>
-**Empirical mode decomposition** (EMD) writes a signal as a finite sum of **intrinsic mode functions** (IMFs) and a
-residue, $x(t) = \sum_{j=1}^{J} c_j(t) + r(t)$. An IMF is a function whose numbers of extrema and zero crossings differ
-by at most one, and whose upper and lower envelopes are symmetric about zero. The IMFs are extracted one at a time by
-**sifting**, from the fastest oscillation to the slowest, until the residue is a trend with fewer than three extrema
-or is negligibly small <Cite id="huang1998" />.
+**Empirical mode decomposition** (<Gloss name="empirical-mode-decomposition" form="short" />) writes a signal as a
+finite sum of **intrinsic mode functions** (IMFs) and a residue, $x(t) = \sum_{j=1}^{J} c_j(t) + r(t)$. An IMF is a
+function whose numbers of extrema and zero crossings differ by at most one, and whose upper and lower envelopes are
+symmetric about zero. The IMFs are extracted one at a time by **sifting**, from the fastest oscillation to the slowest,
+until the residue is a trend with fewer than three extrema or is negligibly small <Cite id="huang1998" />.
 </Definition>
 
 ## Problem
@@ -132,7 +132,8 @@ Eight more sifts reduce the error only to 0.8%, and most of what remains is at t
 
 The spline through the maxima is anchored only between the first and the last maximum. Beyond them it is extrapolated,
 and a cubic extrapolated over half a period can swing far above or below the signal. The mean envelope is then wrong
-near the ends, the error is subtracted into the IMF, and each further sift and each further IMF propagates it inward.
+near the ends, the error is subtracted into the <Gloss name="imf" form="short" />, and each further sift and each
+further IMF propagates it inward.
 
 The standard remedy mirrors extrema <Cite id="rilling2003" />. At the left end, the two maxima and two minima nearest
 the start are reflected about a symmetry point. The symmetry point is the first extremum if the first sample lies

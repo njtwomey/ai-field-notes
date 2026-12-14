@@ -15,11 +15,11 @@ updated: 2026-12-05
 import { AgentLoop } from './AgentLoop'
 
 <Definition>
-A **Markov decision process** (MDP) is a tuple $(\Scal, \Acal, p, r, \gamma)$. $\Scal$ is a set of states and $\Acal$ a
-set of actions. The **transition kernel** $p(s' \mid s, a)$ is the probability of moving to state $s'$ after taking
-action $a$ in state $s$. The **reward function** $r(s, a)$ is the expected reward received for that step. The
-**discount factor** $\gamma \in [0, 1)$ weights future rewards. At each time $t = 0, 1, 2, \dots$ an agent observes
-$S_t$, chooses $A_t$, receives $R_{t+1}$ and moves to $S_{t+1} \sim p(\cdot \mid S_t, A_t)$
+A **Markov decision process** (<Gloss name="mdp" form="short" />) is a tuple $(\Scal, \Acal, p, r, \gamma)$. $\Scal$ is
+a set of states and $\Acal$ a set of actions. The **transition kernel** $p(s' \mid s, a)$ is the probability of moving
+to state $s'$ after taking action $a$ in state $s$. The **reward function** $r(s, a)$ is the expected reward received
+for that step. The **discount factor** $\gamma \in [0, 1)$ weights future rewards. At each time $t = 0, 1, 2, \dots$ an
+agent observes $S_t$, chooses $A_t$, receives $R_{t+1}$ and moves to $S_{t+1} \sim p(\cdot \mid S_t, A_t)$
 <Cite id="puterman1994" /> <Cite id="sutton2018" />.
 </Definition>
 

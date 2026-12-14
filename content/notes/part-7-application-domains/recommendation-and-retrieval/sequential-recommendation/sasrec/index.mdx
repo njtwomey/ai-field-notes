@@ -25,9 +25,9 @@ $r_{t,j} = \fvec_t\transpose\evec_j$, reusing the input item embeddings <Cite id
 A sequence model must decide how much of the history matters for the next step. A first-order
 <NoteLink to="markov-chain">Markov chain</NoteLink> uses only the last item; a recurrent network compresses everything
 into one state. Self-attention computes a weight for each past item from its content and position, per prediction. Kang
-and McAuley found that SASRec's attention adapts to the data: on sparse datasets it concentrates on the last few items,
-like a Markov chain; on dense datasets it spreads over long histories, like a recurrent network
-<Cite id="kang2018sasrec" />.
+and McAuley found that <Gloss name="sasrec" form="short" />'s attention adapts to the data: on sparse datasets it
+concentrates on the last few items, like a Markov chain; on dense datasets it spreads over long histories, like a
+recurrent network <Cite id="kang2018sasrec" />.
 
 ## Architecture
 

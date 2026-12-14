@@ -14,14 +14,14 @@ updated: 2026-10-13
 import { ForestSurrogateRun } from './ForestSurrogateRun'
 
 <Definition>
-**Sequential model-based algorithm configuration** (SMAC) is <NoteLink to="bayesian-optimisation">Bayesian
-optimisation</NoteLink> with a <Gloss name="random-forest">random forest</Gloss> as the surrogate
-<Cite id="hutter2011smac" />. After $t$ evaluations of an objective $f(\lambdavec)$, such as a validation loss or a
-solver's runtime, it fits $B$ regression trees $T_1, \dots, T_B$ to the configurations and their costs. The forest's
-prediction at a configuration $\lambdavec$ is the mean $\mu_t(\lambdavec)$ of the trees' predictions, and its
-uncertainty is their variance $\sigma_t^2(\lambdavec)$. SMAC evaluates next the configuration with the largest
-<NoteLink to="expected-improvement">expected improvement</NoteLink> under $\Gauss(\mu_t, \sigma_t^2)$, alternating
-model-chosen configurations with random ones.
+**Sequential model-based algorithm configuration** (<Gloss name="smac" form="short" />) is
+<NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink> with a <Gloss name="random-forest">random
+forest</Gloss> as the surrogate <Cite id="hutter2011smac" />. After $t$ evaluations of an objective $f(\lambdavec)$,
+such as a validation loss or a solver's runtime, it fits $B$ regression trees $T_1, \dots, T_B$ to the configurations
+and their costs. The forest's prediction at a configuration $\lambdavec$ is the mean $\mu_t(\lambdavec)$ of the trees'
+predictions, and its uncertainty is their variance $\sigma_t^2(\lambdavec)$. SMAC evaluates next the configuration with
+the largest <NoteLink to="expected-improvement">expected improvement</NoteLink> under $\Gauss(\mu_t, \sigma_t^2)$,
+alternating model-chosen configurations with random ones.
 </Definition>
 
 ## Problem

@@ -14,13 +14,13 @@ updated: 2026-09-27
 import { DannDiagram } from './DannDiagram'
 
 <Definition>
-A **domain-adversarial neural network** (DANN) has three parts: a feature extractor $G_f(\cdot; \thetavec_f)$, a label
-predictor $G_y(\cdot; \thetavec_y)$ and a <NoteLink to="density-ratio-by-classification">domain classifier</NoteLink>
-$G_d(\cdot; \thetavec_d)$. The label predictor and the domain classifier are trained to minimise their losses. The
-feature extractor is trained to minimise the label loss on labelled source examples and to *maximise* the domain
-classifier's loss on source and target inputs. A **<NoteLink to="gradient">gradient</NoteLink> reversal layer** between
-the features and the domain classifier makes this possible with one backward pass <Cite id="ganin2015" />
-<Cite id="ganin2016" />.
+A **domain-adversarial neural network** (<Gloss name="dann" form="short" />) has three parts: a feature extractor
+$G_f(\cdot; \thetavec_f)$, a label predictor $G_y(\cdot; \thetavec_y)$ and a
+<NoteLink to="density-ratio-by-classification">domain classifier</NoteLink> $G_d(\cdot; \thetavec_d)$. The label
+predictor and the domain classifier are trained to minimise their losses. The feature extractor is trained to minimise
+the label loss on labelled source examples and to *maximise* the domain classifier's loss on source and target inputs. A
+**<NoteLink to="gradient">gradient</NoteLink> reversal layer** between the features and the domain classifier makes this
+possible with one backward pass <Cite id="ganin2015" /> <Cite id="ganin2016" />.
 </Definition>
 
 ## Problem

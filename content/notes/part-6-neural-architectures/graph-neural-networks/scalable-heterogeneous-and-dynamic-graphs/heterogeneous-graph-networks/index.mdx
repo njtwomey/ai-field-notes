@@ -24,10 +24,10 @@ import { RelationalMessages } from './RelationalMessages'
 <Definition>
 A heterogeneous graph has a node-type map $\tau : \Vcal \to \Tcal_V$ and an edge-type map $\phi : \Ecal \to \Rcal$, with
 more than one type in total. A heterogeneous graph network is a <Gloss name="gnn">message passing</Gloss> network whose
-message, attention or update functions depend on these types. The relational graph convolutional network (R-GCN) gives
-each relation $r \in \Rcal$ its own weight matrix. HAN aggregates along typed paths called meta-paths. The heterogeneous
-<NoteLink to="graph-transformer">graph transformer</NoteLink> (HGT) attends with projections chosen by the types of the
-two endpoints and of the edge.
+message, attention or update functions depend on these types. The relational graph convolutional network
+(<Gloss name="rgcn" form="short" />) gives each relation $r \in \Rcal$ its own weight matrix. HAN aggregates along typed
+paths called meta-paths. The heterogeneous <NoteLink to="graph-transformer">graph transformer</NoteLink> (HGT) attends
+with projections chosen by the types of the two endpoints and of the edge.
 </Definition>
 
 ## Intuition

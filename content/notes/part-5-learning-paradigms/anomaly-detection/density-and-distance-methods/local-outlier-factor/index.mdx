@@ -17,9 +17,9 @@ import { LocalDensityFigure } from '../_shared/LocalDensityFigure'
 <Definition>
 The local outlier factor of Breunig, Kriegel, Ng and Sander <Cite id="breunig2000" /> scores a point $\xvec$ by the
 ratio of its neighbours' local density to its own. The local density is the inverse of the mean reachability distance
-from $\xvec$ to its $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>. A LOF near 1 means $\xvec$ is
-as dense as its neighbourhood; a LOF well above 1 means $\xvec$ is sparser than its neighbourhood and is a local
-outlier.
+from $\xvec$ to its $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>. A
+<Gloss name="lof" form="short" /> near 1 means $\xvec$ is as dense as its neighbourhood; a LOF well above 1 means
+$\xvec$ is sparser than its neighbourhood and is a local outlier.
 </Definition>
 
 ## Intuition

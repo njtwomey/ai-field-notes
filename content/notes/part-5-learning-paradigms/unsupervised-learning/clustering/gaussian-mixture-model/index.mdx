@@ -17,9 +17,9 @@ import { GmmPlate } from './GmmPlate'
 import { ModelSelection } from './ModelSelection'
 
 <Definition>
-A Gaussian mixture model (GMM) with $k$ components describes $n$ points $\xvec_1, \dots, \xvec_n \in \reals^d$. Each
-point $\xvec_i$ has an unobserved label $z_i \in \{1, \dots, k\}$ that names the component that produced it. For each
-point independently:
+A Gaussian mixture model (<Gloss name="gmm" form="short" />) with $k$ components describes $n$ points
+$\xvec_1, \dots, \xvec_n \in \reals^d$. Each point $\xvec_i$ has an unobserved label $z_i \in \{1, \dots, k\}$ that
+names the component that produced it. For each point independently:
 
 $$
 z_i \sim \Cat(\pivec), \qquad \xvec_i \mid z_i = j \;\sim\; \Gauss(\muvec_j, \Sigma_j)

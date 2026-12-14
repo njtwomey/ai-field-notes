@@ -15,12 +15,12 @@ import { MamlLandscape } from './MamlLandscape'
 import { MamlLoopDiagram } from './MamlLoopDiagram'
 
 <Definition>
-**Model-agnostic meta-learning** (MAML) learns an initialisation $\thetavec \in \reals^P$ of a model's $P$ parameters
-such that $k$ steps of <NoteLink to="gradient-descent">gradient descent</NoteLink> of size $\alpha$ on the support set
-$\Dcal_i^{\text{tr}}$ of a new task $\Tcal_i$ reach parameters $\phivec_i$ with low loss on the task's query set
-$\Dcal_i^{\text{val}}$ <Cite id="finn2017maml" />. Meta-training minimises the query loss after adaptation, averaged
-over tasks, by gradient descent on $\thetavec$ through the $k$ inner steps. Any model trained by gradient descent can be
-used, which is what *model-agnostic* means.
+**Model-agnostic meta-learning** (<Gloss name="maml" form="short" />) learns an initialisation $\thetavec \in \reals^P$
+of a model's $P$ parameters such that $k$ steps of <NoteLink to="gradient-descent">gradient descent</NoteLink> of size
+$\alpha$ on the support set $\Dcal_i^{\text{tr}}$ of a new task $\Tcal_i$ reach parameters $\phivec_i$ with low loss on
+the task's query set $\Dcal_i^{\text{val}}$ <Cite id="finn2017maml" />. Meta-training minimises the query loss after
+adaptation, averaged over tasks, by gradient descent on $\thetavec$ through the $k$ inner steps. Any model trained by
+gradient descent can be used, which is what *model-agnostic* means.
 </Definition>
 
 ## Problem

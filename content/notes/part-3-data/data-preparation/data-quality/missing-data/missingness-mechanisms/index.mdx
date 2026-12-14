@@ -44,8 +44,9 @@ $$
 p(\Rmat \mid \Ymat_{\text{obs}}, \Ymat_{\text{mis}}, \psivec) = p(\Rmat \mid \psivec) \quad \text{for all } \Ymat, \psivec.
 $$
 
-Under MCAR, the missingness pattern acts as an exogenous Bernoulli trial across records or features. The observed cases
-$\Ymat_{\text{obs}}$ represent a uniform, unweighted random subsample of the underlying population. Consequently:
+Under <Gloss name="mcar" form="short" />, the missingness pattern acts as an exogenous Bernoulli trial across records or
+features. The observed cases $\Ymat_{\text{obs}}$ represent a uniform, unweighted random subsample of the underlying
+population. Consequently:
 - Sample means, variances, covariances, and <Gloss name="ols">ordinary least squares (OLS)</Gloss> regression
   coefficients computed on complete cases remain asymptotically unbiased.
 - The penalty of missingness under MCAR is exclusively a loss of sample size and statistical power, not systematic
@@ -60,10 +61,10 @@ $$
 p(\Rmat \mid \Ymat_{\text{obs}}, \Ymat_{\text{mis}}, \psivec) = p(\Rmat \mid \Ymat_{\text{obs}}, \psivec) \quad \text{for all } \Ymat_{\text{mis}}, \psivec.
 $$
 
-Despite its confusing historical name, MAR does not mean values drop out randomly. Instead, missingness is
-systematically driven by observable variables. For example, if older survey respondents ($X$) are substantially less
-likely to disclose their annual salary ($Y$), but conditional on age $X$, the non-response probability does not depend
-on actual income $Y$, the data generation process is MAR.
+Despite its confusing historical name, <Gloss name="mar" form="short" /> does not mean values drop out randomly.
+Instead, missingness is systematically driven by observable variables. For example, if older survey respondents ($X$)
+are substantially less likely to disclose their annual salary ($Y$), but conditional on age $X$, the non-response
+probability does not depend on actual income $Y$, the data generation process is MAR.
 
 Under MAR:
 - <NoteLink to="deletion-methods">Complete-case analysis</NoteLink> (listwise deletion) is generally **biased**, because
@@ -173,9 +174,10 @@ Consequently:
 | **MNAR** | Severe structural bias and truncation; conditional relationships are distorted. | Heckman selection models; pattern-mixture models; tipping-point sensitivity analysis. |
 
 In tree-based algorithms (such as <Gloss name="xgboost" />, LightGBM, and CatBoost), default handling routes missing
-entries down the branch that maximizes split gain. If missingness carries non-ignorable signal (MNAR), this native
-routing can extract predictive power from the missingness pattern itself. However, if the missingness mechanism shifts
-between training and production environments, the model's split decisions can degrade abruptly.
+entries down the branch that maximizes split gain. If missingness carries non-ignorable signal
+(<Gloss name="mnar" form="short" />), this native routing can extract predictive power from the missingness pattern
+itself. However, if the missingness mechanism shifts between training and production environments, the model's split
+decisions can degrade abruptly.
 
 ## Pitfalls
 

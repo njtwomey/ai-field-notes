@@ -25,9 +25,9 @@ import { PatchMasking } from './PatchMasking'
 <Definition>
 Masked image modelling divides an image into $N$ non-overlapping patches, selects a subset $\Mcal$ of them with mask
 ratio $r = \abs{\Mcal} / N$, and trains a network to predict the content of the masked patches from the visible ones.
-The prediction target can be the raw pixels (MAE, SimMIM), discrete tokens from a pretrained image tokeniser (BEiT), or
-the features of a teacher network (data2vec). The trained encoder is kept as a representation for other tasks
-<Cite id="he2022" /> <Cite id="bao2022" />.
+The prediction target can be the raw pixels (<Gloss name="masked-autoencoder" form="short" />, SimMIM), discrete tokens
+from a pretrained image tokeniser (BEiT), or the features of a teacher network (data2vec). The trained encoder is kept
+as a representation for other tasks <Cite id="he2022" /> <Cite id="bao2022" />.
 </Definition>
 
 ## Intuition

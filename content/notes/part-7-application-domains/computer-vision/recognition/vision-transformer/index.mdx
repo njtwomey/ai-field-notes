@@ -125,8 +125,8 @@ $2.56 \times 10^8$, 8.6 times as much for 2.9 times as many pixels.
 
 ## Pitfalls
 
-- **Training from scratch on small data.** A ViT trained on a few thousand images underperforms a small CNN. Start
-  from pretrained weights.
+- **Training from scratch on small data.** A <Gloss name="vit" form="short" /> trained on a few thousand images
+  underperforms a small CNN. Start from pretrained weights.
 - **Changing resolution.** Position embeddings are tied to the patch grid. A new resolution needs interpolated
   embeddings and usually a short fine-tuning run.
 - **Quadratic memory.** High-resolution inputs exhaust memory through the $N \times N$ attention matrices. Use windowed

@@ -3,7 +3,7 @@
 # Python sources that ruff lints and formats; Pyright reads its include list from pyproject.toml.
 PY_SRC := python
 
-.PHONY: ci help install dev contracts assets content doctor stubs acronyms links wrap maths lint format typecheck test lab-check lab-shots lab check pre-push build preview clean
+.PHONY: ci help install dev contracts assets content doctor stubs acronyms own-acronyms links wrap maths lint format typecheck test lab-check lab-shots lab check pre-push build preview clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ content: ## Validate content/ (frontmatter, links, citations, taxonomy)
 
 acronyms: ## List acronyms used in 2+ notes with no glossary entry (ARGS="--min N", "--strict" to fail on any)
 	node scripts/check-acronyms.ts $(ARGS)
+
+own-acronyms: ## Gloss each acronym inside its own note (short-form hover); ARGS="--apply" to write it
+	node scripts/gloss-own-acronyms.ts $(ARGS)
 
 links: ## Suggest <Gloss> and <NoteLink> markup (SCOPE="taxonomy/path slug ...", ARGS="--apply" to write it)
 	node scripts/suggest-links.ts $(ARGS) $(SCOPE)

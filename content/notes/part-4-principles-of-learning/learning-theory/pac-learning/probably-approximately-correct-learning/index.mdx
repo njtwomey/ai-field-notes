@@ -39,16 +39,16 @@ class, which is what practice needs.
 
 ## Finite classes
 
-Every finite class is PAC learnable by <NoteLink to="empirical-risk-minimisation">empirical risk
-minimisation</NoteLink> (ERM), with a sample complexity that grows only with $\ln\abs{\Hcal}$.
-<NoteLink to="hoeffdings-inequality">Hoeffding's inequality</NoteLink> bounds the deviation of one hypothesis's training
-error from its risk, and a <NoteLink to="union-bound">union bound</NoteLink> over the $\abs{\Hcal}$ hypotheses makes the
-bound hold for all of them at once <Cite id="hoeffding1963" />. In the agnostic case ERM then needs
-$m \ge 2(\ln\abs{\Hcal} + \ln(2/\delta))/\epsilon^2$ examples; in the realisable case a consistent learner needs only
-$m \ge (\ln\abs{\Hcal} + \ln(1/\delta))/\epsilon$. <NoteLink to="realisable-and-agnostic-learning">Realisable and
-agnostic learning</NoteLink> derives both bounds and explains the two rates. The <NoteLink to="occam-bound">Occam
-bound</NoteLink> extends them to countable classes, and <NoteLink to="test-set-bounds">test-set bounds</NoteLink> give
-the one-hypothesis case that needs no union bound.
+Every finite class is <Gloss name="pac" form="short" /> learnable by
+<NoteLink to="empirical-risk-minimisation">empirical risk minimisation</NoteLink> (ERM), with a sample complexity that
+grows only with $\ln\abs{\Hcal}$. <NoteLink to="hoeffdings-inequality">Hoeffding's inequality</NoteLink> bounds the
+deviation of one hypothesis's training error from its risk, and a <NoteLink to="union-bound">union bound</NoteLink> over
+the $\abs{\Hcal}$ hypotheses makes the bound hold for all of them at once <Cite id="hoeffding1963" />. In the agnostic
+case ERM then needs $m \ge 2(\ln\abs{\Hcal} + \ln(2/\delta))/\epsilon^2$ examples; in the realisable case a consistent
+learner needs only $m \ge (\ln\abs{\Hcal} + \ln(1/\delta))/\epsilon$.
+<NoteLink to="realisable-and-agnostic-learning">Realisable and agnostic learning</NoteLink> derives both bounds and
+explains the two rates. The <NoteLink to="occam-bound">Occam bound</NoteLink> extends them to countable classes, and
+<NoteLink to="test-set-bounds">test-set bounds</NoteLink> give the one-hypothesis case that needs no union bound.
 
 ## Worked example: Boolean conjunctions
 

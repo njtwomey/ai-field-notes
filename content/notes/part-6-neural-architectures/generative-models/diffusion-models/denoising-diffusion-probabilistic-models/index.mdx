@@ -17,7 +17,8 @@ import { NoisedMixture } from '../_shared/NoisedMixture'
 import { DiffusionChainDiagram } from './DiffusionChainDiagram'
 
 <Definition>
-A **denoising diffusion probabilistic model** (DDPM) is a latent-variable model with latents $\xvec_1, \dots,
+A **denoising diffusion probabilistic model** (<Gloss name="ddpm" form="short" />) is a latent-variable model with
+latents $\xvec_1, \dots,
 \xvec_T$ of the same dimension $d$ as the data $\xvec_0$ <Cite id="sohldickstein2015" /> <Cite id="ho2020" />.
 
 - A fixed **forward process** adds noise with a variance schedule $\beta_1, \dots, \beta_T \in (0, 1)$:

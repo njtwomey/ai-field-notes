@@ -66,9 +66,10 @@ Start from the LSTM cell update $\cvec_t = \fvec_t \odot \cvec_{t-1} + \ivec_t \
 2. Drop the output gate and the separate cell: $\hvec_t = \cvec_t$. The whole state is exposed at every step.
 3. Apply a reset gate inside the candidate.
 
-The result is the GRU. It has three blocks of weights instead of four, so it has $3\paren{n(m + n) + n}$ parameters.
-With $m = n = 256$ that is $393{,}984$ against the LSTM's $525{,}312$. Because the state is a convex combination of
-values in $(-1, 1)$, every unit of $\hvec_t$ stays in $(-1, 1)$ when $\hvec_0 = \zeros$.
+The result is the <Gloss name="gru" form="short" />. It has three blocks of weights instead of four, so it has
+$3\paren{n(m + n) + n}$ parameters. With $m = n = 256$ that is $393{,}984$ against the LSTM's $525{,}312$. Because the
+state is a convex combination of values in $(-1, 1)$, every unit of $\hvec_t$ stays in $(-1, 1)$ when
+$\hvec_0 = \zeros$.
 
 On polyphonic music and speech modelling, GRUs and LSTMs performed comparably, and both clearly beat a $\tanh$ RNN
 <Cite id="chung2014" />. Neither dominates across tasks.

@@ -36,12 +36,12 @@ import { RecallByStateSize } from './RecallByStateSize'
 
 <Definition>
 **Long-range benchmarks** give a model a long input, thousands to tens of thousands of steps, and one label that depends
-on elements far apart; the Long Range Arena (LRA) and its hardest task, Path-X, are the standard suite
-<Cite id="tay2021lra" />. **Recall benchmarks** ask the model to reproduce a token seen earlier in the context, chosen
-by its content: copying, selective copying, induction heads, and multi-query associative recall (MQAR), in which the
-model reads $N$ key-value pairs and must answer every key with its value <Cite id="arora2024zoology" />. The two kinds
-separate sequence layers along different axes: how far information can travel, and how much of it a fixed-size state can
-hold.
+on elements far apart; the Long Range Arena (<Gloss name="lra" form="short" />) and its hardest task, Path-X, are the
+standard suite <Cite id="tay2021lra" />. **Recall benchmarks** ask the model to reproduce a token seen earlier in the
+context, chosen by its content: copying, selective copying, induction heads, and multi-query associative recall (MQAR),
+in which the model reads $N$ key-value pairs and must answer every key with its value <Cite id="arora2024zoology" />.
+The two kinds separate sequence layers along different axes: how far information can travel, and how much of it a
+fixed-size state can hold.
 </Definition>
 
 ## Intuition
@@ -152,8 +152,8 @@ The figure measures how fast accuracy falls when the memories are given ideal ke
 
 ## Worked example
 
-Take MQAR with $N = 8$ pairs and scalar values ($d_v = 1$): keys A to H with values 4, 3, 6, 1, 2, 7, 5, 9. A read is
-decoded to the nearest value token in $\{1, \dots, 9\}$.
+Take <Gloss name="mqar" form="short" /> with $N = 8$ pairs and scalar values ($d_v = 1$): keys A to H with values 4, 3,
+6, 1, 2, 7, 5, 9. A read is decoded to the nearest value token in $\{1, \dots, 9\}$.
 
 **Keys of dimension 4.** Embed the first four keys as the coordinate vectors $\evec_1, \dots, \evec_4$ of $\reals^4$
 and the last four as the rows of a $4 \times 4$ Hadamard matrix divided by 2: $\tfrac12(1, 1, 1, 1)$,

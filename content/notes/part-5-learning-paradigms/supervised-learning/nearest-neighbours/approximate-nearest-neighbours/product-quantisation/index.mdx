@@ -25,12 +25,12 @@ updated: 2026-09-27
 import { PqPlane } from '../_shared/PqPlane'
 
 <Definition>
-**Product quantisation** (PQ) compresses a vector $\xvec \in \reals^d$ by splitting it into $M$ sub-vectors
-$\xvec = (\xvec^1, \dots, \xvec^M)$ of dimension $d/M$ and quantising each with its own codebook
-$\Ccal_m = \set{\cvec_{m,1}, \dots, \cvec_{m,K}}$ learnt by k-means <Cite id="jegou2011" />. The code of $\xvec$ is the
-tuple of indices $(i_1, \dots, i_M)$ with $i_m = \argmin_j \norm{\xvec^m - \cvec_{m,j}}$, stored in $M \log_2 K$ bits.
-The reconstruction $\hat\xvec$ is the concatenation of the chosen centroids. Distances from a query to all codes are
-computed from $M$ lookup tables.
+**Product quantisation** (<Gloss name="product-quantisation" form="short" />) compresses a vector $\xvec \in \reals^d$
+by splitting it into $M$ sub-vectors $\xvec = (\xvec^1, \dots, \xvec^M)$ of dimension $d/M$ and quantising each with its
+own codebook $\Ccal_m = \set{\cvec_{m,1}, \dots, \cvec_{m,K}}$ learnt by k-means <Cite id="jegou2011" />. The code of
+$\xvec$ is the tuple of indices $(i_1, \dots, i_M)$ with $i_m = \argmin_j \norm{\xvec^m - \cvec_{m,j}}$, stored in
+$M \log_2 K$ bits. The reconstruction $\hat\xvec$ is the concatenation of the chosen centroids. Distances from a query
+to all codes are computed from $M$ lookup tables.
 </Definition>
 
 ## Problem

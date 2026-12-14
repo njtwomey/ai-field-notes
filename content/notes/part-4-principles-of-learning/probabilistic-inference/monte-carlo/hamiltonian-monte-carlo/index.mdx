@@ -153,18 +153,18 @@ the unit circle exactly when the discriminant $\text{trace}^2 - 4$ is negative.
 - **Step size $\epsilon$.** Too large and $\Delta H$ grows, so proposals are rejected; beyond the stability limit the
   trajectory diverges. Too small and each trajectory costs many gradients. Implementations adapt $\epsilon$ during
   warm-up to reach a target acceptance rate, 0.8 by default in Stan, by dual averaging <Cite id="hoffman2014" />.
-- **Trajectory length $\epsilon L$.** Too short and HMC behaves like a random walk. Too long and the trajectory turns
-  back towards its start, wasting computation.
+- **Trajectory length $\epsilon L$.** Too short and <Gloss name="hmc" form="short" /> behaves like a random walk. Too
+  long and the trajectory turns back towards its start, wasting computation.
 - **Mass matrix $\Mmat$.** Setting $\Mmat^{-1}$ to an estimate of the posterior covariance rescales the target to be
   roughly isotropic, which removes the constraint that the narrowest direction imposes on $\epsilon$. Warm-up estimates
   a diagonal or dense $\Mmat$ from early draws.
 
-**The No-U-Turn Sampler** (NUTS) removes the need to choose $L$. It builds a trajectory by repeatedly doubling it,
-forwards or backwards in time at random, until the two ends start to move towards each other: the distance between the
-end points $\qvec^+ - \qvec^-$ stops growing when $(\qvec^+ - \qvec^-)^\top \pvec^\pm < 0$ at either end. It then
-samples a point from the trajectory in a way that preserves detailed balance <Cite id="hoffman2014" />. NUTS with
-warm-up adaptation of $\epsilon$ and $\Mmat$ is the default sampler of Stan and PyMC; see
-<NoteLink to="probabilistic-programming">probabilistic programming</NoteLink>.
+**The No-U-Turn Sampler** (<Gloss name="nuts" form="short" />) removes the need to choose $L$. It builds a trajectory by
+repeatedly doubling it, forwards or backwards in time at random, until the two ends start to move towards each other:
+the distance between the end points $\qvec^+ - \qvec^-$ stops growing when $(\qvec^+ - \qvec^-)^\top \pvec^\pm < 0$ at
+either end. It then samples a point from the trajectory in a way that preserves detailed balance
+<Cite id="hoffman2014" />. NUTS with warm-up adaptation of $\epsilon$ and $\Mmat$ is the default sampler of Stan and
+PyMC; see <NoteLink to="probabilistic-programming">probabilistic programming</NoteLink>.
 
 ## Cost
 

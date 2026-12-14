@@ -269,14 +269,15 @@ $N/2$ such components, so it acts as a learned bank of filters at different deca
 
 ## HiPPO initialisation
 
-A randomly initialised linear SSM performs poorly: the solution of a linear <Gloss name="ode" /> is exponential, so its
-gradients vanish or explode over long sequences. S4 initialises $\Amat$ and $\Bmat$ with the HiPPO-LegS matrices,
-which were derived so that the state of a linear system holds the coefficients of the best polynomial approximation
-of the input history <Cite id="gu2020hippo" />. S4 uses them in a time-invariant system, whose state is a projection
-of the history onto Legendre polynomials in exponentially warped time, with $\Delta$ setting how much history the
-warp covers <Cite id="gu2023hippo" />. Replacing a random $\Amat$ by the HiPPO matrix raised accuracy on sequential
-<Gloss name="mnist" /> from 60% to 98% in the work that preceded S4 <Cite id="gu2022s4" />. The derivation, the
-sliding-window variant and the reconstruction of the history from the state are in <NoteLink to="hippo" />.
+A randomly initialised linear <Gloss name="structured-state-space-model" form="short" /> performs poorly: the solution
+of a linear <Gloss name="ode" /> is exponential, so its gradients vanish or explode over long sequences. S4 initialises
+$\Amat$ and $\Bmat$ with the HiPPO-LegS matrices, which were derived so that the state of a linear system holds the
+coefficients of the best polynomial approximation of the input history <Cite id="gu2020hippo" />. S4 uses them in a
+time-invariant system, whose state is a projection of the history onto Legendre polynomials in exponentially warped
+time, with $\Delta$ setting how much history the warp covers <Cite id="gu2023hippo" />. Replacing a random $\Amat$ by
+the HiPPO matrix raised accuracy on sequential <Gloss name="mnist" /> from 60% to 98% in the work that preceded S4
+<Cite id="gu2022s4" />. The derivation, the sliding-window variant and the reconstruction of the history from the state
+are in <NoteLink to="hippo" />.
 
 ## Results and use
 

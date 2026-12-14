@@ -15,7 +15,8 @@ import { ModelWeightsAgainstN } from './ModelWeightsAgainstN'
 
 <Definition>
 Let $\Mcal_1, \dots, \Mcal_J$ be candidate models with prior probabilities $P(\Mcal_j)$ and evidences
-$p(\Dcal \mid \Mcal_j)$. **Bayesian model averaging** (BMA) predicts a new observation $\tilde y$ with the mixture
+$p(\Dcal \mid \Mcal_j)$. **Bayesian model averaging** (<Gloss name="bma" form="short" />) predicts a new observation
+$\tilde y$ with the mixture
 
 $$
 p(\tilde y \mid \Dcal) = \sum_{j=1}^J P(\Mcal_j \mid \Dcal)\; p(\tilde y \mid \Dcal, \Mcal_j), \qquad

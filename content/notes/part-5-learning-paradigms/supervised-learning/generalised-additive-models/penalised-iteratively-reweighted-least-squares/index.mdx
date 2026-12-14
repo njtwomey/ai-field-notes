@@ -13,9 +13,10 @@ updated: 2026-09-27
 ---
 
 <Definition>
-**Penalised iteratively reweighted least squares** (PIRLS) computes the coefficients of a generalised additive model
-with a non-Gaussian response for fixed <NoteLink to="additive-model-smoothing-parameter-selection">smoothing
-parameters</NoteLink>. From the current linear predictor $\etavec =
+**Penalised iteratively reweighted least squares** (<Gloss name="pirls" form="short" />) computes the coefficients of a
+generalised additive model with a non-Gaussian response for fixed
+<NoteLink to="additive-model-smoothing-parameter-selection">smoothing parameters</NoteLink>. From the current linear
+predictor $\etavec =
 \Xmat\betavec$ it forms a working response $\zvec$ and working weights $\Wmat$, then sets the next $\betavec$ to the
 penalised <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit
 $(\Xmat^\top\Wmat\Xmat + \Smat_\lambda)^{-1}\Xmat^\top\Wmat\zvec$. It repeats until the penalised deviance stops

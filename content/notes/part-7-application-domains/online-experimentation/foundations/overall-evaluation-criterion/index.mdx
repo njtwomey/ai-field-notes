@@ -12,12 +12,12 @@ updated: 2026-09-27
 ---
 
 <Definition>
-The **overall evaluation criterion** (OEC) of an online experiment is the quantitative measure that the experiment is
-designed to improve and on which the launch decision rests. It is a single metric or a weighted combination of
-metrics, measured per randomisation unit during the experiment, and chosen so that a short-term improvement predicts
-long-term value <Cite id="kohavi2009" />. **Guardrail metrics** are metrics that must not get worse. Each guardrail is
-checked with a **non-inferiority test**: the treatment passes when the data rule out a degradation larger than a
-margin set before the experiment.
+The **overall evaluation criterion** (<Gloss name="oec" form="short" />) of an online experiment is the quantitative
+measure that the experiment is designed to improve and on which the launch decision rests. It is a single metric or a
+weighted combination of metrics, measured per randomisation unit during the experiment, and chosen so that a short-term
+improvement predicts long-term value <Cite id="kohavi2009" />. **Guardrail metrics** are metrics that must not get
+worse. Each guardrail is checked with a **non-inferiority test**: the treatment passes when the data rule out a
+degradation larger than a margin set before the experiment.
 </Definition>
 
 ## Intuition

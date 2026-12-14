@@ -28,9 +28,9 @@ $\hat y_{T+h \mid T} = \ell_T$ <Cite id="hyndman2021" />.
 ## Problem
 
 Two naive forecasts bracket the problem. The mean of all past values ignores that the level may have moved. The last
-value ignores that it contains noise. SES interpolates between them with one parameter, the **smoothing constant**
-$\alpha$. At $\alpha = 1$ it is the last value (the <NoteLink to="random-walk">random-walk</NoteLink> forecast). As
-$\alpha \to 0$ it approaches a long-run average.
+value ignores that it contains noise. <Gloss name="ses" form="short" /> interpolates between them with one parameter,
+the **smoothing constant** $\alpha$. At $\alpha = 1$ it is the last value (the
+<NoteLink to="random-walk">random-walk</NoteLink> forecast). As $\alpha \to 0$ it approaches a long-run average.
 
 The method was developed in operations research in the 1950s, by Brown for inventory control and by Holt, because it
 needs one stored number per series and one multiplication per update <Cite id="gardner1985" />.

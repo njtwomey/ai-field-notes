@@ -22,9 +22,9 @@ updated: 2026-10-17
 import { SemiseparableMask } from './SemiseparableMask'
 
 <Definition>
-A **state space duality** (SSD) layer is a selective state space whose transition is a scalar times the identity. For
-one head, with inputs $\xvec_t \in \reals^P$, input and output maps $\bvec_t, \cvec_t \in \reals^N$ and a decay
-$a_t \in (0, 1)$ computed from the token at position $t$,
+A **state space duality** (<Gloss name="structured-state-space-duality" form="short" />) layer is a selective state
+space whose transition is a scalar times the identity. For one head, with inputs $\xvec_t \in \reals^P$, input and
+output maps $\bvec_t, \cvec_t \in \reals^N$ and a decay $a_t \in (0, 1)$ computed from the token at position $t$,
 
 $$
 \Hmat_t = a_t\Hmat_{t-1} + \bvec_t\xvec_t^\tr, \qquad \yvec_t = \Hmat_t^\tr\cvec_t, \qquad \Hmat_0 = \zeros,

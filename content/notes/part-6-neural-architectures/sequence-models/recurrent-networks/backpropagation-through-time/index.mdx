@@ -14,10 +14,11 @@ updated: 2026-12-05
 import { GradientDecay } from './GradientDecay'
 
 <Definition>
-Backpropagation through time (BPTT) computes the <NoteLink to="gradient">gradient</NoteLink> of a sequence loss
-$\Lcal = \sum_{t=1}^{T} \Lcal_t$ with respect to the shared parameters of a recurrent network. It unrolls the recurrence
-into $T$ copies of one layer, runs <NoteLink to="backpropagation">backpropagation</NoteLink> through the unrolled graph,
-and sums the gradients of the $T$ copies of each parameter <Cite id="werbos1990" />.
+Backpropagation through time (<Gloss name="bptt" form="short" />) computes the
+<NoteLink to="gradient">gradient</NoteLink> of a sequence loss $\Lcal = \sum_{t=1}^{T} \Lcal_t$ with respect to the
+shared parameters of a recurrent network. It unrolls the recurrence into $T$ copies of one layer, runs
+<NoteLink to="backpropagation">backpropagation</NoteLink> through the unrolled graph, and sums the gradients of the $T$
+copies of each parameter <Cite id="werbos1990" />.
 </Definition>
 
 ## Problem

@@ -17,10 +17,10 @@ import { hdp } from '../_shared/plates'
 import { TopicGrowth } from './TopicGrowth'
 
 <Definition>
-The **hierarchical Dirichlet process** (HDP) topic model replaces LDA's fixed number of topics $K$ with a countably
-infinite set <Cite id="teh2006hdp" />. Global topic weights $\betavec = (\beta_1, \beta_2, \dots)$ are drawn by
-stick-breaking with concentration $\gamma$. Each document draws its own weights
-$\pivec_d \sim \operatorname{DP}(\alpha_0, \betavec)$ over the same topics, each word draws a topic
+The **hierarchical Dirichlet process** (<Gloss name="hdp" form="short" />) topic model replaces LDA's fixed number of
+topics $K$ with a countably infinite set <Cite id="teh2006hdp" />. Global topic weights
+$\betavec = (\beta_1, \beta_2, \dots)$ are drawn by stick-breaking with concentration $\gamma$. Each document draws its
+own weights $\pivec_d \sim \operatorname{DP}(\alpha_0, \betavec)$ over the same topics, each word draws a topic
 $z_{dn} \sim \pivec_d$, and topic $k$ emits words from $\phivec_k \sim \Dir(\eta)$. Any finite corpus uses finitely many
 topics, and that number is inferred.
 </Definition>

@@ -20,8 +20,8 @@ $$
 \mathrm{WER} = \frac{S + D + I}{N}.
 $$
 
-The character <NoteLink to="accuracy-and-balanced-accuracy">error rate</NoteLink> (CER) is the same computation over
-characters. Both are 0 for a perfect transcript and have no upper bound.
+The character <NoteLink to="accuracy-and-balanced-accuracy">error rate</NoteLink> (<Gloss name="cer" form="short" />) is
+the same computation over characters. Both are 0 for a perfect transcript and have no upper bound.
 </Definition>
 
 ## The alignment
@@ -40,10 +40,10 @@ all of them, but the split between substitutions and insertion–deletion pairs 
 
 ## Why WER is not bounded
 
-The denominator is the reference length, but insertions are not limited by it. The reference "yes" and the
-hypothesis "no no no" need one substitution and two insertions, so $\mathrm{WER} = 3$. WER is also asymmetric: the
-reference and hypothesis cannot be swapped. It is an error rate, not a percentage of words wrong, and it is not an
-accuracy; $1 - \mathrm{WER}$ can be negative.
+The denominator is the reference length, but insertions are not limited by it. The reference "yes" and the hypothesis
+"no no no" need one substitution and two insertions, so $\mathrm{WER} = 3$. <Gloss name="wer" form="short" /> is also
+asymmetric: the reference and hypothesis cannot be swapped. It is an error rate, not a percentage of words wrong, and it
+is not an accuracy; $1 - \mathrm{WER}$ can be negative.
 
 ## Bounded relatives
 

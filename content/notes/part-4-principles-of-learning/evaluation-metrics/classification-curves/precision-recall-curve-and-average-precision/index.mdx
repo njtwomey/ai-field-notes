@@ -14,8 +14,8 @@ updated: 2026-09-27
 import { RocPrCurves } from '../../_shared/RocPrCurves'
 
 <Definition>
-For a scoring classifier with threshold $t$, the precision-recall (PR) curve is the set of points
-$\paren{\text{recall}(t), \text{precision}(t)}$ over all thresholds. Average precision summarises it as
+For a scoring classifier with threshold $t$, the precision-recall (<Gloss name="pr" form="short" />) curve is the set of
+points $\paren{\text{recall}(t), \text{precision}(t)}$ over all thresholds. Average precision summarises it as
 
 $$
 \text{AP} = \sum_n \paren{R_n - R_{n-1}}\,P_n,
@@ -89,5 +89,5 @@ and the area under it related to expected $F_1$ <Cite id="flach2015" />.
 - **Library differences.** Scikit-learn's `average_precision_score` uses the step-wise sum above; some tools
   interpolate. Retrieval and <NoteLink to="object-detection">object detection</NoteLink> use their own interpolated
   variants (see <NoteLink to="mean-average-precision-and-mean-reciprocal-rank">mean average precision</NoteLink>).
-- **Few positives** make the curve jagged and AP unstable; report a
+- **Few positives** make the curve jagged and <Gloss name="ap" form="short" /> unstable; report a
   <NoteLink to="metric-confidence-intervals">confidence interval</NoteLink>.

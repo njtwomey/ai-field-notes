@@ -22,11 +22,11 @@ updated: 2026-12-05
 import { CpcHorizon } from './CpcHorizon'
 
 <Definition>
-Contrastive predictive coding (CPC) learns representations of sequences by predicting the future in a latent space. An
-encoder maps each step $\xvec_t$ of the input to a latent $\zvec_t$, an autoregressive model
-summarises the latents up to time $t$ in a context vector $\cvec_t$, and for each horizon $k$ a critic scores how well a
-candidate latent fits $k$ steps after $\cvec_t$. The InfoNCE loss trains the critic to pick the true $\zvec_{t+k}$ out
-of $N$ candidates <Cite id="oord2018" />.
+Contrastive predictive coding (<Gloss name="cpc" form="short" />) learns representations of sequences by predicting the
+future in a latent space. An encoder maps each step $\xvec_t$ of the input to a latent $\zvec_t$, an autoregressive
+model summarises the latents up to time $t$ in a context vector $\cvec_t$, and for each horizon $k$ a critic scores how
+well a candidate latent fits $k$ steps after $\cvec_t$. The InfoNCE loss trains the critic to pick the true
+$\zvec_{t+k}$ out of $N$ candidates <Cite id="oord2018" />.
 </Definition>
 
 ## Problem

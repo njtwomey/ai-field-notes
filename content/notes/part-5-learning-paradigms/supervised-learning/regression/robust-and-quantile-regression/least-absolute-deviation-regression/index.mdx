@@ -32,9 +32,10 @@ For a constant fit, the sum of absolute deviations is minimised by the median of
 changes the sum by $\epsilon$ for every point below and by $-\epsilon$ for every point above. Only the count on each
 side matters, not the distances. The optimum balances the counts.
 
-LAD regression applies the same balance to a line. Each point pulls on the fit with a force of $\pm 1$ according to the
-side it lies on. A point far above the line pulls exactly as hard as one just above it. Moving a point further from the
-line, without crossing it, leaves the fit unchanged. This is the robustness of the median carried over to regression.
+<Gloss name="lad" form="short" /> regression applies the same balance to a line. Each point pulls on the fit with a
+force of $\pm 1$ according to the side it lies on. A point far above the line pulls exactly as hard as one just above
+it. Moving a point further from the line, without crossing it, leaves the fit unchanged. This is the robustness of the
+median carried over to regression.
 
 LAD is the limit of <NoteLink to="m-estimators-and-huber-regression">Huber regression</NoteLink> as the threshold
 $\delta$ goes to 0: the clipped residual $\psi$ becomes the sign of the residual. Unlike Huber regression it needs no

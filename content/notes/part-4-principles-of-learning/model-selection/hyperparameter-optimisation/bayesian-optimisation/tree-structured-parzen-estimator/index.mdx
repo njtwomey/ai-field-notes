@@ -14,9 +14,9 @@ updated: 2026-10-13
 import { TpeWalkthrough } from './TpeWalkthrough'
 
 <Definition>
-The **tree-structured Parzen estimator** (TPE) is a sequential model-based search for hyperparameters
-<Cite id="bergstra2011" />. After $n$ trials it splits them at the $\gamma$-quantile $y^\star$ of their losses into a
-good group, the best $\lceil \gamma n \rceil$, and a bad group. It fits one
+The **tree-structured Parzen estimator** (<Gloss name="tpe" form="short" />) is a sequential model-based search for
+hyperparameters <Cite id="bergstra2011" />. After $n$ trials it splits them at the $\gamma$-quantile $y^\star$ of their
+losses into a good group, the best $\lceil \gamma n \rceil$, and a bad group. It fits one
 <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> $\ell(\lambdavec)$ to the good
 configurations and another, $g(\lambdavec)$, to the bad ones. It then draws candidates from $\ell$ and evaluates the
 candidate with the largest ratio $\ell(\lambdavec)/g(\lambdavec)$. Under TPE's model this ratio orders candidates by

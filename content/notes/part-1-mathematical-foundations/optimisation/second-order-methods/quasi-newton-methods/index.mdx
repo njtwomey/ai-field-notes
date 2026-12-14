@@ -15,7 +15,7 @@ updated: 2026-09-27
 A **quasi-Newton method** minimises $f$ with steps $\pvec_k = -\Hmat_k\gvec_k$, where $\Hmat_k$ approximates the
 inverse <NoteLink to="hessian">Hessian</NoteLink>, followed by a line search. After each step it updates $\Hmat_k$ using
 $\svec_k = \xvec_{k+1} - \xvec_k$ and $\yvec_k = \nabla f(\xvec_{k+1}) - \nabla f(\xvec_k)$ so that the **secant
-condition** $\Hmat_{k+1}\yvec_k = \svec_k$ holds. The **BFGS** update is
+condition** $\Hmat_{k+1}\yvec_k = \svec_k$ holds. The **<Gloss name="bfgs" form="short" />** update is
 
 $$
 \Hmat_{k+1} = (\Imat - \rho_k\svec_k\yvec_k^\top)\,\Hmat_k\,(\Imat - \rho_k\yvec_k\svec_k^\top) + \rho_k\svec_k\svec_k^\top,
@@ -146,7 +146,7 @@ inverse Hessian <Cite id="nocedal2006" />.
 | --- | --- | --- | --- |
 | Gradient descent | $n$ | $O(n)$ plus one gradient | linear |
 | BFGS | $n^2$ | $O(n^2)$ plus one gradient | superlinear |
-| L-BFGS | $2mn$ | $O(mn)$ plus one gradient | linear, usually fast |
+| <Gloss name="l-bfgs" form="short" /> | $2mn$ | $O(mn)$ plus one gradient | linear, usually fast |
 | Newton | $n^2$ | $O(n^3)$ plus gradient and Hessian | quadratic |
 
 ## Trade-offs

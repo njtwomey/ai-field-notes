@@ -15,8 +15,9 @@ import { GibbsBars } from './GibbsBars'
 import { LdaPlates } from './LdaPlates'
 
 <Definition>
-**Latent Dirichlet allocation** (LDA) is a generative model of $D$ documents over a vocabulary of $V$ words with $K$
-topics <Cite id="blei2003" />. With hyperparameters $\alpha > 0$ and $\beta > 0$:
+**Latent Dirichlet allocation** (<Gloss name="latent-dirichlet-allocation" form="short" />) is a generative model of $D$
+documents over a vocabulary of $V$ words with $K$ topics <Cite id="blei2003" />. With hyperparameters $\alpha > 0$ and
+$\beta > 0$:
 
 1. For each topic $k = 1, \dots, K$, draw a distribution over words $\phivec_k \sim \Dir(\beta, \dots, \beta)$.
 2. For each document $d$, draw a distribution over topics $\thetavec_d \sim \Dir(\alpha, \dots, \alpha)$.

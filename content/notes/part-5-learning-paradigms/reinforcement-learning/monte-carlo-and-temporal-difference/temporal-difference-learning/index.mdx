@@ -30,9 +30,9 @@ with step size $\alpha \in (0, 1]$. $\delta_t$ is the **TD error**. The value of
 ## Intuition
 
 The <NoteLink to="bellman-equations">Bellman expectation equation</NoteLink> says $v_\pi(s)$ equals the
-<NoteLink to="expectation">expected value</NoteLink> of $R_{t+1} + \gamma v_\pi(S_{t+1})$ given $S_t = s$. TD learning
-uses one sample of that expression, with the current estimate $V$ in place of the unknown $v_\pi$, as a regression
-target. It learns a guess from a guess. This is called **bootstrapping**.
+<NoteLink to="expectation">expected value</NoteLink> of $R_{t+1} + \gamma v_\pi(S_{t+1})$ given $S_t = s$.
+<Gloss name="td-learning" form="short" /> learning uses one sample of that expression, with the current estimate $V$ in
+place of the unknown $v_\pi$, as a regression target. It learns a guess from a guess. This is called **bootstrapping**.
 
 The alternative, <NoteLink to="monte-carlo-prediction-and-control">Monte Carlo</NoteLink> evaluation, waits until the
 episode ends and moves $V(S_t)$ towards the observed return $G_t$:

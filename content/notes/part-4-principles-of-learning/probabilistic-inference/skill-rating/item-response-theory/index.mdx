@@ -31,10 +31,10 @@ updated: 2026-09-27
 import { ItemResponseExplorer } from './ItemResponseExplorer'
 
 <Definition>
-**Item response theory** (IRT) models the responses $x_{pi} \in \set{0, 1}$ of persons $p$ to test items $i$. Each
-person has a latent ability $\theta_p \in \reals$. Each item has a curve $P_i(\theta)$, its **item characteristic
-curve**, giving the probability of a correct answer at ability $\theta$. Responses are independent given the
-abilities. The **four-parameter logistic** (4PL) curve is
+**Item response theory** (<Gloss name="irt" form="short" />) models the responses $x_{pi} \in \set{0, 1}$ of persons $p$
+to test items $i$. Each person has a latent ability $\theta_p \in \reals$. Each item has a curve $P_i(\theta)$, its
+**item characteristic curve**, giving the probability of a correct answer at ability $\theta$. Responses are independent
+given the abilities. The **four-parameter logistic** (4PL) curve is
 
 $$
 P_i(\theta) = c_i + (d_i - c_i)\,\sigma\paren{a_i(\theta - b_i)}, \qquad \sigma(z) = \frac{1}{1 + e^{-z}},
@@ -62,8 +62,8 @@ each other; every game is between the two groups.
 
 Each parameter of the 4PL curve has one job.
 
-- **Difficulty $b_i$** shifts the curve along the ability axis. In the 1PL and 2PL, $b_i$ is the ability at which the
-  chance of success is $\tfrac12$.
+- **Difficulty $b_i$** shifts the curve along the ability axis. In the 1PL and <Gloss name="2pl" form="short" />, $b_i$
+  is the ability at which the chance of success is $\tfrac12$.
 - **Discrimination $a_i$** sets the slope at $b_i$, which is $a_i(d_i - c_i)/4$. A steep item separates people just
   below $b_i$ from those just above it; a flat item gives little information at any ability.
 - **Guessing floor $c_i$** is the success rate of a person with very low ability, for example about $1/4$ on a

@@ -12,10 +12,10 @@ updated: 2026-09-27
 ---
 
 <Definition>
-A BiLSTM-CRF tagger is a linear-chain <NoteLink to="conditional-random-field">conditional random field</NoteLink> whose
-node potentials come from a bidirectional <Gloss name="lstm" />. For a sentence $\xvec$ of $N$ tokens and tags
-$\yvec \in \Ycal^N$, the network outputs an emission score $o_{n,y}$ for every position $n$ and tag $y$, a learned
-matrix $\Tmat$ holds a transition score $T_{u,v}$ for every pair of tags, and
+A <Gloss name="bilstm-crf" form="short" /> tagger is a linear-chain <NoteLink to="conditional-random-field">conditional
+random field</NoteLink> whose node potentials come from a bidirectional <Gloss name="lstm" />. For a sentence $\xvec$ of
+$N$ tokens and tags $\yvec \in \Ycal^N$, the network outputs an emission score $o_{n,y}$ for every position $n$ and tag
+$y$, a learned matrix $\Tmat$ holds a transition score $T_{u,v}$ for every pair of tags, and
 
 $$
 P(\yvec \mid \xvec) = \frac{\exp s(\xvec, \yvec)}{Z(\xvec)}, \qquad s(\xvec, \yvec) = \sum_{n=1}^{N} o_{n, y_n} +

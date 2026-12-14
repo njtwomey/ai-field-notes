@@ -23,11 +23,11 @@ updated: 2026-09-27
 
 <Definition>
 An **ETS model** is a <Gloss name="state-space-model">state-space model</Gloss> whose point forecasts equal those of an
-exponential-smoothing method <Cite id="hyndman2002" />. The label ETS($E$, $T$, $S$) names its **error** ($E$: A
-additive or M multiplicative), **trend** ($T$: N none, A additive or A$_d$ additive damped) and **seasonal** ($S$: N
-none, A additive or M multiplicative) components. With a state vector $\xvec_t$ (level, slope, seasonal states) and
-<NoteLink to="white-noise-and-random-walk">white noise</NoteLink> $\varepsilon_t \iid \Gauss(0, \sigma^2)$, every ETS
-model has the **innovations** form
+exponential-smoothing method <Cite id="hyndman2002" />. The label <Gloss name="ets" form="short" />($E$, $T$, $S$) names
+its **error** ($E$: A additive or M multiplicative), **trend** ($T$: N none, A additive or A$_d$ additive damped) and
+**seasonal** ($S$: N none, A additive or M multiplicative) components. With a state vector $\xvec_t$ (level, slope,
+seasonal states) and <NoteLink to="white-noise-and-random-walk">white noise</NoteLink>
+$\varepsilon_t \iid \Gauss(0, \sigma^2)$, every ETS model has the **innovations** form
 
 $$
 y_t = w(\xvec_{t-1}) + r(\xvec_{t-1})\varepsilon_t, \qquad \xvec_t = f(\xvec_{t-1}) + \gvec(\xvec_{t-1})\varepsilon_t,

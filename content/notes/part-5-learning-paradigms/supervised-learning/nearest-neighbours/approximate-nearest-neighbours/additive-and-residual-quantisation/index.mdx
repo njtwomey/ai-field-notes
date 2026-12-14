@@ -35,11 +35,11 @@ $$
 \hat\xvec = \sum_{m=1}^{M} \cvec_{m, i_m}, \qquad \cvec_{m, i_m} \in \Ccal_m,
 $$
 
-storing the indices $(i_1, \dots, i_M)$ in $M\log_2 K$ bits. **Residual quantisation** (RQ) chooses the indices one at
-a time, each quantising what the previous ones left <Cite id="chen2010rvq" />. **Additive quantisation** (AQ)
-<Cite id="babenko2014" /> and **local search quantisation** (LSQ) <Cite id="martinez2016" /> choose them jointly.
-<NoteLink to="product-quantisation">Product quantisation</NoteLink> is the special case in which codebook $m$ is zero
-outside the $m$-th block of coordinates.
+storing the indices $(i_1, \dots, i_M)$ in $M\log_2 K$ bits. **Residual quantisation** (RQ) chooses the indices one at a
+time, each quantising what the previous ones left <Cite id="chen2010rvq" />. **Additive quantisation**
+(<Gloss name="additive-quantisation" form="short" />) <Cite id="babenko2014" /> and **local search quantisation** (LSQ)
+<Cite id="martinez2016" /> choose them jointly. <NoteLink to="product-quantisation">Product quantisation</NoteLink> is
+the special case in which codebook $m$ is zero outside the $m$-th block of coordinates.
 </Definition>
 
 ## Problem

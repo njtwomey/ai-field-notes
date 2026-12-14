@@ -15,7 +15,7 @@ updated: 2026-09-27
 import { FtlFigure } from './FtlFigure'
 
 <Definition>
-**Follow the leader** (FTL) plays the decision with the least cumulative loss so far,
+**Follow the leader** (<Gloss name="ftl" form="short" />) plays the decision with the least cumulative loss so far,
 $\wvec_{t+1} = \argmin_{\wvec \in \Wcal}\sum_{s=1}^{t}f_s(\wvec)$. **Follow the regularised leader** (FTRL) adds a fixed
 convex **regulariser** $\psi : \Wcal \to \reals$, scaled by a <Gloss name="learning-rate">learning rate</Gloss>
 $\eta > 0$:
@@ -25,8 +25,9 @@ $$
 \wvec_1 = \argmin_{\wvec \in \Wcal}\psi(\wvec).
 $$
 
-With linear losses $f_s(\wvec) = \inner{\gvec_s}{\wvec}$, FTRL is the common form of online gradient descent,
-exponential weights and <Gloss name="adagrad" />, which differ only in $\psi$ <Cite id="shalevshwartz2012" />.
+With linear losses $f_s(\wvec) = \inner{\gvec_s}{\wvec}$, <Gloss name="ftrl" form="short" /> is the common form of
+online gradient descent, exponential weights and <Gloss name="adagrad" />, which differ only in $\psi$
+<Cite id="shalevshwartz2012" />.
 </Definition>
 
 ## Notation

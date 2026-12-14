@@ -16,7 +16,7 @@ import { GcvAgainstLoo } from './GcvAgainstLoo'
 <Definition>
 Let $\hat\yvec = \Smat_\lambda\yvec$ be the fitted values of a linear smoother with tuning parameter $\lambda$, and
 $\operatorname{df}(\lambda) = \trace\Smat_\lambda$ its <NoteLink to="effective-degrees-of-freedom">effective degrees of
-freedom</NoteLink>. The **generalised cross-validation** (GCV) criterion is
+freedom</NoteLink>. The **generalised cross-validation** (<Gloss name="gcv" form="short" />) criterion is
 
 $$
 \operatorname{GCV}(\lambda) = \frac{1}{n}\sum_{i=1}^n \paren{\frac{y_i - \hat y_i}{1 - \operatorname{df}(\lambda)/n}}^2

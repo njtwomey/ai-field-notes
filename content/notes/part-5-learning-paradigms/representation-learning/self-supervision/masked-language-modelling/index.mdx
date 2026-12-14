@@ -37,10 +37,10 @@ updated: 2026-12-05
 import { MaskAndPredict } from './MaskAndPredict'
 
 <Definition>
-Masked language modelling (MLM) trains a model on unlabelled text. For each sequence $\xvec = (x_1, \dots, x_n)$ a
-random set $\Mcal$ of positions is selected, and the tokens there are corrupted to give $\tilde \xvec$. A bidirectional
-<NoteLink to="transformer">transformer</NoteLink> encoder reads $\tilde \xvec$ and is trained to predict each original
-token:
+Masked language modelling (<Gloss name="mlm" form="short" />) trains a model on unlabelled text. For each sequence
+$\xvec = (x_1, \dots, x_n)$ a random set $\Mcal$ of positions is selected, and the tokens there are corrupted to give
+$\tilde \xvec$. A bidirectional <NoteLink to="transformer">transformer</NoteLink> encoder reads $\tilde \xvec$ and is
+trained to predict each original token:
 
 $$
 \mathcal{L}_{\text{MLM}} = -\expect_{\xvec, \Mcal}\brack{\sum_{i \in \Mcal} \log p_{\thetavec}(x_i \mid \tilde \xvec)}.

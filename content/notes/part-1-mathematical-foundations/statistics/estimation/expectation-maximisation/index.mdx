@@ -38,8 +38,9 @@ $$
 with an integral in place of the sum for continuous $\zvec$. The logarithm of a sum does not split, so the maximiser
 rarely has a closed form. If $\zvec$ were observed, the complete-data log-likelihood $\log p(\xvec, \zvec \mid \thetab)$
 would usually be easy to maximise: for a mixture model it is a sum of per-component terms, each maximised by a weighted
-average. EM exploits this. It replaces the unknown $\zvec$ by its <NoteLink to="expectation">expected value</NoteLink>
-under the current fit, solves the easy complete-data problem, and repeats.
+average. <Gloss name="em-algorithm" form="short" /> exploits this. It replaces the unknown $\zvec$ by its
+<NoteLink to="expectation">expected value</NoteLink> under the current fit, solves the easy complete-data problem, and
+repeats.
 
 ## A lower bound that touches
 

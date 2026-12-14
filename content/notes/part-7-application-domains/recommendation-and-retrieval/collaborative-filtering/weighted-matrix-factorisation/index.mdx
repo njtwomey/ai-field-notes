@@ -13,9 +13,10 @@ updated: 2026-09-27
 ---
 
 <Definition>
-**Weighted matrix factorisation** (WMF) fits user vectors $\wvec_u$ and item vectors $\vvec_i$ to all $U \times M$ cells
-of an implicit-feedback matrix. Each cell has a binary target $p_{ui}$, 1 if user $u$ interacted with item $i$ and 0
-otherwise, and a weight $c_{ui} > 0$ that is large for observed interactions and small for unobserved ones:
+**Weighted matrix factorisation** (<Gloss name="wmf" form="short" />) fits user vectors $\wvec_u$ and item vectors
+$\vvec_i$ to all $U \times M$ cells of an implicit-feedback matrix. Each cell has a binary target $p_{ui}$, 1 if user
+$u$ interacted with item $i$ and 0 otherwise, and a weight $c_{ui} > 0$ that is large for observed interactions and
+small for unobserved ones:
 
 $$
 \min_{\Wmat, \Vmat}\sum_{u, i} c_{ui}\paren{p_{ui} - \wvec_u\transpose\vvec_i}^2 + \lambda\paren{\norm{\Wmat}_F^2 + \norm{\Vmat}_F^2}.

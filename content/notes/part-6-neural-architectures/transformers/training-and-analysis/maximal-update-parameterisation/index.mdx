@@ -24,9 +24,10 @@ import { CoordinateCheck } from './CoordinateCheck'
 <Definition>
   A **parameterisation** specifies, for each weight matrix, how its initialisation variance, its
   <Gloss name="learning-rate">learning rate</Gloss> and any multiplier scale with the network width $n$. The **maximal
-  update parameterisation** (µP) is the one in which, as $n \to \infty$, activations stay of order 1 at initialisation
-  and every layer's features change by order 1 per training step <Cite id="yang2021tp4" />. **µTransfer** tunes
-  hyperparameters on a narrow model in µP and reuses them unchanged on a wide one <Cite id="yang2021mup" />.
+  update parameterisation** (<Gloss name="mup" form="short" />) is the one in which, as $n \to \infty$, activations stay
+  of order 1 at initialisation and every layer's features change by order 1 per training step <Cite id="yang2021tp4" />.
+  **µTransfer** tunes hyperparameters on a narrow model in µP and reuses them unchanged on a wide one
+  <Cite id="yang2021mup" />.
 </Definition>
 
 ## Problem

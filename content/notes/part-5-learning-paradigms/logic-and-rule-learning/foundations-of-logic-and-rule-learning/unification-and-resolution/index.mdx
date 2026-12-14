@@ -17,12 +17,13 @@ import { SldTreeStepper } from './SldTreeStepper'
 <Definition>
 A **substitution** $\theta = \set{X_1 \mapsto t_1, \dots, X_n \mapsto t_n}$ replaces variables by terms; $s\theta$ is
 the term $s$ with each $X_i$ replaced by $t_i$. A **unifier** of two terms $s$ and $t$ is a substitution with
-$s\theta = t\theta$. A **most general unifier** (mgu) is a unifier $\theta$ of which every other unifier is an instance:
-for every unifier $\sigma$ there is a $\lambda$ with $\sigma = \theta\lambda$. **SLD resolution** answers a query
-$\leftarrow a_1 \land \dots \land a_n$ against a definite program: it selects $a_1$, picks a clause
-$h \leftarrow b_1 \land \dots \land b_m$ with its variables renamed apart, computes $\theta = \text{mgu}(a_1, h)$, and
-continues with the query $\leftarrow (b_1 \land \dots \land b_m \land a_2 \land \dots \land a_n)\theta$. A branch that
-reaches the empty query is a proof, and the composition of its unifiers gives the answer <Cite id="robinson1965" />.
+$s\theta = t\theta$. A **most general unifier** (<Gloss name="mgu" form="short" />) is a unifier $\theta$ of which every
+other unifier is an instance: for every unifier $\sigma$ there is a $\lambda$ with $\sigma = \theta\lambda$. **SLD
+resolution** answers a query $\leftarrow a_1 \land \dots \land a_n$ against a definite program: it selects $a_1$, picks
+a clause $h \leftarrow b_1 \land \dots \land b_m$ with its variables renamed apart, computes
+$\theta = \text{mgu}(a_1, h)$, and continues with the query
+$\leftarrow (b_1 \land \dots \land b_m \land a_2 \land \dots \land a_n)\theta$. A branch that reaches the empty query is
+a proof, and the composition of its unifiers gives the answer <Cite id="robinson1965" />.
 </Definition>
 
 ## Problem

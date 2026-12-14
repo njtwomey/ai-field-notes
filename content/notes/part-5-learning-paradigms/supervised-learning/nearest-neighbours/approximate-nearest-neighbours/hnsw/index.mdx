@@ -25,11 +25,12 @@ updated: 2026-09-27
 import { HnswSearch } from './HnswSearch'
 
 <Definition>
-A **hierarchical navigable small world** (HNSW) index is a sequence of graphs over the stored vectors, layer 0 holding
-every point and each higher layer a random subset of the one below <Cite id="malkov2018" />. Each point is assigned a
-top layer $\ell = \lfloor -\ln(U)\, m_L \rfloor$ with $U \sim \Unif(0, 1)$ and $m_L = 1/\ln M$, and on every layer up to
-$\ell$ it is linked to about $M$ nearby points. A query starts at a fixed entry point on the top layer, moves greedily
-towards the query on each layer, and on layer 0 runs a best-first search that keeps the $ef$ closest points found.
+A **hierarchical navigable small world** (<Gloss name="hnsw" form="short" />) index is a sequence of graphs over the
+stored vectors, layer 0 holding every point and each higher layer a random subset of the one below
+<Cite id="malkov2018" />. Each point is assigned a top layer $\ell = \lfloor -\ln(U)\, m_L \rfloor$ with
+$U \sim \Unif(0, 1)$ and $m_L = 1/\ln M$, and on every layer up to $\ell$ it is linked to about $M$ nearby points. A
+query starts at a fixed entry point on the top layer, moves greedily towards the query on each layer, and on layer 0
+runs a best-first search that keeps the $ef$ closest points found.
 </Definition>
 
 ## Problem

@@ -14,11 +14,12 @@ updated: 2026-12-05
 import { IrlsContour } from './IrlsContour'
 
 <Definition>
-**Iteratively reweighted least squares** (IRLS) computes the maximum-likelihood coefficients $\hat\betavec$ of a
-<NoteLink to="generalised-linear-model">generalised linear model</NoteLink>. From the current linear predictor
-$\eta_i = \xvec_i^\top\betavec$ and mean $\mu_i = g^{-1}(\eta_i)$ it forms a working response $z_i$ and a weight $w_i$,
-and sets the next $\betavec$ to the <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit of
-$\zvec$ on $\Xmat$. It repeats until the coefficients stop changing <Cite id="nelder1972" />.
+**Iteratively reweighted least squares** (<Gloss name="irls" form="short" />) computes the maximum-likelihood
+coefficients $\hat\betavec$ of a <NoteLink to="generalised-linear-model">generalised linear model</NoteLink>. From the
+current linear predictor $\eta_i = \xvec_i^\top\betavec$ and mean $\mu_i = g^{-1}(\eta_i)$ it forms a working response
+$z_i$ and a weight $w_i$, and sets the next $\betavec$ to the <NoteLink to="heteroscedastic-regression">weighted
+least-squares</NoteLink> fit of $\zvec$ on $\Xmat$. It repeats until the coefficients stop changing
+<Cite id="nelder1972" />.
 </Definition>
 
 ## Problem

@@ -14,12 +14,12 @@ updated: 2026-12-11
 import { RdaExplorer } from './RdaExplorer'
 
 <Definition>
-**Regularised discriminant analysis** (RDA) is Gaussian discriminant analysis with each class covariance replaced by a
-blend of three estimates: the class's own sample covariance, the pooled covariance of all classes, and a multiple of
-the identity matrix. A parameter $\alpha \in [0, 1]$ sets the weight of the class covariance against the pooled one,
-and a parameter $\gamma \in [0, 1]$ sets the weight of the identity. Both are chosen by cross-validation. The corners
-of the $(\alpha, \gamma)$ square are linear discriminant analysis, quadratic discriminant analysis and the
-nearest-mean classifier.
+**Regularised discriminant analysis** (<Gloss name="rda" form="short" />) is Gaussian discriminant analysis with each
+class covariance replaced by a blend of three estimates: the class's own sample covariance, the pooled covariance of all
+classes, and a multiple of the identity matrix. A parameter $\alpha \in [0, 1]$ sets the weight of the class covariance
+against the pooled one, and a parameter $\gamma \in [0, 1]$ sets the weight of the identity. Both are chosen by
+cross-validation. The corners of the $(\alpha, \gamma)$ square are linear discriminant analysis, quadratic discriminant
+analysis and the nearest-mean classifier.
 </Definition>
 
 ## Problem

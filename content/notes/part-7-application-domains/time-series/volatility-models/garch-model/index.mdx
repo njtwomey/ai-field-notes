@@ -31,11 +31,11 @@ with $\omega > 0$ and $\alpha_i, \beta_j \ge 0$. The conditional variance depend
 
 ## Intuition
 
-GARCH(1,1) updates a volatility estimate. The new variance is a weighted combination of a long-run level, yesterday's
-squared return and yesterday's variance. The coefficient $\alpha$ is the **reaction**: how much one surprise moves the
-variance. The sum $\alpha + \beta$ is the **persistence**: how much of today's variance deviation survives to tomorrow.
-Daily financial returns typically give $\alpha$ between $0.03$ and $0.15$ and $\alpha + \beta$ between $0.9$ and
-$0.99$: small reactions that last a long time.
+<Gloss name="garch" form="short" />(1,1) updates a volatility estimate. The new variance is a weighted combination of a
+long-run level, yesterday's squared return and yesterday's variance. The coefficient $\alpha$ is the **reaction**: how
+much one surprise moves the variance. The sum $\alpha + \beta$ is the **persistence**: how much of today's variance
+deviation survives to tomorrow. Daily financial returns typically give $\alpha$ between $0.03$ and $0.15$ and
+$\alpha + \beta$ between $0.9$ and $0.99$: small reactions that last a long time.
 
 ## GARCH(1,1) is ARCH with infinitely many lags
 

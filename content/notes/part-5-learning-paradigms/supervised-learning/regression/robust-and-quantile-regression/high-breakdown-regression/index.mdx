@@ -18,8 +18,8 @@ Let $\hat\betavec$ be a regression estimator and $Z$ a sample of $n$ points $(\x
 points by arbitrary values to get a sample $Z'$. The **finite-sample breakdown point** is the smallest fraction $m/n$
 for which $\sup_{Z'}\norm{\hat\betavec(Z') - \hat\betavec(Z)}$ is infinite: the fraction of bad points that can carry
 the fit anywhere. A **high-breakdown** estimator has a breakdown point near $1/2$, the largest possible for a
-regression-equivariant estimator. **Least trimmed squares** (LTS) attains it by minimising the sum of
-the $h$ smallest squared residuals, with $h \approx n/2$ <Cite id="rousseeuw1984" />.
+regression-equivariant estimator. **Least trimmed squares** (<Gloss name="lts" form="short" />) attains it by minimising
+the sum of the $h$ smallest squared residuals, with $h \approx n/2$ <Cite id="rousseeuw1984" />.
 </Definition>
 
 ## Intuition

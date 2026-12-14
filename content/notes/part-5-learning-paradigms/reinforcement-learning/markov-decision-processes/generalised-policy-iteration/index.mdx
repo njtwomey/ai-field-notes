@@ -14,12 +14,12 @@ updated: 2026-12-05
 import { GpiStepper } from './GpiStepper'
 
 <Definition>
-**Generalised policy iteration** (GPI) is the scheme in which two processes act on a value estimate $V$ and a policy
-$\pi$ of a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>. **Policy evaluation** moves $V$
-towards $v_\pi$, the value of the current policy. **Policy improvement** makes $\pi$ greedy, or closer to greedy, with
-respect to $V$. Either process may run to completion or only in part: an exact solve, a few sweeps over the states, one
-state, or one sampled transition. When neither process changes anything, $V = v_\pi$ and $\pi$ is greedy with respect to
-$v_\pi$, which makes $\pi$ optimal <Cite id="sutton2018" />.
+**Generalised policy iteration** (<Gloss name="gpi" form="short" />) is the scheme in which two processes act on a value
+estimate $V$ and a policy $\pi$ of a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>. **Policy
+evaluation** moves $V$ towards $v_\pi$, the value of the current policy. **Policy improvement** makes $\pi$ greedy, or
+closer to greedy, with respect to $V$. Either process may run to completion or only in part: an exact solve, a few
+sweeps over the states, one state, or one sampled transition. When neither process changes anything, $V = v_\pi$ and
+$\pi$ is greedy with respect to $v_\pi$, which makes $\pi$ optimal <Cite id="sutton2018" />.
 </Definition>
 
 ## Intuition

@@ -15,8 +15,8 @@ updated: 2026-09-27
 import { IpsClicks } from './IpsClicks'
 
 <Definition>
-**Unbiased learning to rank** (ULTR) learns a ranking function $S$ from logged clicks by minimising an
-**inverse-propensity-scored** empirical risk,
+**Unbiased learning to rank** (<Gloss name="ultr" form="short" />) learns a ranking function $S$ from logged clicks by
+minimising an **inverse-propensity-scored** empirical risk,
 
 $$
 \hat{R}_{\text{IPS}}(S) = \frac{1}{N}\sum_{n=1}^{N}\sum_{d \,:\, c_{n,d} = 1}\frac{\ell\paren{S(x_n), d}}{\pi\paren{k_{n,d}}},

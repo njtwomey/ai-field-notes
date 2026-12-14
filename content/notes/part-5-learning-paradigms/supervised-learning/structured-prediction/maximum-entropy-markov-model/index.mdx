@@ -16,8 +16,8 @@ import { LabelBias } from './LabelBias'
 import { MemmGraph } from './MemmGraph'
 
 <Definition>
-A maximum-entropy Markov model (MEMM) is a discriminative model of a label sequence $\yvec$ given observations
-$\xvec$ that factorises into one locally normalised conditional per position:
+A maximum-entropy Markov model (<Gloss name="memm" form="short" />) is a discriminative model of a label sequence
+$\yvec$ given observations $\xvec$ that factorises into one locally normalised conditional per position:
 
 $$
 P(\yvec \mid \xvec) = \prod_{n=1}^{N} P(y_n \mid y_{n-1}, \xvec), \qquad

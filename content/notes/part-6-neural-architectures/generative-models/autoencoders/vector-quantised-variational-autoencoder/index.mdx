@@ -17,8 +17,8 @@ import { VqVaeTraining } from './VqVaeTraining'
 import { CodebookCollapse } from './CodebookCollapse'
 
 <Definition>
-A **vector-quantised variational autoencoder** (VQ-VAE) has an encoder $\zvec_e(\xvec)$, a **codebook** of $K$
-vectors $\evec_1, \dots, \evec_K \in \reals^D$, and a decoder $p_{\thetavec}(\xvec \mid \zvec_q)$
+A **vector-quantised variational autoencoder** (<Gloss name="vq-vae" form="short" />) has an encoder $\zvec_e(\xvec)$, a
+**codebook** of $K$ vectors $\evec_1, \dots, \evec_K \in \reals^D$, and a decoder $p_{\thetavec}(\xvec \mid \zvec_q)$
 <Cite id="oord2017" />. Each encoder output vector is replaced by its nearest codebook entry,
 
 $$

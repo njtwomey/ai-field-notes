@@ -15,12 +15,12 @@ import { LsaExplorer } from './LsaExplorer'
 
 <Definition>
 Let $\Amat$ be a $V \times D$ **term–document matrix** over a vocabulary of $V$ terms and a corpus of $D$ documents,
-with $A_{wd} \ge 0$ a weighted count of term $w$ in document $d$. **Latent semantic analysis** (LSA) computes the
-rank-$k$ truncated <Gloss name="svd">singular value decomposition</Gloss>
-$\Amat_k = \Umat_k\Sigmamat_k\Vmat_k\transpose$, with $k$ much smaller than $V$ and $D$ <Cite id="deerwester1990" />.
-Document $d$ is represented by column $d$ of $\Sigmamat_k\Vmat_k\transpose = \Umat_k\transpose\Amat$, a vector in
-$\reals^k$, and term $w$ by row $w$ of $\Umat_k\Sigmamat_k$. Documents, terms and queries are compared by the cosine of
-their representations.
+with $A_{wd} \ge 0$ a weighted count of term $w$ in document $d$. **Latent semantic analysis**
+(<Gloss name="lsa" form="short" />) computes the rank-$k$ truncated <Gloss name="svd">singular value
+decomposition</Gloss> $\Amat_k = \Umat_k\Sigmamat_k\Vmat_k\transpose$, with $k$ much smaller than $V$ and $D$
+<Cite id="deerwester1990" />. Document $d$ is represented by column $d$ of
+$\Sigmamat_k\Vmat_k\transpose = \Umat_k\transpose\Amat$, a vector in $\reals^k$, and term $w$ by row $w$ of
+$\Umat_k\Sigmamat_k$. Documents, terms and queries are compared by the cosine of their representations.
 </Definition>
 
 ## The vocabulary problem

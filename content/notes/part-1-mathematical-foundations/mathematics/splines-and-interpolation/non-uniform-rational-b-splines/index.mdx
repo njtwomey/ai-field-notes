@@ -44,7 +44,8 @@ Each weight $w_i$ changes the shape of the curve:
 
 Lift each control point to **homogeneous coordinates** $\pvec_i^w = (w_ix_i, w_iy_i, w_i)$ in three dimensions. The
 polynomial B-spline curve $\cvec^w(u) = \sum_i \pvec_i^w B_{i,p}(u)$ has third coordinate $W(u) = \sum_i w_iB_{i,p}(u)$.
-Dividing by it, the central projection from the origin onto the plane $W = 1$, gives exactly the NURBS curve.
+Dividing by it, the central projection from the origin onto the plane $W = 1$, gives exactly the
+<Gloss name="nurbs" form="short" /> curve.
 
 <NoteLink to="b-splines">De Boor's algorithm</NoteLink>, knot insertion and
 <NoteLink to="bezier-curves">degree elevation</NoteLink> are applied to the homogeneous points, and the results are

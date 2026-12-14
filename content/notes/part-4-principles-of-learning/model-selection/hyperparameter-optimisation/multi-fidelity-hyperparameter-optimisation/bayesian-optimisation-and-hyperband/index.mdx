@@ -17,10 +17,11 @@ import { BohbModelBudget } from './BohbModelBudget'
 <Definition>
 **BOHB** (Bayesian optimisation and Hyperband) is a <NoteLink to="hyperparameter-search">hyperparameter
 search</NoteLink> that keeps the budget schedule of <NoteLink to="hyperband">Hyperband</NoteLink> and changes how
-configurations are drawn <Cite id="falkner2018bohb" />. Hyperband draws them uniformly at random. BOHB draws a fixed
-fraction $\rho$ at random and the rest from a <NoteLink to="tree-structured-parzen-estimator">tree-structured Parzen
-estimator</NoteLink> (TPE) fitted to the results at the largest budget that has enough of them. The model sees every
-result of every bracket, so later brackets start from configurations that earlier brackets found promising.
+configurations are drawn <Cite id="falkner2018bohb" />. Hyperband draws them uniformly at random.
+<Gloss name="bohb" form="short" /> draws a fixed fraction $\rho$ at random and the rest from a
+<NoteLink to="tree-structured-parzen-estimator">tree-structured Parzen estimator</NoteLink> (TPE) fitted to the results
+at the largest budget that has enough of them. The model sees every result of every bracket, so later brackets start
+from configurations that earlier brackets found promising.
 </Definition>
 
 ## Problem

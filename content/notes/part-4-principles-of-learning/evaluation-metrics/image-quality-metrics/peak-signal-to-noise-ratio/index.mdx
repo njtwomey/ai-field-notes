@@ -22,10 +22,11 @@ $$
 
 ## Reading the number
 
-PSNR is the <Gloss name="mse">mean squared error</Gloss> on a logarithmic scale, normalised by the dynamic range. Higher
-is better, and identical images give $+\infty$. Because of the logarithm, halving the
-<Gloss name="rmse">root-mean-squared error</Gloss> adds $20\log_{10}2 = 6.02$ dB, and PSNR differences are ratios of
-MSE: a 3 dB gain is roughly a halving of the MSE. Typical lossy 8-bit image and video coding gives 30 to 50 dB.
+<Gloss name="psnr" form="short" /> is the <Gloss name="mse">mean squared error</Gloss> on a logarithmic scale,
+normalised by the dynamic range. Higher is better, and identical images give $+\infty$. Because of the logarithm,
+halving the <Gloss name="rmse">root-mean-squared error</Gloss> adds $20\log_{10}2 = 6.02$ dB, and PSNR differences are
+ratios of MSE: a 3 dB gain is roughly a halving of the MSE. Typical lossy 8-bit image and video coding gives 30 to 50
+dB.
 
 **Worked example.** An 8-bit image with MSE 100 has $\text{PSNR} = 10\log_{10}(255^2/100) = 28.13$ dB; reducing the MSE
 to 25 raises it to $34.15$ dB, a gain of $6.02$ dB for halving the <Gloss name="rms" /> error. Adding independent

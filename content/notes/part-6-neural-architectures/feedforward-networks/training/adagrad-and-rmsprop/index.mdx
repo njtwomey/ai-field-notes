@@ -59,8 +59,8 @@ dimensionless and the step has the size of $\eta$. Two consequences follow.
   nonzero gradient produces a large step.
 
 On the first step, when $\epsilon$ is negligible, each method moves every coordinate by one fixed amount in the
-direction of $-\sgn(g_{1,k})$, whatever the size of $g_{1,k}$. AdaGrad has $s_{1,k} = g_{1,k}^2$, so
-$g_{1,k}/\sqrt{s_{1,k}} = \sgn(g_{1,k})$ and its first step is exactly $\eta$. RMSProp has
+direction of $-\sgn(g_{1,k})$, whatever the size of $g_{1,k}$. <Gloss name="adagrad" form="short" /> has
+$s_{1,k} = g_{1,k}^2$, so $g_{1,k}/\sqrt{s_{1,k}} = \sgn(g_{1,k})$ and its first step is exactly $\eta$. RMSProp has
 $s_{1,k} = (1 - \rho)g_{1,k}^2$, so its first step is $\eta/\sqrt{1 - \rho} = 3.16\,\eta$ for $\rho = 0.9$.
 
 ### AdaGrad's decreasing steps
@@ -88,7 +88,7 @@ size. The iterates hover at a distance set by $\eta$. A decreasing step size rem
 Graves's **centred RMSProp** also keeps a moving average $\bar\gvec_t$ of the gradient and divides by
 $\sqrt{\svec_t - \bar\gvec_t \odot \bar\gvec_t + \epsilon}$, an estimate of the gradient's standard deviation rather
 than its root mean square <Cite id="graves2013generating" />. A coordinate whose gradient is large but consistent then
-takes a larger step than under plain RMSProp, because its variance is small.
+takes a larger step than under plain <Gloss name="rmsprop" form="short" />, because its variance is small.
 
 ### Adadelta
 

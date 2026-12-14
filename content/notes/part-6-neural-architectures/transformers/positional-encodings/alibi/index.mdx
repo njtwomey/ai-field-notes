@@ -15,8 +15,8 @@ updated: 2026-09-27
 import { AlibiBias } from './AlibiBias'
 
 <Definition>
-In a causal attention layer with $H$ heads, ALiBi computes the logit of query position $i$ and key position $j \le i$ in
-head $h \in \set{1, \dots, H}$ as
+In a causal attention layer with $H$ heads, <Gloss name="alibi" form="short" /> computes the logit of query position $i$
+and key position $j \le i$ in head $h \in \set{1, \dots, H}$ as
 $$
 e_{ij} = \frac{\qvec_i^{\tr} \kvec_j}{\sqrt{d_k}} - m_h\, (i - j), \qquad m_h = 2^{-8h/H}.
 $$

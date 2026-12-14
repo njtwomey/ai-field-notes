@@ -13,11 +13,11 @@ updated: 2026-12-06
 ---
 
 <Definition>
-**Group relative policy optimisation** (GRPO) is a policy-gradient method for <Gloss name="language-model">language
-models</Gloss>. For each prompt $x$ it samples a group of $G$ responses $y_1, \dots, y_G$ from the current policy
-$\pi_{\text{old}}$ and scores them with rewards $r_1, \dots, r_G$. Every token of response $i$ receives the same
-advantage, the reward standardised within the group, $\hat A_i = (r_i - \bar r)/s_r$, where $\bar r$ and $s_r$ are the
-group's mean and standard deviation. The parameters $\thetavec$ maximise
+**Group relative policy optimisation** (<Gloss name="grpo" form="short" />) is a policy-gradient method for
+<Gloss name="language-model">language models</Gloss>. For each prompt $x$ it samples a group of $G$ responses
+$y_1, \dots, y_G$ from the current policy $\pi_{\text{old}}$ and scores them with rewards $r_1, \dots, r_G$. Every token
+of response $i$ receives the same advantage, the reward standardised within the group, $\hat A_i = (r_i - \bar r)/s_r$,
+where $\bar r$ and $s_r$ are the group's mean and standard deviation. The parameters $\thetavec$ maximise
 
 $$
 J(\thetavec) = \expect\brack{\frac{1}{G}\sum_{i=1}^{G}\frac{1}{\abs{y_i}}\sum_{t=1}^{\abs{y_i}}\paren{\min\paren{\rho_{i,t}\hat A_i,\ \operatorname{clip}\paren{\rho_{i,t}, 1 - \varepsilon, 1 + \varepsilon}\hat A_i} - \beta\,\hat k_{i,t}}},

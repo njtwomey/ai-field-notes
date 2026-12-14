@@ -14,11 +14,11 @@ updated: 2026-12-05
 import { PosteriorChain } from './PosteriorChain'
 
 <Definition>
-**Posterior sampling for reinforcement learning** (PSRL) keeps a posterior distribution over the transition
-probabilities and mean rewards of a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>. At the
-start of each episode it draws one MDP $\tilde M_k$ from the posterior, computes the optimal policy of $\tilde M_k$, and
-follows that policy for the whole episode. At the end of the episode it updates the posterior with the transitions it
-observed <Cite id="osband2013" />.
+**Posterior sampling for reinforcement learning** (<Gloss name="psrl" form="short" />) keeps a posterior distribution
+over the transition probabilities and mean rewards of a <NoteLink to="markov-decision-process">Markov decision
+process</NoteLink>. At the start of each episode it draws one MDP $\tilde M_k$ from the posterior, computes the optimal
+policy of $\tilde M_k$, and follows that policy for the whole episode. At the end of the episode it updates the
+posterior with the transitions it observed <Cite id="osband2013" />.
 </Definition>
 
 ## Intuition

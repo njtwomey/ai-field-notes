@@ -16,9 +16,10 @@ import { OrdinalModelLab } from '../_shared/OrdinalModelLab'
 import { StormQueries } from './StormQueries'
 
 <Definition>
-Structured ordinal regression modelling (StORM) maps an ordinal label $\hat y \in \set{1, \dots, K}$ to a binary
-sequence $\yvec = (y_1, \dots, y_{K-1})$ with $y_n = \indicator[n < \hat y]$, and models $P(\yvec \mid \xvec)$ with a
-linear-chain conditional random field over the $K - 1$ positions. Node $n$ has potential $\psivec_n = \exp\set{\Wmat_n
+Structured ordinal regression modelling (<Gloss name="storm" form="short" />) maps an ordinal label
+$\hat y \in \set{1, \dots, K}$ to a binary sequence $\yvec = (y_1, \dots, y_{K-1})$ with $y_n = \indicator[n < \hat y]$,
+and models $P(\yvec \mid \xvec)$ with a linear-chain conditional random field over the $K - 1$ positions. Node $n$ has
+potential $\psivec_n = \exp\set{\Wmat_n
 \xvec}$ with $\Wmat_n \in \reals^{2 \times D}$, and the edge between positions $n$ and $n + 1$ has potential
 $\Psimat_n = \exp\set{\Umat_n \xvec} \in \reals^{2 \times 2}$. Unlike a standard chain CRF, no weights are shared
 between positions. All parameters are learnt jointly by maximum likelihood <Cite id="twomey2019ordinal" />.

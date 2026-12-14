@@ -45,8 +45,8 @@ how much each past instant counts. The uniform measure on a sliding window $[t -
 A recurrent network must compress everything it has read into a fixed-size state. A
 <NoteLink to="recurrent-neural-network">recurrent network</NoteLink> with random weights does this badly: the influence
 of an input decays or grows geometrically with its age, and its <NoteLink
-to="vanishing-and-exploding-gradients">gradients vanish or explode</NoteLink> over long spans. HiPPO asks what a
-memory of $N$ numbers should hold and answers with approximation theory.
+to="vanishing-and-exploding-gradients">gradients vanish or explode</NoteLink> over long spans.
+<Gloss name="hippo" form="short" /> asks what a memory of $N$ numbers should hold and answers with approximation theory.
 
 A function on an interval is well summarised by its first $N$ coefficients in an orthogonal polynomial basis, as a
 periodic function is by its first <NoteLink to="fourier-series">Fourier coefficients</NoteLink>. The coefficients are

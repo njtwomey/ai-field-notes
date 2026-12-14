@@ -15,8 +15,9 @@ updated: 2026-09-27
 import { PqPlane } from '../_shared/PqPlane'
 
 <Definition>
-**Optimised product quantisation** (OPQ) chooses an orthogonal matrix $\Rmat \in \reals^{d \times d}$ and product
-quantisation codebooks $\Ccal_1, \dots, \Ccal_M$ that jointly minimise the reconstruction error of the rotated data,
+**Optimised product quantisation** (<Gloss name="opq" form="short" />) chooses an orthogonal matrix
+$\Rmat \in \reals^{d \times d}$ and product quantisation codebooks $\Ccal_1, \dots, \Ccal_M$ that jointly minimise the
+reconstruction error of the rotated data,
 
 $$
 \min_{\Rmat,\ \Ccal_1, \dots, \Ccal_M} \sum_{i=1}^{n} \norm{\Rmat\xvec_i - \hat\cvec(\Rmat\xvec_i)}^2

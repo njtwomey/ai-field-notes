@@ -47,12 +47,12 @@ positives, more than the choice between anchors and points, separates detectors 
 
 An anchor of size $a$ (the square root of its area) and aspect ratio $\rho = h/w$ has width $a/\sqrt{\rho}$ and height
 $a\sqrt{\rho}$. On a feature map of stride $s$, cell $(i, j)$ is centred at $((j + \tfrac12)s, (i + \tfrac12)s)$ in
-input pixels, and every cell carries the same $A$ anchors there. Faster R-CNN's region proposal network (RPN) uses
-$A = 9$ on one map: areas $128^2$, $256^2$ and $512^2$, each in ratios $\tfrac12$, 1 and 2 <Cite id="ren2015" />. With
-a feature pyramid each level takes one size, $32 \cdot 2^{\ell - 2}$ on $P_\ell$, in three ratios
-<Cite id="lin2017fpn" />. RetinaNet adds the scales $2^0$, $2^{1/3}$ and $2^{2/3}$ per level, so $A = 9$ on each of
-$P_3$ to $P_7$ <Cite id="lin2017" />. YOLOv2 chose its anchor shapes by $k$-means on the training boxes with the
-distance $1 - \text{IoU}$, settling on $k = 5$ <Cite id="redmon2017" />.
+input pixels, and every cell carries the same $A$ anchors there. Faster R-CNN's region proposal network
+(<Gloss name="rpn" form="short" />) uses $A = 9$ on one map: areas $128^2$, $256^2$ and $512^2$, each in ratios
+$\tfrac12$, 1 and 2 <Cite id="ren2015" />. With a feature pyramid each level takes one size, $32 \cdot 2^{\ell - 2}$ on
+$P_\ell$, in three ratios <Cite id="lin2017fpn" />. RetinaNet adds the scales $2^0$, $2^{1/3}$ and $2^{2/3}$ per level,
+so $A = 9$ on each of $P_3$ to $P_7$ <Cite id="lin2017" />. YOLOv2 chose its anchor shapes by $k$-means on the training
+boxes with the distance $1 - \text{IoU}$, settling on $k = 5$ <Cite id="redmon2017" />.
 
 ### The head
 

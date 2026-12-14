@@ -21,17 +21,17 @@ $AC_k$ counts the arcs that pass over position $k$, that is, arcs with $\min(i, 
 Low-cost Unipotent <NoteLink to="semantic-segmentation">Semantic Segmentation</NoteLink>) divides it by the idealised
 arc curve $IAC_k = 2k(n - k)/n$, its <NoteLink to="expectation">expectation</NoteLink> when neighbours are placed at
 random, to give the corrected arc curve $CAC_k = \min(AC_k / IAC_k, 1)$. Positions where $CAC$ is close to 0 are regime
-boundaries. FLOSS is the online version <Cite id="gharghabi2017" />.
+boundaries. <Gloss name="floss" form="short" /> is the online version <Cite id="gharghabi2017" />.
 </Definition>
 
 ## Problem
 
-Semantic segmentation divides a series into regimes that correspond to different states of the process: walking,
-then running; sleep stage 2, then REM; a machine idling, then loaded. Statistical
+Semantic segmentation divides a series into regimes that correspond to different states of the process: walking, then
+running; sleep stage 2, then REM; a machine idling, then loaded. Statistical
 <NoteLink to="change-point-detection">change-point detection</NoteLink> looks for shifts in a model's parameters, such
 as the mean or variance. Many regime changes preserve both. A switch between two gaits can leave the mean and variance
-of an accelerometer unchanged while changing the shape of every cycle. FLUSS detects changes in shape, needs only the
-subsequence length $m$ and the number of regimes, and reuses the matrix profile index.
+of an accelerometer unchanged while changing the shape of every cycle. <Gloss name="fluss" form="short" /> detects
+changes in shape, needs only the subsequence length $m$ and the number of regimes, and reuses the matrix profile index.
 
 ## Mechanism
 

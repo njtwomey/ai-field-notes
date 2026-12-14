@@ -15,10 +15,11 @@ updated: 2026-12-05
 import { RlhfDiagram } from './RlhfDiagram'
 
 <Definition>
-**Reinforcement learning from human feedback** (RLHF) trains a policy $\pi_{\thetavec}(y \mid x)$ on a task whose
-reward cannot be written down, using human comparisons instead. People compare pairs of behaviours $(y_w, y_l)$ for
-the same input $x$ and say which is better. A reward model $r_\phi(x, y)$ is fitted to these comparisons, and the
-policy is optimised against it with a penalty for moving away from a reference policy $\pi_{\text{ref}}$:
+**Reinforcement learning from human feedback** (<Gloss name="rlhf" form="short" />) trains a policy
+$\pi_{\thetavec}(y \mid x)$ on a task whose reward cannot be written down, using human comparisons instead. People
+compare pairs of behaviours $(y_w, y_l)$ for the same input $x$ and say which is better. A reward model $r_\phi(x, y)$
+is fitted to these comparisons, and the policy is optimised against it with a penalty for moving away from a reference
+policy $\pi_{\text{ref}}$:
 
 $$
 \max_{\thetavec}\ \expect_{x \sim \Dcal,\, y \sim \pi_{\thetavec}(\cdot \mid x)}\brack{r_\phi(x, y)} - \beta\,\expect_x\brack{\KL\paren{\pi_{\thetavec}(\cdot \mid x) \,\|\, \pi_{\text{ref}}(\cdot \mid x)}}

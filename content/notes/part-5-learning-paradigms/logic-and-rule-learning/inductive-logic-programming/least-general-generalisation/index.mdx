@@ -15,11 +15,12 @@ import { LggBuilder } from './LggBuilder'
 
 <Definition>
 A **generalisation** of two terms $s$ and $t$ is a term $g$ with substitutions $\theta_1$ and $\theta_2$ such that
-$g\theta_1 = s$ and $g\theta_2 = t$. The **least general generalisation** $\operatorname{lgg}(s, t)$ is a
-generalisation that every other generalisation is more general than: for each generalisation $g'$ there is a $\sigma$
-with $g'\sigma = \operatorname{lgg}(s, t)$. For clauses, $\operatorname{lgg}(C, D)$ is the most specific clause that
-<NoteLink to="theta-subsumption">θ-subsumes</NoteLink> both $C$ and $D$. Plotkin proved that the lgg of two terms, and
-of two clauses, exists and is unique up to renaming of variables <Cite id="plotkin1972thesis" />.
+$g\theta_1 = s$ and $g\theta_2 = t$. The **least general generalisation** $\operatorname{lgg}(s, t)$ is a generalisation
+that every other generalisation is more general than: for each generalisation $g'$ there is a $\sigma$ with
+$g'\sigma = \operatorname{lgg}(s, t)$. For clauses, $\operatorname{lgg}(C, D)$ is the most specific clause that
+<NoteLink to="theta-subsumption">θ-subsumes</NoteLink> both $C$ and $D$. Plotkin proved that the
+<Gloss name="lgg" form="short" /> of two terms, and of two clauses, exists and is unique up to renaming of variables
+<Cite id="plotkin1972thesis" />.
 </Definition>
 
 ## Problem

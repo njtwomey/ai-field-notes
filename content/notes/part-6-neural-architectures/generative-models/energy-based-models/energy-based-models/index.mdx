@@ -15,8 +15,9 @@ updated: 2026-12-05
 import { EbmTraining } from './EbmTraining'
 
 <Definition>
-An **energy-based model** (EBM) assigns every input $\xvec \in \reals^d$ a scalar **energy** $E_{\thetavec}(\xvec)$,
-computed by any function with parameters $\thetavec$, typically a neural network, and defines the density
+An **energy-based model** (<Gloss name="energy-based-model" form="short" />) assigns every input $\xvec \in \reals^d$ a
+scalar **energy** $E_{\thetavec}(\xvec)$, computed by any function with parameters $\thetavec$, typically a neural
+network, and defines the density
 
 $$
 p_{\thetavec}(\xvec) = \frac{\exp(-E_{\thetavec}(\xvec))}{Z_{\thetavec}}, \qquad Z_{\thetavec} = \int

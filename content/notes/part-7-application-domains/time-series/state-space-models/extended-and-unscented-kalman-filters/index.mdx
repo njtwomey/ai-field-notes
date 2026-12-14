@@ -22,11 +22,11 @@ $$
 $$
 
 with differentiable $f: \reals^d \to \reals^d$ and $h: \reals^d \to \reals^p$. The filtering distribution
-$p(\zvec_t \mid \xvec_{1:t})$ is then not Gaussian. The **extended Kalman filter** (EKF) and the **unscented Kalman
-filter** (UKF) approximate it by a Gaussian $\Gauss(\muvec_{t \mid t}, \Pmat_{t \mid t})$, and apply the
-<NoteLink to="kalman-filter">Kalman filter</NoteLink>'s predict and update steps with approximate moments. The EKF
-obtains the moments by linearising $f$ and $h$. The UKF obtains them by the unscented transform
-<Cite id="julier1997" />.
+$p(\zvec_t \mid \xvec_{1:t})$ is then not Gaussian. The **extended Kalman filter** (<Gloss name="ekf" form="short" />)
+and the **unscented Kalman filter** (<Gloss name="ukf" form="short" />) approximate it by a Gaussian
+$\Gauss(\muvec_{t \mid t}, \Pmat_{t \mid t})$, and apply the <NoteLink to="kalman-filter">Kalman filter</NoteLink>'s
+predict and update steps with approximate moments. The EKF obtains the moments by linearising $f$ and $h$. The UKF
+obtains them by the unscented transform <Cite id="julier1997" />.
 </Definition>
 
 ## The common problem

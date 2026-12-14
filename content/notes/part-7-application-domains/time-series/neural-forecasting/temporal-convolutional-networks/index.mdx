@@ -27,8 +27,8 @@ updated: 2026-12-11
 import { TcnForecast } from './TcnForecast'
 
 <Definition>
-A **temporal convolutional network** (TCN) maps an input sequence $x_0, \dots, x_T$ to an output sequence
-$\hat y_0, \dots, \hat y_T$ of the same length, where each $\hat y_t$ depends only on $x_0, \dots, x_t$
+A **temporal convolutional network** (<Gloss name="tcn" form="short" />) maps an input sequence $x_0, \dots, x_T$ to an
+output sequence $\hat y_0, \dots, \hat y_T$ of the same length, where each $\hat y_t$ depends only on $x_0, \dots, x_t$
 <Cite id="bai2018" />. It is a stack of $n$ residual blocks. Block $i$, for $i = 0, \dots, n-1$, holds two
 <NoteLink to="wavenet-and-causal-convolution">dilated causal convolutions</NoteLink> with kernel size $k$ and dilation
 $2^i$, each followed by weight normalisation, a <Gloss name="relu" /> and dropout, and adds its input to its output. The

@@ -15,11 +15,11 @@ import { Plate } from '../_shared/Plate'
 import { ctr } from '../_shared/plates'
 
 <Definition>
-**Collaborative topic regression** (CTR) is a recommendation model for items that have text, such as scientific articles
-<Cite id="wang2011ctr" />. Each item $j$ has <Gloss name="latent-dirichlet-allocation" /> topic proportions
-$\thetavec_j$ and a latent vector $\vvec_j = \thetavec_j + \epsilonvec_j$ with
-$\epsilonvec_j \sim \Gauss(\zeros, \lambda_v^{-1}\I)$. Each user $i$ has a latent vector
-$\uvec_i \sim \Gauss(\zeros, \lambda_u^{-1}\I)$ in the same $K$-dimensional space. A rating is
+**Collaborative topic regression** (<Gloss name="collaborative-topic-regression" form="short" />) is a recommendation
+model for items that have text, such as scientific articles <Cite id="wang2011ctr" />. Each item $j$ has
+<Gloss name="latent-dirichlet-allocation" /> topic proportions $\thetavec_j$ and a latent vector
+$\vvec_j = \thetavec_j + \epsilonvec_j$ with $\epsilonvec_j \sim \Gauss(\zeros, \lambda_v^{-1}\I)$. Each user $i$ has a
+latent vector $\uvec_i \sim \Gauss(\zeros, \lambda_u^{-1}\I)$ in the same $K$-dimensional space. A rating is
 $r_{ij} \sim \Gauss(\uvec_i\transpose\vvec_j, c_{ij}^{-1})$. The topics explain the text; the offset $\epsilonvec_j$
 captures what the ratings reveal beyond the text.
 </Definition>

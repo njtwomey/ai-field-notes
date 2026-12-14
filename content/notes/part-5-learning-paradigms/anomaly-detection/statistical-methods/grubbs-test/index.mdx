@@ -161,8 +161,9 @@ standard deviations. Report it with the sample size, since its maximum possible 
 
 ## Pitfalls
 
-- **Masking.** Two or more outliers on the same side inflate $s$ and can hide one another, as in the worked example.
-  Use the generalised ESD test or robust scores based on the <Gloss name="mad">median absolute deviation</Gloss>.
+- **Masking.** Two or more outliers on the same side inflate $s$ and can hide one another, as in the worked example. Use
+  the generalised <Gloss name="esd" form="short" /> test or robust scores based on the <Gloss name="mad">median absolute
+  deviation</Gloss>.
 - **Repeated testing.** Applying Grubbs' test again after each rejection, until nothing is rejected, runs a new test at
   level $\alpha$ in each round and inflates the overall error rate. The generalised ESD test fixes the number of rounds
   in advance.

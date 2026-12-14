@@ -14,13 +14,14 @@ updated: 2026-09-27
 import { SaxExplorer } from './SaxExplorer'
 
 <Definition>
-Symbolic aggregate approximation (SAX) <Cite id="lin2003" /> represents a <NoteLink to="time-series">time
-series</NoteLink> $\xvec = (x_1, \dots, x_n)$ by a word of $w$ symbols drawn from an alphabet of size $a$. It
-z-normalises $\xvec$ to mean 0 and <NoteLink to="variance-and-covariance">standard deviation</NoteLink> 1, replaces each
-of $w$ equal segments by its mean (the piecewise aggregate approximation, PAA), and maps each mean to the symbol of the
-interval it falls in. The intervals are cut at the $a - 1$ quantiles of the standard
-<NoteLink to="gaussian-distribution">normal distribution</NoteLink>, so that each symbol is equally likely. A distance
-between two words, MINDIST, lower-bounds the Euclidean distance between the original series <Cite id="lin2007" />.
+Symbolic aggregate approximation (<Gloss name="sax" form="short" />) <Cite id="lin2003" /> represents a
+<NoteLink to="time-series">time series</NoteLink> $\xvec = (x_1, \dots, x_n)$ by a word of $w$ symbols drawn from an
+alphabet of size $a$. It z-normalises $\xvec$ to mean 0 and <NoteLink to="variance-and-covariance">standard
+deviation</NoteLink> 1, replaces each of $w$ equal segments by its mean (the piecewise aggregate approximation, PAA),
+and maps each mean to the symbol of the interval it falls in. The intervals are cut at the $a - 1$ quantiles of the
+standard <NoteLink to="gaussian-distribution">normal distribution</NoteLink>, so that each symbol is equally likely. A
+distance between two words, MINDIST, lower-bounds the Euclidean distance between the original series
+<Cite id="lin2007" />.
 </Definition>
 
 ## Intuition

@@ -32,11 +32,11 @@ $W_1(p_{\text{data}}, p_{\thetavec})$, so the generator minimises an estimate of
 
 The discriminator of a standard <NoteLink to="generative-adversarial-network">GAN</NoteLink> is a classifier. Once real
 and generated samples are separable, a good classifier outputs 1 on the data and 0 on the samples, and it is flat around
-both. Its <NoteLink to="gradient">gradient</NoteLink> tells the generator nothing about where the data are. The WGAN
-critic is not a classifier. It is a potential whose slope is bounded by 1, and its best value separates the two sample
-sets by as much as a slope-1 function can: it rises steadily from the generated samples towards the data. The generator
-follows that slope. The critic's objective is also an estimate of a distance, so it falls as the samples improve, which
-the standard GAN loss does not do.
+both. Its <NoteLink to="gradient">gradient</NoteLink> tells the generator nothing about where the data are. The
+<Gloss name="wgan" form="short" /> critic is not a classifier. It is a potential whose slope is bounded by 1, and its
+best value separates the two sample sets by as much as a slope-1 function can: it rises steadily from the generated
+samples towards the data. The generator follows that slope. The critic's objective is also an estimate of a distance, so
+it falls as the samples improve, which the standard GAN loss does not do.
 
 ## Continuity of $W_1$ versus Jensen–Shannon
 

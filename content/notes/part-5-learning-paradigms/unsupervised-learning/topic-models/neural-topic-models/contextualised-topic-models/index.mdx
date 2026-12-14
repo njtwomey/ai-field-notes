@@ -15,10 +15,11 @@ updated: 2026-09-27
 import { NtmDiagram } from '../_shared/NtmDiagram'
 
 <Definition>
-A **contextualised topic model** (CTM) is a <NoteLink to="prodlda">ProdLDA</NoteLink>
-<NoteLink to="latent-dirichlet-allocation">topic model</NoteLink> whose encoder reads a contextual embedding of the
-document's raw text, produced by a pretrained sentence encoder such as Sentence-BERT (SBERT)
-<Cite id="bianchi2021ctm" /> <Cite id="reimers2019" />. Two variants differ only in the encoder's input:
+A **contextualised topic model** (<Gloss name="contextualised-topic-model" form="short" />) is a
+<NoteLink to="prodlda">ProdLDA</NoteLink> <NoteLink to="latent-dirichlet-allocation">topic model</NoteLink> whose
+encoder reads a contextual embedding of the document's raw text, produced by a pretrained sentence encoder such as
+Sentence-BERT (SBERT) <Cite id="bianchi2021ctm" /> <Cite id="reimers2019" />. Two variants differ only in the encoder's
+input:
 
 - **CombinedTM** concatenates the <NoteLink to="bag-of-words">bag of words</NoteLink> $\wvec_d$ with a projection of the
   sentence embedding $\svec_d$.

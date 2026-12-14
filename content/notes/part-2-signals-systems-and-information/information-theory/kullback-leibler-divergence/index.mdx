@@ -27,10 +27,10 @@ with the conventions $0 \log(0/q) = 0$ and $p \log(p/0) = \infty$ for $p > 0$ <C
 
 ## Meaning
 
-$\log p(x) - \log q(x)$ is how much more probable $x$ is under $p$ than under $q$. The KL divergence averages this over
-draws from $p$. If $p$ generates the data and $q$ is a model, $\KL(p \,\|\, q)$ is the expected extra log-loss per
-observation from predicting with $q$ instead of $p$. In coding terms it is the expected number of extra bits needed to
-encode samples from $p$ with a code designed for $q$ <Cite id="cover2006" />; see the
+$\log p(x) - \log q(x)$ is how much more probable $x$ is under $p$ than under $q$. The <Gloss name="kl" form="short" />
+divergence averages this over draws from $p$. If $p$ generates the data and $q$ is a model, $\KL(p \,\|\, q)$ is the
+expected extra log-loss per observation from predicting with $q$ instead of $p$. In coding terms it is the expected
+number of extra bits needed to encode samples from $p$ with a code designed for $q$ <Cite id="cover2006" />; see the
 <NoteLink to="source-coding-theorem">source coding theorem</NoteLink>.
 
 It splits into <NoteLink to="cross-entropy-and-perplexity">cross-entropy</NoteLink> minus

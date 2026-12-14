@@ -55,9 +55,10 @@ $$
 $$
 
 The variance exceeds the mean whenever $\pi > 0$, so a ZIP model is overdispersed relative to a Poisson with the same
-mean. The extra variance comes entirely from the zeros, which is what distinguishes it from the negative binomial,
-whose extra variance $\alpha\mu^2$ spreads over all counts. Replacing the Poisson by a negative binomial gives the
-zero-inflated negative binomial (ZINB), for data with excess zeros and overdispersed positive counts.
+mean. The extra variance comes entirely from the zeros, which is what distinguishes it from the negative binomial, whose
+extra variance $\alpha\mu^2$ spreads over all counts. Replacing the Poisson by a negative binomial gives the
+zero-inflated negative binomial (<Gloss name="zinb" form="short" />), for data with excess zeros and overdispersed
+positive counts.
 
 <Derivation title="Mean and variance of the zero-inflated Poisson">
 Let $s \sim \Bern(1 - \pi)$ and $c \sim \Poisson(\mu)$ independently, and $y = sc$. Then

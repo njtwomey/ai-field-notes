@@ -186,7 +186,8 @@ counts that made the certainty-equivalent agent rest make R-max explore.
 **A UCB-VI bonus.** With $b(s, a) = cH/\sqrt{N(s, a)}$, $c = 0.1$ and $H = 3$, the pair (0, L) gets
 $0.3/\sqrt{10} = 0.095$, (0, R) gets $0.3/\sqrt 5 = 0.134$, (1, R) gets $0.3/\sqrt 2 = 0.212$ and (1, L) gets 0.3. The
 rarely tried pairs at state 1 now carry the largest bonuses. Backward induction on the estimates plus bonuses gives
-$\tilde Q_1(0, \mathrm{R}) = 0.540$ against $\tilde Q_1(0, \mathrm{L}) = 0.435$, so UCB-VI also swims right.
+$\tilde Q_1(0, \mathrm{R}) = 0.540$ against $\tilde Q_1(0, \mathrm{L}) = 0.435$, so <Gloss name="ucbvi" form="short" />
+also swims right.
 
 ## On RiverSwim
 

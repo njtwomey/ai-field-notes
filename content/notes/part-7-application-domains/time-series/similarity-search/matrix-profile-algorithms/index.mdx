@@ -18,10 +18,10 @@ import { AnytimeConvergence } from './AnytimeConvergence'
 A <NoteLink to="matrix-profile">matrix profile</NoteLink> algorithm computes, for a series $x_1, \dots, x_n$ and
 subsequence length $m$, the minimum of every row of the $N \times N$ z-normalised distance matrix $d(i, j)$, with
 $N = n - m + 1$ and entries within an exclusion zone $\abs{i - j} \le e$ ignored. The algorithms differ in the order in
-which they visit the $O(N^2)$ entries and in how they compute each entry. STAMP visits whole rows in random order
-<Cite id="yeh2016" />; STOMP visits rows in order, updating each from the last <Cite id="zhu2016" />; SCRIMP visits
-diagonals in random order <Cite id="zhu2018" />; SCAMP visits diagonals in parallel tiles with a numerically stable
-update <Cite id="zimmerman2019" />.
+which they visit the $O(N^2)$ entries and in how they compute each entry. <Gloss name="stamp" form="short" /> visits
+whole rows in random order <Cite id="yeh2016" />; STOMP visits rows in order, updating each from the last
+<Cite id="zhu2016" />; SCRIMP visits diagonals in random order <Cite id="zhu2018" />; SCAMP visits diagonals in parallel
+tiles with a numerically stable update <Cite id="zimmerman2019" />.
 </Definition>
 
 ## Problem

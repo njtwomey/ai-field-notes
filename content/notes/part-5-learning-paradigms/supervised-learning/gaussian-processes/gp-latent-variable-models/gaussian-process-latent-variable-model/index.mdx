@@ -15,12 +15,12 @@ import { DualModels } from './DualModels'
 import { LatentFit } from '../_shared/LatentFit'
 
 <Definition>
-The Gaussian process latent variable model (GP-LVM) explains $N$ observations $\yvec_1, \dots, \yvec_N \in \reals^D$,
-stacked as the rows of $\Ymat \in \reals^{N \times D}$, through $N$ unobserved latent points $\xvec_n \in \reals^Q$ with
-$Q < D$, stacked as $\Xmat \in \reals^{N \times Q}$ <Cite id="lawrence2004" /> <Cite id="lawrence2005" />. Each output
-dimension $d$ is an independent draw $f_d \sim \GP(0, k)$ evaluated at the latent points, plus Gaussian noise:
-$y_{nd} = f_d(\xvec_n) + \varepsilon_{nd}$ with $\varepsilon_{nd} \sim \Gauss(0, \sigma^2)$. Integrating out the
-functions gives
+The Gaussian process latent variable model (<Gloss name="gp-lvm" form="short" />) explains $N$ observations
+$\yvec_1, \dots, \yvec_N \in \reals^D$, stacked as the rows of $\Ymat \in \reals^{N \times D}$, through $N$ unobserved
+latent points $\xvec_n \in \reals^Q$ with $Q < D$, stacked as $\Xmat \in \reals^{N \times Q}$ <Cite id="lawrence2004" />
+<Cite id="lawrence2005" />. Each output dimension $d$ is an independent draw $f_d \sim \GP(0, k)$ evaluated at the
+latent points, plus Gaussian noise: $y_{nd} = f_d(\xvec_n) + \varepsilon_{nd}$ with
+$\varepsilon_{nd} \sim \Gauss(0, \sigma^2)$. Integrating out the functions gives
 
 $$
 p(\Ymat \mid \Xmat, \thetavec) = \prod_{d=1}^{D} \Gauss\paren{\yvec_{:,d} \mid \zeros, \Kmat}, \qquad

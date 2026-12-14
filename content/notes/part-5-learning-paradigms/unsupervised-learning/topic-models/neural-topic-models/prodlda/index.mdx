@@ -17,9 +17,10 @@ import { LaplaceDirichlet } from './LaplaceDirichlet'
 import { MixtureVsProduct } from './MixtureVsProduct'
 
 <Definition>
-**Autoencoding variational inference for topic models** (AVITM) fits <NoteLink to="latent-dirichlet-allocation">latent
-Dirichlet allocation</NoteLink> with an encoder network, as in a <Gloss name="vae">variational autoencoder</Gloss>
-<Cite id="srivastava2017prodlda" />. It makes three changes to LDA's inference:
+**Autoencoding variational inference for topic models** (<Gloss name="avitm" form="short" />) fits
+<NoteLink to="latent-dirichlet-allocation">latent Dirichlet allocation</NoteLink> with an encoder network, as in a
+<Gloss name="vae">variational autoencoder</Gloss> <Cite id="srivastava2017prodlda" />. It makes three changes to LDA's
+inference:
 
 1. The topic assignments $z_{dn}$ are summed out, leaving the topic proportions $\thetavec_d$ as the only latent
    variable per document.

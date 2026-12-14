@@ -14,7 +14,7 @@ updated: 2026-12-05
 import { LatentWidthSweep } from './LatentWidthSweep'
 
 <Definition>
-For the hidden state $\hvec_t \in \reals^{d}$ of token $t$, MLA computes a latent vector
+For the hidden state $\hvec_t \in \reals^{d}$ of token $t$, <Gloss name="mla" form="short" /> computes a latent vector
 $\cvec_t = \Wmat^{DKV} \hvec_t \in \reals^{d_c}$ and, for each head $i$ of width $d_h$, keys and values
 $$
 \kvec^{C}_{t,i} = \Wmat^{UK}_i \cvec_t, \qquad \vvec_{t,i} = \Wmat^{UV}_i \cvec_t,

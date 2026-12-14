@@ -33,8 +33,9 @@ updated: 2026-09-27
 import { TftDiagram } from './TftDiagram'
 
 <Definition>
-The **temporal fusion transformer** (TFT) is a direct multi-horizon forecaster <Cite id="lim2021" />. At forecast time
-$t$ it outputs <NoteLink to="probabilistic-forecasting">quantile forecasts</NoteLink>
+The **temporal fusion transformer** (<Gloss name="tft" form="short" />) is a direct multi-horizon forecaster
+<Cite id="lim2021" />. At forecast time $t$ it outputs <NoteLink to="probabilistic-forecasting">quantile
+forecasts</NoteLink>
 
 $$
 \hat y_i(q, t, \tau) = f_q\paren{\tau,\ y_{i,t-k:t},\ \zvec_{i,t-k:t},\ \xvec_{i,t-k:t+\tau},\ \svec_i}

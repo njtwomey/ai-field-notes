@@ -14,9 +14,9 @@ updated: 2026-12-11
 import { KanEdges } from './KanEdges'
 
 <Definition>
-A **Kolmogorov-Arnold network** (KAN) of shape $[n_0, n_1, \dots, n_L]$ maps $\xvec \in \reals^{n_0}$ to
-$\reals^{n_L}$ through layers of nodes $x_{l,i}$, $i = 1, \dots, n_l$, with $x_{0,i} = x_i$. Every edge from node $i$
-of layer $l$ to node $j$ of layer $l + 1$ carries its own learnable function of one variable $\phi_{l,j,i} : \reals
+A **Kolmogorov-Arnold network** (<Gloss name="kan" form="short" />) of shape $[n_0, n_1, \dots, n_L]$ maps
+$\xvec \in \reals^{n_0}$ to $\reals^{n_L}$ through layers of nodes $x_{l,i}$, $i = 1, \dots, n_l$, with $x_{0,i} = x_i$.
+Every edge from node $i$ of layer $l$ to node $j$ of layer $l + 1$ carries its own learnable function of one variable $\phi_{l,j,i} : \reals
 \to \reals$, and every node sums what its incoming edges deliver:
 
 $$

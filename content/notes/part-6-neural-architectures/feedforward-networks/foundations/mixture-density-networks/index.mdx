@@ -15,8 +15,8 @@ import { MdnExplorer } from './MdnExplorer'
 import { VarianceCollapse } from './VarianceCollapse'
 
 <Definition>
-A **mixture density network** (MDN) <Cite id="bishop1994" /> is a neural network that maps an input $\xvec \in \reals^M$
-to the parameters of a mixture of $K$ Gaussians over the target $\yvec \in \reals^D$:
+A **mixture density network** (<Gloss name="mdn" form="short" />) <Cite id="bishop1994" /> is a neural network that maps
+an input $\xvec \in \reals^M$ to the parameters of a mixture of $K$ Gaussians over the target $\yvec \in \reals^D$:
 
 $$
 p(\yvec \mid \xvec) = \sum_{k=1}^K \pi_k(\xvec) \, \Gauss\big(\yvec \mid \muvec_k(\xvec), \, \sigma_k^2(\xvec)\Imat\big).

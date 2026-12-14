@@ -18,7 +18,7 @@ import { KlBounds } from './KlBounds'
 **KL-UCB** is an index policy for a $K$-armed bandit with rewards in $[0, 1]$. Write
 $\operatorname{kl}(p, q) = p\log\frac{p}{q} + (1 - p)\log\frac{1 - p}{1 - q}$ for the <Gloss name="kl">KL
 divergence</Gloss> between <NoteLink to="bernoulli-distribution">Bernoulli distributions</NoteLink> with means $p$ and
-$q$. After pulling each arm once, KL-UCB pulls in round $t$ the arm with the largest index
+$q$. After pulling each arm once, <Gloss name="kl-ucb" form="short" /> pulls in round $t$ the arm with the largest index
 
 $$
 U_i(t) = \max\set{q \in [\hat\mu_i, 1] : N_i \operatorname{kl}(\hat\mu_i, q) \le \log t + c\log\log t},

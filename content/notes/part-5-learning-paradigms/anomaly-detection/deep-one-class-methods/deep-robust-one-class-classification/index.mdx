@@ -13,13 +13,13 @@ updated: 2026-09-27
 ---
 
 <Definition>
-Deep robust one-class classification (DROCC), introduced by Goyal and colleagues <Cite id="goyal2020" />, assumes that
-normal data lie on a low-dimensional manifold that the training set samples densely, so that points a small distance $r$
-away from every training point are anomalous. It trains a network $f_\theta : \reals^D \to \reals$ as a binary
-classifier: training points are positives, and synthetic points generated near them, at distance between $r$ and
-$\gamma r$ with $\gamma \ge 1$, are negatives. The negatives are chosen adversarially, as the points in that shell that
-the current classifier finds most normal. The classifier's output is the <NoteLink to="anomaly-detection">anomaly
-score</NoteLink>.
+Deep robust one-class classification (<Gloss name="drocc" form="short" />), introduced by Goyal and colleagues
+<Cite id="goyal2020" />, assumes that normal data lie on a low-dimensional manifold that the training set samples
+densely, so that points a small distance $r$ away from every training point are anomalous. It trains a network
+$f_\theta : \reals^D \to \reals$ as a binary classifier: training points are positives, and synthetic points generated
+near them, at distance between $r$ and $\gamma r$ with $\gamma \ge 1$, are negatives. The negatives are chosen
+adversarially, as the points in that shell that the current classifier finds most normal. The classifier's output is the
+<NoteLink to="anomaly-detection">anomaly score</NoteLink>.
 </Definition>
 
 ## Intuition

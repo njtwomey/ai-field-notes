@@ -16,10 +16,10 @@ import { BoltzmannArchitectures } from '../_shared/Diagrams'
 import { RbmTrainer } from './RbmTrainer'
 
 <Definition>
-A **restricted Boltzmann machine** (RBM) has $V$ visible units $\vvec \in \set{0,1}^V$ and $H$ hidden units
-$\hvec \in \set{0,1}^H$, a weight matrix $\Wmat \in \reals^{V \times H}$ that joins every visible unit to every hidden
-unit, and biases $\bvec$ and $\cvec$. There are no connections within a layer. The energy and the joint distribution
-are
+A **restricted Boltzmann machine** (<Gloss name="restricted-boltzmann-machine" form="short" />) has $V$ visible units
+$\vvec \in \set{0,1}^V$ and $H$ hidden units $\hvec \in \set{0,1}^H$, a weight matrix $\Wmat \in \reals^{V \times H}$
+that joins every visible unit to every hidden unit, and biases $\bvec$ and $\cvec$. There are no connections within a
+layer. The energy and the joint distribution are
 
 $$
 E(\vvec, \hvec) = -\bvec^\top\vvec - \cvec^\top\hvec - \vvec^\top\Wmat\hvec, \qquad p(\vvec, \hvec) =

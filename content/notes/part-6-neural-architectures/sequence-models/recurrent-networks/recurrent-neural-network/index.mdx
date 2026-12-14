@@ -14,8 +14,8 @@ updated: 2026-12-06
 import { UnrolledState } from './UnrolledState'
 
 <Definition>
-A recurrent neural network (RNN) maps a sequence $\xvec_1, \dots, \xvec_T$ with $\xvec_t \in \reals^m$ to hidden states
-$\hvec_t \in \reals^n$ by the recurrence
+A recurrent neural network (<Gloss name="rnn" form="short" />) maps a sequence $\xvec_1, \dots, \xvec_T$ with
+$\xvec_t \in \reals^m$ to hidden states $\hvec_t \in \reals^n$ by the recurrence
 $$
 \hvec_t = \phi\paren{\Wmat \hvec_{t-1} + \Umat \xvec_t + \bvec}, \qquad \hvec_0 = \zeros,
 $$

@@ -31,11 +31,11 @@ Values are not rotated <Cite id="su2021" />.
 ## Intuition
 
 A <NoteLink to="sinusoidal-positional-encoding">sinusoidal encoding</NoteLink> assigns each position a set of angles:
-pair $i$ of $\pvec_t$ has angle $\omega_i t$. RoPE uses the same angles but, instead of adding $\pvec_t$ to the token
-vector, rotates the query and the key themselves. The dot product of two vectors depends only on their lengths and the
-angle between them. Turning the query by $m\theta_i$ and the key by $n\theta_i$ changes the angle between them by
-$(n - m)\theta_i$, whatever $m$ and $n$ are. The score therefore depends on how far apart the two tokens are, not on
-where they are.
+pair $i$ of $\pvec_t$ has angle $\omega_i t$. <Gloss name="rope" form="short" /> uses the same angles but, instead of
+adding $\pvec_t$ to the token vector, rotates the query and the key themselves. The dot product of two vectors depends
+only on their lengths and the angle between them. Turning the query by $m\theta_i$ and the key by $n\theta_i$ changes
+the angle between them by $(n - m)\theta_i$, whatever $m$ and $n$ are. The score therefore depends on how far apart the
+two tokens are, not on where they are.
 
 ## Derivation
 

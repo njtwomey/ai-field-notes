@@ -66,8 +66,9 @@ r_t^2 = \omega + \sum_{i=1}^q \alpha_i r_{t-i}^2 + \nu_t.
 $$
 
 The squared returns follow an <NoteLink to="autoregressive-model">AR($q$)</NoteLink> with innovations $\nu_t$. Their
-autocorrelation at lag $k$ in an ARCH(1) is $\alpha_1^k$, when the fourth moment exists. The shocks $\nu_t$ are
-heteroscedastic, so this AR representation gives the autocorrelations but not an efficient estimator.
+autocorrelation at lag $k$ in an <Gloss name="arch" form="short" />(1) is $\alpha_1^k$, when the fourth moment exists.
+The shocks $\nu_t$ are heteroscedastic, so this AR representation gives the autocorrelations but not an efficient
+estimator.
 
 <Derivation title="Kurtosis of ARCH(1)">
 Take $q = 1$, write $\alpha = \alpha_1$ and $m_2 = \expect[r_t^2] = \omega / (1 - \alpha)$. The fourth moment is

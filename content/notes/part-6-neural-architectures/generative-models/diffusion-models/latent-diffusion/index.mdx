@@ -15,11 +15,11 @@ import { LatentDiffusionDiagram } from './LatentDiffusionDiagram'
 import { LatentScale } from './LatentScale'
 
 <Definition>
-A **latent diffusion model** (LDM) is a two-stage generative model <Cite id="rombach2022" />. An encoder $\Ecal$ maps an
-image $\xvec \in \reals^{H \times W \times 3}$ to a latent $\zvec = \Ecal(\xvec) \in \reals^{h \times w \times c}$ with
-$h = H/f$ and $w = W/f$ for a downsampling factor $f$, and a decoder $\Dcal$ maps latents back to images. A
-<NoteLink to="denoising-diffusion-probabilistic-models">diffusion model</NoteLink> is then trained on the latents with
-the noise-prediction loss
+A **latent diffusion model** (<Gloss name="ldm" form="short" />) is a two-stage generative model
+<Cite id="rombach2022" />. An encoder $\Ecal$ maps an image $\xvec \in \reals^{H \times W \times 3}$ to a latent
+$\zvec = \Ecal(\xvec) \in \reals^{h \times w \times c}$ with $h = H/f$ and $w = W/f$ for a downsampling factor $f$, and
+a decoder $\Dcal$ maps latents back to images. A <NoteLink to="denoising-diffusion-probabilistic-models">diffusion
+model</NoteLink> is then trained on the latents with the noise-prediction loss
 
 $$
 L = \expect_{\zvec = \Ecal(\xvec),\, \yvec,\, \epsilonvec,\, t}\brack{\norm{\epsilonvec -

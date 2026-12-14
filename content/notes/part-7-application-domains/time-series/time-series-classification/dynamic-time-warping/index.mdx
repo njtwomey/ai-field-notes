@@ -13,9 +13,10 @@ updated: 2026-09-27
 import { DtwAlignmentExplorer } from './DtwAlignmentExplorer'
 
 <Definition>
-For series $\avec = (a_1, \dots, a_n)$ and $\bvec = (b_1, \dots, b_m)$, a warping path is a sequence of
-index pairs $(i_1, j_1), \dots, (i_K, j_K)$ that starts at $(1, 1)$, ends at $(n, m)$, and at each step increases $i$,
-$j$ or both by exactly 1. The dynamic time warping (DTW) distance is the smallest total cost over all warping paths,
+For series $\avec = (a_1, \dots, a_n)$ and $\bvec = (b_1, \dots, b_m)$, a warping path is a sequence of index pairs
+$(i_1, j_1), \dots, (i_K, j_K)$ that starts at $(1, 1)$, ends at $(n, m)$, and at each step increases $i$, $j$ or both
+by exactly 1. The dynamic time warping (<Gloss name="dtw" form="short" />) distance is the smallest total cost over all
+warping paths,
 
 $$
 \mathrm{DTW}(\avec, \bvec) = \min_{\text{paths}} \sqrt{\sum_{k=1}^{K} \paren{a_{i_k} - b_{j_k}}^2}.
