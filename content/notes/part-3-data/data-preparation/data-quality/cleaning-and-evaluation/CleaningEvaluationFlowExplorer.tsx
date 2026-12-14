@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, useParams, Select } from 'omai-render/react'
+import { FigureFrame, Select, useParams, useTokens } from 'omai-render/react'
 
 type PipelineDesign = 'valid' | 'global_clean' | 'manual_test_clean'
 
@@ -11,6 +11,7 @@ const PIPELINE_DESIGN_OPTIONS: { value: PipelineDesign; label: string }[] = [
 
 export function CleaningEvaluationFlowExplorer() {
   const { values, set } = useParams({ pipelineDesign: 'valid' as PipelineDesign })
+  const t = useTokens()
 
   const results = useMemo(() => {
     if (values.pipelineDesign === 'valid') {
@@ -103,7 +104,7 @@ export function CleaningEvaluationFlowExplorer() {
                 style={{
                   padding: '6px 8px',
                   fontWeight: 600,
-                  color: results.isSound ? '#16a34a' : '#ef4444',
+                  color: results.isSound ? t.tab2 : t.tab7,
                 }}
               >
                 {results.optimismGap} {results.isSound ? '(Reliable)' : '(Unreliable / Severe Overfitting)'}

@@ -13,7 +13,7 @@ type Treatment = 'none' | 'remove' | 'winsorize' | 'huber'
 const TREATMENT_OPTIONS: { value: Treatment; label: string }[] = [
   { value: 'none', label: 'unadjusted OLS (keep raw outliers)' },
   { value: 'remove', label: 'trimming (remove points > threshold)' },
-  { value: 'winsorize', label: 'winsorising (clip to 95th percentile)' },
+  { value: 'winsorize', label: 'winsorising (clip to the 10th and 90th percentiles)' },
   { value: 'huber', label: 'robust Huber M-estimator' },
 ]
 
@@ -45,9 +45,11 @@ export function OutlierTreatmentExplorer() {
     // Identify outliers via univariate threshold or residual
     const isOutlier = rawX.map((_, i) => i >= SAMPLE_SIZE - 5)
 
-    // Compute 95th percentile cutoff for Y
+    // Winsorising cutoffs: the 10th and 90th percentiles of Y (the five errors are 8% of the sample, so a 5% cap
+    // would still sit among them)
     const sortedY = [...rawY].sort((a, b) => a - b)
-    const lowerCut = sortedY[Math.floor(0.08 * sortedY.length)]
+    const lowerCut = sortedY[Math.floor(0.1 * sortedY.length)]
+    const upperCut = sortedY[Math.ceil(0.9 * sortedY.length) - 1]
 
     // Apply treatment to data
     const fitX: number[] = []
@@ -61,8 +63,7 @@ export function OutlierTreatmentExplorer() {
         }
       } else if (values.treatment === 'winsorize') {
         fitX.push(rawX[i])
-        // Clip Y to lower cutoff
-        fitY.push(Math.max(lowerCut, rawY[i]))
+        fitY.push(Math.min(upperCut, Math.max(lowerCut, rawY[i])))
       } else {
         fitX.push(rawX[i])
         fitY.push(rawY[i])
@@ -84,7 +85,7 @@ export function OutlierTreatmentExplorer() {
     const fitLine = curveX.map((x) => intercept + slope * x)
 
     const cleanX = rawX.slice(0, SAMPLE_SIZE - 5)
-    const cleanY = rawY.slice(0, SAMPLE_SIZE - 5)
+    const cleanY = values.treatment === 'winsorize' ? fitY.slice(0, SAMPLE_SIZE - 5) : rawY.slice(0, SAMPLE_SIZE - 5)
     const outX = rawX.slice(SAMPLE_SIZE - 5)
     const outY = values.treatment === 'winsorize' ? fitY.slice(SAMPLE_SIZE - 5) : rawY.slice(SAMPLE_SIZE - 5)
 
@@ -144,7 +145,7 @@ export function OutlierTreatmentExplorer() {
       width="fill"
       height="auto"
       title="Impact of outlier treatments on linear regression geometry"
-      caption="Fifty-five points on the line $Y = X$ with noise of standard deviation 0.4 (blue), and five gross errors near $X = 2$ placed the chosen distance below zero (orange), with the true line (green, dashed) and the fitted line (orange for ordinary least squares, blue for the treatments). Least squares weighs each residual by its square, so the five errors pull the slope from 1 to about 0.44 at the default distance of 6. Trimming deletes the five errors and recovers the slope. The Huber M-estimator penalises large residuals linearly and keeps every row. Winsorising caps the target at its 8th percentile, which here is the highest of the five errors, so it barely changes the fit."
+      caption="Fifty-five points on the line $Y = X$ with noise of standard deviation 0.4 (blue), and five gross errors near $X = 2$ placed the chosen distance below zero (orange), with the true line (green, dashed) and the fitted line (orange for ordinary least squares, blue for the treatments). Least squares weighs each residual by its square, so the five errors pull the slope from 1 to about 0.4 at the default distance of 6. Trimming deletes the five errors and recovers the slope. The Huber M-estimator penalises large residuals linearly and keeps every row. Winsorising caps the target at its 10th and 90th percentiles, which lifts the five errors to the inliers' lowest values near $Y = -2.3$: the slope recovers to about 0.63 whatever the distance, because the capped points still sit far below the line at $X \approx 2$."
       controls={
         <>
           <Select
@@ -172,8 +173,8 @@ export function OutlierTreatmentExplorer() {
         </>
       }
       readouts={[
-        { label: 'fitted slope β̂', value: results.slope.toFixed(3) },
-        { label: 'slope error |β̂ − 1.0|', value: results.slopeError.toFixed(3) },
+        { label: 'fitted slope $\\hat\\beta$', value: results.slope.toFixed(3) },
+        { label: 'slope error $|\\hat\\beta - 1|$', value: results.slopeError.toFixed(3) },
         { label: 'retained sample N', value: `${results.retainedCount} / ${SAMPLE_SIZE}` },
         {
           label: 'treatment status',

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-import { Generator } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 type DatasetQuality = 'random' | 'medium' | 'expert'
@@ -28,7 +28,7 @@ export function OfflineRLDatasetsVisualizer() {
   })
 
   const results = useMemo(() => {
-    const rng = new Generator(49)
+    const rng = new Generator(keyFromPath(49))
     const N = 80
     const dataS: number[] = []
     const dataA: number[] = []
@@ -42,10 +42,8 @@ export function OfflineRLDatasetsVisualizer() {
         a = item(rng.normal([], 0, 1.2))
       } else if (state.datasetQuality === 'medium') {
         // Suboptimal behavior: flat action or offset
-        // Suboptimal behavior: flat action or offset
         a = 0.4 * Math.sin(s) + item(rng.normal([], 0.3, 0.25))
       } else {
-        // Expert: tight around optimal sin(s)
         // Expert: tight around optimal sin(s)
         a = Math.sin(s) + item(rng.normal([], 0, 0.08))
       }
@@ -54,66 +52,50 @@ export function OfflineRLDatasetsVisualizer() {
       dataA.push(Math.max(-2.2, Math.min(2.2, a)))
     }
 
-    // Evaluate learned policy across state domain [-2.5, 2.5]
+    // Evaluate the learned policy across the state domain [-2.5, 2.5]. Standard Q-learning acts greedily on values
+    // that are extrapolated, and too high, outside the data; CQL's penalty of weight alpha pulls the policy from that
+    // greedy action back to the behaviour policy's mean action by the factor 1 / (1 + alpha).
+    const behaviour = (s: number) =>
+      state.datasetQuality === 'random' ? 0 : state.datasetQuality === 'medium' ? 0.4 * Math.sin(s) + 0.3 : Math.sin(s)
     const evalS: number[] = []
     const policyA: number[] = []
     const optimalA: number[] = []
-
-    let maxOodSpike = 0
-    let expectedReturn = 0
-
-    for (let s = -2.5; s <= 2.55; s += 0.1) {
+    for (let i = 0; i <= 50; i++) {
+      const s = -2.5 + i * 0.1
       evalS.push(s)
       const opt = Math.sin(s)
       optimalA.push(opt)
 
-      let pol = 0
-      if (state.estimator === 'standard_q') {
-        if (state.datasetQuality === 'expert') {
-          // At edge of narrow support, standard Q exploits spurious extrapolation spikes
-          // At edge of narrow support, standard Q exploits spurious extrapolation spikes
-          if (Math.abs(s) > 1.2) {
-            pol = Math.sign(s) * 2.1 // Out of distribution hallucination!
-            maxOodSpike = 14.5
-          } else {
-            pol = opt
-          }
-        } else if (state.datasetQuality === 'medium') {
-          pol = 0.4 * Math.sin(s) + 0.3 + (Math.abs(s) > 1.5 ? 1.8 : 0)
-          maxOodSpike = 8.2
-        } else {
-          pol = item(rng.normal([], 0, 0.8))
-          maxOodSpike = 11.0
-        }
+      let greedy: number
+      if (state.datasetQuality === 'expert') {
+        // At the edge of the narrow support, the greedy policy exploits spurious extrapolation spikes
+        greedy = Math.abs(s) > 1.2 ? Math.sign(s) * 2.1 : opt
+      } else if (state.datasetQuality === 'medium') {
+        greedy = 0.4 * Math.sin(s) + 0.3 + (Math.abs(s) > 1.5 ? 1.8 : 0)
       } else {
-        // CQL penalizes OOD values: stays strictly within behavioral support
-        // CQL penalizes OOD values: stays strictly within behavioral support
-        if (state.datasetQuality === 'expert') {
-          pol = opt // Expert policy successfully extracted
-          maxOodSpike = 0.4 / state.conservatismAlpha
-        } else if (state.datasetQuality === 'medium') {
-          pol = 0.4 * Math.sin(s) + 0.25
-          maxOodSpike = 0.8 / state.conservatismAlpha
-        } else {
-          pol = 0.1 * Math.sin(s)
-          maxOodSpike = 1.2 / state.conservatismAlpha
-        }
+        greedy = item(rng.normal([], 0, 0.8))
       }
-
+      const pol =
+        state.estimator === 'standard_q'
+          ? greedy
+          : behaviour(s) + (greedy - behaviour(s)) / (1 + state.conservatismAlpha)
       policyA.push(Math.max(-2.2, Math.min(2.2, pol)))
     }
 
-    let coveragePct = 65
-    if (state.datasetQuality === 'random') {
-      coveragePct = 92
-      expectedReturn = state.estimator === 'cql' ? 42.0 : 18.0
-    } else if (state.datasetQuality === 'medium') {
-      coveragePct = 55
-      expectedReturn = state.estimator === 'cql' ? 71.5 : 44.0
-    } else {
-      coveragePct = 25
-      expectedReturn = state.estimator === 'cql' ? 96.0 : 52.0
-    }
+    // Read the summaries off the drawn data: the logged actions at states within 0.1 of each evaluated state
+    const nearby = (s: number) => dataA.filter((_, j) => Math.abs(dataS[j] - s) <= 0.1)
+    // Coverage: the share of states at which some logged action is within 0.3 of the optimal action
+    const coveragePct =
+      (100 * evalS.filter((s, i) => nearby(s).some((a) => Math.abs(a - optimalA[i]) <= 0.3)).length) / evalS.length
+    // Out-of-distribution gap: the largest distance from the policy's action to the nearest logged action
+    const maxOodGap = Math.max(
+      ...evalS
+        .map((s, i) => Math.min(...nearby(s).map((a) => Math.abs(a - policyA[i])), Infinity))
+        .filter(Number.isFinite),
+    )
+    // Return: 100 times the mean per-step reward exp(-(a - a*)^2)
+    const expectedReturn =
+      (100 * policyA.reduce((sum, a, i) => sum + Math.exp(-((a - optimalA[i]) ** 2)), 0)) / policyA.length
 
     return {
       dataS,
@@ -123,7 +105,7 @@ export function OfflineRLDatasetsVisualizer() {
       optimalA,
       coveragePct,
       expectedReturn,
-      maxOodSpike,
+      maxOodGap,
     }
   }, [state.datasetQuality, state.estimator, state.conservatismAlpha])
 
@@ -176,7 +158,7 @@ export function OfflineRLDatasetsVisualizer() {
       width="fill"
       height="auto"
       title="Offline reinforcement learning: dataset behavioral coverage, OOD extrapolation, and conservatism"
-      caption="Logged state-action pairs of an offline dataset (green), for three datasets chosen with the selector, with the optimal policy $a^*(s) = \sin s$ (orange, dashed) and the policy learned from the data (blue), from illustrative rules. Standard Q-learning picks actions outside the data's support, where its value estimates are extrapolated and too high: with expert data its policy jumps to extreme actions wherever $|s| > 1.2$. Conservative Q-learning (CQL) penalises the values of actions outside the data and keeps its policy near the logged actions; with expert data it recovers the optimal policy. The penalty weight $\alpha$ changes only the readouts."
+      caption="Logged state-action pairs of an offline dataset (green), for three datasets chosen with the selector, with the optimal policy $a^*(s) = \sin s$ (orange, dashed) and the policy learned from the data (blue), from illustrative rules. Standard Q-learning picks actions outside the data's support, where its value estimates are extrapolated and too high: with expert data its policy jumps to extreme actions wherever $|s| > 1.2$. Conservative Q-learning (CQL) penalises the values of actions outside the data with weight $\alpha$, which here pulls the greedy action back towards the logged actions by the factor $1 / (1 + \alpha)$; the larger $\alpha$, the closer the policy stays to the data, and with expert data it approaches the optimal policy. The readouts are read off the plot: the share of states whose logged actions include one within 0.3 of optimal, the largest distance from the policy to a logged action at a nearby state, and the return as 100 times the mean reward $e^{-(a - a^*)^2}$ over the states."
       controls={
         <>
           <Select
@@ -202,19 +184,9 @@ export function OfflineRLDatasetsVisualizer() {
         </>
       }
       readouts={[
-        { label: 'behavioral coverage', value: `${results.coveragePct}% state-action support` },
-        {
-          label: 'OOD extrapolation error',
-          value:
-            state.estimator === 'standard_q'
-              ? `Severe (+${results.maxOodSpike.toFixed(1)} Q-error)`
-              : `Bounded (+${results.maxOodSpike.toFixed(2)} Q-error)`,
-        },
+        { label: 'states with a near-optimal logged action', value: `${results.coveragePct.toFixed(0)}%` },
+        { label: 'largest gap from a logged action', value: results.maxOodGap.toFixed(2) },
         { label: 'expected deployment return', value: `${results.expectedReturn.toFixed(1)} / 100` },
-        {
-          label: 'policy extraction safety',
-          value: state.estimator === 'cql' ? 'Conservative & Grounded' : 'Catastrophic OOD Hallucination',
-        },
       ]}
     >
       <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />

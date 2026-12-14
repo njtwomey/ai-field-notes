@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, useParams, Select } from 'omai-render/react'
+import { FigureFrame, Select, useParams, useTokens } from 'omai-render/react'
 
 interface RawItem {
   rawCategory: string
@@ -37,10 +37,6 @@ export function ValueStandardisationVisualizer() {
           date: item.rawDate,
           isVariant: true,
         })),
-        uniqueCategories: 5,
-        priceCurrencies: '3 currencies (USD, EUR, GBP)',
-        weightUnits: '3 units (kg, lbs, g)',
-        dateFormats: '4 syntax formats',
       }
     }
 
@@ -58,14 +54,19 @@ export function ValueStandardisationVisualizer() {
       { category: 'SMARTPHONE', price: '$820.00', weight: '0.18 kg', date: '2026-10-11', isVariant: false },
     ]
 
-    return {
-      rows: canonicalRows,
-      uniqueCategories: 2,
-      priceCurrencies: 'Unified USD',
-      weightUnits: 'Unified SI (kg)',
-      dateFormats: 'Unified ISO 8601',
-    }
+    return { rows: canonicalRows }
   }, [values.pipelineStep])
+
+  // Readouts counted from the rows on screen: distinct category strings, currency symbols, weight units and date
+  // layouts (digits and letters masked, so '2026-10-11' and '2026-10-12' share a layout).
+  const distinct = (xs: string[]) => [...new Set(xs)]
+  const rows = results.rows
+  const categories = distinct(rows.map((r) => r.category)).length
+  const currencies = distinct(rows.map((r) => r.price.trim()[0]))
+  const units = distinct(rows.map((r) => r.weight.replace(/[\d.,\s]/g, '')))
+  const dateLayouts = distinct(rows.map((r) => r.date.replace(/\d/g, 'd').replace(/[A-Za-z]/g, 'a'))).length
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+  const t = useTokens()
 
   return (
     <FigureFrame
@@ -85,10 +86,13 @@ export function ValueStandardisationVisualizer() {
         </>
       }
       readouts={[
-        { label: 'category cardinality', value: `${results.uniqueCategories} levels` },
-        { label: 'price scale', value: results.priceCurrencies },
-        { label: 'weight scale', value: results.weightUnits },
-        { label: 'date standard', value: results.dateFormats },
+        { label: 'category cardinality', value: plural(categories, 'distinct value') },
+        {
+          label: 'price scale',
+          value: `${plural(currencies.length, 'currency', 'currencies')} (${currencies.join(' ')})`,
+        },
+        { label: 'weight scale', value: `${plural(units.length, 'unit')} (${units.join(', ')})` },
+        { label: 'date standard', value: plural(dateLayouts, 'date format') },
       ]}
     >
       <div style={{ padding: '12px 16px', overflowX: 'auto', fontSize: '13px', lineHeight: 1.5 }}>
@@ -107,7 +111,7 @@ export function ValueStandardisationVisualizer() {
                 <td
                   style={{
                     padding: '6px 8px',
-                    color: values.pipelineStep === 'canonical' ? '#16a34a' : 'inherit',
+                    color: values.pipelineStep === 'canonical' ? t.tab2 : 'inherit',
                     fontWeight: values.pipelineStep === 'canonical' ? 600 : 'normal',
                   }}
                 >

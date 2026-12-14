@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-import { Generator } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 type TrainingObjective = 'erm' | 'group_dro'
@@ -15,11 +15,11 @@ const TRAINING_OBJECTIVE_OPTIONS: { value: TrainingObjective; label: string }[] 
 export function SubpopulationShiftExplorer() {
   const { values, set } = useParams({
     trainingObjective: 'erm' as TrainingObjective,
-    spuriousRatio: 0.95,
+    spuriousRatio: 0.96,
   })
 
   const results = useMemo(() => {
-    const rng = new Generator(73)
+    const rng = new Generator(keyFromPath(73))
     const N_TOTAL = 100
 
     // Features:
@@ -44,12 +44,10 @@ export function SubpopulationShiftExplorer() {
     // Class 0 (Landbirds): Invariant Y ~ -1.2
     for (let i = 0; i < nMaj; i++) {
       // Majority: Land background (X ~ -1.2)
-      // Majority: Land background (X ~ -1.2)
       majority0X.push(item(rng.normal([], -1.2, 0.35)))
       majority0Y.push(item(rng.normal([], -1.2, 0.35)))
     }
     for (let i = 0; i < nMin; i++) {
-      // Minority counterexamples: Water background (X ~ +1.2)
       // Minority counterexamples: Water background (X ~ +1.2)
       minority0X.push(item(rng.normal([], 1.2, 0.35)))
       minority0Y.push(item(rng.normal([], -1.2, 0.35)))
@@ -58,39 +56,31 @@ export function SubpopulationShiftExplorer() {
     // Class 1 (Waterbirds): Invariant Y ~ +1.2
     for (let i = 0; i < nMaj; i++) {
       // Majority: Water background (X ~ +1.2)
-      // Majority: Water background (X ~ +1.2)
       majority1X.push(item(rng.normal([], 1.2, 0.35)))
       majority1Y.push(item(rng.normal([], 1.2, 0.35)))
     }
     for (let i = 0; i < nMin; i++) {
       // Minority counterexamples: Land background (X ~ -1.2)
-      // Minority counterexamples: Land background (X ~ -1.2)
       minority1X.push(item(rng.normal([], -1.2, 0.35)))
       minority1Y.push(item(rng.normal([], 1.2, 0.35)))
     }
 
-    // Accuracies
-    let averageAcc = 0
-    let worstGroupAcc = 0
+    // Decision boundary: ERM splits on the background (x = 0), group DRO on the core feature (y = 0)
+    const erm = values.trainingObjective === 'erm'
+    const boundaryX = erm ? [0, 0] : [-2.5, 2.5]
+    const boundaryY = erm ? [-2.5, 2.5] : [0, 0]
 
-    if (values.trainingObjective === 'erm') {
-      // ERM relies on shortcut X: achieves high average acc by exploiting correlation
-      // ERM relies on shortcut X: achieves high average acc by exploiting correlation
-      averageAcc = values.spuriousRatio * 100
-      // But minority counterexamples fail completely
-      worstGroupAcc = (1 - values.spuriousRatio) * 100 * 0.4
-    } else {
-      // Group DRO focuses on worst group, forcing model to rely on core invariant feature Y
-      // Group DRO focuses on worst group, forcing model to rely on core invariant feature Y
-      averageAcc = 93.5
-      worstGroupAcc = 91.0
-    }
-
-    // Decision boundary line
-    // ERM boundary: vertical line X = 0 (splits by background)
-    // Group DRO boundary: horizontal line Y = 0 (splits by core anatomy)
-    const boundaryX = values.trainingObjective === 'erm' ? [0, 0] : [-2.5, 2.5]
-    const boundaryY = values.trainingObjective === 'erm' ? [-2.5, 2.5] : [0, 0]
+    // Accuracy of that boundary on each of the four drawn groups (class 1 predicted on the positive side)
+    const accuracy = (xs: number[], ys: number[], label: 0 | 1) =>
+      xs.filter((x, i) => ((erm ? x : ys[i]) > 0 ? 1 : 0) === label).length / Math.max(1, xs.length)
+    const groups = [
+      { n: majority0X.length, acc: accuracy(majority0X, majority0Y, 0) },
+      { n: minority0X.length, acc: accuracy(minority0X, minority0Y, 0) },
+      { n: majority1X.length, acc: accuracy(majority1X, majority1Y, 1) },
+      { n: minority1X.length, acc: accuracy(minority1X, minority1Y, 1) },
+    ].filter((g) => g.n > 0)
+    const averageAcc = (100 * groups.reduce((a, g) => a + g.n * g.acc, 0)) / groups.reduce((a, g) => a + g.n, 0)
+    const worstGroupAcc = 100 * Math.min(...groups.map((g) => g.acc))
 
     return {
       majority0X,
@@ -115,46 +105,46 @@ export function SubpopulationShiftExplorer() {
         [
           points([
             {
-              name: 'majority landbird on land (class 0)',
+              name: 'landbird on land (majority)',
               x: results.majority0X,
               y: results.majority0Y,
               colour: t.tab0,
-              size: 4,
+              size: 5,
             },
-          ]),
-          points([
             {
-              name: 'minority landbird on water (counterexample)',
-              x: results.minority0X,
-              y: results.minority0Y,
+              name: 'waterbird on water (majority)',
+              x: results.majority1X,
+              y: results.majority1Y,
               colour: t.tab1,
               size: 5,
             },
-          ]),
-          points([
-            {
-              name: 'majority waterbird on water (class 1)',
-              x: results.majority1X,
-              y: results.majority1Y,
-              colour: t.tab2,
-              size: 4,
-            },
-          ]),
-          points([
-            {
-              name: 'minority waterbird on land (counterexample)',
-              x: results.minority1X,
-              y: results.minority1Y,
-              colour: t.tab3,
-              size: 5,
-            },
+            ...(results.minority0X.length > 0
+              ? [
+                  {
+                    name: 'landbird on water (minority)',
+                    x: results.minority0X,
+                    y: results.minority0Y,
+                    colour: t.tab0,
+                    size: 8,
+                    symbol: 'triangle',
+                  },
+                  {
+                    name: 'waterbird on land (minority)',
+                    x: results.minority1X,
+                    y: results.minority1Y,
+                    colour: t.tab1,
+                    size: 8,
+                    symbol: 'triangle',
+                  },
+                ]
+              : []),
           ]),
           lines([
             {
-              name: 'learned classifier decision boundary',
+              name: 'learned decision boundary',
               x: results.boundaryX,
               y: results.boundaryY,
-              colour: t.tab0,
+              colour: t.fg,
               width: 2.5,
             },
           ]),
@@ -174,7 +164,7 @@ export function SubpopulationShiftExplorer() {
       width="fill"
       height="auto"
       title="Subpopulation shift, shortcut learning, and worst-group risk minimization"
-      caption="Evaluating models under subpopulation shift and spurious shortcuts. When 95% of landbirds appear on land and 95% of waterbirds appear on water, standard ERM minimizes average loss by adopting a vertical decision boundary on the background shortcut. While average accuracy reaches 95%, worst-group accuracy collapses below 10% on counterexamples (e.g. waterbirds on land). Group DRO penalizes the worst group, forcing the model to discover the invariant horizontal boundary."
+      caption="One hundred birds, 50 of each class (landbirds blue, waterbirds orange), against a spurious background feature (horizontal) and an invariant core feature (vertical); circles are the majority groups, whose background matches their class, and triangles the minority counterexamples. The field sets the share of each class in its majority group. Standard ERM minimises the average loss and here splits on the background (ink vertical line): its average accuracy equals the majority share, 96% at the default 0.96, while every counterexample is misclassified, so its worst-group accuracy is 0%. Group DRO minimises the worst group's loss, which forces the split onto the core feature (ink horizontal line) and classifies every group correctly. The readouts are computed from the drawn points."
       controls={
         <>
           <Select
@@ -188,7 +178,7 @@ export function SubpopulationShiftExplorer() {
             value={values.spuriousRatio}
             onChange={(v) => set({ spuriousRatio: v })}
             min={0.7}
-            max={0.99}
+            max={0.98}
             step={0.02}
           />
         </>

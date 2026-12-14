@@ -88,6 +88,24 @@ export function ArcadeVideoGameVisualizer() {
       }
     }
 
+    // Sticky actions: the avatar was still, and the agent now commands four moves (4 px each) towards the open side.
+    // Each step repeats the previous action with probability ς, so the first move waits d steps with probability
+    // ς^d (1 − ς), after which every later step repeats the move; the avatar ends 4 − d moves along.
+    const sticky = state.stickyActionProb
+    const MOVES = 4
+    const STEP_PX = 4
+    const moveProb = Array.from({ length: MOVES + 1 }, (_, m) =>
+      m === 0 ? Math.pow(sticky, MOVES) : Math.pow(sticky, MOVES - m) * (1 - sticky),
+    )
+    const start =
+      state.game === 'pong'
+        ? { x: 80, y: 44, dx: 0, dy: STEP_PX }
+        : { x: 42, y: state.game === 'breakout' ? 4 : 3, dx: STEP_PX, dy: 0 }
+    const ghost = moveProb
+      .map((p, m) => ({ p, x: start.x + m * start.dx, y: start.y + m * start.dy }))
+      .filter((g) => g.p >= 0.005)
+    const expectedMoves = moveProb.reduce((a, p, m) => a + p * m, 0)
+
     let inputBytes = 100800 // 210 x 160 x 3
     let tensorShape = '[210, 160, 3]'
     let velocityObservable = 'No (Single static frame)'
@@ -112,6 +130,8 @@ export function ArcadeVideoGameVisualizer() {
       inputBytes,
       tensorShape,
       velocityObservable,
+      ghost,
+      expectedMoves,
     }
   }, [state.pipelineStage, state.game, state.stickyActionProb])
 
@@ -140,6 +160,17 @@ export function ArcadeVideoGameVisualizer() {
               y: results.paddleY,
               colour: t.tab2,
               size: 5,
+            },
+          ]),
+          points([
+            {
+              name: 'avatar after four commanded moves (size: probability)',
+              x: results.ghost.map((g) => g.x),
+              y: results.ghost.map((g) => g.y),
+              sizes: results.ghost.map((g) => g.p),
+              sizeRange: [3, 14],
+              colour: t.tab2,
+              opacity: 0.55,
             },
           ]),
           ...(state.pipelineStage === 'frame_stacked'
@@ -191,7 +222,7 @@ export function ArcadeVideoGameVisualizer() {
       width="fill"
       height="auto"
       title="Arcade Learning Environment: pixel preprocessing, frame stacking, and POMDP dynamics"
-      caption="A sketch of one observation of an Atari game, chosen with the selector, after each preprocessing pipeline: bricks or invaders (orange), the paddle or player (green) and the ball or projectile (blue). A single frame, raw or downsampled to 84 × 84 grayscale, shows only where the ball is, so its direction of motion cannot be seen and the game becomes partially observable (a POMDP). Stacking the last $k = 4$ downsampled frames shows the ball's last four positions (blue, dashed), from which its velocity can be read, in 28 KB per observation against 98 KB for one raw RGB frame, 72% less. The sticky-action probability, the chance that the previous action repeats, appears only in the readouts."
+      caption="A sketch of one observation of an Atari game, chosen with the selector, after each preprocessing pipeline: bricks or invaders (orange), the paddle or player (green) and the ball or projectile (blue). A single frame, raw or downsampled to 84 × 84 grayscale, shows only where the ball is, so its direction of motion cannot be seen and the game becomes partially observable (a POMDP). Stacking the last $k = 4$ downsampled frames shows the ball's last four positions (blue, dashed), from which its velocity can be read, in 28 KB per observation against 98 KB for one raw RGB frame, 72% less. The faint green markers show where the avatar's centre ends after the agent commands four moves of 4 pixels from rest, each sized by its probability: with sticky actions the emulator repeats the previous action with the chosen probability $\varsigma$, so the first move can be delayed and the avatar ends short. At $\varsigma = 0.25$ it covers all four moves with probability 0.75 and about 3.7 moves on average."
       controls={
         <>
           <Select
@@ -207,7 +238,7 @@ export function ArcadeVideoGameVisualizer() {
             onChange={(v) => set({ game: v })}
           />
           <NumberField
-            label="sticky action execution stochasticity"
+            label="sticky-action probability $\varsigma$"
             value={state.stickyActionProb}
             onChange={(v) => set({ stickyActionProb: v })}
             min={0.0}
@@ -224,7 +255,7 @@ export function ArcadeVideoGameVisualizer() {
           label: 'sticky action setting',
           value:
             state.stickyActionProb > 0
-              ? `${(state.stickyActionProb * 100).toFixed(0)}% repeat prob (Machado 2018)`
+              ? `${(state.stickyActionProb * 100).toFixed(0)}% repeat probability; ${results.expectedMoves.toFixed(2)} of 4 moves on average`
               : 'Deterministic (Memorization risk)',
         },
       ]}

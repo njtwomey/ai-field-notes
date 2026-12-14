@@ -1,7 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { linearModel } from 'omai-engine/linear'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { distanceCorrelation, pearson } from 'omai-engine/stats'
+import { toFlat } from 'omai-engine/tensor'
 
 type DiscoveryLens = 'v_structure' | 'lingam' | 'notears'
 
@@ -28,88 +40,74 @@ export function CausalDiscoveryVisualizer() {
   const { discoveryLens, colliderConditioned, sparsityWeight } = state
 
   const results = useMemo(() => {
+    const g = new Generator(keyFromPath(3, ['v_structure', 'lingam', 'notears'].indexOf(discoveryLens)))
     if (discoveryLens === 'v_structure') {
-      // 30 points of X1 vs X2
-      // True DAG: X1 -> Z <- X2 (Collider Z = X1 + X2 + noise)
-      // If unconditioned: X1 and X2 are independent spherical Gaussian noise
-      // If conditioned on Z in [-0.3, 0.3]: X1 + X2 ~ 0 => X2 ~ -X1 (negative correlation!)
-      const pointsX: number[] = []
-      const pointsY: number[] = []
-
-      for (let i = 0; i < 35; i++) {
-        const x1 = -2.0 + (i / 34) * 4.0
-        if (colliderConditioned === 'unconditioned') {
-          const x2 = Math.sin(i * 11) * 1.5
-          pointsX.push(x1)
-          pointsY.push(x2)
-        } else {
-          // Conditioned on Z ~ 0: x2 = -x1 + minor noise
-          const x2 = -x1 + Math.sin(i * 9) * 0.35
-          pointsX.push(x1)
-          pointsY.push(x2)
-        }
-      }
-
-      const corr = colliderConditioned === 'unconditioned' ? '0.02' : '-0.88'
-      const status =
+      // True DAG X1 -> Z <- X2 with Z = X1 + X2 + noise. Unconditioned: the first 150 draws. Conditioned: the draws
+      // whose Z falls in [-0.3, 0.3], a slice in which X1 + X2 is near zero.
+      const n = 600
+      const x1 = Array.from(toFlat(g.normal([n], 0, 1)))
+      const x2 = Array.from(toFlat(g.normal([n], 0, 1)))
+      const e = Array.from(toFlat(g.normal([n], 0, 0.3)))
+      const keep =
         colliderConditioned === 'unconditioned'
-          ? 'Marginally Independent: X1 ⫫ X2 (SepSet does NOT contain Z)'
-          : 'DEPENDENT GIVEN Z: X1 ⫫̸ X2 | Z => Unambiguous Collider X1 → Z ← X2'
-
+          ? x1.map((_, i) => i < 150)
+          : x1.map((v, i) => Math.abs(v + x2[i] + e[i]) <= 0.3)
+      const xs = x1.filter((_, i) => keep[i])
+      const ys = x2.filter((_, i) => keep[i])
+      const r = pearson(xs, ys).statistic
       return {
-        x: pointsX,
-        y: pointsY,
-        lineX: [-2.2, 2.2],
-        lineY: colliderConditioned === 'conditioned' ? [2.2, -2.2] : [0, 0],
-        corr,
-        status,
+        x: xs,
+        y: ys,
+        lineX: [-2.5, 2.5],
+        lineY: colliderConditioned === 'conditioned' ? [2.5, -2.5] : [0, 0],
+        stat: `r = ${r.toFixed(2)} over ${xs.length} points`,
+        status:
+          colliderConditioned === 'unconditioned'
+            ? 'X1 and X2 independent: Z is not in their separating set'
+            : 'X1 and X2 dependent given Z: orient the collider X1 -> Z <- X2',
       }
     } else if (discoveryLens === 'lingam') {
-      // LiNGAM: True model is X -> Y (X ~ Uniform[-2, 2], Y = 1.2 * X + Uniform[-0.5, 0.5])
-      // In forward regression (Y on X): residual e_Y is independent of X
-      // In reverse regression (X on Y): residual e_X shows diamond/heteroscedastic dependence with Y
-      const pointsX: number[] = []
-      const pointsY: number[] = []
-
-      for (let i = 0; i < 35; i++) {
-        const yVal = -2.5 + (i / 34) * 5.0
-        // reverse residual e_X against Y: non-constant variance (diamond bound)
-        const spread = 2.5 - Math.abs(yVal) * 0.4
-        const eX = Math.sin(i * 13) * spread * 0.7
-        pointsX.push(yVal)
-        pointsY.push(eX)
+      // True model X -> Y with X ~ Uniform[-1, 1] and Y = X + Uniform[-1, 1]. Regress each on the other and
+      // compare each residual's dependence on its regressor (distance correlation, zero only under independence).
+      const n = 300
+      const x = Array.from(toFlat(g.uniform([n], -1, 1)))
+      const noise = Array.from(toFlat(g.uniform([n], -1, 1)))
+      const y = x.map((v, i) => v + noise[i])
+      const residual = (a: number[], b: number[]) => {
+        const fit = linearModel({ alpha: 0 }).fit({ x: b.map((v) => [v]), y: a }).params
+        return a.map((v, i) => v - fit.intercept - (fit.coef[0] ?? 0) * b[i])
       }
-
+      const eY = residual(y, x)
+      const eX = residual(x, y)
+      const forward = distanceCorrelation(eY, x).value
+      const reverse = distanceCorrelation(eX, y).value
       return {
-        x: pointsX,
-        y: pointsY,
-        lineX: [-2.5, 2.5],
+        x: y,
+        y: eX,
+        lineX: [-3, 3],
         lineY: [0, 0],
-        corr: 'Residual depends on Y',
-        status: 'Reverse regression (Y → X) produces dependent residuals; breaks ICA => Confirms X → Y',
+        stat: `forward ${forward.toFixed(2)}, reverse ${reverse.toFixed(2)}`,
+        status:
+          reverse > forward
+            ? 'the reverse residual depends on Y more: infer X -> Y'
+            : 'the forward residual depends on X more: infer Y -> X',
       }
     } else {
-      // NOTEARS: 5 candidate edges as lambda increases
-      // Edge 1: X1 -> X2 (True, weight 1.5)
-      // Edge 2: X2 -> X3 (True, weight 1.2)
-      // Edge 3: X1 -> X3 (True direct, weight 0.8)
-      // Edge 4: Spurious cycle X3 -> X1 (pruned by h(W) constraint)
-      // Edge 5: Spurious noise correlation X4 -> X2 (pruned by lambda)
-      const lambdas = [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75]
-      // Show weight of spurious edge 5 dropping to 0 at lambda = 0.3
-      const spurWeight = lambdas.map((l) => Math.max(0, 0.6 - l * 1.8))
-      const trueWeight = lambdas.map((l) => Math.max(0, 1.4 - l * 0.4))
-
+      // NOTEARS: the weight of a true edge and of a spurious edge as the L1 penalty grows (illustrative rates)
+      const lambdas = Array.from({ length: 81 }, (_, i) => i / 100)
+      const spur = (l: number) => Math.max(0, 0.6 - l * 1.8)
+      const truth = (l: number) => Math.max(0, 1.4 - l * 0.4)
       return {
         x: lambdas,
-        y: spurWeight,
+        y: lambdas.map(spur),
         lineX: lambdas,
-        lineY: trueWeight,
-        corr: `λ = ${sparsityWeight.toFixed(2)}`,
+        lineY: lambdas.map(truth),
+        stat: `spurious ${spur(sparsityWeight).toFixed(2)}, true ${truth(sparsityWeight).toFixed(2)}`,
         status:
-          sparsityWeight > 0.3
-            ? 'Acyclic DAG recovered: Spurious reverse edges pruned to exactly 0.0'
-            : 'Under-penalised: Dense graph with potential cyclic leaks',
+          spur(sparsityWeight) === 0
+            ? 'spurious edge pruned to zero; the true edge survives'
+            : 'under-penalised: the spurious edge is still in the graph',
+        at: { x: sparsityWeight, spur: spur(sparsityWeight), truth: truth(sparsityWeight) },
       }
     }
   }, [discoveryLens, colliderConditioned, sparsityWeight])
@@ -119,12 +117,27 @@ export function CausalDiscoveryVisualizer() {
     (fig: Figure) =>
       cartesian(
         [
-          points([
-            { name: 'Observed Instances / Adjacency Points', x: results.x, y: results.y, colour: t.tab0, size: 7 },
-          ]),
+          discoveryLens === 'notears'
+            ? lines([{ name: 'spurious edge weight', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }])
+            : points([
+                {
+                  name: discoveryLens === 'lingam' ? 'reverse residual against $Y$' : 'sampled points',
+                  x: results.x,
+                  y: results.y,
+                  colour: t.tab0,
+                  size: 5,
+                },
+              ]),
           lines([
             {
-              name: 'Theoretical Reference / True Weight Path',
+              name:
+                discoveryLens === 'notears'
+                  ? 'true edge weight'
+                  : discoveryLens === 'lingam'
+                    ? 'zero residual'
+                    : colliderConditioned === 'conditioned'
+                      ? '$X_2 = -X_1$'
+                      : '$X_2 = 0$',
               x: results.lineX,
               y: results.lineY,
               colour: t.tab2,
@@ -132,6 +145,20 @@ export function CausalDiscoveryVisualizer() {
               dash: 'dashed',
             },
           ]),
+          ...(results.at
+            ? [
+                points([
+                  {
+                    name: 'weights at the chosen $\\lambda$',
+                    x: [results.at.x, results.at.x],
+                    y: [results.at.spur, results.at.truth],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -143,7 +170,7 @@ export function CausalDiscoveryVisualizer() {
                 : discoveryLens === 'lingam'
                   ? 'Target Variable $Y$ (Reverse Predictor)'
                   : 'L1 Regularisation Penalty ($\\lambda$)',
-            limits: discoveryLens === 'notears' ? [0, 0.85] : [-3.0, 3.0],
+            limits: discoveryLens === 'notears' ? [0, 0.8] : [-3.0, 3.0],
           },
           y: {
             label:
@@ -156,7 +183,7 @@ export function CausalDiscoveryVisualizer() {
           },
         },
       ),
-    [discoveryLens, results, t],
+    [discoveryLens, colliderConditioned, results, t],
   )
 
   return (
@@ -164,7 +191,7 @@ export function CausalDiscoveryVisualizer() {
       width="fill"
       height="auto"
       title="Algorithmic Causal Discovery Explorer"
-      caption="Three causal discovery principles, chosen with the selector, drawn from illustrative points (blue) and reference lines (green, dashed). Collider: two causes $X_1$ and $X_2$ of a common effect $Z$ are independent, but within a slice of fixed $Z$ they are strongly negatively related, which is how the PC algorithm orients $X_1 \to Z \leftarrow X_2$. LiNGAM: regressing the cause on the effect leaves a residual whose spread changes with $Y$, so the residual is not independent of the regressor and the reverse direction is rejected. NOTEARS: as the $L_1$ penalty $\lambda$ grows, the weight of a spurious edge (blue) falls to zero while the true edge (green, dashed) keeps most of its weight; the $\lambda$ field moves only the readouts."
+      caption="Three causal discovery principles, chosen with the selector, drawn as blue points or curves with green dashed references. Collider: $X_1$ and $X_2$ are independent standard normals and cause $Z = X_1 + X_2 + \varepsilon$; the unconditioned view shows 150 draws, the conditioned view the draws with $|Z| \le 0.3$, in which $X_2 \approx -X_1$; the strong negative correlation within the slice is how the PC algorithm orients $X_1 \to Z \leftarrow X_2$. LiNGAM: with $X$ uniform on $[-1, 1]$ and $Y = X$ plus noise uniform on $[-1, 1]$, regressing the cause on the effect leaves a residual (plotted against $Y$) that is uncorrelated with $Y$ but whose spread changes with it; its distance correlation with the regressor exceeds that of the forward residual, so the reverse direction is rejected. NOTEARS: as the $L_1$ penalty $\lambda$ grows, the weight of a spurious edge (blue) falls to zero at $\lambda = 1/3$ while the true edge (green, dashed) keeps most of its weight, from illustrative rates; the ink diamonds mark the chosen $\lambda$, and the orange line can be dragged to change it."
       controls={
         <>
           <Select
@@ -191,16 +218,36 @@ export function CausalDiscoveryVisualizer() {
       }
       readouts={[
         { label: 'Discovery Principle', value: results.status },
-        ...(discoveryLens === 'v_structure' ? [{ label: 'Sample Correlation', value: `r = ${results.corr}` }] : []),
-        ...(discoveryLens === 'lingam'
-          ? [{ label: 'Noise Asymmetry', value: 'Non-Gaussian residuals identify unique causal direction' }]
-          : []),
-        ...(discoveryLens === 'notears'
-          ? [{ label: 'Acyclicity Constraint', value: 'h(W) = Tr(exp(W ∘ W)) - D = 0 strictly enforced' }]
-          : []),
+        {
+          label:
+            discoveryLens === 'v_structure'
+              ? 'sample correlation'
+              : discoveryLens === 'lingam'
+                ? 'distance correlation of residual and regressor'
+                : 'edge weights',
+          value: results.stat,
+        },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          discoveryLens === 'notears' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={sparsityWeight}
+              onChange={(v) => set({ sparsityWeight: Math.round(v * 20) / 20 })}
+              min={0.05}
+              max={0.8}
+              step={0.05}
+              label="L1 penalty lambda"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

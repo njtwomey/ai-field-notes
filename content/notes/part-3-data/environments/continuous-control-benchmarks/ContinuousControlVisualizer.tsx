@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-import { Generator } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 type BenchmarkTask = 'half_cheetah' | 'hopper' | 'ant'
@@ -28,7 +28,7 @@ export function ContinuousControlVisualizer() {
   })
 
   const results = useMemo(() => {
-    const rng = new Generator(82)
+    const rng = new Generator(keyFromPath(82))
     const T = 60
     const timeIndices: number[] = []
     const forwardX: number[] = []

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 
 export function MNARSensitivityExplorer() {
   const { values, set } = useParams({ delta: -1.0, dropoutRate: 0.3 })
@@ -103,7 +103,14 @@ export function MNARSensitivityExplorer() {
             },
           ]),
           points([
-            { name: 'current sensitivity setting', x: results.markerX, y: results.markerY, colour: t.tab0, size: 7 },
+            {
+              name: 'current sensitivity setting',
+              x: results.markerX,
+              y: results.markerY,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
+            },
           ]),
         ],
         {
@@ -121,7 +128,7 @@ export function MNARSensitivityExplorer() {
       width="fill"
       height="auto"
       title="Tipping-point sensitivity analysis under MNAR departures"
-      caption="The treatment effect $\Delta(\delta) = \Delta_{\mathrm{MAR}} + p_{\mathrm{mis}} \delta$ when the dropouts in the treatment arm, a share $p_{\mathrm{mis}}$ set by the dropout rate, are assumed to have outcomes $\delta$ units away from what MAR predicts (blue, with the chosen $\delta$ as a marker), with its 95% confidence bounds (orange lines) and zero (green, dashed). Under MAR ($\delta = 0$) the effect is 1.6 and significant ($p < 0.05$). The effect falls linearly as $\delta$ grows more negative; the tipping point $\delta^*$ in the readouts is the value at which the lower bound reaches zero, about $-2.9$ at the default dropout rate of 0.3."
+      caption="The treatment effect $\Delta(\delta) = \Delta_{\mathrm{MAR}} + p_{\mathrm{mis}} \delta$ when the dropouts in the treatment arm, a share $p_{\mathrm{mis}}$ set by the dropout rate, are assumed to have outcomes $\delta$ units away from what MAR predicts (blue, with the chosen $\delta$ as an ink diamond; drag the amber line to change it), with its 95% confidence bounds (orange lines) and zero (green, dashed). Under MAR ($\delta = 0$) the effect is 1.6 and significant ($p < 0.05$). The effect falls linearly as $\delta$ grows more negative; the tipping point $\delta^*$ in the readouts is the value at which the lower bound reaches zero, about $-2.9$ at the default dropout rate of 0.3."
       controls={
         <>
           <NumberField
@@ -153,7 +160,23 @@ export function MNARSensitivityExplorer() {
         { label: 'tipping point $\\delta^*$', value: `${results.deltaTipSig.toFixed(2)} units` },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            colour={t.tab3}
+            axis="x"
+            value={values.delta}
+            onChange={(v) => set({ delta: Math.round(v * 10) / 10 })}
+            min={-3}
+            max={1}
+            step={0.1}
+            label="dropout offset delta"
+          />
+        }
+      />
     </FigureFrame>
   )
 }

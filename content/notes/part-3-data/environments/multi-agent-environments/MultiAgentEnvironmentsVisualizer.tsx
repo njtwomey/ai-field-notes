@@ -11,7 +11,7 @@ import {
   useTokens,
   Select,
 } from 'omai-render/react'
-import { Generator } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 /** Steps in an episode, and playback frames per step. */
@@ -41,103 +41,133 @@ export function MultiAgentEnvironmentsVisualizer() {
   })
 
   const results = useMemo(() => {
-    const rng = new Generator(66)
+    const rng = new Generator(keyFromPath(66))
+    const noise = (sd: number) => item(rng.normal([], 0, sd))
+    const spread = state.scenario === 'cooperative_spread'
+    const ctde = state.coordinationRegime === 'centralized_ctde'
+    const penalty = state.collisionPenalty
 
-    // Coordinates of landmarks
+    // Landmarks (cooperative navigation) and the three agents' starting points
     const landmarkX = [-1.5, 0.0, 1.5]
     const landmarkY = [1.2, -1.0, 1.2]
+    const cur = [
+      [-1.8, -1.5],
+      [0.0, -1.8],
+      [1.8, -1.5],
+    ]
+    const paths = cur.map(([x, y]) => ({ x: [x], y: [y] }))
+    // The prey (predator-prey) wanders by a seeded random walk from near the centre
+    const prey = [0.0, 0.1]
+    const preyX = [prey[0]]
+    const preyY = [prey[1]]
 
-    // 3 agent trajectories
-    const a0X: number[] = []
-    const a0Y: number[] = []
-    const a1X: number[] = []
-    const a1Y: number[] = []
-    const a2X: number[] = []
-    const a2Y: number[] = []
-
-    let cur0 = [-1.8, -1.5]
-    let cur1 = [0.0, -1.8]
-    let cur2 = [1.8, -1.5]
+    /** Move p towards a target by at most v. */
+    const towards = (p: number[], tx: number, ty: number, v: number) => {
+      const dx = tx - p[0]
+      const dy = ty - p[1]
+      const d = Math.hypot(dx, dy)
+      if (d < 1e-9) return
+      const s = Math.min(v, d)
+      p[0] += (s * dx) / d
+      p[1] += (s * dy) / d
+    }
 
     let collisions = 0
     let teamReward = 0
+    let surrounded = 0
 
-    for (let t = 0; t <= T; t++) {
-      a0X.push(cur0[0])
-      a0Y.push(cur0[1])
-      a1X.push(cur1[0])
-      a1Y.push(cur1[1])
-      a2X.push(cur2[0])
-      a2Y.push(cur2[1])
-
-      if (state.scenario === 'cooperative_spread') {
-        if (state.coordinationRegime === 'centralized_ctde') {
-          // Coordinated assignment: agent 0 -> landmark 0, agent 1 -> landmark 1, agent 2 -> landmark 2
-          // Coordinated assignment: agent 0 -> landmark 0, agent 1 -> landmark 1, agent 2 -> landmark 2
-          cur0[0] += (landmarkX[0] - cur0[0]) * 0.08
-          cur0[1] += (landmarkY[0] - cur0[1]) * 0.08
-          cur1[0] += (landmarkX[1] - cur1[0]) * 0.08
-          cur1[1] += (landmarkY[1] - cur1[1]) * 0.08
-          cur2[0] += (landmarkX[2] - cur2[0]) * 0.08
-          cur2[1] += (landmarkY[2] - cur2[1]) * 0.08
-        } else {
-          // Independent: both agent 0 and agent 1 greedily race to nearest central landmark 1
-          // Independent: both agent 0 and agent 1 greedily race to nearest central landmark 1
-          cur0[0] += (landmarkX[1] - cur0[0]) * 0.08 + item(rng.normal([], 0, 0.05))
-          cur0[1] += (landmarkY[1] - cur0[1]) * 0.08 + item(rng.normal([], 0, 0.05))
-          cur1[0] += (landmarkX[1] - cur1[0]) * 0.08 + item(rng.normal([], 0, 0.05))
-          cur1[1] += (landmarkY[1] - cur1[1]) * 0.08 + item(rng.normal([], 0, 0.05))
-          cur2[0] += (landmarkX[2] - cur2[0]) * 0.08
-          cur2[1] += (landmarkY[2] - cur2[1]) * 0.08
-
-          // Check collision between agent 0 and 1
-          const dist01 = Math.hypot(cur0[0] - cur1[0], cur0[1] - cur1[1])
-          if (dist01 < 0.3) {
-            collisions++
-            teamReward -= state.collisionPenalty
+    for (let t = 0; t < T; t++) {
+      if (spread) {
+        // CTDE assigns agent i to landmark i; independent agents 1 and 2 both race for the central landmark
+        const goal = ctde ? [0, 1, 2] : [1, 1, 2]
+        cur.forEach((p, i) => {
+          towards(p, landmarkX[goal[i]], landmarkY[goal[i]], 0.12)
+          if (!ctde) {
+            p[0] += noise(0.03)
+            p[1] += noise(0.03)
           }
-        }
+        })
       } else {
-        // Predator-prey scenario
-        // Predator-prey scenario
-        if (state.coordinationRegime === 'centralized_ctde') {
-          // Encirclement pincer movement around origin
-          // Encirclement pincer movement around origin
-          cur0[0] += (-0.6 - cur0[0]) * 0.07
-          cur0[1] += (0.6 - cur0[1]) * 0.07
-          cur1[0] += (0.6 - cur1[0]) * 0.07
-          cur1[1] += (0.6 - cur1[1]) * 0.07
-          cur2[0] += (0.0 - cur2[0]) * 0.07
-          cur2[1] += (-0.8 - cur2[1]) * 0.07
+        prey[0] = Math.max(-2, Math.min(2, prey[0] + noise(0.05)))
+        prey[1] = Math.max(-2, Math.min(2, prey[1] + noise(0.05)))
+        if (ctde) {
+          // A shared plan: each predator takes one side of the prey, on a ring that tightens over the episode
+          const r = 0.9 - (0.55 * t) / T
+          cur.forEach((p, i) => {
+            const a = Math.PI / 2 + (2 * Math.PI * i) / 3
+            towards(p, prey[0] + r * Math.cos(a), prey[1] + r * Math.sin(a), 0.09)
+          })
         } else {
-          // Simple chase behind prey without trapping
-          // Simple chase behind prey without trapping
-          cur0[0] += item(rng.normal([], 0.04, 0.08))
-          cur0[1] += item(rng.normal([], 0.04, 0.08))
-          cur1[0] += item(rng.normal([], 0.02, 0.08))
-          cur1[1] += item(rng.normal([], 0.02, 0.08))
-          cur2[0] += item(rng.normal([], -0.02, 0.08))
-          cur2[1] += item(rng.normal([], 0.02, 0.08))
+          // Each predator chases the prey on its own, slowly and noisily, from wherever it is
+          cur.forEach((p) => {
+            towards(p, prey[0], prey[1], 0.04)
+            p[0] += noise(0.08)
+            p[1] += noise(0.08)
+          })
         }
       }
-    }
 
-    if (state.coordinationRegime === 'centralized_ctde') {
-      teamReward = state.scenario === 'cooperative_spread' ? 84.5 : 91.0
-    } else {
-      teamReward = state.scenario === 'cooperative_spread' ? 32.0 - collisions * state.collisionPenalty : 42.0
+      // The collision penalty is learned as keeping apart: agents closer than 0.35 push away in proportion to it.
+      // Pairs closer than 0.15 collide and cost the team the penalty.
+      for (let i = 0; i < 3; i++) {
+        for (let j = i + 1; j < 3; j++) {
+          const dx = cur[j][0] - cur[i][0]
+          const dy = cur[j][1] - cur[i][1]
+          const d = Math.max(1e-6, Math.hypot(dx, dy))
+          if (d < 0.35) {
+            const push = 0.5 * penalty * (0.35 - d)
+            cur[i][0] -= (push * dx) / d
+            cur[i][1] -= (push * dy) / d
+            cur[j][0] += (push * dx) / d
+            cur[j][1] += (push * dy) / d
+          }
+          if (Math.hypot(cur[j][0] - cur[i][0], cur[j][1] - cur[i][1]) < 0.15) {
+            collisions++
+            teamReward -= penalty
+          }
+        }
+      }
+
+      if (spread) {
+        // Multi-agent particle environment reward: minus each landmark's distance to its nearest agent
+        teamReward -= landmarkX.reduce(
+          (sum, lx, l) => sum + Math.min(...cur.map((p) => Math.hypot(p[0] - lx, p[1] - landmarkY[l]))),
+          0,
+        )
+      } else {
+        // +10 for each step the prey is surrounded: inside the predators' triangle, every predator within 1
+        const side = (a: number[], b: number[]) => (b[0] - a[0]) * (prey[1] - a[1]) - (b[1] - a[1]) * (prey[0] - a[0])
+        const s0 = side(cur[0], cur[1])
+        const s1 = side(cur[1], cur[2])
+        const s2 = side(cur[2], cur[0])
+        const inside = (s0 > 0 && s1 > 0 && s2 > 0) || (s0 < 0 && s1 < 0 && s2 < 0)
+        if (inside && cur.every((p) => Math.hypot(p[0] - prey[0], p[1] - prey[1]) < 1)) {
+          surrounded++
+          teamReward += 10
+        }
+      }
+
+      cur.forEach((p, i) => {
+        paths[i].x.push(p[0])
+        paths[i].y.push(p[1])
+      })
+      preyX.push(prey[0])
+      preyY.push(prey[1])
     }
 
     return {
       landmarkX,
       landmarkY,
-      a0X,
-      a0Y,
-      a1X,
-      a1Y,
-      a2X,
-      a2Y,
+      preyX,
+      preyY,
+      a0X: paths[0].x,
+      a0Y: paths[0].y,
+      a1X: paths[1].x,
+      a1Y: paths[1].y,
+      a2X: paths[2].x,
+      a2Y: paths[2].y,
       collisions,
+      surrounded,
       teamReward,
     }
   }, [state.scenario, state.coordinationRegime, state.collisionPenalty])
@@ -158,6 +188,8 @@ export function MultiAgentEnvironmentsVisualizer() {
     return { x: [...xs.slice(0, k + 1), x], y: [...ys.slice(0, k + 1), y] }
   }
   const walked = [upTo(results.a0X, results.a0Y), upTo(results.a1X, results.a1Y), upTo(results.a2X, results.a2Y)]
+  const preyWalked = upTo(results.preyX, results.preyY)
+  const isSpread = state.scenario === 'cooperative_spread'
 
   const t = useTokens()
   const build = useCallback(
@@ -171,15 +203,30 @@ export function MultiAgentEnvironmentsVisualizer() {
       ]
       return cartesian(
         [
-          points([
-            {
-              name: 'target landmark locations (goals)',
-              x: results.landmarkX,
-              y: results.landmarkY,
-              colour: t.tab2,
-              size: 8,
-            },
-          ]),
+          ...(isSpread
+            ? [
+                points([
+                  {
+                    name: 'target landmark locations (goals)',
+                    x: results.landmarkX,
+                    y: results.landmarkY,
+                    colour: t.tab2,
+                    size: 8,
+                  },
+                ]),
+              ]
+            : [
+                lines([{ name: 'prey path', x: preyWalked.x, y: preyWalked.y, colour: t.tab2, width: 1.5 }]),
+                points([
+                  {
+                    name: 'prey',
+                    x: [preyWalked.x[preyWalked.x.length - 1]],
+                    y: [preyWalked.y[preyWalked.y.length - 1]],
+                    colour: t.tab2,
+                    size: 9,
+                  },
+                ]),
+              ]),
           lines([
             ...whole.map(([x, y], i) => ({
               name: `${names[i]} whole path`,
@@ -209,7 +256,7 @@ export function MultiAgentEnvironmentsVisualizer() {
         },
       )
     },
-    [results, walked, t],
+    [results, walked, preyWalked, isSpread, t],
   )
 
   return (
@@ -218,7 +265,7 @@ export function MultiAgentEnvironmentsVisualizer() {
       height="auto"
       playback={playback}
       title="Multi-agent reinforcement learning: decentralized execution, credit assignment, and collision avoidance"
-      caption="Paths of three agents (blue, orange, amber) in a two-dimensional arena over 50 steps, with three landmarks (green) and each agent's position as a dot in its colour, from illustrative motion rules; the selectors choose the task and the training regime. In cooperative navigation each landmark should be covered by one agent. Trained with centralised training and decentralised execution (CTDE), each agent heads to its own landmark. As independent learners (IQL), each agent treats the others as part of the environment: two agents head for the same landmark and collide, and a landmark is left uncovered. In predator-prey, CTDE predators close in on fixed points around the centre, while independent predators drift. The collision penalty changes only the readouts. Play to watch the agents move together step by step, with their whole paths faint."
+      caption="Paths of three agents (blue, orange, amber) in a two-dimensional arena over 50 steps, each agent's position a dot in its colour, from illustrative motion rules; the selectors choose the task and the training regime. In cooperative navigation each of three landmarks (green) should be covered by one agent, and the team's reward each step is minus each landmark's distance to its nearest agent. Trained with centralised training and decentralised execution (CTDE), each agent heads to its own landmark. As independent learners (IQL), each agent treats the others as part of the environment: two agents head for the same landmark and a landmark is left uncovered. In predator-prey the prey (green) wanders at random; CTDE predators take one side each on a tightening ring around it, while independent predators chase it noisily, and the team earns 10 for each step the prey is surrounded. Agents closer than 0.15 collide and cost the team the collision penalty; the agents keep apart in proportion to it, so in independent cooperative navigation a penalty of 0.5 or more stops the collisions but not the crowding. Play to watch the agents move together step by step, with their whole paths faint."
       controls={
         <>
           <Select
@@ -252,6 +299,7 @@ export function MultiAgentEnvironmentsVisualizer() {
       readouts={[
         { label: 'team episodic return', value: results.teamReward.toFixed(1) },
         { label: 'collision count', value: `${results.collisions} collisions` },
+        ...(isSpread ? [] : [{ label: 'steps with the prey surrounded', value: `${results.surrounded} of ${T}` }]),
         {
           label: 'environmental stationarity',
           value:

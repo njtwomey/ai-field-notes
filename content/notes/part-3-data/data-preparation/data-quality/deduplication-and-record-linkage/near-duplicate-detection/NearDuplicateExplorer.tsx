@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -20,6 +20,7 @@ import {
   shingles,
   simhash,
 } from 'omai-engine/text'
+import { Textarea } from '@/components/ui/textarea'
 
 const PRESETS = {
   reworded: {
@@ -92,10 +93,13 @@ export function NearDuplicateExplorer() {
     K: 64,
     threshold: 0.6,
     seed: 42,
+    customA: PRESETS.reworded.a as string,
+    customB: PRESETS.reworded.b as string,
   })
 
-  const [customText] = useState({ a: PRESETS.reworded.a, b: PRESETS.reworded.b })
-  const { a, b } = values.preset === 'custom' ? customText : PRESETS[values.preset]
+  const { a, b } = values.preset === 'custom' ? { a: values.customA, b: values.customB } : PRESETS[values.preset]
+  // Editing either text switches to the custom example, starting from the texts on screen.
+  const edit = (next: { a: string; b: string }) => set({ preset: 'custom', customA: next.a, customB: next.b })
 
   const permutations = useMemo(() => minhashPermutations(keyFromPath(0, values.seed), MAX_HASHES), [values.seed])
 
@@ -173,7 +177,7 @@ export function NearDuplicateExplorer() {
       width="fill"
       height="auto"
       title="Near-duplicate detection with MinHash and SimHash"
-      caption="Two texts are compared through their sets of $k$-shingles. MinHash estimates the Jaccard similarity of the sets as the fraction of $K$ random permutations on which their minimum hashes agree; SimHash compresses the tokens into a 64-bit fingerprint whose share of agreeing bits tracks cosine similarity. The blue S-curve is the probability that locality-sensitive hashing (LSH) makes a pair of similarity $s$ a candidate, $1 - (1 - s^r)^b$, with $r = 4$ rows in each of $b = K / 4$ bands; the orange dashed line marks the pair's similarity under the chosen method. Drag the threshold to set the similarity above which the pair counts as a near-duplicate."
+      caption="Two texts, a preset or your own (editing either box switches to the custom example), are compared through their sets of $k$-shingles. MinHash estimates the Jaccard similarity of the sets as the fraction of $K$ random permutations on which their minimum hashes agree; SimHash compresses the tokens into a 64-bit fingerprint whose share of agreeing bits tracks cosine similarity. The blue S-curve is the probability that locality-sensitive hashing (LSH) makes a pair of similarity $s$ a candidate, $1 - (1 - s^r)^b$, with $r = 4$ rows in each of $b = K / 4$ bands; the orange dashed line marks the pair's similarity under the chosen method. Drag the green threshold line to set the similarity above which the pair counts as a near-duplicate."
       controls={
         <>
           <Select label="example" value={values.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
@@ -217,23 +221,43 @@ export function NearDuplicateExplorer() {
         { label: 'decision', value: isDuplicate ? 'near-duplicate' : 'distinct' },
       ]}
     >
-      <ResponsiveChart
-        aspect={2}
-        narrowAspect={1.4}
-        build={build}
-        overlay={
-          <DraggableLine
-            colour={t.tab2}
-            axis="x"
-            value={values.threshold}
-            onChange={(x) => set({ threshold: x })}
-            min={0.1}
-            max={0.9}
-            step={0.02}
-            label="threshold"
-          />
-        }
-      />
+      <div className="flex flex-col gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs text-muted-foreground">
+            text A
+            <Textarea
+              value={a}
+              onChange={(e) => edit({ a: e.target.value, b })}
+              className="min-h-10 font-mono text-sm text-foreground"
+            />
+          </label>
+          <label className="space-y-1 text-xs text-muted-foreground">
+            text B
+            <Textarea
+              value={b}
+              onChange={(e) => edit({ a, b: e.target.value })}
+              className="min-h-10 font-mono text-sm text-foreground"
+            />
+          </label>
+        </div>
+        <ResponsiveChart
+          aspect={2}
+          narrowAspect={1.4}
+          build={build}
+          overlay={
+            <DraggableLine
+              colour={t.tab2}
+              axis="x"
+              value={values.threshold}
+              onChange={(x) => set({ threshold: x })}
+              min={0.1}
+              max={0.9}
+              step={0.02}
+              label="threshold"
+            />
+          }
+        />
+      </div>
     </FigureFrame>
   )
 }

@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
 
 type Strategy = 'native' | 'frozen_imputer' | 'fallback_cascade'
 
@@ -138,8 +146,9 @@ export function PredictionTimeMissingnessExplorer() {
               name: 'current query prediction',
               x: results.queryPointX,
               y: results.queryPointY,
-              colour: t.tab0,
-              size: 7,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -158,7 +167,7 @@ export function PredictionTimeMissingnessExplorer() {
       width="fill"
       height="auto"
       title="Prediction-time missingness strategies and fallback calibration"
-      caption="A target $y = 1.5 x_1 + 2 x_2$ is served for queries whose $x_2$, truly 0.8, is missing. The chart shows the true response (green, dashed), the served prediction against $x_1$ (blue, with the chosen query as a marker) and an uncertainty band (orange lines), from illustrative rules for three serving strategies chosen with the selector. Native tree routing sends the query down a default branch that behaves as if $x_2 = 0.1$, with a band that widens as the production missingness rate grows. A frozen imputer with a missingness indicator adds a fixed offset of 0.3. A fallback model trained without $x_2$ predicts $1.5 x_1$ with a fixed band of about $\pm 1.2$. All three fall short of the target, which depends on the missing value."
+      caption="A target $y = 1.5 x_1 + 2 x_2$ is served for queries whose $x_2$, truly 0.8, is missing. The chart shows the true response (green, dashed), the served prediction against $x_1$ (blue, with the chosen query as an ink diamond; drag the amber line to move the query's $x_1$) and an uncertainty band (orange lines), from illustrative rules for three serving strategies chosen with the selector. Native tree routing sends the query down a default branch that behaves as if $x_2 = 0.1$, with a band that widens as the production missingness rate grows. A frozen imputer with a missingness indicator adds a fixed offset of 0.3. A fallback model trained without $x_2$ predicts $1.5 x_1$ with a fixed band of about $\pm 1.2$. All three fall short of the target, which depends on the missing value."
       controls={
         <>
           <Select
@@ -193,7 +202,23 @@ export function PredictionTimeMissingnessExplorer() {
         { label: 'operational risk', value: results.riskLevel },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            colour={t.tab3}
+            axis="x"
+            value={values.inputX}
+            onChange={(v) => set({ inputX: Math.round(v * 5) / 5 })}
+            min={-2}
+            max={2}
+            step={0.2}
+            label="query feature x1"
+          />
+        }
+      />
     </FigureFrame>
   )
 }

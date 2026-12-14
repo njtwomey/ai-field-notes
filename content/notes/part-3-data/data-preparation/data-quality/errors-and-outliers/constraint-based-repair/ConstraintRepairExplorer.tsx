@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, useParams, Select } from 'omai-render/react'
+import { FigureFrame, Select, useParams, useTokens } from 'omai-render/react'
 
 interface EmployeeTuple {
   id: number
@@ -22,6 +22,29 @@ const BASELINE_DATA: EmployeeTuple[] = [
   { id: 6, name: 'Frank', role: 'Data Scientist', department: 'Analytics', salary: -80000, managerId: 1 },
 ]
 
+/** Violations in a table: rows whose department disagrees with the majority for their role (role -> department), and
+ * rows breaking a denial constraint (salary > 0, salary <= the manager's salary). */
+function countViolations(rows: EmployeeTuple[]) {
+  const byRole = new Map<string, Map<string, number>>()
+  for (const r of rows) {
+    const m = byRole.get(r.role) ?? new Map<string, number>()
+    m.set(r.department, (m.get(r.department) ?? 0) + 1)
+    byRole.set(r.role, m)
+  }
+  let fd = 0
+  for (const m of byRole.values()) {
+    const counts = [...m.values()]
+    fd += counts.reduce((a, b) => a + b, 0) - Math.max(...counts)
+  }
+  const salary = new Map(rows.map((r) => [r.id, r.salary]))
+  let dc = 0
+  for (const r of rows) {
+    if (r.salary <= 0) dc++
+    else if (r.managerId && r.salary > (salary.get(r.managerId) ?? Infinity)) dc++
+  }
+  return { fd, dc }
+}
+
 type RepairMethod = 'raw' | 'min_cardinality' | 'probabilistic'
 
 const REPAIR_METHOD_OPTIONS: { value: RepairMethod; label: string }[] = [
@@ -38,13 +61,7 @@ export function ConstraintRepairExplorer() {
     let cellsChanged = 0
 
     if (values.repairMethod === 'raw') {
-      return {
-        rows,
-        cellsChanged: 0,
-        fdViolations: 1,
-        dcViolations: 2,
-        isConsistent: false,
-      }
+      return { rows, cellsChanged: 0 }
     }
 
     if (values.repairMethod === 'min_cardinality') {
@@ -62,13 +79,7 @@ export function ConstraintRepairExplorer() {
       rows[5].salary = 1
       cellsChanged++
 
-      return {
-        rows,
-        cellsChanged,
-        fdViolations: 0,
-        dcViolations: 0,
-        isConsistent: true,
-      }
+      return { rows, cellsChanged }
     }
 
     // Probabilistic repair (HoloClean):
@@ -85,14 +96,14 @@ export function ConstraintRepairExplorer() {
     rows[5].salary = 142000
     cellsChanged++
 
-    return {
-      rows,
-      cellsChanged,
-      fdViolations: 0,
-      dcViolations: 0,
-      isConsistent: true,
-    }
+    return { rows, cellsChanged }
   }, [values.repairMethod])
+  const violations = countViolations(repaired.rows)
+  const isConsistent = violations.fd + violations.dc === 0
+  const t = useTokens()
+  const bad = t.tab7
+  const good = t.tab2
+  const tint = (c: string) => `color-mix(in srgb, ${c} 20%, transparent)`
 
   return (
     <FigureFrame
@@ -112,9 +123,9 @@ export function ConstraintRepairExplorer() {
         </>
       }
       readouts={[
-        { label: 'database consistency', value: repaired.isConsistent ? 'Consistent (Σ ⊨ I)' : 'Violated' },
-        { label: 'FD violations', value: `${repaired.fdViolations}` },
-        { label: 'denial constraint violations', value: `${repaired.dcViolations}` },
+        { label: 'database consistency', value: isConsistent ? 'consistent' : 'violated' },
+        { label: 'FD violations', value: `${violations.fd}` },
+        { label: 'denial constraint violations', value: `${violations.dc}` },
         { label: 'cells modified', value: `${repaired.cellsChanged} cells` },
       ]}
     >
@@ -152,39 +163,35 @@ export function ConstraintRepairExplorer() {
                   <td
                     style={{
                       padding: '6px 8px',
-                      backgroundColor: isDeptViolating
-                        ? 'rgba(239, 68, 68, 0.2)'
-                        : isDeptModified
-                          ? 'rgba(34, 197, 94, 0.2)'
-                          : 'transparent',
-                      color: isDeptViolating ? '#ef4444' : isDeptModified ? '#16a34a' : 'inherit',
+                      backgroundColor: isDeptViolating ? tint(bad) : isDeptModified ? tint(good) : 'transparent',
+                      color: isDeptViolating ? bad : isDeptModified ? good : 'inherit',
                       fontWeight: isDeptViolating || isDeptModified ? 600 : 'normal',
                     }}
                   >
-                    {row.department} {isDeptViolating && '⚠️ (FD error)'} {isDeptModified && '✓'}
+                    {row.department} {isDeptViolating && '(FD error)'} {isDeptModified && '(repaired)'}
                   </td>
                   <td
                     style={{
                       padding: '6px 8px',
                       backgroundColor:
                         isEvanViolating || isFrankViolating
-                          ? 'rgba(239, 68, 68, 0.2)'
+                          ? tint(bad)
                           : isEvanSalModified || isFrankSalModified
-                            ? 'rgba(34, 197, 94, 0.2)'
+                            ? tint(good)
                             : 'transparent',
                       color:
                         isEvanViolating || isFrankViolating
-                          ? '#ef4444'
+                          ? bad
                           : isEvanSalModified || isFrankSalModified
-                            ? '#16a34a'
+                            ? good
                             : 'inherit',
                       fontWeight:
                         isEvanViolating || isFrankViolating || isEvanSalModified || isFrankSalModified ? 600 : 'normal',
                     }}
                   >
-                    ${row.salary.toLocaleString()} {isEvanViolating && '⚠️ (> Manager)'}
-                    {isFrankViolating && '⚠️ (< 0)'}
-                    {(isEvanSalModified || isFrankSalModified) && '✓'}
+                    ${row.salary.toLocaleString()} {isEvanViolating && '(> manager)'}
+                    {isFrankViolating && '(< 0)'}
+                    {(isEvanSalModified || isFrankSalModified) && '(repaired)'}
                   </td>
                   <td style={{ padding: '6px 8px' }}>ID: {row.managerId || 'None'}</td>
                 </tr>

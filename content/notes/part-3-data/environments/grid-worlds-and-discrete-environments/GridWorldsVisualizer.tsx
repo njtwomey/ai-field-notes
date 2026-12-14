@@ -11,7 +11,7 @@ import {
   useTokens,
   Select,
 } from 'omai-render/react'
-import { Generator } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 type Environment = 'cliff_walking' | 'frozen_lake' | 'taxi'
@@ -41,7 +41,7 @@ export function GridWorldsVisualizer() {
   })
 
   const results = useMemo(() => {
-    const rng = new Generator(33)
+    const rng = new Generator(keyFromPath(33))
     const pathX: number[] = []
     const pathY: number[] = []
     const hazardX: number[] = []
@@ -71,8 +71,6 @@ export function GridWorldsVisualizer() {
       if (state.policyMode === 'optimal_edge') {
         // Optimal greedy hugs y = 1 right above the cliff
         // Start (0, 0) -> Up (0, 1) -> Right 11 times -> Down (11, 0)
-        // Optimal greedy hugs y = 1 right above the cliff
-        // Start (0, 0) -> Up (0, 1) -> Right 11 times -> Down (11, 0)
         const waypoints = [
           [0, 1],
           [1, 1],
@@ -88,28 +86,26 @@ export function GridWorldsVisualizer() {
           [11, 1],
           [11, 0],
         ]
-        for (const [wx, wy] of waypoints) {
+        // Each step along the edge slips into the cliff with the chosen probability; a fall costs -100 and sends the
+        // agent back to the start, from where it tries the path again (at most 120 steps in all)
+        let i = 0
+        while (i < waypoints.length && stepCount < 120) {
+          const [wx, wy] = waypoints[i]
           stepCount++
           returnScore -= 1
-          let actualX = wx
-          let actualY = wy
-          // Stochastic slip check
-          if (item(rng.normal([], 0, 1)) < state.stochasticity * 2 - 1 && wy === 1 && wx > 0 && wx < 11) {
-            actualY = 0 // Slipped into cliff!
+          if (wy === 1 && wx > 0 && wx < 11 && item(rng.uniform([])) < state.stochasticity) {
             returnScore -= 100
             hazardFalls++
+            pathX.push(wx, 0)
+            pathY.push(0, 0)
+            i = 0
+            continue
           }
-          pathX.push(actualX)
-          pathY.push(actualY)
-          if (actualY === 0 && actualX > 0 && actualX < 11) {
-            // Reset to start on cliff fall
-            // Reset to start on cliff fall
-            pathX.push(0)
-            pathY.push(0)
-          }
+          pathX.push(wx)
+          pathY.push(wy)
+          i++
         }
       } else if (state.policyMode === 'safe_path') {
-        // SARSA safe path walks along top row y = 3
         // SARSA safe path walks along top row y = 3
         const waypoints = [
           [0, 1],
@@ -137,7 +133,6 @@ export function GridWorldsVisualizer() {
           pathY.push(wy)
         }
       } else {
-        // Exploratory walk
         // Exploratory walk
         for (let s = 0; s < 25; s++) {
           stepCount++
@@ -178,7 +173,6 @@ export function GridWorldsVisualizer() {
       }
       returnScore = pathX[pathX.length - 1] === 3 && pathY[pathY.length - 1] === 3 ? 1.0 : 0.0
     } else {
-      // Taxi (5x5 grid with passenger pickup and dropoff)
       // Taxi (5x5 grid with passenger pickup and dropoff)
       stateCount = 500 // 25 locations x 5 passenger locations x 4 destinations
       actionCount = 6 // South, North, East, West, Pickup, Dropoff
@@ -285,7 +279,7 @@ export function GridWorldsVisualizer() {
       height="auto"
       playback={playback}
       title="Discrete grid worlds: state cardinality, stochastic transitions, and path risk"
-      caption="A grid map with hazard cells (orange) and one episode's path (blue), for three environments chosen with the selector, from illustrative paths. In Cliff Walking (4 × 12) the cliff lines the bottom row between start and goal. The path that Q-learning learns hugs the cliff edge and reaches the goal in 13 steps, but a step along the edge can slip into the cliff, which costs $-100$ and returns the agent to the start. The path that SARSA learns, which accounts for its own exploration, goes round by the top row in 17 steps and never falls; an $\epsilon$-greedy walk wanders over the grid. The policy and slip settings apply to Cliff Walking only; Frozen Lake and Taxi show one fixed path. Play to watch the agent (ink diamond) walk the episode, with the whole path faint."
+      caption="A grid map with hazard cells (orange) and one episode's path (blue), for three environments chosen with the selector, from illustrative paths. In Cliff Walking (4 × 12) the cliff lines the bottom row between start and goal. The path that Q-learning learns hugs the cliff edge and reaches the goal in 13 steps, but each of its 10 steps along the edge slips into the cliff with the chosen slip probability, which costs $-100$ and returns the agent to the start to try again; at 0.1 the agent crosses without a fall only 35% of the time. The path that SARSA learns, which accounts for its own exploration, goes round by the top row in 17 steps and never falls; an $\epsilon$-greedy walk wanders over the grid. The policy and slip settings apply to Cliff Walking only; Frozen Lake and Taxi show one fixed path. Play to watch the agent (ink diamond) walk the episode, with the whole path faint."
       controls={
         <>
           <Select
@@ -314,8 +308,8 @@ export function GridWorldsVisualizer() {
         </>
       }
       readouts={[
-        { label: 'state space cardinality |S|', value: `${results.stateCount} states` },
-        { label: 'action space cardinality |A|', value: `${results.actionCount} actions` },
+        { label: 'state space cardinality $|\\mathcal{S}|$', value: `${results.stateCount} states` },
+        { label: 'action space cardinality $|\\mathcal{A}|$', value: `${results.actionCount} actions` },
         { label: 'episode trajectory steps', value: `${results.stepCount} steps` },
         { label: 'cumulative episode return', value: results.returnScore.toFixed(0) },
         {

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-import { Generator } from 'omai-engine/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { item } from 'omai-engine/tensor'
 
 type ShiftType = 'covariate' | 'concept' | 'label'
@@ -28,7 +28,7 @@ export function ShiftDriftTaxonomyExplorer() {
   })
 
   const results = useMemo(() => {
-    const rng = new Generator(88)
+    const rng = new Generator(keyFromPath(88))
     const N = 50
 
     const train0X: number[] = []
@@ -64,19 +64,16 @@ export function ShiftDriftTaxonomyExplorer() {
 
       if (values.shiftType === 'covariate') {
         // P(X) shifts to the right by shiftSeverity, P(Y|X) remains identical
-        // P(X) shifts to the right by shiftSeverity, P(Y|X) remains identical
         x = item(rng.normal([], -1.0 + values.shiftSeverity, 0.8))
         y = item(rng.normal([], 0, 0.8))
         label = x + 0.5 > 0 ? 1 : 0
       } else if (values.shiftType === 'concept') {
-        // P(X) identical, but relationship flips / rotates: boundary moves by shiftSeverity
         // P(X) identical, but relationship flips / rotates: boundary moves by shiftSeverity
         x = item(rng.normal([], -1.0, 0.8))
         y = item(rng.normal([], 0, 0.8))
         // Concept boundary rotates: x + 0.5 - shiftSeverity > 0
         label = x + 0.5 - values.shiftSeverity > 0 ? 1 : 0
       } else {
-        // Label shift: P(Y=1) prevalence surges
         // Label shift: P(Y=1) prevalence surges
         const probPositive = Math.min(0.9, 0.3 + 0.25 * values.shiftSeverity)
         label = i / N < probPositive ? 1 : 0
@@ -100,18 +97,15 @@ export function ShiftDriftTaxonomyExplorer() {
 
     if (values.shiftType === 'covariate') {
       // Under covariate shift, standard ERM loses accuracy due to mismatch in high-density regions
-      // Under covariate shift, standard ERM loses accuracy due to mismatch in high-density regions
       unadaptedAcc = Math.max(62, 94.0 - values.shiftSeverity * 12.0)
       adaptedAcc = 91.5 // Importance weighting largely restores performance
       detectableUnlabeled = 'Yes (MMD / Adversarial AUC > 0.5)'
     } else if (values.shiftType === 'concept') {
       // Under concept drift, unadapted model degrades heavily, and unlabeled data CANNOT fix it
-      // Under concept drift, unadapted model degrades heavily, and unlabeled data CANNOT fix it
       unadaptedAcc = Math.max(45, 94.0 - values.shiftSeverity * 20.0)
       adaptedAcc = values.adaptation === 'importance_weighted' ? unadaptedAcc : unadaptedAcc
       detectableUnlabeled = 'NO (P(X) is invariant; labels needed!)'
     } else {
-      // Label shift: Prior adjustment restores calibration
       // Label shift: Prior adjustment restores calibration
       unadaptedAcc = Math.max(68, 92.0 - values.shiftSeverity * 10.0)
       adaptedAcc = 93.0
@@ -124,12 +118,9 @@ export function ShiftDriftTaxonomyExplorer() {
     const trainBoundaryX = [-0.5, -0.5]
     const trainBoundaryY = [-2.8, 2.8]
 
-    let activeBoundaryX = [-0.5, -0.5]
-    if (values.shiftType === 'concept' && values.adaptation === 'importance_weighted') {
-      activeBoundaryX = [-0.5, -0.5] // Unlabeled importance weighting cannot move concept boundary
-    } else if (values.shiftType === 'concept') {
-      activeBoundaryX = [-0.5 + values.shiftSeverity, -0.5 + values.shiftSeverity]
-    }
+    // Under concept drift the deployment labels follow a moved boundary; no unlabeled correction can move the model to it
+    const activeBoundaryX =
+      values.shiftType === 'concept' ? [-0.5 + values.shiftSeverity, -0.5 + values.shiftSeverity] : [-0.5, -0.5]
 
     return {
       train0X,
@@ -159,44 +150,54 @@ export function ShiftDriftTaxonomyExplorer() {
               x: results.train0X,
               y: results.train0Y,
               colour: t.tab0,
-              size: 4,
+              size: 5,
+              opacity: 0.35,
             },
-          ]),
-          points([
             {
               name: 'training class 1',
               x: results.train1X,
               y: results.train1Y,
               colour: t.tab1,
-              size: 4,
+              size: 5,
+              opacity: 0.35,
             },
-          ]),
-          points([
             {
-              name: 'deployment test class 0',
+              name: 'deployment class 0',
               x: results.test0X,
               y: results.test0Y,
-              colour: t.tab2,
-              size: 5,
+              colour: t.tab0,
+              size: 7,
+              symbol: 'triangle',
             },
-          ]),
-          points([
             {
-              name: 'deployment test class 1',
+              name: 'deployment class 1',
               x: results.test1X,
               y: results.test1Y,
-              colour: t.tab3,
-              size: 5,
+              colour: t.tab1,
+              size: 7,
+              symbol: 'triangle',
             },
           ]),
           lines([
             {
-              name: 'nominal training decision boundary',
+              name: 'training decision boundary',
               x: results.trainBoundaryX,
               y: results.trainBoundaryY,
-              colour: t.tab0,
+              colour: t.fg,
               width: 2,
             },
+            ...(results.activeBoundaryX[0] !== results.trainBoundaryX[0]
+              ? [
+                  {
+                    name: 'deployment class boundary',
+                    x: results.activeBoundaryX,
+                    y: results.trainBoundaryY,
+                    colour: t.fg,
+                    width: 2,
+                    dash: 'dashed' as const,
+                  },
+                ]
+              : []),
           ]),
         ],
         {
@@ -214,7 +215,7 @@ export function ShiftDriftTaxonomyExplorer() {
       width="fill"
       height="auto"
       title="The taxonomy of distribution shift: covariate shift, concept drift, and label shift"
-      caption="Evaluating machine learning estimators under the three canonical types of dataset shift. Under covariate shift ($P(X)$ changes while $P(Y \mid X)$ is invariant), the shift is detectable purely from unlabeled test inputs, and importance weighting $w(x) = P_{\text{test}}(x) / P_{\text{train}}(x)$ can restore generalization. Under concept drift ($P(Y \mid X)$ changes), unlabeled inputs appear identical, rendering the performance drop completely undetectable without new ground-truth labels."
+      caption="Training points (faint circles) and deployment points (triangles), coloured by class (class 0 blue, class 1 orange), under the shift type chosen with the selector, with the training decision boundary (ink) and, under concept drift, the boundary the deployment labels follow (ink, dashed). Under covariate shift ($P(X)$ changes while $P(Y \mid X)$ is invariant), the shift is detectable from unlabeled test inputs alone, and importance weighting $w(x) = P_{\text{test}}(x) / P_{\text{train}}(x)$ can restore generalisation. Under concept drift ($P(Y \mid X)$ changes), the unlabeled inputs look the same as in training, so the drop in performance cannot be detected without new labels. Under label shift ($P(Y)$ changes while $P(X \mid Y)$ is fixed), the class proportions change. The accuracies in the readouts are illustrative."
       controls={
         <>
           <Select

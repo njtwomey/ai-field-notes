@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
-import { FigureFrame, NumberField, useParams, Select } from 'omai-render/react'
+import { useCallback, useMemo } from 'react'
+import { radarChart } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 
 const DOMAIN_PRESETS = {
   clinical: {
@@ -49,64 +51,60 @@ const PRESET_OPTIONS: { value: PresetKey; label: string }[] = [
   { value: 'accounting', label: 'financial ledger auditing' },
 ]
 
+const WEIGHTS = [
+  { key: 'accuracy', name: 'Accuracy', weight: 0.8, desc: 'Fidelity to ground truth reality' },
+  { key: 'completeness', name: 'Completeness', weight: 1.2, desc: 'Proportion of non-missing values' },
+  { key: 'consistency', name: 'Consistency', weight: 1.0, desc: 'Absence of logical contradiction' },
+  { key: 'validity', name: 'Validity', weight: 0.9, desc: 'Adherence to syntax and domain bounds' },
+  { key: 'uniqueness', name: 'Uniqueness', weight: 1.1, desc: 'Absence of duplicate entity records' },
+  { key: 'timeliness', name: 'Timeliness', weight: 0.3, desc: 'Freshness at inference time' },
+] as const
+
+/** Each dimension's score: the profile (set at a budget of 50) shifted by the budget, clamped to [20, 100]. */
+function scoreDimensions(preset: PresetKey, effort: number) {
+  const p = DOMAIN_PRESETS[preset]
+  const boost = (effort - 50) * 0.15
+  return WEIGHTS.map((w) => ({
+    name: w.name,
+    desc: w.desc,
+    score: Math.min(100, Math.max(20, p[w.key] + boost * w.weight)),
+  }))
+}
+
 export function DataQualityDimensionsRadar() {
   const { values, set } = useParams({ preset: 'clinical' as PresetKey, cleaningEffort: 60 })
 
   const results = useMemo(() => {
-    const p = DOMAIN_PRESETS[values.preset]
-    const boost = (values.cleaningEffort - 50) * 0.15
-
-    const dims = [
-      {
-        name: 'Accuracy',
-        score: Math.min(100, Math.max(20, p.accuracy + boost * 0.8)),
-        desc: 'Fidelity to ground truth reality',
-      },
-      {
-        name: 'Completeness',
-        score: Math.min(100, Math.max(20, p.completeness + boost * 1.2)),
-        desc: 'Proportion of non-missing values',
-      },
-      {
-        name: 'Consistency',
-        score: Math.min(100, Math.max(20, p.consistency + boost * 1.0)),
-        desc: 'Absence of logical contradiction',
-      },
-      {
-        name: 'Validity',
-        score: Math.min(100, Math.max(20, p.validity + boost * 0.9)),
-        desc: 'Adherence to syntax and domain bounds',
-      },
-      {
-        name: 'Uniqueness',
-        score: Math.min(100, Math.max(20, p.uniqueness + boost * 1.1)),
-        desc: 'Absence of duplicate entity records',
-      },
-      {
-        name: 'Timeliness',
-        score: Math.min(100, Math.max(20, p.timeliness + boost * 0.3)),
-        desc: 'Freshness at inference time',
-      },
-    ]
-
+    const dims = scoreDimensions(values.preset, values.cleaningEffort)
+    const baseline = scoreDimensions(values.preset, 0)
     const avgScore = dims.reduce((a, b) => a + b.score, 0) / dims.length
-    const sorted = [...dims].sort((a, b) => a.score - b.score)
-    const bottleneck = sorted[0]
-
-    return {
-      dims,
-      avgScore,
-      bottleneck,
-    }
+    const bottleneck = [...dims].sort((a, b) => a.score - b.score)[0]
+    return { dims, baseline, avgScore, bottleneck }
   }, [values.preset, values.cleaningEffort])
+
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      radarChart(
+        [
+          { name: 'no cleaning budget', values: results.baseline.map((d) => d.score), colour: t.muted },
+          { name: 'chosen cleaning budget', values: results.dims.map((d) => d.score), colour: t.tab0 },
+        ],
+        {
+          figure: fig,
+          indicators: results.dims.map((d) => ({ name: d.name, min: 0, max: 100 })),
+          highlight: 'chosen cleaning budget',
+        },
+      ),
+    [results, t],
+  )
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="The six dimensions of data quality across machine learning workloads"
-      caption="Scores out of 100 on six dimensions of data quality (accuracy, completeness, consistency, validity, uniqueness and timeliness) for four workloads chosen with the selector, from illustrative profiles; the lowest-scoring dimension is outlined in red. The cleaning budget raises every score, timeliness least. Clinical trials score highest on uniqueness, accuracy and validity and lowest on timeliness; fraud scoring is strongest on timeliness and weakest on completeness; web-corpus pre-training is strongest on uniqueness and weakest on completeness."
-      exportFormats={[]}
+      caption="Scores out of 100 on six dimensions of data quality (accuracy, completeness, consistency, validity, uniqueness and timeliness) for four workloads chosen with the selector, from illustrative profiles: blue at the chosen cleaning budget, grey with no budget. The cleaning budget raises every score, timeliness least; the readouts name the lowest-scoring dimension. Clinical trials score highest on uniqueness, accuracy and validity and lowest on timeliness; fraud scoring is strongest on timeliness and weakest on completeness; web-corpus pre-training is strongest on uniqueness and weakest on completeness."
       controls={
         <>
           <Select
@@ -132,48 +130,7 @@ export function DataQualityDimensionsRadar() {
         { label: 'critical dimension', value: results.bottleneck.desc },
       ]}
     >
-      <div style={{ padding: '14px 16px', fontSize: '13px', lineHeight: 1.5 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-          {results.dims.map((dim) => {
-            const isLowest = dim.name === results.bottleneck.name
-            const pct = dim.score.toFixed(0)
-            return (
-              <div
-                key={dim.name}
-                style={{
-                  border: isLowest ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(128,128,128,0.2)',
-                  borderRadius: '6px',
-                  padding: '10px 12px',
-                  backgroundColor: isLowest ? 'rgba(239,68,68,0.06)' : 'rgba(128,128,128,0.04)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontWeight: 600 }}>{dim.name}</span>
-                  <span style={{ fontWeight: 600, color: isLowest ? '#ef4444' : '#16a34a' }}>{pct}%</span>
-                </div>
-                <div
-                  style={{
-                    height: '6px',
-                    width: '100%',
-                    backgroundColor: 'rgba(128,128,128,0.2)',
-                    borderRadius: '3px',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${pct}%`,
-                      backgroundColor: isLowest ? '#ef4444' : '#16a34a',
-                    }}
-                  />
-                </div>
-                <div style={{ marginTop: '6px', fontSize: '11px', color: 'rgba(128,128,128,0.85)' }}>{dim.desc}</div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      <ResponsiveChart aspect={1.6} narrowAspect={1} build={build} />
     </FigureFrame>
   )
 }

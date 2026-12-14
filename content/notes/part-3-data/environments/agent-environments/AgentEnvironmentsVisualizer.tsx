@@ -15,8 +15,15 @@ type AgentStrategy = 'grounded_react' | 'direct_plan'
 
 const AGENT_STRATEGY_OPTIONS: { value: AgentStrategy; label: string }[] = [
   { value: 'grounded_react', label: 'ReAct loop (Observe -> Reason -> Act with error recovery)' },
-  { value: 'direct_plan', label: 'Open-loop planning (fails on unexpected DOM changes)' },
+  { value: 'direct_plan', label: 'Open-loop planning (fails on unexpected state changes)' },
 ]
+
+/** Where each benchmark's illustrative surprise happens and how many extra steps a closed-loop agent spends on it. */
+const PERTURBATION: Record<EnvironmentType, { at: number; cost: number; what: string }> = {
+  web_arena: { at: 3, cost: 1, what: 'a cookie pop-up covers the page' },
+  os_world: { at: 2, cost: 2, what: 'a file the plan expects is missing' },
+  alfworld: { at: 4, cost: 2, what: 'the object is not where expected' },
+}
 
 export function AgentEnvironmentsVisualizer() {
   const { values: state, set } = useParams({
@@ -27,61 +34,35 @@ export function AgentEnvironmentsVisualizer() {
 
   const results = useMemo(() => {
     const H = state.taskHorizon
-    const stepIndices: number[] = []
-    const completionPct: number[] = []
+    const { at, cost } = PERTURBATION[state.environmentType]
+    const perSubgoal = 100 / H
+    const stepIndices: number[] = [0]
+    const completionPct: number[] = [0]
 
-    let currentCompletion = 0
-    let toolSuccessCount = 0
-    let recoveredErrors = 0
-    let finalSuccess = false
+    if (state.agentStrategy === 'direct_plan') {
+      // The open-loop plan runs its H actions; from the surprise on they no longer change the state
+      for (let step = 1; step <= H; step++) {
+        stepIndices.push(step)
+        completionPct.push(Math.min(step, at - 1) * perSubgoal)
+      }
+      const done = at - 1
+      return {
+        stepIndices,
+        completionPct,
+        stepsUsed: H,
+        subgoalsDone: done,
+        recoverySteps: 0,
+        finalScore: done * perSubgoal,
+      }
+    }
 
-    // An environmental perturbation (e.g. cookie popup, missing file, dynamic DOM change) occurs at step 3
-    const perturbationStep = 3
-
-    for (let step = 0; step <= H; step++) {
+    // ReAct: sub-goals before the surprise, `cost` recovery steps without progress, then the remaining sub-goals
+    for (let step = 1; step <= H + cost; step++) {
       stepIndices.push(step)
-
-      if (step === 0) {
-        completionPct.push(0)
-        continue
-      }
-
-      if (state.agentStrategy === 'direct_plan') {
-        if (step < perturbationStep) {
-          currentCompletion += 100 / H
-          toolSuccessCount++
-        } else if (step === perturbationStep) {
-          // Encounters unexpected environment state: plan desynchronizes
-          // Model hallucinates next actions without effect
-          toolSuccessCount = Math.max(0, toolSuccessCount)
-          // Progress halts
-        }
-      } else {
-        // Grounded ReAct
-        if (step === perturbationStep) {
-          // Detects unexpected modal/error, executes self-correction action
-          recoveredErrors++
-          currentCompletion += 50 / H // Partial recovery progress
-          toolSuccessCount++
-        } else {
-          currentCompletion = Math.min(100, currentCompletion + 100 / H)
-          toolSuccessCount++
-        }
-      }
-
-      completionPct.push(Math.min(100, currentCompletion))
+      const done = step < at ? step : step < at + cost ? at - 1 : step - cost
+      completionPct.push(done * perSubgoal)
     }
-
-    finalSuccess = currentCompletion >= 95
-
-    return {
-      stepIndices,
-      completionPct,
-      toolSuccessCount,
-      recoveredErrors,
-      finalSuccess,
-      finalScore: currentCompletion,
-    }
+    return { stepIndices, completionPct, stepsUsed: H + cost, subgoalsDone: H, recoverySteps: cost, finalScore: 100 }
   }, [state.environmentType, state.agentStrategy, state.taskHorizon])
 
   const t = useTokens()
@@ -111,7 +92,7 @@ export function AgentEnvironmentsVisualizer() {
         {
           figure: fig,
           title: 'Step-by-step progress towards task completion',
-          x: { label: 'interaction step in environment (actions & tool calls)', limits: [0, state.taskHorizon] },
+          x: { label: 'interaction step in environment (actions & tool calls)', limits: [0, state.taskHorizon + 2] },
           y: { label: 'verified task completion percentage (%)', limits: [0, 105] },
         },
       ),
@@ -123,7 +104,7 @@ export function AgentEnvironmentsVisualizer() {
       width="fill"
       height="auto"
       title="Web, tool-use, and embodied agent environments: grounding, error recovery, and task horizons"
-      caption="Task completion against interaction steps for an agent that meets an unexpected change of state at step 3, from an illustrative rule; the step field sets the length $H$ of the task. An open-loop plan (orange) makes progress until step 3 and then stalls. A closed-loop ReAct agent (blue) reads the observation at every step, makes half a step of progress while it recovers at step 3 and ends at $100 - 50/H$ percent, 94% for the default 8 steps. The readouts count the successful tool calls and the recoveries."
+      caption="Task completion against interaction steps for a task of $H$ sub-goals, one per step, from an illustrative rule. Each benchmark, chosen with the selector, springs one surprise: in WebArena a cookie pop-up covers the page at step 3 and takes one step to dismiss; in OSWorld a file the plan expects is missing at step 2 and takes two steps to recreate; in ALFWorld the object is not where expected at step 4 and takes two steps to find. An open-loop plan (orange) runs its $H$ actions but stalls at the surprise. A closed-loop ReAct agent (blue) reads the observation at every step, spends the recovery steps without progress and finishes every sub-goal that many steps late."
       controls={
         <>
           <Select
@@ -151,11 +132,17 @@ export function AgentEnvironmentsVisualizer() {
       }
       readouts={[
         { label: 'task completion', value: `${results.finalScore.toFixed(0)}%` },
-        { label: 'successful tool calls', value: `${results.toolSuccessCount} / ${state.taskHorizon}` },
-        { label: 'environmental recoveries', value: `${results.recoveredErrors} error corrections` },
+        { label: 'sub-goals completed', value: `${results.subgoalsDone} / ${state.taskHorizon}` },
+        {
+          label: 'surprise',
+          value: `${PERTURBATION[state.environmentType].what} (step ${PERTURBATION[state.environmentType].at})`,
+        },
         {
           label: 'evaluation status',
-          value: results.finalSuccess ? 'Task Completed & Verified' : 'Failed / Desynchronized',
+          value:
+            results.finalScore >= 100
+              ? `completed in ${results.stepsUsed} steps (${results.recoverySteps} spent recovering)`
+              : 'failed: the plan desynchronised from the environment',
         },
       ]}
     >
