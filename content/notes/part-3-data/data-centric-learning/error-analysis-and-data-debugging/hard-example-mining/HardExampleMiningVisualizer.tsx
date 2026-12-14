@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'triplet_zones' | 'ohem_selection' | 'false_negative_hazard'
 
@@ -34,7 +42,9 @@ export function HardExampleMiningVisualizer() {
       return {
         x: dists,
         y: losses,
-        baseline: lossZero,
+        baseline: lossZero as number[] | null,
+        selected: null as null | { x: number[]; upper: number[] },
+        knots: true,
         stat1: `Positive anchor distance: d(a,p) = ${posDist.toFixed(2)}`,
         stat2: `Semi-hard band: [${posDist.toFixed(2)}, ${Math.sqrt(Math.pow(posDist, 2) + alpha).toFixed(2)}]`,
         stat3: `Active loss at d=0.75: ${testLoss.toFixed(3)}`,
@@ -49,23 +59,24 @@ export function HardExampleMiningVisualizer() {
       }
     } else if (visualizerMode === 'ohem_selection') {
       // 128 proposal candidates sorted by loss from highest (1) to lowest (128)
-      const ranks = [1, 8, 16, 24, 32, 48, 64, 80, 96, 112, 128]
+      const ranks = Array.from({ length: 128 }, (_, i) => i + 1)
       // Exponential loss decay: easy negatives have near-zero loss
       const losses = ranks.map((r) => 2.5 * Math.exp(-r / 22))
 
-      // Gradient contribution: selected K samples provide 100% of backward pass
-      const selectedLossSum = ranks.filter((r) => r <= miningTopK).reduce((sum, r) => sum + 2.5 * Math.exp(-r / 22), 0)
-      const totalLossSum = ranks.reduce((sum, r) => sum + 2.5 * Math.exp(-r / 22), 0)
-      const gradFrac = Math.min(100, (selectedLossSum / totalLossSum) * 100)
-
-      const cutoffLine = ranks.map((r) => (r === miningTopK ? 2.5 : 0))
+      // Share of the total loss carried by the K selected candidates
+      const selectedLossSum = losses.filter((_, i) => ranks[i] <= miningTopK).reduce((sum, v) => sum + v, 0)
+      const totalLossSum = losses.reduce((sum, v) => sum + v, 0)
+      const gradFrac = (selectedLossSum / totalLossSum) * 100
+      const selected = ranks.filter((r) => r <= miningTopK)
 
       return {
         x: ranks,
         y: losses,
-        baseline: cutoffLine,
+        baseline: null as number[] | null,
+        selected: { x: selected, upper: losses.slice(0, selected.length) } as null | { x: number[]; upper: number[] },
+        knots: false,
         stat1: `Retained: ${miningTopK} / 128 (${((miningTopK / 128) * 100).toFixed(0)}% batch)`,
-        stat2: `Gradient energy captured: ${gradFrac.toFixed(1)}%`,
+        stat2: `Share of total loss selected: ${gradFrac.toFixed(1)}%`,
         stat3: `Backward pass speedup: ${(128 / miningTopK).toFixed(1)}x`,
         warning:
           miningTopK < 16
@@ -84,13 +95,18 @@ export function HardExampleMiningVisualizer() {
         if (s < 0.5) return 0.5
         return 0.5 + 48.0 * Math.pow((s - 0.5) / 0.45, 2.5)
       })
-      const baselineSafe = similarities.map(() => 5.0)
+      const acceptable = 5.0
+      const baselineSafe = similarities.map(() => acceptable)
+      // Similarity at which the contamination rate reaches the acceptable rate
+      const safeSimilarity = 0.5 + 0.45 * Math.pow((acceptable - 0.5) / 48.0, 1 / 2.5)
 
       return {
         x: similarities,
         y: fnRate,
-        baseline: baselineSafe,
-        stat1: 'Safe threshold: similarity < 0.65',
+        baseline: baselineSafe as number[] | null,
+        selected: null as null | { x: number[]; upper: number[] },
+        knots: true,
+        stat1: `Safe threshold: similarity < ${safeSimilarity.toFixed(2)}`,
         stat2: `At sim=0.90: ${fnRate[9].toFixed(1)}% false negatives`,
         stat3: 'True negative purity degrades sharply',
         warning:
@@ -108,21 +124,35 @@ export function HardExampleMiningVisualizer() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            {
-              name:
-                visualizerMode === 'triplet_zones'
-                  ? 'Zero Loss Boundary'
-                  : visualizerMode === 'ohem_selection'
-                    ? 'Selection Cutoff Rank'
-                    : 'Acceptable Contamination Baseline',
-              x: results.x,
-              y: results.baseline,
-              colour: t.tab2,
-              width: 1.8,
-              dash: 'dashed',
-            },
-          ]),
+          ...(results.selected
+            ? [
+                band([
+                  {
+                    name: 'loss of the $K$ selected candidates',
+                    x: results.selected.x,
+                    lower: results.selected.x.map(() => 0),
+                    upper: results.selected.upper,
+                    colour: t.tab0,
+                    opacity: 0.25,
+                  },
+                ]),
+              ]
+            : []),
+          ...(results.baseline
+            ? [
+                lines([
+                  {
+                    name:
+                      visualizerMode === 'triplet_zones' ? 'Zero Loss Boundary' : 'Acceptable Contamination Baseline',
+                    x: results.x,
+                    y: results.baseline,
+                    colour: t.tab2,
+                    width: 1.8,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
           lines([
             {
               name:
@@ -137,7 +167,9 @@ export function HardExampleMiningVisualizer() {
               width: 2.5,
             },
           ]),
-          points([{ name: 'Operating Samples', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.knots
+            ? [points([{ name: 'Operating Samples', x: results.x, y: results.y, colour: t.tab0, size: 7 }])]
+            : []),
         ],
         {
           figure: fig,
@@ -154,7 +186,7 @@ export function HardExampleMiningVisualizer() {
       width="fill"
       height="auto"
       title="Hard-Example Mining & Negative Sampling Dynamics"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Triplet geometry: the triplet loss against the anchor-negative distance $d(a, n)$ for a positive at distance 0.6 (blue, with markers), against zero (green, dashed); the margin $\alpha$ moves the distance at which the loss reaches zero. Online hard example mining (OHEM): the loss of 128 candidate proposals sorted from largest to smallest (blue), with a spike at the cutoff rank $K$ (green, dashed). False negatives: the rate at which mined negatives are in fact positives rises steeply with their similarity to the anchor (blue), against an acceptable rate of 5% (green, dashed)."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Triplet geometry: the triplet loss against the anchor-negative distance $d(a, n)$ for a positive at distance 0.6 (blue, with markers), against zero (green, dashed); the margin $\alpha$ moves the distance at which the loss reaches zero. Online hard example mining (OHEM): the loss of 128 candidate proposals sorted from largest to smallest (blue); the orange line is the cutoff rank $K$ (drag it), and the shaded area is the loss of the $K$ candidates kept for the backward pass. False negatives: the rate at which mined negatives are in fact positives rises steeply with their similarity to the anchor (blue), against an acceptable rate of 5% (green, dashed)."
       controls={
         <>
           <Select
@@ -187,27 +219,30 @@ export function HardExampleMiningVisualizer() {
         { label: 'Mining Profile', value: results.stat2 },
         { label: 'Gradient / Hazard', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background:
-                    (visualizerMode === 'ohem_selection' && miningTopK < 16) ||
-                    visualizerMode === 'false_negative_hazard'
-                      ? t.tab7
-                      : t.tab0,
-                }}
-              />
-              Optimization Notice
-            </>
-          ),
+          label: 'Optimization Notice',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'ohem_selection' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={miningTopK}
+              onChange={(v) => set({ miningTopK: Math.round(v / 4) * 4 })}
+              min={8}
+              max={64}
+              step={4}
+              label="cutoff rank K"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

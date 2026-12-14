@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'pr_frontier' | 'tstr_matrix' | 'memorization_nndr'
 
@@ -56,6 +64,8 @@ export function SyntheticDataEvaluationVisualizer() {
         axisYLabel: 'Generative Precision (Fidelity & Realism) [%]',
         xRange: [15, 100] as [number, number],
         yRange: [0, 105] as [number, number],
+        marker: { x: currRecall, y: currPrecision } as null | { x: number; y: number },
+        knots: true,
       }
     } else if (visualizerMode === 'tstr_matrix') {
       // 4 utility regimes:
@@ -71,18 +81,20 @@ export function SyntheticDataEvaluationVisualizer() {
         x: regimes,
         y: accuracies,
         baseline: trtrCeiling,
-        stat1: 'TRTR Baseline: 88.5% accuracy',
-        stat2: 'TSTR Utility: 82.2% (92.9% retention)',
-        stat3: 'TSTS Overconfidence: 94.8% (+6.3% gap)',
+        stat1: `TRTR Baseline: ${accuracies[0].toFixed(1)}% accuracy`,
+        stat2: `TSTR Utility: ${accuracies[1].toFixed(1)}% (${((100 * accuracies[1]) / accuracies[0]).toFixed(1)}% retention)`,
+        stat3: `TSTS Overconfidence: ${accuracies[3].toFixed(1)}% (+${(accuracies[3] - accuracies[0]).toFixed(1)}% gap)`,
         warning: 'CRITICAL TRAP: TSTS yields artificially high scores; always evaluate TSTR on pristine real data',
         axisXLabel: 'Evaluation Paradigm (1: TRTR, 2: TSTR, 3: TRTS, 4: TSTS)',
         axisYLabel: 'Downstream Task Evaluation Accuracy (%)',
         xRange: [0.5, 4.5] as [number, number],
         yRange: [65, 100] as [number, number],
+        marker: null as null | { x: number; y: number },
+        knots: true,
       }
     } else {
-      // NNDR distance ratio bins from 0.05 to 0.95
-      const nndrs = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+      // NNDR on a grid from 0.01 to 0.99
+      const nndrs = Array.from({ length: 99 }, (_, i) => (i + 1) / 100)
       // Clean generator distribution: unimodal around 0.55
       const cleanDensity = nndrs.map(
         (d) => (1 / (0.16 * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((d - 0.55) / 0.16, 2)) * 30,
@@ -92,19 +104,27 @@ export function SyntheticDataEvaluationVisualizer() {
         if (d <= 0.2) return 55 * Math.exp(-d / 0.06)
         return 12 * Math.exp(-d / 0.3)
       })
+      // Share of each curve's area below the cutoff
+      const shareBelow = (density: number[]) => {
+        const total = density.reduce((s, v) => s + v, 0)
+        const below = density.reduce((s, v, i) => (nndrs[i] < nndrThreshold ? s + v : s), 0)
+        return (100 * below) / total
+      }
 
       return {
         x: nndrs.map((d) => d * 100),
         y: cleanDensity,
         baseline: overfittedDensity,
-        stat1: 'Clean generator mode: NNDR ~ 0.55',
-        stat2: 'Overfitted copy peak: NNDR < 0.15',
+        stat1: `Copying generator below cutoff: ${shareBelow(overfittedDensity).toFixed(1)}%`,
+        stat2: `Generalising generator below cutoff: ${shareBelow(cleanDensity).toFixed(1)}%`,
         stat3: `Cutoff threshold: ${(nndrThreshold * 100).toFixed(0)}%`,
-        warning: 'Samples with NNDR < 0.2 represent verbatim copying of training subjects, violating privacy',
+        warning: `Samples with NNDR below ${(nndrThreshold * 100).toFixed(0)}% are flagged as near-copies of training rows`,
         axisXLabel: 'Nearest Neighbor Distance Ratio (NNDR) [%]',
         axisYLabel: 'Empirical Sample Frequency Density',
         xRange: [0, 100] as [number, number],
         yRange: [0, 85] as [number, number],
+        marker: null as null | { x: number; y: number },
+        knots: false,
       }
     }
   }, [visualizerMode, truncationPsi, nndrThreshold])
@@ -141,7 +161,23 @@ export function SyntheticDataEvaluationVisualizer() {
               width: 2.5,
             },
           ]),
-          points([{ name: 'Operating Knots', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.knots
+            ? [points([{ name: 'Operating Knots', x: results.x, y: results.y, colour: t.tab0, size: 7 }])]
+            : []),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'operating point at $\\psi$',
+                    x: [results.marker.x],
+                    y: [results.marker.y],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -158,7 +194,7 @@ export function SyntheticDataEvaluationVisualizer() {
       width="fill"
       height="auto"
       title="Synthetic Data Evaluation & Fidelity-Diversity Inspector"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Precision against recall: the precision-recall frontier of a current generator (blue, with markers) against a mode-dropping GAN (green, dashed) whose precision collapses beyond 50% recall; the truncation $\psi$ moves the operating point in the readouts. Utility matrix: accuracy for the four combinations of training and testing on real or synthetic data (TRTR, TSTR, TRTS, TSTS; blue) against the real-data ceiling (green, dashed); TSTS scores highest although it never touches real data. Memorisation: the distribution of nearest-neighbour distance ratios (NNDR) for a generalising generator (blue), centred near 55%, and for one that copies training rows (green, dashed), which piles up near zero; the cutoff field changes only a readout."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Precision against recall: the precision-recall frontier of a current generator (blue, with markers) against a mode-dropping GAN (green, dashed) whose precision collapses beyond 50% recall; the ink diamond is the operating point the truncation $\psi$ selects on the frontier. Utility matrix: accuracy for the four combinations of training and testing on real or synthetic data (TRTR, TSTR, TRTS, TSTS; blue) against the real-data ceiling (green, dashed); TSTS scores highest although it never touches real data. Memorisation: the distribution of nearest-neighbour distance ratios (NNDR) for a generalising generator (blue), centred near 55%, and for one that copies training rows (green, dashed), which piles up near zero; the orange line is the memorisation cutoff (drag it), and the readouts give each generator's share of samples below it."
       controls={
         <>
           <Select
@@ -190,26 +226,30 @@ export function SyntheticDataEvaluationVisualizer() {
         { label: 'Primary Metric', value: results.stat2 },
         { label: 'Comparative Leverage', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background:
-                    (visualizerMode === 'pr_frontier' && truncationPsi <= 0.4) || visualizerMode === 'tstr_matrix'
-                      ? t.tab0
-                      : t.tab2,
-                }}
-              />
-              Evaluation Notice
-            </>
-          ),
+          label: 'Evaluation Notice',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'memorization_nndr' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={nndrThreshold * 100}
+              onChange={(v) => set({ nndrThreshold: Math.round(v / 5) / 20 })}
+              min={10}
+              max={60}
+              step={5}
+              label="memorisation cutoff"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

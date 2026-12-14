@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'pseudo_threshold' | 'anchoring_bias' | 'soft_temperature'
 
@@ -22,7 +30,7 @@ export function ModelGeneratedLabelsVisualizer() {
 
   const results = useMemo(() => {
     if (visualizerMode === 'pseudo_threshold') {
-      const thresholds = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.98]
+      const thresholds = Array.from({ length: 49 }, (_, i) => 0.5 + i / 100)
       // Coverage decreases as threshold increases: e.g. from 95% down to 12%
       const coverage = thresholds.map((t) => 100 * Math.exp(-2.5 * (t - 0.5)))
       // Error rate in pseudo-labels decreases as threshold increases: from 28% down to 1.8%
@@ -49,6 +57,8 @@ export function ModelGeneratedLabelsVisualizer() {
         axisYLabel: 'Metric Percentage (%)',
         xRange: [48, 100] as [number, number],
         yRange: [0, 105] as [number, number],
+        knots: false,
+        marker: { x: threshold * 100, ys: [currCov, currErr] } as null | { x: number; ys: number[] },
       }
     } else if (visualizerMode === 'anchoring_bias') {
       // Model error rate: 5% to 40%
@@ -71,6 +81,8 @@ export function ModelGeneratedLabelsVisualizer() {
         axisYLabel: 'Effective Post-Review Error Rate (%)',
         xRange: [0, 45] as [number, number],
         yRange: [0, 26] as [number, number],
+        knots: true,
+        marker: null as null | { x: number; ys: number[] },
       }
     } else {
       // 5 classes: logits = [4.5, 2.8, 1.2, -0.5, -2.0]
@@ -111,6 +123,8 @@ export function ModelGeneratedLabelsVisualizer() {
         axisYLabel: 'Target Probability Density (%)',
         xRange: [0.5, 5.5] as [number, number],
         yRange: [0, 105] as [number, number],
+        knots: true,
+        marker: null as null | { x: number; ys: number[] },
       }
     }
   }, [visualizerMode, threshold, temperature])
@@ -149,15 +163,33 @@ export function ModelGeneratedLabelsVisualizer() {
               width: 2.5,
             },
           ]),
-          points([
-            {
-              name: 'Sample Points',
-              x: results.x,
-              y: results.y,
-              colour: visualizerMode === 'anchoring_bias' ? t.tab1 : t.tab0,
-              size: 7,
-            },
-          ]),
+          ...(results.knots
+            ? [
+                points([
+                  {
+                    name: 'Sample Points',
+                    x: results.x,
+                    y: results.y,
+                    colour: visualizerMode === 'anchoring_bias' ? t.tab1 : t.tab0,
+                    size: 7,
+                  },
+                ]),
+              ]
+            : []),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen threshold',
+                    x: results.marker.ys.map(() => results.marker!.x),
+                    y: results.marker.ys,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -174,7 +206,7 @@ export function ModelGeneratedLabelsVisualizer() {
       width="fill"
       height="auto"
       title="Model-Generated Supervision & Human Anchoring Inspector"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Confidence threshold: the share of unlabelled data kept as pseudo-labels (blue, with markers) and the error rate of those labels (green, dashed) both fall as the confidence threshold $\tau$ rises; the threshold field moves only the readouts. Anchoring: the error rate after human review of pre-filled labels rises with the drafting model's error rate (blue line, orange markers), against the error of labelling from a blank slate (green, dashed). Distillation: the teacher's soft targets over five classes at the chosen temperature $T$ (blue) against the one-hot label (green, dashed); a higher temperature flattens them."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Confidence threshold: the share of unlabelled data kept as pseudo-labels (blue) and the error rate of those labels (green, dashed) both fall as the confidence threshold $\tau$ rises; ink diamonds mark both at the chosen $\tau$, and the orange line can be dragged to change it. Anchoring: the error rate after human review of pre-filled labels rises with the drafting model's error rate (blue line, orange markers), against the error of labelling from a blank slate (green, dashed). Distillation: the teacher's soft targets over five classes at the chosen temperature $T$ (blue) against the one-hot label (green, dashed); a higher temperature flattens them."
       controls={
         <>
           <Select
@@ -206,26 +238,30 @@ export function ModelGeneratedLabelsVisualizer() {
         { label: 'Yield / Accuracy', value: results.stat2 },
         { label: 'Distortion Metric', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background:
-                    (visualizerMode === 'pseudo_threshold' && threshold < 0.75) || visualizerMode === 'anchoring_bias'
-                      ? t.tab7
-                      : t.tab0,
-                }}
-              />
-              Methodological Notice
-            </>
-          ),
+          label: 'Methodological Notice',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'pseudo_threshold' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={threshold * 100}
+              onChange={(v) => set({ threshold: Math.min(0.98, Math.max(0.5, Math.round(v / 2) / 50)) })}
+              min={50}
+              max={98}
+              step={2}
+              label="confidence threshold"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

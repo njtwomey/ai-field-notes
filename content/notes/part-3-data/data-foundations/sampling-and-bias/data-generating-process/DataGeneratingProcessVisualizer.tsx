@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { polyfit } from 'omai-engine/numerics/polynomial'
 import { pearson } from 'omai-engine/stats'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -13,25 +14,16 @@ const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
   { value: 'full_population', label: 'Full Population Data-Generating Process' },
 ]
 
+const POPULATION = 200
+const LIMIT = 3.4
+
 export function DataGeneratingProcessVisualizer() {
   const { values, set } = useParams({ viewMode: 'collider_sample' as ViewMode, threshold: 0.8 })
 
   const results = useMemo(() => {
-    // Generate 60 deterministic synthetic candidate points (X1, X2)
-    // with zero true correlation in the unselected population
-    const allX1: number[] = []
-    const allX2: number[] = []
-
-    const seed = 42
-    for (let i = 0; i < 60; i += 1) {
-      // Deterministic quasi-normal spread
-      const u1 = (Math.sin(i * 12.9898 + seed) * 43758.5453) % 1
-      const u2 = (Math.cos(i * 78.233 + seed) * 43758.5453) % 1
-      const x1 = Math.sin(i * 0.45) * 1.5 + (u1 - 0.5) * 0.8
-      const x2 = Math.cos(i * 0.45) * 1.5 + (u2 - 0.5) * 0.8
-      allX1.push(x1)
-      allX2.push(x2)
-    }
+    // A population of N units with independent standard-normal attributes x1 and x2 (seeded)
+    const allX1 = Array.from(toFlat(new Generator(keyFromPath(0, 1)).normal([POPULATION])))
+    const allX2 = Array.from(toFlat(new Generator(keyFromPath(0, 2)).normal([POPULATION])))
 
     const tau = values.threshold
     const selectedX1: number[] = []
@@ -57,9 +49,14 @@ export function DataGeneratingProcessVisualizer() {
     const corrSelected = nSelected >= 2 ? pearson(selectedX1, selectedX2).statistic : 0.0
     const [intercept, slope] = nSelected >= 2 ? toFlat(polyfit(selectedX1, selectedX2, 1)) : [selectedX2[0] ?? 0, 0]
 
-    const xGrid = [-2.0, -1.0, 0.0, 1.0, 2.0]
+    const corrPopulation = pearson(allX1, allX2).statistic
+    const [popIntercept, popSlope] = toFlat(polyfit(allX1, allX2, 1))
+
+    const xGrid = [-LIMIT, LIMIT]
     const fittedY = xGrid.map((x) => intercept + slope * x)
-    const popZeroY = xGrid.map(() => 0.0)
+    const popFitY = xGrid.map((x) => popIntercept + popSlope * x)
+    // Selection boundary x1 + x2 = tau
+    const boundaryY = xGrid.map((x) => tau - x)
 
     return {
       allX1,
@@ -70,9 +67,12 @@ export function DataGeneratingProcessVisualizer() {
       rejectedX2,
       acceptanceRate,
       corrSelected,
+      corrPopulation,
+      nSelected,
       xGrid,
       fittedY,
-      popZeroY,
+      popFitY,
+      boundaryY,
     }
   }, [values.threshold])
 
@@ -103,9 +103,9 @@ export function DataGeneratingProcessVisualizer() {
                 ]),
                 lines([
                   {
-                    name: 'Population Flat Trend ($r = 0$)',
+                    name: 'Population Least-Squares Line',
                     x: results.xGrid,
-                    y: results.popZeroY,
+                    y: results.popFitY,
                     colour: t.tab0,
                     width: 1.8,
                     dash: 'dashed',
@@ -132,12 +132,23 @@ export function DataGeneratingProcessVisualizer() {
                   },
                 ]),
               ]),
+          lines([
+            {
+              name: 'Selection Boundary $x_1 + x_2 = \\tau$',
+              x: results.xGrid,
+              y: results.boundaryY,
+              colour: t.muted,
+              width: 1.2,
+              dash: 'dotted',
+            },
+          ]),
         ],
         {
           figure: fig,
           title: 'True Independence vs Conditioning on a Collider',
-          x: { label: 'Attribute 1 ($x_1$) [e.g., Coding Competence]', limits: [-2.5, 2.5] },
-          y: { label: 'Attribute 2 ($x_2$) [e.g., Social Charm]', limits: [-2.5, 2.5] },
+          aspect: 'equal',
+          x: { label: 'Attribute 1 ($x_1$) [e.g., Coding Competence]', limits: [-LIMIT, LIMIT] },
+          y: { label: 'Attribute 2 ($x_2$) [e.g., Social Charm]', limits: [-LIMIT, LIMIT] },
         },
       ),
     [results, values, t],
@@ -148,7 +159,7 @@ export function DataGeneratingProcessVisualizer() {
       width="fill"
       height="auto"
       title="Data-Generating Process and Collider Selection Bias (Berkson's Fallacy)"
-      caption="Sixty units whose attributes $x_1$ and $x_2$ lie on a noisy ring of radius 1.5 around the origin, nearly uncorrelated over the whole population. A unit is selected when $x_1 + x_2 \ge \tau$. The full-population view shows the selected units (blue), the unselected ones (orange) and a flat reference line (blue, dashed); the selected-cohort view shows only the selected units with their least-squares line (green). Selection keeps one arc of the ring, along which high $x_1$ goes with low $x_2$: at the default $\tau = 0.8$ the 9 selected units have correlation $-0.59$, against $-0.13$ in the whole population."
+      caption="Two hundred units whose attributes $x_1$ and $x_2$ are independent standard-normal draws, so their population correlation is zero. A unit is selected when $x_1 + x_2 \ge \tau$ (grey dotted boundary). The full-population view shows the selected units (blue), the unselected ones (orange) and the population least-squares line (blue, dashed); the selected-cohort view shows only the selected units with their least-squares line (green). Selection keeps the units above the boundary, among which a high $x_1$ lets a unit in with a low $x_2$, so the selected cohort is negatively correlated; the readouts give both correlations for the chosen $\tau$."
       controls={
         <>
           <Select
@@ -168,13 +179,16 @@ export function DataGeneratingProcessVisualizer() {
         </>
       }
       readouts={[
-        { label: 'Population DGP Correlation', value: 'rho = 0.00 (Independent)' },
-        { label: 'Observed Sample Correlation', value: `r = ${results.corrSelected.toFixed(2)} (Spurious Negative)` },
+        { label: 'Population Sample Correlation', value: `r = ${results.corrPopulation.toFixed(2)} (true rho = 0)` },
+        {
+          label: 'Selected Cohort Correlation',
+          value: `r = ${results.corrSelected.toFixed(2)} over ${results.nSelected} units`,
+        },
         { label: 'Inclusion / Selection Rate', value: `${results.acceptanceRate.toFixed(1)}%` },
         { label: 'Bias Mechanism', value: "Berkson's Collider Bias: S = 1 opens spurious path" },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart square build={build} />
     </FigureFrame>
   )
 }

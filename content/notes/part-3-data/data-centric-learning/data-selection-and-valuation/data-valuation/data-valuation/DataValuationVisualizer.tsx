@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'valuation_distribution' | 'loo_vs_shapley' | 'influence_test'
 
@@ -56,6 +64,7 @@ export function DataValuationVisualizer() {
         axisYLabel: 'Data Shapley Marginal Contribution $\\phi_i$ ($\\times 10^{-3}$)',
         xRange: [0, 102] as [number, number],
         yRange: [-65, 85] as [number, number],
+        marker: null as null | { x: number; ys: number[] },
       }
     } else if (visualizerMode === 'loo_vs_shapley') {
       // Duplicate count from 1 to 5
@@ -85,6 +94,7 @@ export function DataValuationVisualizer() {
         axisYLabel: 'Assigned Value per Copy',
         xRange: [0.5, 5.5] as [number, number],
         yRange: [-1, 12] as [number, number],
+        marker: { x: duplicateCount, ys: [currShapley, currLOO] } as null | { x: number; ys: number[] },
       }
     } else {
       // 10 training samples evaluated against a test query
@@ -98,14 +108,15 @@ export function DataValuationVisualizer() {
         x: samples,
         y: influenceValues,
         baseline: neutralLine,
-        stat1: 'Top helper: -8.5 influence',
-        stat2: 'Top spoiler: +9.2 influence',
+        stat1: `Top helper: ${Math.min(...influenceValues).toFixed(1)} influence`,
+        stat2: `Top spoiler: +${Math.max(...influenceValues).toFixed(1)} influence`,
         stat3: 'Approximation: iHVP via LiSSA',
         warning: 'Harmful training samples often reveal subtle misclassifications or opposing class artifacts',
         axisXLabel: 'Ranked Training Exemplar (1-5: Helpful, 6-10: Harmful)',
         axisYLabel: 'Loss Influence $I_{\\mathrm{loss}}(z_{\\mathrm{train}}, z_{\\mathrm{test}})$',
         xRange: [0.5, 10.5] as [number, number],
         yRange: [-10, 11] as [number, number],
+        marker: null as null | { x: number; ys: number[] },
       }
     }
   }, [visualizerMode, noisePercentage, duplicateCount])
@@ -143,6 +154,20 @@ export function DataValuationVisualizer() {
             },
           ]),
           points([{ name: 'Evaluated Points', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen $k$',
+                    x: results.marker.ys.map(() => results.marker!.x),
+                    y: results.marker.ys,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -159,7 +184,7 @@ export function DataValuationVisualizer() {
       width="fill"
       height="auto"
       title="Data Valuation, Shapley Values & Influence Function Explorer"
-      caption="Three views, chosen with the selector, each drawn from illustrative values. Shapley distribution: the Data Shapley values of training rows ranked from most to least valuable (blue, with markers) against zero (green, dashed); a few anchors carry large positive values, and the share of rows set by the label noise rate takes negative values. Leave-one-out against Shapley: for $k$ identical copies of one informative row, leave-one-out (green, dashed) gives each copy zero once $k > 1$, while Data Shapley (blue) splits the value equally, $10/k$ per copy; the copies field moves only the readouts. Influence: the influence of ten training rows on the loss at one test point (blue) against zero (green, dashed); the five with negative influence lower that loss and the five with positive influence raise it."
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Shapley distribution: the Data Shapley values of training rows ranked from most to least valuable (blue, with markers) against zero (green, dashed); a few anchors carry large positive values, and the share of rows set by the label noise rate takes negative values. Leave-one-out against Shapley: for $k$ identical copies of one informative row, leave-one-out (green, dashed) gives each copy zero once $k > 1$, while Data Shapley (blue) splits the value equally, $10/k$ per copy; ink diamonds mark both values at the chosen $k$, and the orange line can be dragged to change it. Influence: the influence of ten training rows on the loss at one test point (blue) against zero (green, dashed); the five with negative influence lower that loss and the five with positive influence raise it."
       controls={
         <>
           <Select
@@ -193,23 +218,30 @@ export function DataValuationVisualizer() {
         { label: 'Primary Metric', value: results.stat2 },
         { label: 'Comparative Leverage', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background: visualizerMode === 'loo_vs_shapley' && duplicateCount > 1 ? t.tab7 : t.tab0,
-                }}
-              />
-              Methodological Warning
-            </>
-          ),
+          label: 'Methodological Warning',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'loo_vs_shapley' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={duplicateCount}
+              onChange={(v) => set({ duplicateCount: Math.round(v) })}
+              min={1}
+              max={5}
+              step={1}
+              label="duplicate copies k"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

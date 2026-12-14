@@ -1,17 +1,10 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-
-type TimeDomain = 'event_vs_proc' | 'temporal_inversion'
-
-const TIME_DOMAIN_OPTIONS: { value: TimeDomain; label: string }[] = [
-  { value: 'event_vs_proc', label: 'Event Time vs Ingestion / Processing Time' },
-  { value: 'temporal_inversion', label: 'Watermark Lag Buffer & Late Arrival Threshold' },
-]
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 
 export function InstrumentationLoggingVisualizer() {
-  const { values, set } = useParams({ timeDomain: 'event_vs_proc' as TimeDomain, watermarkLag: 6 })
+  const { values, set } = useParams({ watermarkLag: 6 })
 
   const results = useMemo(() => {
     // 10 user interaction events
@@ -109,12 +102,6 @@ export function InstrumentationLoggingVisualizer() {
       caption="Ten events with their time of occurrence on the client clock (blue) and their time of arrival at the server (orange), in minutes, with the watermark, each event time plus the allowed lateness $\delta$ (green, dashed). Events 2, 5 and 8 arrive 8, 14 and 9 minutes late, after events that happened later, so ordering by arrival time inverts pairs of events; an event whose orange marker lies above the watermark arrives too late for its window and is dropped. The readouts count the inverted pairs and the events captured and dropped for the chosen lateness."
       controls={
         <>
-          <Select
-            label="telemetry perspective"
-            value={values.timeDomain}
-            options={TIME_DOMAIN_OPTIONS}
-            onChange={(v) => set({ timeDomain: v })}
-          />
           <NumberField
             label="watermark allowable lateness buffer $\delta$ (minutes)"
             value={values.watermarkLag}

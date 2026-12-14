@@ -1,7 +1,17 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import { erf } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'model_collapse' | 'tstr_utility' | 'privacy_tradeoff'
 
@@ -41,8 +51,10 @@ export function SyntheticDataVisualizer() {
         return (1 / (currSigma * Math.sqrt(2 * Math.PI))) * Math.exp(exponent) * 100
       })
 
-      // Tail probability (|x| > 2.0)
-      const tailCover = Math.max(0.5, 100 * Math.pow(0.62, g))
+      // Mass beyond |x| > 2 at generation g, as a share of the original tail mass
+      const normalCdf = (z: number) => 0.5 * (1 + item(erf(z / Math.SQRT2)))
+      const tailMass = (mu: number, sigma: number) => 1 - normalCdf((2 - mu) / sigma) + normalCdf((-2 - mu) / sigma)
+      const tailCover = (100 * tailMass(currMu, currSigma)) / tailMass(0, 1)
       const varianceRatio = (Math.pow(currSigma, 2) * 100).toFixed(1)
 
       return {
@@ -62,6 +74,7 @@ export function SyntheticDataVisualizer() {
         axisYLabel: 'Probability Density Distribution $p_g(x)$ [%]',
         xRange: [-4.2, 4.2] as [number, number],
         yRange: [0, 230] as [number, number],
+        marker: null as null | { x: number; ys: number[] },
       }
     } else if (visualizerMode === 'tstr_utility') {
       // Synthetic data mix ratio from 0% (pure real) to 100% (pure synthetic)
@@ -75,14 +88,15 @@ export function SyntheticDataVisualizer() {
         x: synMix,
         y: highQAcc,
         baseline: lowQAcc,
-        stat1: '100% Real (TRTR): 88.0% accuracy',
-        stat2: '100% Synthetic (TSTR): 81.0% accuracy',
-        stat3: 'Fidelity retention: 92.0% of real',
+        stat1: `100% Real (TRTR): ${highQAcc[0].toFixed(1)}% accuracy`,
+        stat2: `100% Synthetic (TSTR): ${highQAcc[highQAcc.length - 1].toFixed(1)}% accuracy`,
+        stat3: `Fidelity retention: ${((100 * highQAcc[highQAcc.length - 1]) / highQAcc[0]).toFixed(1)}% of real`,
         warning: 'High-quality conditional synthesis retains >90% of downstream predictive utility',
         axisXLabel: 'Synthetic Data Share in Training Set (%)',
         axisYLabel: 'Real Test Set Evaluation Accuracy (%)',
         xRange: [0, 100] as [number, number],
         yRange: [45, 95] as [number, number],
+        marker: null as null | { x: number; ys: number[] },
       }
     } else {
       // DP epsilon budget from 0.5 to 10.0
@@ -112,6 +126,7 @@ export function SyntheticDataVisualizer() {
         axisYLabel: 'Utility & Re-Identification Risk (%)',
         xRange: [0, 10.5] as [number, number],
         yRange: [0, 105] as [number, number],
+        marker: { x: dpEpsilon, ys: [currUtil, currRisk] } as null | { x: number; ys: number[] },
       }
     }
   }, [visualizerMode, recursiveGen, dpEpsilon])
@@ -149,6 +164,20 @@ export function SyntheticDataVisualizer() {
             },
           ]),
           points([{ name: 'Operating States', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen $\\varepsilon$',
+                    x: results.marker.ys.map(() => results.marker!.x),
+                    y: results.marker.ys,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -165,7 +194,7 @@ export function SyntheticDataVisualizer() {
       width="fill"
       height="auto"
       title="Synthetic Data Dynamics, Model Collapse & Privacy Inspector"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Model collapse: the density after $g$ rounds of training on the previous generation's output (blue, with markers), narrower and shifted, against the original standard normal (green, dashed); the generation field sets $g$. Synthetic share: real-test accuracy as the share of synthetic training data grows, for a calibrated generator (blue) and an uncalibrated one (green, dashed). Differential privacy: downstream utility (blue) and membership-inference risk (green, dashed) both rise with the budget $\varepsilon$; the $\varepsilon$ field moves only the readouts."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Model collapse: the density after $g$ rounds of training on the previous generation's output (blue, with markers), narrower and shifted, against the original standard normal (green, dashed); the generation field sets $g$, and the tail readout gives the mass beyond $|x| > 2$ as a share of the original's. Synthetic share: real-test accuracy as the share of synthetic training data grows, for a calibrated generator (blue) and an uncalibrated one (green, dashed). Differential privacy: downstream utility (blue) and membership-inference risk (green, dashed) both rise with the budget $\varepsilon$; ink diamonds mark both at the chosen $\varepsilon$, and the orange line can be dragged to change it."
       controls={
         <>
           <Select
@@ -198,27 +227,30 @@ export function SyntheticDataVisualizer() {
         { label: 'Preservation State', value: results.stat2 },
         { label: 'Integrity Metric', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background:
-                    (visualizerMode === 'model_collapse' && recursiveGen >= 5) ||
-                    (visualizerMode === 'privacy_tradeoff' && dpEpsilon > 6.0)
-                      ? t.tab7
-                      : t.tab2,
-                }}
-              />
-              Methodological Directive
-            </>
-          ),
+          label: 'Methodological Directive',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'privacy_tradeoff' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={dpEpsilon}
+              onChange={(v) => set({ dpEpsilon: Math.round(v * 2) / 2 })}
+              min={0.5}
+              max={10}
+              step={0.5}
+              label="privacy budget epsilon"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

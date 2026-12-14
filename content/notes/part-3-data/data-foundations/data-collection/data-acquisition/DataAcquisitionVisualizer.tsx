@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type AcquisitionSource = 'scrape' | 'synthetic' | 'expert' | 'hybrid'
 
@@ -11,6 +19,13 @@ const ACQUISITION_SOURCE_OPTIONS: { value: AcquisitionSource; label: string }[] 
   { value: 'expert', label: 'Expert Human Labeling (2.00 USD/sample, gold quality)' },
   { value: 'hybrid', label: 'Hybrid Active Pipeline (Bulk scrape pretrain + Expert core-set)' },
 ]
+
+const CHANNEL_NAMES: Record<AcquisitionSource, string> = {
+  scrape: 'web scrape',
+  synthetic: 'synthetic generation',
+  expert: 'expert labels',
+  hybrid: 'hybrid pipeline',
+}
 
 export function DataAcquisitionVisualizer() {
   const { values, set } = useParams({ acquisitionSource: 'hybrid' as AcquisitionSource, budgetUsd: 5000 })
@@ -44,6 +59,15 @@ export function DataAcquisitionVisualizer() {
 
     testErrorPct = Math.max(3.5, Math.min(60.0, testErrorPct))
 
+    // Error of every channel at the chosen budget, to name the lowest
+    const atBudget: Record<AcquisitionSource, number> = {
+      scrape: 18.0 + 35.0 * Math.pow(budget / 0.0001 / 1e5, -0.18),
+      synthetic: 12.0 + 30.0 * Math.pow(budget / 0.005 / 1e4, -0.3),
+      expert: 4.0 + 40.0 * Math.pow(budget / 2.0 / 100, -0.45),
+      hybrid: 4.5 + 28.0 * Math.pow(budget / 1000, -0.42),
+    }
+    const best = (Object.keys(atBudget) as AcquisitionSource[]).reduce((a, b) => (atBudget[b] < atBudget[a] ? b : a))
+
     // Sweep across budget [500 .. 20000] for plot curves
     const budgetGrid: number[] = []
     const scrapeCurve: number[] = []
@@ -73,6 +97,8 @@ export function DataAcquisitionVisualizer() {
       expertCurve,
       hybridCurve,
       currentY: testErrorPct,
+      best,
+      bestError: atBudget[best],
     }
   }, [values.acquisitionSource, values.budgetUsd])
 
@@ -109,13 +135,23 @@ export function DataAcquisitionVisualizer() {
               dash: 'dashed',
             },
           ]),
+          lines([
+            {
+              name: 'Uncurated Web Scrape',
+              x: results.budgetGrid,
+              y: results.scrapeCurve,
+              colour: t.tab3,
+              width: 1.8,
+            },
+          ]),
           points([
             {
               name: 'Current Budget Allocation',
               x: [results.budget / 1000.0],
               y: [results.currentY],
-              colour: values.acquisitionSource === 'hybrid' ? t.tab0 : t.tab1,
-              size: 8,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -134,7 +170,7 @@ export function DataAcquisitionVisualizer() {
       width="fill"
       height="auto"
       title="The Economics of Data Acquisition: Cost vs Marginal Model Utility"
-      caption="Test error against the acquisition budget for three ways of acquiring data, from illustrative power-law curves: a hybrid pipeline that spends 80% of the budget on a web scrape and 20% on expert labels (blue), expert labels alone (orange) and synthetic generation (green, dashed). The marker shows the chosen channel at the chosen budget; the uncurated web scrape has a marker but no curve, and its error stays above 26% at every budget. In these curves expert labels alone give the lowest error from 1,000 USD upwards and synthetic generation at 500 USD; the hybrid pipeline is never the lowest."
+      caption="Test error against the acquisition budget for four ways of acquiring data, from illustrative power-law curves: a hybrid pipeline that spends 80% of the budget on a web scrape and 20% on expert labels (blue), expert labels alone (orange), synthetic generation (green, dashed) and an uncurated web scrape (yellow), whose error stays above 26% at every budget. The ink diamond shows the chosen channel at the chosen budget; the pink line can be dragged to change the budget, and the last readout names the channel with the lowest error there. In these curves expert labels alone give the lowest error from 1,000 USD upwards and synthetic generation at 500 USD; the hybrid pipeline is never the lowest."
       controls={
         <>
           <Select
@@ -159,12 +195,31 @@ export function DataAcquisitionVisualizer() {
         { label: 'Purchased Volume (N)', value: `${results.sampleVolume.toLocaleString()} samples` },
         { label: 'Achieved Test Error', value: `${results.testErrorPct.toFixed(1)}%` },
         {
-          label: 'Pareto Efficiency',
-          value: values.acquisitionSource === 'hybrid' ? 'Optimal Pareto Frontier' : 'Suboptimal Single-Source',
+          label: 'Lowest Error at This Budget',
+          value:
+            results.best === values.acquisitionSource
+              ? 'this channel'
+              : `${CHANNEL_NAMES[results.best]} (${results.bestError.toFixed(1)}%)`,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            colour={t.tab4}
+            axis="x"
+            value={values.budgetUsd / 1000}
+            onChange={(v) => set({ budgetUsd: Math.min(20000, Math.max(500, Math.round(v * 2) * 500)) })}
+            min={0.5}
+            max={20}
+            step={0.5}
+            label="acquisition budget"
+          />
+        }
+      />
     </FigureFrame>
   )
 }

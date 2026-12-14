@@ -1,7 +1,18 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
+
+/** Training images per class in CIFAR-10 (50,000 images, 10 classes). */
+const CIFAR10_IMAGES_PER_CLASS = 5000
 
 type VisualizerMode = 'scaling_curves' | 'gradient_matching' | 'distillation_ipc'
 
@@ -57,6 +68,7 @@ export function CoresetsAndDataPruningVisualizer() {
         axisYLabel: 'Evaluation Test Error Rate (%)',
         xRange: [5, 105] as [number, number],
         yRange: [8, 48] as [number, number],
+        marker: { x: retentionFraction, ys: [currPruned, currUniform] } as null | { x: number; ys: number[] },
       }
     } else if (visualizerMode === 'gradient_matching') {
       // Coreset size |S| from 5% to 50%
@@ -82,6 +94,7 @@ export function CoresetsAndDataPruningVisualizer() {
         axisYLabel: 'Full Batch Gradient Approximation Error (%)',
         xRange: [3, 52] as [number, number],
         yRange: [0, 85] as [number, number],
+        marker: { x: coresetFraction, ys: [currCraig, currRand] } as null | { x: number; ys: number[] },
       }
     } else {
       // Images per class (IPC): 1, 5, 10, 20, 50, 100
@@ -95,14 +108,15 @@ export function CoresetsAndDataPruningVisualizer() {
         x: ipcs,
         y: distilledAcc,
         baseline: realRandomAcc,
-        stat1: 'Distilled IPC=10: 66.5% accuracy',
-        stat2: 'Random IPC=10: 42.0% accuracy',
-        stat3: 'Compression factor: 500x at IPC=10',
+        stat1: `Distilled IPC=10: ${distilledAcc[2].toFixed(1)}% accuracy`,
+        stat2: `Random IPC=10: ${realRandomAcc[2].toFixed(1)}% accuracy`,
+        stat3: `Compression factor: ${CIFAR10_IMAGES_PER_CLASS / ipcs[2]}x at IPC=10`,
         warning: 'Synthesized distillation prototypes pack orders of magnitude more gradient density than raw examples',
         axisXLabel: 'Synthesized Images Per Class (IPC)',
         axisYLabel: 'Downstream Model Test Accuracy (%)',
         xRange: [0, 105] as [number, number],
         yRange: [10, 92] as [number, number],
+        marker: null as null | { x: number; ys: number[] },
       }
     }
   }, [visualizerMode, retentionFraction, coresetFraction])
@@ -142,6 +156,20 @@ export function CoresetsAndDataPruningVisualizer() {
             },
           ]),
           points([{ name: 'Operating Configurations', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen budget',
+                    x: results.marker.ys.map(() => results.marker!.x),
+                    y: results.marker.ys,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -158,7 +186,7 @@ export function CoresetsAndDataPruningVisualizer() {
       width="fill"
       height="auto"
       title="Coresets, Data Pruning & Distillation Inspector"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Pruning: test error against the share of the data kept, for pruning by a difficulty score (blue, with markers) and for uniform subsampling (green, dashed). Gradient matching: the error of the full-batch gradient approximated from a subset, for a CRAIG coreset (blue) and a random subset (green, dashed), against the subset size $|S|$. Distillation: test accuracy against images per class (IPC), for distilled synthetic images (blue) and real images sampled at random (green, dashed). The retention and coreset fields move only the readouts."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Pruning: test error against the share of the data kept, for pruning by a difficulty score (blue, with markers) and for uniform subsampling (green, dashed). Gradient matching: the error of the full-batch gradient approximated from a subset, for a CRAIG coreset (blue) and a random subset (green, dashed), against the subset size $|S|$. Distillation: test accuracy against images per class (IPC), for distilled synthetic images (blue) and real images sampled at random (green, dashed). In the first two views, ink diamonds mark both curves at the chosen retention fraction or coreset size, and the orange line can be dragged to change it."
       controls={
         <>
           <Select
@@ -192,26 +220,41 @@ export function CoresetsAndDataPruningVisualizer() {
         { label: 'Performance Yield', value: results.stat2 },
         { label: 'Comparative Advantage', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background:
-                    visualizerMode === 'scaling_curves' && retentionFraction >= 65 && retentionFraction <= 80
-                      ? t.tab2
-                      : t.tab0,
-                }}
-              />
-              Optimization Insight
-            </>
-          ),
+          label: 'Optimization Insight',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'scaling_curves' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={retentionFraction}
+              onChange={(v) => set({ retentionFraction: Math.round(v / 5) * 5 })}
+              min={10}
+              max={100}
+              step={5}
+              label="retention fraction"
+            />
+          ) : visualizerMode === 'gradient_matching' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={coresetFraction}
+              onChange={(v) => set({ coresetFraction: Math.round(v / 5) * 5 })}
+              min={5}
+              max={50}
+              step={5}
+              label="coreset size"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

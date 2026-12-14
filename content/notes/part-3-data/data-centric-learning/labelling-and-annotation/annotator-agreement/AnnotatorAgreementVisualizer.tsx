@@ -19,7 +19,7 @@ export function AnnotatorAgreementVisualizer() {
   const results = useMemo(() => {
     if (metricLens === 'kappa_paradox') {
       // Sweep prevalence from 50% to 98%
-      const pGrid = [50, 60, 70, 80, 85, 90, 95, 98]
+      const pGrid = Array.from({ length: 49 }, (_, i) => 50 + i)
       // Assume a constant high observed agreement p_o = 92%
       // Expected agreement under marginal symmetry: p_e = p^2 + (1-p)^2
       const obsCurve = pGrid.map(() => 92.0)
@@ -39,6 +39,7 @@ export function AnnotatorAgreementVisualizer() {
         x: pGrid,
         y: kappaCurve,
         baseline: obsCurve,
+        marker: { x: prevalence, y: curKappa * 100 },
         readout1: '92.0% observed agreement',
         readout2: `κ = ${curKappa.toFixed(2)} (Prevalence = ${prevalence}%)`,
         warning:
@@ -65,6 +66,7 @@ export function AnnotatorAgreementVisualizer() {
         x: jitters.map((j) => j * 100),
         y: ious,
         baseline: thresh75,
+        marker: { x: boundaryJitter * 100, y: curIoU },
         readout1: `Mean IoU: ${curIoU.toFixed(1)}%`,
         readout2: curIoU >= 75 ? 'Passes Strict COCO IoU ≥ 0.75' : 'Fails Strict IoU; passes relaxed 0.50',
         warning:
@@ -78,14 +80,17 @@ export function AnnotatorAgreementVisualizer() {
       // Ceiling line y = x
       const ceiling = humAgrees.map((h) => h)
       // Realistic model accuracy tops out slightly below human ceiling
-      const modelMax = humAgrees.map((h) => Math.min(h - 2, h * 0.95))
+      const plausible = (h: number) => Math.min(h - 2, h * 0.95)
+      const modelMax = humAgrees.map(plausible)
+      const consensus = 85
 
       return {
         x: humAgrees,
         y: modelMax,
         baseline: ceiling,
-        readout1: 'Human Consensus = 85.0%',
-        readout2: 'Max Plausible Model Accuracy = 83.0%',
+        marker: { x: consensus, y: plausible(consensus) },
+        readout1: `Human Consensus = ${consensus.toFixed(1)}%`,
+        readout2: `Max Plausible Model Accuracy = ${plausible(consensus).toFixed(1)}%`,
         warning: 'Demanding >85% model accuracy against single-rater labels overfits human noise',
       }
     }
@@ -112,12 +117,11 @@ export function AnnotatorAgreementVisualizer() {
           points([
             {
               name: 'Operating Diagnostic State',
-              x: [
-                metricLens === 'kappa_paradox' ? prevalence : metricLens === 'iou_overlap' ? boundaryJitter * 100 : 85,
-              ],
-              y: [metricLens === 'kappa_paradox' ? Number(results.readout2.split(' ')[2]) * 100 || 50 : 80],
-              colour: t.tab1,
-              size: 8,
+              x: [results.marker.x],
+              y: [results.marker.y],
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -144,7 +148,7 @@ export function AnnotatorAgreementVisualizer() {
           },
         },
       ),
-    [results, metricLens, prevalence, boundaryJitter, t],
+    [results, metricLens, t],
   )
 
   return (
@@ -152,7 +156,7 @@ export function AnnotatorAgreementVisualizer() {
       width="fill"
       height="auto"
       title="Annotator Agreement & Reliability Explorer"
-      caption="Three views, chosen with the selector, each drawn from illustrative values; an orange marker shows the chosen setting. Kappa paradox: with observed agreement fixed at 92% (green, dashed), Cohen's $\kappa$ (blue, scaled by 100) falls as the prevalence of the majority class rises. Overlap: the intersection over union (IoU) of two annotators' boxes against the boundary jitter between them (blue), against the strict threshold of 0.75 (green, dashed). Ceiling: the highest plausible model accuracy against human agreement (blue), just under the human agreement itself (green, dashed)."
+      caption="Three views, chosen with the selector, each drawn from illustrative values; an ink diamond marks the chosen setting on the blue curve (85% agreement in the ceiling view). Kappa paradox: with observed agreement fixed at 92% (green, dashed), Cohen's $\kappa$ (blue, scaled by 100) falls as the prevalence of the majority class rises. Overlap: the intersection over union (IoU) of two annotators' boxes against the boundary jitter between them (blue), against the strict threshold of 0.75 (green, dashed). Ceiling: the highest plausible model accuracy against human agreement (blue), just under the human agreement itself (green, dashed)."
       controls={
         <>
           <Select
@@ -184,16 +188,7 @@ export function AnnotatorAgreementVisualizer() {
         { label: 'Agreement Metric', value: results.readout1 },
         { label: 'Reliability Index', value: results.readout2 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: metricLens === 'kappa_paradox' && prevalence > 90 ? t.tab3 : t.tab0 }}
-              />
-              Methodological Warning
-            </>
-          ),
+          label: 'Methodological Warning',
           value: results.warning,
         },
       ]}

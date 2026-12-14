@@ -2,12 +2,18 @@ import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import { lstsq } from 'omai-engine/numerics/linalg'
+import { polyfit } from 'omai-engine/numerics/polynomial'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+
+const Y_LIMIT = 1.4
 
 type ModelType = 'unconstrained_mlp' | 'physics_constrained'
 
 const MODEL_TYPE_OPTIONS: { value: ModelType; label: string }[] = [
-  { value: 'unconstrained_mlp', label: 'Unconstrained Black-Box Neural Network' },
-  { value: 'physics_constrained', label: 'Physics-Informed / Conservation-Enforced Model' },
+  { value: 'unconstrained_mlp', label: 'unconstrained polynomial' },
+  { value: 'physics_constrained', label: 'conservation-enforced oscillator' },
 ]
 
 export function ScientificDataVisualizer() {
@@ -19,57 +25,53 @@ export function ScientificDataVisualizer() {
   })
 
   const results = useMemo(() => {
+    const maxT = values.extrapolationTime
+    // Eight noisy observations of x(t) = cos t on the training window t <= 6.
+    const trainT = [0.5, 1.2, 2.0, 2.8, 3.5, 4.3, 5.1, 5.8]
+    const eps = Array.from(toFlat(new Generator(keyFromPath(0, 1)).normal([trainT.length])))
+    const trainY = trainT.map((t, i) => Math.cos(t) + values.noiseSigma * eps[i])
+
+    // Unconstrained: a degree-5 polynomial in t, fitted by least squares; it knows nothing of the dynamics.
+    const poly = Array.from(toFlat(polyfit(trainT, trainY, 5)))
+    const polyX = (t: number) => poly.reduce((s, c, k) => s + c * t ** k, 0)
+    const polyV = (t: number) => poly.reduce((s, c, k) => (k === 0 ? s : s + k * c * t ** (k - 1)), 0)
+    // Conservation-enforced: x = a cos t + b sin t, the solution family of x'' = -x, fitted by least squares.
+    const [a, b] = Array.from(
+      toFlat(
+        lstsq(
+          trainT.map((t) => [Math.cos(t), Math.sin(t)]),
+          trainY,
+        ),
+      ),
+    )
+    const oscX = (t: number) => a * Math.cos(t) + b * Math.sin(t)
+    const oscV = (t: number) => -a * Math.sin(t) + b * Math.cos(t)
+    const physics = values.modelType === 'physics_constrained'
+    const predX = physics ? oscX : polyX
+    const predV = physics ? oscV : polyV
+
     const tGrid: number[] = []
     const trueTrajectory: number[] = []
+    const predT: number[] = []
     const predTrajectory: number[] = []
-
-    const omega = 1.0
-    const maxT = values.extrapolationTime
-
-    for (let t = 0; t <= maxT; t += 0.2) {
+    let exitT: number | null = null
+    for (let i = 0; i * 0.05 <= maxT + 1e-9; i++) {
+      const t = i * 0.05
       tGrid.push(t)
-      const trueVal = Math.cos(omega * t)
-      trueTrajectory.push(trueVal)
-
-      let predVal = 0
-      if (values.modelType === 'physics_constrained') {
-        // Enforces Hamiltonian energy conservation: perfectly periodic with minor amplitude noise
-        const dampingParam = 0.002
-        predVal = Math.exp(-dampingParam * t) * Math.cos(omega * t)
-      } else {
-        // Unconstrained: fits t <= 6 well, but drifts/damps or explodes for t > 6
-        if (t <= 6) {
-          predVal = Math.cos(omega * t) + 0.05 * Math.sin(3 * omega * t)
-        } else {
-          const deltaT = t - 6
-          // Spurious non-physical damping and frequency shift
-          predVal = Math.exp(-0.25 * deltaT) * Math.cos((omega + 0.15 * deltaT) * t)
-        }
+      trueTrajectory.push(Math.cos(t))
+      const x = predX(t)
+      if (exitT === null && Math.abs(x) > Y_LIMIT) exitT = t
+      if (exitT === null) {
+        predT.push(t)
+        predTrajectory.push(x)
       }
-      predTrajectory.push(predVal)
     }
 
-    // Sparse observed training measurements up to t=6
-    const trainT = [0.5, 1.2, 2.0, 2.8, 3.5, 4.3, 5.1, 5.8]
-    const trainY = trainT.map((t, idx) => {
-      // Deterministic pseudorandom perturbation based on index
-      const pseudoNoise = Math.sin(idx * 4.7) * values.noiseSigma
-      return Math.cos(omega * t) + pseudoNoise
-    })
+    // Energy E = (x^2 + v^2) / 2 of the predicted state, at the horizon against t = 0.
+    const energy = (t: number) => 0.5 * (predX(t) ** 2 + predV(t) ** 2)
+    const energyDriftPct = (Math.abs(energy(maxT) - energy(0)) / energy(0)) * 100
 
-    // Calculate energy drift at horizon maxT
-    const finalPredX = predTrajectory[predTrajectory.length - 1]
-    const finalPredE = 0.5 * Math.pow(finalPredX, 2)
-    const energyDriftPct = (Math.abs(finalPredE - 0.5) / 0.5) * 100.0
-
-    return {
-      tGrid,
-      trueTrajectory,
-      predTrajectory,
-      trainT,
-      trainY,
-      energyDriftPct,
-    }
+    return { tGrid, trueTrajectory, predT, predTrajectory, trainT, trainY, energyDriftPct, exitT }
   }, [values.extrapolationTime, values.modelType, values.noiseSigma])
 
   const build = useCallback(
@@ -81,13 +83,13 @@ export function ScientificDataVisualizer() {
               name: 'true trajectory $x(t) = \\cos t$',
               x: results.tGrid,
               y: results.trueTrajectory,
-              colour: tokens.tab0,
-              width: 1.8,
+              colour: tokens.fg,
+              width: 1.5,
               dash: 'dashed',
             },
             {
               name: 'model prediction',
-              x: results.tGrid,
+              x: results.predT,
               y: results.predTrajectory,
               colour: values.modelType === 'physics_constrained' ? tokens.tab0 : tokens.tab2,
               width: 2.5,
@@ -106,7 +108,7 @@ export function ScientificDataVisualizer() {
           },
           y: {
             label: 'position $x(t)$ (m)',
-            limits: [-1.4, 1.4],
+            limits: [-Y_LIMIT, Y_LIMIT],
           },
         },
       ),
@@ -118,7 +120,7 @@ export function ScientificDataVisualizer() {
       width="fill"
       height="auto"
       title="Physical Constraints and Long-Horizon Extrapolation in Scientific Telemetry"
-      caption="A unit oscillator, $x(t) = \cos t$ (dashed blue), is observed at eight noisy points (orange) for $t \le 6$ s. The solid line is the chosen model's prediction: green for the unconstrained network, blue for the conservation-enforced model. The unconstrained curve follows the observations up to $t = 6$, then decays and drifts in frequency. The conservation-enforced curve keeps the period and loses about 3% of its amplitude by $t = 16$. Both prediction curves are fixed illustrative formulas, not fitted models; the noise level moves only the observations."
+      caption="A unit oscillator, $x(t) = \cos t$ (dashed ink), is observed at eight noisy points (orange) for $t \le 6$ s. The solid line is the chosen model, fitted to those points by least squares. The unconstrained model (green) is a degree-5 polynomial in $t$: it follows the observations, then leaves the plotted range soon after $t = 6$. The conservation-enforced model (blue) is $a \cos t + b \sin t$, the solution family of $\ddot x = -x$: it keeps the period, and its energy $E = (x^2 + \dot x^2)/2$ is constant. The readout gives the change in the predicted energy between $t = 0$ and the horizon. The noise level moves the observations and both fits."
       controls={
         <>
           <Select
@@ -147,18 +149,14 @@ export function ScientificDataVisualizer() {
         </>
       }
       readouts={[
-        { label: 'Training Data Horizon', value: 't in [0s, 6s] (8 samples)' },
+        { label: 'Training Data Horizon', value: `0 to 6 s (${results.trainT.length} samples)` },
         {
-          label: 'Energy Conservation',
-          value:
-            values.modelType === 'physics_constrained'
-              ? 'Invariant (Hamiltonian preserved)'
-              : `Violated (${results.energyDriftPct.toFixed(0)}% drift)`,
+          label: 'Energy Drift at Horizon',
+          value: `${results.energyDriftPct < 1e4 ? results.energyDriftPct.toFixed(1) : results.energyDriftPct.toExponential(1)}%`,
         },
         {
-          label: 'Extrapolation Fidelity',
-          value:
-            values.modelType === 'physics_constrained' ? 'Phase-accurate long horizon' : 'Non-physical dampening decay',
+          label: 'Prediction Leaves Plot',
+          value: results.exitT === null ? 'no' : `at t = ${results.exitT.toFixed(1)} s`,
         },
       ]}
     >

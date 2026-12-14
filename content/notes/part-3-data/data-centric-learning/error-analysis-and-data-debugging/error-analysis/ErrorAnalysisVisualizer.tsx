@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines, points } from 'omai-render/charts'
+import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'pareto_taxonomy' | 'sampling_efficiency' | 'fix_roi'
 
@@ -54,7 +62,8 @@ export function ErrorAnalysisVisualizer() {
       const topShare = shares[0]
       const top3Share = cum[2]
       // Standard error of proportion at chosen sample size: sqrt(p * (1-p) / N)
-      const marginErr = 1.96 * Math.sqrt(((topShare / 100) * (1 - topShare / 100)) / auditSampleSize) * 100
+      const margin = (share: number) => 1.96 * Math.sqrt(((share / 100) * (1 - share / 100)) / auditSampleSize) * 100
+      const marginErr = margin(topShare)
 
       return {
         x: categories,
@@ -72,6 +81,11 @@ export function ErrorAnalysisVisualizer() {
         axisYLabel: 'Proportion of Total Errors (%)',
         xRange: [0.5, 6.5] as [number, number],
         yRange: [0, 105] as [number, number],
+        ci: {
+          lower: shares.map((v) => Math.max(0, v - margin(v))),
+          upper: shares.map((v) => v + margin(v)),
+        } as null | { lower: number[]; upper: number[] },
+        marker: null as null | { x: number; ys: number[] },
       }
     } else if (visualizerMode === 'sampling_efficiency') {
       // Sample size from 25 to 300
@@ -97,6 +111,8 @@ export function ErrorAnalysisVisualizer() {
         axisYLabel: 'Rare Failure Mode Discovery Coverage (%)',
         xRange: [20, 310] as [number, number],
         yRange: [0, 105] as [number, number],
+        ci: null as null | { lower: number[]; upper: number[] },
+        marker: { x: auditSampleSize, ys: [currentStrat, currentRand] } as null | { x: number; ys: number[] },
       }
     } else {
       // Interventions: 1 to 5
@@ -117,14 +133,16 @@ export function ErrorAnalysisVisualizer() {
         x: interventions,
         y: reduction,
         baseline: efficiency,
-        stat1: 'Data cleaning ROI: 9.3% error drop/day',
-        stat2: 'Model tuning ROI: 0.4% error drop/day',
-        stat3: 'Data interventions offer ~20x leverage',
+        stat1: `Data cleaning ROI: ${(reduction[0] / effortDays[0]).toFixed(1)}% error drop/day`,
+        stat2: `Model tuning ROI: ${(reduction[4] / effortDays[4]).toFixed(1)}% error drop/day`,
+        stat3: `Data interventions offer ~${Math.round(reduction[0] / effortDays[0] / (reduction[4] / effortDays[4]))}x leverage`,
         warning: 'Engineers default to architecture tweaks; data fixes produce drastically higher ROI',
         axisXLabel: 'Intervention (1: Clean Labels, 2: Collect Slice, 3: Features, 4: Arch Scale, 5: Grid Search)',
         axisYLabel: 'Error Reduction Impact vs ROI Factor',
         xRange: [0.5, 5.5] as [number, number],
         yRange: [0, 35] as [number, number],
+        ci: null as null | { lower: number[]; upper: number[] },
+        marker: null as null | { x: number; ys: number[] },
       }
     }
   }, [visualizerMode, auditSampleSize, confidenceLevel])
@@ -134,6 +152,20 @@ export function ErrorAnalysisVisualizer() {
     (fig: Figure) =>
       cartesian(
         [
+          ...(results.ci
+            ? [
+                band([
+                  {
+                    name: '95% interval at audit size $N$',
+                    x: results.x,
+                    lower: results.ci.lower,
+                    upper: results.ci.upper,
+                    colour: t.tab0,
+                    opacity: 0.2,
+                  },
+                ]),
+              ]
+            : []),
           lines([
             {
               name:
@@ -164,6 +196,20 @@ export function ErrorAnalysisVisualizer() {
             },
           ]),
           points([{ name: 'Observation Bins', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen audit size',
+                    x: results.marker.ys.map(() => results.marker!.x),
+                    y: results.marker.ys,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -180,7 +226,7 @@ export function ErrorAnalysisVisualizer() {
       width="fill"
       height="auto"
       title="Systematic Error Analysis & Failure Attribution Explorer"
-      caption="Three views, chosen with the selector, each drawn from illustrative values. Error taxonomy: the share of errors in each of six categories (blue, with markers) and their cumulative share (green, dashed) for the chosen prediction slice; high-confidence errors concentrate in label errors, errors near the boundary spread across categories. Sampling: the coverage of rare failure modes against the number of errors inspected, for slice-stratified sampling (blue) and uniform random sampling (green, dashed). Intervention return: the error reduction of five interventions, from cleaning labels to a grid search (blue), and the reduction per engineering day (green, dashed). The audit sample size moves only the readouts."
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Error taxonomy: the share of errors in each of six categories (blue, with markers) and their cumulative share (green, dashed) for the chosen prediction slice; high-confidence errors concentrate in label errors, errors near the boundary spread across categories; the blue band is the 95% interval of each share for an audit of $N$ errors. Sampling: the coverage of rare failure modes against the number of errors inspected, for slice-stratified sampling (blue) and uniform random sampling (green, dashed); ink diamonds mark both at the audit size $N$, and the orange line can be dragged to change it. Intervention return: the error reduction of five interventions, from cleaning labels to a grid search (blue), and the reduction per engineering day (green, dashed)."
       controls={
         <>
           <Select
@@ -211,21 +257,30 @@ export function ErrorAnalysisVisualizer() {
         { label: 'Coverage / Yield', value: results.stat2 },
         { label: 'Statistical Bounds', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: visualizerMode === 'fix_roi' ? t.tab0 : t.tab2 }}
-              />
-              Engineering Direction
-            </>
-          ),
+          label: 'Engineering Direction',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'sampling_efficiency' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={auditSampleSize}
+              onChange={(v) => set({ auditSampleSize: Math.round(v / 25) * 25 })}
+              min={25}
+              max={300}
+              step={25}
+              label="audit sample size"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

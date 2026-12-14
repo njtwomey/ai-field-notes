@@ -1,25 +1,11 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-
-type MetricFocus = 'missing_rate' | 'prediction_distribution' | 'label_delay'
-
-const METRIC_FOCUS_OPTIONS: { value: MetricFocus; label: string }[] = [
-  {
-    value: 'missing_rate',
-    label: 'Feature Null / Missing Rate (Ingestion drops & broken joins: Breck et al. 2017)',
-  },
-  {
-    value: 'prediction_distribution',
-    label: 'Prediction Score Distribution Drift (Population & covariate shift: Sculley et al. 2015)',
-  },
-  { value: 'label_delay', label: 'Ground-Truth Label Latency (Delayed feedback & attribution lag)' },
-]
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 
 export function DataMonitoringAlertVisualizer() {
-  const { values, set } = useParams({ metricFocus: 'missing_rate' as MetricFocus, thresholdZ: 3.0 })
-  const { metricFocus, thresholdZ } = values
+  const { values, set } = useParams({ thresholdZ: 3.0 })
+  const { thresholdZ } = values
 
   const results = useMemo(() => {
     // Generate trade-off curves across threshold Z in [1.5, 4.5]
@@ -82,8 +68,9 @@ export function DataMonitoringAlertVisualizer() {
               name: 'current alert operating point',
               x: [results.currentZ],
               y: [results.currentFa],
-              colour: t.tab0,
-              size: 6,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -91,7 +78,10 @@ export function DataMonitoringAlertVisualizer() {
           figure: fig,
           title: 'False alarm rate vs alert threshold sensitivity',
           x: { label: 'alert threshold sensitivity (Z-score standard deviations)', limits: [1.5, 4.5] },
-          y: { label: 'false alarms per month (alert fatigue)', limits: [0, 45] },
+          y: {
+            label: 'false alarms per month (alert fatigue)',
+            limits: [0, 1.08 * Math.max(...results.falseAlarmGrid)],
+          },
         },
       ),
     [results, t],
@@ -102,15 +92,9 @@ export function DataMonitoringAlertVisualizer() {
       width="fill"
       height="auto"
       title="Production data monitoring: alert thresholds, false alarm fatigue, and detection latency"
-      caption="False alarms per month against the alert threshold $Z$, in standard deviations (blue), from an illustrative curve; the marker shows the chosen threshold. A threshold of $Z = 2$ raises about 24 false alarms a month, enough to make on-call engineers ignore pages; $Z = 3$ raises about 3. The readouts add the mean time to detect a real incident, which grows with $Z$: about 16 hours at $Z = 3$."
+      caption="False alarms per month against the alert threshold $Z$, in standard deviations (blue), from an illustrative curve; the ink diamond shows the chosen threshold, and the orange line can be dragged to change it. A threshold of $Z = 2$ raises about 24 false alarms a month, enough to make on-call engineers ignore pages; $Z = 3$ raises about 3. The readouts add the mean time to detect a real incident, which grows with $Z$: about 16 hours at $Z = 3$."
       controls={
         <>
-          <Select
-            label="production monitoring signal"
-            value={metricFocus}
-            options={METRIC_FOCUS_OPTIONS}
-            onChange={(v) => set({ metricFocus: v })}
-          />
           <NumberField
             label="alert threshold sensitivity $Z$ (standard deviations)"
             value={thresholdZ}
@@ -127,7 +111,23 @@ export function DataMonitoringAlertVisualizer() {
         { label: 'monitoring posture', value: results.operationalHealth },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            colour={t.tab1}
+            axis="x"
+            value={thresholdZ}
+            onChange={(v) => set({ thresholdZ: Math.round(v * 10) / 10 })}
+            min={1.5}
+            max={4.5}
+            step={0.1}
+            label="alert threshold Z"
+          />
+        }
+      />
     </FigureFrame>
   )
 }

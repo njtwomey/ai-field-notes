@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'maturity' | 'censoring_trap' | 'thresholds'
 
@@ -30,7 +38,7 @@ export function LabelDefinitionVisualizer() {
   const results = useMemo(() => {
     if (visualizerMode === 'maturity') {
       // Days from prediction: 1 to 90
-      const days = [1, 3, 7, 14, 21, 30, 45, 60, 75, 90]
+      const days = Array.from({ length: 90 }, (_, i) => i + 1)
       // Lognormal cumulative conversion curve reaching 15% asymptotically
       const maxRate = 16.0
       const cumRates = days.map((d) => {
@@ -44,12 +52,13 @@ export function LabelDefinitionVisualizer() {
       const capturedRate = maxRate * chosenFrac
       const completenessPct = (chosenFrac * 100).toFixed(1)
 
-      const cutoffLine = days.map((d) => (d === windowDays ? maxRate : 0))
-
       return {
         x: days,
         y: cumRates,
-        baseline: cutoffLine,
+        baseline: days.map(() => maxRate),
+        baselineName: 'Lifetime Positive Rate',
+        obs: { x: [] as number[], y: [] as number[] },
+        marker: { x: windowDays, y: capturedRate } as null | { x: number; y: number },
         stat1: `${capturedRate.toFixed(1)}% positive rate`,
         stat2: `${completenessPct}% of lifetime conversions captured`,
         warning:
@@ -60,28 +69,31 @@ export function LabelDefinitionVisualizer() {
       const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
       const trueBase = 15.0
 
-      const rates = months.map((m) => {
+      const allRates = months.map((m) => {
         // Older months (1 to 8) are fully mature (> 90 days old)
         if (m <= 8) return trueBase
-        // Recent months: if filterImmature === 'yes', excluded (or flat trueBase)
-        // If filterImmature === 'no', uncompleted window rows are naively treated as 0s!
-        if (filterImmature === 'yes') {
-          return trueBase
-        } else {
-          // Sharp depression toward 0 in months 9 to 12
-          const ageMonths = 12 - m
-          return trueBase * (ageMonths / 4.0)
-        }
+        // Recent months 9 to 12: uncompleted outcome windows naively counted as negatives
+        const ageMonths = 12 - m
+        return trueBase * (ageMonths / 4.0)
       })
+      // Filtering drops the immature cohorts (months 9 to 12) from the training set
+      const kept = months.filter((m) => filterImmature === 'no' || m <= 8)
+      const rates = kept.map((m) => allRates[m - 1])
 
       const expected = months.map(() => trueBase)
 
       return {
-        x: months,
+        x: kept,
         y: rates,
         baseline: expected,
+        baselineName: 'True Positive Rate',
+        obs: { x: kept, y: rates },
+        marker: null as null | { x: number; y: number },
         stat1: filterImmature === 'yes' ? 'Immature cohorts masked' : 'Unfiltered recent data included',
-        stat2: filterImmature === 'yes' ? '15.0% uncorrupted rate' : 'Depressed down to 1.2% in Month 12',
+        stat2:
+          filterImmature === 'yes'
+            ? `${trueBase.toFixed(1)}% uncorrupted rate`
+            : `Depressed down to ${allRates[11].toFixed(1)}% in Month 12`,
         warning:
           filterImmature === 'no'
             ? 'CRITICAL TRAP: Uncompleted outcome windows falsely labeled as negatives (0)'
@@ -102,8 +114,11 @@ export function LabelDefinitionVisualizer() {
         x: thresholds,
         y: rates,
         baseline: neutral,
-        stat1: 'Base rate ranges from 18.5% to 0.6%',
-        stat2: 'Class imbalance shifts from 5:1 to 160:1',
+        baselineName: 'Reference Rate (5%)',
+        obs: { x: thresholds, y: rates },
+        marker: null as null | { x: number; y: number },
+        stat1: `Base rate ranges from ${rates[0].toFixed(1)}% to ${rates[rates.length - 1].toFixed(1)}%`,
+        stat2: `Class imbalance shifts from ${((100 - rates[0]) / rates[0]).toFixed(1)}:1 to ${Math.round((100 - rates[rates.length - 1]) / rates[rates.length - 1])}:1`,
         warning: 'Align label stringency with intervention economics, not arbitrary calendar thresholds',
       }
     }
@@ -116,8 +131,8 @@ export function LabelDefinitionVisualizer() {
         [
           lines([
             {
-              name: 'Nominal / Uncorrupted Trajectory',
-              x: results.x,
+              name: results.baselineName,
+              x: visualizerMode === 'censoring_trap' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : results.x,
               y: results.baseline,
               colour: t.tab2,
               width: 1.8,
@@ -125,15 +140,33 @@ export function LabelDefinitionVisualizer() {
             },
           ]),
           lines([{ name: 'Observed Positive Prevalence', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }]),
-          points([
-            {
-              name: 'Observation Points',
-              x: results.x,
-              y: results.y,
-              colour: visualizerMode === 'censoring_trap' && filterImmature === 'no' ? t.tab1 : t.tab0,
-              size: 7,
-            },
-          ]),
+          ...(results.obs.x.length > 0
+            ? [
+                points([
+                  {
+                    name: 'Observation Points',
+                    x: results.obs.x,
+                    y: results.obs.y,
+                    colour: visualizerMode === 'censoring_trap' && filterImmature === 'no' ? t.tab1 : t.tab0,
+                    size: 7,
+                  },
+                ]),
+              ]
+            : []),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen window',
+                    x: [results.marker.x],
+                    y: [results.marker.y],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -159,7 +192,7 @@ export function LabelDefinitionVisualizer() {
       width="fill"
       height="auto"
       title="Label Definition & Outcome Horizon Explorer"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Maturity: the share of events labelled positive against the days allowed for the outcome (blue, with markers), still rising at 90 days, with a spike at the chosen window (green, dashed). Immature cohorts: the positive rate of twelve monthly cohorts (blue) against the true rate of 15% (green, dashed); when the immature cohorts are kept, the four most recent ones have not had time to show their outcomes, their rate falls towards zero and the markers turn orange. Definition sensitivity: the positive rate under five definitions of default, from 7 days late to charge-off (blue), against 5% (green, dashed)."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Maturity: the share of events labelled positive against the days allowed for the outcome (blue), still rising at 90 days, against the lifetime rate of 16% (green, dashed); the ink diamond marks the chosen window, and the orange line can be dragged to change it. Immature cohorts: the positive rate of twelve monthly cohorts (blue) against the true rate of 15% (green, dashed); when the immature cohorts are kept, the four most recent ones have not had time to show their outcomes, their rate falls towards zero and the markers turn orange; when they are filtered, those four months are dropped. Definition sensitivity: the positive rate under five definitions of default, from 7 days late to charge-off (blue), against 5% (green, dashed)."
       controls={
         <>
           <Select
@@ -189,21 +222,30 @@ export function LabelDefinitionVisualizer() {
         { label: 'Definition Metric', value: results.stat1 },
         { label: 'Target State', value: results.stat2 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: visualizerMode === 'censoring_trap' && filterImmature === 'no' ? t.tab7 : t.tab0 }}
-              />
-              Operational Warning
-            </>
-          ),
+          label: 'Operational Warning',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'maturity' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={windowDays}
+              onChange={(v) => set({ windowDays: Math.min(90, Math.max(7, Math.round(v / 7) * 7)) })}
+              min={7}
+              max={90}
+              step={7}
+              label="outcome window"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

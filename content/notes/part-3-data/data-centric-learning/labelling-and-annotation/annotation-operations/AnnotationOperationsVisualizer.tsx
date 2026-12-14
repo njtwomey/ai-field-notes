@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type OpsLens = 'gold_monitor' | 'fatigue_drift' | 'funnel'
 
@@ -35,17 +43,24 @@ export function AnnotationOperationsVisualizer() {
       const cutoffLine = raters.map(() => goldCutoff)
 
       const passing = goldAccuracies.filter((a) => a >= goldCutoff).length
-      const quarantined = 5 - passing
+      const quarantined = goldAccuracies.length - passing
+      const below = raters.filter((_, i) => goldAccuracies[i] < goldCutoff)
+      const enforce = quarantineAction === 'auto'
+      const kept = enforce ? goldAccuracies.filter((a) => a >= goldCutoff) : goldAccuracies
+      const pooled = kept.reduce((s, v) => s + v, 0) / Math.max(1, kept.length)
 
       return {
         x: raters,
         y: goldAccuracies,
         baseline: cutoffLine,
-        stat1: `${passing} raters approved, ${quarantined} quarantined`,
-        stat2:
-          quarantineAction === 'auto'
-            ? 'Annotator 4 (Spammer) & Annotator 3 (Fatigued) revoked'
-            : 'All noisy labels leak into training set',
+        // Under enforcement, raters below the cutoff are drawn as quarantined
+        dropped: enforce
+          ? { x: below, y: below.map((r) => goldAccuracies[r - 1]) }
+          : { x: [] as number[], y: [] as number[] },
+        stat1: `${passing} raters approved, ${quarantined} ${enforce ? 'quarantined' : 'below cutoff but kept'}`,
+        stat2: enforce
+          ? `${below.length > 0 ? `Annotator ${below.join(', ')} revoked; ` : ''}gold accuracy of kept labels ${pooled.toFixed(1)}%`
+          : `All labels kept: gold accuracy ${pooled.toFixed(1)}%`,
         alert: quarantined > 0 ? 'Quality gate triggered: Low-performing raters isolated' : 'All raters pass threshold',
       }
     } else if (opsLens === 'fatigue_drift') {
@@ -55,13 +70,15 @@ export function AnnotationOperationsVisualizer() {
       // Error rate surges from 4% to 26%
       const errorRates = [4.0, 4.5, 5.0, 6.2, 9.5, 14.0, 21.0, 27.5]
       const baselineTolerance = periods.map(() => 8.0)
+      const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length
 
       return {
         x: periods,
         y: errorRates,
         baseline: baselineTolerance,
-        stat1: 'Hour 1-2: 4.8% error rate (Nominal)',
-        stat2: 'Hour 3-4: 24.2% error rate (Fatigue spike)',
+        dropped: { x: [] as number[], y: [] as number[] },
+        stat1: `Hour 1-2: ${mean(errorRates.slice(0, 4)).toFixed(1)}% error rate (Nominal)`,
+        stat2: `Hour 3-4: ${mean(errorRates.slice(4)).toFixed(1)}% error rate (Fatigue spike)`,
         alert: 'Recommend enforcing 10-minute rest breaks after 90 minutes of continuous labeling',
       }
     } else {
@@ -73,13 +90,22 @@ export function AnnotationOperationsVisualizer() {
       const stages = [1, 2, 3, 4]
       const volumePct = [100.0, 82.0, 18.0, 5.0]
       const targetLine = stages.map(() => 15.0)
+      const batch = 10000
+      // Items handled and unit cost (dollars) at the three paid stages
+      const paid = [
+        { items: 8200, cost: 0.15 },
+        { items: 1800, cost: 1.2 },
+        { items: 500, cost: 0.4 },
+      ]
+      const total = paid.reduce((s, p) => s + p.items * p.cost, 0)
 
       return {
         x: stages,
         y: volumePct,
         baseline: targetLine,
-        stat1: 'Total Batch Cost: $3,590 for 10,000 items',
-        stat2: 'Effective Unit Cost: $0.36 per gold-standard label',
+        dropped: { x: [] as number[], y: [] as number[] },
+        stat1: `Total Batch Cost: $${total.toLocaleString('en-GB')} for ${batch.toLocaleString('en-GB')} items`,
+        stat2: `Effective Unit Cost: $${(total / batch).toFixed(2)} per gold-standard label`,
         alert: 'Escalation routing preserves budget by directing expensive experts only to ambiguous ties',
       }
     }
@@ -90,19 +116,36 @@ export function AnnotationOperationsVisualizer() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            {
-              name: 'Threshold / Baseline Tolerance',
-              x: results.x,
-              y: results.baseline,
-              colour: t.tab2,
-              width: 1.8,
-              dash: 'dashed',
-            },
-          ]),
+          ...(opsLens === 'gold_monitor'
+            ? []
+            : [
+                lines([
+                  {
+                    name: 'Threshold / Baseline Tolerance',
+                    x: results.x,
+                    y: results.baseline,
+                    colour: t.tab2,
+                    width: 1.8,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]),
           ...(opsLens === 'fatigue_drift'
             ? [lines([{ name: 'Error Trajectory Over Time', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }])]
             : [points([{ name: 'Observed Metric Performance', x: results.x, y: results.y, colour: t.tab0, size: 8 }])]),
+          ...(results.dropped.x.length > 0
+            ? [
+                points([
+                  {
+                    name: 'quarantined',
+                    x: results.dropped.x,
+                    y: results.dropped.y,
+                    colour: t.muted,
+                    size: 12,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -135,7 +178,7 @@ export function AnnotationOperationsVisualizer() {
       width="fill"
       height="auto"
       title="Annotation Operations & Quality Control Explorer"
-      caption="Three views, chosen with the selector, each drawn from illustrative values. Gold monitoring: the accuracy of each of five annotators on hidden gold questions (blue) against the minimum accuracy cutoff (green, dashed); annotators below the line are quarantined, and the enforcement choice changes only the readouts. Fatigue: the error rate over eight 30-minute intervals of one session (blue line), which crosses the tolerance of 8% (green, dashed) after the fourth interval. Escalation funnel: the share of items that reach each of four review stages (blue) against a target of 15% (green, dashed)."
+      caption="Three views, chosen with the selector, each drawn from illustrative values. Gold monitoring: the accuracy of each of five annotators on hidden gold questions (blue) against the minimum accuracy cutoff (orange line, draggable). With enforcement on, annotators below the line are drawn grey as quarantined and the readout gives the gold accuracy of the labels kept; with it off, every label is kept. Fatigue: the error rate over eight 30-minute intervals of one session (blue line), which crosses the tolerance of 8% (green, dashed) after the fourth interval. Escalation funnel: the share of items that reach each of four review stages (blue) against a target of 15% (green, dashed)."
       controls={
         <>
           <Select
@@ -165,21 +208,30 @@ export function AnnotationOperationsVisualizer() {
         { label: 'Operational Status', value: results.stat1 },
         { label: 'Quality Diagnostic', value: results.stat2 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: opsLens === 'gold_monitor' && goldCutoff > 85 ? t.tab3 : t.tab0 }}
-              />
-              Policy Recommendation
-            </>
-          ),
+          label: 'Policy Recommendation',
           value: results.alert,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          opsLens === 'gold_monitor' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="y"
+              value={goldCutoff}
+              onChange={(v) => set({ goldCutoff: Math.round(v / 5) * 5 })}
+              min={60}
+              max={90}
+              step={5}
+              label="gold accuracy cutoff"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

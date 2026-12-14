@@ -20,8 +20,18 @@ const ARCHITECTURE_OPTIONS: { value: Architecture; label: string }[] = [
   },
 ]
 
+/** Typical staleness (hours) of the features each architecture serves. */
+const TYPICAL_STALENESS: Record<Architecture, number> = {
+  on_demand: 0,
+  streaming_near_realtime: 1 / 60,
+  batch_precomputed: 18,
+}
+
 export function FeatureFreshnessVisualizer() {
-  const { values, set } = useParams({ architecture: 'streaming_near_realtime' as Architecture, stalenessHours: 1.0 })
+  const { values, set } = useParams({
+    architecture: 'streaming_near_realtime' as Architecture,
+    stalenessHours: TYPICAL_STALENESS.streaming_near_realtime,
+  })
   const { architecture, stalenessHours } = values
 
   const results = useMemo(() => {
@@ -29,7 +39,8 @@ export function FeatureFreshnessVisualizer() {
     const tauGrid: number[] = []
     const aucGrid: number[] = []
 
-    for (let t = 0.1; t <= 48.0; t += 1.0) {
+    for (let i = 0; i <= 96; i += 1) {
+      const t = i * 0.5
       tauGrid.push(t)
       // Exponential decay of temporal feature value
       const auc = 0.5 + 0.38 * Math.exp(-0.06 * t)
@@ -73,8 +84,9 @@ export function FeatureFreshnessVisualizer() {
               name: 'current operational freshness',
               x: [results.currentTau],
               y: [results.effectiveAuc],
-              colour: t.tab0,
-              size: 6,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -93,20 +105,20 @@ export function FeatureFreshnessVisualizer() {
       width="fill"
       height="auto"
       title="Feature freshness, serving latency budgets, and model accuracy decay"
-      caption="Model AUC against the staleness $\tau$ of its features in hours (blue), from an illustrative exponential decay from 0.88 for fresh features towards 0.5; the marker shows the chosen staleness. Features a day old give an AUC of about 0.59. The selector sets the serving architecture, whose 99th-percentile lookup latency the readouts show: 1.8 ms for batch precomputation, 7.5 ms for streaming and 68 ms for on-demand computation, which breaks a 50 ms budget. The staleness is set separately with the field."
+      caption="Model AUC against the staleness $\tau$ of its features in hours (blue), from an illustrative exponential decay from 0.88 for fresh features towards 0.5; the ink diamond shows the chosen staleness. Features a day old give an AUC of about 0.59. The selector sets the serving architecture and moves the staleness to its typical value: 0 for on-demand computation, one minute for streaming and 18 hours for nightly batch precomputation. The readouts show its 99th-percentile lookup latency: 1.8 ms for batch, 7.5 ms for streaming and 68 ms for on-demand, which breaks a 50 ms budget. The field then sets the staleness freely."
       controls={
         <>
           <Select
             label="feature computation architecture"
             value={architecture}
             options={ARCHITECTURE_OPTIONS}
-            onChange={(v) => set({ architecture: v })}
+            onChange={(v) => set({ architecture: v, stalenessHours: TYPICAL_STALENESS[v] })}
           />
           <NumberField
             label="feature staleness / ingestion lag (hours)"
             value={stalenessHours}
             onChange={(v) => set({ stalenessHours: v })}
-            min={0.1}
+            min={0}
             max={48.0}
             step={0.5}
           />

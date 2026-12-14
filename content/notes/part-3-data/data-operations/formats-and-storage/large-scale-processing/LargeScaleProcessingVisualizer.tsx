@@ -86,8 +86,9 @@ export function LargeScaleProcessingVisualizer() {
               name: 'current scale configuration',
               x: [results.currentW],
               y: [results.currentMetric],
-              colour: t.tab0,
-              size: 6,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -98,15 +99,20 @@ export function LargeScaleProcessingVisualizer() {
             label:
               processingParadigm === 'count_min_sketch'
                 ? 'sketch width table columns $w$'
-                : 'distributed partitions / buffer scale',
+                : processingParadigm === 'join_skew'
+                  ? 'distributed partitions'
+                  : 'buffer scale',
             limits: [100, 2000],
           },
           y: {
             label:
               processingParadigm === 'count_min_sketch'
                 ? 'point query error bound $\\varepsilon$ (%)'
-                : 'straggler runtime / buffer MB',
-            limits: [0, Math.max(120, Math.ceil(results.yGrid[0] || 100))],
+                : processingParadigm === 'join_skew'
+                  ? 'slowest partition runtime (s)'
+                  : 'resident memory (MB)',
+            // Fitted to the curve of the chosen view, so no view is clipped or squashed
+            limits: [0, 1.08 * Math.max(...results.yGrid)],
           },
         },
       ),
@@ -118,7 +124,7 @@ export function LargeScaleProcessingVisualizer() {
       width="fill"
       height="auto"
       title="Large-scale data processing: sketches, distributed skew, and out-of-core pipelines"
-      caption="One curve per challenge, chosen with the selector, against a shared scale field, from illustrative formulas; the marker shows the chosen scale. Count-Min sketch: the error bound $\varepsilon = e / w$ of a point query, as a percentage, falls as the sketch width $w$ grows, while the sketch holds only $5w$ counters. Join skew: the runtime of the slowest partition falls only slowly as partitions are added, because the most frequent join key stays in one partition. Out-of-core streaming: the resident memory of the buffer grows linearly with the buffer scale."
+      caption="One curve per challenge, chosen with the selector, against a shared scale field, from illustrative formulas; the ink diamond shows the chosen scale. Count-Min sketch: the error bound $\varepsilon = e / w$ of a point query, as a percentage, falls as the sketch width $w$ grows, while the sketch holds only $5w$ counters. Join skew: the runtime of the slowest partition falls only slowly as partitions are added, because the most frequent join key stays in one partition. Out-of-core streaming: the resident memory of the buffer grows linearly with the buffer scale."
       controls={
         <>
           <Select

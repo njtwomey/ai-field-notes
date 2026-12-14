@@ -17,6 +17,11 @@ const STRATEGY_OPTIONS: { value: Strategy; label: string }[] = [
   { value: 'shuffle_window', label: 'Shuffle Window Buffer (In-memory ring buffer vs correlation decay)' },
 ]
 
+/** Decay scale (in batches) of the inter-batch autocorrelation for a buffer of K * 250 samples. */
+function shuffleScale(K: number): number {
+  return 12 / K
+}
+
 export function DataLoadingShufflingVisualizer() {
   const { values, set } = useParams({ strategy: 'length_bucketing' as Strategy, parameterLevel: 8 })
   const { strategy, parameterLevel } = values
@@ -28,7 +33,7 @@ export function DataLoadingShufflingVisualizer() {
 
     const K = parameterLevel
 
-    for (let i = 1; i <= 16; i += 1) {
+    for (let i = strategy === 'shuffle_window' ? 0 : 1; i <= 16; i += 1) {
       xGrid.push(i)
       let metric = 0
 
@@ -40,9 +45,8 @@ export function DataLoadingShufflingVisualizer() {
         // Constant high padding waste ~55-60% across naive batching
         metric = 58.0 - 0.2 * i
       } else {
-        // Autocorrelation decay across lag i under buffer size K * 200
-        const tau = K * 1.5
-        metric = 100.0 * Math.exp(-i / tau)
+        // Autocorrelation decay across lag i; a larger buffer (K * 250 samples) mixes faster
+        metric = 100.0 * Math.exp(-i / shuffleScale(K))
       }
 
       yGrid.push(metric)
@@ -60,12 +64,12 @@ export function DataLoadingShufflingVisualizer() {
       effectiveSpeedup = `${speedup.toFixed(2)}x compute speedup`
       statusLabel = `Padding tokens: ${currentMetric.toFixed(1)}% of total sequence volume`
     } else if (strategy === 'naive_batching') {
-      currentMetric = 58.0
-      computeUtilization = 42.0
+      currentMetric = 58.0 - 0.2 * K
+      computeUtilization = 100.0 - currentMetric
       effectiveSpeedup = '1.00x baseline'
-      statusLabel = 'Severe padding waste: 58% of matrix FLOPs spent on zero pad tokens'
+      statusLabel = `Severe padding waste: ${currentMetric.toFixed(0)}% of matrix FLOPs spent on zero pad tokens`
     } else {
-      currentMetric = 100.0 * Math.exp(-1.0 / (K * 1.5))
+      currentMetric = 100.0 * Math.exp(-1.0 / shuffleScale(K))
       computeUtilization = Math.min(99, 50.0 + K * 3.0)
       effectiveSpeedup = `${(K * 250).toLocaleString()} samples in buffer`
       statusLabel = `Lag-1 autocorrelation: ${(currentMetric / 100).toFixed(2)} (0 = ideal uniform shuffle)`
@@ -74,7 +78,7 @@ export function DataLoadingShufflingVisualizer() {
     return {
       xGrid,
       yGrid,
-      currentX: K,
+      currentX: strategy === 'shuffle_window' ? 1 : K,
       currentMetric,
       computeUtilization,
       effectiveSpeedup,
@@ -101,8 +105,9 @@ export function DataLoadingShufflingVisualizer() {
               name: 'current configuration',
               x: [results.currentX],
               y: [results.currentMetric],
-              colour: strategy === 'naive_batching' ? t.tab1 : t.tab0,
-              size: 6,
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
             },
           ]),
         ],
@@ -114,11 +119,11 @@ export function DataLoadingShufflingVisualizer() {
               : 'Padding waste reduction as length buckets increase',
           x: {
             label: strategy === 'shuffle_window' ? 'batch lag distance' : 'length bucket count $K$',
-            limits: [1, 16],
+            limits: strategy === 'shuffle_window' ? [0, 16] : [1, 16],
           },
           y: {
             label: strategy === 'shuffle_window' ? 'sample autocorrelation (%)' : 'padding token overhead (%)',
-            limits: [0, 65],
+            limits: strategy === 'shuffle_window' ? [0, 105] : [0, 65],
           },
         },
       ),
@@ -130,7 +135,7 @@ export function DataLoadingShufflingVisualizer() {
       width="fill"
       height="auto"
       title="Training loader dynamics: length bucketing, padding waste, and shuffle buffers"
-      caption="One field, read according to the selector, with illustrative curves; the marker shows the chosen setting. Length bucketing: the share of padding tokens against the number of length buckets $K$ (blue), falling from 60% with one bucket towards 5%; at the default $K = 8$ it is 15%. Naive batching: padding stays near 58% whatever the field (orange). Shuffle buffer: the autocorrelation between batches against their lag (blue), whose decay rate the field sets."
+      caption="One field, read according to the selector, with illustrative curves; the ink diamond shows the chosen setting. Length bucketing: the share of padding tokens against the number of length buckets $K$ (blue), falling from 60% with one bucket towards 5%; at the default $K = 8$ it is 15%. Naive batching: padding stays near 58% whatever the field (orange). Shuffle buffer: the autocorrelation between batches against their lag (blue), from 100% at lag 0; a larger buffer of $K \times 250$ samples makes it decay faster, and the diamond marks the lag-1 value."
       controls={
         <>
           <Select
@@ -140,7 +145,11 @@ export function DataLoadingShufflingVisualizer() {
             onChange={(v) => set({ strategy: v })}
           />
           <NumberField
-            label="bucketing granularity (number of discrete length bins $K$)"
+            label={
+              strategy === 'shuffle_window'
+                ? 'shuffle buffer size $K$ (units of 250 samples)'
+                : 'bucketing granularity (number of discrete length bins $K$)'
+            }
             value={parameterLevel}
             onChange={(v) => set({ parameterLevel: v })}
             min={1}

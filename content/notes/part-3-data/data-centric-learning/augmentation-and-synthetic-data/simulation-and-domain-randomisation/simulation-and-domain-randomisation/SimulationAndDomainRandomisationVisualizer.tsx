@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'randomization_breadth' | 'adversarial_alignment' | 'ablation_synergy'
 
@@ -57,6 +65,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
         axisYLabel: 'Task Performance Accuracy (%)',
         xRange: [-0.5, 10.5] as [number, number],
         yRange: [0, 105] as [number, number],
+        marker: { x: randomizationRange, y: currReal } as null | { x: number; y: number },
       }
     } else if (visualizerMode === 'adversarial_alignment') {
       // Training steps 0 to 100
@@ -82,6 +91,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
         axisYLabel: 'Empirical Domain Discrepancy ($d_{\\mathcal{H}}$) [%]',
         xRange: [0, 100] as [number, number],
         yRange: [0, 90] as [number, number],
+        marker: null as null | { x: number; y: number },
       }
     } else {
       // 4 ablation regimes:
@@ -97,14 +107,15 @@ export function SimulationAndDomainRandomisationVisualizer() {
         x: regimes,
         y: successRates,
         baseline: simUpperLimit,
-        stat1: 'Visual only: 48.0% real success',
-        stat2: 'Dynamics only: 38.0% real success',
-        stat3: 'Joint Visual+Dynamics: 89.5% success',
+        stat1: `Visual only: ${successRates[1].toFixed(1)}% real success`,
+        stat2: `Dynamics only: ${successRates[2].toFixed(1)}% real success`,
+        stat3: `Joint Visual+Dynamics: ${successRates[3].toFixed(1)}% success`,
         warning: 'Physical robotic deployment requires simultaneous visual and physical parameter randomisation',
         axisXLabel: 'Randomisation Setup (1: None, 2: Visual, 3: Dynamics, 4: Joint)',
         axisYLabel: 'Real-World Task Success Rate (%)',
         xRange: [0.5, 4.5] as [number, number],
         yRange: [0, 105] as [number, number],
+        marker: null as null | { x: number; y: number },
       }
     }
   }, [visualizerMode, randomizationRange, adversarialLambda])
@@ -142,6 +153,20 @@ export function SimulationAndDomainRandomisationVisualizer() {
             },
           ]),
           points([{ name: 'Operating States', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'chosen breadth',
+                    x: [results.marker.x],
+                    y: [results.marker.y],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -158,7 +183,7 @@ export function SimulationAndDomainRandomisationVisualizer() {
       width="fill"
       height="auto"
       title="Simulation-to-Real Transfer & Domain Randomisation Inspector"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Randomisation breadth: real-world zero-shot accuracy (blue, with markers) rises with the randomisation breadth $\sigma$ to a peak near $\sigma = 7$ and then falls, while accuracy in simulation (green, dashed) declines slowly; the breadth field moves only the readouts. Domain adversarial adaptation: the domain discrepancy under gradient reversal (blue) decays over training, faster for a larger weight $\lambda$, against the unadapted discrepancy (green, dashed). Factor synergy: real-world success with no randomisation, visual only, dynamics only and both (blue), against a simulation ceiling of 98% (green, dashed)."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Randomisation breadth: real-world zero-shot accuracy (blue, with markers) rises with the randomisation breadth $\sigma$ to a peak near $\sigma = 7$ and then falls, while accuracy in simulation (green, dashed) declines slowly; the ink diamond marks the chosen breadth, and the orange line can be dragged to change it. Domain adversarial adaptation: the domain discrepancy under gradient reversal (blue) decays over training, faster for a larger weight $\lambda$, against the unadapted discrepancy (green, dashed). Factor synergy: real-world success with no randomisation, visual only, dynamics only and both (blue), against a simulation ceiling of 98% (green, dashed)."
       controls={
         <>
           <Select
@@ -191,23 +216,30 @@ export function SimulationAndDomainRandomisationVisualizer() {
         { label: 'Target Accuracy', value: results.stat2 },
         { label: 'Gap Metric', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background: visualizerMode === 'randomization_breadth' && randomizationRange <= 2 ? t.tab7 : t.tab2,
-                }}
-              />
-              Engineering Directive
-            </>
-          ),
+          label: 'Engineering Directive',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'randomization_breadth' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={randomizationRange}
+              onChange={(v) => set({ randomizationRange: Math.round(v) })}
+              min={1}
+              max={10}
+              step={1}
+              label="randomisation breadth"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }

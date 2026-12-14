@@ -62,10 +62,26 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
         warning = 'Easy examples are learned immediately and contribute near-zero late training gradient'
       }
 
+      // Instances in the chosen cohort: hard mu < 0.25, easy mu > 0.80, ambiguous sigma > 0.25
+      const inCohort = confidences.map((c, i) =>
+        selectedCohort === 'hard'
+          ? c < 0.25
+          : selectedCohort === 'easy'
+            ? c > 0.8
+            : selectedCohort === 'ambiguous'
+              ? variabilities[i] > 0.25
+              : false,
+      )
+
       return {
         x: confidences.map((c) => c * 100),
         y: variabilities.map((v) => v * 100),
-        baseline: envelope.map((e) => e * 100),
+        baseline: envelope.map((e) => e * 100) as number[] | null,
+        highlight: {
+          name: 'chosen cohort',
+          x: confidences.filter((_, i) => inCohort[i]).map((c) => c * 100),
+          y: variabilities.filter((_, i) => inCohort[i]).map((v) => v * 100),
+        } as null | { name: string; x: number[]; y: number[] },
         stat1,
         stat2,
         stat3,
@@ -98,7 +114,8 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
       return {
         x: epochs,
         y: currentCurve,
-        baseline: baselineCurve,
+        baseline: baselineCurve as number[] | null,
+        highlight: null as null | { name: string; x: number[]; y: number[] },
         stat1: 'Canonical: p > 0.90 within 3 epochs',
         stat2: 'Ambiguous: oscillates across epochs',
         stat3: 'Label error: resists fit until memorization',
@@ -113,14 +130,19 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
       const events = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
       // Proportions in dataset: Unforgettable (0) is ~42%, then rapid decay
       const proportions = [42.0, 18.0, 12.0, 8.5, 6.0, 4.5, 3.2, 2.3, 1.6, 1.1, 0.8]
-      const pruneThresholdLine = events.map((ev) => (ev === 0 ? 42.0 : 0))
+      const frequent = proportions.filter((_, i) => events[i] >= 4).reduce((s, v) => s + v, 0)
 
       return {
         x: events,
         y: proportions,
-        baseline: pruneThresholdLine,
-        stat1: 'Unforgettable (F = 0): 42.0% of data',
-        stat2: 'Frequently forgotten (F >= 4): 19.5%',
+        baseline: null as number[] | null,
+        highlight: { name: 'unforgettable ($F = 0$)', x: [events[0]], y: [proportions[0]] } as null | {
+          name: string
+          x: number[]
+          y: number[]
+        },
+        stat1: `Unforgettable (F = 0): ${proportions[0].toFixed(1)}% of data`,
+        stat2: `Frequently forgotten (F >= 4): ${frequent.toFixed(1)}%`,
         stat3: 'Pruning 30% unforgettable: zero accuracy drop',
         warning: 'Unforgettable examples can be safely pruned to drastically cut epoch training wall-time',
         axisXLabel: 'Count of Forgetting Events During Training',
@@ -136,21 +158,23 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([
-            {
-              name:
-                visualizerMode === 'cartography_map'
-                  ? 'Low Variability Partition Threshold'
-                  : visualizerMode === 'epoch_trajectories'
-                    ? 'Reference Trajectory'
-                    : 'Unforgettable Cutoff Mark',
-              x: results.x,
-              y: results.baseline,
-              colour: t.tab2,
-              width: 1.8,
-              dash: 'dashed',
-            },
-          ]),
+          ...(results.baseline
+            ? [
+                lines([
+                  {
+                    name:
+                      visualizerMode === 'cartography_map'
+                        ? 'Low Variability Partition Threshold'
+                        : 'Reference Trajectory',
+                    x: results.x,
+                    y: results.baseline,
+                    colour: t.tab2,
+                    width: 1.8,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
           lines([
             {
               name:
@@ -166,6 +190,20 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
             },
           ]),
           points([{ name: 'Indexed Instances', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.highlight && results.highlight.x.length > 0
+            ? [
+                points([
+                  {
+                    name: results.highlight.name,
+                    x: results.highlight.x,
+                    y: results.highlight.y,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -182,7 +220,7 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
       width="fill"
       height="auto"
       title="Training Dynamics & Dataset Cartography Diagnostics"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Cartography: the largest variability $\sigma_i$ of an example's true-class probability across epochs against its mean confidence $\mu_i$ (blue, with markers), highest for ambiguous examples near 50% confidence, against a variability threshold of 15% (green, dashed); observing fewer than 20 epochs $E$ lowers the curve, and the cohort choice changes only the readouts. Trajectories: the true-class probability across epochs of one example from the chosen cohort (blue; an ambiguous one for the full dataset) against a reference example (green, dashed), an easy one for the ambiguous and hard cohorts and a mislabelled one for the easy cohort. Forgetting: the share of examples by the number of forgetting events (blue); the 42% never forgotten are marked by a green dashed spike at zero events."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Cartography: the largest variability $\sigma_i$ of an example's true-class probability across epochs against its mean confidence $\mu_i$ (blue, with markers), highest for ambiguous examples near 50% confidence, against a variability threshold of 15% (green, dashed); observing fewer than 20 epochs $E$ lowers the curve, and ink diamonds mark the instances of the chosen cohort (hard: $\mu_i < 0.25$, easy: $\mu_i > 0.8$, ambiguous: $\sigma_i > 0.25$). Trajectories: the true-class probability across epochs of one example from the chosen cohort (blue; an ambiguous one for the full dataset) against a reference example (green, dashed), an easy one for the ambiguous and hard cohorts and a mislabelled one for the easy cohort. Forgetting: the share of examples by the number of forgetting events (blue); the 42% never forgotten are marked by an ink diamond at zero events."
       controls={
         <>
           <Select
@@ -213,18 +251,7 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
         { label: 'Generalization / Utility', value: results.stat2 },
         { label: 'Diagnostic Threshold', value: results.stat3 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{
-                  background: selectedCohort === 'hard' ? t.tab7 : selectedCohort === 'ambiguous' ? t.tab2 : t.tab0,
-                }}
-              />
-              Optimization Insight
-            </>
-          ),
+          label: 'Optimization Insight',
           value: results.warning,
         },
       ]}

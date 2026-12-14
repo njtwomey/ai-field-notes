@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 
 type VisualizerMode = 'ecg_filtering' | 'subject_split' | 'artefact_snr'
 
@@ -28,25 +36,32 @@ export function PhysiologicalSignalsVisualizer() {
 
   const results = useMemo(() => {
     if (visualizerMode === 'ecg_filtering') {
-      // Time steps across two cardiac cycles (0 to 100 points, arbitrary time)
-      const samples = [0, 10, 20, 25, 30, 35, 40, 50, 60, 70, 75, 80, 85, 90, 100]
-      // Synthetic clean QRS morphology: baseline 0, P wave at 20, Q at 28 (-2), R peak at 30 (+15), S at 32 (-4), T wave at 45 (+3)
-      const cleanECG = samples.map((t) => {
-        const cycle = t % 50
-        if (cycle === 10) return 2.0 // P wave
-        if (cycle === 18) return -2.0 // Q
-        if (cycle === 20) return 15.0 // R peak
-        if (cycle === 22) return -4.0 // S
-        if (cycle === 35) return 3.5 // T wave
-        return 0.0
-      })
+      // Two cardiac cycles of 50 samples each on a regular grid (one sample per unit of time).
+      const samples = Array.from({ length: 101 }, (_, i) => i)
+      // Synthetic clean beat as Gaussian waves: P at 10, Q at 18, R at 20, S at 22, T at 35 within each cycle.
+      const waves = [
+        { at: 10, height: 2.0, width: 2.5 },
+        { at: 18, height: -2.0, width: 0.8 },
+        { at: 20, height: 15.0, width: 0.8 },
+        { at: 22, height: -4.0, width: 0.8 },
+        { at: 35, height: 3.5, width: 3.5 },
+      ]
+      const cleanECG = samples.map((t) =>
+        waves.reduce((s, w) => {
+          const d = ((t % 50) - w.at) / w.width
+          return s + w.height * Math.exp(-0.5 * d * d)
+        }, 0),
+      )
 
-      // Raw ECG corrupted by respiratory baseline wander + powerline hum
-      const rawECG = samples.map((t, idx) => {
-        const wander = Math.sin((t / 100) * Math.PI * 2) * (artefactIntensity * 2.5)
-        const powerline = (idx % 2 === 0 ? 1 : -1) * (artefactIntensity * 0.8)
-        return cleanECG[idx] + wander + powerline
-      })
+      // Raw ECG corrupted by respiratory baseline wander + powerline hum (period of four samples)
+      const rawECG = samples.map(
+        (t, idx) =>
+          cleanECG[idx] +
+          Math.sin((t / 100) * Math.PI * 2) * (artefactIntensity * 2.5) +
+          Math.sin((t / 4) * Math.PI * 2 + Math.PI / 4) * (artefactIntensity * 0.8),
+      )
+      const lo = Math.min(...rawECG, ...cleanECG)
+      const hi = Math.max(...rawECG, ...cleanECG)
 
       const wanderPeak = artefactIntensity * 2.5
 
@@ -64,7 +79,8 @@ export function PhysiologicalSignalsVisualizer() {
         axisXLabel: 'Cardiac Cycle Time Samples (Arbitrary Sampling Grid)',
         axisYLabel: 'Electrophysiological Amplitude (mV)',
         xRange: [-2, 102] as [number, number],
-        yRange: [-30, 35] as [number, number],
+        yRange: [lo - 2, hi + 2] as [number, number],
+        marker: null as null | { x: number; y: number },
       }
     } else if (visualizerMode === 'subject_split') {
       // Subject cohort sizes N from 10 to 100
@@ -90,6 +106,7 @@ export function PhysiologicalSignalsVisualizer() {
         axisYLabel: 'Diagnostic Model Accuracy (%)',
         xRange: [5, 105] as [number, number],
         yRange: [65, 102] as [number, number],
+        marker: { x: subjectCohort, y: currSubjectAcc } as null | { x: number; y: number },
       }
     } else {
       // Motion artefact vs usable clean recording fraction
@@ -115,6 +132,7 @@ export function PhysiologicalSignalsVisualizer() {
         axisYLabel: 'Retained Usable Signal Fraction (% Epochs)',
         xRange: [0.5, 10.5] as [number, number],
         yRange: [0, 105] as [number, number],
+        marker: { x: artefactIntensity, y: currUsable } as null | { x: number; y: number },
       }
     }
   }, [visualizerMode, subjectCohort, artefactIntensity])
@@ -151,7 +169,20 @@ export function PhysiologicalSignalsVisualizer() {
               width: 2.5,
             },
           ]),
-          points([{ name: 'Operating Measurement', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+          ...(results.marker
+            ? [
+                points([
+                  {
+                    name: 'operating point',
+                    x: [results.marker.x],
+                    y: [results.marker.y],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 9,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -168,7 +199,7 @@ export function PhysiologicalSignalsVisualizer() {
       width="fill"
       height="auto"
       title="Physiological Signals: Signal Conditioning, Subject-Wise Generalization, and Artefact Screening"
-      caption="Three views, chosen with the selector, each drawn from illustrative curves. Signal conditioning: a synthetic ECG with respiratory baseline wander and alternating powerline hum (blue, with markers) over the clean trace (green, dashed); the wander level sets the size of both artefacts. Evaluation integrity: accuracy against cohort size for a subject-wise split (blue), which rises with the number of subjects, and for a random window split (green, dashed), which stays at 98% because windows of one subject fall on both sides of the split; the cohort field moves only the readouts. Motion artefact rejection: the share of epochs that pass a signal quality index (SQI) screen (blue) falls as motion grows, against a 70% usable threshold (green, dashed); the motion level moves only the readouts."
+      caption="Three views, chosen with the selector, each drawn from illustrative curves. Signal conditioning: a synthetic ECG with respiratory baseline wander and powerline hum (blue) over the clean trace with its P, Q, R, S and T waves (green, dashed); the wander level sets the size of both artefacts. Evaluation integrity: accuracy against cohort size for a subject-wise split (blue), which rises with the number of subjects, and for a random window split (green, dashed), which stays at 98% because windows of one subject fall on both sides of the split; the ink diamond marks the chosen cohort size, and the orange line can be dragged to change it. Motion artefact rejection: the share of epochs that pass a signal quality index (SQI) screen (blue) falls as motion grows, against a 70% usable threshold (green, dashed); the ink diamond marks the chosen motion level, and the orange line can be dragged to change it."
       controls={
         <>
           <Select
@@ -201,34 +232,50 @@ export function PhysiologicalSignalsVisualizer() {
         { label: 'Conditioning Setup', value: results.stat1 },
         { label: 'Performance Metric', value: results.stat2 },
         {
-          label: (
-            <>
-              <span
-                aria-hidden
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: visualizerMode === 'subject_split' ? t.tab7 : t.tab0 }}
-              />
-              {visualizerMode === 'ecg_filtering'
-                ? 'Filter Specification'
-                : visualizerMode === 'subject_split'
-                  ? 'Evaluation Bias'
-                  : 'Signal Quality'}
-            </>
-          ),
+          label:
+            visualizerMode === 'ecg_filtering'
+              ? 'Filter Specification'
+              : visualizerMode === 'subject_split'
+                ? 'Evaluation Bias'
+                : 'Signal Quality',
           value: results.stat3,
         },
         {
-          label: (
-            <>
-              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab3 }} />
-              Clinical Directive
-            </>
-          ),
+          label: 'Clinical Directive',
           value: results.warning,
         },
       ]}
     >
-      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          visualizerMode === 'subject_split' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={subjectCohort}
+              onChange={(v) => set({ subjectCohort: Math.round(v / 5) * 5 })}
+              min={10}
+              max={100}
+              step={5}
+              label="cohort size"
+            />
+          ) : visualizerMode === 'artefact_snr' ? (
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={artefactIntensity}
+              onChange={(v) => set({ artefactIntensity: Math.round(v) })}
+              min={1}
+              max={10}
+              step={1}
+              label="motion level"
+            />
+          ) : undefined
+        }
+      />
     </FigureFrame>
   )
 }
