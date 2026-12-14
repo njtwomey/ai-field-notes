@@ -110,7 +110,9 @@ function probabilities(beta: Float64Array, rows: number, V: number): Float64Arra
  * counts per topic follow from gamma: n_kw = Σ_d c_dw exp(E log θ_dk) φ_kw / Σ_j exp(E log θ_dj) φ_jw.
  */
 function sliceEStep(docs: number[][], phi: Float64Array, K: number, V: number, alpha: number) {
-  const topics = Array.from({ length: K }, (_, k) => Array.from({ length: V }, (_, w) => POINT_MASS * (phi[k * V + w] ?? 0) + ETA))
+  const topics = Array.from({ length: K }, (_, k) =>
+    Array.from({ length: V }, (_, w) => POINT_MASS * (phi[k * V + w] ?? 0) + ETA),
+  )
   const state = runAlgorithm(
     ldaAlgorithm(docs, topics, {
       docTopicPrior: alpha,
@@ -133,7 +135,8 @@ function sliceEStep(docs: number[][], phi: Float64Array, K: number, V: number, a
       if (c === 0) return
       let z = 0
       for (let k = 0; k < K; k++) z += (theta[k] ?? 0) * (phi[k * V + w] ?? 0)
-      for (let k = 0; k < K; k++) stats[k * V + w] = (stats[k * V + w] ?? 0) + (c * (theta[k] ?? 0) * (phi[k * V + w] ?? 0)) / z
+      for (let k = 0; k < K; k++)
+        stats[k * V + w] = (stats[k * V + w] ?? 0) + (c * (theta[k] ?? 0) * (phi[k * V + w] ?? 0)) / z
     })
   })
   return { stats, bound }
@@ -144,7 +147,8 @@ function logPrior(beta: Float64Array, T: number, size: number, variance: number)
   let s = 0
   for (let i = 0; i < size; i++) s -= (0.5 / START_VARIANCE) * (beta[i] ?? 0) ** 2
   for (let t = 1; t < T; t++)
-    for (let i = 0; i < size; i++) s -= (0.5 / variance) * ((beta[t * size + i] ?? 0) - (beta[(t - 1) * size + i] ?? 0)) ** 2
+    for (let i = 0; i < size; i++)
+      s -= (0.5 / variance) * ((beta[t * size + i] ?? 0) - (beta[(t - 1) * size + i] ?? 0)) ** 2
   return s
 }
 
@@ -160,7 +164,11 @@ function chainObjective(flat: Value, n: Float64Array, T: number, K: number, V: n
   const first = tensor([Array.from({ length: T }, (_, t) => (t === 0 ? 1 : 0))])
   let prior = mul(0.5 / START_VARIANCE, sum(square(matmul(first, B))))
   if (T > 1) {
-    const D = tensor(Array.from({ length: T - 1 }, (_, r) => Array.from({ length: T }, (_, t) => (t === r + 1 ? 1 : t === r ? -1 : 0))))
+    const D = tensor(
+      Array.from({ length: T - 1 }, (_, r) =>
+        Array.from({ length: T }, (_, t) => (t === r + 1 ? 1 : t === r ? -1 : 0)),
+      ),
+    )
     prior = add(prior, mul(0.5 / variance, sum(square(matmul(D, B)))))
   }
   return sub(prior, fit)
@@ -214,10 +222,14 @@ export function dtmRun(input: DtmInput, progress: (f: number) => void): DtmRun {
     progress((s + 1) / (input.steps + 1))
     if (s === input.steps) break
     // M-step: the most probable chains given the expected counts, warm-started at the last ones.
-    const result = lbfgs((q) => chainObjective((q as { beta: Value }).beta, n, T, K, V, input.variance), { beta: Array.from(beta) }, {
-      maxIterations: 60,
-      gradTol: 1e-6 * tokens,
-    })
+    const result = lbfgs(
+      (q) => chainObjective((q as { beta: Value }).beta, n, T, K, V, input.variance),
+      { beta: Array.from(beta) },
+      {
+        maxIterations: 60,
+        gradTol: 1e-6 * tokens,
+      },
+    )
     beta = Float64Array.from(toFlat((result.x as { beta: Value }).beta))
   }
   return { shape: { T, K, V }, steps: input.steps, checkpoints, history }

@@ -161,7 +161,12 @@ function reconstructionError(model: ReturnType<ReturnType<typeof pca.with>['fit'
  * and, when given, the query points; higher is more anomalous. The ensemble averages its members' scores, each
  * mapped through the empirical cdf of that member's training scores.
  */
-export function anomalyScores(kind: DetectorKind, train: Rows, queries: Rows | null, o: DetectorOptions): AnomalyScores {
+export function anomalyScores(
+  kind: DetectorKind,
+  train: Rows,
+  queries: Rows | null,
+  o: DetectorOptions,
+): AnomalyScores {
   const key = keyFromPath(0, 'lab/anomaly/detector', o.seed)
   const negated = (f: { decisionFunction: (x: Rows) => unknown }, x: Rows) =>
     Array.from(toFlat(f.decisionFunction(x) as never), (v: number) => -v)
@@ -184,7 +189,9 @@ export function anomalyScores(kind: DetectorKind, train: Rows, queries: Rows | n
       // Both are positive inside the learnt region: the anomaly score is the negated decision function.
       const f =
         kind === 'svdd'
-          ? svdd.with({ kernel: 'rbf', gamma: o.gamma, C: Math.min(1, 1 / (o.nu * train.length)) }).fit({ x: train }, { explain: false })
+          ? svdd
+              .with({ kernel: 'rbf', gamma: o.gamma, C: Math.min(1, 1 / (o.nu * train.length)) })
+              .fit({ x: train }, { explain: false })
           : oneClassSvm.with({ kernel: 'rbf', gamma: o.gamma, nu: o.nu }).fit({ x: train }, { explain: false })
       return { train: negated(f, train), queries: queries ? negated(f, queries) : null }
     }
@@ -216,7 +223,11 @@ export function anomalyScores(kind: DetectorKind, train: Rows, queries: Rows | n
 export type DetectorComparison = { kind: DetectorKind; auroc: number; averagePrecision: number }
 
 /** Every detector on the same points, ranked by how well its training scores put the planted anomalies first. */
-export function* compareDetectors(train: Rows, labels: number[], o: DetectorOptions): Generator<number, DetectorComparison[]> {
+export function* compareDetectors(
+  train: Rows,
+  labels: number[],
+  o: DetectorOptions,
+): Generator<number, DetectorComparison[]> {
   const out: DetectorComparison[] = []
   for (const [i, { kind }] of DETECTORS.entries()) {
     const s = anomalyScores(kind, train, null, o).train

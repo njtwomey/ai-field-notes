@@ -48,9 +48,13 @@ export const BANANA_BOX: Box = { x: [-3.5, 3.5], y: [-2.5, 8] }
 export function correlatedGaussian(rho: number): LogDensity {
   const q = 1 - rho * rho
   const c = -Math.log(2 * Math.PI) - 0.5 * Math.log(q)
-  return numericTarget((x) => c - (0.5 * ((x[0] ?? 0) ** 2 - 2 * rho * (x[0] ?? 0) * (x[1] ?? 0) + (x[1] ?? 0) ** 2)) / q, 2, {
-    grad: (x) => [-((x[0] ?? 0) - rho * (x[1] ?? 0)) / q, -((x[1] ?? 0) - rho * (x[0] ?? 0)) / q],
-  })
+  return numericTarget(
+    (x) => c - (0.5 * ((x[0] ?? 0) ** 2 - 2 * rho * (x[0] ?? 0) * (x[1] ?? 0) + (x[1] ?? 0) ** 2)) / q,
+    2,
+    {
+      grad: (x) => [-((x[0] ?? 0) - rho * (x[1] ?? 0)) / q, -((x[1] ?? 0) - rho * (x[0] ?? 0)) / q],
+    },
+  )
 }
 
 // ── Targets drawn on a plane ────────────────────────────────────────────────────────────────────────────────────────
@@ -129,7 +133,9 @@ export function gaussianBlock(cov: readonly (readonly number[])[], indices: read
     sample: (key: Key, x: Float64Array) => {
       const m = mean(x)
       const z = normal(key, [A.length]).data
-      return m.map((mu, i) => mu + A.reduce((s, _, k) => s + (k <= i ? (L[i * A.length + k] ?? 0) * (z[k] ?? 0) : 0), 0))
+      return m.map(
+        (mu, i) => mu + A.reduce((s, _, k) => s + (k <= i ? (L[i * A.length + k] ?? 0) * (z[k] ?? 0) : 0), 0),
+      )
     },
   }
   return { block, mean, rest: B }
@@ -186,7 +192,10 @@ export interface QuantityRow {
 
 // ── Studies ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const SCALES = Array.from({ length: 25 }, (_, i) => 10 ** (Math.log10(0.03) + ((Math.log10(10) - Math.log10(0.03)) * i) / 24))
+export const SCALES = Array.from(
+  { length: 25 },
+  (_, i) => 10 ** (Math.log10(0.03) + ((Math.log10(10) - Math.log10(0.03)) * i) / 24),
+)
 export const ACF_LAGS = 40
 export const TRACE_SHOWN = 300
 export const BLOCK_SAMPLERS = [

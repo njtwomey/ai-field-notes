@@ -5,6 +5,7 @@ affected pages (slugs of the field notes). The site does not work around these f
 the package root (`node_modules/omai-render/src`).
 
 Two candidates from the brief were reclassified as site faults after reading the source:
+
 - Truncated Select/Choice values ("three roun…"): `Select` and `Choice` take `width="auto"` (`controlWidth`,
   `react/controls/classes.ts`), which sizes them to their content, and the site uses it on 108 controls already. The
   default 176 px of a `Controls` row (`DEFAULT_CONTROL_WIDTH`, `react/controls/defaultWidth.ts`) is a defaults
@@ -29,11 +30,13 @@ Reproduction:
 import { cartesian, lines } from 'omai-render/charts'
 import { figure } from 'omai-render/figure'
 cartesian(
-  [lines([
-    { name: 'leave-one-out error', x: [0, 1], y: [0, 1] },
-    { name: 'true error', x: [0, 1], y: [1, 0] },
-    { name: 'empirical Bayes λ', x: [0, 1], y: [0.5, 0.5] },
-  ])],
+  [
+    lines([
+      { name: 'leave-one-out error', x: [0, 1], y: [0, 1] },
+      { name: 'true error', x: [0, 1], y: [1, 0] },
+      { name: 'empirical Bayes λ', x: [0, 1], y: [0.5, 0.5] },
+    ]),
+  ],
   { figure: figure({ width: 340 }), title: 'cross-validation and the truth' },
 )
 ```
@@ -97,10 +100,9 @@ is no option for the label's position.
 Reproduction:
 
 ```ts
-cartesian(
-  [lines([{ x: [0, 10], y: [0, 1] }]), referenceLines({ y: [{ value: 0.8, label: 'best possible' }] })],
-  { figure: figure() },
-)
+cartesian([lines([{ x: [0, 10], y: [0, 1] }]), referenceLines({ y: [{ value: 0.8, label: 'best possible' }] })], {
+  figure: figure(),
+})
 ```
 
 Expected: the label inside the plot, beside the line at its far end (ECharts `position: 'insideEndTop'`), or a
@@ -121,7 +123,9 @@ Reproduction:
 
 ```tsx
 <ResponsiveChart
-  build={(fig) => cartesian([lines([{ x: [1, 64], y: [1, 1e-4] }])], { figure: fig, y: { scale: 'log', limits: [1e-4, 1] } })}
+  build={(fig) =>
+    cartesian([lines([{ x: [1, 64], y: [1, 1e-4] }])], { figure: fig, y: { scale: 'log', limits: [1e-4, 1] } })
+  }
   overlay={<DraggableLine axis="x" value={10} onChange={() => {}} />}
 />
 ```

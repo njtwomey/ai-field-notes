@@ -68,7 +68,13 @@ function histogramLine(values: number[], lo: number, hi: number) {
  * over 2,000 independent estimates.
  */
 export function GradientEstimators() {
-  const { values, set } = useParams({ objective: 'quadratic' as FId, mu: 1, sigma: 1, k: 1, baseline: false as boolean })
+  const { values, set } = useParams({
+    objective: 'quadratic' as FId,
+    mu: 1,
+    sigma: 1,
+    k: 1,
+    baseline: false as boolean,
+  })
   const { mu, sigma, k, baseline } = values
   const obj = OBJECTIVES[values.objective]
   const tokens = useTokens()

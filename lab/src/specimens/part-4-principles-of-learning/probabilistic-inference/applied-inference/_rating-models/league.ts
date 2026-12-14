@@ -85,7 +85,13 @@ function glickoExpected(ra: number, rb: number, rd: number): number {
 export function rate(
   system: System,
   results: readonly Result[],
-  o: { readonly players: number; readonly k?: number; readonly period?: number; readonly tau?: number; readonly c?: number },
+  o: {
+    readonly players: number
+    readonly k?: number
+    readonly period?: number
+    readonly tau?: number
+    readonly c?: number
+  },
 ): RatingRun {
   const P = o.players
   const G = results.length
@@ -154,8 +160,7 @@ export function prequentialBradleyTerry(
   const G = results.length
   const ref = P
   const prior: [number, number][] = []
-  for (let p = 0; p < P; p++)
-    for (let j = 0; j < o.priorGames; j++) prior.push([p, ref], [ref, p])
+  for (let p = 0; p < P; p++) for (let j = 0; j < o.priorGames; j++) prior.push([p, ref], [ref, p])
   let s = new Array<number>(P).fill(0)
   const predicted = new Float64Array(G)
   const history = new Float64Array((G + 1) * P).fill(1500)

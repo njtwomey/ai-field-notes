@@ -4,7 +4,13 @@
  * and a sweep of that comparison over the zero-inflation rate.
  */
 import { pearson } from 'omai-engine/stats'
-import { learnerModelRun, learnerResponses, type LearnerData, type LearnerModelKind, type LearnerModelResult } from './learner-models'
+import {
+  learnerModelRun,
+  learnerResponses,
+  type LearnerData,
+  type LearnerModelKind,
+  type LearnerModelResult,
+} from './learner-models'
 
 export interface Learners {
   readonly students: number

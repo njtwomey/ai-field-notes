@@ -106,7 +106,7 @@ export function LdaSpecimen() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <span className="text-muted-foreground text-xs font-medium">1 · corpus</span>
+            <span className="text-xs font-medium text-muted-foreground">1 · corpus</span>
             <NumberField
               label="documents"
               value={v.docs}

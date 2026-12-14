@@ -48,7 +48,6 @@ export interface Contracts {
   RocCurve?: RocCurve
   ElasticNetPaths?: ElasticNetPaths
   FontManifoldData?: FontManifoldData
-  ImageSvd?: ImageSvd
   LarsPaths?: LarsPaths
   LassoPath?: LassoPath
   LogisticValley?: LogisticValley
@@ -490,30 +489,6 @@ export interface GlyphLayout {
 export interface DroppedFont {
   font: string
   reason: string
-}
-/**
- * A test image and its thin SVD. The site rebuilds any rank-k approximation from these factors.
- *
- * This interface was referenced by `Contracts`'s JSON-Schema
- * via the `definition` "ImageSvd".
- */
-export interface ImageSvd {
-  /**
-   * Row-major, first row at the top, values in [0, 1].
-   */
-  image: number[][]
-  /**
-   * Shape (size, size): left singular vectors as columns.
-   */
-  u: number[][]
-  /**
-   * Singular values, largest first.
-   */
-  s: number[]
-  /**
-   * Shape (size, size): right singular vectors as rows.
-   */
-  vt: number[][]
 }
 /**
  * LARS and the LARS–lasso modification on the diabetes data (Efron et al. 2004).

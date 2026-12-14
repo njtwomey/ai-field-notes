@@ -7,20 +7,7 @@
  */
 import { collapsedMixtureAlgorithm, type DirichletMixture } from 'omai-engine/probprog'
 import { categorical, dirichlet, Generator as RandomGenerator, keyFromPath } from 'omai-engine/random'
-import {
-  add,
-  div,
-  full,
-  log,
-  matmul,
-  mul,
-  oneHot,
-  reshape,
-  sum,
-  toArray,
-  toFlat,
-  transpose,
-} from 'omai-engine/tensor'
+import { add, div, full, log, matmul, mul, oneHot, reshape, sum, toArray, toFlat, transpose } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 
 export const K = 6

@@ -171,7 +171,9 @@ export function dbnRun(input: DbnInput, progress: (fraction: number) => void): D
     p[String(2 * stack.length)] = { weight: transpose(head['weight'] as Value), bias: zeros([10]) }
     return p
   }
-  const randomStack = layers.map((h, l) => new RBM(sizes[l], h, { std: 0.1, key: keyFromPath(0, 'dbn-random', l) }).params)
+  const randomStack = layers.map(
+    (h, l) => new RBM(sizes[l], h, { std: 0.1, key: keyFromPath(0, 'dbn-random', l) }).params,
+  )
   const accuracy = (logits: Value) => {
     const guess = toFlat(argmax(logits, 1))
     return guess.reduce((a, g, i) => a + (g === yt[i] ? 1 : 0), 0) / yt.length

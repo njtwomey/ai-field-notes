@@ -82,7 +82,12 @@ export function CasinoSpecimen() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'roll', limits: [0, v.n - 1] }, y: { label: 'face', limits: [0.5, 6.5] }, tooltip: 'axis' },
+        {
+          figure: fig,
+          x: { label: 'roll', limits: [0, v.n - 1] },
+          y: { label: 'face', limits: [0.5, 6.5] },
+          tooltip: 'axis',
+        },
       ),
     [view, t, v.n],
   )
@@ -94,12 +99,25 @@ export function CasinoSpecimen() {
             { name: 'true state (loaded = 1)', x: view.t, y: view.truth, colour: t.muted, width: 0, area: 0.15 },
             { name: 'p(loaded | all rolls)', x: view.t, y: view.smoothed, colour: slot(t, 0) },
             ...(v.showFiltered
-              ? [{ name: 'p(loaded | rolls so far)', x: view.t, y: view.filtered, colour: slot(t, 2), dash: 'dashed' as const }]
+              ? [
+                  {
+                    name: 'p(loaded | rolls so far)',
+                    x: view.t,
+                    y: view.filtered,
+                    colour: slot(t, 2),
+                    dash: 'dashed' as const,
+                  },
+                ]
               : []),
             { name: 'Viterbi path', x: view.t, y: view.lifted, colour: slot(t, 1) },
           ]),
         ],
-        { figure: fig, x: { label: 'roll', limits: [0, v.n - 1] }, y: { label: 'p(loaded)', limits: [0, 1.1] }, tooltip: 'axis' },
+        {
+          figure: fig,
+          x: { label: 'roll', limits: [0, v.n - 1] },
+          y: { label: 'p(loaded)', limits: [0, 1.1] },
+          tooltip: 'axis',
+        },
       ),
     [view, t, v.n, v.showFiltered],
   )
@@ -120,12 +138,20 @@ export function CasinoSpecimen() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <span className="text-muted-foreground text-xs font-medium">1 · rolls</span>
+            <span className="text-xs font-medium text-muted-foreground">1 · rolls</span>
             <NumberField label="rolls" value={v.n} onChange={(n) => set({ n })} min={20} max={400} step={10} integer />
-            <NumberField label="seed" value={v.seed} onChange={(seed) => set({ seed })} min={1} max={50} step={1} integer />
+            <NumberField
+              label="seed"
+              value={v.seed}
+              onChange={(seed) => set({ seed })}
+              min={1}
+              max={50}
+              step={1}
+              integer
+            />
           </div>
           <div className="flex flex-wrap items-end gap-3">
-            <span className="text-muted-foreground text-xs font-medium">2 · reveal</span>
+            <span className="text-xs font-medium text-muted-foreground">2 · reveal</span>
             <Toggle
               label="filtered probability"
               value={v.showFiltered}

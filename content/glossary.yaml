@@ -186,10 +186,10 @@ adc:
   see:
     - product-quantisation
     - inverted-file-index
-  definition: 'Distance estimation in product quantisation that compares the
-    uncompressed query with each database code: the query''s distances to every
-    sub-codeword are tabulated once, and each code''s distance is a sum of table
-    lookups. It is more accurate than comparing two codes.'
+  definition: "Distance estimation in product quantisation that compares the
+    uncompressed query with each database code: the query's distances to every
+    sub-codeword are tabulated once, and each code's distance is a sum of table
+    lookups. It is more accurate than comparing two codes."
 additive-quantisation:
   short: AQ
   long: Additive Quantisation
@@ -916,10 +916,10 @@ avitm:
   kind: acronym
   category: part-5-learning-paradigms/unsupervised-learning/topic-models/neural-topic-models
   note: prodlda
-  definition: 'Amortised variational inference for latent Dirichlet allocation:
-    an encoder maps a document''s bag of words to a logistic-normal posterior over
+  definition: "Amortised variational inference for latent Dirichlet allocation:
+    an encoder maps a document's bag of words to a logistic-normal posterior over
     topic proportions, with a Laplace approximation to the Dirichlet prior, and
-    the evidence lower bound is maximised with reparameterised samples.'
+    the evidence lower bound is maximised with reparameterised samples."
 awq:
   short: AWQ
   long: Activation-Aware Weight Quantisation
@@ -1377,9 +1377,9 @@ bio-tagging:
   category: part-3-data/data-by-modality/text-data/text-annotation
   see:
     - span-annotation-and-token-alignment
-  definition: "A scheme that turns labelled spans into one label per token: B-PER
+  definition: 'A scheme that turns labelled spans into one label per token: B-PER
     marks the first token of a person span, I-PER a later token of it and O a
-    token outside every span."
+    token outside every span.'
 bioes:
   short: BIOES
   long: Begin–Inside–Outside–End–Single Tagging
@@ -5031,10 +5031,10 @@ fsdp:
   category: part-8-practice/engineering/training-at-scale
   see:
     - zero-and-sharded-optimisers
-  definition: 'PyTorch''s implementation of ZeRO stage 3: each data-parallel
+  definition: "PyTorch's implementation of ZeRO stage 3: each data-parallel
     worker stores a shard of the parameters, gradients and optimiser state,
-    gathers a layer''s full parameters just before using them and reduce-scatters
-    the gradients afterwards.'
+    gathers a layer's full parameters just before using them and reduce-scatters
+    the gradients afterwards."
 fsq:
   short: FSQ
   long: Finite Scalar Quantisation
@@ -6441,10 +6441,10 @@ jax:
   see:
     - jacobian-vector-products-and-higher-order-derivatives
     - static-and-dynamic-computation-graphs
-  definition: "A Python library from Google for composable transformations of
+  definition: 'A Python library from Google for composable transformations of
     array programs written in the style of NumPy: grad for automatic
     differentiation, jit for just-in-time compilation to accelerators and vmap
-    for vectorisation."
+    for vectorisation.'
 k-d-tree:
   short: k-d tree
   long: k-Dimensional Tree
@@ -7006,10 +7006,10 @@ mpii-human-pose:
   see:
     - face-and-human-datasets
     - vision-and-multimodal-datasets
-  definition: "A 2D human pose dataset from the Max Planck Institute for
+  definition: 'A 2D human pose dataset from the Max Planck Institute for
     Informatics: about 25,000 images of 40,000 people from YouTube frames, with
     16 annotated body joints and 410 activity labels. Pose accuracy on it is
-    reported as PCK."
+    reported as PCK.'
 mpt:
   short: MPT
   long: MosaicML Pretrained Transformer
@@ -7223,10 +7223,10 @@ nlu:
   see:
     - nlp-benchmark-datasets
     - multilingual-datasets
-  definition: "The tasks of natural language processing that map text to its
+  definition: 'The tasks of natural language processing that map text to its
     meaning rather than generate it: classification, inference, question
     answering, entity and relation extraction. Benchmark suites such as GLUE,
-    SuperGLUE and XTREME group them."
+    SuperGLUE and XTREME group them.'
 nmi:
   short: NMI
   long: Normalised Mutual Information
@@ -8851,9 +8851,9 @@ mcd:
   category: part-5-learning-paradigms/unsupervised-learning/covariance-estimation
   see:
     - robust-covariance-estimation
-  definition: "A robust estimator of location and scatter: the mean and covariance
+  definition: 'A robust estimator of location and scatter: the mean and covariance
     of the $h$ of $n$ points whose covariance matrix has the smallest
-    determinant. It tolerates nearly half the data being outliers."
+    determinant. It tolerates nearly half the data being outliers.'
 mcmc:
   short: MCMC
   long: Markov Chain Monte Carlo
@@ -8931,10 +8931,10 @@ nvdm:
   note: neural-variational-document-model
   see:
     - neural-topic-models
-  definition: "A variational autoencoder for bags of words: a Gaussian latent
+  definition: 'A variational autoencoder for bags of words: a Gaussian latent
     vector per document generates each word through a softmax over the
     vocabulary, and an encoder network amortises the posterior. It is the
-    starting point of neural topic models."
+    starting point of neural topic models.'
 ocr:
   short: OCR
   long: Optical Character Recognition
@@ -9021,10 +9021,10 @@ orb:
   see:
     - feature-detection-and-descriptors
     - image-processing
-  definition: "A keypoint detector and binary descriptor: FAST corners are given
+  definition: 'A keypoint detector and binary descriptor: FAST corners are given
     an orientation from the intensity centroid of their patch, and a BRIEF
     descriptor of 256 pairwise intensity tests is rotated to match. Descriptors
-    are compared by Hamming distance, much faster than SIFT."
+    are compared by Hamming distance, much faster than SIFT.'
 origin-destination:
   short: OD
   long: Origin–Destination
@@ -9046,10 +9046,10 @@ pam:
   note: pachinko-allocation-model
   see:
     - topic-model-family
-  definition: "A topic model whose topics are nodes of a directed acyclic graph:
+  definition: 'A topic model whose topics are nodes of a directed acyclic graph:
     each word is generated by a path from a root through super-topics to a
     distribution over words, so the model captures correlations between topics
-    that LDA cannot."
+    that LDA cannot.'
 pamap2:
   short: PAMAP2
   long: PAMAP2 Physical Activity Monitoring
@@ -9115,10 +9115,10 @@ pav:
   see:
     - isotonic-regression
     - isotonic-calibration
-  definition: "The algorithm that fits isotonic regression in $O(n)$ after
+  definition: 'The algorithm that fits isotonic regression in $O(n)$ after
     sorting: it scans the points in order and merges each adjacent pair of
     blocks whose means violate monotonicity into one block at their weighted
-    mean."
+    mean.'
 pbh:
   short: PBH
   long: Popov–Belevitch–Hautus Test
@@ -9237,10 +9237,10 @@ pirls:
   note: penalised-iteratively-reweighted-least-squares
   see:
     - generalised-additive-model
-  definition: "The algorithm that fits a penalised generalised linear or additive
+  definition: 'The algorithm that fits a penalised generalised linear or additive
     model: each iteration solves a weighted least-squares problem with a
     quadratic smoothness penalty on a working response, as IRLS does without the
-    penalty."
+    penalty.'
 poet:
   short: POET
   long: Principal Orthogonal Complement Thresholding
@@ -11370,9 +11370,9 @@ qnli:
   see:
     - nlp-benchmark-datasets
     - bert-vs-gpt
-  definition: "A GLUE task built from SQuAD: given a question and a sentence from
+  definition: 'A GLUE task built from SQuAD: given a question and a sentence from
     a Wikipedia paragraph, decide whether the sentence contains the answer. It
-    has about 105,000 training pairs."
+    has about 105,000 training pairs.'
 qnr:
   short: QNR
   long: Quality with No Reference
@@ -11884,10 +11884,10 @@ rir:
   see:
     - audio-augmentation
     - speech-datasets
-  definition: "The signal recorded at a microphone when a room is excited by an
+  definition: 'The signal recorded at a microphone when a room is excited by an
     impulse at a source position: the direct path, early reflections and a
     decaying reverberant tail. Convolving dry speech with a room impulse
-    response simulates speech in that room."
+    response simulates speech in that room.'
 rle:
   short: RLE
   long: Run-Length Encoding
@@ -11972,10 +11972,10 @@ rte:
   see:
     - natural-language-inference
     - nlp-benchmark-datasets
-  definition: "The PASCAL challenge series (2005 onward) that posed textual
+  definition: 'The PASCAL challenge series (2005 onward) that posed textual
     entailment as a benchmark: decide whether a premise text entails a
     hypothesis. Its combined data, a few thousand pairs, is a GLUE and SuperGLUE
-    task."
+    task.'
 rulefit:
   short: RuleFit
   long: RuleFit
@@ -12709,9 +12709,9 @@ sfa:
   see:
     - time-series-classification-benchmarks
     - time-series-classification-datasets
-  definition: "A symbolic representation of a time series window: the first few
+  definition: 'A symbolic representation of a time series window: the first few
     Fourier coefficients are quantised into letters with bins learned from the
-    training data. BOSS classifies series by histograms of these words."
+    training data. BOSS classifies series by histograms of these words.'
 sft:
   short: SFT
   long: Supervised Fine-Tuning
@@ -13026,10 +13026,10 @@ smacof:
   see:
     - multidimensional-scaling
     - manifold-learning
-  definition: "The standard algorithm for metric multidimensional scaling: it
+  definition: 'The standard algorithm for metric multidimensional scaling: it
     minimises stress by repeatedly minimising a quadratic majoriser that touches
     stress at the current configuration, an update (the Guttman transform) that
-    never increases stress."
+    never increases stress.'
 smd:
   short: SMD
   long: Server Machine Dataset
@@ -13110,10 +13110,10 @@ smoter:
   see:
     - imbalanced-regression
     - resampling-and-weighting
-  definition: "SMOTE adapted to continuous targets: a relevance function marks
+  definition: 'SMOTE adapted to continuous targets: a relevance function marks
     rare target values, new cases are interpolated between a rare case and a
     rare neighbour with the target interpolated by distance weights, and common
-    cases are undersampled."
+    cases are undersampled.'
 snips:
   short: SNIPS
   long: Self-Normalised Inverse Propensity Scoring
@@ -13318,10 +13318,10 @@ srmr:
   see:
     - learned-speech-quality-metrics
     - audio-and-speech-metrics
-  definition: "A non-intrusive measure of reverberation in speech: the ratio of
+  definition: 'A non-intrusive measure of reverberation in speech: the ratio of
     modulation energy at low modulation frequencies (4–20 Hz, typical of speech)
     to that at higher modulation frequencies, where reverberation adds energy.
-    Higher means less reverberant."
+    Higher means less reverberant.'
 ssa:
   short: SSA
   long: Static Single Assignment
@@ -14045,10 +14045,10 @@ ties-merging:
   see:
     - model-merging
     - adapting-pretrained-language-models
-  definition: "A model-merging method for models fine-tuned from one parent: it
+  definition: 'A model-merging method for models fine-tuned from one parent: it
     keeps only the largest entries of each task vector, chooses a sign per
     parameter by the total magnitude on each side, and averages only the entries
-    that agree with that sign."
+    that agree with that sign.'
 tiger:
   short: TIGER
   long: Transformer Index for Generative Recommenders
@@ -14328,9 +14328,9 @@ tstr:
   see:
     - synthetic-data-evaluation
     - synthetic-data
-  definition: "A utility test for synthetic data: train a model on the synthetic
+  definition: 'A utility test for synthetic data: train a model on the synthetic
     data, test it on held-out real data, and compare with the same model trained
-    on real data."
+    on real data.'
 tsvm:
   short: TSVM
   long: Transductive Support Vector Machine
@@ -14368,9 +14368,9 @@ tuh-eeg:
   see:
     - physiological-signal-datasets
     - health-and-life-science-datasets
-  definition: "The largest public clinical EEG corpus: over 25,000 sessions from
+  definition: 'The largest public clinical EEG corpus: over 25,000 sessions from
     more than 10,000 patients at Temple University Hospital, with subsets
-    annotated for seizures (TUSZ), abnormal recordings (TUAB) and artefacts."
+    annotated for seizures (TUSZ), abnormal recordings (TUAB) and artefacts.'
 two-tower:
   long: Two-Tower Model
   kind: concept
@@ -15128,10 +15128,10 @@ wisdm:
   see:
     - activity-recognition-datasets
     - time-series-and-sensor-datasets
-  definition: "Activity recognition datasets from the WISDM lab at Fordham
+  definition: 'Activity recognition datasets from the WISDM lab at Fordham
     University: smartphone accelerometer data at 20 Hz from 36 users doing 6
     activities, and a later smartphone and smartwatch set of 51 users doing 18
-    activities."
+    activities.'
 wmape:
   short: WMAPE
   long: Weighted Mean Absolute Percentage Error
@@ -15203,11 +15203,11 @@ wnli:
   see:
     - nlp-benchmark-datasets
     - bert-vs-gpt
-  definition: "A GLUE task built from the Winograd Schema Challenge: decide
+  definition: 'A GLUE task built from the Winograd Schema Challenge: decide
     whether a sentence with a pronoun replaced by a candidate referent is
     entailed by the original. Its training and development sets share sentences
     with opposite labels, so most systems score no better than predicting the
-    majority class."
+    majority class.'
 word-embedding:
   long: Word Embedding
   kind: concept

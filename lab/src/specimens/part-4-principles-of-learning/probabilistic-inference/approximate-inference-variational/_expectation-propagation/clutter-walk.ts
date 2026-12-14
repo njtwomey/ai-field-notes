@@ -67,8 +67,20 @@ function tiltedMoments(cavity: Gaussian, y: number, weight: number): Gaussian {
   const fac = clutterFactor(y, weight, thetas)
   const raw = cav.map((c, i) => c * (fac[i] ?? 0))
   const z = item(trapezoid(raw, { dx }))
-  const mean = item(trapezoid(raw.map((r, i) => r * (thetas[i] ?? 0)), { dx })) / z
-  const second = item(trapezoid(raw.map((r, i) => r * (thetas[i] ?? 0) ** 2), { dx })) / z
+  const mean =
+    item(
+      trapezoid(
+        raw.map((r, i) => r * (thetas[i] ?? 0)),
+        { dx },
+      ),
+    ) / z
+  const second =
+    item(
+      trapezoid(
+        raw.map((r, i) => r * (thetas[i] ?? 0) ** 2),
+        { dx },
+      ),
+    ) / z
   return { mean, variance: second - mean ** 2 }
 }
 

@@ -9877,7 +9877,8 @@ clark2022:
 xue2022:
   type: paper
   title: 'ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models'
-  authors: [Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts, Colin Raffel]
+  authors:
+    [Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts, Colin Raffel]
   year: 2022
   venue: Transactions of the Association for Computational Linguistics 10, 291–306
   url: https://arxiv.org/abs/2105.13626
@@ -10142,7 +10143,8 @@ zerveas2021:
 hsu2021hubert:
   type: paper
   title: 'HuBERT: Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units'
-  authors: [Wei-Ning Hsu, Benjamin Bolte, Yao-Hung Hubert Tsai, Kushal Lakhotia, Ruslan Salakhutdinov, Abdelrahman Mohamed]
+  authors:
+    [Wei-Ning Hsu, Benjamin Bolte, Yao-Hung Hubert Tsai, Kushal Lakhotia, Ruslan Salakhutdinov, Abdelrahman Mohamed]
   year: 2021
   venue: IEEE/ACM Transactions on Audio, Speech, and Language Processing
   url: https://doi.org/10.1109/TASLP.2021.3122291
@@ -10546,8 +10548,7 @@ assran2025:
 littwin2024:
   type: paper
   title: 'How JEPA Avoids Noisy Features: The Implicit Bias of Deep Linear Self Distillation Networks'
-  authors:
-    [Etai Littwin, Omid Saremi, Madhu Advani, Vimal Thilak, Preetum Nakkiran, Chen Huang, Joshua Susskind]
+  authors: [Etai Littwin, Omid Saremi, Madhu Advani, Vimal Thilak, Preetum Nakkiran, Chen Huang, Joshua Susskind]
   year: 2024
   venue: arXiv
   url: https://arxiv.org/abs/2407.03475
@@ -10832,7 +10833,8 @@ zhang2024c3:
 girdhar2023:
   type: paper
   title: 'ImageBind: One Embedding Space To Bind Them All'
-  authors: [Rohit Girdhar, Alaaeldin El-Nouby, Zhuang Liu, Mannat Singh, Kalyan Vasudev Alwala, Armand Joulin, Ishan Misra]
+  authors:
+    [Rohit Girdhar, Alaaeldin El-Nouby, Zhuang Liu, Mannat Singh, Kalyan Vasudev Alwala, Armand Joulin, Ishan Misra]
   year: 2023
   venue: CVPR
   url: https://arxiv.org/abs/2305.05665
@@ -11064,7 +11066,8 @@ park2024:
 turner2023:
   type: paper
   title: Steering Language Models With Activation Engineering
-  authors: [Alexander Matt Turner, Lisa Thiergart, Gavin Leech, David Udell, Juan J. Vazquez, Ulisse Mini, Monte MacDiarmid]
+  authors:
+    [Alexander Matt Turner, Lisa Thiergart, Gavin Leech, David Udell, Juan J. Vazquez, Ulisse Mini, Monte MacDiarmid]
   year: 2023
   venue: arXiv
   url: https://arxiv.org/abs/2308.10248
@@ -14109,7 +14112,16 @@ ren2019likelihoodratios:
   type: paper
   title: Likelihood Ratios for Out-of-Distribution Detection
   authors:
-    [Jie Ren, Peter J. Liu, Emily Fertig, Jasper Snoek, Ryan Poplin, Mark A. DePristo, Joshua V. Dillon, Balaji Lakshminarayanan]
+    [
+      Jie Ren,
+      Peter J. Liu,
+      Emily Fertig,
+      Jasper Snoek,
+      Ryan Poplin,
+      Mark A. DePristo,
+      Joshua V. Dillon,
+      Balaji Lakshminarayanan,
+    ]
   year: 2019
   venue: NeurIPS
   url: https://arxiv.org/abs/1906.02845
@@ -21856,7 +21868,16 @@ kulkarni2016hdqn:
 vezhnevets2017feudal:
   type: paper
   title: 'FeUdal Networks for Hierarchical Reinforcement Learning'
-  authors: [Alexander Sasha Vezhnevets, Simon Osindero, Tom Schaul, Nicolas Heess, Max Jaderberg, David Silver, Koray Kavukcuoglu]
+  authors:
+    [
+      Alexander Sasha Vezhnevets,
+      Simon Osindero,
+      Tom Schaul,
+      Nicolas Heess,
+      Max Jaderberg,
+      David Silver,
+      Koray Kavukcuoglu,
+    ]
   year: 2017
   venue: ICML
   url: https://arxiv.org/abs/1703.01161
@@ -21928,7 +21949,19 @@ schaul2015uvfa:
 andrychowicz2017her:
   type: paper
   title: 'Hindsight Experience Replay'
-  authors: [Marcin Andrychowicz, Filip Wolski, Alex Ray, Jonas Schneider, Rachel Fong, Peter Welinder, Bob McGrew, Josh Tobin, Pieter Abbeel, Wojciech Zaremba]
+  authors:
+    [
+      Marcin Andrychowicz,
+      Filip Wolski,
+      Alex Ray,
+      Jonas Schneider,
+      Rachel Fong,
+      Peter Welinder,
+      Bob McGrew,
+      Josh Tobin,
+      Pieter Abbeel,
+      Wojciech Zaremba,
+    ]
   year: 2017
   venue: Advances in Neural Information Processing Systems 30
   url: https://arxiv.org/abs/1707.01495
@@ -22548,7 +22581,8 @@ smirnova2018:
 yao2019docred:
   type: paper
   title: 'DocRED: A Large-Scale Document-Level Relation Extraction Dataset'
-  authors: [Yuan Yao, Deming Ye, Peng Li, Xu Han, Yankai Lin, Zhenghao Liu, Zhiyuan Liu, Lixin Huang, Jie Zhou, Maosong Sun]
+  authors:
+    [Yuan Yao, Deming Ye, Peng Li, Xu Han, Yankai Lin, Zhenghao Liu, Zhiyuan Liu, Lixin Huang, Jie Zhou, Maosong Sun]
   year: 2019
   venue: Proceedings of ACL 2019
   url: https://aclanthology.org/P19-1074/
@@ -24551,7 +24585,7 @@ defazio2023:
 
 ivgi2023:
   type: paper
-  title: 'DoG is SGD''s Best Friend: A Parameter-Free Dynamic Step Size Schedule'
+  title: "DoG is SGD's Best Friend: A Parameter-Free Dynamic Step Size Schedule"
   authors: [Maor Ivgi, Oliver Hinder, Yair Carmon]
   year: 2023
   venue: International Conference on Machine Learning (ICML)
@@ -28281,7 +28315,18 @@ liu2022composable:
 du2023reduce:
   type: paper
   title: 'Reduce, Reuse, Recycle: Compositional Generation with Energy-Based Diffusion Models and MCMC'
-  authors: [Yilun Du, Conor Durkan, Robin Strudel, Joshua B. Tenenbaum, Sander Dieleman, Rob Fergus, Jascha Sohl-Dickstein, Arnaud Doucet, Will Grathwohl]
+  authors:
+    [
+      Yilun Du,
+      Conor Durkan,
+      Robin Strudel,
+      Joshua B. Tenenbaum,
+      Sander Dieleman,
+      Rob Fergus,
+      Jascha Sohl-Dickstein,
+      Arnaud Doucet,
+      Will Grathwohl,
+    ]
   year: 2023
   venue: ICML
   url: https://arxiv.org/abs/2302.11552
@@ -41040,7 +41085,15 @@ eht2019:
 schutt2017schnet:
   type: paper
   title: 'SchNet: A Continuous-Filter Convolutional Neural Network for Modeling Quantum Interactions'
-  authors: [Kristof T. Schütt, Pieter-Jan Kindermans, Huziel E. Sauceda, Stefan Chmiela, Alexandre Tkatchenko, Klaus-Robert Müller]
+  authors:
+    [
+      Kristof T. Schütt,
+      Pieter-Jan Kindermans,
+      Huziel E. Sauceda,
+      Stefan Chmiela,
+      Alexandre Tkatchenko,
+      Klaus-Robert Müller,
+    ]
   year: 2017
   venue: Advances in Neural Information Processing Systems 30
   url: https://arxiv.org/abs/1706.08566
@@ -41173,7 +41226,16 @@ esteves2018spherical:
 bonev2023sfno:
   type: paper
   title: 'Spherical Fourier Neural Operators: Learning Stable Dynamics on the Sphere'
-  authors: [Boris Bonev, Thorsten Kurth, Christian Hundt, Jaideep Pathak, Maximilian Baust, Karthik Kashinath, Anima Anandkumar]
+  authors:
+    [
+      Boris Bonev,
+      Thorsten Kurth,
+      Christian Hundt,
+      Jaideep Pathak,
+      Maximilian Baust,
+      Karthik Kashinath,
+      Anima Anandkumar,
+    ]
   year: 2023
   venue: ICML
   url: https://arxiv.org/abs/2306.03838
@@ -41231,15 +41293,7 @@ hjelm2019:
   type: paper
   title: Learning Deep Representations by Mutual Information Estimation and Maximization
   authors:
-    [
-      R Devon Hjelm,
-      Alex Fedorov,
-      Samuel Lavoie-Marchildon,
-      Karan Grewal,
-      Phil Bachman,
-      Adam Trischler,
-      Yoshua Bengio,
-    ]
+    [R Devon Hjelm, Alex Fedorov, Samuel Lavoie-Marchildon, Karan Grewal, Phil Bachman, Adam Trischler, Yoshua Bengio]
   year: 2019
   venue: ICLR
   url: https://arxiv.org/abs/1808.06670
@@ -41489,7 +41543,8 @@ shwartzziv2017:
 saxe2019:
   type: paper
   title: On the Information Bottleneck Theory of Deep Learning
-  authors: [Andrew M. Saxe, Yamini Bansal, Joel Dapello, Madhu Advani, Artemy Kolchinsky, Brendan D. Tracey, David D. Cox]
+  authors:
+    [Andrew M. Saxe, Yamini Bansal, Joel Dapello, Madhu Advani, Artemy Kolchinsky, Brendan D. Tracey, David D. Cox]
   year: 2019
   venue: 'Journal of Statistical Mechanics: Theory and Experiment, 124020'
   url: https://doi.org/10.1088/1742-5468/ab3985
@@ -41932,8 +41987,7 @@ lachapelle2022:
 zhang2023soft:
   type: paper
   title: Identifiability Guarantees for Causal Disentanglement from Soft Interventions
-  authors:
-    [Jiaqi Zhang, Chandler Squires, Kristjan Greenewald, Akash Srivastava, Karthikeyan Shanmugam, Caroline Uhler]
+  authors: [Jiaqi Zhang, Chandler Squires, Kristjan Greenewald, Akash Srivastava, Karthikeyan Shanmugam, Caroline Uhler]
   year: 2023
   venue: NeurIPS
   url: https://arxiv.org/abs/2307.06250
@@ -42304,7 +42358,8 @@ vanseijen2014:
 sutton2009:
   type: paper
   title: Fast Gradient-Descent Methods for Temporal-Difference Learning with Linear Function Approximation
-  authors: [Richard S. Sutton, Hamid Reza Maei, Doina Precup, Shalabh Bhatnagar, David Silver, Csaba Szepesvári, Eric Wiewiora]
+  authors:
+    [Richard S. Sutton, Hamid Reza Maei, Doina Precup, Shalabh Bhatnagar, David Silver, Csaba Szepesvári, Eric Wiewiora]
   year: 2009
   venue: ICML 2009, 993–1000
   url: https://doi.org/10.1145/1553374.1553501
@@ -42328,7 +42383,8 @@ bradtke1996:
 gallici2024:
   type: paper
   title: Simplifying Deep Temporal Difference Learning
-  authors: [Matteo Gallici, Mattie Fellows, Benjamin Ellis, Bartomeu Pou, Ivan Masmitja, Jakob Nicolaus Foerster, Mario Martin]
+  authors:
+    [Matteo Gallici, Mattie Fellows, Benjamin Ellis, Bartomeu Pou, Ivan Masmitja, Jakob Nicolaus Foerster, Mario Martin]
   year: 2024
   venue: arXiv:2407.04811
   url: https://arxiv.org/abs/2407.04811
@@ -42368,7 +42424,20 @@ kakade2001:
 haarnoja2018apps:
   type: paper
   title: Soft Actor-Critic Algorithms and Applications
-  authors: [Tuomas Haarnoja, Aurick Zhou, Kristian Hartikainen, George Tucker, Sehoon Ha, Jie Tan, Vikash Kumar, Henry Zhu, Abhishek Gupta, Pieter Abbeel, Sergey Levine]
+  authors:
+    [
+      Tuomas Haarnoja,
+      Aurick Zhou,
+      Kristian Hartikainen,
+      George Tucker,
+      Sehoon Ha,
+      Jie Tan,
+      Vikash Kumar,
+      Henry Zhu,
+      Abhishek Gupta,
+      Pieter Abbeel,
+      Sergey Levine,
+    ]
   year: 2018
   venue: arXiv
   url: https://arxiv.org/abs/1812.05905
@@ -42384,7 +42453,8 @@ haarnoja2017:
 engstrom2020:
   type: paper
   title: 'Implementation Matters in Deep Policy Gradients: A Case Study on PPO and TRPO'
-  authors: [Logan Engstrom, Andrew Ilyas, Shibani Santurkar, Dimitris Tsipras, Firdaus Janoos, Larry Rudolph, Aleksander Madry]
+  authors:
+    [Logan Engstrom, Andrew Ilyas, Shibani Santurkar, Dimitris Tsipras, Firdaus Janoos, Larry Rudolph, Aleksander Madry]
   year: 2020
   venue: ICLR
   url: https://arxiv.org/abs/2005.12729
@@ -42392,7 +42462,21 @@ engstrom2020:
 andrychowicz2021:
   type: paper
   title: 'What Matters In On-Policy Reinforcement Learning? A Large-Scale Empirical Study'
-  authors: [Marcin Andrychowicz, Anton Raichuk, Piotr Stańczyk, Manu Orsini, Sertan Girgin, Raphaël Marinier, Léonard Hussenot, Matthieu Geist, Olivier Pietquin, Marcin Michalski, Sylvain Gelly, Olivier Bachem]
+  authors:
+    [
+      Marcin Andrychowicz,
+      Anton Raichuk,
+      Piotr Stańczyk,
+      Manu Orsini,
+      Sertan Girgin,
+      Raphaël Marinier,
+      Léonard Hussenot,
+      Matthieu Geist,
+      Olivier Pietquin,
+      Marcin Michalski,
+      Sylvain Gelly,
+      Olivier Bachem,
+    ]
   year: 2021
   venue: ICLR
   url: https://arxiv.org/abs/2006.05990
@@ -42592,7 +42676,18 @@ brandfonbrener2021:
 chen2021decision:
   type: paper
   title: 'Decision Transformer: Reinforcement Learning via Sequence Modeling'
-  authors: [Lili Chen, Kevin Lu, Aravind Rajeswaran, Kimin Lee, Aditya Grover, Michael Laskin, Pieter Abbeel, Aravind Srinivas, Igor Mordatch]
+  authors:
+    [
+      Lili Chen,
+      Kevin Lu,
+      Aravind Rajeswaran,
+      Kimin Lee,
+      Aditya Grover,
+      Michael Laskin,
+      Pieter Abbeel,
+      Aravind Srinivas,
+      Igor Mordatch,
+    ]
   year: 2021
   venue: NeurIPS
   url: https://arxiv.org/abs/2106.01345
@@ -42615,7 +42710,7 @@ emmons2022:
 
 schmidhuber2019:
   type: paper
-  title: 'Reinforcement Learning Upside Down: Don''t Predict Rewards -- Just Map Them to Actions'
+  title: "Reinforcement Learning Upside Down: Don't Predict Rewards -- Just Map Them to Actions"
   authors: [Jürgen Schmidhuber]
   year: 2019
   venue: arXiv
@@ -42623,7 +42718,7 @@ schmidhuber2019:
 
 paster2022:
   type: paper
-  title: 'You Can''t Count on Luck: Why Decision Transformers and RvS Fail in Stochastic Environments'
+  title: "You Can't Count on Luck: Why Decision Transformers and RvS Fail in Stochastic Environments"
   authors: [Keiran Paster, Sheila McIlraith, Jimmy Ba]
   year: 2022
   venue: NeurIPS
@@ -42640,7 +42735,20 @@ brandfonbrener2022:
 lee2022:
   type: paper
   title: Multi-Game Decision Transformers
-  authors: [Kuang-Huei Lee, Ofir Nachum, Mengjiao Yang, Lisa Lee, Daniel Freeman, Winnie Xu, Sergio Guadarrama, Ian Fischer, Eric Jang, Henryk Michalewski, Igor Mordatch]
+  authors:
+    [
+      Kuang-Huei Lee,
+      Ofir Nachum,
+      Mengjiao Yang,
+      Lisa Lee,
+      Daniel Freeman,
+      Winnie Xu,
+      Sergio Guadarrama,
+      Ian Fischer,
+      Eric Jang,
+      Henryk Michalewski,
+      Igor Mordatch,
+    ]
   year: 2022
   venue: NeurIPS
   url: https://arxiv.org/abs/2205.15241
@@ -42656,7 +42764,23 @@ zheng2022:
 kaiser2020:
   type: paper
   title: Model-Based Reinforcement Learning for Atari
-  authors: [Łukasz Kaiser, Mohammad Babaeizadeh, Piotr Miłoś, Błażej Osiński, Roy H. Campbell, Konrad Czechowski, Dumitru Erhan, Chelsea Finn, Piotr Kozakowski, Sergey Levine, Afroz Mohiuddin, Ryan Sepassi, George Tucker, Henryk Michalewski]
+  authors:
+    [
+      Łukasz Kaiser,
+      Mohammad Babaeizadeh,
+      Piotr Miłoś,
+      Błażej Osiński,
+      Roy H. Campbell,
+      Konrad Czechowski,
+      Dumitru Erhan,
+      Chelsea Finn,
+      Piotr Kozakowski,
+      Sergey Levine,
+      Afroz Mohiuddin,
+      Ryan Sepassi,
+      George Tucker,
+      Henryk Michalewski,
+    ]
   year: 2020
   venue: ICLR
   url: https://arxiv.org/abs/1903.00374
@@ -42672,7 +42796,19 @@ coulom2006:
 browne2012:
   type: paper
   title: A Survey of Monte Carlo Tree Search Methods
-  authors: [Cameron B. Browne, Edward Powley, Daniel Whitehouse, Simon M. Lucas, Peter I. Cowling, Philipp Rohlfshagen, Stephen Tavener, Diego Perez, Spyridon Samothrakis, Simon Colton]
+  authors:
+    [
+      Cameron B. Browne,
+      Edward Powley,
+      Daniel Whitehouse,
+      Simon M. Lucas,
+      Peter I. Cowling,
+      Philipp Rohlfshagen,
+      Stephen Tavener,
+      Diego Perez,
+      Spyridon Samothrakis,
+      Simon Colton,
+    ]
   year: 2012
   venue: IEEE Transactions on Computational Intelligence and AI in Games 4(1)
   url: https://doi.org/10.1109/TCIAIG.2012.2186810
@@ -43314,7 +43450,8 @@ yu2022mappo:
 sunehag2018vdn:
   type: paper
   title: Value-Decomposition Networks For Cooperative Multi-Agent Learning
-  authors: [Peter Sunehag, Guy Lever, Audrunas Gruslys, Wojciech Marian Czarnecki, Vinicius Zambaldi, Max Jaderberg, et al.]
+  authors:
+    [Peter Sunehag, Guy Lever, Audrunas Gruslys, Wojciech Marian Czarnecki, Vinicius Zambaldi, Max Jaderberg, et al.]
   year: 2018
   venue: AAMAS
   url: https://arxiv.org/abs/1706.05296
@@ -43427,7 +43564,8 @@ hart2000:
 lanctot2019openspiel:
   type: paper
   title: 'OpenSpiel: A Framework for Reinforcement Learning in Games'
-  authors: [Marc Lanctot, Edward Lockhart, Jean-Baptiste Lespiau, Vinicius Zambaldi, Satyaki Upadhyay, Julien Pérolat, et al.]
+  authors:
+    [Marc Lanctot, Edward Lockhart, Jean-Baptiste Lespiau, Vinicius Zambaldi, Satyaki Upadhyay, Julien Pérolat, et al.]
   year: 2019
   venue: arXiv
   url: https://arxiv.org/abs/1908.09453
@@ -43475,7 +43613,8 @@ lanctot2017psro:
 balduzzi2019:
   type: paper
   title: Open-ended Learning in Symmetric Zero-sum Games
-  authors: [David Balduzzi, Marta Garnelo, Yoram Bachrach, Wojciech M. Czarnecki, Julien Pérolat, Max Jaderberg, Thore Graepel]
+  authors:
+    [David Balduzzi, Marta Garnelo, Yoram Bachrach, Wojciech M. Czarnecki, Julien Pérolat, Max Jaderberg, Thore Graepel]
   year: 2019
   venue: ICML
   url: https://arxiv.org/abs/1901.08106
@@ -43483,7 +43622,16 @@ balduzzi2019:
 czarnecki2020:
   type: paper
   title: Real World Games Look Like Spinning Tops
-  authors: [Wojciech Marian Czarnecki, Gauthier Gidel, Brendan Tracey, Karl Tuyls, Shayegan Omidshafiei, David Balduzzi, Max Jaderberg]
+  authors:
+    [
+      Wojciech Marian Czarnecki,
+      Gauthier Gidel,
+      Brendan Tracey,
+      Karl Tuyls,
+      Shayegan Omidshafiei,
+      David Balduzzi,
+      Max Jaderberg,
+    ]
   year: 2020
   venue: NeurIPS
   url: https://arxiv.org/abs/2004.09468
@@ -43627,7 +43775,22 @@ bi2023pangu:
 pathak2022fourcastnet:
   type: paper
   title: 'FourCastNet: A Global Data-driven High-resolution Weather Model using Adaptive Fourier Neural Operators'
-  authors: [Jaideep Pathak, Shashank Subramanian, Peter Harrington, Sanjeev Raja, Ashesh Chattopadhyay, Morteza Mardani, Thorsten Kurth, David Hall, Zongyi Li, Kamyar Azizzadenesheli, Pedram Hassanzadeh, Karthik Kashinath, Animashree Anandkumar]
+  authors:
+    [
+      Jaideep Pathak,
+      Shashank Subramanian,
+      Peter Harrington,
+      Sanjeev Raja,
+      Ashesh Chattopadhyay,
+      Morteza Mardani,
+      Thorsten Kurth,
+      David Hall,
+      Zongyi Li,
+      Kamyar Azizzadenesheli,
+      Pedram Hassanzadeh,
+      Karthik Kashinath,
+      Animashree Anandkumar,
+    ]
   year: 2022
   venue: arXiv preprint
   url: https://arxiv.org/abs/2202.11214
@@ -43635,7 +43798,21 @@ pathak2022fourcastnet:
 price2025gencast:
   type: paper
   title: Probabilistic Weather Forecasting with Machine Learning
-  authors: [Ilan Price, Alvaro Sanchez-Gonzalez, Ferran Alet, Tom R. Andersson, Andrew El-Kadi, Dominic Masters, Timo Ewalds, Jacklynn Stott, Shakir Mohamed, Peter Battaglia, Remi Lam, Matthew Willson]
+  authors:
+    [
+      Ilan Price,
+      Alvaro Sanchez-Gonzalez,
+      Ferran Alet,
+      Tom R. Andersson,
+      Andrew El-Kadi,
+      Dominic Masters,
+      Timo Ewalds,
+      Jacklynn Stott,
+      Shakir Mohamed,
+      Peter Battaglia,
+      Remi Lam,
+      Matthew Willson,
+    ]
   year: 2025
   venue: Nature 637, 84–90
   url: https://doi.org/10.1038/s41586-024-08252-9
@@ -43651,7 +43828,20 @@ keisler2022:
 rasp2024weatherbench2:
   type: paper
   title: 'WeatherBench 2: A Benchmark for the Next Generation of Data-Driven Global Weather Models'
-  authors: [Stephan Rasp, Stephan Hoyer, Alexander Merose, Ian Langmore, Peter Battaglia, Tyler Russell, Alvaro Sanchez-Gonzalez, Vivian Yang, Rob Carver, Shreya Agrawal, et al.]
+  authors:
+    [
+      Stephan Rasp,
+      Stephan Hoyer,
+      Alexander Merose,
+      Ian Langmore,
+      Peter Battaglia,
+      Tyler Russell,
+      Alvaro Sanchez-Gonzalez,
+      Vivian Yang,
+      Rob Carver,
+      Shreya Agrawal,
+      et al.,
+    ]
   year: 2024
   venue: Journal of Advances in Modeling Earth Systems 16(6), e2023MS004019
   url: https://doi.org/10.1029/2023MS004019
@@ -43659,7 +43849,20 @@ rasp2024weatherbench2:
 lang2024aifs:
   type: paper
   title: "AIFS: ECMWF's Data-Driven Forecasting System"
-  authors: [Simon Lang, Mihai Alexe, Matthew Chantry, Jesper Dramsch, Florian Pinault, Baudouin Raoult, Mariana C. A. Clare, Christian Lessig, Michael Maier-Gerber, Linus Magnusson, et al.]
+  authors:
+    [
+      Simon Lang,
+      Mihai Alexe,
+      Matthew Chantry,
+      Jesper Dramsch,
+      Florian Pinault,
+      Baudouin Raoult,
+      Mariana C. A. Clare,
+      Christian Lessig,
+      Michael Maier-Gerber,
+      Linus Magnusson,
+      et al.,
+    ]
   year: 2024
   venue: arXiv preprint
   url: https://arxiv.org/abs/2406.01465
@@ -43667,7 +43870,22 @@ lang2024aifs:
 kochkov2024neuralgcm:
   type: paper
   title: Neural General Circulation Models for Weather and Climate
-  authors: [Dmitrii Kochkov, Janni Yuval, Ian Langmore, Peter Norgaard, Jamie Smith, Griffin Mooers, Milan Klöwer, James Lottes, Stephan Rasp, Peter Düben, Sam Hatfield, Peter Battaglia, et al.]
+  authors:
+    [
+      Dmitrii Kochkov,
+      Janni Yuval,
+      Ian Langmore,
+      Peter Norgaard,
+      Jamie Smith,
+      Griffin Mooers,
+      Milan Klöwer,
+      James Lottes,
+      Stephan Rasp,
+      Peter Düben,
+      Sam Hatfield,
+      Peter Battaglia,
+      et al.,
+    ]
   year: 2024
   venue: Nature 632, 1060–1066
   url: https://doi.org/10.1038/s41586-024-07744-y
@@ -43675,7 +43893,20 @@ kochkov2024neuralgcm:
 senior2020alphafold:
   type: paper
   title: Improved Protein Structure Prediction Using Potentials from Deep Learning
-  authors: [Andrew W. Senior, Richard Evans, John Jumper, James Kirkpatrick, Laurent Sifre, Tim Green, Chongli Qin, Augustin Žídek, Alexander W. R. Nelson, Alex Bridgland, et al.]
+  authors:
+    [
+      Andrew W. Senior,
+      Richard Evans,
+      John Jumper,
+      James Kirkpatrick,
+      Laurent Sifre,
+      Tim Green,
+      Chongli Qin,
+      Augustin Žídek,
+      Alexander W. R. Nelson,
+      Alex Bridgland,
+      et al.,
+    ]
   year: 2020
   venue: Nature 577, 706–710
   url: https://doi.org/10.1038/s41586-019-1923-7
@@ -43683,7 +43914,20 @@ senior2020alphafold:
 baek2021rosettafold:
   type: paper
   title: Accurate Prediction of Protein Structures and Interactions Using a Three-Track Neural Network
-  authors: [Minkyung Baek, Frank DiMaio, Ivan Anishchenko, Justas Dauparas, Sergey Ovchinnikov, Gyu Rie Lee, Jue Wang, Qian Cong, Lisa N. Kinch, R. Dustin Schaeffer, et al.]
+  authors:
+    [
+      Minkyung Baek,
+      Frank DiMaio,
+      Ivan Anishchenko,
+      Justas Dauparas,
+      Sergey Ovchinnikov,
+      Gyu Rie Lee,
+      Jue Wang,
+      Qian Cong,
+      Lisa N. Kinch,
+      R. Dustin Schaeffer,
+      et al.,
+    ]
   year: 2021
   venue: Science 373(6557), 871–876
   url: https://doi.org/10.1126/science.abj8754
@@ -43691,7 +43935,20 @@ baek2021rosettafold:
 lin2023esmfold:
   type: paper
   title: Evolutionary-Scale Prediction of Atomic-Level Protein Structure with a Language Model
-  authors: [Zeming Lin, Halil Akin, Roshan Rao, Brian Hie, Zhongkai Zhu, Wenting Lu, Nikita Smetanin, Robert Verkuil, Ori Kabeli, Yaniv Shmueli, et al.]
+  authors:
+    [
+      Zeming Lin,
+      Halil Akin,
+      Roshan Rao,
+      Brian Hie,
+      Zhongkai Zhu,
+      Wenting Lu,
+      Nikita Smetanin,
+      Robert Verkuil,
+      Ori Kabeli,
+      Yaniv Shmueli,
+      et al.,
+    ]
   year: 2023
   venue: Science 379(6637), 1123–1130
   url: https://doi.org/10.1126/science.ade2574
@@ -43699,7 +43956,20 @@ lin2023esmfold:
 varadi2022afdb:
   type: paper
   title: 'AlphaFold Protein Structure Database: Massively Expanding the Structural Coverage of Protein-Sequence Space with High-Accuracy Models'
-  authors: [Mihaly Varadi, Stephen Anyango, Mandar Deshpande, Sreenath Nair, Cindy Natassia, Galabina Yordanova, David Yuan, Oana Stroe, Gemma Wood, Agata Laydon, et al.]
+  authors:
+    [
+      Mihaly Varadi,
+      Stephen Anyango,
+      Mandar Deshpande,
+      Sreenath Nair,
+      Cindy Natassia,
+      Galabina Yordanova,
+      David Yuan,
+      Oana Stroe,
+      Gemma Wood,
+      Agata Laydon,
+      et al.,
+    ]
   year: 2022
   venue: Nucleic Acids Research 50(D1), D439–D444
   url: https://doi.org/10.1093/nar/gkab1061
@@ -43739,7 +44009,8 @@ bartok2010gap:
 chmiela2017:
   type: paper
   title: Machine Learning of Accurate Energy-Conserving Molecular Force Fields
-  authors: [Stefan Chmiela, Alexandre Tkatchenko, Huziel E. Sauceda, Igor Poltavsky, Kristof T. Schütt, Klaus-Robert Müller]
+  authors:
+    [Stefan Chmiela, Alexandre Tkatchenko, Huziel E. Sauceda, Igor Poltavsky, Kristof T. Schütt, Klaus-Robert Müller]
   year: 2017
   venue: Science Advances 3(5), e1603015
   url: https://doi.org/10.1126/sciadv.1603015
@@ -43747,7 +44018,17 @@ chmiela2017:
 unke2021mlff:
   type: paper
   title: Machine Learning Force Fields
-  authors: [Oliver T. Unke, Stefan Chmiela, Huziel E. Sauceda, Michael Gastegger, Igor Poltavsky, Kristof T. Schütt, Alexandre Tkatchenko, Klaus-Robert Müller]
+  authors:
+    [
+      Oliver T. Unke,
+      Stefan Chmiela,
+      Huziel E. Sauceda,
+      Michael Gastegger,
+      Igor Poltavsky,
+      Kristof T. Schütt,
+      Alexandre Tkatchenko,
+      Klaus-Robert Müller,
+    ]
   year: 2021
   venue: Chemical Reviews 121(16), 10142–10186
   url: https://doi.org/10.1021/acs.chemrev.0c01111
@@ -43755,7 +44036,20 @@ unke2021mlff:
 batatia2023macemp0:
   type: paper
   title: A Foundation Model for Atomistic Materials Chemistry
-  authors: [Ilyes Batatia, Philipp Benner, Yuan Chiang, Alin M. Elena, Dávid P. Kovács, Janosh Riebesell, Xavier R. Advincula, Mark Asta, Matthew Avaylon, William J. Baldwin, et al.]
+  authors:
+    [
+      Ilyes Batatia,
+      Philipp Benner,
+      Yuan Chiang,
+      Alin M. Elena,
+      Dávid P. Kovács,
+      Janosh Riebesell,
+      Xavier R. Advincula,
+      Mark Asta,
+      Matthew Avaylon,
+      William J. Baldwin,
+      et al.,
+    ]
   year: 2023
   venue: arXiv preprint
   url: https://arxiv.org/abs/2401.00096
@@ -43955,7 +44249,8 @@ nagabandi2018:
 williams2017mppi:
   type: paper
   title: Information Theoretic MPC for Model-Based Reinforcement Learning
-  authors: [Grady Williams, Nolan Wagener, Brian Goldfain, Paul Drews, James M. Rehg, Byron Boots, Evangelos A. Theodorou]
+  authors:
+    [Grady Williams, Nolan Wagener, Brian Goldfain, Paul Drews, James M. Rehg, Byron Boots, Evangelos A. Theodorou]
   year: 2017
   venue: ICRA
   url: https://doi.org/10.1109/ICRA.2017.7989202
@@ -44131,7 +44426,18 @@ templeton2024:
 gao2024sae:
   type: paper
   title: Scaling and Evaluating Sparse Autoencoders
-  authors: [Leo Gao, Tom Dupré la Tour, Henk Tillman, Gabriel Goh, Rajan Troll, Alec Radford, Ilya Sutskever, Jan Leike, Jeffrey Wu]
+  authors:
+    [
+      Leo Gao,
+      Tom Dupré la Tour,
+      Henk Tillman,
+      Gabriel Goh,
+      Rajan Troll,
+      Alec Radford,
+      Ilya Sutskever,
+      Jan Leike,
+      Jeffrey Wu,
+    ]
   year: 2024
   venue: arXiv:2406.04093
   url: https://arxiv.org/abs/2406.04093
@@ -44139,7 +44445,8 @@ gao2024sae:
 rajamanoharan2024:
   type: paper
   title: 'Jumping Ahead: Improving Reconstruction Fidelity with JumpReLU Sparse Autoencoders'
-  authors: [Senthooran Rajamanoharan, Tom Lieberum, Nicolas Sonnerat, Arthur Conmy, Vikrant Varma, János Kramár, Neel Nanda]
+  authors:
+    [Senthooran Rajamanoharan, Tom Lieberum, Nicolas Sonnerat, Arthur Conmy, Vikrant Varma, János Kramár, Neel Nanda]
   year: 2024
   venue: arXiv:2407.14435
   url: https://arxiv.org/abs/2407.14435
@@ -44179,7 +44486,18 @@ meng2022:
 vig2020:
   type: paper
   title: 'Causal Mediation Analysis for Interpreting Neural NLP: The Case of Gender Bias'
-  authors: [Jesse Vig, Sebastian Gehrmann, Yonatan Belinkov, Sharon Qian, Daniel Nevo, Simas Sakenis, Jason Huang, Yaron Singer, Stuart Shieber]
+  authors:
+    [
+      Jesse Vig,
+      Sebastian Gehrmann,
+      Yonatan Belinkov,
+      Sharon Qian,
+      Daniel Nevo,
+      Simas Sakenis,
+      Jason Huang,
+      Yaron Singer,
+      Stuart Shieber,
+    ]
   year: 2020
   venue: arXiv:2004.12265
   url: https://arxiv.org/abs/2004.12265
@@ -44275,7 +44593,16 @@ meister2020:
 vijayakumar2016:
   type: paper
   title: 'Diverse Beam Search: Decoding Diverse Solutions from Neural Sequence Models'
-  authors: [Ashwin K. Vijayakumar, Michael Cogswell, Ramprasath R. Selvaraju, Qing Sun, Stefan Lee, David Crandall, Dhruv Batra]
+  authors:
+    [
+      Ashwin K. Vijayakumar,
+      Michael Cogswell,
+      Ramprasath R. Selvaraju,
+      Qing Sun,
+      Stefan Lee,
+      David Crandall,
+      Dhruv Batra,
+    ]
   year: 2016
   venue: AAAI 2018
   url: https://arxiv.org/abs/1610.02424
@@ -44403,7 +44730,20 @@ saxena2023promptlookup:
 chiang2024:
   type: paper
   title: 'Chatbot Arena: An Open Platform for Evaluating LLMs by Human Preference'
-  authors: [Wei-Lin Chiang, Lianmin Zheng, Ying Sheng, Anastasios Nikolas Angelopoulos, Tianle Li, Dacheng Li, Hao Zhang, Banghua Zhu, Michael Jordan, Joseph E. Gonzalez, Ion Stoica]
+  authors:
+    [
+      Wei-Lin Chiang,
+      Lianmin Zheng,
+      Ying Sheng,
+      Anastasios Nikolas Angelopoulos,
+      Tianle Li,
+      Dacheng Li,
+      Hao Zhang,
+      Banghua Zhu,
+      Michael Jordan,
+      Joseph E. Gonzalez,
+      Ion Stoica,
+    ]
   year: 2024
   venue: arXiv:2403.04132
   url: https://arxiv.org/abs/2403.04132
@@ -44427,7 +44767,8 @@ gao2023hyde:
 gao2023rag:
   type: paper
   title: 'Retrieval-Augmented Generation for Large Language Models: A Survey'
-  authors: [Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun, Meng Wang, Haofen Wang]
+  authors:
+    [Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun, Meng Wang, Haofen Wang]
   year: 2023
   venue: arXiv:2312.10997
   url: https://arxiv.org/abs/2312.10997
@@ -44451,7 +44792,8 @@ ram2023:
 hsieh2024ruler:
   type: paper
   title: "RULER: What's the Real Context Size of Your Long-Context Language Models?"
-  authors: [Cheng-Ping Hsieh, Simeng Sun, Samuel Kriman, Shantanu Acharya, Dima Rekesh, Fei Jia, Yang Zhang, Boris Ginsburg]
+  authors:
+    [Cheng-Ping Hsieh, Simeng Sun, Samuel Kriman, Shantanu Acharya, Dima Rekesh, Fei Jia, Yang Zhang, Boris Ginsburg]
   year: 2024
   venue: Conference on Language Modeling (COLM)
   url: https://arxiv.org/abs/2404.06654
@@ -44467,7 +44809,8 @@ kamradt2023:
 modarressi2025:
   type: paper
   title: 'NoLiMa: Long-Context Evaluation Beyond Literal Matching'
-  authors: [Ali Modarressi, Hanieh Deilamsalehy, Franck Dernoncourt, Trung Bui, Ryan A. Rossi, Seunghyun Yoon, Hinrich Schütze]
+  authors:
+    [Ali Modarressi, Hanieh Deilamsalehy, Franck Dernoncourt, Trung Bui, Ryan A. Rossi, Seunghyun Yoon, Hinrich Schütze]
   year: 2025
   venue: International Conference on Machine Learning (ICML)
   url: https://arxiv.org/abs/2502.05167
@@ -44531,7 +44874,19 @@ willison2023dual:
 debenedetti2025camel:
   type: paper
   title: Defeating Prompt Injections by Design
-  authors: [Edoardo Debenedetti, Ilia Shumailov, Tianqi Fan, Jamie Hayes, Nicholas Carlini, Daniel Fabian, Christoph Kern, Chongyang Shi, Andreas Terzis, Florian Tramèr]
+  authors:
+    [
+      Edoardo Debenedetti,
+      Ilia Shumailov,
+      Tianqi Fan,
+      Jamie Hayes,
+      Nicholas Carlini,
+      Daniel Fabian,
+      Christoph Kern,
+      Chongyang Shi,
+      Andreas Terzis,
+      Florian Tramèr,
+    ]
   year: 2025
   venue: arXiv:2503.18813
   url: https://arxiv.org/abs/2503.18813
@@ -44579,7 +44934,19 @@ openai2024learningtoreason:
 muennighoff2025s1:
   type: paper
   title: 's1: Simple test-time scaling'
-  authors: [Niklas Muennighoff, Zitong Yang, Weijia Shi, Xiang Lisa Li, Li Fei-Fei, Hannaneh Hajishirzi, Luke Zettlemoyer, Percy Liang, Emmanuel Candès, Tatsunori Hashimoto]
+  authors:
+    [
+      Niklas Muennighoff,
+      Zitong Yang,
+      Weijia Shi,
+      Xiang Lisa Li,
+      Li Fei-Fei,
+      Hannaneh Hajishirzi,
+      Luke Zettlemoyer,
+      Percy Liang,
+      Emmanuel Candès,
+      Tatsunori Hashimoto,
+    ]
   year: 2025
   venue: arXiv:2501.19393
   url: https://arxiv.org/abs/2501.19393
@@ -44635,7 +45002,21 @@ xie2023selfeval:
 luo2024omegaprm:
   type: paper
   title: Improve Mathematical Reasoning in Language Models by Automated Process Supervision
-  authors: [Liangchen Luo, Yinxiao Liu, Rosanne Liu, Samrat Phatale, Meiqi Guo, Harsh Lara, Yunxuan Li, Lei Shu, Yun Zhu, Lei Meng, Jiao Sun, Abhinav Rastogi]
+  authors:
+    [
+      Liangchen Luo,
+      Yinxiao Liu,
+      Rosanne Liu,
+      Samrat Phatale,
+      Meiqi Guo,
+      Harsh Lara,
+      Yunxuan Li,
+      Lei Shu,
+      Yun Zhu,
+      Lei Meng,
+      Jiao Sun,
+      Abhinav Rastogi,
+    ]
   year: 2024
   venue: arXiv:2406.06592
   url: https://arxiv.org/abs/2406.06592
@@ -44643,7 +45024,18 @@ luo2024omegaprm:
 setlur2024progress:
   type: paper
   title: 'Rewarding Progress: Scaling Automated Process Verifiers for LLM Reasoning'
-  authors: [Amrith Setlur, Chirag Nagpal, Adam Fisch, Xinyang Geng, Jacob Eisenstein, Rishabh Agarwal, Alekh Agarwal, Jonathan Berant, Aviral Kumar]
+  authors:
+    [
+      Amrith Setlur,
+      Chirag Nagpal,
+      Adam Fisch,
+      Xinyang Geng,
+      Jacob Eisenstein,
+      Rishabh Agarwal,
+      Alekh Agarwal,
+      Jonathan Berant,
+      Aviral Kumar,
+    ]
   year: 2024
   venue: arXiv:2410.08146
   url: https://arxiv.org/abs/2410.08146
@@ -44651,7 +45043,18 @@ setlur2024progress:
 zhang2025prmlessons:
   type: paper
   title: The Lessons of Developing Process Reward Models in Mathematical Reasoning
-  authors: [Zhenru Zhang, Chujie Zheng, Yangzhen Wu, Beichen Zhang, Runji Lin, Bowen Yu, Dayiheng Liu, Jingren Zhou, Junyang Lin]
+  authors:
+    [
+      Zhenru Zhang,
+      Chujie Zheng,
+      Yangzhen Wu,
+      Beichen Zhang,
+      Runji Lin,
+      Bowen Yu,
+      Dayiheng Liu,
+      Jingren Zhou,
+      Junyang Lin,
+    ]
   year: 2025
   venue: arXiv:2501.07301
   url: https://arxiv.org/abs/2501.07301
@@ -44659,7 +45062,25 @@ zhang2025prmlessons:
 madaan2023selfrefine:
   type: paper
   title: 'Self-Refine: Iterative Refinement with Self-Feedback'
-  authors: [Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon, Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank Gupta, Bodhisattwa Prasad Majumder, Katherine Hermann, Sean Welleck, Amir Yazdanbakhsh, Peter Clark]
+  authors:
+    [
+      Aman Madaan,
+      Niket Tandon,
+      Prakhar Gupta,
+      Skyler Hallinan,
+      Luyu Gao,
+      Sarah Wiegreffe,
+      Uri Alon,
+      Nouha Dziri,
+      Shrimai Prabhumoye,
+      Yiming Yang,
+      Shashank Gupta,
+      Bodhisattwa Prasad Majumder,
+      Katherine Hermann,
+      Sean Welleck,
+      Amir Yazdanbakhsh,
+      Peter Clark,
+    ]
   year: 2023
   venue: arXiv:2303.17651
   url: https://arxiv.org/abs/2303.17651
@@ -44699,7 +45120,27 @@ kamoi2024selfcorrection:
 kumar2024score:
   type: paper
   title: Training Language Models to Self-Correct via Reinforcement Learning
-  authors: [Aviral Kumar, Vincent Zhuang, Rishabh Agarwal, Yi Su, John D. Co-Reyes, Avi Singh, Kate Baumli, Shariq Iqbal, Colton Bishop, Rebecca Roelofs, Lei M. Zhang, Kay McKinney, Disha Shrivastava, Cosmin Paduraru, George Tucker, Doina Precup, Feryal Behbahani, Aleksandra Faust]
+  authors:
+    [
+      Aviral Kumar,
+      Vincent Zhuang,
+      Rishabh Agarwal,
+      Yi Su,
+      John D. Co-Reyes,
+      Avi Singh,
+      Kate Baumli,
+      Shariq Iqbal,
+      Colton Bishop,
+      Rebecca Roelofs,
+      Lei M. Zhang,
+      Kay McKinney,
+      Disha Shrivastava,
+      Cosmin Paduraru,
+      George Tucker,
+      Doina Precup,
+      Feryal Behbahani,
+      Aleksandra Faust,
+    ]
   year: 2024
   venue: arXiv:2409.12917
   url: https://arxiv.org/abs/2409.12917
@@ -44867,7 +45308,17 @@ austin2021d3pm:
 sahoo2024mdlm:
   type: paper
   title: Simple and Effective Masked Diffusion Language Models
-  authors: [Subham Sekhar Sahoo, Marianne Arriola, Yair Schiff, Aaron Gokaslan, Edgar Marroquin, Justin T Chiu, Alexander Rush, Volodymyr Kuleshov]
+  authors:
+    [
+      Subham Sekhar Sahoo,
+      Marianne Arriola,
+      Yair Schiff,
+      Aaron Gokaslan,
+      Edgar Marroquin,
+      Justin T Chiu,
+      Alexander Rush,
+      Volodymyr Kuleshov,
+    ]
   year: 2024
   venue: NeurIPS
   url: https://arxiv.org/abs/2406.07524
@@ -44891,7 +45342,19 @@ lou2024sedd:
 nie2025llada:
   type: paper
   title: Large Language Diffusion Models
-  authors: [Shen Nie, Fengqi Zhu, Zebin You, Xiaolu Zhang, Jingyang Ou, Jun Hu, Jun Zhou, Yankai Lin, Ji-Rong Wen, Chongxuan Li]
+  authors:
+    [
+      Shen Nie,
+      Fengqi Zhu,
+      Zebin You,
+      Xiaolu Zhang,
+      Jingyang Ou,
+      Jun Hu,
+      Jun Zhou,
+      Yankai Lin,
+      Ji-Rong Wen,
+      Chongxuan Li,
+    ]
   year: 2025
   venue: arXiv:2502.09992
   url: https://arxiv.org/abs/2502.09992
@@ -44979,7 +45442,17 @@ albergo2023unifying:
 tong2024cfm:
   type: paper
   title: Improving and Generalizing Flow-Based Generative Models with Minibatch Optimal Transport
-  authors: [Alexander Tong, Kilian Fatras, Nikolay Malkin, Guillaume Huguet, Yanlei Zhang, Jarrid Rector-Brooks, Guy Wolf, Yoshua Bengio]
+  authors:
+    [
+      Alexander Tong,
+      Kilian Fatras,
+      Nikolay Malkin,
+      Guillaume Huguet,
+      Yanlei Zhang,
+      Jarrid Rector-Brooks,
+      Guy Wolf,
+      Yoshua Bengio,
+    ]
   year: 2024
   venue: Transactions on Machine Learning Research
   url: https://arxiv.org/abs/2302.00482
@@ -44987,7 +45460,8 @@ tong2024cfm:
 pooladian2023multisample:
   type: paper
   title: 'Multisample Flow Matching: Straightening Flows with Minibatch Couplings'
-  authors: [Aram-Alexandre Pooladian, Heli Ben-Hamu, Carles Domingo-Enrich, Brandon Amos, Yaron Lipman, Ricky T. Q. Chen]
+  authors:
+    [Aram-Alexandre Pooladian, Heli Ben-Hamu, Carles Domingo-Enrich, Brandon Amos, Yaron Lipman, Ricky T. Q. Chen]
   year: 2023
   venue: arXiv preprint
   url: https://arxiv.org/abs/2304.14772
@@ -44995,7 +45469,19 @@ pooladian2023multisample:
 lipman2024guide:
   type: paper
   title: Flow Matching Guide and Code
-  authors: [Yaron Lipman, Marton Havasi, Peter Holderrieth, Neta Shaul, Matt Le, Brian Karrer, Ricky T. Q. Chen, David Lopez-Paz, Heli Ben-Hamu, Itai Gat]
+  authors:
+    [
+      Yaron Lipman,
+      Marton Havasi,
+      Peter Holderrieth,
+      Neta Shaul,
+      Matt Le,
+      Brian Karrer,
+      Ricky T. Q. Chen,
+      David Lopez-Paz,
+      Heli Ben-Hamu,
+      Itai Gat,
+    ]
   year: 2024
   venue: arXiv preprint
   url: https://arxiv.org/abs/2412.06264
@@ -45043,7 +45529,18 @@ lu2025scm:
 kim2024ctm:
   type: paper
   title: 'Consistency Trajectory Models: Learning Probability Flow ODE Trajectory of Diffusion'
-  authors: [Dongjun Kim, Chieh-Hsin Lai, Wei-Hsiang Liao, Naoki Murata, Yuhta Takida, Toshimitsu Uesaka, Yutong He, Yuki Mitsufuji, Stefano Ermon]
+  authors:
+    [
+      Dongjun Kim,
+      Chieh-Hsin Lai,
+      Wei-Hsiang Liao,
+      Naoki Murata,
+      Yuhta Takida,
+      Toshimitsu Uesaka,
+      Yutong He,
+      Yuki Mitsufuji,
+      Stefano Ermon,
+    ]
   year: 2024
   venue: ICLR
   url: https://arxiv.org/abs/2310.02279
@@ -45272,7 +45769,6 @@ merity2017pointer:
   venue: ICLR
   url: https://arxiv.org/abs/1609.07843
 
-
 kool2019routing:
   type: paper
   title: Attention, Learn to Solve Routing Problems!
@@ -45400,7 +45896,18 @@ zoph2022stmoe:
 muennighoff2023dataconstrained:
   type: paper
   title: Scaling Data-Constrained Language Models
-  authors: [Niklas Muennighoff, Alexander M. Rush, Boaz Barak, Teven Le Scao, Aleksandra Piktus, Nouamane Tazi, Sampo Pyysalo, Thomas Wolf, Colin Raffel]
+  authors:
+    [
+      Niklas Muennighoff,
+      Alexander M. Rush,
+      Boaz Barak,
+      Teven Le Scao,
+      Aleksandra Piktus,
+      Nouamane Tazi,
+      Sampo Pyysalo,
+      Thomas Wolf,
+      Colin Raffel,
+    ]
   year: 2023
   venue: NeurIPS
   url: https://arxiv.org/abs/2305.16264
@@ -45416,7 +45923,18 @@ sardana2024beyondchinchilla:
 hestness2017:
   type: paper
   title: Deep Learning Scaling is Predictable, Empirically
-  authors: [Joel Hestness, Sharan Narang, Newsha Ardalani, Gregory Diamos, Heewoo Jun, Hassan Kianinejad, Md. Mostofa Ali Patwary, Yang Yang, Yanqi Zhou]
+  authors:
+    [
+      Joel Hestness,
+      Sharan Narang,
+      Newsha Ardalani,
+      Gregory Diamos,
+      Heewoo Jun,
+      Hassan Kianinejad,
+      Md. Mostofa Ali Patwary,
+      Yang Yang,
+      Yanqi Zhou,
+    ]
   year: 2017
   venue: arXiv:1712.00409
   url: https://arxiv.org/abs/1712.00409
@@ -45600,7 +46118,17 @@ borsos2022audiolm:
 defossez2024moshi:
   type: paper
   title: 'Moshi: a speech-text foundation model for real-time dialogue'
-  authors: [Alexandre Défossez, Laurent Mazaré, Manu Orsini, Amélie Royer, Patrick Pérez, Hervé Jégou, Edouard Grave, Neil Zeghidour]
+  authors:
+    [
+      Alexandre Défossez,
+      Laurent Mazaré,
+      Manu Orsini,
+      Amélie Royer,
+      Patrick Pérez,
+      Hervé Jégou,
+      Edouard Grave,
+      Neil Zeghidour,
+    ]
   year: 2024
   venue: arXiv
   url: https://arxiv.org/abs/2410.00037
@@ -45831,7 +46359,8 @@ srivastava2017:
 brandon2023:
   type: paper
   title: 'Striped Attention: Faster Ring Attention for Causal Transformers'
-  authors: [William Brandon, Aniruddha Nrusimha, Kevin Qian, Zachary Ankner, Tian Jin, Zhiye Song, Jonathan Ragan-Kelley]
+  authors:
+    [William Brandon, Aniruddha Nrusimha, Kevin Qian, Zachary Ankner, Tian Jin, Zhiye Song, Jonathan Ragan-Kelley]
   year: 2023
   venue: arXiv
   url: https://arxiv.org/abs/2311.09431
@@ -45855,7 +46384,8 @@ li2021sequence:
 jacobs2023ulysses:
   type: paper
   title: 'DeepSpeed Ulysses: System Optimizations for Enabling Training of Extreme Long Sequence Transformer Models'
-  authors: [Sam Ade Jacobs, Masahiro Tanaka, Chengming Zhang, Minjia Zhang, Shuaiwen Leon Song, Samyam Rajbhandari, Yuxiong He]
+  authors:
+    [Sam Ade Jacobs, Masahiro Tanaka, Chengming Zhang, Minjia Zhang, Shuaiwen Leon Song, Samyam Rajbhandari, Yuxiong He]
   year: 2023
   venue: arXiv
   url: https://arxiv.org/abs/2309.14509
@@ -45871,7 +46401,8 @@ vllm2025prefixcaching:
 bai2022constitutional:
   type: paper
   title: 'Constitutional AI: Harmlessness from AI Feedback'
-  authors: [Yuntao Bai, Saurav Kadavath, Sandipan Kundu, Amanda Askell, Jackson Kernion, Andy Jones, et al., Jared Kaplan]
+  authors:
+    [Yuntao Bai, Saurav Kadavath, Sandipan Kundu, Amanda Askell, Jackson Kernion, Andy Jones, et al., Jared Kaplan]
   year: 2022
   venue: arXiv
   url: https://arxiv.org/abs/2212.08073
@@ -45879,7 +46410,8 @@ bai2022constitutional:
 lee2024rlaif:
   type: paper
   title: 'RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback'
-  authors: [Harrison Lee, Samrat Phatale, Hassan Mansoor, Thomas Mesnard, Johan Ferret, Kellie Lu, et al., Sushant Prakash]
+  authors:
+    [Harrison Lee, Samrat Phatale, Hassan Mansoor, Thomas Mesnard, Johan Ferret, Kellie Lu, et al., Sushant Prakash]
   year: 2024
   venue: ICML
   url: https://arxiv.org/abs/2309.00267
@@ -45887,7 +46419,8 @@ lee2024rlaif:
 kundu2023:
   type: paper
   title: Specific versus General Principles for Constitutional AI
-  authors: [Sandipan Kundu, Yuntao Bai, Saurav Kadavath, Amanda Askell, Andrew Callahan, Anna Chen, et al., Jared Kaplan]
+  authors:
+    [Sandipan Kundu, Yuntao Bai, Saurav Kadavath, Amanda Askell, Andrew Callahan, Anna Chen, et al., Jared Kaplan]
   year: 2023
   venue: arXiv
   url: https://arxiv.org/abs/2310.13798
@@ -45911,7 +46444,8 @@ manheim2018:
 rame2024warm:
   type: paper
   title: 'WARM: On the Benefits of Weight Averaged Reward Models'
-  authors: [Alexandre Ramé, Nino Vieillard, Léonard Hussenot, Robert Dadashi, Geoffrey Cideron, Olivier Bachem, Johan Ferret]
+  authors:
+    [Alexandre Ramé, Nino Vieillard, Léonard Hussenot, Robert Dadashi, Geoffrey Cideron, Olivier Bachem, Johan Ferret]
   year: 2024
   venue: arXiv
   url: https://arxiv.org/abs/2401.12187
@@ -45927,7 +46461,8 @@ zhao2023slic:
 tang2024gpo:
   type: paper
   title: 'Generalized Preference Optimization: A Unified Approach to Offline Alignment'
-  authors: [Yunhao Tang, Zhaohan Daniel Guo, Zeyu Zheng, Daniele Calandriello, Rémi Munos, Mark Rowland, et al., Bilal Piot]
+  authors:
+    [Yunhao Tang, Zhaohan Daniel Guo, Zeyu Zheng, Daniele Calandriello, Rémi Munos, Mark Rowland, et al., Bilal Piot]
   year: 2024
   venue: ICML
   url: https://arxiv.org/abs/2402.05749
@@ -45951,7 +46486,8 @@ chowdhury2024robustdpo:
 xu2024cpo:
   type: paper
   title: 'Contrastive Preference Optimization: Pushing the Boundaries of LLM Performance in Machine Translation'
-  authors: [Haoran Xu, Amr Sharaf, Yunmo Chen, Weiting Tan, Lingfeng Shen, Benjamin Van Durme, Kenton Murray, Young Jin Kim]
+  authors:
+    [Haoran Xu, Amr Sharaf, Yunmo Chen, Weiting Tan, Lingfeng Shen, Benjamin Van Durme, Kenton Murray, Young Jin Kim]
   year: 2024
   venue: ICML
   url: https://arxiv.org/abs/2401.08417
@@ -46007,7 +46543,16 @@ lu2025onpolicy:
 ilharco2023taskarithmetic:
   type: paper
   title: Editing Models with Task Arithmetic
-  authors: [Gabriel Ilharco, Marco Tulio Ribeiro, Mitchell Wortsman, Suchin Gururangan, Ludwig Schmidt, Hannaneh Hajishirzi, Ali Farhadi]
+  authors:
+    [
+      Gabriel Ilharco,
+      Marco Tulio Ribeiro,
+      Mitchell Wortsman,
+      Suchin Gururangan,
+      Ludwig Schmidt,
+      Hannaneh Hajishirzi,
+      Ali Farhadi,
+    ]
   year: 2023
   venue: ICLR
   url: https://arxiv.org/abs/2212.04089
@@ -46031,7 +46576,17 @@ yu2024dare:
 goddard2024mergekit:
   type: paper
   title: "Arcee's MergeKit: A Toolkit for Merging Large Language Models"
-  authors: [Charles Goddard, Shamane Siriwardhana, Malikeh Ehghaghi, Luke Meyers, Vlad Karpukhin, Brian Benedict, Mark McQuade, Jacob Solawetz]
+  authors:
+    [
+      Charles Goddard,
+      Shamane Siriwardhana,
+      Malikeh Ehghaghi,
+      Luke Meyers,
+      Vlad Karpukhin,
+      Brian Benedict,
+      Mark McQuade,
+      Jacob Solawetz,
+    ]
   year: 2024
   venue: arXiv
   url: https://arxiv.org/abs/2403.13257
@@ -46127,7 +46682,17 @@ kingma2016iaf:
 chen2017vlae:
   type: paper
   title: Variational Lossy Autoencoder
-  authors: [Xi Chen, Diederik P. Kingma, Tim Salimans, Yan Duan, Prafulla Dhariwal, John Schulman, Ilya Sutskever, Pieter Abbeel]
+  authors:
+    [
+      Xi Chen,
+      Diederik P. Kingma,
+      Tim Salimans,
+      Yan Duan,
+      Prafulla Dhariwal,
+      John Schulman,
+      Ilya Sutskever,
+      Pieter Abbeel,
+    ]
   year: 2017
   venue: ICLR
   url: https://arxiv.org/abs/1611.02731
@@ -46600,7 +47165,28 @@ patil2023gorilla:
 qin2023toolllm:
   type: paper
   title: 'ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs'
-  authors: [Yujia Qin, Shihao Liang, Yining Ye, Kunlun Zhu, Lan Yan, Yaxi Lu, Yankai Lin, Xin Cong, Xiangru Tang, Bill Qian, Sihan Zhao, Lauren Hong, Runchu Tian, Ruobing Xie, Jie Zhou, Mark Gerstein, Dahai Li, Zhiyuan Liu, Maosong Sun]
+  authors:
+    [
+      Yujia Qin,
+      Shihao Liang,
+      Yining Ye,
+      Kunlun Zhu,
+      Lan Yan,
+      Yaxi Lu,
+      Yankai Lin,
+      Xin Cong,
+      Xiangru Tang,
+      Bill Qian,
+      Sihan Zhao,
+      Lauren Hong,
+      Runchu Tian,
+      Ruobing Xie,
+      Jie Zhou,
+      Mark Gerstein,
+      Dahai Li,
+      Zhiyuan Liu,
+      Maosong Sun,
+    ]
   year: 2023
   venue: arXiv:2307.16789
   url: https://arxiv.org/abs/2307.16789
@@ -46632,7 +47218,22 @@ mcp2025spec:
 wang2023agentsurvey:
   type: paper
   title: A Survey on Large Language Model based Autonomous Agents
-  authors: [Lei Wang, Chen Ma, Xueyang Feng, Zeyu Zhang, Hao Yang, Jingsen Zhang, Zhiyuan Chen, Jiakai Tang, Xu Chen, Yankai Lin, Wayne Xin Zhao, Zhewei Wei, Ji-Rong Wen]
+  authors:
+    [
+      Lei Wang,
+      Chen Ma,
+      Xueyang Feng,
+      Zeyu Zhang,
+      Hao Yang,
+      Jingsen Zhang,
+      Zhiyuan Chen,
+      Jiakai Tang,
+      Xu Chen,
+      Yankai Lin,
+      Wayne Xin Zhao,
+      Zhewei Wei,
+      Ji-Rong Wen,
+    ]
   year: 2023
   venue: arXiv:2308.11432
   url: https://arxiv.org/abs/2308.11432
@@ -46712,7 +47313,24 @@ li2024moreagents:
 hong2023metagpt:
   type: paper
   title: 'MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework'
-  authors: [Sirui Hong, Mingchen Zhuge, Jiaqi Chen, Xiawu Zheng, Yuheng Cheng, Ceyao Zhang, Jinlin Wang, Zili Wang, Steven Ka Shing Yau, Zijuan Lin, Liyang Zhou, Chenyu Ran, Lingfeng Xiao, Chenglin Wu, Jürgen Schmidhuber]
+  authors:
+    [
+      Sirui Hong,
+      Mingchen Zhuge,
+      Jiaqi Chen,
+      Xiawu Zheng,
+      Yuheng Cheng,
+      Ceyao Zhang,
+      Jinlin Wang,
+      Zili Wang,
+      Steven Ka Shing Yau,
+      Zijuan Lin,
+      Liyang Zhou,
+      Chenyu Ran,
+      Lingfeng Xiao,
+      Chenglin Wu,
+      Jürgen Schmidhuber,
+    ]
   year: 2023
   venue: arXiv:2308.00352
   url: https://arxiv.org/abs/2308.00352
@@ -46720,7 +47338,23 @@ hong2023metagpt:
 wu2023autogen:
   type: paper
   title: 'AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation'
-  authors: [Qingyun Wu, Gagan Bansal, Jieyu Zhang, Yiran Wu, Beibin Li, Erkang Zhu, Li Jiang, Xiaoyun Zhang, Shaokun Zhang, Jiale Liu, Ahmed Hassan Awadallah, Ryen W White, Doug Burger, Chi Wang]
+  authors:
+    [
+      Qingyun Wu,
+      Gagan Bansal,
+      Jieyu Zhang,
+      Yiran Wu,
+      Beibin Li,
+      Erkang Zhu,
+      Li Jiang,
+      Xiaoyun Zhang,
+      Shaokun Zhang,
+      Jiale Liu,
+      Ahmed Hassan Awadallah,
+      Ryen W White,
+      Doug Burger,
+      Chi Wang,
+    ]
   year: 2023
   venue: arXiv:2308.08155
   url: https://arxiv.org/abs/2308.08155
@@ -46728,7 +47362,22 @@ wu2023autogen:
 cemri2025mast:
   type: paper
   title: Why Do Multi-Agent LLM Systems Fail?
-  authors: [Mert Cemri, Melissa Z. Pan, Shuyi Yang, Lakshya A. Agrawal, Bhavya Chopra, Rishabh Tiwari, Kurt Keutzer, Aditya Parameswaran, Dan Klein, Kannan Ramchandran, Matei Zaharia, Joseph E. Gonzalez, Ion Stoica]
+  authors:
+    [
+      Mert Cemri,
+      Melissa Z. Pan,
+      Shuyi Yang,
+      Lakshya A. Agrawal,
+      Bhavya Chopra,
+      Rishabh Tiwari,
+      Kurt Keutzer,
+      Aditya Parameswaran,
+      Dan Klein,
+      Kannan Ramchandran,
+      Matei Zaharia,
+      Joseph E. Gonzalez,
+      Ion Stoica,
+    ]
   year: 2025
   venue: arXiv:2503.13657
   url: https://arxiv.org/abs/2503.13657
@@ -46800,7 +47449,8 @@ parmar2018image:
 ramesh2021dalle:
   type: paper
   title: Zero-Shot Text-to-Image Generation
-  authors: [Aditya Ramesh, Mikhail Pavlov, Gabriel Goh, Scott Gray, Chelsea Voss, Alec Radford, Mark Chen, Ilya Sutskever]
+  authors:
+    [Aditya Ramesh, Mikhail Pavlov, Gabriel Goh, Scott Gray, Chelsea Voss, Alec Radford, Mark Chen, Ilya Sutskever]
   year: 2021
   venue: ICML
   url: https://arxiv.org/abs/2102.12092
@@ -46808,7 +47458,19 @@ ramesh2021dalle:
 yu2022vitvqgan:
   type: paper
   title: Vector-quantized Image Modeling with Improved VQGAN
-  authors: [Jiahui Yu, Xin Li, Jing Yu Koh, Han Zhang, Ruoming Pang, James Qin, Alexander Ku, Yuanzhong Xu, Jason Baldridge, Yonghui Wu]
+  authors:
+    [
+      Jiahui Yu,
+      Xin Li,
+      Jing Yu Koh,
+      Han Zhang,
+      Ruoming Pang,
+      James Qin,
+      Alexander Ku,
+      Yuanzhong Xu,
+      Jason Baldridge,
+      Yonghui Wu,
+    ]
   year: 2022
   venue: ICLR
   url: https://arxiv.org/abs/2110.04627
@@ -46816,7 +47478,20 @@ yu2022vitvqgan:
 yu2022parti:
   type: paper
   title: Scaling Autoregressive Models for Content-Rich Text-to-Image Generation
-  authors: [Jiahui Yu, Yuanzhong Xu, Jing Yu Koh, Thang Luong, Gunjan Baid, Zirui Wang, Vijay Vasudevan, Alexander Ku, Yinfei Yang, Burcu Karagol Ayan, et al.]
+  authors:
+    [
+      Jiahui Yu,
+      Yuanzhong Xu,
+      Jing Yu Koh,
+      Thang Luong,
+      Gunjan Baid,
+      Zirui Wang,
+      Vijay Vasudevan,
+      Alexander Ku,
+      Yinfei Yang,
+      Burcu Karagol Ayan,
+      et al.,
+    ]
   year: 2022
   venue: arXiv preprint
   url: https://arxiv.org/abs/2206.10789
@@ -46848,7 +47523,21 @@ li2024mar:
 chang2023muse:
   type: paper
   title: 'Muse: Text-To-Image Generation via Masked Generative Transformers'
-  authors: [Huiwen Chang, Han Zhang, Jarred Barber, AJ Maschinot, Jose Lezama, Lu Jiang, Ming-Hsuan Yang, Kevin Murphy, William T. Freeman, Michael Rubinstein, Yuanzhen Li, Dilip Krishnan]
+  authors:
+    [
+      Huiwen Chang,
+      Han Zhang,
+      Jarred Barber,
+      AJ Maschinot,
+      Jose Lezama,
+      Lu Jiang,
+      Ming-Hsuan Yang,
+      Kevin Murphy,
+      William T. Freeman,
+      Michael Rubinstein,
+      Yuanzhen Li,
+      Dilip Krishnan,
+    ]
   year: 2023
   venue: ICML
   url: https://arxiv.org/abs/2301.00704
@@ -46856,7 +47545,20 @@ chang2023muse:
 yu2024magvit2:
   type: paper
   title: Language Model Beats Diffusion -- Tokenizer is Key to Visual Generation
-  authors: [Lijun Yu, José Lezama, Nitesh B. Gundavarapu, Luca Versari, Kihyuk Sohn, David Minnen, Yong Cheng, Vighnesh Birodkar, Agrim Gupta, Xiuye Gu, et al.]
+  authors:
+    [
+      Lijun Yu,
+      José Lezama,
+      Nitesh B. Gundavarapu,
+      Luca Versari,
+      Kihyuk Sohn,
+      David Minnen,
+      Yong Cheng,
+      Vighnesh Birodkar,
+      Agrim Gupta,
+      Xiuye Gu,
+      et al.,
+    ]
   year: 2024
   venue: ICLR
   url: https://arxiv.org/abs/2310.05737
@@ -46956,7 +47658,17 @@ nostalgebraist2020:
 belrose2023:
   type: paper
   title: Eliciting Latent Predictions from Transformers with the Tuned Lens
-  authors: [Nora Belrose, Igor Ostrovsky, Lev McKinney, Zach Furman, Logan Smith, Danny Halawi, Stella Biderman, Jacob Steinhardt]
+  authors:
+    [
+      Nora Belrose,
+      Igor Ostrovsky,
+      Lev McKinney,
+      Zach Furman,
+      Logan Smith,
+      Danny Halawi,
+      Stella Biderman,
+      Jacob Steinhardt,
+    ]
   year: 2023
   venue: arXiv:2303.08112
   url: https://arxiv.org/abs/2303.08112
@@ -46980,7 +47692,8 @@ dunefsky2024:
 ameisen2025:
   type: paper
   title: 'Circuit Tracing: Revealing Computational Graphs in Language Models'
-  authors: [Emmanuel Ameisen, Jack Lindsey, Adam Pearce, Wes Gurnee, Nicholas L. Turner, Brian Chen, Craig Citro, et al.]
+  authors:
+    [Emmanuel Ameisen, Jack Lindsey, Adam Pearce, Wes Gurnee, Nicholas L. Turner, Brian Chen, Craig Citro, et al.]
   year: 2025
   venue: Transformer Circuits Thread
   url: https://transformer-circuits.pub/2025/attribution-graphs/methods.html
@@ -46988,7 +47701,8 @@ ameisen2025:
 lindsey2025:
   type: paper
   title: On the Biology of a Large Language Model
-  authors: [Jack Lindsey, Wes Gurnee, Emmanuel Ameisen, Brian Chen, Adam Pearce, Nicholas L. Turner, Craig Citro, et al.]
+  authors:
+    [Jack Lindsey, Wes Gurnee, Emmanuel Ameisen, Brian Chen, Adam Pearce, Nicholas L. Turner, Craig Citro, et al.]
   year: 2025
   venue: Transformer Circuits Thread
   url: https://transformer-circuits.pub/2025/attribution-graphs/biology.html
@@ -47068,7 +47782,23 @@ aggarwal2025l1:
 chen2024overthinking:
   type: paper
   title: 'Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs'
-  authors: [Xingyu Chen, Jiahao Xu, Tian Liang, Zhiwei He, Jianhui Pang, Dian Yu, Linfeng Song, Qiuzhi Liu, Mengfei Zhou, Zhuosheng Zhang, Rui Wang, Zhaopeng Tu, Haitao Mi, Dong Yu]
+  authors:
+    [
+      Xingyu Chen,
+      Jiahao Xu,
+      Tian Liang,
+      Zhiwei He,
+      Jianhui Pang,
+      Dian Yu,
+      Linfeng Song,
+      Qiuzhi Liu,
+      Mengfei Zhou,
+      Zhuosheng Zhang,
+      Rui Wang,
+      Zhaopeng Tu,
+      Haitao Mi,
+      Dong Yu,
+    ]
   year: 2024
   venue: arXiv:2412.21187
   url: https://arxiv.org/abs/2412.21187
@@ -47108,7 +47838,23 @@ ma2025nothinking:
 wang2025underthinking:
   type: paper
   title: 'Thoughts Are All Over the Place: On the Underthinking of o1-Like LLMs'
-  authors: [Yue Wang, Qiuzhi Liu, Jiahao Xu, Tian Liang, Xingyu Chen, Zhiwei He, Linfeng Song, Dian Yu, Juntao Li, Zhuosheng Zhang, Rui Wang, Zhaopeng Tu, Haitao Mi, Dong Yu]
+  authors:
+    [
+      Yue Wang,
+      Qiuzhi Liu,
+      Jiahao Xu,
+      Tian Liang,
+      Xingyu Chen,
+      Zhiwei He,
+      Linfeng Song,
+      Dian Yu,
+      Juntao Li,
+      Zhuosheng Zhang,
+      Rui Wang,
+      Zhaopeng Tu,
+      Haitao Mi,
+      Dong Yu,
+    ]
   year: 2025
   venue: arXiv:2501.18585
   url: https://arxiv.org/abs/2501.18585
@@ -47116,7 +47862,21 @@ wang2025underthinking:
 sui2025efficientreasoning:
   type: paper
   title: 'Stop Overthinking: A Survey on Efficient Reasoning for Large Language Models'
-  authors: [Yang Sui, Yu-Neng Chuang, Guanchu Wang, Jiamu Zhang, Tianyi Zhang, Jiayi Yuan, Hongyi Liu, Andrew Wen, Shaochen Zhong, Na Zou, Hanjie Chen, Xia Hu]
+  authors:
+    [
+      Yang Sui,
+      Yu-Neng Chuang,
+      Guanchu Wang,
+      Jiamu Zhang,
+      Tianyi Zhang,
+      Jiayi Yuan,
+      Hongyi Liu,
+      Andrew Wen,
+      Shaochen Zhong,
+      Na Zou,
+      Hanjie Chen,
+      Xia Hu,
+    ]
   year: 2025
   venue: arXiv:2503.16419
   url: https://arxiv.org/abs/2503.16419
@@ -47124,7 +47884,23 @@ sui2025efficientreasoning:
 gema2025inversescaling:
   type: paper
   title: Inverse Scaling in Test-Time Compute
-  authors: [Aryo Pradipta Gema, Alexander Hägele, Runjin Chen, Andy Arditi, Jacob Goldman-Wetzler, Kit Fraser-Taliente, Henry Sleight, Linda Petrini, Julian Michael, Beatrice Alex, Pasquale Minervini, Yanda Chen, Joe Benton, Ethan Perez]
+  authors:
+    [
+      Aryo Pradipta Gema,
+      Alexander Hägele,
+      Runjin Chen,
+      Andy Arditi,
+      Jacob Goldman-Wetzler,
+      Kit Fraser-Taliente,
+      Henry Sleight,
+      Linda Petrini,
+      Julian Michael,
+      Beatrice Alex,
+      Pasquale Minervini,
+      Yanda Chen,
+      Joe Benton,
+      Ethan Perez,
+    ]
   year: 2025
   venue: arXiv:2507.14417
   url: https://arxiv.org/abs/2507.14417
@@ -47156,7 +47932,21 @@ salimans2016weightnorm:
 chen2023lion:
   type: paper
   title: Symbolic Discovery of Optimization Algorithms
-  authors: [Xiangning Chen, Chen Liang, Da Huang, Esteban Real, Kaiyuan Wang, Yao Liu, Hieu Pham, Xuanyi Dong, Thang Luong, Cho-Jui Hsieh, Yifeng Lu, Quoc V. Le]
+  authors:
+    [
+      Xiangning Chen,
+      Chen Liang,
+      Da Huang,
+      Esteban Real,
+      Kaiyuan Wang,
+      Yao Liu,
+      Hieu Pham,
+      Xuanyi Dong,
+      Thang Luong,
+      Cho-Jui Hsieh,
+      Yifeng Lu,
+      Quoc V. Le,
+    ]
   year: 2023
   venue: NeurIPS
   url: https://arxiv.org/abs/2302.06675
@@ -47204,7 +47994,8 @@ anil2020shampoo:
 vyas2024soap:
   type: paper
   title: 'SOAP: Improving and Stabilizing Shampoo using Adam'
-  authors: [Nikhil Vyas, Depen Morwani, Rosie Zhao, Mujin Kwun, Itai Shapira, David Brandfonbrener, Lucas Janson, Sham Kakade]
+  authors:
+    [Nikhil Vyas, Depen Morwani, Rosie Zhao, Mujin Kwun, Itai Shapira, David Brandfonbrener, Lucas Janson, Sham Kakade]
   year: 2024
   venue: arXiv
   url: https://arxiv.org/abs/2409.11321
@@ -47220,7 +48011,8 @@ bernstein2024anthology:
 kasimbeg2025algoperf:
   type: paper
   title: 'Accelerating Neural Network Training: An Analysis of the AlgoPerf Competition'
-  authors: [Priya Kasimbeg, Frank Schneider, Runa Eschenhagen, Juhan Bae, Chandramouli Shama Sastry, Mark Saroufim, et al.]
+  authors:
+    [Priya Kasimbeg, Frank Schneider, Runa Eschenhagen, Juhan Bae, Chandramouli Shama Sastry, Mark Saroufim, et al.]
   year: 2025
   venue: ICLR
   url: https://arxiv.org/abs/2502.15015
@@ -47276,7 +48068,17 @@ thulasidasan2019:
 verma2019manifold:
   type: paper
   title: 'Manifold Mixup: Better Representations by Interpolating Hidden States'
-  authors: [Vikas Verma, Alex Lamb, Christopher Beckham, Amir Najafi, Ioannis Mitliagkas, Aaron Courville, David Lopez-Paz, Yoshua Bengio]
+  authors:
+    [
+      Vikas Verma,
+      Alex Lamb,
+      Christopher Beckham,
+      Amir Najafi,
+      Ioannis Mitliagkas,
+      Aaron Courville,
+      David Lopez-Paz,
+      Yoshua Bengio,
+    ]
   year: 2019
   venue: ICML
   url: https://arxiv.org/abs/1806.05236
@@ -47938,7 +48740,6 @@ lightgbmparams:
   year: 2024
   url: https://lightgbm.readthedocs.io/en/latest/Parameters.html
 
-
 harrell1982:
   type: paper
   title: Evaluating the Yield of Medical Tests
@@ -48254,11 +49055,20 @@ hollmann2023tabpfn:
 hollmann2025tabpfn:
   type: paper
   title: Accurate Predictions on Small Data with a Tabular Foundation Model
-  authors: [Noah Hollmann, Samuel Müller, Lennart Purucker, Arjun Krishnakumar, Max Körfer, Shi Bin Hoo, Robin Tibor Schirrmeister, Frank Hutter]
+  authors:
+    [
+      Noah Hollmann,
+      Samuel Müller,
+      Lennart Purucker,
+      Arjun Krishnakumar,
+      Max Körfer,
+      Shi Bin Hoo,
+      Robin Tibor Schirrmeister,
+      Frank Hutter,
+    ]
   year: 2025
   venue: Nature 637(8045), 319–326
   url: https://doi.org/10.1038/s41586-024-08328-6
-
 
 loftsgaarden1965:
   type: paper
@@ -48385,7 +49195,6 @@ priorlabstabpfn:
   authors: [Prior Labs]
   year: 2025
   url: https://github.com/PriorLabs/TabPFN
-
 
 botev2010:
   type: paper
@@ -48605,7 +49414,17 @@ you2019universal:
 krueger2021rex:
   type: paper
   title: Out-of-Distribution Generalization via Risk Extrapolation (REx)
-  authors: [David Krueger, Ethan Caballero, Joern-Henrik Jacobsen, Amy Zhang, Jonathan Binas, Dinghuai Zhang, Remi Le Priol, Aaron Courville]
+  authors:
+    [
+      David Krueger,
+      Ethan Caballero,
+      Joern-Henrik Jacobsen,
+      Amy Zhang,
+      Jonathan Binas,
+      Dinghuai Zhang,
+      Remi Le Priol,
+      Aaron Courville,
+    ]
   year: 2021
   venue: International Conference on Machine Learning (ICML)
   url: https://arxiv.org/abs/2003.00688
@@ -48709,7 +49528,18 @@ duan2016rl2:
 wang2016rl:
   type: paper
   title: Learning to reinforcement learn
-  authors: [Jane X. Wang, Zeb Kurth-Nelson, Dhruva Tirumala, Hubert Soyer, Joel Z. Leibo, Remi Munos, Charles Blundell, Dharshan Kumaran, Matt Botvinick]
+  authors:
+    [
+      Jane X. Wang,
+      Zeb Kurth-Nelson,
+      Dhruva Tirumala,
+      Hubert Soyer,
+      Joel Z. Leibo,
+      Remi Munos,
+      Charles Blundell,
+      Dharshan Kumaran,
+      Matt Botvinick,
+    ]
   year: 2016
   venue: arXiv preprint
   url: https://arxiv.org/abs/1611.05763
@@ -48725,7 +49555,16 @@ garg2022incontext:
 vonoswald2023:
   type: paper
   title: Transformers learn in-context by gradient descent
-  authors: [Johannes von Oswald, Eyvind Niklasson, Ettore Randazzo, João Sacramento, Alexander Mordvintsev, Andrey Zhmoginov, Max Vladymyrov]
+  authors:
+    [
+      Johannes von Oswald,
+      Eyvind Niklasson,
+      Ettore Randazzo,
+      João Sacramento,
+      Alexander Mordvintsev,
+      Andrey Zhmoginov,
+      Max Vladymyrov,
+    ]
   year: 2023
   venue: International Conference on Machine Learning (ICML)
   url: https://arxiv.org/abs/2212.07677
@@ -48765,7 +49604,8 @@ akata2016ale:
 frome2013devise:
   type: paper
   title: 'DeViSE: A Deep Visual-Semantic Embedding Model'
-  authors: [Andrea Frome, Greg S. Corrado, Jonathon Shlens, Samy Bengio, Jeffrey Dean, "Marc'Aurelio Ranzato", Tomas Mikolov]
+  authors:
+    [Andrea Frome, Greg S. Corrado, Jonathon Shlens, Samy Bengio, Jeffrey Dean, "Marc'Aurelio Ranzato", Tomas Mikolov]
   year: 2013
   venue: Advances in Neural Information Processing Systems (NeurIPS)
   url: https://papers.nips.cc/paper/2013/hash/7cce53cf90577442771720a370c3c723-Abstract.html
@@ -48793,7 +49633,6 @@ xian2019zsl:
   year: 2019
   venue: IEEE Transactions on Pattern Analysis and Machine Intelligence 41(9), 2251–2265
   url: https://arxiv.org/abs/1707.00600
-
 
 bohning1992:
   type: paper
@@ -48990,7 +49829,20 @@ park2019deepsdf:
 touvron2021resmlp:
   type: paper
   title: 'ResMLP: Feedforward Networks for Image Classification with Data-Efficient Training'
-  authors: [Hugo Touvron, Piotr Bojanowski, Mathilde Caron, Matthieu Cord, Alaaeldin El-Nouby, Edouard Grave, Gautier Izacard, Armand Joulin, Gabriel Synnaeve, Jakob Verbeek, Hervé Jégou]
+  authors:
+    [
+      Hugo Touvron,
+      Piotr Bojanowski,
+      Mathilde Caron,
+      Matthieu Cord,
+      Alaaeldin El-Nouby,
+      Edouard Grave,
+      Gautier Izacard,
+      Armand Joulin,
+      Gabriel Synnaeve,
+      Jakob Verbeek,
+      Hervé Jégou,
+    ]
   year: 2021
   venue: IEEE TPAMI (arXiv:2105.03404)
   url: https://arxiv.org/abs/2105.03404
@@ -49018,7 +49870,6 @@ yu2024kan:
   year: 2024
   venue: arXiv:2407.16674
   url: https://arxiv.org/abs/2407.16674
-
 
 fan1992:
   type: paper
@@ -49631,7 +50482,8 @@ haghverdi2015:
 belkina2019:
   type: paper
   title: Automated Optimized Parameters for T-Distributed Stochastic Neighbor Embedding Improve Visualization and Analysis of Large Datasets
-  authors: [Anna C. Belkina, Christopher O. Ciccolella, Rina Anno, Richard Halpert, Josef Spidlen, Jennifer E. Snyder-Cappione]
+  authors:
+    [Anna C. Belkina, Christopher O. Ciccolella, Rina Anno, Richard Halpert, Josef Spidlen, Jennifer E. Snyder-Cappione]
   year: 2019
   venue: Nature Communications 10
   url: https://doi.org/10.1038/s41467-019-13055-y
@@ -49789,7 +50641,18 @@ li2022ecod:
 garnelo2018cnp:
   type: paper
   title: Conditional Neural Processes
-  authors: [Marta Garnelo, Dan Rosenbaum, Chris J. Maddison, Tiago Ramalho, David Saxton, Murray Shanahan, Yee Whye Teh, Danilo J. Rezende, S. M. Ali Eslami]
+  authors:
+    [
+      Marta Garnelo,
+      Dan Rosenbaum,
+      Chris J. Maddison,
+      Tiago Ramalho,
+      David Saxton,
+      Murray Shanahan,
+      Yee Whye Teh,
+      Danilo J. Rezende,
+      S. M. Ali Eslami,
+    ]
   year: 2018
   venue: International Conference on Machine Learning (ICML)
   url: https://arxiv.org/abs/1807.01613
@@ -49797,7 +50660,8 @@ garnelo2018cnp:
 garnelo2018np:
   type: paper
   title: Neural Processes
-  authors: [Marta Garnelo, Jonathan Schwarz, Dan Rosenbaum, Fabio Viola, Danilo J. Rezende, S. M. Ali Eslami, Yee Whye Teh]
+  authors:
+    [Marta Garnelo, Jonathan Schwarz, Dan Rosenbaum, Fabio Viola, Danilo J. Rezende, S. M. Ali Eslami, Yee Whye Teh]
   year: 2018
   venue: arXiv preprint
   url: https://arxiv.org/abs/1807.01622
@@ -49805,7 +50669,8 @@ garnelo2018np:
 kim2019anp:
   type: paper
   title: Attentive Neural Processes
-  authors: [Hyunjik Kim, Andriy Mnih, Jonathan Schwarz, Marta Garnelo, Ali Eslami, Dan Rosenbaum, Oriol Vinyals, Yee Whye Teh]
+  authors:
+    [Hyunjik Kim, Andriy Mnih, Jonathan Schwarz, Marta Garnelo, Ali Eslami, Dan Rosenbaum, Oriol Vinyals, Yee Whye Teh]
   year: 2019
   venue: International Conference on Learning Representations (ICLR)
   url: https://arxiv.org/abs/1901.05761
@@ -50101,7 +50966,21 @@ yang2024generalizedood:
 zhang2023openood:
   type: paper
   title: 'OpenOOD v1.5: Enhanced Benchmark for Out-of-Distribution Detection'
-  authors: [Jingyang Zhang, Jingkang Yang, Pengyun Wang, Haoqi Wang, Yueqian Lin, Haoran Zhang, Yiyou Sun, Xuefeng Du, Yixuan Li, Ziwei Liu, Yiran Chen, Hai Li]
+  authors:
+    [
+      Jingyang Zhang,
+      Jingkang Yang,
+      Pengyun Wang,
+      Haoqi Wang,
+      Yueqian Lin,
+      Haoran Zhang,
+      Yiyou Sun,
+      Xuefeng Du,
+      Yixuan Li,
+      Ziwei Liu,
+      Yiran Chen,
+      Hai Li,
+    ]
   year: 2023
   venue: arXiv
   url: https://arxiv.org/abs/2306.09301
@@ -50109,7 +50988,17 @@ zhang2023openood:
 hendrycks2022maxlogit:
   type: paper
   title: Scaling Out-of-Distribution Detection for Real-World Settings
-  authors: [Dan Hendrycks, Steven Basart, Mantas Mazeika, Andy Zou, Joe Kwon, Mohammadreza Mostajabi, Jacob Steinhardt, Dawn Song]
+  authors:
+    [
+      Dan Hendrycks,
+      Steven Basart,
+      Mantas Mazeika,
+      Andy Zou,
+      Joe Kwon,
+      Mohammadreza Mostajabi,
+      Jacob Steinhardt,
+      Dawn Song,
+    ]
   year: 2022
   venue: ICML
   url: https://arxiv.org/abs/1911.11132
@@ -50157,7 +51046,8 @@ wang2022dualprompt:
 smith2023coda:
   type: paper
   title: 'CODA-Prompt: COntinual Decomposed Attention-based Prompting for Rehearsal-Free Continual Learning'
-  authors: [James Seale Smith, Leonid Karlinsky, Vyshnavi Gutta, Paola Cascante-Bonilla, Donghyun Kim, Assaf Arbelle, et al.]
+  authors:
+    [James Seale Smith, Leonid Karlinsky, Vyshnavi Gutta, Paola Cascante-Bonilla, Donghyun Kim, Assaf Arbelle, et al.]
   year: 2023
   venue: CVPR
   url: https://arxiv.org/abs/2211.13218
@@ -50181,7 +51071,16 @@ wang2023clsurvey:
 chaudhry2019tiny:
   type: paper
   title: On Tiny Episodic Memories in Continual Learning
-  authors: [Arslan Chaudhry, Marcus Rohrbach, Mohamed Elhoseiny, Thalaiyasingam Ajanthan, Puneet K. Dokania, Philip H. S. Torr, et al.]
+  authors:
+    [
+      Arslan Chaudhry,
+      Marcus Rohrbach,
+      Mohamed Elhoseiny,
+      Thalaiyasingam Ajanthan,
+      Puneet K. Dokania,
+      Philip H. S. Torr,
+      et al.,
+    ]
   year: 2019
   venue: arXiv:1902.10486
   url: https://arxiv.org/abs/1902.10486
@@ -50221,7 +51120,16 @@ wu2019bic:
 schwarz2018:
   type: paper
   title: 'Progress & Compress: A Scalable Framework for Continual Learning'
-  authors: [Jonathan Schwarz, Jelena Luketina, Wojciech M. Czarnecki, Agnieszka Grabska-Barwinska, Yee Whye Teh, Razvan Pascanu, et al.]
+  authors:
+    [
+      Jonathan Schwarz,
+      Jelena Luketina,
+      Wojciech M. Czarnecki,
+      Agnieszka Grabska-Barwinska,
+      Yee Whye Teh,
+      Razvan Pascanu,
+      et al.,
+    ]
   year: 2018
   venue: ICML
   url: https://arxiv.org/abs/1805.06370
@@ -50285,7 +51193,8 @@ zhao2024rtdetr:
 minderer2022:
   type: paper
   title: Simple Open-Vocabulary Object Detection with Vision Transformers
-  authors: [Matthias Minderer, Alexey Gritsenko, Austin Stone, Maxim Neumann, Dirk Weissenborn, Alexey Dosovitskiy, et al.]
+  authors:
+    [Matthias Minderer, Alexey Gritsenko, Austin Stone, Maxim Neumann, Dirk Weissenborn, Alexey Dosovitskiy, et al.]
   year: 2022
   venue: European Conference on Computer Vision (ECCV)
   url: https://arxiv.org/abs/2205.06230
@@ -50475,7 +51384,23 @@ romeraparedes2024funsearch:
 li2024inductiontransduction:
   type: paper
   title: 'Combining Induction and Transduction for Abstract Reasoning'
-  authors: [Wen-Ding Li, Keya Hu, Carter Larsen, Yuqing Wu, Simon Alford, Caleb Woo, Spencer M. Dunn, Hao Tang, Michelangelo Naim, Dat Nguyen, Wei-Long Zheng, Zenna Tavares, Yewen Pu, Kevin Ellis]
+  authors:
+    [
+      Wen-Ding Li,
+      Keya Hu,
+      Carter Larsen,
+      Yuqing Wu,
+      Simon Alford,
+      Caleb Woo,
+      Spencer M. Dunn,
+      Hao Tang,
+      Michelangelo Naim,
+      Dat Nguyen,
+      Wei-Long Zheng,
+      Zenna Tavares,
+      Yewen Pu,
+      Kevin Ellis,
+    ]
   year: 2024
   venue: arXiv:2411.02272
   url: https://arxiv.org/abs/2411.02272
@@ -50579,7 +51504,19 @@ hertz2023dds:
 lin2023magic3d:
   type: paper
   title: 'Magic3D: High-Resolution Text-to-3D Content Creation'
-  authors: [Chen-Hsuan Lin, Jun Gao, Luming Tang, Towaki Takikawa, Xiaohui Zeng, Xun Huang, Karsten Kreis, Sanja Fidler, Ming-Yu Liu, Tsung-Yi Lin]
+  authors:
+    [
+      Chen-Hsuan Lin,
+      Jun Gao,
+      Luming Tang,
+      Towaki Takikawa,
+      Xiaohui Zeng,
+      Xun Huang,
+      Karsten Kreis,
+      Sanja Fidler,
+      Ming-Yu Liu,
+      Tsung-Yi Lin,
+    ]
   year: 2023
   venue: CVPR
   url: https://arxiv.org/abs/2211.10440
@@ -50611,7 +51548,8 @@ tang2023dreamgaussian:
 hong2024lrm:
   type: paper
   title: 'LRM: Large Reconstruction Model for Single Image to 3D'
-  authors: [Yicong Hong, Kai Zhang, Jiuxiang Gu, Sai Bi, Yang Zhou, Difan Liu, Feng Liu, Kalyan Sunkavalli, Trung Bui, Hao Tan]
+  authors:
+    [Yicong Hong, Kai Zhang, Jiuxiang Gu, Sai Bi, Yang Zhou, Difan Liu, Feng Liu, Kalyan Sunkavalli, Trung Bui, Hao Tan]
   year: 2024
   venue: ICLR
   url: https://arxiv.org/abs/2311.04400
@@ -50627,7 +51565,18 @@ dhariwal2020jukebox:
 lancucki2020robust:
   type: paper
   title: Robust Training of Vector Quantized Bottleneck Models
-  authors: [Adrian Łańcucki, Jan Chorowski, Guillaume Sanchez, Ricard Marxer, Nanxin Chen, Hans J.G.A. Dolfing, Sameer Khurana, Tanel Alumäe, Antoine Laurent]
+  authors:
+    [
+      Adrian Łańcucki,
+      Jan Chorowski,
+      Guillaume Sanchez,
+      Ricard Marxer,
+      Nanxin Chen,
+      Hans J.G.A. Dolfing,
+      Sameer Khurana,
+      Tanel Alumäe,
+      Antoine Laurent,
+    ]
   year: 2020
   venue: IJCNN
   url: https://arxiv.org/abs/2005.08520
@@ -50840,7 +51789,6 @@ strehl2002:
   venue: Journal of Machine Learning Research
   url: https://www.jmlr.org/papers/v3/strehl02a.html
 
-
 yu2021cosine:
   type: paper
   title: 'Fine-Tuning Pre-trained Language Model with Weak Supervision: A Contrastive-Regularized Self-Training Approach'
@@ -50939,7 +51887,7 @@ gan2015:
 
 landauer1997:
   type: paper
-  title: 'A Solution to Plato''s Problem: The Latent Semantic Analysis Theory of Acquisition, Induction, and Representation of Knowledge'
+  title: "A Solution to Plato's Problem: The Latent Semantic Analysis Theory of Acquisition, Induction, and Representation of Knowledge"
   authors: [Thomas K. Landauer, Susan T. Dumais]
   year: 1997
   venue: Psychological Review 104(2), 211–240
@@ -51028,7 +51976,23 @@ mu2024llmtopics:
 wan2024tntllm:
   type: paper
   title: 'TnT-LLM: Text Mining at Scale with Large Language Models'
-  authors: [Mengting Wan, Tara Safavi, Sujay Kumar Jauhar, Yujin Kim, Scott Counts, Jennifer Neville, Siddharth Suri, Chirag Shah, Ryen W. White, Longqi Yang, Reid Andersen, Georg Buscher, Dhruv Joshi, Nagu Rangan]
+  authors:
+    [
+      Mengting Wan,
+      Tara Safavi,
+      Sujay Kumar Jauhar,
+      Yujin Kim,
+      Scott Counts,
+      Jennifer Neville,
+      Siddharth Suri,
+      Chirag Shah,
+      Ryen W. White,
+      Longqi Yang,
+      Reid Andersen,
+      Georg Buscher,
+      Dhruv Joshi,
+      Nagu Rangan,
+    ]
   year: 2024
   venue: arXiv:2403.12173
   url: https://arxiv.org/abs/2403.12173
@@ -51251,7 +52215,24 @@ cerda2018:
 buitinck2013:
   type: paper
   title: 'API Design for Machine Learning Software: Experiences from the scikit-learn Project'
-  authors: [Lars Buitinck, Gilles Louppe, Mathieu Blondel, Fabian Pedregosa, Andreas Mueller, Olivier Grisel, Vlad Niculae, Peter Prettenhofer, Alexandre Gramfort, Jaques Grobler, Robert Layton, Jake VanderPlas, Arnaud Joly, Brian Holt, Gaël Varoquaux]
+  authors:
+    [
+      Lars Buitinck,
+      Gilles Louppe,
+      Mathieu Blondel,
+      Fabian Pedregosa,
+      Andreas Mueller,
+      Olivier Grisel,
+      Vlad Niculae,
+      Peter Prettenhofer,
+      Alexandre Gramfort,
+      Jaques Grobler,
+      Robert Layton,
+      Jake VanderPlas,
+      Arnaud Joly,
+      Brian Holt,
+      Gaël Varoquaux,
+    ]
   year: 2013
   venue: ECML PKDD Workshop on Languages for Data Mining and Machine Learning
   url: https://arxiv.org/abs/1309.0238

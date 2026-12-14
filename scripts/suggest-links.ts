@@ -212,15 +212,15 @@ const WEAK_ALIASES = new Set(
     'sparse linear algebra',
     'average accuracy',
     'weight decays',
-  'success probability',
-  'intrinsic dimension',
-  'rule sets',
-  'labelling budget',
-  'ratio of densities',
-  'border points',
-  'adaptive step size',
-  'weight sharing',
-  'neighbourhood graphs',
+    'success probability',
+    'intrinsic dimension',
+    'rule sets',
+    'labelling budget',
+    'ratio of densities',
+    'border points',
+    'adaptive step size',
+    'weight sharing',
+    'neighbourhood graphs',
     'additive smoothing',
     'embedding methods',
     'label trees',
@@ -267,7 +267,14 @@ const WEAK_ALIASES = new Set(
  * correlation alignment outside ordinal regression.
  */
 /** WEAK_ALIASES normalised as matches are (lower case, dashes as spaces, no plural s), so either form can be listed. */
-const WEAK_NORM = new Set([...WEAK_ALIASES].map((w) => w.toLowerCase().replace(/[\s\-–—]+/g, ' ').replace(/s$/, '')))
+const WEAK_NORM = new Set(
+  [...WEAK_ALIASES].map((w) =>
+    w
+      .toLowerCase()
+      .replace(/[\s\-–—]+/g, ' ')
+      .replace(/s$/, ''),
+  ),
+)
 
 const BLOCKED_IN_TOPIC: Record<string, (category: string) => boolean> = {
   roc: (c) => /^(signal-processing|control-theory)(\/|$)/.test(c),
@@ -300,7 +307,10 @@ const BLOCKED_IN_TOPIC: Record<string, (category: string) => boolean> = {
   // In boosting the "learning rate" is the shrinkage factor, not a gradient step size.
   'learning-rate': (c) => /trees-and-ensembles|boosting/.test(c),
   // LDA = linear discriminant analysis in classification and dimensionality reduction.
-  'latent-dirichlet-allocation': (c) => /supervised-learning|generative-classifiers|discriminant|dimensionality-reduction|multiclass|metric-learning/.test(c),
+  'latent-dirichlet-allocation': (c) =>
+    /supervised-learning|generative-classifiers|discriminant|dimensionality-reduction|multiclass|metric-learning/.test(
+      c,
+    ),
   'data-programming': (c) => /clustering|nonparametric|mixture|bayesian/.test(c),
   'contrastive-divergence': (c) => /clustering/.test(c),
   // The linear-models note is the regression overview; in classification it means linear classifiers.
