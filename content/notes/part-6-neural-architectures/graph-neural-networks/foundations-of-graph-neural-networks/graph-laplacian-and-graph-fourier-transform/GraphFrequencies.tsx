@@ -30,7 +30,7 @@ export function GraphFrequencies() {
           points(colouredNodes(POSITIONS, colours, { name: 'node', size: 13 })),
         ],
         GRAPH_RANGE,
-        { title: `eigenvector u${k} on the graph` },
+        { title: `eigenvector $u_{${k}}$ on the graph` },
       )
     },
     [u, k, t],
@@ -48,7 +48,7 @@ export function GraphFrequencies() {
           figure: fig,
           title: 'spectrum',
           x: { label: 'index k', limits: [-1, N], ticks: { interval: 5 } },
-          y: { label: 'eigenvalue λₖ', limits: [0, 8] },
+          y: { label: 'eigenvalue $\\lambda_k$', limits: [0, 8] },
         },
       ),
     [k, t],
@@ -61,7 +61,7 @@ export function GraphFrequencies() {
       title="Graph frequencies"
       controls={
         <NumberField
-          label="eigenvector index k"
+          label="eigenvector index $k$"
           value={k}
           onChange={(v) => set({ k: v })}
           min={0}
@@ -70,9 +70,12 @@ export function GraphFrequencies() {
           integer
         />
       }
-      caption={`A graph of ${N} points, each joined to its 3 nearest neighbours (${EDGES.length} edges). Left: the eigenvector uₖ of the Laplacian L = D − A, one value per node, coloured on a scale diverging about zero. Right: the eigenvalues λ₀ ≤ λ₁ ≤ … in ascending order. Drag the vertical line on the right, or type k, to choose the eigenvector. u₀ is constant with λ₀ = 0. u₁ and u₂ each split the graph into one positive and one negative region, like the slowest vibrations of a drum. Eigenvectors with large k alternate between neighbours. λₖ is the eigenvector's Dirichlet energy, the sum over edges of its squared differences, and the count of edges with a sign change rises from 0 at k = 0 to about 40 at the top of the spectrum, not quite monotonically.`}
+      caption={`A graph of ${N} points, each joined to its 3 nearest neighbours (${EDGES.length} edges). Left: the eigenvector $u_k$ of the Laplacian $L = D - A$, one value per node, coloured on a scale diverging about zero. Right: the eigenvalues $\\lambda_0 \\le \\lambda_1 \\le \\dots$ in ascending order. Drag the vertical line on the right, or type $k$, to choose the eigenvector. $u_0$ is constant with $\\lambda_0 = 0$. $u_1$ and $u_2$ each split the graph into one positive and one negative region, like the slowest vibrations of a drum. Eigenvectors with large $k$ alternate between neighbours. $\\lambda_k$ is the eigenvector's Dirichlet energy, the sum over edges of its squared differences, and the count of edges with a sign change rises from 0 at $k = 0$ to about 40 at the top of the spectrum, not quite monotonically.`}
       readouts={[
-        { label: 'eigenvalue λₖ = uₖᵀ L uₖ', value: formatNumber(Number(EIGENVALUES[k].toPrecision(3))) },
+        {
+          label: 'eigenvalue $\\lambda_k = u_k^\\top L u_k$',
+          value: formatNumber(Number(EIGENVALUES[k].toPrecision(3))),
+        },
         { label: 'edges with a sign change', value: `${signChanges(u)} of ${EDGES.length}` },
       ]}
     >
@@ -90,7 +93,7 @@ export function GraphFrequencies() {
               min={0}
               max={N - 1}
               step={1}
-              label="k"
+              label="$k$"
             />
           }
         />

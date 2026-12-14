@@ -147,7 +147,7 @@ export function AggregatorSeparation() {
             integer
           />
           <Toggle
-            label="multiply by the amplification scaler log(d + 1) / δ"
+            label="multiply by the amplification scaler $\log(d + 1) / \delta$"
             value={state.scaled}
             onChange={(v) => set({ scaled: v })}
           />
@@ -157,7 +157,7 @@ export function AggregatorSeparation() {
         { label: 'node a: neighbours', value: as.map((v) => formatNumber(v)).join(', ') },
         { label: 'node b: neighbours', value: bs.map((v) => formatNumber(v)).join(', ') },
         { label: 'aggregators that separate them', value: separates.length > 0 ? separates.join(', ') : 'none' },
-        { label: 'δ', value: formatNumber(delta) },
+        { label: '$\\delta$', value: formatNumber(delta) },
       ]}
       caption="Top: the neighbour features of two nodes a (upper row) and b (lower row). Drag the points to change the features; the neighbour counts are typed above. Bottom: the mean, maximum, minimum, standard deviation and sum of each multiset. The default pair, {−1, 1} against {−2, 2}, has the same mean and sum but different extremes and spread. Set both counts to one and two equal values to see every degree-blind aggregator fail while the sum, or the mean times the amplification scaler, still separates them."
     >

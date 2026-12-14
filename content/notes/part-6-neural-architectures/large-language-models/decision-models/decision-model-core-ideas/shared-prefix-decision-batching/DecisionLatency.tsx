@@ -73,7 +73,7 @@ export function DecisionLatency() {
       controls={
         <>
           <NumberField
-            label="state length S (tokens)"
+            label="state length $S$ (tokens)"
             value={state.s}
             onChange={(v) => set({ s: v })}
             min={50}
@@ -91,7 +91,7 @@ export function DecisionLatency() {
             ladder={[5, 20, 500]}
           />
           <NumberField
-            label="read rate R (tokens/s)"
+            label="read rate $R$ (tokens/s)"
             value={state.rate}
             onChange={(v) => set({ rate: v })}
             min={500}
@@ -99,7 +99,7 @@ export function DecisionLatency() {
             ladder={[2000, 10000, 40000]}
           />
           <NumberField
-            label="write time d (s per token)"
+            label="write time $d$ (s per token)"
             value={state.decode}
             onChange={(v) => set({ decode: v })}
             min={0.002}
@@ -108,7 +108,7 @@ export function DecisionLatency() {
           />
         </>
       }
-      caption="An illustrative cost model, not a measurement. A text model answers all Q questions in one call and writes its answers token by token. Separate decision reads read the whole state once per question. The shared read reads the state once and then runs every question's short ending against the stored state in one batch, at a fixed bookkeeping cost. Drag Q along the axis. With one question the shared path costs more than it saves, as Nimble's own timing found; the gap to the text model is set by how many tokens it writes."
+      caption="An illustrative cost model, not a measurement. A text model answers all $Q$ questions in one call and writes its answers token by token. Separate decision reads read the whole state once per question. The shared read reads the state once and then runs every question's short ending against the stored state in one batch, at a fixed bookkeeping cost. Drag $Q$ along the axis. With one question the shared path costs more than it saves, as Nimble's own timing found; the gap to the text model is set by how many tokens it writes."
       readouts={[
         { label: 'text answers', value: `${formatNumber(gen)} s` },
         { label: 'separate reads', value: `${formatNumber(sep)} s` },
@@ -121,7 +121,7 @@ export function DecisionLatency() {
         narrowAspect={1.3}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={q} onChange={(v) => set({ q: v })} min={1} max={24} step={1} label="Q" />
+          <DraggableLine axis="x" value={q} onChange={(v) => set({ q: v })} min={1} max={24} step={1} label="$Q$" />
         }
       />
     </FigureFrame>

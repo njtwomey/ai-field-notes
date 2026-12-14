@@ -107,11 +107,11 @@ export function ActionBinning() {
       width="fill"
       height="auto"
       title="Turning a continuous action into tokens"
-      caption="A seeded sample of 1000 values of one action dimension, an end-effector displacement in millimetres per step: mostly a normal spread with standard deviation 4 mm, plus a small share of recovery motions six times larger. Each value becomes one of B tokens: the bin it falls in, with B equal-width bins between two bounds, and a token decodes to its bin's centre. With bounds at the minimum and maximum (RT-2), a few outliers stretch every bin. With bounds at the 1st and 99th percentiles (OpenVLA), the bins are several times narrower for typical actions, and values beyond the bounds are clipped to the edge bins. Right: the error left after encoding and decoding, a sawtooth of half a bin width inside the bounds that grows without limit outside them. Drag the vertical line to choose an action and read its tokens."
+      caption="A seeded sample of 1000 values of one action dimension, an end-effector displacement in millimetres per step: mostly a normal spread with standard deviation 4 mm, plus a small share of recovery motions six times larger. Each value becomes one of $B$ tokens: the bin it falls in, with $B$ equal-width bins between two bounds, and a token decodes to its bin's centre. With bounds at the minimum and maximum (RT-2; solid blue lines on the left), a few outliers stretch every bin. With bounds at the 1st and 99th percentiles (OpenVLA; dashed orange lines), the bins are several times narrower for typical actions, and values beyond the bounds are clipped to the edge bins. Right: the error left after encoding and decoding, a sawtooth of half a bin width inside the bounds that grows without limit outside them. Drag the vertical line to choose an action and read its tokens."
       controls={
         <>
           <NumberField
-            label="bins B"
+            label="bins $B$"
             value={values.bins}
             onChange={(v) => set({ bins: v })}
             min={4}

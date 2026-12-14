@@ -79,7 +79,7 @@ export function SearchCompute() {
           ]),
           points([
             {
-              name: `budget N = ${budget}`,
+              name: `budget $N$ = ${budget}`,
               x: result ? [steps[k] ?? 1] : [],
               y: result ? [result.beam[k] ?? 0] : [],
               colour: t.fg,
@@ -154,7 +154,7 @@ export function SearchCompute() {
         ],
         {
           figure: fig,
-          title: `one problem, N = ${budget}: ${result?.treeCorrect[k] ? 'beam ends correct' : 'beam ends wrong'}`,
+          title: `one problem, $N$ = ${budget}: ${result?.treeCorrect[k] ? 'beam ends correct' : 'beam ends wrong'}`,
           x: { label: 'step', limits: [-0.3, depth + 0.4] },
           y: { label: 'process-reward score', limits: { kind: 'auto' } },
         },
@@ -174,7 +174,7 @@ export function SearchCompute() {
       width="fill"
       height="auto"
       title="Beam search over steps against whole-trace selection"
-      caption="Each problem is solved in a fixed number of steps; from a correct prefix the generator writes a correct step with the problem's step accuracy (spread ±0.15 around the setting), and one wrong step makes the final answer wrong. A process reward model scores a prefix with Gaussian noise around the separation when it looks correct and around 0 when it does not; with the blind-spot probability it misses a new error and scores the wrong prefix as correct from then on. Beam search writes N first steps, keeps the N / branching best and gives each kept prefix branching children per step. Best-of-N and the vote draw N whole traces, so every method writes N × steps steps. Right: the tree of one problem at budget N, each candidate at its score; ink diamonds are wrong prefixes the reward model missed."
+      caption="Each problem is solved in a fixed number of steps; from a correct prefix the generator writes a correct step with the problem's step accuracy (spread ±0.15 around the setting), and one wrong step makes the final answer wrong. A process reward model scores a prefix with Gaussian noise around the separation when it looks correct and around 0 when it does not; with the blind-spot probability it misses a new error and scores the wrong prefix as correct from then on. Beam search writes $N$ first steps, keeps the best $N$ / branching and gives each kept prefix branching children per step. Best-of-$N$ and the vote draw $N$ whole traces, so every method writes $N$ × steps steps. Left: accuracy of each method against the steps generated per problem. Right: the tree of one problem at budget $N$, each candidate at its score; ink diamonds are wrong prefixes the reward model missed."
       controls={
         <>
           <NumberField
@@ -196,7 +196,7 @@ export function SearchCompute() {
             integer
           />
           <NumberField
-            label="step accuracy q"
+            label="step accuracy $q$"
             value={stepAccuracy}
             onChange={(v) => set({ stepAccuracy: Math.min(0.98, Math.max(0.3, v)) })}
             min={0.3}
@@ -237,7 +237,7 @@ export function SearchCompute() {
             step={1}
             integer
           />
-          <Select label="samples per step N" value={budget} options={BUDGETS} onChange={(v) => set({ budget: v })} />
+          <Select label="samples per step $N$" value={budget} options={BUDGETS} onChange={(v) => set({ budget: v })} />
         </>
       }
       readouts={[

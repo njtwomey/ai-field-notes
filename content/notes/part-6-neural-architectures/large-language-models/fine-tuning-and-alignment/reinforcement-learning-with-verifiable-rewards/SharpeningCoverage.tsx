@@ -219,7 +219,7 @@ export function SharpeningCoverage() {
             ticks: { interval: 1 },
             format: (v: number) => (Number.isInteger(v) ? (strategies?.names[v] ?? '') : ''),
           },
-          y: { label: 'π(strategy)', limits: [0, 1] },
+          y: { label: '$\\pi$(strategy)', limits: [0, 1] },
         },
       ),
     [r, strategies, step, t],
@@ -241,7 +241,7 @@ export function SharpeningCoverage() {
         {
           figure: fig,
           x: { label: 'prompt, by base success rate', limits: [0.5, PROMPTS + 0.5] },
-          y: { label: 'success rate pₓ', limits: [0, 1] },
+          y: { label: 'success rate $p_x$', limits: [0, 1] },
         },
       ),
     [prompts, step, fade, t],
@@ -253,13 +253,13 @@ export function SharpeningCoverage() {
       height="auto"
       title="Sharpening and coverage"
       playback={playback}
-      caption={`A toy RLVR problem: ${PROMPTS} prompts and ${STRATEGIES} strategies A–H; each strategy solves each prompt with probability equal to the coverage density, drawn once from the seed. The policy is one softmax over the strategies, shared by every prompt, trained by GRPO with groups of G samples per prompt and every prompt in each step. Top left: pass@k = 1 − (1 − pₓ)ᵏ averaged over prompts, for the base policy (grey) and the policy at the step played (blue); drag the dashed line to choose k. Top right: the expected reward, which is pass@1, the fraction of groups whose rewards were all equal (dots: sampled at each step; line: expected, 1 − (1 − pₓ)ᴳ + pₓᴳ), and below it the policy's entropy and its KL divergence from the base policy. Bottom: the policy over strategies, each bar darker the more prompts its strategy solves, and each prompt's single-sample success rate pₓ under the base policy (grey) and at the step played (blue). Play the steps: the policy collapses onto the strategy that solves the most prompts, pass@1 rises towards the fraction of prompts that strategy solves, and pass@k at large k falls, because prompts that only other strategies solve lose their probability. The curves cross at small k. Prompts that no strategy solves always give equal rewards and never move the policy; as the policy collapses, most of the rest do too, solved by every sample or by none. A KL weight β of 0.05 or more keeps probability on every strategy and holds pass@256 near its base value. At one update per batch every probability ratio is 1, so DAPO's wider clip never acts; the three variants give similar curves here.`}
+      caption={`A toy RLVR problem: ${PROMPTS} prompts and ${STRATEGIES} strategies A–H; each strategy solves each prompt with probability equal to the coverage density, drawn once from the seed. The policy is one softmax over the strategies, shared by every prompt, trained by GRPO with groups of $G$ samples per prompt and every prompt in each step. Top left: pass@$k = 1 - (1 - p_x)^k$ averaged over prompts, for the base policy (grey) and the policy at the step played (blue); drag the vertical line to choose $k$. Top right: the expected reward, which is pass@1, the fraction of groups whose rewards were all equal (dots: sampled at each step; line: expected, $1 - (1 - p_x)^G + p_x^G$), and below it the policy's entropy and its KL divergence from the base policy. Bottom: the policy over strategies, each bar darker the more prompts its strategy solves, and each prompt's single-sample success rate $p_x$ under the base policy (grey) and at the step played (blue). Play the steps: the policy collapses onto the strategy that solves the most prompts, pass@1 rises towards the fraction of prompts that strategy solves, and pass@$k$ at large $k$ falls, because prompts that only other strategies solve lose their probability. The curves cross at small $k$. Prompts that no strategy solves always give equal rewards and never move the policy; as the policy collapses, most of the rest do too, solved by every sample or by none. A KL weight $\\beta$ of 0.05 or more keeps probability on every strategy and holds pass@256 near its base value. At one update per batch every probability ratio is 1, so DAPO's wider clip never acts; the three variants give similar curves here.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <Select label="variant" value={variant} options={VARIANTS} onChange={(v) => set({ variant: v })} />
             <NumberField
-              label="group size G"
+              label="group size $G$"
               value={G}
               onChange={(v) => set({ G: v })}
               min={2}
@@ -286,7 +286,7 @@ export function SharpeningCoverage() {
               ladder={[40, 80, 160, 300]}
             />
             <NumberField
-              label="KL weight β"
+              label="KL weight $\beta$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0}
@@ -323,7 +323,7 @@ export function SharpeningCoverage() {
               { label: 'pass@1, base → now', value: `${formatNumber(base[0])} → ${formatNumber(current[0])}` },
               { label: 'entropy (nats)', value: formatNumber(r.entropy[step]) },
               { label: 'prompts no strategy solves', value: String(r.unsolvable) },
-              { label: 'prompts abandoned (pₓ < 0.01 from > 0)', value: String(abandoned) },
+              { label: 'prompts abandoned ($p_x < 0.01$ from $> 0$)', value: String(abandoned) },
             ]
           : [{ label: 'training', value: `${Math.round(job.progress * 100)}%` }]
       }
@@ -346,7 +346,7 @@ export function SharpeningCoverage() {
                   min={1}
                   max={K_MAX}
                   step={1}
-                  label="k"
+                  label="$k$"
                 />
               }
             />

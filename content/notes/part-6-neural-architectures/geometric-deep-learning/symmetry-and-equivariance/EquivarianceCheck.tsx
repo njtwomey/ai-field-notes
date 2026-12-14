@@ -52,7 +52,7 @@ const gap = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v
 
 const ACTIONS: { value: Action; label: string }[] = [
   { value: 'shift', label: 'cyclic shift' },
-  { value: 'reflect', label: 'reflection i → −i' },
+  { value: 'reflect', label: 'reflection $i \\to -i$' },
   { value: 'permute', label: 'random permutation' },
 ]
 const KERNEL_OPTIONS: { value: KernelName; label: string }[] = [
@@ -111,7 +111,7 @@ export function EquivarianceCheck() {
       { name: 'circular convolution', f: conv, slot: 0 },
       { name: 'dense layer', f: dense, slot: 1 },
       { name: 'ReLU after the convolution', f: (v: number[]) => rectify(conv(v)), slot: 0 },
-      { name: 'x − mean(x) (Deep Sets layer)', f: centre, slot: 2 },
+      { name: '$x - \\mathrm{mean}(x)$ (Deep Sets layer)', f: centre, slot: 2 },
     ].map((l) => {
       const onTransformed = l.f(gx)
       const transformedOutput = act(src, l.f(x))
@@ -125,7 +125,7 @@ export function EquivarianceCheck() {
   }, [action, amount, perm, kernel, signal])
 
   const slots = [t.tab0, t.tab1, t.tab2]
-  const positionAxis = { label: 'position i', limits: [-0.6, N - 0.4] as [number, number], ticks: { interval: 1 } }
+  const positionAxis = { label: 'position $i$', limits: [-0.6, N - 0.4] as [number, number], ticks: { interval: 1 } }
   const panel = (title: string, layers: Layer[], ys: readonly number[], yLabel: string) => (fig: Figure) =>
     cartesian(layers, {
       figure: fig,
@@ -137,11 +137,19 @@ export function EquivarianceCheck() {
   const dots = (name: string, y: readonly number[]) =>
     points([{ name, x: POSITIONS, y, colour: t.fg, symbol: 'diamond', size: 9 }])
   const panels = [
-    panel('input', [signedBars('g·x', POSITIONS, r.gx, t.muted), dots('x', r.x)], [...r.x, ...r.gx], 'value'),
+    panel(
+      'input',
+      [signedBars('$g \\cdot x$', POSITIONS, r.gx, t.muted), dots('$x$', r.x)],
+      [...r.x, ...r.gx],
+      'value',
+    ),
     ...r.layers.map((l) =>
       panel(
         l.name,
-        [signedBars('f(g·x)', POSITIONS, l.onTransformed, slots[l.slot]), dots('g·f(x)', l.transformedOutput)],
+        [
+          signedBars('$f(g \\cdot x)$', POSITIONS, l.onTransformed, slots[l.slot]),
+          dots('$g \\cdot f(x)$', l.transformedOutput),
+        ],
         [...l.onTransformed, ...l.transformedOutput],
         'output',
       ),
@@ -150,14 +158,14 @@ export function EquivarianceCheck() {
       cartesian(
         [
           signedBars(
-            'on x',
+            'on $x$',
             [-0.2, 0.8],
             r.invariant.map((v) => v.before),
             t.muted,
             0.175,
           ),
           signedBars(
-            'on g·x',
+            'on $g \\cdot x$',
             [0.2, 1.2],
             r.invariant.map((v) => v.after),
             t.tab0,
@@ -166,7 +174,7 @@ export function EquivarianceCheck() {
         ],
         {
           figure: fig,
-          title: 'sum: ReLU∘conv (left), dense (right)',
+          title: 'sum: ReLU $\\circ$ conv (left), dense (right)',
           legend: false,
           x: { limits: [-0.6, 1.6], ticks: { interval: 1 } },
           y: { label: 'readout', limits: limitsOf(r.invariant.flatMap((v) => [v.before, v.after])) },
@@ -222,10 +230,13 @@ export function EquivarianceCheck() {
         </>
       }
       readouts={[
-        ...r.layers.map((l) => ({ label: `${l.name}: max |f(g·x) − g·f(x)|`, value: formatNumber(l.error) })),
-        { label: 'g as an index map: (g·x)ᵢ = x at', value: r.src.join(', ') },
+        ...r.layers.map((l) => ({
+          label: `${l.name}: $\\max |f(g \\cdot x) - g \\cdot f(x)|$`,
+          value: formatNumber(l.error),
+        })),
+        { label: '$g$ as an index map: $(g \\cdot x)_i = x$ at', value: r.src.join(', ') },
       ]}
-      caption={`A cyclic signal of length ${N} goes through four layers. For each layer, the bars are f(g·x), the output on the transformed input, and the dots are g·f(x), the transformed output on the original input. Bars on dots means f commutes with g. Circular convolution commutes with every cyclic shift, with reflection only for the symmetric kernel, and with a general permutation for no kernel. The dense layer commutes with none. A ReLU after the convolution inherits whatever the convolution has. The layer x − mean(x) commutes with every permutation, so with shifts and reflections too. The bottom-right panel sums the outputs over positions: the sum after an equivariant layer does not change under g, and the sum after the dense layer does. Change the transformation, the shift, the kernel or the signal.`}
+      caption={`A cyclic signal of length ${N} goes through four layers. For each layer, the bars are $f(g \\cdot x)$, the output on the transformed input, and the ink diamonds are $g \\cdot f(x)$, the transformed output on the original input. Bars on diamonds mean $f$ commutes with $g$. Circular convolution commutes with every cyclic shift, with reflection only for the symmetric kernel, and with a general permutation for no kernel. The dense layer commutes with none. A ReLU after the convolution inherits whatever the convolution has. The layer $x - \\mathrm{mean}(x)$ commutes with every permutation, so with shifts and reflections too. The bottom-right panel sums the outputs over positions: the sum after an equivariant layer does not change under $g$, and the sum after the dense layer does. Change the transformation, the shift, the kernel or the signal.`}
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {panels.map((build, k) => (

@@ -212,7 +212,7 @@ export function SquashingSensitivity() {
           figure: fig,
           title: `sensitivity of node ${v} to node ${far.node}`,
           x: { label: 'layers r', limits: [0, MAX_DEPTH] },
-          y: { label: '(Âʳ)ᵥᵤ', scale: 'log', limits: [lo, hi] },
+          y: { label: '$(\\hat{A}^r)_{vu}$', scale: 'log', limits: [lo, hi] },
         },
       )
     },
@@ -239,7 +239,7 @@ export function SquashingSensitivity() {
             />
           )}
           <NumberField
-            label="layers r"
+            label="layers $r$"
             value={state.depth}
             onChange={(r) => set({ depth: r })}
             min={1}
@@ -251,14 +251,14 @@ export function SquashingSensitivity() {
       }
       readouts={[
         { label: 'farthest node u from v (original graph)', value: `${far.node} at distance ${far.distance}` },
-        { label: `(Âʳ)ᵥᵤ at r = ${state.depth}`, value: formatNumber(shown[far.node]) },
-        { label: 'spectral gap λ₁', value: formatNumber(versions.gaps[state.repair]) },
+        { label: `$(\\hat{A}^r)_{vu}$ at $r = ${state.depth}$`, value: formatNumber(shown[far.node]) },
+        { label: 'spectral gap $\\lambda_1$', value: formatNumber(versions.gaps[state.repair]) },
         { label: 'Cheeger constant h', value: formatNumber(versions.cheeger[state.repair]) },
         ...(state.repair === 'fosr'
           ? [{ label: 'added edges', value: versions.added.map(([a, b]) => `${a}–${b}`).join(', ') }]
           : []),
       ]}
-      caption="Two 5-node cliques joined by a path of three nodes. Each node u is labelled and coloured by log₁₀ of (Âʳ)ᵥᵤ, the entry of the r-th power of the GCN matrix that bounds how much the input at u can change the output of an r-layer network at the target node v (pale: insensitive, '0': out of reach). Drag the ringed target to another node. Right: the entry for the node farthest from v against depth, for the original graph and both repairs. On the original graph the far clique enters only at r equal to the distance, with a value near 2·10⁻⁴, and grows slowly because every message crosses the single path. A virtual node joined to all 13 nodes brings every pair within two hops; FoSR adds edges between the two sides of the weakest cut, chosen from the second eigenvector of the normalised adjacency, and raises the spectral gap."
+      caption="Two 5-node cliques joined by a path of three nodes. Each node $u$ is labelled and coloured by $\log_{10} (\hat{A}^r)_{vu}$, the entry of the $r$-th power of the GCN matrix that bounds how much the input at $u$ can change the output of an $r$-layer network at the target node $v$ (pale: insensitive, '0': out of reach). Drag the ringed target to another node. Right: the entry for the node farthest from $v$ against depth, for the original graph and both repairs. On the original graph the far clique enters only at $r$ equal to the distance, with a value near $2 \cdot 10^{-4}$, and grows slowly because every message crosses the single path. A virtual node joined to all 13 nodes brings every pair within two hops; FoSR adds edges between the two sides of the weakest cut, chosen from the second eigenvector of the normalised adjacency, and raises the spectral gap."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
         <ResponsiveChart

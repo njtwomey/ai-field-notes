@@ -90,14 +90,14 @@ export function LengthBudget() {
         [
           lines([
             {
-              name: `capped, trained for accuracy (κ = ${formatNumber(verbose, { digits: 2 })})`,
+              name: `capped, trained for accuracy ($\\kappa$ = ${formatNumber(verbose, { digits: 2 })})`,
               x: study.verboseTokens,
               y: study.mixAccuracy,
               colour: t.tab3,
               width: 2,
             },
             {
-              name: `capped, trained with a length penalty (κ = ${formatNumber(concise, { digits: 2 })})`,
+              name: `capped, trained with a length penalty ($\\kappa$ = ${formatNumber(concise, { digits: 2 })})`,
               x: study.conciseTokens,
               y: study.mixAccuracy,
               colour: t.tab4,
@@ -130,11 +130,11 @@ export function LengthBudget() {
       width="fill"
       height="auto"
       title="Accuracy and cost under a thinking-token cap"
-      caption={`A simple model of a reasoning model. Each problem needs R thinking tokens before the model has its answer; ln R is normal with spread ${SPREAD} around the log of its class median. A trace that reaches R is right with probability 0.9; a trace cut off by the cap B before R ends in a guess, right with probability 0.1. After it has the answer the model keeps checking until κR, so a cap between R and κR saves tokens at no cost in accuracy. Left: accuracy against the cap for easy problems, hard problems and their mix. Right: the mix's accuracy against the mean tokens it spends, for the model trained for accuracy alone and for the same model after a length penalty shrank its overthinking factor κ. Drag the vertical line, or type a cap, to move the diamonds.`}
+      caption={`A simple model of a reasoning model. Each problem needs $R$ thinking tokens before the model has its answer; $\\ln R$ is normal with spread ${SPREAD} around the log of its class median. A trace that reaches $R$ is right with probability 0.9; a trace cut off by the cap $B$ before $R$ ends in a guess, right with probability 0.1. After it has the answer the model keeps checking until $\\kappa R$, so a cap between $R$ and $\\kappa R$ saves tokens at no cost in accuracy. Left: accuracy against the cap for easy problems, hard problems and their mix. Right: the mix's accuracy against the mean tokens it spends, for the model trained for accuracy alone and for the same model after a length penalty shrank its overthinking factor $\\kappa$. Drag the vertical line, or type a cap, to move the diamonds.`}
       controls={
         <>
           <NumberField
-            label="cap B (tokens)"
+            label="cap $B$ (tokens)"
             value={cap}
             onChange={(v) => set({ cap: v })}
             min={CAP_MIN}
@@ -172,7 +172,7 @@ export function LengthBudget() {
             ladder={[2000, 4000, 8000, 16000]}
           />
           <NumberField
-            label="overthinking factor κ, accuracy-only"
+            label="overthinking factor $\kappa$, accuracy-only"
             value={verbose}
             onChange={(v) => set({ verbose: Math.min(6, Math.max(1, v)) })}
             min={1}
@@ -180,7 +180,7 @@ export function LengthBudget() {
             step={0.1}
           />
           <NumberField
-            label="overthinking factor κ, length-penalised"
+            label="overthinking factor $\kappa$, length-penalised"
             value={concise}
             onChange={(v) => set({ concise: Math.min(6, Math.max(1, v)) })}
             min={1}
@@ -211,7 +211,7 @@ export function LengthBudget() {
               min={CAP_MIN}
               max={CAP_MAX}
               step={1}
-              label="cap B"
+              label="cap $B$"
             />
           }
         />

@@ -83,11 +83,11 @@ export function TeamScaling() {
       width="fill"
       height="auto"
       title="When more agents pay for themselves"
-      caption="A simple model of two kinds of task. On a depth task with one right answer, agents answer independently and take a majority vote; with probability ρ all of them share one answer, an error mode they have in common, so accuracy levels off below 1 at ρ p + (1 − ρ). On a breadth task of M subtopics, of which one context holds κ, an orchestrator splits the work among workers; accuracy rises until the workers cover every subtopic, then stays flat, below a single worker's accuracy of 0.9 by the chance that a result is lost in the handoff. Cost counts single-agent runs: voting pays one run per agent, and orchestration pays for the subtopics covered plus 0.2 of a run per worker for messages and summaries. Drag the vertical line to read off a team size."
+      caption="A simple model of two kinds of task. On a depth task with one right answer, agents answer independently, each right with probability $p$, and take a majority vote; with probability $\rho$ all of them share one answer, an error mode they have in common, so accuracy levels off below 1 at $\rho p + (1 - \rho)$. On a breadth task of $M$ subtopics, of which one context holds $\kappa$, an orchestrator splits the work among workers; accuracy rises until the workers cover every subtopic, then stays flat, below a single worker's accuracy of 0.9 by the chance that a result is lost in the handoff. Cost counts single-agent runs: voting pays one run per agent, and orchestration pays for the subtopics covered plus 0.2 of a run per worker for messages and summaries. Drag the vertical line to read off a team size."
       controls={
         <>
           <NumberField
-            label="one agent's accuracy p"
+            label="one agent's accuracy $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0.3}
@@ -96,7 +96,7 @@ export function TeamScaling() {
             ladder={[0.5, 0.7, 0.9]}
           />
           <NumberField
-            label="shared errors ρ"
+            label="shared errors $\rho$"
             value={correlation}
             onChange={(v) => set({ correlation: v })}
             min={0}
@@ -105,7 +105,7 @@ export function TeamScaling() {
             ladder={[0, 0.3, 0.6]}
           />
           <NumberField
-            label="subtopics M"
+            label="subtopics $M$"
             value={subtopics}
             onChange={(v) => set({ subtopics: v })}
             min={1}
@@ -115,7 +115,7 @@ export function TeamScaling() {
             ladder={[6, 12, 24]}
           />
           <NumberField
-            label="subtopics per context κ"
+            label="subtopics per context $\kappa$"
             value={capacity}
             onChange={(v) => set({ capacity: v })}
             min={1}
@@ -145,7 +145,7 @@ export function TeamScaling() {
           value: `accuracy ${formatNumber(here?.orchestratedAccuracy ?? 0)}, cost ${formatNumber(here?.orchestratedCost ?? 0)}`,
         },
         { label: 'breadth covered', value: formatNumber(here?.coverage ?? 0) },
-        { label: 'voting ceiling ρ p + (1 − ρ)', value: formatNumber(correlation * p + (1 - correlation)) },
+        { label: 'voting ceiling $\\rho p + (1 - \\rho)$', value: formatNumber(correlation * p + (1 - correlation)) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.2} build={buildAccuracy} overlay={handle} />

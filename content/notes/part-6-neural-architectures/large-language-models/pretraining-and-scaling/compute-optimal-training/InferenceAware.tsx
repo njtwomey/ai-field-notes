@@ -39,9 +39,9 @@ export function InferenceAware() {
       cartesian(
         [
           lines([
-            { name: 'training 6ND', x: curves.ns, y: curves.training, colour: t.tab0, width: 1.5, dash: 'dashed' },
+            { name: 'training $6ND$', x: curves.ns, y: curves.training, colour: t.tab0, width: 1.5, dash: 'dashed' },
             {
-              name: 'inference 2N × tokens served',
+              name: 'inference $2N$ × tokens served',
               x: curves.ns,
               y: curves.inference,
               colour: t.tab2,
@@ -82,11 +82,11 @@ export function InferenceAware() {
       width="fill"
       height="auto"
       title="Training for a lifetime of inference"
-      caption={`Every model size on the curve reaches the same loss: that of the compute-optimal model for a training budget C. A smaller model needs more training tokens to get there, so its training cost (dashed, 6ND) rises; every token it serves costs 2N FLOPs, so its inference cost falls. The diamond minimises the total. With no inference it is the compute-optimal size; the more tokens the model will serve, the smaller and longer-trained it should be. Drag the vertical line to read the cost of any size.`}
+      caption={`Every model size on the curve reaches the same loss: that of the compute-optimal model for a training budget $C$. A smaller model needs more training tokens to get there, so its training cost (blue dashed, $6ND$) rises; every token it serves costs $2N$ FLOPs, so its inference cost (green dashed) falls. The ink diamond minimises the total (orange). With no inference it is the compute-optimal size; the more tokens the model will serve, the smaller and longer-trained it should be. Drag the vertical line to read the cost of any size.`}
       controls={
         <>
           <NumberField
-            label="log₁₀ budget that sets the target loss (FLOPs)"
+            label="$\log_{10}$ budget that sets the target loss (FLOPs)"
             value={values.logC}
             onChange={(logC) => set({ logC: Math.min(25, Math.max(20, logC)) })}
             min={20}
@@ -94,7 +94,7 @@ export function InferenceAware() {
             step={0.1}
           />
           <NumberField
-            label="log₁₀ tokens served over the model's life"
+            label="$\log_{10}$ tokens served over the model's life"
             value={values.logInference}
             onChange={(logInference) => set({ logInference: Math.min(15, Math.max(9, logInference)) })}
             min={9}
@@ -134,7 +134,7 @@ export function InferenceAware() {
             onChange={(v) => set({ logN: Number(Math.log10(v).toFixed(2)) })}
             min={1e8}
             max={1e12}
-            label="N"
+            label="$N$"
           />
         }
       />

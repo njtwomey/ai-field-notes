@@ -50,11 +50,11 @@ export function DraftAcceptance() {
     (fig: Figure) =>
       cartesian(
         [
-          columns([{ x: TOKENS, height: r.p, width: 0.8, name: 'target p', colour: tk.muted, opacity: 1 }]),
+          columns([{ x: TOKENS, height: r.p, width: 0.8, name: 'target $p$', colour: tk.muted, opacity: 1 }]),
           columns([
-            { x: TOKENS, height: r.accepted, width: 0.8, name: 'accepted min(p, q)', colour: tk.tab0, opacity: 1 },
+            { x: TOKENS, height: r.accepted, width: 0.8, name: 'accepted $\\min(p, q)$', colour: tk.tab0, opacity: 1 },
           ]),
-          points([{ name: 'draft q', x: TOKENS, y: r.q, colour: tk.tab1, size: 8 }]),
+          points([{ name: 'draft $q$', x: TOKENS, y: r.q, colour: tk.tab1, size: 8 }]),
         ],
         {
           figure: fig,
@@ -89,7 +89,7 @@ export function DraftAcceptance() {
             log
           />
           <NumberField
-            label="draft length γ"
+            label="draft length $\gamma$"
             value={state.gamma}
             onChange={(gamma) => set({ gamma })}
             min={1}
@@ -97,7 +97,7 @@ export function DraftAcceptance() {
             integer
           />
           <NumberField
-            label="draft cost c"
+            label="draft cost $c$"
             value={state.cost}
             onChange={(cost) => set({ cost })}
             min={0}
@@ -107,10 +107,10 @@ export function DraftAcceptance() {
           />
         </>
       }
-      caption="The target model's next-token distribution p (grey bars) and a draft model's q (points). A drafted token is kept with probability min(1, p/q), so the coloured part of each bar, min(p, q), is the probability that the step proposes and keeps that token. The grey remainder, max(0, p − q), is where the correction step resamples after a rejection. Together they rebuild p exactly. Draft error perturbs the draft's logits; draft temperature makes it over- or under-confident. Draft cost c is the price of one draft call as a fraction of a target call."
+      caption="The target model's next-token distribution $p$ (grey bars) and a draft model's $q$ (orange points). A drafted token is kept with probability $\min(1, p/q)$, so the blue part of each bar, $\min(p, q)$, is the probability that the step proposes and keeps that token. The grey remainder, $\max(0, p - q)$, is where the correction step resamples after a rejection. Together they rebuild $p$ exactly. Draft error perturbs the draft's logits; draft temperature makes it over- or under-confident. Draft cost $c$ is the price of one draft call as a fraction of a target call."
       readouts={[
-        { label: 'acceptance rate α = Σ min(p, q)', value: formatNumber(a) },
-        { label: 'total variation 1 − α', value: formatNumber(r.tv) },
+        { label: 'acceptance rate $\\alpha = \\sum \\min(p, q)$', value: formatNumber(a) },
+        { label: 'total variation $1 - \\alpha$', value: formatNumber(r.tv) },
         { label: 'expected tokens per target call', value: formatNumber(perCall) },
         { label: 'expected speed-up', value: formatNumber(speedUp) },
       ]}

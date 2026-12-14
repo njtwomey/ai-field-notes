@@ -177,23 +177,30 @@ export function SpatialBias() {
       controls={
         <>
           <NumberField
-            label="bias slope β"
+            label="bias slope $\beta$"
             value={state.beta}
             onChange={(v) => set({ beta: v })}
             min={0}
             max={6}
             step={0.1}
           />
-          <Toggle label="content scores qᵢᵀkⱼ/√d" value={state.content} onChange={(v) => set({ content: v })} />
+          <Toggle
+            label="content scores $q_i^\top k_j / \sqrt{d}$"
+            value={state.content}
+            onChange={(v) => set({ content: v })}
+          />
         </>
       }
       readouts={[
-        { label: 'bias b(φ) for φ = 0 … 5', value: result.table.map((b) => formatNumber(b)).join(', ') },
+        {
+          label: 'bias $b(\\varphi)$ for $\\varphi = 0, \\dots, 5$',
+          value: result.table.map((b) => formatNumber(b)).join(', '),
+        },
         { label: `weight of node ${i} on itself and its neighbours`, value: formatNumber(near) },
         { label: `weight of node ${i} on nodes 3 or more hops away`, value: formatNumber(far) },
         { label: 'entropy of the row (nats; uniform = 2.08)', value: formatNumber(entropy) },
       ]}
-      caption="A 6-cycle with a two-node tail, so shortest-path distances run from 0 to 5. Every node attends to every node; the score of the pair (i, j) is the content term qᵢᵀkⱼ/√d plus a bias b(φ) that depends only on their distance φ: zero up to one hop and −β per extra hop. Left: the graph, each node coloured and labelled by the attention weight the query node i puts on it; drag the ringed query to another node. Right: the whole 8 × 8 attention matrix, one row per query. At β = 0 the graph plays no part and the weights follow the features alone. As β grows, weight moves onto each node's 1-hop neighbourhood, and for large β the layer becomes attention restricted to neighbours, as in a graph attention network. Switch the content scores off to see the bias alone."
+      caption="A 6-cycle with a two-node tail, so shortest-path distances run from 0 to 5. Every node attends to every node; the score of the pair $(i, j)$ is the content term $q_i^\top k_j / \sqrt{d}$ plus a bias $b(\varphi)$ that depends only on their distance $\varphi$: zero up to one hop and $-\beta$ per extra hop. Left: the graph, each node coloured and labelled by the attention weight the query node $i$ puts on it; drag the ringed query to another node. Right: the whole 8 × 8 attention matrix, one row per query. At $\beta = 0$ the graph plays no part and the weights follow the features alone. As $\beta$ grows, weight moves onto each node's 1-hop neighbourhood, and for large $\beta$ the layer becomes attention restricted to neighbours, as in a graph attention network. Switch the content scores off to see the bias alone."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
         <ResponsiveChart

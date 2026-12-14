@@ -18,9 +18,9 @@ const LAYERS = Array.from({ length: DEPTH + 1 }, (_, k) => k)
 const JK_L2 = 2
 
 const SERIES: { key: Exclude<PropagationVariant, 'pairnorm'> | 'jk'; name: string; slot: number }[] = [
-  { key: 'plain', name: 'plain Â H', slot: 0 },
-  { key: 'residual', name: 'residual ½(H + Â H)', slot: 1 },
-  { key: 'initial-residual', name: 'initial residual (GCNII, W = I)', slot: 2 },
+  { key: 'plain', name: 'plain $\\hat{A} H$', slot: 0 },
+  { key: 'residual', name: 'residual $\\tfrac{1}{2}(H + \\hat{A} H)$', slot: 1 },
+  { key: 'initial-residual', name: 'initial residual (GCNII, $W = I$)', slot: 2 },
   { key: 'dropedge', name: 'DropEdge', slot: 3 },
   { key: 'jk', name: 'jumping knowledge (concat)', slot: 4 },
 ]
@@ -119,7 +119,7 @@ export function DepthRemedies() {
       controls={
         <>
           <NumberField
-            label="initial-residual weight α"
+            label="initial-residual weight $\alpha$"
             value={state.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -158,7 +158,7 @@ export function DepthRemedies() {
         label: `${s.name}: accuracy at L = 4 / 64`,
         value: `${at(s.key, 4)} / ${at(s.key, 64)}`,
       }))}
-      caption="The planted-partition graph of the oversmoothing note: 40 nodes in two communities, 2-D features, 8 labelled nodes. Each stack applies L weight-free layers; a ridge readout fitted to the labelled nodes scores the last layer on the other 32 (penalty 0.05; the jumping-knowledge readout sees all L + 1 layers side by side and uses penalty 2, since it fits L + 1 times as many weights). Left: accuracy against depth. Right: the Dirichlet energy of the last layer on a log scale (jumping knowledge has no single last layer). The averaged residual and DropEdge decay more slowly than the plain stack but reach the same collapse. The initial residual converges to personalised PageRank features, whose energy levels off, so its accuracy stays flat at any depth. Set α to 0 to recover the plain stack and to 1 to ignore the graph."
+      caption="The planted-partition graph of the oversmoothing note: 40 nodes in two communities, 2-D features, 8 labelled nodes. Each stack applies $L$ weight-free layers; a ridge readout fitted to the labelled nodes scores the last layer on the other 32 (penalty 0.05; the jumping-knowledge readout sees all $L + 1$ layers side by side and uses penalty 2, since it fits $L + 1$ times as many weights). Left: accuracy against depth. Right: the Dirichlet energy of the last layer on a log scale (jumping knowledge has no single last layer). The averaged residual and DropEdge decay more slowly than the plain stack but reach the same collapse. The initial residual converges to personalised PageRank features, whose energy levels off, so its accuracy stays flat at any depth. Set $\alpha$ to 0 to recover the plain stack and to 1 to ignore the graph."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 320} build={buildAccuracy} />

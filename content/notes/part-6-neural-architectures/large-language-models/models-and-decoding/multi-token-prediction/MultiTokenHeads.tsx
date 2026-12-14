@@ -89,11 +89,11 @@ export function MultiTokenHeads() {
       width="fill"
       height="auto"
       title="Heads that look further ahead, and the drafts they make"
-      caption="The text is a stream of nursery-rhyme words drawn at random with their frequencies. Head k predicts the character k places ahead from the last c characters, estimated by counting on 4000 training words; losses are measured on 600 held-out words. Top: the loss grows with the offset, because the further character depends on more unseen choices, and beyond a word or so it is no better than ignoring the context (dashed line; far heads overshoot it slightly because their counts are sparse). Drag the vertical line to choose how many heads K the model has. Bottom: greedy self-speculative decoding with K heads. Each forward pass emits the main head's token plus the other heads' drafts up to the first one that disagrees with the main head's own greedy continuation. Tokens per pass grow quickly for the first few heads and then flatten, because a draft is only useful if every draft before it was accepted."
+      caption="The text is a stream of nursery-rhyme words drawn at random with their frequencies. Head $k$ predicts the character $k$ places ahead from the last $c$ characters, estimated by counting on 4000 training words; losses are measured on 600 held-out words. Top: the loss grows with the offset, because the further character depends on more unseen choices, and beyond a word or so it is no better than ignoring the context (dashed line; far heads overshoot it slightly because their counts are sparse). Drag the vertical line to choose how many heads $K$ the model has. Bottom: greedy self-speculative decoding with $K$ heads. Each forward pass emits the main head's token plus the other heads' drafts up to the first one that disagrees with the main head's own greedy continuation. Tokens per pass grow quickly for the first few heads and then flatten, because a draft is only useful if every draft before it was accepted."
       controls={
         <>
           <NumberField
-            label="characters of context c"
+            label="characters of context $c$"
             value={context}
             onChange={(v) => set({ context: v })}
             min={1}
@@ -103,7 +103,7 @@ export function MultiTokenHeads() {
             ladder={[2, 4, 6]}
           />
           <NumberField
-            label="number of heads K"
+            label="number of heads $K$"
             value={heads}
             onChange={(v) => set({ heads: v })}
             min={1}

@@ -66,16 +66,16 @@ export function NextTokenSampler() {
       controls={
         <>
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={t}
             onChange={(v) => set({ logT: Math.log10(v) })}
             min={0.1}
             max={10 ** 0.5}
             log
           />
-          <NumberField label="top-k" value={state.k} onChange={(k) => set({ k })} min={1} max={V} integer />
+          <NumberField label="top-$k$" value={state.k} onChange={(k) => set({ k })} min={1} max={V} integer />
           <NumberField
-            label="top-p"
+            label="top-$p$"
             value={state.topP}
             onChange={(topP) => set({ topP })}
             min={0.05}
@@ -84,7 +84,7 @@ export function NextTokenSampler() {
           />
         </>
       }
-      caption="Thirty candidate next tokens, ordered by the model's logit. Grey bars are the softmax at temperature T. Top-k keeps the k most probable tokens and top-p keeps the smallest set whose probability reaches p; the coloured bars are what remains after both, renormalised to sum to one. Low temperature concentrates mass on the first token; high temperature flattens the tail, and the truncations cut it off again."
+      caption="Thirty candidate next tokens, ordered by the model's logit. Grey bars are the softmax at temperature $T$. Top-$k$ keeps the $k$ most probable tokens and top-$p$ keeps the smallest set whose probability reaches $p$; the coloured bars are what remains after both, renormalised to sum to one. Low temperature concentrates mass on the first token; high temperature flattens the tail, and the truncations cut it off again."
 
       readouts={[
         { label: 'tokens kept', value: String(r.kept) },

@@ -83,7 +83,7 @@ export function HonestPenalty() {
       controls={
         <>
           <NumberField
-            label="billing messages, k of 10"
+            label="billing messages, $k$ of 10"
             value={k}
             onChange={(v) => set({ k: v })}
             min={0}
@@ -93,7 +93,7 @@ export function HonestPenalty() {
           <Select label="penalty" value={rule} options={RULES} onChange={(r) => set({ rule: r })} />
         </>
       }
-      caption="Ten messages look the same to the model, and k of them really are billing. Whatever the model says for one, it says for all ten. Drag the marker to choose what it says. With log loss or squared error the penalty is lowest exactly at k/10: the honest answer wins, not certainty. With a right-or-wrong penalty the lowest point is always at 0 or 1, so a model trained that way learns to sound certain."
+      caption="Ten messages look the same to the model, and $k$ of them really are billing. Whatever the model says for one, it says for all ten. Drag the marker to choose what it says. With log loss or squared error the penalty is lowest exactly at $k/10$: the honest answer wins, not certainty. With a right-or-wrong penalty the lowest point is always at 0 or 1, so a model trained that way learns to sound certain."
       readouts={[
         { label: 'model says', value: formatNumber(p) },
         { label: 'penalty', value: formatNumber(now) },

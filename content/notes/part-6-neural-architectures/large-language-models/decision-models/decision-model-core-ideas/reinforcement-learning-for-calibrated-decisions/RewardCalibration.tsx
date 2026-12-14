@@ -96,8 +96,8 @@ function train(reward: Reward, lr: number, steps: number, seed: number): Float64
 
 const REWARDS: { value: Reward; label: string }[] = [
   { value: 'correct', label: 'correct answer: 1, else 0' },
-  { value: 'coupled', label: 'correct − (π(a) − correct)²' },
-  { value: 'proper', label: '2 × correct − ‖π‖²' },
+  { value: 'coupled', label: '$\\text{correct} - (\\pi(a) - \\text{correct})^2$' },
+  { value: 'proper', label: '$2 \\times \\text{correct} - \\lVert \\pi \\rVert^2$' },
   { value: 'supervised', label: 'supervised log loss' },
 ]
 
@@ -140,9 +140,9 @@ export function RewardCalibration() {
       cartesian(
         [
           lines([
-            { name: 'true probability p', x: GRID, y: TRUE_CURVE, colour: t.muted, width: 2 },
+            { name: 'true probability $p$', x: GRID, y: TRUE_CURVE, colour: t.muted, width: 2 },
             { name: "the reward's optimum", x: GRID, y: optimum, colour: t.tab1, width: 2 },
-            { name: 'model π', x: GRID, y: policy, colour: t.tab0, width: 2 },
+            { name: 'model $\\pi$', x: GRID, y: policy, colour: t.tab0, width: 2 },
           ]),
         ],
         {
@@ -160,7 +160,7 @@ export function RewardCalibration() {
       height="auto"
       title="Which rewards keep a decision calibrated"
       playback={playback}
-      caption="A yes-or-no decision model π(yes | x) = σ(wx + b), trained by policy gradient. In each context it samples four answers, a checker says which are correct, and each answer's reward is compared with the others' (a group baseline). The muted curve is the true probability, 'the reward's optimum' is where the chosen reward's expected value peaks, and 'model π' is the model at the current step. The correctness reward alone pushes towards certainty. Adding the squared error of the model's own probability for the sampled answer still overshoots. Doubling the correctness reward and subtracting the sum of squared probabilities is the Brier score in expectation, and stays calibrated, as supervised log loss does."
+      caption="A yes-or-no decision model $\pi(\text{yes} \mid x) = \sigma(wx + b)$, trained by policy gradient. In each context it samples four answers, a checker says which are correct, and each answer's reward is compared with the others' (a group baseline). The grey curve is the true probability, 'the reward's optimum' (orange) is where the chosen reward's expected value peaks, and 'model $\pi$' (blue) is the model at the current step. The correctness reward alone pushes towards certainty. Adding the squared error of the model's own probability for the sampled answer still overshoots. Doubling the correctness reward and subtracting the sum of squared probabilities is the Brier score in expectation, and stays calibrated, as supervised log loss does."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -192,7 +192,7 @@ export function RewardCalibration() {
         { label: 'slope w', value: formatNumber(w) },
         { label: 'accuracy', value: formatNumber(acc / m) },
         { label: 'expected Brier', value: formatNumber(brier / m) },
-        { label: 'mean |π − p|', value: formatNumber(gap / m) },
+        { label: 'mean $|\\pi - p|$', value: formatNumber(gap / m) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.3} build={build} />

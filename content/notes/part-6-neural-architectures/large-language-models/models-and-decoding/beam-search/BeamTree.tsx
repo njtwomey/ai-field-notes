@@ -114,12 +114,12 @@ export function BeamTree() {
       height="auto"
       title="Beam search on a four-token bigram model"
       playback={playback}
-      caption="The toy model of the worked example: tokens A, B, C and ⟨end⟩, which also starts the sequence. Each column is a step. Every live hypothesis is extended by all four tokens; the B best candidates by score are kept (blue) and the rest are pruned (grey, dashed). A candidate that ends with ⟨end⟩ is retired as finished (orange). The ink line is the best finished hypothesis so far, and the green dashed line is greedy decoding. With B = 1 beam search is greedy decoding; with B = 2 it finds B C ⟨end⟩ (probability 0.192) where greedy finds A B C ⟨end⟩ (0.084). Raise B to 4 to keep A ⟨end⟩, which outranks the longer A B C ⟨end⟩ on raw log-probability; a length penalty α = 1 reverses that order. Candidates below a log-probability of −7 are not drawn."
+      caption="The toy model of the worked example: tokens A, B, C and ⟨end⟩, which also starts the sequence. Each column is a step. Every live hypothesis is extended by all four tokens; the $B$ best candidates by score are kept (blue) and the rest are pruned (grey, dashed). A candidate that ends with ⟨end⟩ is retired as finished (orange). The ink line is the best finished hypothesis so far, and the green dashed line is greedy decoding. With $B = 1$ beam search is greedy decoding; with $B = 2$ it finds B C ⟨end⟩ (probability 0.192) where greedy finds A B C ⟨end⟩ (0.084). Raise $B$ to 4 to keep A ⟨end⟩, which outranks the longer A B C ⟨end⟩ on raw log-probability; a length penalty $\alpha = 1$ reverses that order. Candidates below a log-probability of −7 are not drawn."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="beam width B"
+              label="beam width $B$"
               value={width}
               onChange={(v) => set({ width: v })}
               min={1}
@@ -129,7 +129,7 @@ export function BeamTree() {
               ladder={[1, 2, 3, 4]}
             />
             <NumberField
-              label="length penalty α"
+              label="length penalty $\alpha$"
               value={alpha}
               onChange={(v) => set({ alpha: v })}
               min={0}

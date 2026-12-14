@@ -33,8 +33,8 @@ const rms = (a: readonly number[], b: readonly number[]) =>
 
 type Kind = 'ideal' | 'heat'
 const KINDS: { value: Kind; label: string }[] = [
-  { value: 'ideal', label: 'ideal low-pass 1[λ ≤ λc]' },
-  { value: 'heat', label: 'heat kernel exp(−λ/λc)' },
+  { value: 'ideal', label: 'ideal low-pass $1[\\lambda \\le \\lambda_c]$' },
+  { value: 'heat', label: 'heat kernel $\\exp(-\\lambda/\\lambda_c)$' },
 ]
 const gain = (kind: Kind, cutoff: number, lambda: number) =>
   kind === 'ideal' ? (lambda <= cutoff ? 1 : 0) : Math.exp(-lambda / cutoff)
@@ -94,7 +94,10 @@ export function LowPassFilter() {
     [t],
   )
   const buildNoisy = useMemo(() => signalChart(noisy, 'noisy signal x'), [signalChart, noisy])
-  const buildFiltered = useMemo(() => signalChart(filtered, 'filtered signal U g(Λ) Uᵀ x'), [signalChart, filtered])
+  const buildFiltered = useMemo(
+    () => signalChart(filtered, 'filtered signal $U g(\\Lambda) U^\\top x$'),
+    [signalChart, filtered],
+  )
   const buildCoefficients = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -108,8 +111,8 @@ export function LowPassFilter() {
         {
           figure: fig,
           title: 'graph Fourier coefficients',
-          x: { label: 'eigenvalue λ', limits: LAMBDA_LIMITS },
-          y: { label: '|x̂ₖ|', limits: [0, coefficientTop] },
+          x: { label: 'eigenvalue $\\lambda$', limits: LAMBDA_LIMITS },
+          y: { label: '$|\\hat{x}_k|$', limits: [0, coefficientTop] },
         },
       ),
     [noisyHat, filteredHat, coefficientTop, t],
@@ -118,14 +121,14 @@ export function LowPassFilter() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'g(λ)', x: GRID, y: GRID.map((l) => gain(kind, cutoff, l)), colour: t.tab0 }]),
+          lines([{ name: '$g(\\lambda)$', x: GRID, y: GRID.map((l) => gain(kind, cutoff, l)), colour: t.tab0 }]),
           rug(EIGENVALUES, { colour: t.muted }),
         ],
         {
           figure: fig,
           title: 'filter gain',
-          x: { label: 'eigenvalue λ', limits: LAMBDA_LIMITS },
-          y: { label: 'gain g(λ)', limits: [-0.05, 1.1] },
+          x: { label: 'eigenvalue $\\lambda$', limits: LAMBDA_LIMITS },
+          y: { label: 'gain $g(\\lambda)$', limits: [-0.05, 1.1] },
         },
       ),
     [kind, cutoff, t],
@@ -139,7 +142,7 @@ export function LowPassFilter() {
       controls={
         <>
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -157,7 +160,7 @@ export function LowPassFilter() {
           />
           <Select label="filter" value={kind} options={KINDS} onChange={(v) => set({ kind: v })} />
           <NumberField
-            label="cut-off λc"
+            label="cut-off $\lambda_c$"
             value={cutoff}
             onChange={(v) => set({ cutoff: snapCutoff(v) })}
             min={0.05}
@@ -166,7 +169,7 @@ export function LowPassFilter() {
           />
         </>
       }
-      caption={`A smooth signal on the ${N}-node graph plus Gaussian noise of standard deviation σ (top left). The filter computes the graph Fourier coefficients x̂ = Uᵀx, multiplies coefficient k by the gain g(λₖ), and transforms back (top right). Bottom left: the size of each coefficient at its eigenvalue, for the noisy signal (grey), after filtering (coloured) and for the clean signal (dots). The clean signal's energy sits almost entirely in the two lowest non-constant frequencies; the noise spreads evenly over all ${N}. Bottom right: the gain; drag the vertical line to move the cut-off λc. A cut-off just above the smooth part removes most of the noise; a cut-off of 0 keeps only the mean, and one beyond the largest eigenvalue keeps everything.`}
+      caption={`A smooth signal on the ${N}-node graph plus Gaussian noise of standard deviation $\\sigma$ (top left). The filter computes the graph Fourier coefficients $\\hat{x} = U^\\top x$, multiplies coefficient $k$ by the gain $g(\\lambda_k)$, and transforms back (top right). Bottom left: the size of each coefficient at its eigenvalue, for the noisy signal (grey), after filtering (blue) and for the clean signal (ink dots). The clean signal's energy sits almost entirely in the two lowest non-constant frequencies; the noise spreads evenly over all ${N}. Bottom right: the gain; drag the vertical line to move the cut-off $\\lambda_c$. A cut-off just above the smooth part removes most of the noise; a cut-off of 0 keeps only the mean, and one beyond the largest eigenvalue keeps everything.`}
       readouts={[
         { label: 'RMS error, noisy signal', value: formatNumber(Number(rms(noisy, CLEAN).toPrecision(3))) },
         { label: 'RMS error, filtered', value: formatNumber(Number(rms(filtered, CLEAN).toPrecision(3))) },
@@ -189,7 +192,7 @@ export function LowPassFilter() {
               min={0.05}
               max={7.5}
               step={0.05}
-              label="λc"
+              label="$\lambda_c$"
             />
           }
         />

@@ -37,7 +37,10 @@ export function NextCharacterLoss() {
             ticks: { interval: 1 },
             format: (v: number) => (Number.isInteger(v) ? showChar(result.chars[v] ?? '') : ''),
           },
-          y: { label: '−log₂ p(character | earlier ones), bits', limits: [0, Math.max(6, ...bits) * 1.05] },
+          y: {
+            label: '$-\\log_2 p(\\text{character} \\mid \\text{earlier ones})$, bits',
+            limits: [0, Math.max(6, ...bits) * 1.05],
+          },
         },
       ),
     [xs, bits, mean, result, t],

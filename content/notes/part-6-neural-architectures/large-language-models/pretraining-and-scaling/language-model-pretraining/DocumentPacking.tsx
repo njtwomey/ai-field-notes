@@ -115,7 +115,7 @@ export function DocumentPacking() {
       width="fill"
       height="auto"
       title="Packing documents into training sequences"
-      caption={`Three documents A, B and C of 5, 8 and 11 tokens (the last token of each is its end-of-document token) packed into sequences of 8 tokens. Concatenating and splitting wastes no positions but cuts documents, so some tokens are predicted without the start of their own document. Best-fit packing cuts only what is longer than a sequence; padding each document wastes positions. Right: the attention mask of the chosen sequence. A plain causal mask lets a token attend to the end of an unrelated document (faint cells); the document mask blocks it.`}
+      caption={`Three documents A, B and C of 5, 8 and 11 tokens (the last token of each is its end-of-document token) packed into sequences of 8 tokens. Concatenating and splitting wastes no positions but cuts documents, so some tokens are predicted without the start of their own document. Best-fit packing cuts only what is longer than a sequence; padding each document wastes positions. Left: the packed sequences, one row each, with every token coloured by its document. Right: the attention mask of the chosen sequence. A plain causal mask lets a token attend to the end of an unrelated document (faint cells); the document mask blocks it.`}
       controls={
         <>
           <Choice

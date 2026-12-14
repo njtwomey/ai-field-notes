@@ -65,7 +65,7 @@ export function StepValues() {
       width="fill"
       height="auto"
       title="Step labels from rollouts"
-      caption="A solution of several steps is sampled; the chosen step is wrong and every other step is right. From a correct prefix the generator writes a correct next step with probability q; a prefix with an error finishes correct only by recovery. Grey: the true chance that a continuation of each prefix reaches the right answer. Blue: its estimate from the rollouts, the soft label of Math-Shepherd; the hard label is 1 when any rollout succeeds. Orange: the trace's own outcome given to every step, which is all an outcome reward provides. With few rollouts the estimates are noisy and the hard label can call the wrong step good; change the rollout seed to draw again."
+      caption="A solution of several steps is sampled; the chosen step is wrong and every other step is right. From a correct prefix the generator writes a correct next step with probability $q$; a prefix with an error finishes correct only by recovery. Grey: the true chance that a continuation of each prefix reaches the right answer. Blue: its estimate from the rollouts, the soft label of Math-Shepherd; the hard label is 1 when any rollout succeeds. Orange: the trace's own outcome given to every step, which is all an outcome reward provides. With few rollouts the estimates are noisy and the hard label can call the wrong step good; change the rollout seed to draw again."
       controls={
         <>
           <NumberField
@@ -79,7 +79,7 @@ export function StepValues() {
           />
           <Select label="wrong step" value={wrongStep} options={wrongOptions} onChange={(v) => set({ wrongStep: v })} />
           <NumberField
-            label="step accuracy q"
+            label="step accuracy $q$"
             value={stepAccuracy}
             onChange={(v) => set({ stepAccuracy: Math.min(1, Math.max(0.05, v)) })}
             min={0.05}

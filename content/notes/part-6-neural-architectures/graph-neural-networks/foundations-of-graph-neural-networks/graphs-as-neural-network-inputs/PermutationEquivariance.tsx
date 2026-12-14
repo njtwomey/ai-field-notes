@@ -142,14 +142,14 @@ export function PermutationEquivariance() {
           matrixLayer(now.a, {
             ramp: SEQUENTIAL,
             range: [0, 1],
-            label: 'Aᵢⱼ',
+            label: '$A_{ij}$',
             cellText: (v, i, j) => `A${i + 1},${j + 1} = ${v}`,
           }),
           lines([{ ...CELL_EDGES, colour: t.muted, width: 1 }]),
         ],
         {
           figure: fig,
-          title: 'adjacency matrix A',
+          title: 'adjacency matrix $A$',
           aspect: 'equal',
           legend: false,
           x: columnAxis(N, 'column j', 1),
@@ -198,10 +198,10 @@ export function PermutationEquivariance() {
           integer
         />
       }
-      caption={`One graph on ${N} nodes with 2-dimensional features, under a labelling chosen by the relabelling number (0 keeps the labels of the worked example). Top left: the graph, each node at a fixed place, numbered by its current label and coloured by the output of one graph convolution (A + I)XW. Top right: the adjacency matrix in the current labelling; it changes with every relabelling. Bottom: the outputs at each label (bars) and the original outputs moved to the nodes' new labels (dots). The graph convolution's bars always sit on the dots: it is permutation equivariant. A perceptron on the flattened adjacency matrix and features has fixed weights per position, so its outputs change when the same graph is listed in another order.`}
+      caption={`One graph on ${N} nodes with 2-dimensional features, under a labelling chosen by the relabelling number (0 keeps the labels of the worked example). Top left: the graph, each node at a fixed place, numbered by its current label and coloured by the output of one graph convolution $(A + I)XW$. Top right: the adjacency matrix in the current labelling; it changes with every relabelling. Bottom: the outputs at each label (bars) and the original outputs moved to the nodes' new labels (ink dots). The graph convolution's bars always sit on the dots: it is permutation equivariant. A perceptron on the flattened adjacency matrix and features has fixed weights per position, so its outputs change when the same graph is listed in another order.`}
       readouts={[
-        { label: 'GCN: max |F(PX, PAPᵀ) − P F(X, A)|', value: formatNumber(gap(now.gcn, expectedGcn)) },
-        { label: 'MLP: max |F(PX, PAPᵀ) − P F(X, A)|', value: formatNumber(gap(now.mlp, expectedMlp)) },
+        { label: 'GCN: $\\max |F(PX, PAP^\\top) - P F(X, A)|$', value: formatNumber(gap(now.gcn, expectedGcn)) },
+        { label: 'MLP: $\\max |F(PX, PAP^\\top) - P F(X, A)|$', value: formatNumber(gap(now.mlp, expectedMlp)) },
         { label: 'node order (labels 1–6 hold nodes)', value: order.map((v) => v + 1).join(' ') },
       ]}
     >

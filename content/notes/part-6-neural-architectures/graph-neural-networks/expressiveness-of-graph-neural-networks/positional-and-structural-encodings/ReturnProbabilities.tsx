@@ -63,7 +63,7 @@ export function ReturnProbabilities() {
         })
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'walk length k', limits: [0.5, state.steps + 0.5], ticks: { interval: 1 } },
+        x: { label: 'walk length $k$', limits: [0.5, state.steps + 0.5], ticks: { interval: 1 } },
         y: { label: 'return probability', limits: [0, 1] },
       })
     },
@@ -79,7 +79,7 @@ export function ReturnProbabilities() {
         <>
           <Select label="pair of graphs" value={state.pair} options={PAIR_OPTIONS} onChange={(v) => set({ pair: v })} />
           <NumberField
-            label="walk lengths K"
+            label="walk lengths $K$"
             value={state.steps}
             onChange={(v) => set({ steps: v })}
             min={1}
@@ -97,7 +97,7 @@ export function ReturnProbabilities() {
           value: r.differ > 0 ? String(r.differ) : `not within K = ${state.steps}`,
         },
       ]}
-      caption={`${pair.note} Each node's encoding is the probability that a random walk started there is back after k = 1, …, K steps, the diagonal of (D⁻¹A)ᵏ. Nodes with equal encodings share a colour and a number in both graphs, and each curve below shows one encoding. Odd walk lengths return only through odd cycles: the triangles show up at k = 3 and the five-membered rings of bicyclopentyl at k = 5. The two strongly regular graphs give every node the same curve.`}
+      caption={`${pair.note} Each node's encoding is the probability that a random walk started there is back after $k = 1, \\dots, K$ steps, the diagonal of $(D^{-1}A)^k$. Nodes with equal encodings share a colour and a number in both graphs, and each curve below shows one encoding. Odd walk lengths return only through odd cycles: the triangles show up at $k = 3$ and the five-membered rings of bicyclopentyl at $k = 5$. The two strongly regular graphs give every node the same curve.`}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 250} build={builds[0]} />

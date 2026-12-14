@@ -39,7 +39,13 @@ export function ComputeOptimal() {
       cartesian(
         [
           lines([
-            { name: 'budgets 10¹⁹ to 10²⁵ FLOPs', x: background.x, y: background.y, colour: t.muted, width: 1.5 },
+            {
+              name: 'budgets $10^{19}$ to $10^{25}$ FLOPs',
+              x: background.x,
+              y: background.y,
+              colour: t.muted,
+              width: 1.5,
+            },
             {
               name: 'compute-optimal frontier',
               x: FRONTIER.map((p) => p.n),
@@ -76,11 +82,11 @@ export function ComputeOptimal() {
       width="fill"
       height="auto"
       title="Compute-optimal model size"
-      caption={`Each curve holds the training compute C = 6ND fixed and trades parameters N against tokens D, using the Chinchilla loss law as refitted by Besiroglu et al. A small model sees many tokens but cannot use them; a large model sees too few. The diamond is the minimum, and the dashed line joins the minima of all budgets. Drag the vertical line to choose a model size: the readouts give its loss and the compute it would need to match the minimum. The defaults are the worked example: 10²³ FLOPs and a model four times smaller than optimal.`}
+      caption={`Each curve holds the training compute $C = 6ND$ fixed and trades parameters $N$ against tokens $D$, using the Chinchilla loss law as refitted by Besiroglu et al. A small model sees many tokens but cannot use them; a large model sees too few. The ink diamond is the minimum, and the dashed line joins the minima of all budgets. Drag the vertical line to choose a model size: the readouts give its loss and the compute it would need to match the minimum. The defaults are the worked example: $10^{23}$ FLOPs and a model four times smaller than optimal.`}
       controls={
         <>
           <NumberField
-            label="log₁₀ compute C (FLOPs)"
+            label="$\log_{10}$ compute $C$ (FLOPs)"
             value={values.logC}
             onChange={(logC) => set({ logC: Math.min(25, Math.max(19, logC)) })}
             min={19}
@@ -88,7 +94,7 @@ export function ComputeOptimal() {
             step={0.1}
           />
           <NumberField
-            label="log₁₀ parameters N"
+            label="$\log_{10}$ parameters $N$"
             value={values.logN}
             onChange={(logN) => set({ logN: Math.min(12, Math.max(7, logN)) })}
             min={7}
@@ -119,7 +125,7 @@ export function ComputeOptimal() {
             onChange={(v) => set({ logN: Number(Math.log10(v).toFixed(2)) })}
             min={1e7}
             max={1e12}
-            label="N"
+            label="$N$"
           />
         }
       />

@@ -86,11 +86,11 @@ export function VisualTokenBudget() {
       width="fill"
       height="auto"
       title="What one image costs the language model"
-      caption="A square image of side s cut into p × p patches gives ⌊s/p⌋² patch vectors. An MLP projector turns each into one token, so the count grows with the square of the side. Merging each block of m × m neighbouring patches into one vector before the projector divides the count by m². A resampler or Q-Former emits one token per learned query whatever the image size. The defaults are the worked example in the text: a 336 × 336 image, 14-pixel patches, 2 × 2 merging and 64 queries. Drag the vertical line to change the image side; the key-value cache readout is for a 7-billion-parameter decoder with 32 layers of width 4096 in 16-bit precision, 0.5 MiB per token."
+      caption="A square image of side $s$ cut into $p \times p$ patches gives $\lfloor s/p \rfloor^2$ patch vectors. An MLP projector turns each into one token, so the count grows with the square of the side. Merging each block of $m \times m$ neighbouring patches into one vector before the projector divides the count by $m^2$. A resampler or Q-Former emits one token per learned query whatever the image size. The defaults are the worked example in the text: a 336 × 336 image, 14-pixel patches, 2 × 2 merging and 64 queries. Drag the vertical line to change the image side; the key-value cache readout is for a 7-billion-parameter decoder with 32 layers of width 4096 in 16-bit precision, 0.5 MiB per token."
       controls={
         <>
           <NumberField
-            label="image side s (pixels)"
+            label="image side $s$ (pixels)"
             value={values.side}
             onChange={(v) => set({ side: v })}
             min={56}
@@ -99,7 +99,7 @@ export function VisualTokenBudget() {
             integer
           />
           <NumberField
-            label="patch side p (pixels)"
+            label="patch side $p$ (pixels)"
             value={values.patch}
             onChange={(v) => set({ patch: v })}
             min={8}
@@ -108,7 +108,7 @@ export function VisualTokenBudget() {
             integer
           />
           <NumberField
-            label="merge block m"
+            label="merge block $m$"
             value={values.merge}
             onChange={(v) => set({ merge: v })}
             min={1}
@@ -117,7 +117,7 @@ export function VisualTokenBudget() {
             integer
           />
           <NumberField
-            label="learned queries M"
+            label="learned queries $M$"
             value={values.queries}
             onChange={(v) => set({ queries: v })}
             min={8}

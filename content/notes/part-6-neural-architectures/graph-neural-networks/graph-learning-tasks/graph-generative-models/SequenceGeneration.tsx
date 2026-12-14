@@ -159,7 +159,7 @@ export function SequenceGeneration() {
         ],
         {
           figure: fig,
-          title: 'adjacency sequence S (lower triangle)',
+          title: 'adjacency sequence $S$ (lower triangle)',
           legend: false,
           x: columnAxis(n, 'earlier position j'),
           y: matrixAxis(n, 'position i'),
@@ -202,11 +202,11 @@ export function SequenceGeneration() {
           </div>
         </>
       }
-      caption={`An autoregressive generator such as GraphRNN builds a graph by adding nodes in some order; with each new node it decides, for every node already placed, whether to join them. The decisions for node i form row i of the lower triangle of the adjacency matrix in that order (right; filled cells are edges, empty cells non-edges, unfilled rows still to come). Left: the graph so far, with the newest node's edges drawn thick and nodes still to come muted. Under a breadth-first ordering every edge reaches back at most M positions (the dashed line marks the band), so the generator only has to predict the last M entries of each row; under a random ordering edges reach anywhere and M grows towards n − 1. Step through the construction with the player; change the graph, the ordering, the root or the seed.`}
+      caption={`An autoregressive generator such as GraphRNN builds a graph by adding nodes in some order; with each new node it decides, for every node already placed, whether to join them. The decisions for node $i$ form row $i$ of the lower triangle of the adjacency matrix in that order (right; filled cells are edges, empty cells non-edges, unfilled rows still to come). Left: the graph so far, with the newest node's edges drawn thick and nodes still to come muted. Under a breadth-first ordering every edge reaches back at most $M$ positions (the dashed line marks the band), so the generator only has to predict the last $M$ entries of each row; under a random ordering edges reach anywhere and $M$ grows towards $n - 1$. Step through the construction with the player; change the graph, the ordering, the root or the seed.`}
       readouts={[
         { label: 'newest node', value: placed > 0 ? `${newest} (position ${placed - 1})` : '·' },
         { label: 'its edges back to positions', value: added.length ? added.join(', ') : 'none' },
-        { label: 'bandwidth M of this ordering', value: String(bandwidth) },
+        { label: 'bandwidth $M$ of this ordering', value: String(bandwidth) },
         {
           label: 'entries to predict: all, within the band',
           value: `${(n * (n - 1)) / 2}, ${Array.from({ length: n }, (_, i) => Math.min(i, bandwidth)).reduce((a, b) => a + b, 0)}`,

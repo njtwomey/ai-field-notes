@@ -241,7 +241,7 @@ export function DecodingStrategiesExplorer() {
       height="auto"
       title="Decoding strategies compared step by step"
       playback={playback}
-      caption="Interactive generation from prompt 'mary had a ' over a 4-gram Kneser–Ney language model. For sampling: grey bars represent raw model probabilities; coloured bars show the truncated, temperature-scaled sampling distribution. For beam search: tracked paths with pruned candidates."
+      caption="Generation from the prompt 'mary had a ' by a character 4-gram Kneser–Ney model of the nursery rhymes. Step through the generated tokens with the player. Under sampling and greedy decoding the chart shows the next-token distribution: grey bars are the raw model probabilities, blue bars the distribution left after temperature, top-$p$ and top-$k$, and the dashed line the token chosen. Under beam search the chart shows the hypotheses by rank at each step: kept paths in blue, pruned candidates in grey and the best hypothesis in ink."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -249,7 +249,7 @@ export function DecodingStrategiesExplorer() {
             {strategy === 'sampling' && (
               <>
                 <NumberField
-                  label="Temperature T"
+                  label="Temperature $T$"
                   value={temperature}
                   onChange={(v) => set({ temperature: v })}
                   min={0.2}
@@ -258,7 +258,7 @@ export function DecodingStrategiesExplorer() {
                   ladder={[0.5, 0.8, 1.0, 1.2]}
                 />
                 <NumberField
-                  label="Nucleus top-p"
+                  label="Nucleus top-$p$"
                   value={topP}
                   onChange={(v) => set({ topP: v })}
                   min={0.1}
@@ -267,7 +267,7 @@ export function DecodingStrategiesExplorer() {
                   ladder={[0.5, 0.8, 0.9, 1.0]}
                 />
                 <NumberField
-                  label="Top-k (0 = off)"
+                  label="Top-$k$ (0 = off)"
                   value={topK}
                   onChange={(v) => set({ topK: v })}
                   min={0}

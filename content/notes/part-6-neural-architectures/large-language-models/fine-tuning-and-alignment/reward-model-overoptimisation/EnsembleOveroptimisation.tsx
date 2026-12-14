@@ -26,14 +26,14 @@ import {
 
 type Proxy = 'linear' | 'quadratic'
 const PROXIES: { value: Proxy; label: string }[] = [
-  { value: 'linear', label: 'linear in x₁, x₂ (misspecified)' },
-  { value: 'quadratic', label: 'quadratic in x₁, x₂ (can match gold)' },
+  { value: 'linear', label: 'linear in $x_1, x_2$ (misspecified)' },
+  { value: 'quadratic', label: 'quadratic in $x_1, x_2$ (can match gold)' },
 ]
 const COMBINES: { value: Combine; label: string }[] = [
   { value: 'single', label: 'one reward model' },
   { value: 'mean', label: 'ensemble mean' },
   { value: 'min', label: 'ensemble minimum' },
-  { value: 'penalised', label: 'mean − λ × standard deviation' },
+  { value: 'penalised', label: 'mean $- \\lambda \\times$ standard deviation' },
 ]
 /** The largest √KL drawn: the KL-regularised optimum's limit on the pool, √(log 4096). */
 const D_MAX = 2.9
@@ -137,7 +137,10 @@ export function EnsembleOveroptimisation() {
           : [],
         {
           figure: fig,
-          x: { label: 'distance d = √KL from sampling the pool (√nats)', limits: [0, D_MAX] },
+          x: {
+            label: 'distance $d = \\sqrt{\\mathrm{KL}}$ from sampling the pool ($\\sqrt{\\text{nats}}$)',
+            limits: [0, D_MAX],
+          },
           y: { label: 'gain over the unoptimised pool' },
         },
       )
@@ -176,12 +179,12 @@ export function EnsembleOveroptimisation() {
       width="fill"
       height="auto"
       title="Over-optimisation against one reward model and against an ensemble"
-      caption="The setting of the reward-models figure: responses are points x = (x₁, x₂) from a standard normal, a gold reward g(x) = x₁ + x₂ − 0.4 x₁x₂ − 0.25 (x₁² + x₂²) plays the human, and it labels N random pairs per reward model under the Bradley–Terry model at temperature T. Each of the M proxy reward models is fitted to its own N comparisons. Their scores of 4,096 pool responses are combined into one score, and two optimisers raise it: best-of-n for n from 1 to 1,024 (solid) and the KL-regularised optimum, which reweights the pool by exp(score / β) for a range of β (dashed). Both are exact distributions over the pool. The curves show the expected optimised score (orange) and gold reward (blue), each minus its value without optimisation, against d, the square root of the KL divergence from uniform sampling of the pool. Diamonds mark the gold peaks. Drag the vertical line to read the gold gains at one distance. At the defaults (quadratic proxies, N = 100), one reward model's gold gain peaks near 1.46 at d ≈ 1.4 and falls to about 1.0 at n = 1,024, while the score keeps rising. Switch to the ensemble minimum and the gold gain rises to about 1.6 and stays there. With linear proxies every member makes the same error, the members' scores nearly coincide, and no combination changes the curves: an ensemble removes the errors on which its members disagree, not the ones they share. With 10,000 comparisons per member, a single quadratic proxy no longer over-optimises. At equal d the KL-regularised optimum raises the score more than best-of-n does, and with an erroneous proxy its gold peak is lower."
+      caption="The setting of the reward-models figure: responses are points $x = (x_1, x_2)$ from a standard normal, a gold reward $g(x) = x_1 + x_2 - 0.4 x_1 x_2 - 0.25 (x_1^2 + x_2^2)$ plays the human, and it labels $N$ random pairs per reward model under the Bradley–Terry model at temperature $T$. Each of the $M$ proxy reward models is fitted to its own $N$ comparisons. Their scores of 4,096 pool responses are combined into one score, and two optimisers raise it: best-of-$n$ for $n$ from 1 to 1,024 (solid) and the KL-regularised optimum, which reweights the pool by $\exp(\text{score} / \beta)$ for a range of $\beta$ (dashed). Both are exact distributions over the pool. The curves show the expected optimised score (orange) and gold reward (blue), each minus its value without optimisation, against $d$, the square root of the KL divergence from uniform sampling of the pool. Diamonds mark the gold peaks. Drag the vertical line to read the gold gains at one distance. At the defaults (quadratic proxies, $N = 100$), one reward model's gold gain peaks near 1.46 at $d \approx 1.4$ and falls to about 1.0 at $n = 1{,}024$, while the score keeps rising. Switch to the ensemble minimum and the gold gain rises to about 1.6 and stays there. With linear proxies every member makes the same error, the members' scores nearly coincide, and no combination changes the curves: an ensemble removes the errors on which its members disagree, not the ones they share. With 10,000 comparisons per member, a single quadratic proxy no longer over-optimises. At equal $d$ the KL-regularised optimum raises the score more than best-of-n does, and with an erroneous proxy its gold peak is lower."
       controls={
         <>
           <Select label="proxy reward model" value={proxy} options={PROXIES} onChange={(v) => set({ proxy: v })} />
           <NumberField
-            label="comparisons per model N"
+            label="comparisons per model $N$"
             value={comparisons}
             onChange={(v) => set({ comparisons: v })}
             min={20}
@@ -191,7 +194,7 @@ export function EnsembleOveroptimisation() {
             ladder={[100, 300, 1000, 10000]}
           />
           <NumberField
-            label="label noise T"
+            label="label noise $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.1}
@@ -199,7 +202,7 @@ export function EnsembleOveroptimisation() {
             ladder={[0.5, 1, 2, 3]}
           />
           <NumberField
-            label="reward models M"
+            label="reward models $M$"
             value={members}
             onChange={(v) => set({ members: v })}
             min={1}
@@ -209,7 +212,7 @@ export function EnsembleOveroptimisation() {
           />
           <Select label="optimised score" value={combine} options={COMBINES} onChange={(v) => set({ combine: v })} />
           <NumberField
-            label="λ"
+            label="$\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -232,7 +235,7 @@ export function EnsembleOveroptimisation() {
             onChange={(d) => set({ distance: Math.min(D_MAX, Math.max(0, Number(d.toFixed(2)))) })}
             min={0}
             max={D_MAX}
-            label={`d = ${formatNumber(distance)}`}
+            label={`$d$ = ${formatNumber(distance)}`}
           />
         }
       />

@@ -81,7 +81,7 @@ export function BestOfNVersusVoting() {
             { name: 'correct answers', x: densities.xs, y: densities.correct, colour: t.tab2, width: 2, area: 0.15 },
             { name: 'wrong answers', x: densities.xs, y: densities.wrong, colour: t.tab3, width: 2, area: 0.15 },
           ]),
-          referenceLines({ x: [{ value: pick, label: `pick at N = ${n}` }] }, { colour: t.fg, dash: 'dashed' }),
+          referenceLines({ x: [{ value: pick, label: `pick at $N$ = ${n}` }] }, { colour: t.fg, dash: 'dashed' }),
         ],
         {
           figure: fig,
@@ -98,11 +98,11 @@ export function BestOfNVersusVoting() {
       width="fill"
       height="auto"
       title="Best-of-N against majority voting"
-      caption="One problem. Each sample is correct with probability p. The reward model scores a correct answer N(d, 1) and a wrong one N(0, s²); with s above 1 the highest scores are eventually wrong answers, which the model rates too well. Best-of-N returns the top-scored sample: its accuracy rises while correct answers dominate the upper tail of scores and falls once wrong answers do, while the score of the pick (right panel, dashed) keeps rising. The vote ignores the scores; with m wrong answers it tends to 1 whenever p exceeds (1 − p)/m. Drag the vertical line on the left to choose N."
+      caption="One problem. Each sample is correct with probability $p$. The reward model scores a correct answer $\mathcal{N}(d, 1)$ and a wrong one $\mathcal{N}(0, s^2)$; with $s$ above 1 the highest scores are eventually wrong answers, which the model rates too well. Best-of-N returns the top-scored sample: its accuracy rises while correct answers dominate the upper tail of scores and falls once wrong answers do, while the score of the pick (right panel, dashed) keeps rising. The vote ignores the scores; with $m$ wrong answers it tends to 1 whenever $p$ exceeds $(1 - p)/m$. Drag the vertical line on the left to choose $N$."
       controls={
         <>
           <NumberField
-            label="one-sample accuracy p"
+            label="one-sample accuracy $p$"
             value={p}
             onChange={(v) => set({ p: Math.min(0.95, Math.max(0.02, v)) })}
             min={0.02}
@@ -110,7 +110,7 @@ export function BestOfNVersusVoting() {
             step={0.01}
           />
           <NumberField
-            label="score separation d"
+            label="score separation $d$"
             value={separation}
             onChange={(v) => set({ separation: Math.max(0, v) })}
             min={0}
@@ -118,7 +118,7 @@ export function BestOfNVersusVoting() {
             step={0.1}
           />
           <NumberField
-            label="wrong-answer score spread s"
+            label="wrong-answer score spread $s$"
             value={spread}
             onChange={(v) => set({ spread: Math.min(3, Math.max(0.5, v)) })}
             min={0.5}
@@ -126,7 +126,7 @@ export function BestOfNVersusVoting() {
             step={0.05}
           />
           <NumberField
-            label="distinct wrong answers m"
+            label="distinct wrong answers $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={1}
@@ -135,7 +135,7 @@ export function BestOfNVersusVoting() {
             integer
           />
           <NumberField
-            label="samples N"
+            label="samples $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={1}
@@ -151,7 +151,7 @@ export function BestOfNVersusVoting() {
         { label: 'majority vote', value: Number.isNaN(voteAtN) ? `N above ${VOTE_MAX}` : formatNumber(voteAtN) },
         { label: 'best-of-N peak', value: `${formatNumber(peak.accuracy)} at N = ${peak.n}` },
         { label: 'mean score of the pick', value: formatNumber(pick) },
-        { label: 'KL bound log N − (N − 1)/N', value: `${formatNumber(Math.log(n) - (n - 1) / n)} nats` },
+        { label: 'KL bound $\\log N - (N - 1)/N$', value: `${formatNumber(Math.log(n) - (n - 1) / n)} nats` },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -160,7 +160,15 @@ export function BestOfNVersusVoting() {
           aspect={1.15}
           build={buildAccuracy}
           overlay={
-            <DraggableLine axis="x" value={n} onChange={(v) => set({ n: v })} min={1} max={N_MAX} step={1} label="N" />
+            <DraggableLine
+              axis="x"
+              value={n}
+              onChange={(v) => set({ n: v })}
+              min={1}
+              max={N_MAX}
+              step={1}
+              label="$N$"
+            />
           }
         />
         <ResponsiveChart className="min-w-0" aspect={1.15} build={buildScores} />

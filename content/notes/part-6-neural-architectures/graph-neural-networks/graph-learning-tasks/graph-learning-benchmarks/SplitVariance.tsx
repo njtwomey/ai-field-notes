@@ -116,7 +116,7 @@ export function SplitVariance() {
         ],
         {
           figure: fig,
-          title: `${runs.gcn.length} random splits at h = ${formatNumber(runs.homophily)}`,
+          title: `${runs.gcn.length} random splits at $h$ = ${formatNumber(runs.homophily)}`,
           aspect: 'equal',
           x: { label: 'accuracy, features only', limits: [0.4, 1] },
           y: { label: 'accuracy, GCN mean', limits: [0.4, 1] },
@@ -159,7 +159,7 @@ export function SplitVariance() {
       controls={
         <>
           <NumberField
-            label="edge homophily h"
+            label="edge homophily $h$"
             value={homophily}
             onChange={(v) => set({ homophily: v })}
             min={0}
@@ -197,7 +197,7 @@ export function SplitVariance() {
           />
         </>
       }
-      caption={`One two-class contextual stochastic block model with ${BLOCK} nodes per class, expected degree ${DEGREE} and edge homophily h, and many random choices of which nodes carry labels. For each split, two logistic regressions are fitted on the labelled nodes and tested on the rest: one on the node features alone, one on the mean over each node and its neighbours (a linear GCN layer). Left: one point per split, GCN accuracy against features-only accuracy; points above the diagonal are splits where the graph helped, and the ringed point is split 1, the one a paper with a single fixed split would report. Right: the mean gain of the GCN over the features-only model against homophily, averaged over three graphs; the gain is positive only at high homophily (and, by a sign flip, near h = 0). Drag the vertical line or use the slider to set h; fewer labelled nodes widen the spread.`}
+      caption={`One two-class contextual stochastic block model with ${BLOCK} nodes per class, expected degree ${DEGREE} and edge homophily $h$, and many random choices of which nodes carry labels. For each split, two logistic regressions are fitted on the labelled nodes and tested on the rest: one on the node features alone, one on the mean over each node and its neighbours (a linear GCN layer). Left: one point per split, GCN accuracy against features-only accuracy; points above the diagonal are splits where the graph helped, and the ringed point is split 1, the one a paper with a single fixed split would report. Right: the mean gain of the GCN over the features-only model against homophily, averaged over three graphs; the gain is positive only at high homophily (and, by a sign flip, near $h = 0$). Drag the vertical line or use the slider to set $h$; fewer labelled nodes widen the spread.`}
       readouts={[
         { label: 'features only, mean ± sd', value: pct(stats.features.mean, stats.features.sd) },
         { label: 'GCN mean, mean ± sd', value: pct(stats.gcn.mean, stats.gcn.sd) },
@@ -222,7 +222,7 @@ export function SplitVariance() {
               min={0}
               max={1}
               step={0.01}
-              label="h"
+              label="$h$"
             />
           }
         />

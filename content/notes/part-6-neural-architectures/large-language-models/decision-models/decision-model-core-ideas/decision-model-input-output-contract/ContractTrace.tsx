@@ -183,7 +183,7 @@ export function ContractTrace() {
             step={0.1}
           />
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={state.t}
             onChange={(t) => set({ t })}
             min={0.25}

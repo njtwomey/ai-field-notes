@@ -144,12 +144,12 @@ export function InterleavedStream() {
       width="fill"
       height="auto"
       title="One sequence for text and images"
-      caption="Left: a document of 5 text tokens (T), an image of g × g tokens (I) between begin and end markers ([ and ]), and 4 more text tokens, read row by row. Coloured cells are targets of the next-token loss for the chosen task; grey cells are context only. Pretraining puts every target in the loss; image understanding keeps the text after the image, the answer; image generation keeps the markers and image tokens. Right: which earlier positions each position attends to. A causal mask lets an image token see only the image tokens before it in raster order; Transfusion lets the tokens of one image see each other (orange cells). The readouts give the same counts at full scale: 12 text tokens, a 512 × 512 image as 32 × 32 = 1024 tokens, and a 20-token caption."
+      caption="Left: a document of 5 text tokens (T), an image of $g \times g$ tokens (I) between begin and end markers ([ and ]), and 4 more text tokens, read row by row. Coloured cells are targets of the next-token loss for the chosen task; grey cells are context only. Pretraining puts every target in the loss; image understanding keeps the text after the image, the answer; image generation keeps the markers and image tokens. Right: which earlier positions each position attends to. A causal mask lets an image token see only the image tokens before it in raster order; Transfusion lets the tokens of one image see each other (orange cells). The readouts give the same counts at full scale: 12 text tokens, a 512 × 512 image as 32 × 32 = 1024 tokens, and a 20-token caption."
       controls={
         <>
           <Choice label="task" value={values.task} options={TASKS} onChange={(v) => set({ task: v })} width="auto" />
           <NumberField
-            label="image side g (tokens)"
+            label="image side $g$ (tokens)"
             value={values.side}
             onChange={(v) => set({ side: v })}
             min={1}

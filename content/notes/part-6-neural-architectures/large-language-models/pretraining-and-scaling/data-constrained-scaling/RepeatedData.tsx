@@ -106,7 +106,7 @@ export function RepeatedData() {
       width="fill"
       height="auto"
       title="Repeated tokens and the data-constrained optimum"
-      caption={`Left: D tokens drawn from U unique ones are worth U + U·R*·(1 − exp(−(D/U − 1)/R*)) fresh tokens, with R* = 15.4 (Muennighoff et al.). Four epochs are worth 3.7 fresh ones; the worth never exceeds 16.4 epochs of fresh data. Drag the vertical line to choose the number of epochs. Right: loss against model size for a fixed budget C and U unique tokens, under Muennighoff et al.'s law (repeated tokens and parameters beyond the optimal size for U are both discounted) and under the same law with every token counted as fresh. The data-constrained optimum is a smaller model trained for more epochs.`}
+      caption={`Left: $D$ tokens drawn from $U$ unique ones are worth $U + U R^* (1 - e^{-(D/U - 1)/R^*})$ fresh tokens, with $R^* = 15.4$ (Muennighoff et al.). Four epochs are worth 3.7 fresh ones; the worth never exceeds 16.4 epochs of fresh data. Drag the vertical line to choose the number of epochs. Right: loss against model size for a fixed budget $C$ and $U$ unique tokens, under Muennighoff et al.'s law (repeated tokens and parameters beyond the optimal size for $U$ are both discounted) and under the same law with every token counted as fresh. The data-constrained optimum is a smaller model trained for more epochs.`}
       controls={
         <>
           <NumberField
@@ -119,7 +119,7 @@ export function RepeatedData() {
             ladder={[1, 4, 16, 64]}
           />
           <NumberField
-            label="log₁₀ unique tokens U"
+            label="$\log_{10}$ unique tokens $U$"
             value={values.logUnique}
             onChange={(logUnique) => set({ logUnique: Math.min(13, Math.max(9, logUnique)) })}
             min={9}
@@ -127,7 +127,7 @@ export function RepeatedData() {
             step={0.1}
           />
           <NumberField
-            label="log₁₀ compute C (FLOPs)"
+            label="$\log_{10}$ compute $C$ (FLOPs)"
             value={values.logC}
             onChange={(logC) => set({ logC: Math.min(25, Math.max(19, logC)) })}
             min={19}

@@ -159,7 +159,7 @@ export function SteerableFilter() {
   const basisPanels = basis.map((b, k) => ({
     key: `${b.order}-${b.part}`,
     build: square(
-      `${b.order === 0 ? 'order 0' : `${b.part} ${b.order}φ`}: × ${formatNumber(weights[k])}`,
+      `${b.order === 0 ? 'order 0' : `${b.part} $${b.order}\\varphi$`}: × ${formatNumber(weights[k])}`,
       b.filter,
       basisBound,
     ),

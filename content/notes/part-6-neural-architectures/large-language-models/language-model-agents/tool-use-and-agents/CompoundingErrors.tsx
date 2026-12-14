@@ -33,7 +33,7 @@ export function CompoundingErrors() {
         ],
         {
           figure: fig,
-          x: { label: 'steps in the task n', limits: [0, N_MAX] },
+          x: { label: 'steps in the task $n$', limits: [0, N_MAX] },
           y: { label: 'probability the task succeeds', limits: [0, 1] },
         },
       ),
@@ -45,11 +45,11 @@ export function CompoundingErrors() {
       width="fill"
       height="auto"
       title="Errors compound over the steps of an agent"
-      caption="Each step of a task is right with probability q, and the task succeeds only if every step is. The orange curve is q to the power n. The blue curve adds a check after each step that catches a wrong step with probability d and retries it, at most r times; the dashed curve allows unlimited retries. Drag the vertical line to read off a horizon. Retries cannot fix what the check misses: a step stays wrong with probability about (1 − q)(1 − d), which sets the ceiling."
+      caption="Each step of a task is right with probability $q$, and the task succeeds only if every step is. The orange curve is $q^n$ for a task of $n$ steps. The blue curve adds a check after each step that catches a wrong step with probability $d$ and retries it, at most $r$ times; the dashed curve allows unlimited retries. Drag the vertical line to read off a horizon. Retries cannot fix what the check misses: a step stays wrong with probability about $(1 - q)(1 - d)$, which sets the ceiling."
       controls={
         <>
           <NumberField
-            label="step accuracy q"
+            label="step accuracy $q$"
             value={q}
             onChange={(v) => set({ q: v })}
             min={0.5}
@@ -58,7 +58,7 @@ export function CompoundingErrors() {
             ladder={[0.9, 0.95, 0.99]}
           />
           <NumberField
-            label="check catches a wrong step d"
+            label="check catches a wrong step $d$"
             value={d}
             onChange={(v) => set({ d: v })}
             min={0}
@@ -67,7 +67,7 @@ export function CompoundingErrors() {
             ladder={[0, 0.5, 0.8, 1]}
           />
           <NumberField
-            label="retries per step r"
+            label="retries per step $r$"
             value={r}
             onChange={(v) => set({ r: v })}
             min={0}
@@ -97,7 +97,7 @@ export function CompoundingErrors() {
             min={1}
             max={N_MAX}
             step={1}
-            label="steps n"
+            label="steps $n$"
           />
         }
       />

@@ -23,13 +23,13 @@ export function SelfConsistency() {
       cartesian(
         [
           lines([
-            { name: 'majority vote of k chains', x: KS, y: curve, colour: t.tab0, width: 2 },
-            { name: 'one chain (p)', x: [1, K_MAX], y: [state.p, state.p], colour: t.tab1, width: 2, dash: 'dashed' },
+            { name: 'majority vote of $k$ chains', x: KS, y: curve, colour: t.tab0, width: 2 },
+            { name: 'one chain ($p$)', x: [1, K_MAX], y: [state.p, state.p], colour: t.tab1, width: 2, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'chains sampled k', limits: [1, K_MAX] },
+          x: { label: 'chains sampled $k$', limits: [1, K_MAX] },
           y: { label: 'accuracy', limits: [0, 1] },
         },
       ),
@@ -44,7 +44,7 @@ export function SelfConsistency() {
       controls={
         <>
           <NumberField
-            label="one-chain accuracy p"
+            label="one-chain accuracy $p$"
             value={state.p}
             onChange={(p) => set({ p })}
             min={0.05}
@@ -52,7 +52,7 @@ export function SelfConsistency() {
             step={0.01}
           />
           <NumberField
-            label="distinct wrong answers m"
+            label="distinct wrong answers $m$"
             value={state.m}
             onChange={(m) => set({ m })}
             min={1}
@@ -60,7 +60,7 @@ export function SelfConsistency() {
             integer
           />
           <NumberField
-            label="chains sampled k"
+            label="chains sampled $k$"
             value={state.k}
             onChange={(k) => set({ k })}
             min={1}
@@ -70,12 +70,12 @@ export function SelfConsistency() {
           />
         </>
       }
-      caption="Each sampled chain of thought is independently correct with probability p. A wrong chain gives one of m distinct wrong answers, each with probability (1 − p)/m. The line is the probability that the most common answer among k chains is correct, with ties broken at random. The vote converges to the correct answer when p exceeds (1 − p)/m, even when p is below one half, and to a wrong answer otherwise. Drag the line labelled k, or use its slider."
+      caption="Each sampled chain of thought is independently correct with probability $p$. A wrong chain gives one of $m$ distinct wrong answers, each with probability $(1 - p)/m$. The blue line is the probability that the most common answer among $k$ chains is correct, with ties broken at random; the dashed orange line is one chain's accuracy. The vote converges to the correct answer when $p$ exceeds $(1 - p)/m$, even when $p$ is below one half, and to a wrong answer otherwise. Drag the line labelled $k$, or use its slider."
 
       readouts={[
         { label: 'accuracy with k chains', value: formatNumber(acc) },
         { label: 'gain over one chain', value: formatNumber(acc - state.p) },
-        { label: 'each wrong answer (1 − p)/m', value: formatNumber(wrongEach) },
+        { label: 'each wrong answer $(1 - p)/m$', value: formatNumber(wrongEach) },
       ]}
     >
       <ResponsiveChart
@@ -83,7 +83,15 @@ export function SelfConsistency() {
         narrowAspect={1.3}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={state.k} onChange={(k) => set({ k })} min={1} max={K_MAX} step={1} label="k" />
+          <DraggableLine
+            axis="x"
+            value={state.k}
+            onChange={(k) => set({ k })}
+            min={1}
+            max={K_MAX}
+            step={1}
+            label="$k$"
+          />
         }
       />
     </FigureFrame>

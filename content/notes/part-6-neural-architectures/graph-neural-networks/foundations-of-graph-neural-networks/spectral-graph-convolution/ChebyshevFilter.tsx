@@ -188,9 +188,9 @@ export function ChebyshevFilter() {
           />
         </>
       }
-      caption={`Top: a target frequency response $g(\\lambda)$ on the spectrum of the ${N}-node graph (dashed), its degree-$K$ Chebyshev approximation (coloured), and the graph's eigenvalues (ticks). Drag the vertical line to move $\\lambda_c$. Bottom: both filters applied to an impulse at one node; drag the marker to another node. The exact filter $U g(\\Lambda) U^\\top$ needs every eigenvector and spreads over the whole graph. The Chebyshev filter needs only $K$ products with the rescaled Laplacian, and its response is exactly zero (hollow grey) at every node more than $K$ hops from the impulse. Raising $K$ fits the target more closely and widens the neighbourhood; a sharp cut-off needs a high degree and rings near the jump.`}
+      caption={`Top: a target frequency response $g(\\lambda)$ on the spectrum of the ${N}-node graph (dashed), its degree-$K$ Chebyshev approximation (coloured), and the graph's eigenvalues (ticks). Drag the vertical line to move $\\lambda_c$. Bottom: both filters applied to an impulse at one node; drag the marker to another node. The exact filter $U g(\\Lambda) U^\\top$ needs every eigenvector and spreads over the whole graph. The Chebyshev filter needs only $K$ products with the rescaled Laplacian, and its response is exactly zero (small grey dots) at every node more than $K$ hops from the impulse. Raising $K$ fits the target more closely and widens the neighbourhood; a sharp cut-off needs a high degree and rings near the jump.`}
       readouts={[
-        { label: 'nodes within K hops', value: `${within} of ${N}` },
+        { label: 'nodes within $K$ hops', value: `${within} of ${N}` },
         { label: 'non-zero nodes: Chebyshev / exact', value: `${nonZero(cheb)} / ${nonZero(exact)}` },
         {
           label: '$\\max |g_K(\\lambda_k) - g(\\lambda_k)|$ on the spectrum',

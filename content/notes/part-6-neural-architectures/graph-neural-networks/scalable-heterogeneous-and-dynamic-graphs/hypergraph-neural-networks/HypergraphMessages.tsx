@@ -175,7 +175,7 @@ export function HypergraphMessages() {
           </div>
         </>
       }
-      caption={`Six authors with features 1 to 6 (circles, labelled with their current value). In the hypergraph view each paper is a square joined to its authors, the star expansion: stage 1 averages each paper's authors into the square, stage 2 averages each author's papers back. In the clique view every two co-authors are joined by an edge and one round averages each author with its neighbours. Step with the player; ${stageText}. The papers of the inspected author carry a star. Switching to the split hypergraph replaces the paper {1,2,3} by three two-author papers: the clique expansion does not change, so neither does its output, while the two-stage output of authors 1 and 3 does.`}
+      caption={`Six authors with features 1 to 6 (circles, labelled with their current value). In the hypergraph view each paper is a square joined to its authors, the star expansion: stage 1 averages each paper's authors into the square, stage 2 averages each author's papers back. In the clique view every two co-authors are joined by an edge and one round averages each author with its neighbours. Step with the player; ${stageText}. From stage 1 on, the papers of the inspected author carry a star. Switching to the split hypergraph replaces the paper {1,2,3} by three two-author papers: the clique expansion does not change, so neither does its output, while the two-stage output of authors 1 and 3 does.`}
       readouts={[
         { label: `author ${state.author}: two-stage`, value: fmt(results.twoStage[v]) },
         { label: `author ${state.author}: clique expansion`, value: fmt(results.clique[v]) },

@@ -89,7 +89,7 @@ export function OrdinalReward() {
       controls={
         <>
           <NumberField
-            label="true rating y"
+            label="true rating $y$"
             value={y}
             onChange={(v) => set({ y: v })}
             min={1}
@@ -108,7 +108,7 @@ export function OrdinalReward() {
           />
         </>
       }
-      caption="Left: a prediction on a 1 to 5 scale that favours one level (drag it) and spreads the rest evenly; the dot marks the true rating. Right: each penalty for every level the model could favour, scaled to its worst case. Log loss and the Brier score charge every wrong level the same, so a near miss earns no credit. The ranked probability score, the sum of Brier scores over the four questions 'is the rating above ℓ?', grows with the distance from the truth."
+      caption="Left: a prediction on a 1 to 5 scale that favours one level (drag it) and spreads the rest evenly; the dot marks the true rating. Right: each penalty for every level the model could favour, scaled to its worst case. Log loss and the Brier score charge every wrong level the same, so a near miss earns no credit. The ranked probability score, the sum of Brier scores over the four questions 'is the rating above $\ell$?', grows with the distance from the truth."
       readouts={[
         { label: 'log loss', value: formatNumber(now.log) },
         { label: 'Brier', value: formatNumber(now.brier) },

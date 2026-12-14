@@ -197,7 +197,7 @@ export function MemoryBudget() {
         ],
         {
           figure: fig,
-          x: { label: 'accelerator memory (GB, 10⁹ bytes)', limits: { kind: 'auto', includeZero: true } },
+          x: { label: 'accelerator memory (GB, $10^9$ bytes)', limits: { kind: 'auto', includeZero: true } },
           y: {
             label: 'method',
             limits: [-0.5, METHODS.length - 0.5],
@@ -221,7 +221,7 @@ export function MemoryBudget() {
             value: `${gb(r.memory.total)}${r.memory.fits ? `, fits one ${device.name}` : ''}`,
           }))
           .map((r) => ({ ...r, group: 'memory per device' })),
-        { label: 'adapter parameters Ψₐ', value: formatNumber(adapters), group: 'adapters' },
+        { label: 'adapter parameters $\\Psi_a$', value: formatNumber(adapters), group: 'adapters' },
         {
           label: 'share of the model',
           value: `${formatNumber((100 * adapters) / shape.parameters)}%`,
@@ -251,13 +251,13 @@ export function MemoryBudget() {
       width="fill"
       height="auto"
       title="Fine-tuning memory budget"
-      caption={`The memory one accelerator holds for a fine-tuning run of Llama 3.1, by part: the base weights (bf16, or NF4 linear layers with bf16 embeddings for QLoRA), the adapters' 32-bit weights, the optimiser state (Adam's two moments, plus the 32-bit master copy for full fine-tuning), the gradients (bf16 for full fine-tuning, 32-bit for adapters), the activations of one micro-batch and its 32-bit logits. Dashed lines mark 24, 48 and 80 GB devices. The defaults are the run of the bootstrapping note: micro-batch 8 × 1,024 tokens, rank 16 on all seven linear layers, checkpointing and a chunked loss, for 132.1 GB, 20.3 GB and 10.0 GB. The optimiser state dominates full fine-tuning and the bf16 base dominates LoRA. QLoRA's 4-bit base is small enough that the activations of one micro-batch are over a third of its total. Turn checkpointing off or materialise the logits to watch the activation terms overtake the model state; raise the rank to see how little the adapters weigh. Paged Adam still counts its state, but a run fits if the rest does, since the state can spill to host memory. Compute counts 6Ψ FLOPs per token for full fine-tuning (8Ψ with checkpointing) and 4Ψ + 2Ψₐ for LoRA and QLoRA (6Ψ + 2Ψₐ with checkpointing), for Ψ parameters and Ψₐ adapter parameters; QLoRA's dequantisation adds time but no matrix FLOPs, so its real runs are slower than this count. Time and cost are GPU-hours at the stated utilisation, whether or not the run fits one device.`}
+      caption={`The memory one accelerator holds for a fine-tuning run of Llama 3.1, by part: the base weights (bf16, or NF4 linear layers with bf16 embeddings for QLoRA), the adapters' 32-bit weights, the optimiser state (Adam's two moments, plus the 32-bit master copy for full fine-tuning), the gradients (bf16 for full fine-tuning, 32-bit for adapters), the activations of one micro-batch and its 32-bit logits. Dashed lines mark 24, 48 and 80 GB devices. The defaults are the run of the bootstrapping note: micro-batch 8 × 1,024 tokens, rank 16 on all seven linear layers, checkpointing and a chunked loss, for 132.1 GB, 20.3 GB and 10.0 GB. The optimiser state dominates full fine-tuning and the bf16 base dominates LoRA. QLoRA's 4-bit base is small enough that the activations of one micro-batch are over a third of its total. Turn checkpointing off or materialise the logits to watch the activation terms overtake the model state; raise the rank to see how little the adapters weigh. Paged Adam still counts its state, but a run fits if the rest does, since the state can spill to host memory. Compute counts $6\\Psi$ FLOPs per token for full fine-tuning ($8\\Psi$ with checkpointing) and $4\\Psi + 2\\Psi_a$ for LoRA and QLoRA ($6\\Psi + 2\\Psi_a$ with checkpointing), for $\\Psi$ parameters and $\\Psi_a$ adapter parameters; QLoRA's dequantisation adds time but no matrix FLOPs, so its real runs are slower than this count. Time and cost are GPU-hours at the stated utilisation, whether or not the run fits one device.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="model and adapters" columns={3} collapsible={false}>
             <Select label="model" value={model} options={MODEL_OPTIONS} onChange={(v) => set({ model: v })} />
             <NumberField
-              label="adapter rank r"
+              label="adapter rank $r$"
               value={rank}
               onChange={(v) => set({ rank: v })}
               min={1}
@@ -274,7 +274,7 @@ export function MemoryBudget() {
           </ControlPanel>
           <ControlPanel title="memory" columns={3} collapsible={false}>
             <NumberField
-              label="micro-batch b (sequences)"
+              label="micro-batch $b$ (sequences)"
               value={microBatch}
               onChange={(v) => set({ microBatch: v })}
               min={1}
@@ -283,7 +283,7 @@ export function MemoryBudget() {
               ladder={[1, 4, 8, 16, 32]}
             />
             <NumberField
-              label="sequence length s (tokens)"
+              label="sequence length $s$ (tokens)"
               value={sequence}
               onChange={(v) => set({ sequence: v })}
               min={64}

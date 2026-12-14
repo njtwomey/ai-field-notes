@@ -126,7 +126,7 @@ export function SpeculativeDecodingExplorer() {
       height="auto"
       title="Speculative decoding in action"
       playback={playback}
-      caption="Speculative decoding of nursery-rhyme text from the prompt 'the ', with a small character n-gram model (order 2 by default) drafting for a larger one (order 6). Left: the acceptance probability min(1, p/q) of each draft token in the current round; coloured bars were accepted, grey bars rejected or never checked. Right: tokens generated against target-model calls; plain decoding follows the dashed line, one token per call, and every point above it is a call saved. The predicted tokens per call assume that each draft is accepted independently at the measured rate α̂."
+      caption="Speculative decoding of nursery-rhyme text from the prompt 'the ', with a small character n-gram model (order 2 by default) drafting for a larger one (order 6). Left: the acceptance probability $\min(1, p/q)$ of each draft token in the current round; coloured bars were accepted, grey bars rejected or never checked. Right: tokens generated against target-model calls; plain decoding follows the dashed line, one token per call, and every point above it is a call saved. The predicted tokens per call assume that each draft is accepted independently at the measured rate $\hat{\alpha}$."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -151,7 +151,7 @@ export function SpeculativeDecodingExplorer() {
               ladder={[1, 2, 3]}
             />
             <NumberField
-              label="Lookahead window γ"
+              label="Lookahead window $\gamma$"
               value={lookahead}
               onChange={(v) => set({ lookahead: v })}
               min={1}
@@ -187,7 +187,7 @@ export function SpeculativeDecodingExplorer() {
               },
             ]
           : [{ label: 'Round', value: 'prompt' }]),
-        { label: 'Acceptance rate α̂', value: Number.isFinite(alpha) ? formatNumber(alpha) : '—' },
+        { label: 'Acceptance rate $\\hat{\\alpha}$', value: Number.isFinite(alpha) ? formatNumber(alpha) : '—' },
         { label: 'Tokens per target call', value: formatNumber(at.generated.length / Math.max(1, at.targetCalls)) },
         {
           label: 'Predicted tokens per call',

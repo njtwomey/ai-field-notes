@@ -126,7 +126,7 @@ export function ConnectorDiagram() {
       height="auto"
       exportFormats={[]}
       title="Three kinds of connector"
-      caption="Each row starts from the same frozen vision encoder and its N patch vectors. Top: an MLP projector maps every patch vector to the language model's width, and the N visual tokens sit in the input sequence beside the text tokens. Middle: M learned queries cross-attend to the patch vectors and come out as M visual tokens, with M fixed (32 in BLIP-2). Bottom: the visual tokens never enter the sequence; new gated cross-attention layers between the frozen blocks let every text position read them. Trained parts are in the accent colour; the language model is frozen here, as in the first stage of training."
+      caption="Each row starts from the same frozen vision encoder and its $N$ patch vectors. Top: an MLP projector maps every patch vector to the language model's width, and the $N$ visual tokens sit in the input sequence beside the text tokens. Middle: $M$ learned queries cross-attend to the patch vectors and come out as $M$ visual tokens, with $M$ fixed (32 in BLIP-2). Bottom: the visual tokens never enter the sequence; new gated cross-attention layers between the frozen blocks let every text position read them. Trained parts are in the accent colour; the language model is frozen here, as in the first stage of training."
     >
       <Diagram
         spec={spec}

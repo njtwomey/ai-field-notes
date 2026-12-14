@@ -121,7 +121,7 @@ export function ScalingLawFit() {
       width="fill"
       height="auto"
       title="Fitting a scaling law and extrapolating it"
-      caption={`Each round point is a synthetic training run: a model of $2 \\times 10^7$ to $5 \\times 10^8$ parameters trained on 2.5 to 80 tokens per parameter, its final loss drawn from the refitted Chinchilla law with Gaussian noise. The law $L(N, D) = E + A/N^\\alpha + B/D^\\beta$ is fitted to the runs of the smallest sizes by nonlinear least squares on the log loss, then extrapolated to a held-out run of $5 \\times 10^9$ parameters on $10^{11}$ tokens (the diamond): ten times the largest model size and 25 times the compute of the largest run drawn. Points left out of the fit are faint. Without the irreducible term $E$, the fit bends too little and predicts a loss far below the held-out run.`}
+      caption={`Each round point is a synthetic training run: a model of $2 \\times 10^7$ to $5 \\times 10^8$ parameters trained on 2.5 to 80 tokens per parameter, its final loss drawn from the refitted Chinchilla law with Gaussian noise. The law $L(N, D) = E + A/N^\\alpha + B/D^\\beta$ is fitted to the runs of the smallest sizes by nonlinear least squares on the log loss, then extrapolated to a held-out run of $5 \\times 10^9$ parameters on $10^{11}$ tokens (the diamond): ten times the largest model size and 25 times the compute of the largest run drawn. Points left out of the fit are grey. Without the irreducible term $E$, the fit bends too little and predicts a loss far below the held-out run.`}
       controls={
         <>
           <Choice

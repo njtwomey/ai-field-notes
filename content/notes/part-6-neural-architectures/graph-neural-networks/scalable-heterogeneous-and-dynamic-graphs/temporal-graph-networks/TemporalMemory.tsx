@@ -162,7 +162,7 @@ export function TemporalMemory() {
           </div>
         </>
       }
-      caption={`Ten timed ratings between five users (left) and three items (right); step through them with the player. Each event updates the memories of its two endpoints from their memories just before it: with the average updater, s ← (s + s_other + rating)/2, the worked example's rule; with the GRU updater, a GRU cell with random weights reads the other memory, the rating and a time encoding cos(0.3 Δt). Node colour and label show the memory. The thick ring marks the nodes that information from the chosen node can have reached along paths whose event times increase; the thin ring marks nodes joined to it by earlier events in the wrong order, which a static graph of the same edges would count as reachable. Past events are drawn thin and the current one thick.`}
+      caption={`Ten timed ratings between five users (left) and three items (right); step through them with the player. Each event updates the memories of its two endpoints from their memories just before it: with the average updater, $s \\leftarrow (s + s_{\\text{other}} + \\text{rating})/2$, the worked example's rule; with the GRU updater, a GRU cell with random weights reads the other memory, the rating and a time encoding $\\cos(0.3\\,\\Delta t)$. Node colour and label show the memory. The ink ring marks the nodes that information from the chosen node can have reached along paths whose event times increase; the grey ring marks nodes joined to it by earlier events in the wrong order, which a static graph of the same edges would count as reachable. Past events are drawn thin and the current one thick.`}
       readouts={[
         {
           label: 'current event',

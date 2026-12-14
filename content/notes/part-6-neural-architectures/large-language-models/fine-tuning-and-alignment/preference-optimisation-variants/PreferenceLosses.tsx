@@ -36,11 +36,11 @@ const LOG_REF = Math.log(1 / FEATURES.length)
 
 /** The runs of the training panels, each with the usual default of its own hyperparameter. */
 const RUNS: { loss: PreferenceLoss; beta: number; nllWeight: number; name: string; slot: number }[] = [
-  { loss: 'dpo', beta: 0.1, nllWeight: 0, name: 'DPO, β = 0.1', slot: 0 },
-  { loss: 'ipo', beta: 0.05, nllWeight: 0, name: 'IPO, τ = 0.05', slot: 2 },
-  { loss: 'simpo', beta: 2, nllWeight: 0, name: 'SimPO, β = 2', slot: 4 },
-  { loss: 'kto', beta: 0.1, nllWeight: 0, name: 'KTO, β = 0.1', slot: 5 },
-  { loss: 'orpo', beta: 0.1, nllWeight: 0, name: 'ORPO, λ = 0.1', slot: 6 },
+  { loss: 'dpo', beta: 0.1, nllWeight: 0, name: 'DPO, $\\beta = 0.1$', slot: 0 },
+  { loss: 'ipo', beta: 0.05, nllWeight: 0, name: 'IPO, $\\tau = 0.05$', slot: 2 },
+  { loss: 'simpo', beta: 2, nllWeight: 0, name: 'SimPO, $\\beta = 2$', slot: 4 },
+  { loss: 'kto', beta: 0.1, nllWeight: 0, name: 'KTO, $\\beta = 0.1$', slot: 5 },
+  { loss: 'orpo', beta: 0.1, nllWeight: 0, name: 'ORPO, $\\lambda = 0.1$', slot: 6 },
   { loss: 'dpo', beta: 0.1, nllWeight: 1, name: 'DPO + NLL (RPO)', slot: 7 },
 ]
 
@@ -102,9 +102,9 @@ export function PreferenceLosses() {
               width: 2,
             })),
           ),
-          points(here.map((h) => ({ name: `${h.name} at z`, x: [z], y: [h.loss], colour: slots[h.slot], size: 7 }))),
+          points(here.map((h) => ({ name: `${h.name} at $z$`, x: [z], y: [h.loss], colour: slots[h.slot], size: 7 }))),
         ],
-        { figure: fig, x: { label: 'margin z = β h', limits: Z_LIMITS }, y: { label: 'loss', limits: [0, 5] } },
+        { figure: fig, x: { label: 'margin $z = \\beta h$', limits: Z_LIMITS }, y: { label: 'loss', limits: [0, 5] } },
       ),
     [curves, here, z, slots],
   )
@@ -126,8 +126,8 @@ export function PreferenceLosses() {
         ],
         {
           figure: fig,
-          x: { label: 'margin z = β h', limits: Z_LIMITS },
-          y: { label: 'gradient weight −dL/dz', limits: [-2, 2] },
+          x: { label: 'margin $z = \\beta h$', limits: Z_LIMITS },
+          y: { label: 'gradient weight $-dL/dz$', limits: [-2, 2] },
         },
       ),
     [curves, z, slots, t],
@@ -154,7 +154,7 @@ export function PreferenceLosses() {
             : []),
           referenceLines({ y: [LOG_REF] }, { colour: t.muted, dash: 'dashed' }),
         ],
-        { figure: fig, x: { label: 'step', limits: [0, steps] }, y: { label: 'log π(chosen)' } },
+        { figure: fig, x: { label: 'step', limits: [0, steps] }, y: { label: '$\\log \\pi(\\text{chosen})$' } },
       ),
     [runs, steppedX, steps, fade, slots, t],
   )
@@ -179,7 +179,7 @@ export function PreferenceLosses() {
         {
           figure: fig,
           x: { label: 'step', limits: [0, steps] },
-          y: { label: 'h = log-ratio of chosen − of rejected' },
+          y: { label: '$h$ = log-ratio of chosen $-$ of rejected' },
         },
       ),
     [runs, steppedX, steps, fade, slots],
@@ -192,7 +192,7 @@ export function PreferenceLosses() {
     })),
     ...(runs
       ? RUNS.map((r, i) => ({
-          label: `${r.name}: π(chosen), largest other`,
+          label: `${r.name}: $\\pi(\\text{chosen})$, largest other`,
           value: `${formatNumber(runs[i].final[0])}, ${formatNumber(runs[i].otherMax[runs[i].otherMax.length - 1])}`,
         }))
       : [{ label: 'training', value: `${Math.round(job.progress * 100)}%` }]),
@@ -203,11 +203,11 @@ export function PreferenceLosses() {
       width="fill"
       height="auto"
       title="Preference losses as functions of the margin, and what they do to one pair"
-      caption="Top: four losses of one preference pair as functions of the margin z = β h, where h is the chosen response's log-ratio to the reference minus the rejected response's. DPO's logistic loss (blue), conservative DPO with label smoothing ε (orange), IPO's squared loss with target margin 1 (green; τ = β / 2) and SLiC's hinge max(0, 1 − z) (amber). Right: the gradient weight −dL/dz, the factor by which each loss scales the push on h. Drag the vertical line to move z. DPO's weight falls towards 0 but never reaches it; the hinge's is 1 until z = 1 and then 0; IPO's turns negative past z = 1 and pulls the margin back; conservative DPO's turns negative past z = log((1 − ε)/ε), 2.2 for ε = 0.1. Bottom: the toy policy of the likelihood-displacement figure (eight responses with fixed two-dimensional features, a uniform reference, the chosen response W close to the rejected L) trained with Adam on the one pair under six losses. Left: log π(chosen), with the reference value log 1/8 dashed. Right: the margin h. At the defaults DPO, IPO, SimPO and KTO all lower log π(chosen), because on one pair every pairwise loss pushes the parameters along the same direction, the difference of the two responses' features, and that direction leads to a third response. With 1,000 steps, IPO's margin levels off at its target of 10 nats while DPO's keeps growing past 20. KTO's separate term for the chosen response lifts log π(chosen) again once the rejected response is far down, from a low of about −11 to −5.5 by step 500. ORPO and DPO with a negative log-likelihood term on the chosen response (RPO) raise log π(chosen) to about −0.24 by step 500 and make the chosen response the most probable one."
+      caption="Top left: four losses of one preference pair as functions of the margin $z = \beta h$, where $h$ is the chosen response's log-ratio to the reference minus the rejected response's. DPO's logistic loss (blue), conservative DPO with label smoothing $\varepsilon$ (orange), IPO's squared loss with target margin 1 (green; $\tau = \beta / 2$) and SLiC's hinge $\max(0, 1 - z)$ (amber). Top right: the gradient weight $-dL/dz$, the factor by which each loss scales the push on $h$. Drag the vertical line to move $z$. DPO's weight falls towards 0 but never reaches it; the hinge's is 1 until $z = 1$ and then 0; IPO's turns negative past $z = 1$ and pulls the margin back; conservative DPO's turns negative past $z = \log((1 - \varepsilon)/\varepsilon)$, 2.2 for $\varepsilon = 0.1$. Bottom: the toy policy of the likelihood-displacement figure (eight responses with fixed two-dimensional features, a uniform reference, the chosen response W close to the rejected L) trained with Adam on the one pair under six losses. Bottom left: $\log \pi(\text{chosen})$, with the reference value $\log 1/8$ dashed. Bottom right: the margin $h$. At the defaults DPO, IPO, SimPO and KTO all lower $\log \pi(\text{chosen})$, because on one pair every pairwise loss pushes the parameters along the same direction, the difference of the two responses' features, and that direction leads to a third response. With 1,000 steps, IPO's margin levels off at its target of 10 nats while DPO's keeps growing past 20. KTO's separate term for the chosen response lifts $\log \pi(\text{chosen})$ again once the rejected response is far down, from a low of about −11 to −5.5 by step 500. ORPO and DPO with a negative log-likelihood term on the chosen response (RPO) raise $\log \pi(\text{chosen})$ to about −0.24 by step 500 and make the chosen response the most probable one."
       controls={
         <>
           <NumberField
-            label="label smoothing ε"
+            label="label smoothing $\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0}
@@ -249,7 +249,7 @@ export function PreferenceLosses() {
                 onChange={(v) => set({ z: Math.min(4, Math.max(-4, Number(v.toFixed(2)))) })}
                 min={Z_LIMITS[0]}
                 max={Z_LIMITS[1]}
-                label={`z = ${formatNumber(z)}`}
+                label={`$z$ = ${formatNumber(z)}`}
               />
             }
           />

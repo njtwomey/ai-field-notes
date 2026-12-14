@@ -62,11 +62,11 @@ export function AudioTokenRates() {
       width="fill"
       height="auto"
       title="How many tokens a second of speech costs"
-      caption="Left bars: the continuous route. A mel spectrogram with a hop of h milliseconds has 1000/h frames per second; an encoder that strides by 2 and a pooling layer that strides by 2 leave a quarter of them, each projected to one token (Whisper's encoder with Qwen-Audio's pooling gives 25 per second, one per 40 ms). Right bars: the discrete route. A codec emits frames at a fixed rate, and each frame has one token per residual level; flattened into one sequence, a second of audio costs rate × levels tokens. The defaults are Moshi's Mimi codec: 12.5 frames per second with 8 codebooks of 2048 entries. The bit rate counts log₂ of the codebook size per token."
+      caption="Left bars: the continuous route. A mel spectrogram with a hop of $h$ milliseconds has $1000/h$ frames per second; an encoder that strides by 2 and a pooling layer that strides by 2 leave a quarter of them, each projected to one token (Whisper's encoder with Qwen-Audio's pooling gives 25 per second, one per 40 ms). Right bars: the discrete route. A codec emits frames at a fixed rate, and each frame has one token per residual level; flattened into one sequence, a second of audio costs rate × levels tokens. The defaults are Moshi's Mimi codec: 12.5 frames per second with 8 codebooks of 2048 entries. The bit rate counts $\log_2$ of the codebook size per token."
       controls={
         <>
           <NumberField
-            label="mel hop h (ms)"
+            label="mel hop $h$ (ms)"
             value={values.hopMs}
             onChange={(v) => set({ hopMs: v })}
             min={5}
