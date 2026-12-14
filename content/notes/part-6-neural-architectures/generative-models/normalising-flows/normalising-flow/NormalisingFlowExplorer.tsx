@@ -2,9 +2,19 @@ import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens, Select } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+  Select,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
+import { useTracePlayback } from '@/components/widgets/trace-playback'
 import type { FlowDataset, FlowInput, FlowResult } from './flow.stage'
 
 const DATASETS: { value: FlowDataset; label: string }[] = [
@@ -22,7 +32,7 @@ function useLastResult<R>(result: R | undefined): R | undefined {
 }
 
 export function NormalisingFlowExplorer() {
-  const { values, set } = useParams({ dataset: 'moons' as FlowDataset, layers: 4, steps: 400, layer: 0 })
+  const { values, set } = useParams({ dataset: 'moons' as FlowDataset, layers: 4, steps: 400 })
   const t = useTokens()
 
   // Training runs in the stage worker; a change of dataset, depth or length replaces the run.
@@ -42,11 +52,18 @@ export function NormalisingFlowExplorer() {
   const run = useLastResult(job.phase === 'done' ? job.result : undefined)
 
   const depth = run ? run.layers.length - 1 : layers
-  const effectiveLayer = Math.min(values.layer, depth)
-  const layerOptions = Array.from({ length: depth + 1 }, (_, i) => ({
-    value: i,
-    label: i === 0 ? '0: Data space' : i === depth ? `${i}: Base Gaussian` : `Layer ${i}`,
-  }))
+  // Play the data through the coupling layers, from the data (layer 0) to the base space (layer K). Each layer moves
+  // one coordinate and keeps the other, so between layers the points slide along that coordinate. A new run returns
+  // to layer 0.
+  const { playback, index: effectiveLayer, frac, sampleAt } = useTracePlayback(depth + 1, run)
+  const shownPoints = useMemo(() => {
+    const from = run?.layers[effectiveLayer] ?? []
+    const to = run?.layers[effectiveLayer + 1]
+    return from.map((p, i) => {
+      const q = to?.[i]
+      return q && frac > 0 ? [p[0] + frac * (q[0] - p[0]), p[1] + frac * (q[1] - p[1])] : p
+    })
+  }, [run, effectiveLayer, frac])
 
   const density = useMemo(
     () => (run ? heatmap(run.density, { x: run.gridX, y: run.gridX, ramp: palette.sequential, label: 'p(x)' }) : null),
@@ -77,7 +94,7 @@ export function NormalisingFlowExplorer() {
   const buildLayer = useCallback(
     (fig: Figure) => {
       const box = run?.box ?? 3.5
-      const pts = run?.layers[effectiveLayer] ?? []
+      const pts = shownPoints
       return cartesian(
         pts.length
           ? [points([{ name: 'data', x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), colour: t.tab0, size: 4 }])]
@@ -95,7 +112,7 @@ export function NormalisingFlowExplorer() {
         },
       )
     },
-    [run, effectiveLayer, depth, t],
+    [run, shownPoints, effectiveLayer, depth, t],
   )
 
   const finalNll = run?.nll.value.at(-1)
@@ -133,14 +150,13 @@ export function NormalisingFlowExplorer() {
             integer
             ladder={[200, 400]}
           />
-          <Select
-            label="View layer"
-            value={effectiveLayer}
-            options={layerOptions}
-            onChange={(v) => set({ layer: v })}
+          <Player
+            controller={playback}
+            stamp={(f) => `layer ${formatNumber(Math.round(10 * sampleAt(f)) / 10)} of ${depth}`}
           />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'Final NLL', value: finalNll === undefined ? '—' : formatNumber(finalNll) },
         { label: 'Coupling layers', value: String(depth) },
@@ -157,7 +173,7 @@ export function NormalisingFlowExplorer() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="RealNVP normalising flow (Dinh et al., 2017). Left: the learned density and generated samples $x = f(z)$ (orange) from Gaussian noise $z \sim \mathcal{N}(0, I)$. Right: the data (blue) after the coupling layer chosen in View layer, from the data (layer 0) to the base Gaussian (the last layer), where complex multi-modal data is untangled into an isotropic distribution."
+      caption="RealNVP normalising flow (Dinh et al., 2017). Left: the learned density and generated samples $x = f(z)$ (orange) from Gaussian noise $z \sim \mathcal{N}(0, I)$. Right: the data (blue) as they pass through the coupling layers, from the data (layer 0) to the base Gaussian (the last layer), where complex multi-modal data is untangled into an isotropic distribution. Play to watch the layers act one after another; each layer moves one coordinate and keeps the other, so between layers the points slide along that coordinate."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildDensity} />

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, type Curve, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -6,7 +6,9 @@ import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
+  usePlayback,
   useParams,
   useTokens,
   Select,
@@ -17,6 +19,9 @@ import { toFlat } from 'omai-engine/tensor'
 import { interpolantCoefficients, interpolantDensity, type InterpolantPath, MIXTURE_1D } from '../_shared/exact-flows'
 
 const TIMES = Array.from({ length: 101 }, (_, i) => i / 100)
+/** The player's times, twice as fine as the heatmap's columns: TIMES[c] = FRAME_TIMES[2c]. */
+const FRAMES = 201
+const FRAME_TIMES = Array.from({ length: FRAMES }, (_, i) => i / (FRAMES - 1))
 const XS = Array.from({ length: 141 }, (_, i) => -3.5 + (7 * i) / 140)
 const PATHS = 12
 /** Fixed endpoints of the drawn paths: noise x₀, data x₁ and the latent z. */
@@ -34,19 +39,29 @@ const PATH_OPTIONS: { value: InterpolantPath; label: string }[] = [
 /** The interpolant x_t = α_t x₀ + β_t x₁ + γ_t z between noise and a 1-D mixture: its coefficients and its density. */
 export function InterpolantPaths() {
   const t = useTokens()
-  const { values, set } = useParams({ path: 'linear' as InterpolantPath, a: 0, time: 0.5 })
+  const { values, set } = useParams({ path: 'linear' as InterpolantPath, a: 0 })
   const { path, a } = values
-  const time = Math.min(Math.max(values.time, 0), 1)
 
   const coefficients = useMemo(() => TIMES.map((s) => interpolantCoefficients(path, a, s)), [path, a])
-  const field = useMemo(() => {
-    const columns = TIMES.map((s) => interpolantDensity(MIXTURE_1D, path, a, s, XS))
+  // The density at every player time, computed once per path and a; the heatmap takes every other column.
+  const densities = useMemo(() => FRAME_TIMES.map((s) => interpolantDensity(MIXTURE_1D, path, a, s, XS)), [path, a])
+  const field = useMemo(
     // Row r is x = XS[r] (row 0 at the bottom), column c is t = TIMES[c].
-    return XS.map((_, r) => columns.map((col) => col[r] ?? 0))
-  }, [path, a])
+    () => XS.map((_, r) => TIMES.map((_, c) => densities[2 * c]?.[r] ?? 0)),
+    [densities],
+  )
   const top = useMemo(() => Math.max(...field.flat()), [field])
   const dataDensity = useMemo(() => interpolantDensity(MIXTURE_1D, 'linear', 0, 1, XS), [])
-  const here = useMemo(() => interpolantDensity(MIXTURE_1D, path, a, time, XS), [path, a, time])
+
+  // Play t from noise (0) to data (1); a new path or a returns to t = 0. The vertical line seeks the player.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [densities, pause, seek])
+  const time = FRAME_TIMES[playback.frame] ?? 0
+  const here = densities[playback.frame] ?? []
   const now = interpolantCoefficients(path, a, time)
 
   const buildField = useCallback(
@@ -155,24 +170,17 @@ export function InterpolantPaths() {
             step={0.1}
             ladder={[0, 0.5, 1, 2]}
           />
-          <NumberField
-            label="Time $t$"
-            value={values.time}
-            onChange={(v) => set({ time: v })}
-            min={0}
-            max={1}
-            step={0.01}
-            ladder={[0, 0.25, 0.5, 0.75, 1]}
-          />
+          <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(FRAME_TIMES[f] ?? 0)}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: '$\\alpha_t$', value: formatNumber(now.alpha) },
         { label: '$\\beta_t$', value: formatNumber(now.beta) },
         { label: '$\\gamma_t$', value: formatNumber(now.gamma) },
         { label: 'noise variance $\\alpha_t^2 + \\gamma_t^2$', value: formatNumber(now.alpha ** 2 + now.gamma ** 2) },
       ]}
-      caption="An interpolant joins a standard Gaussian draw $x_0$ ($t = 0$) to a draw $x_1$ from a two-mode mixture ($t = 1$) by $x_t = \alpha_t x_0 + \beta_t x_1 + \gamma_t z$, with $z$ a second standard Gaussian draw and $\gamma_t = \sqrt{a t (1 - t)}$. Top: the exact density $p_t(x)$ of $x_t$ over time and $x$ (darker is denser), with twelve paths for fixed draws of $x_0$, $x_1$ and $z$; drag the vertical line to choose $t$. Bottom left: the coefficients of the chosen path. Bottom right: the density at the chosen $t$ between the noise and the data. With $a = 0$ every path is deterministic given its endpoints; $a > 0$ adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient $\beta_t$ small until late in time, so its density changes fastest near $t = 1$."
+      caption="An interpolant joins a standard Gaussian draw $x_0$ ($t = 0$) to a draw $x_1$ from a two-mode mixture ($t = 1$) by $x_t = \alpha_t x_0 + \beta_t x_1 + \gamma_t z$, with $z$ a second standard Gaussian draw and $\gamma_t = \sqrt{a t (1 - t)}$. Top: the exact density $p_t(x)$ of $x_t$ over time and $x$ (darker is denser), with twelve paths for fixed draws of $x_0$, $x_1$ and $z$; play to watch $t$ run from noise to data, or drag the vertical line to choose $t$. Bottom left: the coefficients of the chosen path. Bottom right: the density at the chosen $t$ between the noise and the data. With $a = 0$ every path is deterministic given its endpoints; $a > 0$ adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient $\beta_t$ small until late in time, so its density changes fastest near $t = 1$."
     >
       {/* The density over time spans the width: a third of it left the colour bar most of the panel. */}
       <div className="flex flex-col gap-4">
@@ -184,10 +192,13 @@ export function InterpolantPaths() {
             <DraggableLine
               axis="x"
               value={time}
-              onChange={(v) => set({ time: v })}
+              onChange={(v) => {
+                pause()
+                seek(Math.round(Math.min(Math.max(v, 0), 1) * (FRAMES - 1)))
+              }}
               min={0}
               max={1}
-              step={0.01}
+              step={0.005}
               label="$t$"
             />
           }

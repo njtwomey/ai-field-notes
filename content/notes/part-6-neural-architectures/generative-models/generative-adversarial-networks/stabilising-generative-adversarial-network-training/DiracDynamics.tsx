@@ -6,6 +6,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
   useTokens,
@@ -14,6 +15,7 @@ import {
 import { formatNumber } from 'omai-render/theme'
 import { type DiracGame, diracGan, diracGradients, type DiracOrder } from 'omai-engine/nn'
 import { toFlat } from 'omai-engine/tensor'
+import { pathTo, useTracePlayback } from '@/components/widgets/trace-playback'
 
 /** The generator's objective. */
 type DiracObjective = 'non-saturating' | 'minimax'
@@ -86,6 +88,9 @@ export function DiracDynamics() {
     [game],
   )
   const last = path.theta.length - 1
+  // Play the steps from the start; a new start, game, order, rate or length returns to step 0.
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(path.theta.length, path)
+  const shown = useMemo(() => ({ theta: pathTo(path.theta, k, frac), psi: pathTo(path.psi, k, frac) }), [path, k, frac])
   const distance = Math.hypot(path.theta[last] ?? 0, path.psi[last] ?? 0)
   const radius = stepRadius(values.rate, values.gamma, values.order)
 
@@ -94,10 +99,13 @@ export function DiracDynamics() {
       cartesian(
         [
           vectorField(arrows, { colour: t.muted, width: 1, head: 5 }),
-          lines([{ name: 'trajectory', x: path.theta, y: path.psi, colour: t.tab0, width: 1.5 }]),
+          lines([
+            { x: path.theta, y: path.psi, colour: t.tab0, width: 1, opacity: 0.3 },
+            { name: 'trajectory', x: shown.theta, y: shown.psi, colour: t.tab0, width: 1.5 },
+          ]),
           points([
             { name: 'equilibrium (0, 0)', x: [0], y: [0], colour: t.fg, symbol: 'diamond', size: 10 },
-            { name: 'end', x: [path.theta[last] ?? 0], y: [path.psi[last] ?? 0], colour: t.tab1, size: 8 },
+            { name: 'current step', x: shown.theta.slice(-1), y: shown.psi.slice(-1), colour: t.tab1, size: 8 },
           ]),
         ],
         {
@@ -107,7 +115,7 @@ export function DiracDynamics() {
           y: { label: 'discriminator $\\psi$', limits: [-BOX, BOX] },
         },
       ),
-    [arrows, path, last, t],
+    [arrows, path, shown, t],
   )
 
   return (
@@ -159,14 +167,16 @@ export function DiracDynamics() {
             integer
             ladder={[50, 300, 1000]}
           />
+          <Player controller={playback} stamp={(f) => `step ${Math.floor(sampleAt(f))}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'start $(\\theta, \\psi)$', value: `(${formatNumber(values.theta0)}, ${formatNumber(values.psi0)})` },
         { label: 'distance to (0, 0) at the end', value: formatNumber(distance) },
         { label: 'growth factor per step near (0, 0)', value: formatNumber(radius) },
       ]}
-      caption="Data sit at the single point 0, the generator outputs the point $\theta$ and the discriminator is $D(x) = \psi x$. Grey arrows show the direction both players move (minus each one's own gradient); the blue line is the trajectory of gradient steps from the start, which can be dragged, to its end (orange dot); the ink diamond is the equilibrium. Without R1, simultaneous steps spiral away from the equilibrium near it (the growth factor exceeds 1), and alternating steps circle it (factor 1). The R1 penalty $\gamma\psi^2/2$ damps the discriminator and the trajectory spirals into (0, 0)."
+      caption="Data sit at the single point 0, the generator outputs the point $\theta$ and the discriminator is $D(x) = \psi x$. Grey arrows show the direction both players move (minus each one's own gradient); the blue line is the trajectory of gradient steps from the start, which can be dragged; play to watch the steps unfold, with the orange dot at the current step over the full trajectory drawn faint; the ink diamond is the equilibrium. Without R1, simultaneous steps spiral away from the equilibrium near it (the growth factor exceeds 1), and alternating steps circle it (factor 1). The R1 penalty $\gamma\psi^2/2$ damps the discriminator and the trajectory spirals into (0, 0)."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart

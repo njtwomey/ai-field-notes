@@ -8,6 +8,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
   useTokens,
@@ -15,6 +16,7 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { linspace, toFlat } from 'omai-engine/tensor'
+import { pathTo, useTracePlayback } from '@/components/widgets/trace-playback'
 import { CLIFF, cliffLoss, descend, type ClipMode, type Vec } from '../_shared/cliff'
 
 const X_RANGE: Vec = [-3, 11]
@@ -68,27 +70,41 @@ export function CliffClipping() {
   const plainSizes = useMemo(() => sizeOf(plain.path), [plain, sizeOf])
   const clippedSizes = useMemo(() => sizeOf(clipped.path), [clipped, sizeOf])
 
+  // Play both runs step by step; a new start, rule, step size, threshold or length returns to step 0.
+  const runs = useMemo(() => [plain, clipped], [plain, clipped])
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(steps + 1, runs)
+  const coords = useMemo(() => runs.map((r) => ({ x: r.path.map((p) => p[0]), y: r.path.map((p) => p[1]) })), [runs])
+
   const buildPaths = useCallback(
     (fig: Figure) =>
       cartesian(
         [
           field,
           lines([
+            ...coords.map((c, i) => ({ x: c.x, y: c.y, colour: i === 0 ? t.tab0 : t.tab1, width: 1, opacity: 0.3 })),
             {
               name: 'no clipping',
-              x: plain.path.map((p) => p[0]),
-              y: plain.path.map((p) => p[1]),
+              x: pathTo(coords[0].x, k, frac),
+              y: pathTo(coords[0].y, k, frac),
               colour: t.tab0,
               width: 2,
             },
             {
               name: mode === 'norm' ? 'norm clipped' : 'value clipped',
-              x: clipped.path.map((p) => p[0]),
-              y: clipped.path.map((p) => p[1]),
+              x: pathTo(coords[1].x, k, frac),
+              y: pathTo(coords[1].y, k, frac),
               colour: t.tab1,
               width: 2,
             },
           ]),
+          points(
+            coords.map((c, i) => ({
+              x: pathTo(c.x, k, frac).slice(-1),
+              y: pathTo(c.y, k, frac).slice(-1),
+              colour: i === 0 ? t.tab0 : t.tab1,
+              size: 8,
+            })),
+          ),
           points([
             { name: 'minimum', x: [CLIFF.centre[0]], y: [CLIFF.centre[1]], colour: t.fg, symbol: 'diamond', size: 10 },
           ]),
@@ -110,7 +126,7 @@ export function CliffClipping() {
           y: { label: '$\\theta_2$', limits: Y_RANGE },
         },
       ),
-    [field, plain, clipped, mode, start, t],
+    [field, coords, k, frac, mode, start, t],
   )
 
   const buildSizes = useCallback(
@@ -118,8 +134,20 @@ export function CliffClipping() {
       cartesian(
         [
           lines([
-            { name: 'no clipping', x: plainSizes.map((_, k) => k), y: plainSizes, colour: t.tab0 },
-            { name: 'clipped', x: clippedSizes.map((_, k) => k), y: clippedSizes, colour: t.tab1 },
+            { x: plainSizes.map((_, j) => j), y: plainSizes, colour: t.tab0, width: 1, opacity: 0.3 },
+            { x: clippedSizes.map((_, j) => j), y: clippedSizes, colour: t.tab1, width: 1, opacity: 0.3 },
+            {
+              name: 'no clipping',
+              x: plainSizes.slice(0, k + 1).map((_, j) => j),
+              y: plainSizes.slice(0, k + 1),
+              colour: t.tab0,
+            },
+            {
+              name: 'clipped',
+              x: clippedSizes.slice(0, k + 1).map((_, j) => j),
+              y: clippedSizes.slice(0, k + 1),
+              colour: t.tab1,
+            },
           ]),
         ],
         {
@@ -132,7 +160,7 @@ export function CliffClipping() {
           },
         },
       ),
-    [plainSizes, clippedSizes, steps, mode, t],
+    [plainSizes, clippedSizes, k, steps, mode, t],
   )
 
   const largest = (d: { stepLengths: number[] }) => Math.max(0, ...d.stepLengths)
@@ -143,7 +171,7 @@ export function CliffClipping() {
       width="fill"
       height="auto"
       title="Gradient descent over a cliff"
-      caption={`Left: the loss over two parameters, a wide well with its minimum at (3, 0) (diamond) and a cliff of height ${CLIFF.height} along the line $\\theta_1 + ${CLIFF.tilt}\\theta_2 = 0$. Both runs start at the same point; drag it. Without clipping (blue) the step that lands on the cliff face is about 40 times longer than any other and throws the parameters onto the flat plateau far to the upper right, where the gradient vanishes and training stalls. With clipping (orange) the same step is cut to length $\\eta c$ and the run descends the cliff and reaches the minimum. Right: the size of the raw gradient at every step on a log scale, and the threshold $c$; drag the line to change $c$. Clipping each entry changes the direction of the step as well as its length.`}
+      caption={`Left: the loss over two parameters, a wide well with its minimum at (3, 0) (diamond) and a cliff of height ${CLIFF.height} along the line $\\theta_1 + ${CLIFF.tilt}\\theta_2 = 0$. Both runs start at the same point; drag it. Without clipping (blue) the step that lands on the cliff face is about 40 times longer than any other and throws the parameters onto the flat plateau far to the upper right, where the gradient vanishes and training stalls. With clipping (orange) the same step is cut to length $\\eta c$ and the run descends the cliff and reaches the minimum. Right: the size of the raw gradient at every step on a log scale, and the threshold $c$; drag the line to change $c$. Clipping each entry changes the direction of the step as well as its length. Play to watch both runs step by step (dots mark the current parameters, over the full paths drawn faint).`}
       controls={
         <>
           <Choice label="rule" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
@@ -174,8 +202,10 @@ export function CliffClipping() {
             integer
             ladder={[50, 150, 400]}
           />
+          <Player controller={playback} stamp={(f) => `step ${Math.floor(sampleAt(f))}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'no clipping: final loss', value: formatNumber(last(plain)) },
         { label: 'no clipping: longest step', value: formatNumber(largest(plain)) },

@@ -6,6 +6,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   useJob,
   useParams,
@@ -17,6 +18,7 @@ import { slicedWasserstein } from 'omai-engine/losses'
 import { keyFromPath, normal } from 'omai-engine/random'
 import { item, toArray } from 'omai-engine/tensor'
 import { contentStage } from '@/workers/stage'
+import { useTracePlayback } from '@/components/widgets/trace-playback'
 import { jobReadouts, useLastResult } from '../_shared/figure-hooks'
 import type { FlowTrainInput, FlowTrainResult } from '../_shared/flow-training.stage'
 import { DATASETS, eulerPaths, type FlowDataset, pathCurves, unpackParams, velocityOf } from '../_shared/velocity-net'
@@ -26,6 +28,12 @@ const PAIRS = 40
 const keep = inBox([-BOX, BOX], [-BOX, BOX])
 /** Fixed noise: the first 40 points start the paths, all 400 make the sample cloud. */
 const NOISE = toArray(normal(keyFromPath(0, 51), [400, 2])) as number[][]
+/** Points a fraction `f` of the way from `a` to `b`, row by row. */
+const lerpRows = (a: number[][], b: number[][] | undefined, f: number) =>
+  a.map((p, j) => {
+    const q = b?.[j]
+    return q && f > 0 ? [p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1])] : p
+  })
 
 /** Conditional straight paths against the learned marginal flow of a flow-matching model trained in the worker. */
 export function FlowMatchingPaths() {
@@ -52,10 +60,20 @@ export function FlowMatchingPaths() {
   const data = useMemo(() => run?.data ?? [], [run])
   const n = Math.max(1, Math.round(values.euler))
 
+  // The whole cloud at every Euler step, played from noise (t = 0) to samples (t = 1); a new field or step count
+  // returns to t = 0.
+  const cloudTrace = useMemo(() => (velocity ? eulerPaths(velocity, NOISE, n) : []), [velocity, n])
+  const { playback, index, frac, sampleAt } = useTracePlayback(n + 1, cloudTrace)
+  const cloudNow = useMemo(
+    () => (cloudTrace.length ? lerpRows(cloudTrace[index] ?? [], cloudTrace[index + 1], frac) : []),
+    [cloudTrace, index, frac],
+  )
+  const tNow = (index + frac) / n
+
   const learned = useMemo(() => {
     if (!velocity) return { paths: [] as Curve[], cloud: [] as number[][], mine: [] as number[][] }
     const paths = pathCurves(eulerPaths(velocity, NOISE.slice(0, PAIRS), n))
-    const cloud = eulerPaths(velocity, NOISE, n).at(-1) ?? []
+    const cloud = cloudTrace.at(-1) ?? []
     const mine = eulerPaths(velocity, [start], n).map((step) => step[0] ?? [0, 0])
     return {
       paths: paths.map((p): Curve => ({
@@ -69,7 +87,7 @@ export function FlowMatchingPaths() {
       cloud,
       mine,
     }
-  }, [velocity, n, start, t])
+  }, [velocity, cloudTrace, n, start, t])
 
   const distance = useMemo(
     () =>
@@ -124,6 +142,25 @@ export function FlowMatchingPaths() {
               size: 5,
             },
           ]),
+          ...(pairs.length
+            ? [
+                points([
+                  {
+                    name: '$\\mathbf{x}_t$ on its line',
+                    x: NOISE.slice(0, PAIRS).map((z, i) => {
+                      const x1 = data[(i * 13) % data.length] ?? [0, 0]
+                      return (z[0] ?? 0) + tNow * ((x1[0] ?? 0) - (z[0] ?? 0))
+                    }),
+                    y: NOISE.slice(0, PAIRS).map((z, i) => {
+                      const x1 = data[(i * 13) % data.length] ?? [0, 0]
+                      return (z[1] ?? 0) + tNow * ((x1[1] ?? 0) - (z[1] ?? 0))
+                    }),
+                    colour: t.fg,
+                    size: 4,
+                  },
+                ]),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -134,7 +171,7 @@ export function FlowMatchingPaths() {
         },
       )
     },
-    [data, t],
+    [data, tNow, t],
   )
 
   const buildLearned = useCallback(
@@ -157,13 +194,13 @@ export function FlowMatchingPaths() {
               ]
             : []),
           ...(learned.paths.length ? [lines(learned.paths)] : []),
-          ...(learned.cloud.length
+          ...(cloudNow.length
             ? [
                 points([
                   {
-                    name: `samples after ${n} Euler steps`,
-                    x: learned.cloud.map((p) => p[0] ?? 0),
-                    y: learned.cloud.map((p) => p[1] ?? 0),
+                    name: `samples, ${n} Euler steps`,
+                    x: cloudNow.map((p) => p[0] ?? 0),
+                    y: cloudNow.map((p) => p[1] ?? 0),
                     colour: t.tab1,
                     size: 3,
                   },
@@ -200,7 +237,7 @@ export function FlowMatchingPaths() {
         },
       )
     },
-    [learned, data, n, t],
+    [learned, cloudNow, data, n, t],
   )
 
   const finalLoss = run?.models[0]?.loss.value.at(-1)
@@ -242,15 +279,17 @@ export function FlowMatchingPaths() {
             integer
             ladder={[1, 2, 4, 8, 32]}
           />
+          <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(sampleAt(f) / n)}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'final training loss', value: finalLoss === undefined ? '—' : formatNumber(finalLoss) },
         { label: 'sliced Wasserstein to data', value: distance === undefined ? '—' : formatNumber(distance) },
         { label: 'network evaluations per sample', value: String(n) },
         ...jobReadouts(job),
       ]}
-      caption="Left: the regression targets of flow matching. Each noise point $\mathbf{x}_0$ is joined to a data point $\mathbf{x}_1$ drawn independently, and the network is trained to output $\mathbf{x}_1 - \mathbf{x}_0$ at every point of the line. The lines cross, so one point $\mathbf{x}_t$ has many targets, and the loss cannot reach zero. Right: the trained field integrated from noise with the chosen number of Euler steps. Its paths are the average of the crossing lines and bend instead of crossing. Drag the ink point to start a path anywhere; its diamond is the sample it produces. With one Euler step every sample lands near the data mean; with 8 or more the samples fill the data."
+      caption="Left: the regression targets of flow matching. Each noise point $\mathbf{x}_0$ is joined to a data point $\mathbf{x}_1$ drawn independently, and the network is trained to output $\mathbf{x}_1 - \mathbf{x}_0$ at every point of the line. The lines cross, so one point $\mathbf{x}_t$ has many targets, and the loss cannot reach zero. Right: the trained field integrated from noise with the chosen number of Euler steps. Its paths are the average of the crossing lines and bend instead of crossing. Drag the ink point to start a path anywhere; its diamond is the sample it produces. With one Euler step every sample lands near the data mean; with 8 or more the samples fill the data. Play to watch time run from $t = 0$ to 1: the ink points slide along the straight training lines (left) while the 400 orange samples follow the learned field from noise to data (right)."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildConditional} />

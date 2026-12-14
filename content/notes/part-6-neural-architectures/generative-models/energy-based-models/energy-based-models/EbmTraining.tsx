@@ -1,11 +1,13 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram as histogramLayer, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
+  usePlayback,
   useParams,
   useTokens,
   Select,
@@ -139,7 +141,6 @@ export function EbmTraining() {
     steps: 20,
     h: 0.05,
     s: 1,
-    iteration: ITERATIONS,
     seed: 1,
   })
   const t = useTokens()
@@ -148,7 +149,14 @@ export function EbmTraining() {
     () => train(state.sampler, state.steps, state.h, state.s, state.seed),
     [state.sampler, state.steps, state.h, state.s, state.seed],
   )
-  const it = state.iteration
+  // Play the training run iteration by iteration; a new run returns to iteration 0.
+  const playback = usePlayback(ITERATIONS + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const it = playback.frame
   const phase = run.phases[Math.max(0, it - 1)]
 
   // The data histogram never changes: one layer, built once.
@@ -252,15 +260,6 @@ export function EbmTraining() {
             step={0.05}
           />
           <NumberField
-            label="training iteration"
-            value={state.iteration}
-            onChange={(v) => set({ iteration: v })}
-            min={0}
-            max={ITERATIONS}
-            step={1}
-            integer
-          />
-          <NumberField
             label="seed"
             value={state.seed}
             onChange={(v) => set({ seed: v })}
@@ -269,15 +268,17 @@ export function EbmTraining() {
             step={1}
             integer
           />
+          <Player controller={playback} stamp={(f) => `iteration ${f}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'negative log-likelihood', value: formatNumber(run.nll[it]) },
         { label: 'maximum-likelihood optimum', value: formatNumber(EXACT_NLL) },
         { label: 'mean energy of data', value: phase ? formatNumber(phase.pos) : '—' },
         { label: 'mean energy of samples', value: phase ? formatNumber(phase.neg) : '—' },
       ]}
-      caption="The energy is a fixed quadratic plus nine learned Gaussian bumps. Each training iteration runs Langevin chains to draw negative samples, then lowers the energy where the data are and raises it where the samples are. Left: grey bars are the data (positive phase), the orange dashed line the Langevin samples (negative phase) and the blue line the model density. Right: the data negative log-likelihood (blue) against the maximum-likelihood optimum (ink, dashed); drag the iteration line or use the slider. Persistent chains with $s = 1$ fit the data and approach the maximum-likelihood optimum. Short-run chains restarted from uniform noise learn a model whose 20-step samples match the data closely while the density $p_\theta$ itself fits worse than with persistent chains; with only a few steps the density drifts far from the data. Lowering the noise scale $s$ makes the samples cluster at the modes of the energy, so the model is pushed to spread its density out and the fit degrades. Contrastive divergence starts its chains at the data; with few steps they stay near the data, so the energy far from the data is never corrected."
+      caption="The energy is a fixed quadratic plus nine learned Gaussian bumps. Each training iteration runs Langevin chains to draw negative samples, then lowers the energy where the data are and raises it where the samples are. Left: grey bars are the data (positive phase), the orange dashed line the Langevin samples (negative phase) and the blue line the model density. Right: the data negative log-likelihood (blue) against the maximum-likelihood optimum (ink, dashed); play to watch training unfold, or drag the iteration line. Persistent chains with $s = 1$ fit the data and approach the maximum-likelihood optimum. Short-run chains restarted from uniform noise learn a model whose 20-step samples match the data closely while the density $p_\theta$ itself fits worse than with persistent chains; with only a few steps the density drifts far from the data. Lowering the noise scale $s$ makes the samples cluster at the modes of the energy, so the model is pushed to spread its density out and the fit degrades. Contrastive divergence starts its chains at the data; with few steps they stay near the data, so the energy far from the data is never corrected."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 340} build={buildDensity} />
@@ -289,7 +290,10 @@ export function EbmTraining() {
             <DraggableLine
               axis="x"
               value={it}
-              onChange={(v) => set({ iteration: Math.min(ITERATIONS, Math.max(0, Math.round(v))) })}
+              onChange={(v) => {
+                pause()
+                seek(Math.min(ITERATIONS, Math.max(0, Math.round(v))))
+              }}
               min={0}
               max={ITERATIONS}
               step={1}

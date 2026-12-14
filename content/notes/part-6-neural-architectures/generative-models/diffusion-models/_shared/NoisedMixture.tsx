@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, usePlayback, useParams, useTokens, Select } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { normal } from 'omai-engine/dists'
 import { trapezoid } from 'omai-engine/numerics/quadrature'
@@ -32,6 +32,25 @@ function marginal(step: number) {
   }
 }
 const START = marginal(0).p
+/** The player shows every STRIDE-th step, 0 to T. */
+const STRIDE = 5
+const FRAMES = T / STRIDE + 1
+
+/** Every frame's marginal and its KL divergence from the prior, computed once. */
+let trace: { now: ReturnType<typeof marginal>; kl: number }[] | undefined
+function noisingTrace() {
+  trace ??= Array.from({ length: FRAMES }, (_, f) => {
+    const now = marginal(f * STRIDE)
+    const kl = item(
+      trapezoid(
+        now.p.map((p, i) => (p > 1e-300 ? p * Math.log(p / PRIOR[i]) : 0)),
+        { dx: DX },
+      ),
+    )
+    return { now, kl }
+  })
+  return trace
+}
 
 type View = 'density' | 'score'
 const VIEWS: { value: View; label: string }[] = [
@@ -41,19 +60,12 @@ const VIEWS: { value: View; label: string }[] = [
 
 export function NoisedMixture({ initialView = 'density' }: { initialView?: View }) {
   const tokens = useTokens()
-  const { values, set } = useParams({ step: 100, view: initialView as View })
-  const ab = SCHEDULE.alpha(values.step / T) ** 2
-
-  const data = useMemo(() => {
-    const now = marginal(values.step)
-    const kl = item(
-      trapezoid(
-        now.p.map((p, i) => (p > 1e-300 ? p * Math.log(p / PRIOR[i]) : 0)),
-        { dx: DX },
-      ),
-    )
-    return { now, kl }
-  }, [values.step])
+  const { values, set } = useParams({ view: initialView as View })
+  const frames = useMemo(noisingTrace, [])
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const step = playback.frame * STRIDE
+  const ab = SCHEDULE.alpha(step / T) ** 2
+  const data = frames[playback.frame] ?? frames[0]
 
   const build = useCallback(
     (fig: Figure) => {
@@ -88,21 +100,14 @@ export function NoisedMixture({ initialView = 'density' }: { initialView?: View 
       width="fill"
       height="auto"
       title="The forward diffusion of a Gaussian mixture"
-      caption="Data from a three-component mixture are noised by $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \varepsilon$ with the linear schedule of Ho et al. ($T = 1000$). The marginal $q(x_t)$ stays a Gaussian mixture: the components shrink towards 0 and widen until they merge into $\mathcal{N}(0, 1)$. The score view shows $\nabla \log q(x_t)$, the vector field a reverse-time sampler follows; it points towards the modes and approaches $-x$ as $t$ grows."
+      caption="Data from a three-component mixture are noised by $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \varepsilon$ with the linear schedule of Ho et al. ($T = 1000$). The marginal $q(x_t)$ stays a Gaussian mixture: the components shrink towards 0 and widen until they merge into $\mathcal{N}(0, 1)$. The score view shows $\nabla \log q(x_t)$, the vector field a reverse-time sampler follows; it points towards the modes and approaches $-x$ as $t$ grows. Play to watch the noising run from $t = 0$ to $T$."
       controls={
         <>
-          <NumberField
-            label="step $t$"
-            value={values.step}
-            onChange={(v) => set({ step: v })}
-            min={0}
-            max={T}
-            step={10}
-            integer
-          />
           <Select label="show" value={values.view} options={VIEWS} onChange={(v) => set({ view: v })} />
+          <Player controller={playback} stamp={(f) => `$t$ = ${f * STRIDE}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: '$\\bar{\\alpha}_t$', value: formatNumber(ab) },
         { label: 'signal scale $\\sqrt{\\bar{\\alpha}_t}$', value: formatNumber(Math.sqrt(ab)) },

@@ -6,6 +6,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   Toggle,
   useParams,
@@ -16,6 +17,7 @@ import {
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { linspace, toFlat } from 'omai-engine/tensor'
+import { pathTo, useTracePlayback } from '@/components/widgets/trace-playback'
 import { decades } from '../_shared/heldAxes'
 import { SURFACES, type SurfaceId, type Vec } from '../_shared/optimisers'
 import { runSignFamily, SIGN_FAMILY } from '../_shared/sign-optimisers'
@@ -23,6 +25,7 @@ import { runSignFamily, SIGN_FAMILY } from '../_shared/sign-optimisers'
 const GRID = 81
 const FLOOR = 1e-12
 const SURFACE_OPTIONS = SURFACES.map((s) => ({ value: s.id, label: s.label }))
+const COLOURS = ['tab0', 'tab1', 'tab2', 'tab3'] as const
 const clamp = (v: number, [lo, hi]: Vec) => Math.round(Math.min(Math.max(v, lo), hi) * 100) / 100
 
 /** SGD with momentum and Adam against signum and Lion on the two-parameter test surfaces. */
@@ -57,19 +60,34 @@ export function SignDescent() {
   const curves = useMemo(() => runs.map((r) => r.run.losses.map((l) => Math.max(l, FLOOR))), [runs])
   const stepRange = useHeldRange([0, Math.max(1, steps)])
   const lossRange = useHeldRange(decades(curves.flat()))
+  // Play the four runs step by step; a new surface, start, step size, length or schedule returns to step 0.
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(steps + 1, runs)
+  const coords = useMemo(
+    () => runs.map((r) => ({ x: r.run.path.map((p) => p[0]), y: r.run.path.map((p) => p[1]) })),
+    [runs],
+  )
 
   const buildPaths = useCallback(
     (fig: Figure) =>
       cartesian(
         [
           field,
-          lines(
-            runs.map((r, i) => ({
+          lines([
+            ...coords.map((c, i) => ({ x: c.x, y: c.y, colour: t[COLOURS[i]], width: 1, opacity: 0.25 })),
+            ...runs.map((r, i) => ({
               name: r.label,
-              x: r.run.path.map((p) => p[0]),
-              y: r.run.path.map((p) => p[1]),
-              colour: [t.tab0, t.tab1, t.tab2, t.tab3][i],
+              x: pathTo(coords[i].x, k, frac),
+              y: pathTo(coords[i].y, k, frac),
+              colour: t[COLOURS[i]],
               width: r.sign ? 1.5 : 2,
+            })),
+          ]),
+          points(
+            coords.map((c, i) => ({
+              x: pathTo(c.x, k, frac).slice(-1),
+              y: pathTo(c.y, k, frac).slice(-1),
+              colour: t[COLOURS[i]],
+              size: 7,
             })),
           ),
           points([
@@ -89,21 +107,28 @@ export function SignDescent() {
           y: { label: '$y$', limits: surface.yRange },
         },
       ),
-    [field, runs, surface, t],
+    [field, runs, coords, k, frac, surface, t],
   )
 
   const buildLosses = useCallback(
     (fig: Figure) =>
       cartesian(
         [
-          lines(
-            runs.map((r, i) => ({
-              name: r.label,
-              x: curves[i].map((_, k) => k),
-              y: curves[i],
-              colour: [t.tab0, t.tab1, t.tab2, t.tab3][i],
+          lines([
+            ...curves.map((c, i) => ({
+              x: c.map((_, j) => j),
+              y: c,
+              colour: t[COLOURS[i]],
+              width: 1,
+              opacity: 0.25,
             })),
-          ),
+            ...runs.map((r, i) => ({
+              name: r.label,
+              x: curves[i].slice(0, k + 1).map((_, j) => j),
+              y: curves[i].slice(0, k + 1),
+              colour: t[COLOURS[i]],
+            })),
+          ]),
         ],
         {
           figure: fig,
@@ -111,7 +136,7 @@ export function SignDescent() {
           y: { label: 'loss $L$', scale: 'log', limits: lossRange },
         },
       ),
-    [runs, curves, stepRange, lossRange, t],
+    [runs, curves, k, stepRange, lossRange, t],
   )
 
   return (
@@ -119,7 +144,7 @@ export function SignDescent() {
       width="fill"
       height="auto"
       title="Sign-based optimisers on three surfaces"
-      caption="Left: $\log_{10}(L + 0.01)$ over the two parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. Signum (sign of a momentum with $\beta = 0.9$) and Lion ($\beta_1 = 0.9$, $\beta_2 = 0.99$) move every coordinate by exactly the step size $\eta$ each step, so their paths run at 45° to the axes and, with a constant $\eta$, end in an oscillation of size $\eta$ around the minimum. A cosine decay of $\eta$ to zero over the run shrinks that oscillation. SGD with momentum ($\beta = 0.9$) and Adam keep the step sizes of the optimiser comparison for each surface. Sign updates depend on the coordinate axes: on the rotated valley the axes of curvature lie along the diagonals, the directions every sign step takes."
+      caption="Left: $\log_{10}(L + 0.01)$ over the two parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. Signum (sign of a momentum with $\beta = 0.9$) and Lion ($\beta_1 = 0.9$, $\beta_2 = 0.99$) move every coordinate by exactly the step size $\eta$ each step, so their paths run at 45° to the axes and, with a constant $\eta$, end in an oscillation of size $\eta$ around the minimum. A cosine decay of $\eta$ to zero over the run shrinks that oscillation. SGD with momentum ($\beta = 0.9$) and Adam keep the step sizes of the optimiser comparison for each surface. Sign updates depend on the coordinate axes: on the rotated valley the axes of curvature lie along the diagonals, the directions every sign step takes. Play to watch the four runs step by step (dots mark the current parameters, over the full paths drawn faint)."
       controls={
         <>
           <Select
@@ -150,8 +175,10 @@ export function SignDescent() {
             ladder={[50, 150, 300, 600]}
           />
           <Toggle label="cosine decay of every step size" value={decay} onChange={(v) => set({ decay: v })} />
+          <Player controller={playback} stamp={(f) => `step ${Math.floor(sampleAt(f))}`} />
         </>
       }
+      playback={playback}
       readouts={runs.map((r) => ({
         label: `${r.label} final loss`,
         value: r.run.diverged ? 'diverged' : formatNumber(r.run.losses[r.run.losses.length - 1]),
