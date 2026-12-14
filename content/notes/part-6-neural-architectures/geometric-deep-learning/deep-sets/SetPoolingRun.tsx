@@ -171,7 +171,7 @@ export function SetPoolingRun() {
             integer
           />
           <NumberField
-            label="test set size n"
+            label="test set size $n$"
             value={size}
             onChange={(v) => set({ size: v })}
             min={1}
@@ -192,7 +192,7 @@ export function SetPoolingRun() {
         })),
         { label: 'step', value: last ? `${last.step}${run.done ? '' : ', training…'}` : '…' },
       ]}
-      caption={`One network ρ(pool φ(x)) is trained three times from the same start, once with each pooling, on ${TRAIN_SETS} sets of ${TRAIN_MIN} to ${TRAIN_MAX} numbers drawn uniformly on [0, 1]. φ maps each number to 16 features through one hidden layer of 16 ReLU units; ρ maps the pooled 16 features to the prediction through one hidden layer of 16. Targets are standardised for training; errors are in the target's units. Left: the error on fresh sets of each size from 1 to ${TEST_MAX}; the dashed line marks the largest training size. Right: predictions against true values on ${TEST_PER_SIZE} test sets of the chosen size. Drag the vertical handle on the left plot to choose the test size. The sum is learned by sum pooling and the maximum by max pooling, and both keep working on sets three times larger than any seen in training. The variance is an average, so mean pooling learns it at every size; sum pooling has to divide by n inside ρ and fails beyond the training sizes. The curves fill in as training runs.`}
+      caption={`One network $\\rho(\\mathrm{pool}\\, \\phi(x))$ is trained three times from the same start, once with each pooling, on ${TRAIN_SETS} sets of ${TRAIN_MIN} to ${TRAIN_MAX} numbers drawn uniformly on $[0, 1]$. $\\phi$ maps each number to 16 features through one hidden layer of 16 ReLU units; $\\rho$ maps the pooled 16 features to the prediction through one hidden layer of 16. Targets are standardised for training; errors are in the target's units. Left: the error on fresh sets of each size from 1 to ${TEST_MAX}; one line per pooling, and the dashed ink line marks the largest training size. Right: predictions against true values on ${TEST_PER_SIZE} test sets of the chosen size. Drag the vertical handle on the left plot to choose the test size. The sum is learned by sum pooling and the maximum by max pooling, and both keep working on sets three times larger than any seen in training. The variance is an average, so mean pooling learns it at every size; sum pooling has to divide by $n$ inside $\\rho$ and fails beyond the training sizes. The curves fill in as training runs.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart
@@ -207,7 +207,7 @@ export function SetPoolingRun() {
               min={1}
               max={TEST_MAX}
               step={1}
-              label={`n = ${size}`}
+              label={`$n = ${size}$`}
             />
           }
         />

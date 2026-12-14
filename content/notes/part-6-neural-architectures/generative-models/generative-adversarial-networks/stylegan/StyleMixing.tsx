@@ -72,7 +72,7 @@ export function StyleMixing() {
             width="auto"
           />
           <NumberField
-            label="truncation ψ"
+            label="truncation $\psi$"
             value={values.psi}
             onChange={(v) => set({ psi: v })}
             min={0}
@@ -101,7 +101,7 @@ export function StyleMixing() {
           />
         </>
       }
-      caption="An untrained toy with StyleGAN's wiring. A mapping network sends 4-D noise z to w; three affine maps turn w into the styles of three layer groups, which draw a closed curve: the coarse group sets its overall shape (harmonics 1 and 2), the middle group its lobes (3 to 5) and the fine group a ripple (11 to 17). Each mixed shape takes all styles from its row's source A except the chosen group, which comes from its column's source B. Copying coarse styles from B gives B's outline with A's ripple; copying fine styles changes only the ripple. Noise inputs perturb the fine ripple alone. Truncation ψ < 1 pulls every w towards the mean, so all shapes become more alike."
+      caption="An untrained toy with StyleGAN's wiring. A mapping network sends 4-D noise $z$ to $w$; three affine maps turn $w$ into the styles of three layer groups, which draw a closed curve: the coarse group sets its overall shape (harmonics 1 and 2), the middle group its lobes (3 to 5) and the fine group a ripple (11 to 17). Each mixed shape (ink) takes all styles from its row's source A (blue, left column) except the chosen group, which comes from its column's source B (orange, top row). Copying coarse styles from B gives B's outline with A's ripple; copying fine styles changes only the ripple. Noise inputs perturb the fine ripple alone. Truncation $\psi < 1$ pulls every $w$ towards the mean, so all shapes become more alike."
     >
       <div className="grid grid-cols-4 gap-2">
         <div className="flex items-center justify-center text-sm text-muted-foreground">A ↓ · B →</div>

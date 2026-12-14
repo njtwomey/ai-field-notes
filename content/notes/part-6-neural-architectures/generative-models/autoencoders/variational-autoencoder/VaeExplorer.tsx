@@ -17,8 +17,8 @@ const DATASETS: { value: DataChoice; label: string }[] = [
 ]
 
 const MODELS: { value: ModelChoice; label: string }[] = [
-  { value: 'vae', label: 'Standard VAE (β = 1.0)' },
-  { value: 'beta-vae', label: 'β-VAE (β = 4.0, stronger latent pressure)' },
+  { value: 'vae', label: 'Standard VAE ($\\beta = 1.0$)' },
+  { value: 'beta-vae', label: '$\\beta$-VAE ($\\beta = 4.0$, stronger latent pressure)' },
   { value: 'autoencoder', label: 'Deterministic Autoencoder (no KL prior)' },
 ]
 
@@ -97,8 +97,8 @@ export function VaeExplorer() {
         {
           figure: fig,
           title: 'data space',
-          x: { label: 'x₁', limits: [-3, 3] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-3, 3] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       ),
     [dataPoints, reconPoints, priorSamples, opacity, tokens],
@@ -107,9 +107,9 @@ export function VaeExplorer() {
     (fig: Figure) =>
       cartesian([points([{ ...latentCodes, colour: tokens.tab0, size: 4, opacity }])], {
         figure: fig,
-        title: 'Latent space representation (z₁, z₂)',
-        x: { label: 'Latent z₁', limits: [-3.5, 3.5] },
-        y: { label: 'Latent z₂', limits: [-3.5, 3.5] },
+        title: 'Latent space representation $(z_1, z_2)$',
+        x: { label: 'Latent $z_1$', limits: [-3.5, 3.5] },
+        y: { label: 'Latent $z_2$', limits: [-3.5, 3.5] },
       }),
     [latentCodes, opacity, tokens],
   )
@@ -120,7 +120,7 @@ export function VaeExplorer() {
       height="auto"
       title="Variational Autoencoder (VAE) Latent Manifold and Reconstruction"
       purpose="Explore generative reconstructions, latent Gaussian space clustering, and β-VAE disentanglement tradeoffs."
-      caption={`Interactive Variational Autoencoder training (Kingma & Welling, 2014; Higgins et al., 2017). Left: data space showing training points (blue), decoder reconstructions (orange), and prior samples decoded from z ~ N(0, I) (green). At step 0 the untrained decoder maps every code near one point, so the reconstructions sit under the prior samples. Right: latent space (z₁, z₂) where the encoder maps points into a continuous Gaussian manifold. In a deterministic autoencoder, the latent space has arbitrary holes, causing prior samples to fail; in VAE, the KL term pulls the latent codes into a standard normal ball.${status ? ` (${status})` : ''}`}
+      caption={`Interactive Variational Autoencoder training (Kingma & Welling, 2014; Higgins et al., 2017). Left: data space showing training points (blue), decoder reconstructions (orange), and prior samples decoded from $z \\sim \\mathcal{N}(0, I)$ (green). The player opens at step 0, where the untrained decoder maps every code near one point, so the reconstructions sit under the prior samples; play it to step through training. Right: the latent codes $(z_1, z_2)$ of the data (blue), which the encoder maps into a continuous Gaussian manifold. In a deterministic autoencoder, the latent space has arbitrary holes, causing prior samples to fail; in VAE, the KL term pulls the latent codes into a standard normal ball.${status ? ` (${status})` : ''}`}
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">

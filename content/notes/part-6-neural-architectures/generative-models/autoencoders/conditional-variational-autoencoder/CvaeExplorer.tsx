@@ -230,8 +230,8 @@ export function CvaeExplorer() {
           figure: fig,
           title: 'data space and samples',
           aspect: 'equal',
-          x: { label: 'feature x₁', limits: [-2.6, 2.6] },
-          y: { label: 'feature x₂', limits: [-2.6, 2.6] },
+          x: { label: 'feature $x_1$', limits: [-2.6, 2.6] },
+          y: { label: 'feature $x_2$', limits: [-2.6, 2.6] },
         },
       )
     },
@@ -252,7 +252,7 @@ export function CvaeExplorer() {
           ),
           lines([
             {
-              name: 'prior, 2σ circle',
+              name: 'prior, $2\\sigma$ circle',
               x: PRIOR_RING.map((a) => 2 * Math.cos(a)),
               y: PRIOR_RING.map((a) => 2 * Math.sin(a)),
               colour: tokens.muted,
@@ -266,8 +266,8 @@ export function CvaeExplorer() {
           figure: fig,
           title: 'latent codes',
           aspect: 'equal',
-          x: { label: 'latent coordinate z₁', limits: [-3.2, 3.2] },
-          y: { label: 'latent coordinate z₂', limits: [-3.2, 3.2] },
+          x: { label: 'latent coordinate $z_1$', limits: [-3.2, 3.2] },
+          y: { label: 'latent coordinate $z_2$', limits: [-3.2, 3.2] },
         },
       ),
     [filteredLatent, numClasses, opacity, tokens],
@@ -304,7 +304,10 @@ export function CvaeExplorer() {
         },
         {
           label: 'latent structure',
-          value: modelChoice === 'cvae' ? 'shared prior N(0, I) for all classes' : 'partitioned into separate clusters',
+          value:
+            modelChoice === 'cvae'
+              ? 'shared prior $\\mathcal{N}(0, I)$ for all classes'
+              : 'partitioned into separate clusters',
           group: 'latent space alignment',
         },
       ]}
@@ -347,7 +350,7 @@ export function CvaeExplorer() {
           />
         </div>
       }
-      caption={`Comparison of conditional and unconditional variational autoencoders. Top left: the data (small faint points) and samples decoded from the prior (larger points) for the selected class y, coloured by class. Top right: the latent codes of the data under q(z | x, y), against the prior's 2σ circle (dashed). The player opens at the untrained network; play it to train. In the CVAE, the encoder receives the class label y alongside x, so the latent space z encodes only intra-class variation (such as position along the manifold); both classes overlap centrally around (0, 0). In the standard VAE, z must encode class identity, forcing the classes to separate into disconnected latent clusters. Bottom: the reconstruction loss and the KL divergence over training.${status ? ` (${status})` : ''}`}
+      caption={`Comparison of conditional and unconditional variational autoencoders. Top left: the data (small faint points) and samples decoded from the prior (larger points) for the selected class $y$, coloured by class. Top right: the latent codes of the data under $q(z \\mid x, y)$, or $q(z \\mid x)$ for the unconditional VAE, against the prior's $2\\sigma$ circle (dashed). The player opens at the untrained network; play it to train. In the CVAE, the encoder receives the class label $y$ alongside $x$, so the latent $z$ encodes only intra-class variation (such as position along the manifold), and the classes overlap around $(0, 0)$. In the unconditional VAE, $z$ must encode class identity, so the classes separate into disconnected latent clusters. Bottom: the reconstruction loss (ink) and the KL divergence (orange) over training.${status ? ` (${status})` : ''}`}
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-2">

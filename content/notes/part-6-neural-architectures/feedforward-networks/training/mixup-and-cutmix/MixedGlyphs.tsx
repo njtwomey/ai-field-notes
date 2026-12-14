@@ -109,7 +109,7 @@ export function MixedGlyphs() {
       width="fill"
       height="auto"
       title="Mixup and CutMix on bitmap digits"
-      caption="Six 16 × 16 digits, each mixed with a partner drawn by a random permutation of the batch, using the engine's image mixers. Below each panel is its training target: weight λ on the digit's own label and 1 − λ on the partner's. Mixup averages every pixel with weight λ ~ Beta(α, α). CutMix pastes a box of the partner (orange outline) whose sides are √(1 − λ) times the image's and whose centre is uniform, then resets λ to the share of pixels the image keeps, so a box clipped at the border gives a larger λ. A digit paired with itself keeps its own label."
+      caption="Six $16 \times 16$ digits, each mixed with a partner drawn by a random permutation of the batch, using the engine's image mixers. Below each panel is its training target: weight $\lambda$ on the digit's own label and $1 - \lambda$ on the partner's. Mixup averages every pixel with weight $\lambda \sim \mathrm{Beta}(\alpha, \alpha)$. CutMix pastes a box of the partner (orange outline) whose sides are $\sqrt{1 - \lambda}$ times the image's and whose centre is uniform, then resets $\lambda$ to the share of pixels the image keeps, so a box clipped at the border gives a larger $\lambda$. A digit paired with itself keeps its own label."
       controls={
         <>
           <Choice
@@ -122,7 +122,7 @@ export function MixedGlyphs() {
             onChange={(v) => set({ rule: v as Rule })}
           />
           <NumberField
-            label="α"
+            label="$\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}

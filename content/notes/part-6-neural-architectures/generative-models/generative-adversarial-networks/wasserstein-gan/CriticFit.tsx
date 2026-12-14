@@ -72,7 +72,7 @@ export function CriticFit() {
       ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
       centre: 0,
       range: [-half, half],
-      label: 'critic f(x)',
+      label: 'critic $f(x)$',
       opacity: 0.85,
     })
   }, [run, t.mode])
@@ -94,8 +94,8 @@ export function CriticFit() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -111,7 +111,7 @@ export function CriticFit() {
         [
           lines([
             {
-              name: 'critic estimate E f(data) − E f(generated)',
+              name: 'critic estimate $\\mathbb{E} f(\\text{data}) - \\mathbb{E} f(\\text{generated})$',
               x: at,
               y: est.map((v) => Math.min(v, top)),
               colour: t.tab1,
@@ -119,7 +119,7 @@ export function CriticFit() {
             ...(run
               ? [
                   {
-                    name: 'exact W₁ (optimal transport)',
+                    name: 'exact $W_1$ (optimal transport)',
                     x: [0, values.steps],
                     y: [exact, exact],
                     colour: t.fg,
@@ -176,13 +176,13 @@ export function CriticFit() {
       }
       readouts={[
         { label: 'critic estimate', value: last === undefined ? '—' : formatNumber(last) },
-        { label: 'exact W₁', value: run ? formatNumber(run.exact) : '—' },
-        { label: 'W₁ between two real samples', value: run ? formatNumber(run.floor) : '—' },
-        { label: 'mean |∇f| at generated points', value: run ? formatNumber(run.slope) : '—' },
+        { label: 'exact $W_1$', value: run ? formatNumber(run.exact) : '—' },
+        { label: '$W_1$ between two real samples', value: run ? formatNumber(run.floor) : '—' },
+        { label: 'mean $|\\nabla f|$ at generated points', value: run ? formatNumber(run.slope) : '—' },
         ...(job.phase === 'running' ? [{ label: 'fitting', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="A critic (two hidden layers of 32 units) is trained with Adam on the WGAN objective to separate 400 points of the eight-Gaussian ring from 400 points of a Gaussian cloud whose centre can be dragged; the generator is held fixed. Left: the critic over the plane, rising towards the data. Right: the critic's estimate of W₁ on 100 + 100 of the points during training, against the exact W₁ between the same points from optimal transport. With the gradient penalty the estimate settles near W₁ (a soft constraint lets it rise a little above) and the critic's slope at the generated points is close to 1. Spectral normalisation keeps the critic 1-Lipschitz but lower than the best such function, so it underestimates. Without a constraint the estimate grows without bound."
+      caption="A critic (two hidden layers of 32 units) is trained with Adam on the WGAN objective to separate 400 points of the eight-Gaussian ring (blue) from 400 points of a Gaussian cloud (orange) whose centre can be dragged; the generator is held fixed. Left: the critic over the plane, rising towards the data. Right: the critic's estimate of $W_1$ on 100 + 100 of the points during training (orange), against the exact $W_1$ between the same points from optimal transport (ink, dashed). With the gradient penalty the estimate settles near $W_1$ (a soft constraint lets it rise a little above) and the critic's slope at the generated points is close to 1. Spectral normalisation keeps the critic 1-Lipschitz but lower than the best such function, so it underestimates. Without a constraint the estimate grows without bound."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart

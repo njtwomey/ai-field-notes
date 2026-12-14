@@ -11,7 +11,7 @@ const CHOICES = SIDES.map((s) => ({ value: s, label: String(s) }))
 const FAMILIES: { name: string; steps: (s: number) => number }[] = [
   { name: 'one colour channel per step (PixelRNN, PixelCNN)', steps: (s) => 3 * s * s },
   { name: 'one pixel per step (PixelCNN++)', steps: (s) => s * s },
-  { name: 'one token per step, f = 16 (VQGAN + transformer)', steps: (s) => (s / 16) ** 2 },
+  { name: 'one token per step, $f = 16$ (VQGAN + transformer)', steps: (s) => (s / 16) ** 2 },
   { name: '8 parallel rounds (MaskGIT)', steps: (s) => Math.min(8, (s / 16) ** 2) },
 ]
 
@@ -66,10 +66,10 @@ export function SamplingCost() {
       width="fill"
       height="auto"
       title="Sequential steps to sample one image"
-      caption="The number of network evaluations that must run one after another to sample one s × s colour image (log scale). A model over colour values takes three per pixel; a model over whole pixels one per pixel; a transformer over the tokens of a tokeniser that shrinks each side by 16 one per token; MaskGIT a fixed number of parallel rounds. Choose the side to read the counts. Training cost does not follow these lines: with masking, every model computes all its conditionals in one parallel pass."
+      caption="The number of network evaluations that must run one after another to sample one $s \times s$ colour image (log scale). A model over colour values takes three per pixel; a model over whole pixels one per pixel; a transformer over the tokens of a tokeniser that shrinks each side by 16 one per token; MaskGIT a fixed number of parallel rounds. Choose the side to read the counts. Training cost does not follow these lines: with masking, every model computes all its conditionals in one parallel pass."
       controls={
         <Choice
-          label="image side s"
+          label="image side $s$"
           value={values.side}
           options={CHOICES}
           onChange={(v) => set({ side: v })}

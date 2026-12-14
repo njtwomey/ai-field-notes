@@ -70,7 +70,7 @@ export function CollapseThreshold() {
       width="fill"
       height="auto"
       title="Which latent dimensions collapse"
-      caption="A linear VAE with four latent dimensions, a decoder with fixed noise variance $\sigma^2$ and KL weight $\beta$, fitted to data whose principal variances are 4, 1, 0.25 and 0.04 (grey bars). At the optimum each latent dimension codes one principal axis, carries $\mathrm{KL}_j = \tfrac{1}{2} \log(\lambda_j / \beta\sigma^2)$ nats when $\lambda_j$ exceeds the level $\beta\sigma^2$, and nothing otherwise; the error left along an active axis is exactly $\beta\sigma^2$ (orange bars). Drag the horizontal line on the left to move the level: dimensions whose grey bar lies below it collapse to the prior. Free bits give every dimension at least $\tau$ nats whatever its variance; drag the line on the right to change $\tau$."
+      caption="A linear VAE with four latent dimensions, a decoder with fixed noise variance $\sigma^2$ and KL weight $\beta$, fitted to data whose principal variances are 4, 1, 0.25 and 0.04 (grey bars). At the optimum each latent dimension codes one principal axis, carries $\mathrm{KL}_j = \tfrac{1}{2} \log(\lambda_j / \beta\sigma^2)$ nats when $\lambda_j$ exceeds the level $\beta\sigma^2$, and nothing otherwise; the error left along an active axis is exactly $\beta\sigma^2$ (orange bars). Drag the horizontal line on the left to move the level: dimensions whose grey bar lies below it collapse to the prior. Right: the KL of each dimension (blue). The free-bits objective gives every dimension at least $\tau$ nats whatever its variance; choose it, then drag the line on the right to change $\tau$."
       controls={
         <>
           <NumberField

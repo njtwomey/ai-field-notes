@@ -72,10 +72,10 @@ export function CycleMaps() {
             [
               { name: 'domain A (bar)', x: xs(a), y: ys(a), colour: t.tab0, size: 3 },
               { name: 'domain B (arc)', x: xs(b), y: ys(b), colour: t.tab1, size: 3 },
-              { name: 'G(a), translated', x: xs(translated), y: ys(translated), colour: t.tab2, size: 4 },
-              { name: 'marked points a', x: xs(marked), y: ys(marked), colour: t.fg, symbol: 'diamond', size: 9 },
-              { name: 'their images G(a)', x: xs(image), y: ys(image), colour: t.fg, symbol: 'diamond', size: 9 },
-              { name: 'round trips F(G(a))', x: xs(back), y: ys(back), colour: t.fg, symbol: 'cross', size: 9 },
+              { name: '$G(a)$, translated', x: xs(translated), y: ys(translated), colour: t.tab2, size: 4 },
+              { name: 'marked points $a$', x: xs(marked), y: ys(marked), colour: t.fg, symbol: 'diamond', size: 9 },
+              { name: 'their images $G(a)$', x: xs(image), y: ys(image), colour: t.fg, symbol: 'diamond', size: 9 },
+              { name: 'round trips $F(G(a))$', x: xs(back), y: ys(back), colour: t.fg, symbol: 'cross', size: 9 },
               {
                 x: xs(marked),
                 y: ys(marked),
@@ -98,8 +98,8 @@ export function CycleMaps() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-2.2, 2.2] },
-          y: { label: 'x₂', limits: [-2.2, 1.2] },
+          x: { label: '$x_1$', limits: [-2.2, 2.2] },
+          y: { label: '$x_2$', limits: [-2.2, 1.2] },
         },
       )
     },
@@ -115,7 +115,7 @@ export function CycleMaps() {
       controls={
         <>
           <NumberField
-            label="cycle weight λ"
+            label="cycle weight $\lambda$"
             value={values.cycle}
             onChange={(v) => set({ cycle: v })}
             min={0}
@@ -158,11 +158,14 @@ export function CycleMaps() {
       }
       readouts={[
         { label: 'round', value: current ? String(current.step) : '—' },
-        { label: 'mean cycle error |F(G(a)) − a|₁', value: current ? formatNumber(current.cycleError) : '—' },
+        {
+          label: 'mean cycle error $\\lVert F(G(a)) - a \\rVert_1$',
+          value: current ? formatNumber(current.cycleError) : '—',
+        },
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="Two unpaired point clouds: domain A is a horizontal bar, domain B an arc; no point of A is paired with a point of B. Two generators (G from A to B, F from B to A) and two least-squares discriminators train together. Five marked points of the bar (diamonds 1 to 5) are joined to their images G(a); crosses are their round trips F(G(a)). With λ = 0 the adversarial losses alone make G(A) look like the arc but leave F free, so round trips land far from where they started. With the cycle loss the round trips return to the marked points and the map keeps their order."
+      caption="Two unpaired point clouds: domain A is a horizontal bar (blue), domain B an arc (orange); no point of A is paired with a point of B. Two generators ($G$ from A to B, $F$ from B to A) and two least-squares discriminators train together; the translated bar $G(a)$ is green. Five marked points of the bar (ink diamonds 1 to 5) are joined to their images $G(a)$; ink crosses are their round trips $F(G(a))$. The player opens at the first checkpoint; play it to step through training. With $\lambda = 0$ the adversarial losses alone make $G(A)$ look like the arc but leave $F$ free, so round trips land far from where they started. With the cycle loss the round trips return to the marked points and the map keeps their order."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart square build={build} />

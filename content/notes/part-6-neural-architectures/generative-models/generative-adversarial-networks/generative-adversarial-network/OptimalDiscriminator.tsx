@@ -80,7 +80,7 @@ export function OptimalDiscriminator() {
         { label: '$\\mathrm{JS}(p_{\\mathrm{data}}, p_g)$ (nats)', value: formatNumber(view.js) },
         { label: '$V(D^*, G) = 2\\,\\mathrm{JS} - \\log 4$', value: formatNumber(2 * view.js - Math.log(4)) },
       ]}
-      caption="Data are $\mathcal{N}(0, 1)$ and the generator outputs $\mathcal{N}(m, s^2)$. For a fixed generator the best discriminator is $D^*(x) = p_{\mathrm{data}}(x) / (p_{\mathrm{data}}(x) + p_g(x))$. It is 1/2 where the densities are equal and saturates at 0 or 1 where only one has mass. The GAN value at $D^*$ is $2\,\mathrm{JS} - \log 4$, which reaches its minimum $-\log 4 \approx -1.386$ only when $p_g = p_{\mathrm{data}}$."
+      caption="Data are $\mathcal{N}(0, 1)$ and the generator outputs $\mathcal{N}(m, s^2)$. For a fixed generator the best discriminator is $D^*(x) = p_{\mathrm{data}}(x) / (p_{\mathrm{data}}(x) + p_g(x))$. It is $1/2$ where the densities are equal and saturates at 0 or 1 where only one has mass. The GAN value at $D^*$ is $2\,\mathrm{JS} - \log 4$, which reaches its minimum $-\log 4 \approx -1.386$ only when $p_g = p_{\mathrm{data}}$."
     >
       <ResponsiveChart aspect={720 / 280} build={build} />
     </FigureFrame>

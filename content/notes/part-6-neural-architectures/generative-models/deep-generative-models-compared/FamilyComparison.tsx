@@ -102,8 +102,8 @@ function FamilyPanel({
         figure: fig,
         title: running ? `${LABELS[family]} (training ${Math.round(100 * job.progress)}%)` : LABELS[family],
         aspect: 'equal',
-        x: { label: 'x₁', limits: [-box, box] },
-        y: { label: 'x₂', limits: [-box, box] },
+        x: { label: '$x_1$', limits: [-box, box] },
+        y: { label: '$x_2$', limits: [-box, box] },
       })
     },
     [result, running, job.progress, family, t],
@@ -173,7 +173,7 @@ export function FamilyComparison() {
           value: reference === undefined ? '—' : `${formatNumber(reference)} nats`,
         },
       ]}
-      caption="Each panel trains one model of about the same size (two hidden layers) on 512 points, with minibatches of 128 and the number of updates set above, in its own background worker; a panel fills in when its model finishes. Grey points are the training data and coloured points 400 samples from the model. The table scores each model on 512 held-out points: the negative log-likelihood in nats per point (exact, an upper bound, normalised on a grid, or not available), the network evaluations per sample, the training time on this machine, the share of samples in the data's high-density region (precision) and the number of modes that receive their share of those samples (coverage). Nothing on the charts can be dragged."
+      caption="Each panel trains one model of about the same size (two hidden layers) on 512 points, with minibatches of 128 and the number of updates set above, in its own background worker; a panel fills in when its model finishes. Grey points are the training data and blue points 400 samples from the model. The table scores each model on 512 held-out points: the negative log-likelihood in nats per point (exact, an upper bound, normalised on a grid, or not available), the network evaluations per sample, the training time on this machine, the share of samples in the data's high-density region (precision) and the number of modes that receive their share of those samples (coverage). Nothing on the charts can be dragged."
     >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {FAMILIES.map((family) => (

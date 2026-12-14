@@ -135,7 +135,7 @@ export function DitBlockDiagram() {
       height="auto"
       exportFormats={[]}
       title="A diffusion transformer block with adaLN-Zero"
-      caption="The block is a standard pre-norm transformer block over the N patch tokens. The condition, the sum of the timestep and class embeddings, never enters as a token: a small MLP regresses six d-dimensional vectors from it, which set the scale and shift after each layer normalisation and a scale on each residual branch. The last layer of that MLP starts at zero, so every α starts at zero and every block starts as the identity map."
+      caption="The block is a standard pre-norm transformer block over the $N$ patch tokens. The condition, the sum of the timestep and class embeddings, never enters as a token: a small MLP regresses six $d$-dimensional vectors from it, which set the scale and shift after each layer normalisation and a scale on each residual branch. The last layer of that MLP starts at zero, so every $\alpha$ starts at zero and every block starts as the identity map."
     >
       <Diagram
         spec={spec}

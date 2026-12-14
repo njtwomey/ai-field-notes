@@ -66,9 +66,9 @@ export function SpectralNormaliser() {
         [
           lines([
             { name: 'unit circle', ...circle, colour: t.muted, dash: 'dashed' },
-            { name: 'image under W', ...image, colour: t.tab0 },
+            { name: 'image under $W$', ...image, colour: t.tab0 },
             {
-              name: `image under W / σ̂ (${iterations} iteration${iterations === 1 ? '' : 's'})`,
+              name: `image under $W / \\hat\\sigma$ (${iterations} iteration${iterations === 1 ? '' : 's'})`,
               ...normalised,
               colour: t.tab1,
             },
@@ -80,7 +80,7 @@ export function SpectralNormaliser() {
               x: [a[0], b[0]],
               y: [a[1], b[1]],
               symbol: 'none',
-              labels: ['We₁', 'We₂'],
+              labels: ['$We_1$', '$We_2$'],
               labelOffset: [8, -8],
               labelColour: t.fg,
             },
@@ -89,8 +89,8 @@ export function SpectralNormaliser() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -103,15 +103,15 @@ export function SpectralNormaliser() {
       return cartesian(
         [
           lines([
-            { name: 'exact σ₁', x: [0.5, MAX_ITER + 0.5], y: [exact, exact], colour: t.muted, dash: 'dashed' },
-            { name: 'power-iteration estimate σ̂ₖ', x: ks, y: trace, colour: t.tab1 },
+            { name: 'exact $\\sigma_1$', x: [0.5, MAX_ITER + 0.5], y: [exact, exact], colour: t.muted, dash: 'dashed' },
+            { name: 'power-iteration estimate $\\hat\\sigma_k$', x: ks, y: trace, colour: t.tab1 },
           ]),
           points([{ name: 'shown', x: [iterations], y: [estimate], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          x: { label: 'iterations k', limits: [0.5, MAX_ITER + 0.5] },
-          y: { label: 'estimate of σ₁', limits: [0, Math.ceil(Math.max(exact, ...trace) + 0.5)] },
+          x: { label: 'iterations $k$', limits: [0.5, MAX_ITER + 0.5] },
+          y: { label: 'estimate of $\\sigma_1$', limits: [0, Math.ceil(Math.max(exact, ...trace) + 0.5)] },
         },
       )
     },
@@ -122,12 +122,12 @@ export function SpectralNormaliser() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Spectral normalisation of a 2 × 2 matrix"
-      caption="Left: the unit circle (dashed), its image under W (blue), an ellipse whose longest semi-axis is the largest singular value σ₁, and its image under the normalised matrix W/σ̂ (orange). Drag the two handles, the images We₁ and We₂ of the unit vectors, which are the columns of W. Right: the power-iteration estimate σ̂ₖ = uₖᵀWvₖ after k iterations against the exact σ₁ from the singular value decomposition. When σ̂ equals σ₁ the orange ellipse touches the unit circle from inside: no input is stretched. A start vector u₀ nearly orthogonal to the top left singular vector, such as 122° for the default W, starts the estimate at the smaller singular value σ₂ and needs about five iterations."
+      title="Spectral normalisation of a $2 \times 2$ matrix"
+      caption="Left: the unit circle (dashed), its image under $W$ (blue), an ellipse whose longest semi-axis is the largest singular value $\sigma_1$, and its image under the normalised matrix $W/\hat\sigma$ (orange). Drag the two handles, the images $We_1$ and $We_2$ of the unit vectors, which are the columns of $W$. Right: the power-iteration estimate $\hat\sigma_k = u_k^\top W v_k$ (orange) after $k$ iterations against the exact $\sigma_1$ from the singular value decomposition (dashed), with the diamond at the $k$ shown. When $\hat\sigma$ equals $\sigma_1$ the orange ellipse touches the unit circle from inside: no input is stretched. A start vector $u_0$ nearly orthogonal to the top left singular vector, such as 122° for the default $W$, starts the estimate at the smaller singular value $\sigma_2$ and needs about five iterations."
       controls={
         <>
           <NumberField
-            label="iterations k"
+            label="iterations $k$"
             value={iterations}
             onChange={(v) => set({ iterations: v })}
             min={1}
@@ -136,7 +136,7 @@ export function SpectralNormaliser() {
             ladder={[1, 2, 3, 5, 10]}
           />
           <NumberField
-            label="angle of u₀ (degrees)"
+            label="angle of $u_0$ (degrees)"
             value={angle}
             onChange={(v) => set({ angle: v })}
             min={-180}
@@ -147,9 +147,9 @@ export function SpectralNormaliser() {
         </>
       }
       readouts={[
-        { label: 'exact σ₁', value: formatNumber(exact) },
-        { label: 'estimate σ̂', value: formatNumber(estimate) },
-        { label: 'largest stretch of W/σ̂', value: formatNumber(exact * scale) },
+        { label: 'exact $\\sigma_1$', value: formatNumber(exact) },
+        { label: 'estimate $\\hat\\sigma$', value: formatNumber(estimate) },
+        { label: 'largest stretch of $W/\\hat\\sigma$', value: formatNumber(exact * scale) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

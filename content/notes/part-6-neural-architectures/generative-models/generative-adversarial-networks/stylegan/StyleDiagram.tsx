@@ -40,7 +40,7 @@ export function StyleDiagram() {
       height="auto"
       exportFormats={[]}
       title="The style-based generator"
-      caption="The noise z passes through the mapping network to the intermediate latent w. A learned affine map A per layer turns w into that layer's style, which scales the input channels of its convolutions. The synthesis network starts from a learned constant and doubles the resolution from block to block; per-pixel noise is added at every layer. Blocks at 4² and 8² set coarse attributes, 16² and 32² middle ones, and 64² to 1024² fine detail."
+      caption="The noise $z$ passes through the mapping network to the intermediate latent $w$. A learned affine map $A$ per layer turns $w$ into that layer's style, which scales the input channels of its convolutions. The synthesis network starts from a learned constant and doubles the resolution from block to block; per-pixel noise is added at every layer. Blocks at $4^2$ and $8^2$ set coarse attributes, $16^2$ and $32^2$ middle ones, and $64^2$ to $1024^2$ fine detail."
     >
       <Diagram
         spec={spec}

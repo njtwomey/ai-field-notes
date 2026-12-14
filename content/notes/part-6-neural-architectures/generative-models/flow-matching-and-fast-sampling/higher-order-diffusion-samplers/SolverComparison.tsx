@@ -27,10 +27,10 @@ const METHOD_NAMES: Record<StudyMethod, string> = {
 }
 const SCHEDULES = [
   { value: 'edm' as StudySchedule, label: 'variance exploding (EDM)' },
-  { value: 'vp' as StudySchedule, label: 'variance preserving (linear β)' },
+  { value: 'vp' as StudySchedule, label: 'variance preserving (linear $\\beta$)' },
 ]
 const SPACINGS = [
-  { value: 'karras' as TimeSpacing, label: 'Karras (ρ = 7)' },
+  { value: 'karras' as TimeSpacing, label: 'Karras ($\\rho = 7$)' },
   { value: 'logSnr' as TimeSpacing, label: 'uniform in log-SNR' },
   { value: 'uniform' as TimeSpacing, label: 'uniform in time' },
 ]
@@ -212,7 +212,7 @@ export function SolverComparison() {
         { label: 'RMS error', value: chosen ? formatNumber(chosen.error[index] ?? 0) : '—' },
         ...jobReadouts(job),
       ]}
-      caption={`Left: the root-mean-square distance between 200 samples and the exact solution of the probability-flow ODE from the same noise (a 512-step Heun run), against the number of network evaluations, for four samplers on a three-component Gaussian mixture whose exact score replaces a trained network, so every error is the solver's. Second-order methods use two evaluations per step except the last; errors above ${CLAMP} are drawn at ${CLAMP}. Right: the chosen sampler's samples at the chosen budget (coloured) joined to their exact counterparts (grey). With a variance-exploding schedule DDIM and Euler coincide. With a good spacing the second-order methods overtake the first-order ones from about 20 evaluations and keep converging faster; with very few steps they overshoot.`}
+      caption={`Left: the root-mean-square distance between 200 samples and the exact solution of the probability-flow ODE from the same noise (a 512-step Heun run), against the number of network evaluations, for four samplers on a three-component Gaussian mixture whose exact score replaces a trained network, so every error is the solver's. Second-order methods use two evaluations per step except the last; errors above ${CLAMP} are drawn at ${CLAMP}. Right: the chosen sampler's samples at the chosen budget (in the sampler's colour) joined to their exact counterparts (grey). With a variance-exploding schedule DDIM and Euler coincide. With a good spacing the second-order methods overtake the first-order ones from about 20 evaluations and keep converging faster; with very few steps they overshoot.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={1} build={buildError} />

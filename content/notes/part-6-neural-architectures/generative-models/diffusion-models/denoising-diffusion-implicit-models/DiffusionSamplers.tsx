@@ -208,7 +208,7 @@ export function DiffusionSamplers() {
               integer
             />
             <Toggle label="paths" value={paths} onChange={(v) => set({ paths: v })} />
-            <Toggle label="score field at t" value={arrows} onChange={(v) => set({ arrows: v })} />
+            <Toggle label="score field at $t$" value={arrows} onChange={(v) => set({ arrows: v })} />
           </div>
           <Player controller={playback} stamp={(f) => `$t$ = ${f3(timeOf(REVERSE_FRAMES - f, REVERSE_FRAMES))}`} />
         </div>
@@ -217,7 +217,7 @@ export function DiffusionSamplers() {
         label: p.name,
         value: `${p.evaluations} calls so far · final mean log p₀ ${f3(quality[j] ?? NaN)}`,
       }))}
-      caption={`${PARTICLES} particles drawn once from $\\mathcal{N}(0, I)$ at $t = 1$ are carried to $t \\approx 0$ by each sampler, all driven by the mixture’s exact noise predictor (so no network is trained). DDPM: ancestral sampling over all ${T} steps of the discrete schedule; DDIM ($\\eta = 0$) on an evenly spaced subsequence; the probability-flow ODE of the VP SDE by RK4 (four predictor calls a step). The discrete step $k$ is drawn at time $k$/${T}, where its $\\bar{\\alpha}$ matches the SDE's. Paths are drawn for 25 of the particles. The player's frames are spaced as $t = (k/K)^2$, denser near the data. Background: $\\log p_t$ at the played time; arrows (revealed): $\\nabla \\log p_t$, rescaled as above. The readouts give the predictor calls so far and the average data log-density of the final particles. Lower the DDIM steps to 2–3 and its particles land between the modes.`}
+      caption={`${PARTICLES} particles drawn once from $\\mathcal{N}(0, I)$ at $t = 1$ are carried to $t \\approx 0$ by each sampler, all driven by the mixture’s exact noise predictor (so no network is trained). DDPM: ancestral sampling over all ${T} steps of the discrete schedule; DDIM ($\\eta = 0$) on an evenly spaced subsequence; the probability-flow ODE of the VP SDE by RK4 (four predictor calls a step). The discrete step $k$ is drawn at time $k$/${T}, where its $\\bar{\\alpha}$ matches the SDE's. Particles are orange; green paths are drawn for ${PATHS} of them. The player opens at $t = 1$ and its ${REVERSE_FRAMES} frames run $t$ down to 0 on a square-law spacing, denser near the data. Background: $\\log p_t$ at the played time; arrows (toggle 'score field at $t$'): $\\nabla \\log p_t$, scaled so the longest spans 0.8 of the grid spacing. The readouts give the predictor calls so far and the average data log-density of the final particles. Lower the DDIM steps to 2–3 and its particles land between the modes.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart className="min-w-0" aspect={1} build={build0} />

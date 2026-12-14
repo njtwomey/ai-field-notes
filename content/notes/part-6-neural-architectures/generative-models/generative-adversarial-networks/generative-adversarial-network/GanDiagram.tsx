@@ -56,7 +56,7 @@ export function GanDiagram() {
       height="auto"
       exportFormats={[]}
       title="The adversarial game"
-      caption="The discriminator classifies real data (label 1) against generated samples (label 0) and climbs the value V. The generator never sees the data: its only training signal is the gradient of V passed back through the discriminator into the sample it produced. The two updates alternate."
+      caption="The discriminator classifies real data (label 1) against generated samples (label 0) and climbs the value $V$. The generator never sees the data: its only training signal is the gradient of $V$ passed back through the discriminator into the sample it produced. The two updates alternate."
     >
       <Diagram
         spec={spec}

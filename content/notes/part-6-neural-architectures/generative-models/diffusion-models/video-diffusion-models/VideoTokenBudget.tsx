@@ -82,7 +82,7 @@ export function VideoTokenBudget() {
       width="fill"
       height="auto"
       title="The token budget of a video latent"
-      caption="A clip of T seconds at f frames per second and H × W pixels becomes a latent of ⌈Tf / temporal⌉ frames of (H / spatial) × (W / spatial) positions, cut into p × p patches. Tokens grow linearly with duration and with the number of pixels per frame. One layer of full space-time attention scores the square of the token count; factorised attention scores pairs within each latent frame and pairs along time, far fewer for long clips. The defaults are the worked example in the text: 5 s at 24 fps and 512 × 512, 8 × 8 spatial and 4 × temporal compression, 2 × 2 patches. Drag the vertical line to change the clip length."
+      caption="A clip of $T$ seconds at $f$ frames per second and $H \times W$ pixels becomes a latent of $\lceil Tf / \text{temporal} \rceil$ frames of $(H / \text{spatial}) \times (W / \text{spatial})$ positions, cut into $p \times p$ patches. Tokens grow linearly with duration (blue, against one image in grey) and with the number of pixels per frame. One layer of full space-time attention scores the square of the token count; factorised attention scores pairs within each latent frame and pairs along time, far fewer for long clips. The defaults are the worked example in the text: 5 s at 24 fps and $512 \times 512$, $8 \times 8$ spatial and $4\times$ temporal compression, $2 \times 2$ patches. Drag the vertical line to change the clip length; the diamond marks this clip."
       controls={
         <>
           <NumberField
@@ -130,7 +130,7 @@ export function VideoTokenBudget() {
             integer
           />
           <NumberField
-            label="patch side p"
+            label="patch side $p$"
             value={values.patch}
             onChange={(v) => set({ patch: v })}
             min={1}

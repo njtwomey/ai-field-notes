@@ -96,8 +96,8 @@ export function ConditionalRing() {
       return cartesian([points(sets)], {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x₁', limits: [-3, 3] },
-        y: { label: 'x₂', limits: [-3, 3] },
+        x: { label: '$x_1$', limits: [-3, 3] },
+        y: { label: '$x_2$', limits: [-3, 3] },
       })
     },
     [run, current, colours, t],
@@ -161,7 +161,7 @@ export function ConditionalRing() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="Six Gaussian modes on a circle of radius 2, labelled 0, 1, 2, 0, 1, 2 in turn (numbers outside the circle), so each class owns two opposite modes. The generator takes noise and a one-hot label; 80 points are generated for each label from the same noise. 'Share on own class' counts generated points within 0.3 of one of their label's modes; 'modes reached' counts the label's modes that hold at least a fifth of them. Without the label every class gets the same samples; with it, each label's points move to its own modes. A label can still collapse onto one of its two modes."
+      caption="Six Gaussian modes on a circle of radius 2, labelled 0, 1, 2, 0, 1, 2 in turn (numbers outside the circle), so each class owns two opposite modes. The generator takes noise and a one-hot label; 80 points are generated for each label from the same noise (blue, orange and green for labels 0, 1 and 2; grey: data). The player opens at the first checkpoint; play it to step through training. 'Share on own class' counts generated points within 0.3 of one of their label's modes; 'modes reached' counts the label's modes that hold at least a fifth of them. Without the label every class gets the same samples; with it, each label's points move to its own modes. A label can still collapse onto one of its two modes."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart square build={build} />

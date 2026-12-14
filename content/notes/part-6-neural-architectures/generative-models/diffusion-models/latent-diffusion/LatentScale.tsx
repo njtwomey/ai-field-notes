@@ -39,14 +39,14 @@ export function LatentScale() {
         [
           lines([
             { name: 'latents rescaled to unit variance', x: TIMES, y: curves.unit, colour: t.tab0 },
-            { name: `unscaled latents, s = ${values.scale}`, x: TIMES, y: curves.raw, colour: t.tab1 },
+            { name: `unscaled latents, $s = ${values.scale}$`, x: TIMES, y: curves.raw, colour: t.tab1 },
             { name: 'signal = noise', x: [0, 1], y: [0, 0], colour: t.muted, dash: 'dotted', width: 1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'diffusion time t', limits: [0, 1] },
-          y: { label: 'effective log-SNR log(α² s² / σ²)', limits: [-14, 16] },
+          x: { label: 'diffusion time $t$', limits: [0, 1] },
+          y: { label: 'effective log-SNR $\\log(\\alpha^2 s^2 / \\sigma^2)$', limits: [-14, 16] },
         },
       ),
     [curves, values.scale, t],
@@ -57,11 +57,11 @@ export function LatentScale() {
       width="fill"
       height="auto"
       title="Latent scale shifts the noise schedule"
-      caption="A noise schedule is designed for data of unit variance. Latents with standard deviation s receive an effective log signal-to-noise ratio higher by 2 log s at every time. The default s = 5.49 = 1/0.18215 is the latent spread implied by Stable Diffusion v1's fixed rescaling factor. Unscaled, signal and noise reach equal variance much later in the schedule, and the last step keeps about 30 times more signal relative to noise than designed, so a sampler that starts from pure noise starts from inputs unlike any the network saw at that time. Rescaling to unit variance restores the designed curve."
+      caption="A noise schedule is designed for data of unit variance. Latents with standard deviation $s$ receive an effective log signal-to-noise ratio higher by $2 \log s$ at every time (orange, against the rescaled latents in blue). The default $s = 5.49 = 1/0.18215$ is the latent spread implied by Stable Diffusion v1's fixed rescaling factor. Unscaled, signal and noise reach equal variance much later in the schedule, and the last step keeps about 30 times more signal relative to noise than designed, so a sampler that starts from pure noise starts from inputs unlike any the network saw at that time. Rescaling to unit variance restores the designed curve."
       controls={
         <>
           <NumberField
-            label="latent standard deviation s"
+            label="latent standard deviation $s$"
             value={values.scale}
             onChange={(v) => set({ scale: v })}
             min={0.1}
@@ -72,9 +72,9 @@ export function LatentScale() {
         </>
       }
       readouts={[
-        { label: 'signal = noise at t, rescaled', value: f2(crossUnit) },
+        { label: 'signal = noise at $t$, rescaled', value: f2(crossUnit) },
         { label: 'unscaled', value: f2(crossRaw) },
-        { label: 'shift of log-SNR, 2 log s', value: f2(endShift) },
+        { label: 'shift of log-SNR, $2 \\log s$', value: f2(endShift) },
         { label: 'log-SNR at the last step, unscaled', value: f2(curves.raw.filter(Number.isFinite).at(-1) ?? NaN) },
       ]}
     >

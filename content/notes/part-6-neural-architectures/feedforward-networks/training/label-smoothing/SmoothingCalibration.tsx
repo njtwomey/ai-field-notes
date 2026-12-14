@@ -42,7 +42,7 @@ export function SmoothingCalibration() {
         ? [
             { name: 'one-hot targets', x: run.plain.binConfidence, y: run.plain.binAccuracy, colour: t.tab0 },
             {
-              name: `smoothed, ε = ${formatNumber(values.epsilon)}`,
+              name: `smoothed, $\\epsilon = ${formatNumber(values.epsilon)}$`,
               x: run.smoothed.binConfidence,
               y: run.smoothed.binAccuracy,
               colour: t.tab1,
@@ -90,11 +90,11 @@ export function SmoothingCalibration() {
       width="fill"
       height="auto"
       title="Label smoothing and calibration"
-      caption={`Three overlapping Gaussian classes, ${values.nTrain} training points and 3000 test points; a network with two hidden layers of 64 ReLU units trained by full-batch Adam, once on one-hot targets (blue) and once on targets smoothed by ε (orange). Left: the reliability diagram of the top-label confidence in 10 bins: a calibrated network lies on the dashed diagonal, an overconfident one below it. Right: the confidences of the test points. The one-hot network puts almost every point above 0.95 while being right on about three in four; smoothing caps the confidence near 1 − ε + ε/K and moves the curve towards the diagonal.${status ? ` (${status})` : ''}`}
+      caption={`Three overlapping Gaussian classes, ${values.nTrain} training points and 3000 test points; a network with two hidden layers of 64 ReLU units trained by full-batch Adam, once on one-hot targets (blue) and once on targets smoothed by $\\epsilon$ (orange). Left: the reliability diagram of the top-label confidence in 10 bins: a calibrated network lies on the dashed diagonal, an overconfident one below it. Right: the confidences of the test points. The one-hot network puts almost every point above 0.95 while being right on about three in four; smoothing caps the confidence near $1 - \\epsilon + \\epsilon/K$ with $K = 3$ and moves the curve towards the diagonal.${status ? ` (${status})` : ''}`}
       controls={
         <>
           <NumberField
-            label="smoothing ε"
+            label="smoothing $\epsilon$"
             value={values.epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0.01}

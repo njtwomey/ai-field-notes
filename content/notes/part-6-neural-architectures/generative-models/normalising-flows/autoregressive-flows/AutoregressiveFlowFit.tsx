@@ -80,11 +80,11 @@ export function AutoregressiveFlowFit() {
           title: TITLES[panel],
           legend: false,
           x: {
-            label: 'x₁',
+            label: '$x_1$',
             ...(gx.length ? { limits: [gx[0] ?? 0, gx[gx.length - 1] ?? 1] as [number, number] } : {}),
           },
           y: {
-            label: 'x₂',
+            label: '$x_2$',
             ...(gy.length ? { limits: [gy[0] ?? 0, gy[gy.length - 1] ?? 1] as [number, number] } : {}),
           },
         },
@@ -106,7 +106,7 @@ export function AutoregressiveFlowFit() {
         <>
           <Select label="target" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
           <NumberField
-            label="layers K"
+            label="layers $K$"
             value={layers}
             onChange={(v) => set({ layers: v })}
             min={1}
@@ -145,7 +145,7 @@ export function AutoregressiveFlowFit() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="Both flows stack K masked autoregressive layers, each with a MADE conditioner of two hidden layers of 16 tanh units, and reverse the two coordinates between layers. MAF (middle) is fitted by maximum likelihood to 512 samples of the target, which needs only its cheap density pass. IAF (right) never sees a sample: it draws from itself in one pass and minimises the reverse KL divergence to the target's exact log density, the setting of variational inference. Each panel shades its density and scatters 400 of its own samples. The held-out log-likelihood is the mean log density of 512 fresh target samples; on the eight Gaussians the reverse KL lets IAF settle on a few modes and assign the others almost no density, so its value falls far below MAF's. A pass is one evaluation of a layer's conditioner; with d = 2 coordinates the sequential direction costs d passes per layer."
+      caption="Left: the target density with its training samples (ink). Both flows stack $K$ masked autoregressive layers, each with a MADE conditioner of two hidden layers of 16 tanh units, and reverse the two coordinates between layers. MAF (middle) is fitted by maximum likelihood to 512 samples of the target, which needs only its cheap density pass. IAF (right) never sees a sample: it draws from itself in one pass and minimises the reverse KL divergence to the target's exact log density, the setting of variational inference. Each panel shades its density and scatters 400 of its own samples (MAF blue, IAF orange). The held-out log-likelihood is the mean log density of 512 fresh target samples; on the eight Gaussians the reverse KL lets IAF settle on a few modes and assign the others almost no density, so its value falls far below MAF's. A pass is one evaluation of a layer's conditioner; with $d = 2$ coordinates the sequential direction costs $d$ passes per layer."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart className="min-w-0" square build={buildTruth} />

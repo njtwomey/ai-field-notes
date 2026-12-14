@@ -32,8 +32,8 @@ const MODELS: { value: Model; label: string }[] = [
 ]
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'energy', label: 'Energy surface E(x) = -logsumexp f(x)' },
-  { value: 'prob', label: 'Predictive confidence P(y = 1 | x)' },
+  { value: 'energy', label: 'Energy surface $E(x) = -\\log \\sum_y \\exp f(x)[y]$' },
+  { value: 'prob', label: 'Predictive confidence $P(y = 1 \\mid x)$' },
 ]
 
 const STEPS = 150
@@ -118,8 +118,8 @@ export function JemExplorer() {
         figure: fig,
         title: 'State space, energy surface & SGLD negative samples',
         aspect: 'equal',
-        x: { label: 'x₁', limits: [-box, box] },
-        y: { label: 'x₂', limits: [-box, box] },
+        x: { label: '$x_1$', limits: [-box, box] },
+        y: { label: '$x_2$', limits: [-box, box] },
       })
     },
     [run, current, surface, values.model, t],
@@ -179,7 +179,7 @@ export function JemExplorer() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="Joint Energy-based Model vs standard Cross-Entropy Classifier (Grathwohl et al., 2020). JEM trains the classifier logits f(x)[y] as an unnormalised energy model E(x) = -logsumexp f(x) alongside the classification cross-entropy. A standard classifier assigns confident probabilities far away from data, while JEM assigns high energy to out-of-distribution regions and samples data modes via Langevin dynamics (SGLD)."
+      caption="Joint Energy-based Model against a standard cross-entropy classifier (Grathwohl et al., 2020). JEM reads the classifier logits $f(x)[y]$ as an unnormalised energy model $E(x) = -\log \sum_y \exp f(x)[y]$ and trains it alongside the classification cross-entropy. Left: the two classes (blue, orange) over the chosen surface, with the SGLD samples of JEM (green). Right: the classification cross-entropy over training, with the played step dashed. The player opens at the first checkpoint; play it to step through training. A standard classifier assigns confident probabilities far away from data, while JEM assigns high energy to out-of-distribution regions and samples data modes via Langevin dynamics (SGLD)."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildPlane} />

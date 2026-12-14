@@ -11,7 +11,7 @@ const BETAS = [0.25, 1, 4, 16]
 type BetaChoice = '0.25' | '1' | '4' | '16'
 const CHOICES: { value: BetaChoice; label: string }[] = BETAS.map((b) => ({
   value: String(b) as BetaChoice,
-  label: `β = ${b}`,
+  label: `$\\beta = ${b}$`,
 }))
 const LIMIT = 3.2
 /** A latent coordinate whose mean KL is below this many nats is treated as unused. */
@@ -83,13 +83,13 @@ export function BetaVaeExplorer() {
             : []),
           lines([
             ...along.map((l, i) => ({
-              ...(i === 0 ? { name: 'v₁ varies (v₂ fixed)' } : {}),
+              ...(i === 0 ? { name: '$v_1$ varies ($v_2$ fixed)' } : {}),
               ...l,
               colour: t.tab1,
               opacity,
             })),
             ...across.map((l, i) => ({
-              ...(i === 0 ? { name: 'v₂ varies (v₁ fixed)' } : {}),
+              ...(i === 0 ? { name: '$v_2$ varies ($v_1$ fixed)' } : {}),
               ...l,
               colour: t.tab2,
               opacity,
@@ -99,8 +99,8 @@ export function BetaVaeExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'code coordinate z₁', limits: [-LIMIT, LIMIT] },
-          y: { label: 'code coordinate z₂', limits: [-LIMIT, LIMIT] },
+          x: { label: 'code coordinate $z_1$', limits: [-LIMIT, LIMIT] },
+          y: { label: 'code coordinate $z_2$', limits: [-LIMIT, LIMIT] },
         },
       )
     },
@@ -113,7 +113,7 @@ export function BetaVaeExplorer() {
         [
           lines([
             {
-              name: 'one VAE per β',
+              name: 'one VAE per $\\beta$',
               x: pts.map((p) => p.rate),
               y: pts.map((p) => p.distortion),
               colour: t.tab0,
@@ -131,7 +131,7 @@ export function BetaVaeExplorer() {
             ? [
                 points([
                   {
-                    name: `β = ${sel.beta}`,
+                    name: `$\\beta = ${sel.beta}$`,
                     x: [sel.rate],
                     y: [sel.distortion],
                     colour: t.fg,
@@ -144,8 +144,8 @@ export function BetaVaeExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'rate R (nats)', limits: [0, 5] },
-          y: { label: 'distortion D (nats)', scale: 'log', limits: [0.1, 30] },
+          x: { label: 'rate $R$ (nats)', limits: [0, 5] },
+          y: { label: 'distortion $D$ (nats)', scale: 'log', limits: [0.1, 30] },
         },
       ),
     [pts, sel, opacity, t],
@@ -159,10 +159,18 @@ export function BetaVaeExplorer() {
         [
           lines([
             ...(sel
-              ? [{ name: 'selected β', x: [sel.beta, sel.beta], y: [0, 1], colour: t.muted, dash: 'dashed' as const }]
+              ? [
+                  {
+                    name: 'selected $\\beta$',
+                    x: [sel.beta, sel.beta],
+                    y: [0, 1],
+                    colour: t.muted,
+                    dash: 'dashed' as const,
+                  },
+                ]
               : []),
-            { name: 'factor v₁', x: bs, y: factor(0), colour: t.tab1, opacity },
-            { name: 'factor v₂', x: bs, y: factor(1), colour: t.tab2, opacity },
+            { name: 'factor $v_1$', x: bs, y: factor(0), colour: t.tab1, opacity },
+            { name: 'factor $v_2$', x: bs, y: factor(1), colour: t.tab2, opacity },
           ]),
           ...(pts.length > 0
             ? [
@@ -175,7 +183,7 @@ export function BetaVaeExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'KL weight β', scale: 'log', limits: [0.18, 22] },
+          x: { label: 'KL weight $\\beta$', scale: 'log', limits: [0.18, 22] },
           y: { label: 'mutual information gap', limits: [0, 1] },
         },
       )
@@ -191,14 +199,14 @@ export function BetaVaeExplorer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="A β sweep of trained VAEs on two known factors"
-      caption={`Four VAEs with a two-dimensional latent, one per β, trained for the same number of Adam steps on 400 points x = v₁u₁ + 0.6 v₂u₂ + noise, where the factors v₁, v₂ are uniform on [−1, 1] and the unit vectors u₁, u₂ meet at the chosen angle. Left: the encoder means of the training rows (grey) and the images of the factor grid: orange lines vary v₁ with v₂ fixed, green lines vary v₂ with v₁ fixed. A disentangled code draws them parallel to the axes. Middle: rate against distortion (log scale) for the four runs, where the distortion is the squared error over 2σ² with σ = 0.1, the negative log-likelihood up to a constant; the diamond is the selected β. Right: the mutual information gap of each factor, the normalised gap between the information the best and the second-best code coordinate carry about it. With the defaults, β = 0.25 gives a rotated, entangled grid; β = 1 and 4 align it with the axes; β = 16 sets the second coordinate to the prior and loses v₂. At 45° no β aligns the code with the factors, because the encoder finds the data's principal axes. Change the seed to see how much the result of one run depends on its initialisation.${
+      title="A $\beta$ sweep of trained VAEs on two known factors"
+      caption={`Four VAEs with a two-dimensional latent, one per $\\beta$, trained for the same number of Adam steps on 400 points $x = v_1 u_1 + 0.6\\, v_2 u_2$ + noise, where the factors $v_1, v_2$ are uniform on $[-1, 1]$ and the unit vectors $u_1, u_2$ meet at the chosen angle. Left: the encoder means of the training rows (grey) and the images of the factor grid: orange lines vary $v_1$ with $v_2$ fixed, green lines vary $v_2$ with $v_1$ fixed. A disentangled code draws them parallel to the axes. Middle: rate against distortion (log scale) for the four runs, where the distortion is the squared error over $2\\sigma^2$ with $\\sigma = 0.1$, the negative log-likelihood up to a constant; the diamond is the selected $\\beta$. Right: the mutual information gap of each factor (orange $v_1$, green $v_2$), the normalised gap between the information the best and the second-best code coordinate carry about it, with the selected $\\beta$ dashed. With the defaults, $\\beta = 0.25$ gives a rotated, entangled grid; $\\beta = 1$ and 4 align it with the axes; $\\beta = 16$ sets the second coordinate to the prior and loses $v_2$. At 45° no $\\beta$ aligns the code with the factors, because the encoder finds the data's principal axes. Change the seed to see how much the result of one run depends on its initialisation.${
         job.phase === 'running' ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''
       }${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice
-            label="show β"
+            label="show $\beta$"
             value={values.shown}
             options={CHOICES}
             onChange={(v) => set({ shown: v })}
@@ -236,12 +244,18 @@ export function BetaVaeExplorer() {
         </>
       }
       readouts={[
-        { label: 'rate R (nats)', value: fmt(sel?.rate) },
-        { label: 'distortion D (nats)', value: fmt(sel?.distortion) },
-        { label: 'KL of z₁, z₂ (nats)', value: kl.length ? kl.map((v) => fmt(v)).join(', ') : '—' },
+        { label: 'rate $R$ (nats)', value: fmt(sel?.rate) },
+        { label: 'distortion $D$ (nats)', value: fmt(sel?.distortion) },
+        { label: 'KL of $z_1, z_2$ (nats)', value: kl.length ? kl.map((v) => fmt(v)).join(', ') : '—' },
         { label: 'coordinates in use', value: sel ? active : '—' },
-        { label: '|corr(z₁, v₁)|, |corr(z₁, v₂)|', value: c.length ? `${fmt(c[0])}, ${fmt(c[1])}` : '—' },
-        { label: '|corr(z₂, v₁)|, |corr(z₂, v₂)|', value: c.length ? `${fmt(c[2])}, ${fmt(c[3])}` : '—' },
+        {
+          label: '$|\\mathrm{corr}(z_1, v_1)|, |\\mathrm{corr}(z_1, v_2)|$',
+          value: c.length ? `${fmt(c[0])}, ${fmt(c[1])}` : '—',
+        },
+        {
+          label: '$|\\mathrm{corr}(z_2, v_1)|, |\\mathrm{corr}(z_2, v_2)|$',
+          value: c.length ? `${fmt(c[2])}, ${fmt(c[3])}` : '—',
+        },
         { label: 'mutual information gap', value: fmt(sel?.mig) },
       ]}
     >

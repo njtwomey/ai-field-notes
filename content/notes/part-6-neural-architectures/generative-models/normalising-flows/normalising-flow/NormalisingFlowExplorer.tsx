@@ -67,8 +67,8 @@ export function NormalisingFlowExplorer() {
           figure: fig,
           title: 'Model density & generated samples',
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-box, box] },
-          y: { label: 'x₂', limits: [-box, box] },
+          x: { label: '$x_1$', limits: [-box, box] },
+          y: { label: '$x_2$', limits: [-box, box] },
         },
       )
     },
@@ -86,12 +86,12 @@ export function NormalisingFlowExplorer() {
           figure: fig,
           title:
             effectiveLayer === depth
-              ? 'Base Gaussian space z = f⁻¹(x)'
+              ? 'Base Gaussian space $z = f^{-1}(x)$'
               : `Representation at layer ${effectiveLayer} of ${depth}`,
           aspect: 'equal',
           legend: false,
-          x: { label: effectiveLayer === 0 ? 'Data x₁' : `h₁ (layer ${effectiveLayer})`, limits: [-box, box] },
-          y: { label: effectiveLayer === 0 ? 'Data x₂' : `h₂ (layer ${effectiveLayer})`, limits: [-box, box] },
+          x: { label: effectiveLayer === 0 ? 'Data $x_1$' : `$h_1$ (layer ${effectiveLayer})`, limits: [-box, box] },
+          y: { label: effectiveLayer === 0 ? 'Data $x_2$' : `$h_2$ (layer ${effectiveLayer})`, limits: [-box, box] },
         },
       )
     },
@@ -157,7 +157,7 @@ export function NormalisingFlowExplorer() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="RealNVP normalising flow (Dinh et al., 2017). Left: learned continuous density and generated samples x = f(z) from Gaussian noise z ~ N(0, I). Right: the forward transformation of data through successive affine coupling layers towards the base Gaussian (normalisation), where complex multi-modal data is untangled into an isotropic distribution."
+      caption="RealNVP normalising flow (Dinh et al., 2017). Left: the learned density and generated samples $x = f(z)$ (orange) from Gaussian noise $z \sim \mathcal{N}(0, I)$. Right: the data (blue) after the coupling layer chosen in View layer, from the data (layer 0) to the base Gaussian (the last layer), where complex multi-modal data is untangled into an isotropic distribution."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildDensity} />

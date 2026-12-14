@@ -89,14 +89,14 @@ export function ChannelMixer() {
           lines([
             { name: 'unit square', x: [0, 1, 1, 0, 0], y: [0, 0, 1, 1, 0], colour: t.muted, dash: 'dashed', width: 1 },
             {
-              name: 'its image under W',
+              name: 'its image under $W$',
               x: [0, c1[0], corner[0] ?? 0, c2[0], 0],
               y: [0, c1[1], corner[1] ?? 0, c2[1], 0],
               colour: t.tab1,
               width: 2,
             },
-            { name: 'W e₁', x: [0, c1[0]], y: [0, c1[1]], colour: t.fg, width: 2 },
-            { name: 'W e₂', x: [0, c2[0]], y: [0, c2[1]], colour: t.fg, width: 2 },
+            { name: '$We_1$', x: [0, c1[0]], y: [0, c1[1]], colour: t.fg, width: 2 },
+            { name: '$We_2$', x: [0, c2[0]], y: [0, c2[1]], colour: t.fg, width: 2 },
           ]),
           points([
             { name: 'pixels before', x: pixels.map((p) => p[0]), y: pixels.map((p) => p[1]), colour: t.muted, size: 4 },
@@ -112,7 +112,7 @@ export function ChannelMixer() {
               x: [c1[0], c2[0]],
               y: [c1[1], c2[1]],
               symbol: 'none',
-              labels: ['W e₁', 'W e₂'],
+              labels: ['$We_1$', '$We_2$'],
               labelOffset: [8, -10],
               labelColour: t.fg,
             },
@@ -136,7 +136,7 @@ export function ChannelMixer() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="An invertible 1 × 1 convolution is one matrix per pixel"
+      title="An invertible $1 \times 1$ convolution is one matrix per pixel"
       controls={
         <Select
           label="start from"
@@ -147,21 +147,21 @@ export function ChannelMixer() {
       }
       readouts={[
         {
-          label: 'W',
+          label: '$W$',
           value: `[[${f(w[0]?.[0] ?? 0)}, ${f(w[0]?.[1] ?? 0)}], [${f(w[1]?.[0] ?? 0)}, ${f(w[1]?.[1] ?? 0)}]]`,
         },
-        { label: 'det W', value: f(det) },
+        { label: '$\\det W$', value: f(det) },
         {
-          label: 'LU: P, l₂₁, u₁₂, diag U',
+          label: 'LU: $P$, $l_{21}$, $u_{12}$, $\\mathrm{diag}\\, U$',
           value: lu
             ? `${lu.swapped ? 'swap' : 'identity'}, ${f(lu.l21)}, ${f(lu.u12)}, (${lu.diag.map(f).join(', ')})`
             : 'singular',
         },
-        { label: 'log |det W| = Σ log |uᵢᵢ|', value: lu ? f(lu.logAbsDet) : '−∞' },
+        { label: '$\\log |\\det W| = \\sum \\log |u_{ii}|$', value: lu ? f(lu.logAbsDet) : '−∞' },
         { label: 'by slogdet', value: direct === null ? '−∞' : f(direct) },
-        { label: 'log-det over a 32 × 32 map', value: lu ? f(MAP_SIZE * lu.logAbsDet) : '−∞' },
+        { label: 'log-det over a $32 \\times 32$ map', value: lu ? f(MAP_SIZE * lu.logAbsDet) : '−∞' },
       ]}
-      caption="A two-channel feature map: every grey point is the channel vector of one pixel, and the blue points are the same pixels after the 1 × 1 convolution, which multiplies each by the same matrix W. Drag the tips of the columns W e₁ and W e₂. The orange parallelogram is the image of the dashed unit square; its signed area is det W, and the layer adds log |det W| to the log-density once per pixel. The LU factors W = P L U, from the engine's luParameters, give the same number as the sum of log |uᵢᵢ| over the diagonal of U, which Glow trains directly. Reversing the channels is the permutation matrix with det −1, so it changes no volume; a rotation also has |det W| = 1. When the columns line up, det W = 0 and the layer is no longer invertible."
+      caption="A two-channel feature map: every grey point is the channel vector of one pixel, and the blue points are the same pixels after the $1 \times 1$ convolution, which multiplies each by the same matrix $W$. Drag the tips of the columns $We_1$ and $We_2$ (ink). The orange parallelogram is the image of the dashed unit square; its signed area is $\det W$, and the layer adds $\log |\det W|$ to the log-density once per pixel. The LU factors $W = PLU$, from the engine's luParameters, give the same number as the sum of $\log |u_{ii}|$ over the diagonal of $U$, which Glow trains directly. Reversing the channels is the permutation matrix with $\det = -1$, so it changes no volume; a rotation also has $|\det W| = 1$. When the columns line up, $\det W = 0$ and the layer is no longer invertible."
     >
       <div className="mx-auto w-full max-w-md">
         <ResponsiveChart

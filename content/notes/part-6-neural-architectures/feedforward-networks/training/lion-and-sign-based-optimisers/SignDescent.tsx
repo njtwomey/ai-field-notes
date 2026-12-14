@@ -42,7 +42,7 @@ export function SignDescent() {
     const x = toFlat(linspace(surface.xRange[0], surface.xRange[1], GRID))
     const y = toFlat(linspace(surface.yRange[0], surface.yRange[1], GRID))
     const z = y.map((yv) => x.map((xv) => Math.log10(surface.f([xv, yv]).loss + 0.01)))
-    return heatmap(z, { x, y, ramp: palette.sequential, label: 'log₁₀(L + 0.01)' })
+    return heatmap(z, { x, y, ramp: palette.sequential, label: '$\\log_{10}(L + 0.01)$' })
   }, [surface])
 
   // SGD with momentum and Adam keep the step sizes the optimiser comparison uses on each surface.
@@ -85,8 +85,8 @@ export function SignDescent() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: surface.xRange },
-          y: { label: 'y', limits: surface.yRange },
+          x: { label: '$x$', limits: surface.xRange },
+          y: { label: '$y$', limits: surface.yRange },
         },
       ),
     [field, runs, surface, t],
@@ -108,7 +108,7 @@ export function SignDescent() {
         {
           figure: fig,
           x: { label: 'step', limits: stepRange },
-          y: { label: 'loss L', scale: 'log', limits: lossRange },
+          y: { label: 'loss $L$', scale: 'log', limits: lossRange },
         },
       ),
     [runs, curves, stepRange, lossRange, t],
@@ -119,7 +119,7 @@ export function SignDescent() {
       width="fill"
       height="auto"
       title="Sign-based optimisers on three surfaces"
-      caption="Left: log₁₀(L + 0.01) over the two parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. Signum (sign of a momentum with β = 0.9) and Lion (β₁ = 0.9, β₂ = 0.99) move every coordinate by exactly the step size η each step, so their paths run at 45° to the axes and, with a constant η, end in an oscillation of size η around the minimum. A cosine decay of η to zero over the run shrinks that oscillation. SGD with momentum (β = 0.9) and Adam keep the step sizes of the optimiser comparison for each surface. Sign updates depend on the coordinate axes: on the rotated valley the axes of curvature lie along the diagonals, the directions every sign step takes."
+      caption="Left: $\log_{10}(L + 0.01)$ over the two parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. Signum (sign of a momentum with $\beta = 0.9$) and Lion ($\beta_1 = 0.9$, $\beta_2 = 0.99$) move every coordinate by exactly the step size $\eta$ each step, so their paths run at 45° to the axes and, with a constant $\eta$, end in an oscillation of size $\eta$ around the minimum. A cosine decay of $\eta$ to zero over the run shrinks that oscillation. SGD with momentum ($\beta = 0.9$) and Adam keep the step sizes of the optimiser comparison for each surface. Sign updates depend on the coordinate axes: on the rotated valley the axes of curvature lie along the diagonals, the directions every sign step takes."
       controls={
         <>
           <Select
@@ -132,7 +132,7 @@ export function SignDescent() {
             }}
           />
           <NumberField
-            label="sign step size η"
+            label="sign step size $\eta$"
             value={signRate}
             onChange={(v) => set({ signRate: v })}
             min={0.001}

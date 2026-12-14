@@ -25,10 +25,10 @@ import { cellsOf, columnAxis, rowAxis, SEQUENTIAL, topRowFirst } from '../_share
 
 type Selection = 'confidence' | 'random'
 const SCHEDULES: { value: MaskSchedule; label: string }[] = [
-  { value: 'cosine', label: 'cosine: cos(πr/2)' },
-  { value: 'linear', label: 'linear: 1 − r' },
-  { value: 'square', label: 'square: 1 − r²' },
-  { value: 'cube', label: 'cube: 1 − r³' },
+  { value: 'cosine', label: 'cosine: $\\cos(\\pi r/2)$' },
+  { value: 'linear', label: 'linear: $1 - r$' },
+  { value: 'square', label: 'square: $1 - r^2$' },
+  { value: 'cube', label: 'cube: $1 - r^3$' },
 ]
 const SELECTIONS: { value: Selection; label: string }[] = [
   { value: 'confidence', label: 'most confident (MaskGIT)' },
@@ -164,12 +164,12 @@ export function ParallelDecoding() {
       height="auto"
       playback={playback}
       title="MaskGIT: a whole token grid in a few rounds"
-      caption="Generating a 16 × 16 grid of 256 tokens (16 codes of the toy patch tokeniser) with MaskGIT's decoding. Round t predicts every masked position from the tokens already fixed, draws a token at each, keeps the draws with the highest probability so that ⌈γ(t/T)·256⌉ positions stay masked, and masks the others again. Left: the token grid after the round, with the tokens fixed in this round in orange. Middle: the tokens decoded to patches. Right: masked tokens after each round. The cosine schedule fixes few tokens in early rounds, when little context exists, and many at the end; the dashed line is raster-order decoding, which fixes one token per network call. The model is a toy that looks at the four neighbouring tokens through pair counts, so the samples show local edges, not whole shapes. With 'random positions' the first tokens land anywhere; with confidence the background, the easiest prediction, fills in first, and the Gumbel noise on the confidences (scaled by the temperature and annealed to zero) keeps the first rounds from fixing only background."
+      caption="Generating a $16 \times 16$ grid of 256 tokens (16 codes of the toy patch tokeniser) with MaskGIT's decoding. Round $t$ predicts every masked position from the tokens already fixed, draws a token at each, keeps the draws with the highest probability so that $\lceil \gamma(t/T) \cdot 256 \rceil$ positions stay masked, and masks the others again. Left: the token grid after the round, with the tokens fixed in this round in orange. Middle: the tokens decoded to patches. Right: masked tokens after each round (blue), with the round played as a diamond; play the rounds from round 0. The cosine schedule fixes few tokens in early rounds, when little context exists, and many at the end; the dashed line is raster-order decoding, which fixes one token per network call. The model is a toy that looks at the four neighbouring tokens through pair counts, so the samples show local edges, not whole shapes. With 'random positions' the first tokens land anywhere; with confidence the background, the easiest prediction, fills in first, and the Gumbel noise on the confidences (scaled by the temperature and annealed to zero) keeps the first rounds from fixing only background."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="rounds T"
+              label="rounds $T$"
               value={T}
               onChange={(v) => set({ rounds: v })}
               min={1}
@@ -179,7 +179,7 @@ export function ParallelDecoding() {
               ladder={[4, 8, 12, 16, 32]}
             />
             <Select
-              label="mask schedule γ"
+              label="mask schedule $\gamma$"
               value={values.schedule}
               options={SCHEDULES}
               onChange={(v) => set({ schedule: v })}

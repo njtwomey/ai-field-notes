@@ -20,10 +20,10 @@ import { contentStage } from '@/workers/stage'
 import type { GrokkingInput, GrokkingRun } from '../_shared/grokking-run'
 
 const OPERATIONS: { value: ModularOperation; label: string }[] = [
-  { value: '+', label: 'Addition (a + b mod p)' },
-  { value: '-', label: 'Subtraction (a − b mod p)' },
-  { value: '*', label: 'Multiplication (a × b mod p)' },
-  { value: '/', label: 'Division (a ÷ b mod p)' },
+  { value: '+', label: 'Addition ($a + b \\bmod p$)' },
+  { value: '-', label: 'Subtraction ($a - b \\bmod p$)' },
+  { value: '*', label: 'Multiplication ($a \\times b \\bmod p$)' },
+  { value: '/', label: 'Division ($a \\div b \\bmod p$)' },
 ]
 
 /**
@@ -206,8 +206,8 @@ export function GrokkingExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'operand a', limits: [-0.5, P - 0.5] },
-          y: { label: 'operand b', limits: [-0.5, P - 0.5] },
+          x: { label: 'operand $a$', limits: [-0.5, P - 0.5] },
+          y: { label: 'operand $b$', limits: [-0.5, P - 0.5] },
         },
       )
     },
@@ -221,13 +221,13 @@ export function GrokkingExplorer() {
       title="Grokking: Generalization Beyond Overfitting on Modular Arithmetic"
       purpose="Under weight decay, neural networks fitting modular arithmetic first memorize the training set (training accuracy hits 100%), before suddenly discovering the periodic Fourier solution thousands of steps later."
       playback={playback}
-      caption={`Top: Learning curves over optimization steps. Train accuracy (blue) leaps to 100% within the first 100 steps while validation accuracy (orange) stays near chance (1/p). Under continuous AdamW weight decay, the parameter norm gradually compresses, triggering a sudden transition to 100% test accuracy. Bottom left: 2D projection of residue embeddings onto the primary Fourier circle. Bottom right: Complete modular arithmetic table reconstructed by the network.${status ? ` (${status})` : ''}`}
+      caption={`Top: train accuracy (blue) and test accuracy (orange) over the optimisation steps. Train accuracy reaches 100% within the first 100 steps while test accuracy stays near chance, $1/p$. Under AdamW weight decay the weight norm (readout) shrinks slowly, and test accuracy then jumps to 100%. Bottom left: the residue embeddings projected onto the plane of the frequency-1 Fourier cosine and sine components. Bottom right: the network's answer for every pair of operands $a$ and $b$. Press play to step through the checkpoints from step 0.${status ? ` (${status})` : ''}`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="Task Parameters" columns={4} collapsible={false}>
             <Select label="Modular Operation" value={op} onChange={setOp} options={OPERATIONS} />
             <NumberField
-              label="Modulus p (prime)"
+              label="Modulus $p$ (prime)"
               value={p}
               onChange={setP}
               min={17}
@@ -245,7 +245,7 @@ export function GrokkingExplorer() {
               step={0.05}
             />
             <NumberField
-              label="Weight Decay λ"
+              label="Weight Decay $\lambda$"
               value={weightDecay}
               onChange={setWeightDecay}
               min={0}
@@ -266,7 +266,7 @@ export function GrokkingExplorer() {
         { label: 'test accuracy', value: formatNumber(testAcc) },
         { label: 'train loss', value: formatNumber(trainLoss) },
         { label: 'test loss', value: formatNumber(testLoss) },
-        { label: '‖θ‖₂ weight norm', value: formatNumber(normVal) },
+        { label: 'weight norm $\\lVert \\theta \\rVert_2$', value: formatNumber(normVal) },
       ]}
     >
       <div className="flex flex-col gap-4">

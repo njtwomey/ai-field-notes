@@ -55,7 +55,7 @@ export function MixupBoundary() {
       const pairs = showPairs ? result.pairs : []
       return cartesian(
         [
-          heatmap(fit.grid, { x: GRID_X, y: GRID_Y, ramp, range: [0, 1], centre: 0.5, label: 'P(class 1)' }),
+          heatmap(fit.grid, { x: GRID_X, y: GRID_Y, ramp, range: [0, 1], centre: 0.5, label: '$P(\\text{class } 1)$' }),
           contours(result.bayes, {
             x: GRID_X,
             y: GRID_Y,
@@ -101,7 +101,12 @@ export function MixupBoundary() {
             { name: 'class 1', ...cls(1), colour: t.tab1, size: 6 },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [result, ramp, t],
@@ -117,11 +122,11 @@ export function MixupBoundary() {
       width="fill"
       height="auto"
       title="Mixup on two moons"
-      caption="The same network (two hidden layers of 64 units) trained on the same points by full-batch Adam, left on the plain examples, right with mixup. Colour is the network's probability of class 1; the solid line is its decision boundary and the dashed line the Bayes boundary from the true distribution. Grey segments join some training pairs of one mixup batch, with the mixed inputs as ink diamonds: each is trained to output λ on one label and 1 − λ on the other. Readouts compare the plain network with the mixup network on 2000 test points; the posterior gap is the mean distance between the network's probability of class 1 and the true one."
+      caption="The same network (two hidden layers of 64 units) trained on the same points by full-batch Adam, left on the plain examples, right with mixup. Colour is the network's probability of class 1; the solid line is its decision boundary and the dashed line the Bayes boundary from the true distribution. Grey segments join some training pairs of one mixup batch, with the mixed inputs as ink diamonds: each is trained to output $\lambda$ on one label and $1 - \lambda$ on the other. Readouts compare the plain network with the mixup network on 2000 test points; the posterior gap is the mean distance between the network's probability of class 1 and the true one."
       controls={
         <>
           <NumberField
-            label="α"
+            label="$\alpha$"
             value={values.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}

@@ -80,8 +80,8 @@ export function StabiliserRing() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-3, 3] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-3, 3] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       )
     },
@@ -126,7 +126,7 @@ export function StabiliserRing() {
             width="auto"
           />
           <NumberField
-            label="R1 weight γ"
+            label="R1 weight $\gamma$"
             value={values.r1}
             onChange={(v) => set({ r1: v })}
             min={0}
@@ -184,7 +184,7 @@ export function StabiliserRing() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="A generator and a discriminator (two hidden layers of 32 units) trained with Adam on 400 points from eight Gaussian modes of spread 0.1 on a circle of radius 2. Left: the data and 240 generated points at the chosen checkpoint. Right: modes covered over training; a mode counts as covered when at least 1/16 of the generated points lie within 0.3 of its centre. The R1 weight, spectral normalisation of every discriminator layer and the ratio of the two learning rates (the two time-scale update rule) change the run; small GANs vary from seed to seed, so compare settings over several seeds."
+      caption="A generator and a discriminator (two hidden layers of 32 units) trained with Adam on 400 points from eight Gaussian modes of spread 0.1 on a circle of radius 2. Left: the data (blue) and 240 generated points (orange) at the checkpoint played; the player opens at the first checkpoint. Right: modes covered over training (orange), with the played step dashed; a mode counts as covered when at least 1/16 of the generated points lie within 0.3 of its centre. The R1 weight, spectral normalisation of every discriminator layer and the ratio of the two learning rates (the two time-scale update rule) change the run; small GANs vary from seed to seed, so compare settings over several seeds."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildPlane} />

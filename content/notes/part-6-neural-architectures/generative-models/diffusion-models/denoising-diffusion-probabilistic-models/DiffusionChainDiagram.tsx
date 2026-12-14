@@ -50,7 +50,7 @@ export function DiffusionChainDiagram() {
       height="auto"
       exportFormats={[]}
       title="Forward and reverse processes"
-      caption="Solid arrows are the learned reverse process, which generates by running from pure noise to data. Dashed arrows are the fixed forward process, which adds a little Gaussian noise per step and is used only in training; its marginal at any step t has a closed form, so training jumps straight from the data to a random step."
+      caption="Solid arrows are the learned reverse process, which generates by running from pure noise to data. Dashed arrows are the fixed forward process, which adds a little Gaussian noise per step and is used only in training; its marginal at any step $t$ has a closed form, so training jumps straight from the data to a random step."
     >
       <Diagram
         spec={spec}

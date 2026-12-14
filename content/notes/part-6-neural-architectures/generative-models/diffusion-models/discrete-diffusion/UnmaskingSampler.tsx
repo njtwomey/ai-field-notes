@@ -19,8 +19,8 @@ const BASE = [0.9, 0.35, 0.3, 0.3, 0.8, 0.9, 0.35, 0.4, 0.8, 0.9, 0.35, 0.4]
 const confidence = (i: number, open: readonly boolean[]) =>
   (BASE[i] ?? 0) + 0.25 * ((open[i - 1] ? 1 : 0) + (open[i + 1] ? 1 : 0))
 const SCHEDULES: { value: MaskSchedule; label: string }[] = [
-  { value: 'linear', label: 'linear: m(t) = t' },
-  { value: 'cosine', label: 'cosine: m(t) = sin(πt/2)' },
+  { value: 'linear', label: 'linear: $m(t) = t$' },
+  { value: 'cosine', label: 'cosine: $m(t) = \\sin(\\pi t/2)$' },
 ]
 const ORDERS: { value: RevealOrder; label: string }[] = [
   { value: 'random', label: 'random positions' },
@@ -114,7 +114,7 @@ export function UnmaskingSampler() {
           figure: fig,
           legend: false,
           x: { label: 'position', limits: [-0.6, WORDS.length - 0.4], ticks: { interval: 1 } },
-          y: { label: 'step k', limits: [-0.6, values.steps + 0.6], inverse: true, ticks: { interval: 1 } },
+          y: { label: 'step $k$', limits: [-0.6, values.steps + 0.6], inverse: true, ticks: { interval: 1 } },
         },
       ),
     [grid, values.steps, t],
@@ -133,15 +133,15 @@ export function UnmaskingSampler() {
       cartesian(
         [
           lines([
-            { name: 'L m(t), linear', x: curves.ks, y: curves.linear, colour: t.tab1, dash: 'dashed' },
-            { name: 'L m(t), cosine', x: curves.ks, y: curves.cosine, colour: t.tab2, dash: 'dashed' },
+            { name: '$L\\,m(t)$, linear', x: curves.ks, y: curves.linear, colour: t.tab1, dash: 'dashed' },
+            { name: '$L\\,m(t)$, cosine', x: curves.ks, y: curves.cosine, colour: t.tab2, dash: 'dashed' },
             { name: 'masked in this run', x: curves.ks, y: trace.masked, colour: t.fg, step: 'end', width: 2 },
           ]),
           points([{ name: 'now', x: [k], y: [trace.masked[k] ?? 0], colour: t.fg, symbol: 'diamond', size: 9 }]),
         ],
         {
           figure: fig,
-          x: { label: 'step k', limits: [0, values.steps] },
+          x: { label: 'step $k$', limits: [0, values.steps] },
           y: { label: 'masked tokens', limits: [0, WORDS.length] },
         },
       ),
@@ -154,12 +154,12 @@ export function UnmaskingSampler() {
       height="auto"
       playback={playback}
       title="Parallel unmasking of a sentence"
-      caption="A masked diffusion sampler starts from twelve masks (row 0) and runs K steps from t = 1 to t = 0. Between times t and s it reveals L(m(t) − m(s)) tokens in expectation; here that number is rounded so that each step reveals at least one. Highlighted words are revealed at the current step. The linear schedule reveals tokens at an even rate; the cosine schedule reveals few early, when nothing is known, and many late, when most of the context is in place. With 'most confident first' the planted confidences reveal the easy function words first and the content words between revealed neighbours later, as MaskGIT and LLaDA-style low-confidence remasking do. The model here is an oracle that always predicts the right word: the figure shows the order and the number of tokens per step, not a learned prediction. Right: masked tokens after each step."
+      caption="A masked diffusion sampler starts from twelve masks (row 0) and runs $K$ steps from $t = 1$ to $t = 0$; play the steps from row 0. Between times $t$ and $s$ it reveals $L(m(t) - m(s))$ tokens in expectation; here that number is rounded so that each step reveals at least one. Words in bold blue are revealed at the current step. The linear schedule reveals tokens at an even rate; the cosine schedule reveals few early, when nothing is known, and many late, when most of the context is in place. With 'most confident first' the planted confidences reveal the easy function words first and the content words between revealed neighbours later, as MaskGIT and LLaDA-style low-confidence remasking do. The model here is an oracle that always predicts the right word: the figure shows the order and the number of tokens per step, not a learned prediction. Right: masked tokens after each step in this run (ink, diamond at the step played) against $L\,m(t)$ for the linear (orange, dashed) and cosine (green, dashed) schedules."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="steps K"
+              label="steps $K$"
               value={values.steps}
               onChange={(v) => set({ steps: v })}
               min={1}

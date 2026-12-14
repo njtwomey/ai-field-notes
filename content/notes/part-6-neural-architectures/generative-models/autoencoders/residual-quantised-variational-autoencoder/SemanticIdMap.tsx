@@ -52,7 +52,7 @@ const clampSpan = (v: number) => Math.round(Math.min(SPAN, Math.max(-SPAN, v)) *
 
 /**
  * The partition of the plane by a residual quantiser's codes. Every point of the plane is encoded as the data would be,
- * and coloured by the digits of its code at the stages chosen, read as one base-K number, so that codes sharing a
+ * and coloured by the digits of its code at the stages chosen, read as one base-$K$ number, so that codes sharing a
  * prefix get nearby shades.
  */
 export function SemanticIdMap() {
@@ -90,7 +90,7 @@ export function SemanticIdMap() {
   const chosenKey = use.flatMap((on, d) => (on ? [d] : [])).join(',')
   const chosen = useMemo(() => (chosenKey ? chosenKey.split(',').map(Number) : []), [chosenKey])
   const classes = K ** chosen.length
-  // The colour of each cell: the chosen digits of its code as one base-K number, most significant first. Cells outside
+  // The colour of each cell: the chosen digits of its code as one base-$K$ number, most significant first. Cells outside
   // the focus are left empty (NaN is transparent).
   const colour = useMemo(() => {
     const value = (c: number[]) => chosen.reduce((v, d) => v * K + (c[d] ?? 0), 0)
@@ -214,8 +214,8 @@ export function SemanticIdMap() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-SPAN, SPAN] },
-          y: { label: 'x₂', limits: [-SPAN, SPAN] },
+          x: { label: '$x_1$', limits: [-SPAN, SPAN] },
+          y: { label: '$x_2$', limits: [-SPAN, SPAN] },
         },
       ),
     [chosen, colour, ramp, K, classes, cellEdges, shown, probe, tokens],
@@ -228,19 +228,19 @@ export function SemanticIdMap() {
       width="fill"
       height="auto"
       title="Semantic IDs as a map"
-      caption={`Residual quantisation of ${N} points (grey), with D stages of K codewords each, fitted by k-means stage by stage. Every point of the plane is encoded as a data point would be, so its code (its semantic ID) is a tuple of D digits from 0 to K − 1; with K = 2 the IDs are bit strings. The shading reads the digits at the stages switched on as one base-K number, most significant first: with one stage on, each codeword gets its own colour; with several, IDs that share their leading digits get nearby shades. The ink lines are the cell edges of the code prefixes down to the stage chosen. Colour by stage 1 alone to see the coarse cells. Colour by stage 2 alone to see the same correction repeat inside every stage-1 cell, because stage 2 quantises the residual whatever stage 1 chose. Focus on one stage-1 codeword, and then one stage-2 codeword, to see how the next stage splits that branch; points outside the focus are drawn faint and the cells outside it are left blank. Drag the probe: the arrows from the origin are its chosen codewords, one per stage, and they end at its reconstruction.`}
+      caption={`Residual quantisation of ${N} points (grey), with $D$ stages of $K$ codewords each, fitted by $k$-means stage by stage. Every point of the plane is encoded as a data point would be, so its code (its semantic ID) is a tuple of $D$ digits from 0 to $K - 1$; with $K = 2$ the IDs are bit strings. The shading reads the digits at the stages switched on as one base-$K$ number, most significant first: with one stage on, each codeword gets its own colour; with several, IDs that share their leading digits get nearby shades. The ink lines are the cell edges of the code prefixes down to the stage chosen. Colour by stage 1 alone to see the coarse cells. Colour by stage 2 alone to see the same correction repeat inside every stage-1 cell, because stage 2 quantises the residual whatever stage 1 chose. Focus on one stage-1 codeword, and then one stage-2 codeword, to see how the next stage splits that branch; points outside the focus are drawn faint and the cells outside it are left blank. Drag the probe: the arrows from the origin are its chosen codewords, one per stage, and they end at its reconstruction.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel columns={4} collapsible={false}>
             <Select label="data" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
             <Select
-              label="codewords per stage K"
+              label="codewords per stage $K$"
               value={codewords}
               options={SIZES}
               onChange={(v) => set({ codewords: v })}
             />
             <NumberField
-              label="stages D"
+              label="stages $D$"
               value={levels}
               onChange={(v) => set({ levels: v })}
               min={1}

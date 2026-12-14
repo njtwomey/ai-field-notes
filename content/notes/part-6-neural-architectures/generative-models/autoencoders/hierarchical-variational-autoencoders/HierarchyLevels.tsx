@@ -42,7 +42,7 @@ export function HierarchyLevels() {
         [
           points([
             {
-              name: 'samples: z₂, then z₁, then x',
+              name: 'samples: $z_2$, then $z_1$, then $x$',
               x: draws.full.map((p) => p[0] ?? 0),
               y: draws.full.map((p) => p[1] ?? 0),
               colour: t.tab0,
@@ -58,7 +58,7 @@ export function HierarchyLevels() {
           ]),
           lines([
             {
-              name: 'top level alone (z₁ at its prior mean)',
+              name: 'top level alone ($z_1$ at its prior mean)',
               x: draws.coarse.map((p) => p[0]),
               y: draws.coarse.map((p) => p[1]),
               colour: t.fg,
@@ -73,9 +73,9 @@ export function HierarchyLevels() {
               width: 1,
             },
           ]),
-          points([{ name: 'observation x', x: [x[0]], y: [x[1]], colour: t.fg, symbol: 'diamond', size: 12 }]),
+          points([{ name: 'observation $x$', x: [x[0]], y: [x[1]], colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: BOX }, y: { label: 'x₂', limits: BOX } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: BOX }, y: { label: '$x_2$', limits: BOX } },
       ),
     [draws, handle, x, t],
   )
@@ -93,7 +93,7 @@ export function HierarchyLevels() {
         ],
         {
           figure: fig,
-          title: 'ELBO terms at x (exact posterior)',
+          title: 'ELBO terms at $x$ (exact posterior)',
           x: { label: 'term', ticks: { interval: 0 } },
           y: { label: 'nats' },
         },
@@ -106,7 +106,7 @@ export function HierarchyLevels() {
       width="fill"
       height="auto"
       title="Two latent levels: where the information goes"
-      caption="A two-level generative model on the plane. The top latent z₂ ~ N(0, 1) sets an angle φ = 2πΦ(z₂) around a ring of radius 1.5; the lower latent z₁ | z₂ ~ N(sin 3φ, 0.35²) sets the radial offset 0.35 z₁, so the ring wobbles with three lobes; x adds noise of standard deviation 0.1. Blue: ancestral samples. Ink curve: where the top level alone puts the data, with z₁ at its prior mean. Drag the handle on the outer circle to fix the angle; the orange points redraw only z₁ and the noise, so they spread radially along one ray. Drag the ink diamond to move the observation x. The bars split the ELBO at x into its reconstruction term E log p(x | z₁, z₂) and the two KL terms (drawn negative), computed on a 1601 × 161 grid with the exact top-down posterior q(z₂ | x) q(z₁ | z₂, x), so the ELBO equals log p(x). The top level carries the angle and pays most of the KL; the lower level pays for the radial position, more when x sits off the ink curve."
+      caption="A two-level generative model on the plane. The top latent $z_2 \sim \mathcal{N}(0, 1)$ sets an angle $\varphi = 2\pi\Phi(z_2)$ around a ring of radius 1.5; the lower latent $z_1 \mid z_2 \sim \mathcal{N}(\sin 3\varphi, 0.35^2)$ sets the radial offset $0.35\, z_1$, so the ring wobbles with three lobes; $x$ adds noise of standard deviation 0.1. Blue: ancestral samples. Ink curve: where the top level alone puts the data, with $z_1$ at its prior mean. Drag the handle on the outer circle to fix the angle (dashed orange ray); the orange points redraw only $z_1$ and the noise, so they spread radially along one ray. Drag the ink diamond to move the observation $x$. The bars split the ELBO at $x$ into its reconstruction term $\mathbb{E} \log p(x \mid z_1, z_2)$ and the two KL terms (drawn negative), computed on a $1601 \times 161$ grid with the exact top-down posterior $q(z_2 \mid x)\, q(z_1 \mid z_2, x)$, so the ELBO equals $\log p(x)$. The top level carries the angle and pays most of the KL; the lower level pays for the radial position, more when $x$ sits off the ink curve."
       controls={
         <>
           <NumberField
@@ -131,10 +131,10 @@ export function HierarchyLevels() {
         </>
       }
       readouts={[
-        { label: 'log p(x)', value: formatNumber(terms.logEvidence, { digits: 3 }) },
+        { label: '$\\log p(x)$', value: formatNumber(terms.logEvidence, { digits: 3 }) },
         { label: 'KL top', value: formatNumber(terms.klTop, { digits: 3 }) },
         { label: 'KL lower', value: formatNumber(terms.klLower, { digits: 3 }) },
-        { label: 'ELBO with q(z₂ | x) = p(z₂)', value: formatNumber(terms.collapsedTop, { digits: 4 }) },
+        { label: 'ELBO with $q(z_2 \\mid x) = p(z_2)$', value: formatNumber(terms.collapsedTop, { digits: 4 }) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -81,9 +81,9 @@ export function LinearAutoencoder() {
             },
           ]),
           points([
-            { name: 'data x', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), colour: tokens.tab0 },
+            { name: 'data $x$', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), colour: tokens.tab0 },
             {
-              name: 'reconstruction x̂',
+              name: 'reconstruction $\\hat{x}$',
               x: fit.recon.map((p) => p[0]),
               y: fit.recon.map((p) => p[1]),
               colour: tokens.tab1,
@@ -100,7 +100,7 @@ export function LinearAutoencoder() {
               x: [ARROW * fit.u[0]],
               y: [ARROW * fit.u[1]],
               symbol: 'none',
-              labels: ['u'],
+              labels: ['$u$'],
               labelOffset: [8, -10],
               labelColour: tokens.fg,
             },
@@ -109,8 +109,8 @@ export function LinearAutoencoder() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-6, 6] },
-          y: { label: 'x₂', limits: [-5, 5] },
+          x: { label: '$x_1$', limits: [-6, 6] },
+          y: { label: '$x_2$', limits: [-5, 5] },
         },
       ),
     [data, fit, tokens],
@@ -121,10 +121,10 @@ export function LinearAutoencoder() {
       width="fill"
       height="auto"
       title="A linear autoencoder with a one-dimensional code"
-      caption="The encoder computes the code z = uᵀx and the decoder returns x̂ = u z. Drag the tip of the arrow u, or use the slider. The grey segments are the reconstruction errors. The mean squared error is smallest when u points along the first principal direction of the data."
+      caption="The encoder computes the code $z = u^\top x$ and the decoder returns $\hat{x} = u z$. Data are blue and reconstructions orange. Drag the tip of the arrow $u$, or use the slider. The grey segments are the reconstruction errors. The mean squared error is smallest when $u$ points along the first principal direction of the data."
       controls={
         <NumberField
-          label="direction of u (degrees)"
+          label="direction of $u$ (degrees)"
           value={angle}
           onChange={(v) => set({ angle: v })}
           min={-90}

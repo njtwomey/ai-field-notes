@@ -83,7 +83,7 @@ export function GlowArchitecture() {
       height="auto"
       exportFormats={[]}
       title="Glow: the multi-scale architecture and one step of flow"
-      caption="Top: Glow for a 32 × 32 × 3 image with L = 3 levels. Each level squeezes every 2 × 2 × c patch into a 1 × 1 × 4c pixel, applies K steps of flow, and splits off half of the channels as part of the latent code z; the last level keeps everything. The three latent blocks hold 1536 + 768 + 768 = 3072 numbers, as many as the image. Bottom: one step of flow. ActNorm shifts and scales each channel, the invertible 1 × 1 convolution mixes the channels at every pixel with one c × c matrix W, and the affine coupling layer transforms half of the channels with a scale and shift computed from the other half. Below each part is its log-determinant for an h × w feature map."
+      caption="Top: Glow for a $32 \times 32 \times 3$ image with $L = 3$ levels. Each level squeezes every $2 \times 2 \times c$ patch into a $1 \times 1 \times 4c$ pixel, applies $K$ steps of flow, and splits off half of the channels as part of the latent code $z$; the last level keeps everything. The three latent blocks hold 1536 + 768 + 768 = 3072 numbers, as many as the image. Bottom: one step of flow. ActNorm shifts and scales each channel, the invertible $1 \times 1$ convolution mixes the channels at every pixel with one $c \times c$ matrix $W$, and the affine coupling layer transforms half of the channels with a scale and shift computed from the other half. Below each part is its log-determinant for an $h \times w$ feature map."
     >
       <div className="flex flex-col gap-6">
         <Diagram

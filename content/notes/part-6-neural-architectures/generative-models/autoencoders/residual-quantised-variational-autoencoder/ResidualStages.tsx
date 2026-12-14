@@ -95,8 +95,8 @@ export function ResidualStages() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-SPAN, SPAN] },
-          y: { label: 'x₂', limits: [-SPAN, SPAN] },
+          x: { label: '$x_1$', limits: [-SPAN, SPAN] },
+          y: { label: '$x_2$', limits: [-SPAN, SPAN] },
         },
       ),
     [raw, groups, slots, tokens],
@@ -105,7 +105,7 @@ export function ResidualStages() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'error after d stages', x: levelsAxis, y: f.distortion, colour: tokens.fg }]),
+          lines([{ name: 'error after $d$ stages', x: levelsAxis, y: f.distortion, colour: tokens.fg }]),
           points([
             { name: 'stage played', x: [stage + 1], y: [f.distortion[stage] ?? NaN], colour: tokens.fg, size: 9 },
           ]),
@@ -125,18 +125,25 @@ export function ResidualStages() {
       height="auto"
       title="Residual quantisation, stage by stage"
       playback={playback}
-      caption={`Residual quantisation of ${N} fixed points (grey), with no network. Stage 1 runs k-means with K codewords on the points; stage d runs k-means on the residuals the first d − 1 stages leave. The reconstruction after d stages is the sum of the first d chosen codewords (coloured dots, one colour per stage-1 codeword). Play the stages: after stage 1 the points snap to at most K places, after stage 2 to at most K², and each cluster splits inside its stage-1 colour, because later stages only add corrections. Right: the mean squared error after each stage, on a log scale, which never rises. The readouts count the distinct code prefixes after the stage played, out of at most Kᵈ.`}
+      caption={`Residual quantisation of ${N} fixed points (grey), with no network. Stage 1 runs $k$-means with $K$ codewords on the points; stage $d$ runs $k$-means on the residuals the first $d - 1$ stages leave. The reconstruction after $d$ stages is the sum of the first $d$ chosen codewords (coloured dots, one colour per stage-1 codeword). Play the stages: after stage 1 the points snap to at most $K$ places, after stage 2 to at most $K^2$, and each cluster splits inside its stage-1 colour, because later stages only add corrections. Right: the mean squared error after each stage (ink), on a log scale, which never rises; the dot marks the stage played. The readouts count the distinct code prefixes after the stage played, out of at most $K^d$.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel columns={4} collapsible={false}>
             <Select label="data" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
             <Select
-              label="codewords per stage K"
+              label="codewords per stage $K$"
               value={codewords}
               options={SIZES}
               onChange={(v) => set({ codewords: v })}
             />
-            <NumberField label="stages D" value={levels} onChange={(v) => set({ levels: v })} min={1} max={5} integer />
+            <NumberField
+              label="stages $D$"
+              value={levels}
+              onChange={(v) => set({ levels: v })}
+              min={1}
+              max={5}
+              integer
+            />
             <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
           </ControlPanel>
           <Player controller={playback} stamp={(s) => `stage ${s + 1} of ${levels}`} />

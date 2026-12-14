@@ -25,8 +25,8 @@ const DATASETS: { value: GanDataset; label: string }[] = [
 ]
 
 const GAMES: { value: GanGame; label: string }[] = [
-  { value: 'non-saturating', label: 'Non-saturating (standard GAN: max log D(G(z)))' },
-  { value: 'minimax', label: 'Minimax (original: min log(1 - D(G(z))))' },
+  { value: 'non-saturating', label: 'Non-saturating (standard GAN: $\\max \\log D(G(z))$)' },
+  { value: 'minimax', label: 'Minimax (original: $\\min \\log(1 - D(G(z)))$)' },
   { value: 'wasserstein', label: 'Wasserstein + GP (WGAN-GP)' },
   { value: 'hinge', label: 'Hinge GAN' },
 ]
@@ -84,7 +84,7 @@ export function GanExplorer() {
       ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
       centre,
       range: [centre - half, centre + half],
-      label: probability ? 'D(x)' : 'critic score',
+      label: probability ? '$D(x)$' : 'critic score',
     })
   }, [run, current, probability, t.mode])
 
@@ -107,8 +107,8 @@ export function GanExplorer() {
           figure: fig,
           title: 'Real data, generator samples & discriminator field',
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-box, box] },
-          y: { label: 'x₂', limits: [-box, box] },
+          x: { label: '$x_1$', limits: [-box, box] },
+          y: { label: '$x_2$', limits: [-box, box] },
         },
       )
     },
@@ -198,7 +198,7 @@ export function GanExplorer() {
         ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
         ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
       ]}
-      caption="Interactive Generative Adversarial Network training (Goodfellow et al., 2014; Arjovsky et al., 2017). Left: real data points (grey) and generator samples (coloured) over the discriminator surface D(x). Right: generator and critic adversarial loss curves across training. In minimax with a strong critic, vanishing gradients can stall the generator off data modes, while non-saturating and WGAN-GP losses maintain strong gradients toward modes."
+      caption="Interactive Generative Adversarial Network training (Goodfellow et al., 2014; Arjovsky et al., 2017). Left: real data points (blue) and generator samples (orange) over the discriminator surface $D(x)$, or the critic score for WGAN-GP and hinge. Right: the generator (blue) and critic (orange) losses across training, with the played step dashed. The player opens at the first checkpoint; play it to step through training. In minimax with a strong critic, vanishing gradients can stall the generator off data modes, while non-saturating and WGAN-GP losses maintain strong gradients toward modes."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildPlane} />

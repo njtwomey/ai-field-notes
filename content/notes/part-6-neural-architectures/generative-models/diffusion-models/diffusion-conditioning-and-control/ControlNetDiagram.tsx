@@ -80,7 +80,7 @@ export function ControlNetDiagram() {
       height="auto"
       exportFormats={[]}
       title="Three ways a condition reaches a diffusion denoiser"
-      caption="Grey: a pretrained latent-diffusion U-Net, frozen. Text enters through cross-attention: queries from the U-Net's features, keys and values from the text encoder's token vectors. The timestep enters every block as an added embedding. ControlNet adds a spatial condition, here an edge map: a trainable copy of the encoder and middle blocks reads the noisy latent plus the condition, and its outputs are added to the frozen network's skip connections through 1 × 1 convolutions whose weights and biases start at zero, so training starts from the unchanged pretrained model."
+      caption="Grey: a pretrained latent-diffusion U-Net, frozen. Text enters through cross-attention: queries from the U-Net's features, keys and values from the text encoder's token vectors. The timestep enters every block as an added embedding. ControlNet adds a spatial condition, here an edge map: a trainable copy of the encoder and middle blocks reads the noisy latent plus the condition, and its outputs are added to the frozen network's skip connections through $1 \times 1$ convolutions whose weights and biases start at zero, so training starts from the unchanged pretrained model."
     >
       <Diagram
         spec={spec}

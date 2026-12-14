@@ -62,8 +62,12 @@ export function NoiseLevelDesign() {
           ],
           {
             figure: fig,
-            x: { label: 'log-SNR λ = log(α²/σ²)   (noisy ← → clean)', limits: [-12, 12] },
-            y: { label: 'weight on ‖ε̂ − ε‖² per unit λ (peak 1)', scale: 'log', limits: [1e-4, 1.5] },
+            x: { label: 'log-SNR $\\lambda = \\log(\\alpha^2/\\sigma^2)$ (noisy ← → clean)', limits: [-12, 12] },
+            y: {
+              label: 'weight on $\\lVert \\hat{\\varepsilon} - \\varepsilon \\rVert^2$ per unit $\\lambda$ (peak 1)',
+              scale: 'log',
+              limits: [1e-4, 1.5],
+            },
           },
         )
       return cartesian(
@@ -101,7 +105,7 @@ export function NoiseLevelDesign() {
         {
           figure: fig,
           x: { label: 'diffusion time t (EDM: share of steps left)', limits: [0, 1] },
-          y: { label: 'log-SNR λ', limits: [-14, 14] },
+          y: { label: 'log-SNR $\\lambda$', limits: [-14, 14] },
         },
       )
     },
@@ -118,12 +122,12 @@ export function NoiseLevelDesign() {
       width="fill"
       height="auto"
       title="Noise levels: where a schedule spends its steps and where training spends its effort"
-      caption="Schedules view: the log signal-to-noise ratio λ against diffusion time for the linear (β from 0.1 to 20), cosine and sigmoid variance-preserving schedules, and EDM's noise levels σ from 80 to 0.002 with ρ = 7 spacing, plotted against the share of sampler steps still to go (λ = −2 ln σ). Dots mark the levels an n-step sampler visits, uniform in t for the VP schedules. Emphasis view: the weight each training recipe puts on the noise-prediction error per unit of λ, which combines the loss weight with how often training draws each noise level; the evidence lower bound would be a flat line. Above half its peak, the ε loss on the linear schedule covers λ from about −10 to 2, min-SNR-5 on the cosine schedule from −2.6 to 1.9 and EDM from −6 to 0; the v loss on the cosine schedule grows towards the noisiest level the schedule reaches."
+      caption="Schedules view: the log signal-to-noise ratio $\lambda$ against diffusion time for the linear ($\beta$ from 0.1 to 20), cosine and sigmoid variance-preserving schedules, and EDM's noise levels $\sigma$ from 80 to 0.002 with $\rho = 7$ spacing, plotted against the share of sampler steps still to go ($\lambda = -2 \ln \sigma$). Dots (diamonds for EDM) mark the levels an $n$-step sampler visits, uniform in $t$ for the VP schedules. Emphasis view: the weight each training recipe puts on the noise-prediction error per unit of $\lambda$, which combines the loss weight with how often training draws each noise level; the evidence lower bound would be a flat line. Above half its peak, the $\varepsilon$ loss on the linear schedule covers $\lambda$ from about $-10$ to 2, min-SNR-5 on the cosine schedule from $-2.6$ to 1.9 and EDM from $-6$ to 0; the $v$ loss on the cosine schedule grows towards the noisiest level the schedule reaches."
       controls={
         <>
           <Select label="view" value={values.view} options={VIEWS} onChange={(v) => set({ view: v })} />
           <NumberField
-            label="sampler steps n"
+            label="sampler steps $n$"
             value={values.steps}
             onChange={(v) => set({ steps: v })}
             min={2}
@@ -134,11 +138,11 @@ export function NoiseLevelDesign() {
         </>
       }
       readouts={[
-        { label: 'steps with |λ| ≤ 2, linear', value: String(between(lin, -2, 2)) },
+        { label: 'steps with $|\\lambda| \\le 2$, linear', value: String(between(lin, -2, 2)) },
         { label: 'cosine', value: String(between(cos, -2, 2)) },
         { label: 'EDM', value: String(between(edm, -2, 2)) },
         {
-          label: 'λ at the first step: linear / cosine / EDM',
+          label: '$\\lambda$ at the first step: linear / cosine / EDM',
           value: `${f2(lin[0] ?? NaN)} / ${f2(cos[0] ?? NaN)} / ${f2(edm[0] ?? NaN)}`,
         },
       ]}

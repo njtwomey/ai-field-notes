@@ -80,7 +80,7 @@ export function CollapseTraining() {
         objective === 'free-bits' && step.length > 0
           ? [
               {
-                name: 'free bits τ',
+                name: 'free bits $\\tau$',
                 x: [0, steps],
                 y: [freeBits, freeBits],
                 colour: t.fg,
@@ -104,7 +104,7 @@ export function CollapseTraining() {
         [
           lines([
             ...Array.from({ length: LATENT }, (_, j) => ({
-              name: `KL of z${j + 1}`,
+              name: `KL of $z_${j + 1}$`,
               x: perDim.length > 0 ? step : [],
               y: perDim.map((row) => row[j] ?? 0),
               colour: colours[j],
@@ -128,12 +128,12 @@ export function CollapseTraining() {
       width="fill"
       height="auto"
       title="The KL of each latent dimension during training"
-      caption={`A VAE with a 4-dimensional latent, encoder and decoder MLPs with two hidden layers of 32 ReLU units, and a Gaussian decoder of fixed standard deviation σ is trained with Adam (step 0.003, batches of 64) on 400 points of a four-armed pinwheel. Each curve is the KL divergence of one latent dimension from the prior, averaged over the data. The data are 2-dimensional, so at most two dimensions are worth their cost; the others collapse to the prior. KL annealing raises the KL weight from 0 to 1 over the warm-up, so every dimension carries information early and the extra ones collapse once the weight reaches 1. Free bits stop penalising a dimension's KL below τ, so the dimensions that would collapse settle near τ instead; τ applies to the KL of each minibatch, so the KL over the whole data set can sit slightly below it. A larger σ makes information cheaper to discard and collapses more dimensions.${status ? ` (${status})` : ''}`}
+      caption={`A VAE with a 4-dimensional latent, encoder and decoder MLPs with two hidden layers of 32 ReLU units, and a Gaussian decoder of fixed standard deviation $\\sigma$ is trained with Adam (step 0.003, batches of 64) on 400 points of a four-armed pinwheel. Each curve is the KL divergence of one latent dimension from the prior, averaged over the data. The data are 2-dimensional, so at most two dimensions are worth their cost; the others collapse to the prior. KL annealing raises the KL weight from 0 to 1 over the warm-up, so every dimension carries information early and the extra ones collapse once the weight reaches 1. Free bits stop penalising a dimension's KL below $\\tau$, so the dimensions that would collapse settle near $\\tau$ instead; $\\tau$ applies to the KL of each minibatch, so the KL over the whole data set can sit slightly below it. A larger $\\sigma$ makes information cheaper to discard and collapses more dimensions.${status ? ` (${status})` : ''}`}
       controls={
         <>
           <Choice label="objective" value={objective} options={OBJECTIVES} onChange={(v) => set({ objective: v })} />
           <NumberField
-            label="decoder σ"
+            label="decoder $\sigma$"
             value={observationSd}
             onChange={(v) => set({ observationSd: Math.min(2, Math.max(0.05, v)) })}
             min={0.05}
@@ -165,7 +165,7 @@ export function CollapseTraining() {
           ) : null}
           {objective === 'free-bits' ? (
             <NumberField
-              label="free bits τ (nats)"
+              label="free bits $\tau$ (nats)"
               value={freeBits}
               onChange={(v) => set({ freeBits: Math.min(3, Math.max(0, v)) })}
               min={0}
@@ -195,7 +195,7 @@ export function CollapseTraining() {
           value: run ? `${active.filter((a) => a > 0.01).length} of ${LATENT}` : '…',
         },
         {
-          label: 'squared-error term ‖x − x̂‖² / 2σ² (nats)',
+          label: 'squared-error term $\\lVert x - \\hat{x} \\rVert^2 / 2\\sigma^2$ (nats)',
           value: history ? formatNumber(history.reconstruction.at(-1) ?? NaN, { digits: 3 }) : '…',
         },
       ]}

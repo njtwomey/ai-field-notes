@@ -136,12 +136,12 @@ export function RasterTokenDecoding() {
       height="auto"
       playback={playback}
       title="Generating an image token by token"
-      caption="A toy tokeniser cuts each 64 × 64 image of the engine's shapes dataset into 4 × 4 patches and replaces every patch by the nearest of K codes found by k-means (bottom: the codebook, sorted from dark to bright). An image becomes a 16 × 16 grid of 256 indices. Play to reveal the grid in raster order, one token per step, as a decoder-only transformer generates it; the orange square is the position predicted next. Left: the token indices (dark code to bright code). Right: each revealed token decoded to its patch. A held-out image shows the sequence a model is trained to predict with teacher forcing. A sample comes from a toy model that predicts each token from its left and upper neighbours only, by pair counts over 110 training grids: it draws plausible local edges but no whole shapes, the failure a transformer's full-prefix attention removes."
+      caption="A toy tokeniser cuts each $64 \times 64$ image of the engine's shapes dataset into $4 \times 4$ patches and replaces every patch by the nearest of $K$ codes found by $k$-means (bottom: the codebook, sorted from dark to bright). An image becomes a $16 \times 16$ grid of 256 indices. Play to reveal the grid in raster order, one token per step, as a decoder-only transformer generates it; the orange square is the position predicted next. Left: the token indices (dark code to bright code). Right: each revealed token decoded to its patch. A held-out image shows the sequence a model is trained to predict with teacher forcing. A sample comes from a toy model that predicts each token from its left and upper neighbours only, by pair counts over 110 training grids: it draws plausible local edges but no whole shapes, the failure a transformer's full-prefix attention removes."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="codebook size K"
+              label="codebook size $K$"
               value={K}
               onChange={(v) => set({ codes: v })}
               min={4}

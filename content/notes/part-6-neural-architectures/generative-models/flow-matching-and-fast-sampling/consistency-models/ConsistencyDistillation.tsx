@@ -150,7 +150,7 @@ export function ConsistencyDistillation() {
           ...(arrows.length ? [lines(arrows)] : []),
           points([
             {
-              name: 'points at σ',
+              name: 'points at $\\sigma$',
               x: here.map(() => Math.log10(sigma)),
               y: here.map((x) => scaled(x, sigma)),
               colour: t.fg,
@@ -160,7 +160,14 @@ export function ConsistencyDistillation() {
           ...(jumps.length
             ? [
                 points([
-                  { name: 'f(x, σ)', x: jumps.map(() => left), y: jumps, colour: t.fg, symbol: 'diamond', size: 8 },
+                  {
+                    name: '$f(x, \\sigma)$',
+                    x: jumps.map(() => left),
+                    y: jumps,
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 8,
+                  },
                 ]),
               ]
             : []),
@@ -168,8 +175,8 @@ export function ConsistencyDistillation() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'log₁₀ σ (noise level)', limits: [-2.8, 2] },
-          y: { label: 'x / √(1 + σ²)', limits: [-3, 3] },
+          x: { label: '$\\log_{10} \\sigma$ (noise level)', limits: [-2.8, 2] },
+          y: { label: '$x / \\sqrt{1 + \\sigma^2}$', limits: [-3, 3] },
         },
       )
     },
@@ -190,7 +197,7 @@ export function ConsistencyDistillation() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [-3, 2.5] },
+          x: { label: '$x$', limits: [-3, 2.5] },
           y: { label: 'density', limits: { kind: 'auto', includeZero: true } },
         },
       ),
@@ -224,7 +231,7 @@ export function ConsistencyDistillation() {
             ladder={[0.003, 0.01]}
           />
           <NumberField
-            label="EMA rate μ"
+            label="EMA rate $\mu$"
             value={values.ema}
             onChange={(v) => set({ ema: v })}
             min={0}
@@ -233,7 +240,7 @@ export function ConsistencyDistillation() {
             ladder={[0, 0.9, 0.95, 0.99]}
           />
           <NumberField
-            label="Re-noise level τ"
+            label="Re-noise level $\tau$"
             value={values.tau}
             onChange={(v) => set({ tau: v })}
             min={0.05}
@@ -244,13 +251,13 @@ export function ConsistencyDistillation() {
         </>
       }
       readouts={[
-        { label: 'σ at the line', value: formatNumber(sigma) },
-        { label: 'mean |f(x, σ) − origin|', value: error === undefined ? '—' : formatNumber(error) },
-        { label: 'W₁ one step', value: distances ? formatNumber(distances.one) : '—' },
-        { label: 'W₁ two steps', value: distances ? formatNumber(distances.two) : '—' },
+        { label: '$\\sigma$ at the line', value: formatNumber(sigma) },
+        { label: 'mean $|f(x, \\sigma) - \\text{origin}|$', value: error === undefined ? '—' : formatNumber(error) },
+        { label: '$W_1$ one step', value: distances ? formatNumber(distances.one) : '—' },
+        { label: '$W_1$ two steps', value: distances ? formatNumber(distances.two) : '—' },
         ...jobReadouts(job),
       ]}
-      caption="Left: exact probability-flow trajectories of a two-mode mixture in one dimension (blue), drawn against the logarithm of the noise level σ, from σ = 80 on the right to σ = 0.002 on the left; the vertical axis rescales x by √(1 + σ²) so that every level fits. Drag the vertical line to choose σ. The dots are the points of the trajectories at that σ, and the dashed lines join each one to its image under the trained consistency function, a diamond at the left edge. A perfect consistency function sends every dot to the left end of its own trajectory. Right: 2,000 samples from one evaluation (shaded) and from two, re-noising the first output to τ (outline), against the data density. The model is trained by consistency distillation against the exact ODE, with 18 noise levels and an EMA target network."
+      caption="Left: exact probability-flow trajectories of a two-mode mixture in one dimension (blue), drawn against the logarithm of the noise level $\sigma$, from $\sigma = 80$ on the right to $\sigma = 0.002$ on the left; the vertical axis divides $x$ by $\sqrt{1 + \sigma^2}$ so that every level fits. Drag the vertical line to choose $\sigma$. The ink dots are the points of the trajectories at that $\sigma$, and the orange dashed lines join each one to its image under the trained consistency function, an ink diamond at the left edge. A perfect consistency function sends every dot to the left end of its own trajectory. Right: 2,000 samples from one evaluation (orange, shaded) and from two, re-noising the first output to $\tau$ (green outline), against the data density (ink). The model is trained by consistency distillation against the exact ODE, with 18 noise levels and an EMA target network."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart
@@ -265,7 +272,7 @@ export function ConsistencyDistillation() {
               min={Math.log10(SIGMA_MIN)}
               max={Math.log10(SIGMA_MAX)}
               step={0.01}
-              label="σ"
+              label="$\sigma$"
             />
           }
         />

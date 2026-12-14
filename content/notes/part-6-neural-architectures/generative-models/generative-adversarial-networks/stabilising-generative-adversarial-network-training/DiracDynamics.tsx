@@ -103,8 +103,8 @@ export function DiracDynamics() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'generator θ', limits: [-BOX, BOX] },
-          y: { label: 'discriminator ψ', limits: [-BOX, BOX] },
+          x: { label: 'generator $\\theta$', limits: [-BOX, BOX] },
+          y: { label: 'discriminator $\\psi$', limits: [-BOX, BOX] },
         },
       ),
     [arrows, path, last, t],
@@ -132,7 +132,7 @@ export function DiracDynamics() {
             width="auto"
           />
           <NumberField
-            label="R1 weight γ"
+            label="R1 weight $\gamma$"
             value={values.gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}
@@ -141,7 +141,7 @@ export function DiracDynamics() {
             ladder={[0, 0.3, 1]}
           />
           <NumberField
-            label="learning rate η"
+            label="learning rate $\eta$"
             value={values.rate}
             onChange={(v) => set({ rate: v })}
             min={0.01}
@@ -162,11 +162,11 @@ export function DiracDynamics() {
         </>
       }
       readouts={[
-        { label: 'start (θ, ψ)', value: `(${formatNumber(values.theta0)}, ${formatNumber(values.psi0)})` },
+        { label: 'start $(\\theta, \\psi)$', value: `(${formatNumber(values.theta0)}, ${formatNumber(values.psi0)})` },
         { label: 'distance to (0, 0) at the end', value: formatNumber(distance) },
         { label: 'growth factor per step near (0, 0)', value: formatNumber(radius) },
       ]}
-      caption="Data sit at the single point 0, the generator outputs the point θ and the discriminator is D(x) = ψx. Arrows show the direction both players move (minus each one's own gradient); the line is the trajectory of gradient steps from the start, which can be dragged. Without R1, simultaneous steps spiral away from the equilibrium near it (the growth factor exceeds 1), and alternating steps circle it (factor 1). The R1 penalty γψ²/2 damps the discriminator and the trajectory spirals into (0, 0)."
+      caption="Data sit at the single point 0, the generator outputs the point $\theta$ and the discriminator is $D(x) = \psi x$. Grey arrows show the direction both players move (minus each one's own gradient); the blue line is the trajectory of gradient steps from the start, which can be dragged, to its end (orange dot); the ink diamond is the equilibrium. Without R1, simultaneous steps spiral away from the equilibrium near it (the growth factor exceeds 1), and alternating steps circle it (factor 1). The R1 penalty $\gamma\psi^2/2$ damps the discriminator and the trajectory spirals into (0, 0)."
     >
       <div className="mx-auto w-full max-w-xl">
         <ResponsiveChart

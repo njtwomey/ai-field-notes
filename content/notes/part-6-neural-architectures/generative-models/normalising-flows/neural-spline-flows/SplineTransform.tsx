@@ -69,7 +69,7 @@ export function SplineTransform() {
         [
           lines([
             { name: 'identity', x: VIEW, y: VIEW, colour: t.muted, dash: 'dashed', width: 1 },
-            { name: 'g(x)', x: curves.xs, y: curves.ys, colour: t.tab0, width: 2.5 },
+            { name: '$g(x)$', x: curves.xs, y: curves.ys, colour: t.tab0, width: 2.5 },
             {
               name: 'query',
               x: [values.query, values.query],
@@ -101,11 +101,11 @@ export function SplineTransform() {
         ],
         {
           figure: fig,
-          title: 'The spline y = g(x)',
+          title: 'The spline $y = g(x)$',
           aspect: 'equal',
           legend: false,
-          x: { label: 'x', limits: VIEW },
-          y: { label: 'y = g(x)', limits: VIEW },
+          x: { label: '$x$', limits: VIEW },
+          y: { label: '$y = g(x)$', limits: VIEW },
         },
       ),
     [curves, values.knots, values.query, at, t],
@@ -116,7 +116,7 @@ export function SplineTransform() {
         [
           lines([
             { name: 'zero', x: VIEW, y: [0, 0], colour: t.muted, dash: 'dashed', width: 1 },
-            { name: 'log g′(x)', x: curves.xs, y: curves.logDerivative, colour: t.tab2, width: 2 },
+            { name: "$\\log g'(x)$", x: curves.xs, y: curves.logDerivative, colour: t.tab2, width: 2 },
           ]),
           points([
             { name: 'query', x: [values.query], y: [at.logDerivative], colour: t.fg, symbol: 'diamond', size: 10 },
@@ -124,10 +124,10 @@ export function SplineTransform() {
         ],
         {
           figure: fig,
-          title: 'log g′(x), the log-determinant',
+          title: "$\\log g'(x)$, the log-determinant",
           legend: false,
-          x: { label: 'x', limits: VIEW },
-          y: { label: 'log g′(x)' },
+          x: { label: '$x$', limits: VIEW },
+          y: { label: "$\\log g'(x)$" },
         },
       ),
     [curves, values.query, at, t],
@@ -138,21 +138,21 @@ export function SplineTransform() {
         [
           lines([
             {
-              name: 'N(0, 1)',
+              name: '$\\mathcal{N}(0, 1)$',
               x: curves.xs,
               y: curves.xs.map((x) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI)),
               colour: t.muted,
               dash: 'dashed',
               width: 1,
             },
-            { name: 'density of g(z)', x: curves.xs, y: curves.density, colour: t.tab1, width: 2 },
+            { name: 'density of $g(z)$', x: curves.xs, y: curves.density, colour: t.tab1, width: 2 },
           ]),
         ],
         {
           figure: fig,
-          title: 'Density of y = g(z), z ~ N(0, 1)',
+          title: 'Density of $y = g(z)$, $z \\sim \\mathcal{N}(0, 1)$',
           legend: false,
-          x: { label: 'y', limits: VIEW },
+          x: { label: '$y$', limits: VIEW },
           y: { label: 'density', limits: [0, Math.max(0.5, ...curves.density) * 1.05] },
         },
       ),
@@ -193,12 +193,12 @@ export function SplineTransform() {
         </>
       }
       readouts={[
-        { label: 'x', value: formatNumber(values.query) },
-        { label: 'y = g(x)', value: formatNumber(at.y) },
-        { label: 'log g′(x)', value: formatNumber(at.logDerivative) },
-        { label: 'g⁻¹(g(x))', value: formatNumber(at.back) },
+        { label: '$x$', value: formatNumber(values.query) },
+        { label: '$y = g(x)$', value: formatNumber(at.y) },
+        { label: "$\\log g'(x)$", value: formatNumber(at.logDerivative) },
+        { label: '$g^{-1}(g(x))$', value: formatNumber(at.back) },
       ]}
-      caption="Five bins on [−3, 3]: the two end knots are fixed at the corners and the spline is the identity outside them. Drag the four interior knots; each stays between its neighbours, so every bin rises and the spline is increasing. The derivative at each interior knot is either the harmonic mean of the two neighbouring bin slopes, which follows the knots smoothly, or 1. Drag the ink point along the curve to read g(x), its log-derivative (the layer's log-determinant) and the exact inverse, computed by solving one quadratic. Right: a single spline turns a standard normal into the density of y = g(z), which is high where the spline is flat and can have several modes, which no affine map can produce."
+      caption="Five bins on $[-3, 3]$: the two end knots are fixed at the corners and the spline is the identity outside them. Drag the four interior knots; each stays between its neighbours, so every bin rises and the spline is increasing. The derivative at each interior knot is either the harmonic mean of the two neighbouring bin slopes, which follows the knots smoothly, or 1. Drag the ink point along the curve to read $g(x)$, its log-derivative (the layer's log-determinant, green in the middle panel) and the exact inverse, computed by solving one quadratic. Right: a single spline turns a standard normal into the density of $y = g(z)$ (orange), which is high where the spline is flat and can have several modes, which no affine map can produce."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <ResponsiveChart

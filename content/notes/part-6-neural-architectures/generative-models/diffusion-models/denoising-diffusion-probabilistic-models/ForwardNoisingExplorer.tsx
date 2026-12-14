@@ -119,7 +119,7 @@ export function ForwardNoisingExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'step t', limits: [0, 1000] },
+          x: { label: 'step $t$', limits: [0, 1000] },
           y: { label: 'scale', limits: [0, 1] },
         },
       ),
@@ -152,13 +152,13 @@ export function ForwardNoisingExplorer() {
         </div>
       }
       readouts={[
-        { label: 't', value: String(t) },
+        { label: '$t$', value: String(t) },
         { label: '$\\bar{\\alpha}_t$', value: fmt(ab) },
         { label: '$\\sqrt{\\bar{\\alpha}_t}$ (signal)', value: fmt(Math.sqrt(ab)) },
         { label: '$\\sqrt{1 - \\bar{\\alpha}_t}$ (noise)', value: fmt(Math.sqrt(1 - ab)) },
         { label: 'SNR', value: fmt(snr) },
       ]}
-      caption="600 samples from a 2-D Gaussian mixture noised under $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \varepsilon$. Right: signal (solid) and noise (dashed) amplitudes for linear and cosine schedules across 1,000 diffusion steps."
+      caption="Left: 600 samples from a 2-D Gaussian mixture (blue) noised under $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \varepsilon$ with the chosen schedule, at step $t$. Play from $t = 0$, or drag the vertical line on the right to set $t$. Right: signal (solid) and noise (dashed) amplitudes for the linear (blue) and cosine (orange) schedules across 1,000 diffusion steps."
     >
       <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
         <ResponsiveChart className="min-w-0" aspect={1.17} narrowAspect={1.17} build={buildPoints} />

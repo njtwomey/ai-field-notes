@@ -19,7 +19,7 @@ const LOG_F = [2, 3, 4, 5]
 
 /**
  * The sequence an image becomes: (s / f)² tokens for an s × s image and a tokeniser that shrinks each side by f, each
- * token log2 K bits for a codebook of K entries, and (s / f)⁴ query-key pairs per attention layer over the sequence.
+ * token log2 K bits for a codebook of $K$ entries, and (s / f)⁴ query-key pairs per attention layer over the sequence.
  */
 export function TokenBudget() {
   const t = useTokens()
@@ -28,7 +28,7 @@ export function TokenBudget() {
   const curves = useMemo(
     () =>
       SIDES.map((s, i) => ({
-        name: `${s.value} × ${s.value} image`,
+        name: `$${s.value} \\times ${s.value}$ image`,
         x: LOG_F,
         y: LOG_F.map((lf) => (s.value / 2 ** lf) ** 2),
         colour: [t.tab0, t.tab1, t.tab2][i] ?? t.fg,
@@ -63,13 +63,13 @@ export function TokenBudget() {
       width="fill"
       height="auto"
       title="How many tokens an image costs"
-      caption="Tokens per image against the tokeniser's downsampling factor f, for three image sides (log scale). Halving f quadruples the sequence and multiplies the attention pairs per layer by sixteen. The diamond is the chosen setting; the readouts give its bits per image for a codebook of K entries and the compression against raw 8-bit RGB pixels. VQGAN's default, f = 16 and K = 1024 at 256 × 256, gives 256 tokens of 10 bits each."
+      caption="Tokens per image against the tokeniser's downsampling factor $f$, for three image sides (log scale). Halving $f$ quadruples the sequence and multiplies the attention pairs per layer by sixteen. The diamond is the chosen setting; the readouts give its bits per image for a codebook of $K$ entries and the compression against raw 8-bit RGB pixels. VQGAN's default, $f = 16$ and $K = 1024$ at $256 \times 256$, gives 256 tokens of 10 bits each."
       controls={
         <>
-          <Choice label="image side s" value={side} options={SIDES} onChange={(v) => set({ side: v })} />
-          <Choice label="downsampling f" value={factor} options={FACTORS} onChange={(v) => set({ factor: v })} />
+          <Choice label="image side $s$" value={side} options={SIDES} onChange={(v) => set({ side: v })} />
+          <Choice label="downsampling $f$" value={factor} options={FACTORS} onChange={(v) => set({ factor: v })} />
           <NumberField
-            label="codebook size K"
+            label="codebook size $K$"
             value={codes}
             onChange={(v) => set({ codes: v })}
             min={2}

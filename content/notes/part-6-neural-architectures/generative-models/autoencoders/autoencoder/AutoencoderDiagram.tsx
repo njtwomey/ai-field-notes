@@ -10,7 +10,7 @@ export function AutoencoderDiagram() {
       height="auto"
       exportFormats={[]}
       title="An autoencoder"
-      caption="The encoder narrows the input to a code of dimension k < d. The decoder widens it back. The loss compares the reconstruction with the input, and it is the only training signal."
+      caption="The encoder narrows the input to a code of dimension $k < d$. The decoder widens it back. The loss compares the reconstruction with the input, and it is the only training signal."
     >
       <Diagram
         spec={autoencoder}

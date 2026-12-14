@@ -46,14 +46,14 @@ export function SmoothingOptimum() {
       cartesian(
         [
           lines([
-            { name: 'one-hot target (ε = 0)', x: GAPS, y: plain, colour: t.tab0 },
-            { name: `smoothed (ε = ${formatNumber(epsilon)})`, x: GAPS, y: smoothed, colour: t.tab1 },
+            { name: 'one-hot target ($\\epsilon = 0$)', x: GAPS, y: plain, colour: t.tab0 },
+            { name: `smoothed ($\\epsilon = ${formatNumber(epsilon)}$)`, x: GAPS, y: smoothed, colour: t.tab1 },
           ]),
           points([{ name: 'minimum', x: [gap], y: [floor], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          x: { label: 'logit gap Δ = z_true − z_other', limits: [-2, 12] },
+          x: { label: 'logit gap $\\Delta = z_{\\mathrm{true}} - z_{\\mathrm{other}}$', limits: [-2, 12] },
           y: { label: 'cross-entropy (nats)', limits: [0, Math.min(top, 4)] },
         },
       ),
@@ -64,13 +64,13 @@ export function SmoothingOptimum() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'optimal gap Δ*', x: EPSILONS, y: gaps, colour: t.tab1 }]),
-          points([{ name: 'current ε', x: [epsilon], y: [gap], colour: t.fg, symbol: 'diamond', size: 10 }]),
+          lines([{ name: 'optimal gap $\\Delta^*$', x: EPSILONS, y: gaps, colour: t.tab1 }]),
+          points([{ name: 'current $\\epsilon$', x: [epsilon], y: [gap], colour: t.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          x: { label: 'smoothing ε', limits: [0, 0.5] },
-          y: { label: 'optimal logit gap Δ*', limits: [0, Math.ceil(Math.max(...gaps))] },
+          x: { label: 'smoothing $\\epsilon$', limits: [0, 0.5] },
+          y: { label: 'optimal logit gap $\\Delta^*$', limits: [0, Math.ceil(Math.max(...gaps))] },
         },
       ),
     [gaps, epsilon, gap, t],
@@ -81,11 +81,11 @@ export function SmoothingOptimum() {
       width="fill"
       height="auto"
       title="Where the smoothed loss is smallest"
-      caption={`Left: the cross-entropy of K = ${k} classes as a function of the gap Δ between the true class's logit and the others' (all equal). With one-hot targets (blue) the loss falls for ever as Δ grows, so training pushes the logits apart without limit. With smoothed targets (orange) the loss has a minimum (diamond) at Δ* = log(1 + K(1 − ε)/ε), where the predicted probabilities equal the targets and the loss equals their entropy. Right: Δ* against ε; drag the line to change ε.`}
+      caption={`Left: the cross-entropy of $K = ${k}$ classes as a function of the gap $\\Delta$ between the true class's logit and the others' (all equal). With one-hot targets (blue) the loss falls for ever as $\\Delta$ grows, so training pushes the logits apart without limit. With smoothed targets (orange) the loss has a minimum (diamond) at $\\Delta^* = \\log(1 + K(1 - \\epsilon)/\\epsilon)$, where the predicted probabilities equal the targets and the loss equals their entropy. Right: $\\Delta^*$ against $\\epsilon$ (orange), with the current $\\epsilon$ as a diamond; drag the line to change $\\epsilon$.`}
       controls={
         <>
           <NumberField
-            label="classes K"
+            label="classes $K$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}
@@ -95,7 +95,7 @@ export function SmoothingOptimum() {
             ladder={[2, 3, 10, 100, 1000]}
           />
           <NumberField
-            label="smoothing ε"
+            label="smoothing $\epsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0.005}
@@ -108,7 +108,7 @@ export function SmoothingOptimum() {
       readouts={[
         { label: 'target on the true class', value: formatNumber(onTrue) },
         { label: 'target on each other class', value: formatNumber(onOther) },
-        { label: 'optimal gap Δ*', value: formatNumber(gap) },
+        { label: 'optimal gap $\\Delta^*$', value: formatNumber(gap) },
         { label: 'smallest loss (nats)', value: formatNumber(floor) },
       ]}
     >
@@ -126,7 +126,7 @@ export function SmoothingOptimum() {
               min={0.005}
               max={0.5}
               step={0.005}
-              label="ε"
+              label="$\epsilon$"
               colour={t.fg}
             />
           }

@@ -157,7 +157,7 @@ export function ProgressiveDistillation() {
         {
           figure: fig,
           title: SHOWN.find((s) => s.value === values.shown)?.label ?? '',
-          x: { label: 'x', limits: [-3, 2.5] },
+          x: { label: '$x$', limits: [-3, 2.5] },
           y: { label: 'density', limits: { kind: 'auto', includeZero: true } },
         },
       ),
@@ -195,9 +195,9 @@ export function ProgressiveDistillation() {
       }
       readouts={[
         { label: 'steps', value: shown ? String(shown.steps) : '—' },
-        { label: 'W₁ to the data', value: shown ? formatNumber(shown.distance) : '—' },
+        { label: '$W_1$ to the data', value: shown ? formatNumber(shown.distance) : '—' },
         {
-          label: 'teacher W₁ at the same steps',
+          label: 'teacher $W_1$ at the same steps',
           value: shown ? formatNumber(TEACHER[TEACHER_STEPS.indexOf(shown.steps)] ?? 0) : '—',
         },
         ...jobReadouts(job),

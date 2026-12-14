@@ -49,7 +49,7 @@ export function CliffClipping() {
     const x = toFlat(linspace(X_RANGE[0], X_RANGE[1], 141))
     const y = toFlat(linspace(Y_RANGE[0], Y_RANGE[1], 101))
     const z = y.map((yv) => x.map((xv) => cliffLoss([xv, yv]).loss))
-    return heatmap(z, { x, y, ramp: palette.sequential, range: [0, 3], label: 'loss L' })
+    return heatmap(z, { x, y, ramp: palette.sequential, range: [0, 3], label: 'loss $L$' })
   }, [])
 
   const plain = useMemo(() => descend(start, lr, steps, mode, Infinity), [start, lr, steps, mode])
@@ -106,8 +106,8 @@ export function CliffClipping() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'θ₁', limits: X_RANGE },
-          y: { label: 'θ₂', limits: Y_RANGE },
+          x: { label: '$\\theta_1$', limits: X_RANGE },
+          y: { label: '$\\theta_2$', limits: Y_RANGE },
         },
       ),
     [field, plain, clipped, mode, start, t],
@@ -126,7 +126,7 @@ export function CliffClipping() {
           figure: fig,
           x: { label: 'step', limits: [0, steps] },
           y: {
-            label: mode === 'norm' ? 'gradient norm ‖g‖' : 'largest entry max |gᵢ|',
+            label: mode === 'norm' ? 'gradient norm $\\lVert g \\rVert$' : 'largest entry $\\max_i |g_i|$',
             scale: 'log',
             limits: [FLOOR, 100],
           },
@@ -143,12 +143,12 @@ export function CliffClipping() {
       width="fill"
       height="auto"
       title="Gradient descent over a cliff"
-      caption={`Left: the loss over two parameters, a wide well with its minimum at (3, 0) (diamond) and a cliff of height ${CLIFF.height} along the line θ₁ + ${CLIFF.tilt}θ₂ = 0. Both runs start at the same point; drag it. Without clipping (blue) the step that lands on the cliff face is about ten times longer than any other and throws the parameters onto the flat plateau far to the upper right, where the gradient vanishes and training stalls. With clipping (orange) the same step is cut to length ηc and the run descends the cliff and reaches the minimum. Right: the size of the raw gradient at every step on a log scale, and the threshold c; drag the line to change c. Clipping each entry changes the direction of the step as well as its length.`}
+      caption={`Left: the loss over two parameters, a wide well with its minimum at (3, 0) (diamond) and a cliff of height ${CLIFF.height} along the line $\\theta_1 + ${CLIFF.tilt}\\theta_2 = 0$. Both runs start at the same point; drag it. Without clipping (blue) the step that lands on the cliff face is about 40 times longer than any other and throws the parameters onto the flat plateau far to the upper right, where the gradient vanishes and training stalls. With clipping (orange) the same step is cut to length $\\eta c$ and the run descends the cliff and reaches the minimum. Right: the size of the raw gradient at every step on a log scale, and the threshold $c$; drag the line to change $c$. Clipping each entry changes the direction of the step as well as its length.`}
       controls={
         <>
           <Choice label="rule" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={lr}
             onChange={(v) => set({ lr: v })}
             min={0.05}
@@ -157,7 +157,7 @@ export function CliffClipping() {
             ladder={[0.1, 0.3, 1, 2]}
           />
           <NumberField
-            label="threshold c"
+            label="threshold $c$"
             value={threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.01}
@@ -213,7 +213,7 @@ export function CliffClipping() {
               onChange={(v) => set({ threshold: Math.min(50, Math.max(0.01, Number(v.toPrecision(2)))) })}
               min={0.01}
               max={50}
-              label="c"
+              label="$c$"
               colour={t.fg}
             />
           }
