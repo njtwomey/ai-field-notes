@@ -248,6 +248,7 @@ export function EpisodeIntervals() {
           build={buildAccuracy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={e}
               onChange={(v) => set({ e: Math.max(FIRST, Math.min(episodes, Math.round(v))) })}

@@ -75,6 +75,7 @@ export function OperationCount() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={values.p}
             onChange={(v) => set({ p: Math.round(v) })}

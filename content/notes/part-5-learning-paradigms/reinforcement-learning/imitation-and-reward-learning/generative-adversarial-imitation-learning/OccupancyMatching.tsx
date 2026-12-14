@@ -195,6 +195,7 @@ export function OccupancyMatching() {
         build={buildCurves}
         overlay={
           <DraggableLine
+            colour={t.tab0}
             axis="x"
             value={k}
             onChange={(x) => seek(Math.max(0, Math.min(n - 1, Math.round(x))))}

@@ -103,7 +103,7 @@ export function HyperbolaSector() {
             <DraggablePoints
               points={[[c, s]]}
               labels={['(cosh t, sinh t)']}
-              colour={tokens.fg}
+              colour={tokens.tab4}
               constrain={ON_BRANCH}
               onChange={(pts) => {
                 const p = pts[0]

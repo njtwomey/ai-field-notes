@@ -156,6 +156,7 @@ export function NeedleMap() {
           build={buildMean}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="y"
               value={threshold}
               min={0.05}

@@ -185,6 +185,7 @@ export function SignedRankSimplex() {
           build={buildDifferences}
           overlay={
             <DraggableLine
+              colour={tk.tab1}
               axis="x"
               value={rope}
               onChange={(v) => setRope(Math.min(MAX_ROPE, Math.max(0, v)))}

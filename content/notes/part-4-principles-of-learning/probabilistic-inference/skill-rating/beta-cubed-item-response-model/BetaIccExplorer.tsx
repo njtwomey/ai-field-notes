@@ -132,6 +132,7 @@ export function BetaIccExplorer() {
           overlay={
             <>
               <DraggableLine
+                colour={t.tab2}
                 axis="x"
                 value={state.delta}
                 label="δ"
@@ -141,6 +142,7 @@ export function BetaIccExplorer() {
                 onChange={(x) => set({ delta: Math.round(clamp(x, 0.05, 0.95) * 100) / 100 })}
               />
               <DraggableLine
+                colour={t.tab2}
                 axis="x"
                 value={state.theta0}
                 label="θ"

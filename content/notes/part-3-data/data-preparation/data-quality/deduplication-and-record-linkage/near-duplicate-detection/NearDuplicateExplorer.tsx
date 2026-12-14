@@ -223,6 +223,7 @@ export function NearDuplicateExplorer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={values.threshold}
             onChange={(x) => set({ threshold: x })}

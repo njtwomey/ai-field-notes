@@ -167,6 +167,7 @@ export function AlgorithmCosts() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={k}
             onChange={(x) => set({ kernel: Math.min(15, Math.max(1, Math.round(x))) })}

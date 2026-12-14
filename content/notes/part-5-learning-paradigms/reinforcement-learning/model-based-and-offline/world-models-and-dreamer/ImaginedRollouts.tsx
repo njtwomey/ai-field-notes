@@ -176,6 +176,7 @@ export function ImaginedRollouts() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={horizon}
               onChange={(x) => set({ horizon: Math.min(MAX_HORIZON, Math.max(1, Math.round(x))) })}

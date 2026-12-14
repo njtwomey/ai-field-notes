@@ -129,6 +129,7 @@ export function PerExampleLoss() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="x"
             value={z0}
             min={Z_MIN}

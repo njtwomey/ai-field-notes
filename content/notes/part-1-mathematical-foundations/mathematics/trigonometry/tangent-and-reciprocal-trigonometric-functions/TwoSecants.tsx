@@ -134,6 +134,7 @@ export function TwoSecants() {
           build={buildSec}
           overlay={
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={theta}
               onChange={(v) => set({ theta: v })}
@@ -150,6 +151,7 @@ export function TwoSecants() {
           overlay={
             <>
               <DraggableLine
+                colour={tokens.tab2}
                 axis="x"
                 value={a}
                 onChange={(v) => set({ a: v })}
@@ -159,6 +161,7 @@ export function TwoSecants() {
                 label="a"
               />
               <DraggableLine
+                colour={tokens.tab2}
                 axis="x"
                 value={b}
                 onChange={(v) => set({ b: v })}

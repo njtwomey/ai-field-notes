@@ -166,7 +166,7 @@ export function SemanticLossSurface() {
                 const q = pts[0]
                 if (q) set({ p1: snap(q[0]), p2: snap(q[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['start (p₁, p₂)']}
             />
           }

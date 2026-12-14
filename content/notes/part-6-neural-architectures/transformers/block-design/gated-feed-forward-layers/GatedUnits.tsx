@@ -111,7 +111,7 @@ export function GatedUnits() {
                 const p = pts[0]
                 if (p) set({ a: snap(p[0]), b: snap(p[1]) })
               }}
-              colour={tk.fg}
+              colour={tk.tab1}
               labels={['hidden unit (a, b)']}
             />
           }

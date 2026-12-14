@@ -115,7 +115,7 @@ export function PhaseArea() {
         label: `area / initial area, ${r.name}`,
         value: (polygonArea(r.set) / area0).toFixed(4),
       }))}
-      caption="A disc of 800 starting states of the pendulum H = p²/2 − cos q, each moved by the same integrator with step h. Drag the disc's centre to start elsewhere; play to take the steps. The grey curves are levels of the exact energy. Explicit Euler stretches the set's area by about 1 + h² cos q per step, so the set grows where cos q > 0. Leapfrog keeps the area exactly; the set shears into a thin arc but its area stays that of the disc. RK4 changes the area by a tiny amount per step, because it is not symplectic. The readouts compute each area from the polygon through the 800 points, which loses a little when the arc becomes very thin."
+      caption="A disc of 800 starting states of the pendulum H = p²/2 − cos q, each moved by the same integrator with step h. Drag the disc's amber centre to start elsewhere; play to take the steps. The grey curves are levels of the exact energy. Explicit Euler stretches the set's area by about 1 + h² cos q per step, so the set grows where cos q > 0. Leapfrog keeps the area exactly; the set shears into a thin arc but its area stays that of the disc. RK4 changes the area by a tiny amount per step, because it is not symplectic. The readouts compute each area from the polygon through the 800 points, which loses a little when the arc becomes very thin."
     >
       <ResponsiveChart
         aspect={1.2}
@@ -125,7 +125,7 @@ export function PhaseArea() {
             points={[[q0, p0]]}
             constrain={inBox([-2.5, 2.5], [-2, 2])}
             onChange={(pts) => pts[0] && set({ q0: pts[0][0], p0: pts[0][1] })}
-            colour={tk.fg}
+            colour={tk.tab3}
             labels={['centre']}
           />
         }

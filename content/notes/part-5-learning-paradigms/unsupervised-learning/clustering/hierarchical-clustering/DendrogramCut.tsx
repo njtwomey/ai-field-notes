@@ -107,6 +107,7 @@ export function DendrogramCut() {
           build={buildTree}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="y"
               value={height}
               min={0}

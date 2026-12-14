@@ -136,8 +136,24 @@ export function QuantisationExplorer() {
         build={build}
         overlay={
           <>
-            <DraggableLine axis="x" value={values.clip} onChange={setClip} min={0} max={RANGE} label="$+c$" />
-            <DraggableLine axis="x" value={-values.clip} onChange={setClip} min={-RANGE} max={0} label="$-c$" />
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={values.clip}
+              onChange={setClip}
+              min={0}
+              max={RANGE}
+              label="$+c$"
+            />
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={-values.clip}
+              onChange={setClip}
+              min={-RANGE}
+              max={0}
+              label="$-c$"
+            />
           </>
         }
       />

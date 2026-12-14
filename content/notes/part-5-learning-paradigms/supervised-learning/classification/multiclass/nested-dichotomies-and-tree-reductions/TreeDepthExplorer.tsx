@@ -150,6 +150,7 @@ export function TreeDepthExplorer() {
           build={buildCost}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={state.s}
               min={0}

@@ -202,7 +202,7 @@ export function CoupledSgdRuns() {
         { label: 'distance between final parameters', value: fmt(distance) },
         { label: 'examples visited per run', value: formatNumber(epochs * m) },
       ]}
-      caption={`Stochastic gradient descent fits a line $y = wx + b$ by least squares (loss $\\tfrac{1}{2}(y - wx - b)^2$ plus $(\\lambda/2)w^2$) with a constant step size $\\eta$, starting from $w = b = 0$. Left: the training points, drawn from $y = \\sin(\\pi x) + \\varepsilon$ with noise standard deviation ${NOISE}, and the final fits on $S$ (grey, dashed) and $S^{(1)}$ (blue). The orange points are shared by both samples. The grey point is the first example $z_1$; drag the ink diamond to choose its replacement $z_1'$. Right: the parameters $(b, w)$ after each epoch for the run on $S$ (grey, dashed) and the run on $S^{(1)}$ (blue, solid), with the final parameters as ink diamonds. Both runs visit the examples in the same random order, as in the coupling argument of the stability proof, so they take identical steps except when the replaced example is visited. With the opening small step size the gap between the runs grows steadily with the number of epochs, as the bound $2L^2\\eta T/m$ predicts, until it nears the distance between the two least-squares solutions. A larger $\\eta$ separates the runs within the first epoch, after which they jitter around those solutions. A penalty $\\lambda > 0$ pulls both runs towards $w = 0$ and shrinks the gap. More training points make each visit to the replaced example a smaller share of the steps, so the runs stay closer.`}
+      caption={`Stochastic gradient descent fits a line $y = wx + b$ by least squares (loss $\\tfrac{1}{2}(y - wx - b)^2$ plus $(\\lambda/2)w^2$) with a constant step size $\\eta$, starting from $w = b = 0$. Left: the training points, drawn from $y = \\sin(\\pi x) + \\varepsilon$ with noise standard deviation ${NOISE}, and the final fits on $S$ (grey, dashed) and $S^{(1)}$ (blue). The orange points are shared by both samples. The grey point is the first example $z_1$; drag the green point to choose its replacement $z_1'$. Right: the parameters $(b, w)$ after each epoch for the run on $S$ (grey, dashed) and the run on $S^{(1)}$ (blue, solid), with the final parameters as ink diamonds. Both runs visit the examples in the same random order, as in the coupling argument of the stability proof, so they take identical steps except when the replaced example is visited. With the opening small step size the gap between the runs grows steadily with the number of epochs, as the bound $2L^2\\eta T/m$ predicts, until it nears the distance between the two least-squares solutions. A larger $\\eta$ separates the runs within the first epoch, after which they jitter around those solutions. A penalty $\\lambda > 0$ pulls both runs towards $w = 0$ and shrinks the gap. More training points make each visit to the replaced example a smaller share of the steps, so the runs stay closer.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart
@@ -214,7 +214,7 @@ export function CoupledSgdRuns() {
             <DraggablePoints
               points={[[zx, zy]]}
               constrain={HANDLE}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['z₁′']}
               onChange={(p) => {
                 const q = p[0]

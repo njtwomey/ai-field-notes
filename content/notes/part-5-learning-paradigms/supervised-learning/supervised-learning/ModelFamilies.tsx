@@ -123,7 +123,7 @@ export function ModelFamilies() {
       width="fill"
       height="auto"
       title="One sample, four model families"
-      caption={`Thirty points from omai's curve generator around $\\sin(2\\pi x)$ (dashed grey) with noise standard deviation 0.25, plus one movable point (the ink circle, the drag handle, draggable in every panel). Each panel fits one family with an omai estimator: a degree-5 polynomial by least squares (linearModel), kernel ridge regression with a Gaussian kernel of length scale 0.1 and penalty 0.1 (kernelRidge), a CART regression tree of depth 3 (decisionTreeRegressor), and a Gaussian process whose length scale, output scale and noise level maximise the marginal likelihood (gpRegression), drawn with its 95% predictive band. The solid curve is the fit with the movable point, the dashed one without it. At the start the movable point sits 2 above the true curve at $x = 0.75$. The polynomial moves by up to 0.83 at points more than 0.25 away from it, the kernel fit by 0.03 and the tree by 0, because only the leaf that holds the point changes. The Gaussian process mean moves by 0.10 there, but its fitted noise standard deviation rises from 0.23 to 0.45, so its band widens from about 1.0 to 1.9 everywhere: the probabilistic model reports the outlier as extra noise.`}
+      caption={`Thirty points from omai's curve generator around $\\sin(2\\pi x)$ (dashed grey) with noise standard deviation 0.25, plus one movable point (the pink circle, the drag handle, draggable in every panel). Each panel fits one family with an omai estimator: a degree-5 polynomial by least squares (linearModel), kernel ridge regression with a Gaussian kernel of length scale 0.1 and penalty 0.1 (kernelRidge), a CART regression tree of depth 3 (decisionTreeRegressor), and a Gaussian process whose length scale, output scale and noise level maximise the marginal likelihood (gpRegression), drawn with its 95% predictive band. The solid curve is the fit with the movable point, the dashed one without it. At the start the movable point sits 2 above the true curve at $x = 0.75$. The polynomial moves by up to 0.83 at points more than 0.25 away from it, the kernel fit by 0.03 and the tree by 0, because only the leaf that holds the point changes. The Gaussian process mean moves by 0.10 there, but its fitted noise standard deviation rises from 0.23 to 0.45, so its band widens from about 1.0 to 1.9 everywhere: the probabilistic model reports the outlier as extra noise.`}
       controls={
         <>
           <NumberField
@@ -190,7 +190,7 @@ export function ModelFamilies() {
                   const p = pts[0]
                   if (p) set({ px: snap(p[0]), py: snap(p[1]) })
                 }}
-                colour={t.fg}
+                colour={t.tab4}
                 labels={['movable point']}
               />
             }

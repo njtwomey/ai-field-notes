@@ -47,6 +47,7 @@ export function SigmoidExplorer() {
         overlay={
           crossing !== undefined ? (
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={Math.min(Math.max(crossing, -6), 6)}
               min={-6}

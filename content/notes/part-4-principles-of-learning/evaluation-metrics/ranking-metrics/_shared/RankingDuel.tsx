@@ -433,6 +433,7 @@ export function RankingDuel({
               build={buildCurves}
               overlay={
                 <DraggableLine
+                  colour={tk.tab2}
                   axis="x"
                   value={k.value}
                   onChange={k.set}

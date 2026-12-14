@@ -265,7 +265,7 @@ export function IntrinsicDimension() {
               max={40}
               step={1}
               label={`k = ${k}`}
-              colour={t.fg}
+              colour={t.tab1}
             />
           }
         />

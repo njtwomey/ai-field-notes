@@ -182,6 +182,7 @@ export function KnnRegions() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.k}
               onChange={(v) => set({ k: Math.round(v) })}

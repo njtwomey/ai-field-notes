@@ -143,7 +143,7 @@ export function SlicedProjection() {
                 if (deg < 0) deg += 180
                 setAngle(deg >= 179.5 ? 0 : deg)
               }}
-              colour={tokens.fg}
+              colour={tokens.tab3}
               labels={['θ']}
             />
           }
@@ -152,7 +152,16 @@ export function SlicedProjection() {
           aspect={1.1}
           build={buildProfile}
           overlay={
-            <DraggableLine axis="x" value={state.angle} onChange={setAngle} min={0} max={179} step={1} label="θ" />
+            <DraggableLine
+              colour={tokens.tab3}
+              axis="x"
+              value={state.angle}
+              onChange={setAngle}
+              min={0}
+              max={179}
+              step={1}
+              label="θ"
+            />
           }
         />
       </div>

@@ -182,7 +182,7 @@ export function SuccessiveElimination() {
       width="fill"
       height="auto"
       title="Successive elimination"
-      caption="Five Bernoulli arms with draggable true means. In each round every surviving arm is sampled once, and each gets a Hoeffding interval whose width shrinks like $\sqrt{\log(s^2/\delta)/s}$ after $s$ samples, with $\delta$ the error probability. An arm is dropped when its upper bound falls below the highest lower bound. Arms far from the best go early; the runner-up survives longest, and its gap sets the total cost. The bars show where the samples went. Uniform sampling on the same data needs every arm to be sampled until the closest pair separates."
+      caption="Five Bernoulli arms whose true means are draggable dark green handles on the right. In each round every surviving arm is sampled once, and each gets a Hoeffding interval whose width shrinks like $\sqrt{\log(s^2/\delta)/s}$ after $s$ samples, with $\delta$ the error probability. An arm is dropped when its upper bound falls below the highest lower bound. Arms far from the best go early; the runner-up survives longest, and its gap sets the total cost. The bars show where the samples went. Uniform sampling on the same data needs every arm to be sampled until the closest pair separates."
       controls={
         <>
           <NumberField
@@ -224,7 +224,7 @@ export function SuccessiveElimination() {
             <DraggablePoints
               points={means.map((m, i): [number, number] => [i + 1, m])}
               constrainEach={(i) => chain(alongAxis('y', i + 1), inBox([i + 1, i + 1], [0.05, 0.95]))}
-              colour={t.fg}
+              colour={t.tab5}
               labels={means.map((_, i) => `arm ${i + 1}`)}
               onChange={(pts) =>
                 setMeans((prev) =>

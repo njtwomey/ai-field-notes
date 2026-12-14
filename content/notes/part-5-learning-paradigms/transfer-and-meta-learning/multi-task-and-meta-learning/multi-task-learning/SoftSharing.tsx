@@ -171,6 +171,7 @@ export function SoftSharing() {
           build={buildRisk}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={lambda}
               onChange={(v) => set({ lambda: Number(Math.min(1000, Math.max(0.01, v)).toPrecision(3)) })}

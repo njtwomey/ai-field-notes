@@ -153,6 +153,7 @@ export function ResponseExplorer() {
             build={magnitude}
             overlay={
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={values.w0}
                 onChange={(v) => set({ w0: snap(v) })}

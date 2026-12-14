@@ -243,6 +243,7 @@ export function KoopmanLift() {
           build={buildPhase}
           overlay={
             <DraggablePoints
+              colour={t.tab2}
               points={[[x0, y0]]}
               labels={['start (x₁, x₂)']}
               constrain={inBox(BOX, BOX)}

@@ -144,6 +144,7 @@ export function MetricResponse() {
           build={buildMetrics}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={distance}
               onChange={(v) => set({ distance: clampD(v) })}

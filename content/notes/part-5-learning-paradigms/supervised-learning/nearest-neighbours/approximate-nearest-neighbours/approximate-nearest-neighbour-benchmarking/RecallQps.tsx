@@ -146,6 +146,7 @@ export function RecallQps() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="x"
             value={values.target}
             onChange={(v) => set({ target: v })}

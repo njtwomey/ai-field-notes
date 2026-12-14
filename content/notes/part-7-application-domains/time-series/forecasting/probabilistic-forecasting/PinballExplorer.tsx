@@ -157,6 +157,7 @@ export function PinballExplorer() {
           build={buildLoss}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={q}
               onChange={(v) => set({ q: snap(Math.min(26, Math.max(2, v)), 0.1) })}

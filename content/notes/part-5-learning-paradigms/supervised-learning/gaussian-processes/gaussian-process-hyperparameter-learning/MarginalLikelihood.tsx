@@ -182,7 +182,7 @@ export function MarginalLikelihood() {
                 const p = pts[0]
                 if (p) set({ logEll: snap(p[0], ELL_RANGE), logNoise: snap(p[1], NOISE_RANGE) })
               }}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['(ℓ, σ_n)']}
             />
           }

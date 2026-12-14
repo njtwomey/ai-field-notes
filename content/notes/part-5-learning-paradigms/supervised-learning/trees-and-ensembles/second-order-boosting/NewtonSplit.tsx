@@ -197,6 +197,7 @@ export function NewtonSplit() {
           build={buildGain}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={threshold}
               onChange={(v) => set({ threshold: v })}

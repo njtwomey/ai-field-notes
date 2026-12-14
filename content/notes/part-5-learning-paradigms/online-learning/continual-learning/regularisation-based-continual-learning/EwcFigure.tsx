@@ -155,7 +155,7 @@ export function EwcFigure() {
       width="fill"
       height="auto"
       title="Elastic weight consolidation on two quadratic tasks"
-      caption="Task A has its minimum at (1, 1) with correlated curvature; task B's minimum can be dragged. Training on B alone would move the weights to B's minimum and raise A's loss. EWC adds the penalty $\frac{\lambda}{2} (\theta - \theta_A)^\top F (\theta - \theta_A)$. With the exact curvature of A (the Laplace approximation, exact for a quadratic) and $\lambda = 1$, the solution is the joint minimiser of both losses. The diagonal approximation ignores the correlation between the two weights, so at $\lambda = 1$ it misses the joint minimiser: with the initial optima the summed loss is 1.40 against 1.08. Large $\lambda$ pins the weights to $\theta_A$; small $\lambda$ lets them go to B's minimum."
+      caption="Task A has its minimum at (1, 1) with correlated curvature; task B's minimum, the red point, can be dragged. Training on B alone would move the weights to B's minimum and raise A's loss. EWC adds the penalty $\frac{\lambda}{2} (\theta - \theta_A)^\top F (\theta - \theta_A)$. With the exact curvature of A (the Laplace approximation, exact for a quadratic) and $\lambda = 1$, the solution is the joint minimiser of both losses. The diagonal approximation ignores the correlation between the two weights, so at $\lambda = 1$ it misses the joint minimiser: with the initial optima the summed loss is 1.40 against 1.08. Large $\lambda$ pins the weights to $\theta_A$; small $\lambda$ lets them go to B's minimum."
       controls={
         <>
           <NumberField
@@ -199,7 +199,7 @@ export function EwcFigure() {
             <DraggablePoints
               points={[b]}
               labels={['task B optimum']}
-              colour={tokens.fg}
+              colour={tokens.tab7}
               constrain={chain(onGrid(0.05), inBox([-2.5, 2.5], [-2.5, 2.5]))}
               onChange={(pts) => {
                 const p = pts[0]

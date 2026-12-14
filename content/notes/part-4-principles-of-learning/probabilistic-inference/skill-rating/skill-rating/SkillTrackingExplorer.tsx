@@ -324,7 +324,7 @@ export function SkillTrackingExplorer() {
           </ControlPanel>
         </div>
       }
-      caption="Tracking non-stationary skill under noisy Bradley–Terry outcomes. Top: the true latent skill path (thick ink curve) with the Elo, Glicko, Glicko-2, TrueSkill and TrueSkill Through Time estimates; shaded bands are $\pm 2$ standard deviations for the raters that track uncertainty. On the abrupt-step path, drag the ink handle to move the jump in time and height. Bottom: tracking error (estimate minus true skill). When skill jumps, online filters lag because they accumulate evidence game by game; a large rate ($K$, $c$ or $\tau$) catches up faster but raises the steady-state variance. If an inactivity break precedes the jump, Glicko and TrueSkill widen their uncertainty during the break and make a large first update when play resumes, whereas Elo keeps a constant $K$. TrueSkill Through Time smooths over all the games with expectation propagation, so it places the jump without lag."
+      caption="Tracking non-stationary skill under noisy Bradley–Terry outcomes. Top: the true latent skill path (thick ink curve) with the Elo, Glicko, Glicko-2, TrueSkill and TrueSkill Through Time estimates; shaded bands are $\pm 2$ standard deviations for the raters that track uncertainty. On the abrupt-step path, drag the dark green handle to move the jump in time and height. Bottom: tracking error (estimate minus true skill). When skill jumps, online filters lag because they accumulate evidence game by game; a large rate ($K$, $c$ or $\tau$) catches up faster but raises the steady-state variance. If an inactivity break precedes the jump, Glicko and TrueSkill widen their uncertainty during the break and make a large first update when play resumes, whereas Elo keeps a constant $K$. TrueSkill Through Time smooths over all the games with expectation propagation, so it places the jump without lag."
     >
       <div className="grid gap-4">
         <ResponsiveChart
@@ -337,7 +337,7 @@ export function SkillTrackingExplorer() {
               <DraggablePoints
                 points={[[change + 1, start + stepSize]]}
                 labels={[`jump at #${change + 1}`]}
-                colour={tk.fg}
+                colour={tk.tab5}
                 onChange={(p) => {
                   const q = p[0]
                   if (!q) return

@@ -137,7 +137,7 @@ export function NaturalGradientPaths() {
             <DraggablePoints
               points={[start]}
               labels={['start']}
-              colour={t.fg}
+              colour={t.tab2}
               constrain={KEEP}
               onChange={(pts) => {
                 const q = pts[0]

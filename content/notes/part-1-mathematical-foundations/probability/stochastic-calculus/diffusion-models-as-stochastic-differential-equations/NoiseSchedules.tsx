@@ -210,6 +210,7 @@ export function NoiseSchedules() {
           build={buildPaths}
           overlay={
             <DraggablePoints
+              colour={tk.tab3}
               points={[[0, state.x0]]}
               labels={['x₀']}
               constrain={chain(alongAxis('y', 0), inBox([0, 0], [-2, 2]))}

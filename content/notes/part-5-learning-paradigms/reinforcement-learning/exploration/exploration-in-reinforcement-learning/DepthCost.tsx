@@ -91,6 +91,7 @@ export function DepthCost() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={n}
             onChange={(v) => set({ n: Math.min(MAX_N, Math.max(1, Math.round(v))) })}

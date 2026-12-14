@@ -163,7 +163,7 @@ export function PerturbSolve() {
             <DraggablePoints
               points={[r.x]}
               onChange={([[p, q]]) => setB([clamp(p, RB), clamp(c * p + s * q, RB)])}
-              colour={tk.fg}
+              colour={tk.tab3}
               labels={['x']}
             />
           }

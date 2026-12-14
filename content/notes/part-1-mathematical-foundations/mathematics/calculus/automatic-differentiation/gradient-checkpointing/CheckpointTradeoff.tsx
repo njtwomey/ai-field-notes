@@ -80,7 +80,16 @@ export function CheckpointTradeoff() {
         narrowAspect={1.4}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={segment} onChange={(x) => set({ s: x })} min={1} max={n} step={1} label="s" />
+          <DraggableLine
+            colour={tokens.tab2}
+            axis="x"
+            value={segment}
+            onChange={(x) => set({ s: x })}
+            min={1}
+            max={n}
+            step={1}
+            label="s"
+          />
         }
       />
     </FigureFrame>

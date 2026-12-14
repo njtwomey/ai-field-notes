@@ -224,8 +224,8 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
       title={policy === 'linucb' ? 'LinUCB in parameter space' : 'Linear Thompson sampling in parameter space'}
       caption={
         policy === 'linucb'
-          ? 'Five arms (arrows) with rewards $\\mathbf{x}^\\top \\theta^*$ plus Gaussian noise; drag the true $\\theta^*$ (the ink diamond). The ellipse is the confidence set around the ridge estimate $\\hat{\\theta}$. Each arm’s index is its score at the point of the ellipse furthest in its direction, $\\mathbf{x}^\\top \\hat{\\theta} + \\alpha \\|\\mathbf{x}\\|_{V^{-1}}$; the marked point is that point for the pulled arm. The ellipse shrinks fastest along the directions of pulled arms. With fixed arms, greedy ridge regression ($\\alpha = 0$) often settles on a wrong arm; LinUCB keeps the other directions open until they are ruled out. With arms that change every round, the arms’ own variety explores, and greedy does nearly as well. Right: regret averaged over seeded runs; play the rounds or drag the guide through them.'
-          : 'Five arms (arrows) with rewards $\\mathbf{x}^\\top \\theta^*$ plus Gaussian noise; drag the true $\\theta^*$ (the ink diamond). The ellipses are one and two standard deviations of the Gaussian posterior $\\mathcal{N}(\\hat{\\theta}, v^2 V^{-1})$. Each round draws one $\\tilde{\\theta}$ from it (the marked point) and pulls the arm with the largest $\\mathbf{x}^\\top \\tilde{\\theta}$. Early on the draws scatter widely and different arms win; as the posterior shrinks the draws cluster near $\\theta^*$ and the best arm wins nearly always. Right: regret averaged over seeded runs; play the rounds or drag the guide through them.'
+          ? 'Five arms (arrows) with rewards $\\mathbf{x}^\\top \\theta^*$ plus Gaussian noise; drag the true $\\theta^*$ (the dark green handle on the ink diamond). The ellipse is the confidence set around the ridge estimate $\\hat{\\theta}$. Each arm’s index is its score at the point of the ellipse furthest in its direction, $\\mathbf{x}^\\top \\hat{\\theta} + \\alpha \\|\\mathbf{x}\\|_{V^{-1}}$; the marked point is that point for the pulled arm. The ellipse shrinks fastest along the directions of pulled arms. With fixed arms, greedy ridge regression ($\\alpha = 0$) often settles on a wrong arm; LinUCB keeps the other directions open until they are ruled out. With arms that change every round, the arms’ own variety explores, and greedy does nearly as well. Right: regret averaged over seeded runs; play the rounds or drag the dark green guide through them.'
+          : 'Five arms (arrows) with rewards $\\mathbf{x}^\\top \\theta^*$ plus Gaussian noise; drag the true $\\theta^*$ (the dark green handle on the ink diamond). The ellipses are one and two standard deviations of the Gaussian posterior $\\mathcal{N}(\\hat{\\theta}, v^2 V^{-1})$. Each round draws one $\\tilde{\\theta}$ from it (the marked point) and pulls the arm with the largest $\\mathbf{x}^\\top \\tilde{\\theta}$. Early on the draws scatter widely and different arms win; as the posterior shrinks the draws cluster near $\\theta^*$ and the best arm wins nearly always. Right: regret averaged over seeded runs; play the rounds or drag the dark green guide through them.'
       }
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -299,7 +299,7 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
             <DraggablePoints
               points={[theta]}
               labels={['θ*']}
-              colour={tk.fg}
+              colour={tk.tab5}
               constrain={([px, py]) => {
                 const n = Math.hypot(px, py)
                 const scale = n > 1.2 ? 1.2 / n : 1
@@ -318,6 +318,7 @@ export function LinearBanditPlane({ policy }: { policy: 'linucb' | 'lints' }) {
           build={buildRegret}
           overlay={
             <DraggableLine
+              colour={tk.tab5}
               axis="x"
               value={round}
               onChange={(r) => seek(Math.max(0, Math.min(HORIZON - 1, Math.round(r))))}

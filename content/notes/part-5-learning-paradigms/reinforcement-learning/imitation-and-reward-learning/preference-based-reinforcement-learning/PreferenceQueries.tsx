@@ -208,6 +208,7 @@ export function PreferenceQueries() {
           build={buildRegret}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={k}
               onChange={(x) => setPicked(Math.round(x))}

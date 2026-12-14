@@ -189,6 +189,7 @@ export function BaggingVariance() {
           build={buildVariance}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={b}
               onChange={(v) => set({ b: Math.round(v) })}

@@ -162,6 +162,7 @@ export function PenaltyMatrix() {
           build={buildValues}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={greville(t, k - 1)}
               min={0}

@@ -103,7 +103,7 @@ export function ElbowCurve() {
       width="fill"
       height="auto"
       title="The elbow curve"
-      caption="Left: inertia against $k$ (blue), with the chosen $k$ as an ink diamond. Inertia always falls as $k$ grows, so its minimum is useless. The elbow method looks instead for the $k$ after which the fall flattens: here $k = 3$, the number of blobs. Drag the line labelled $k$, or use the slider, to see the clustering at each $k$ on the right, with the centroids as ink diamonds. Each $k$ is the best of several k-means++ runs."
+      caption="Left: inertia against $k$ (blue), with the chosen $k$ as an ink diamond. Inertia always falls as $k$ grows, so its minimum is useless. The elbow method looks instead for the $k$ after which the fall flattens: here $k = 3$, the number of blobs. Drag the red line labelled $k$, or use the slider, to see the clustering at each $k$ on the right, with the centroids as ink diamonds. Each $k$ is the best of several k-means++ runs."
       controls={
         <>
           <NumberField label="$k$" value={k} onChange={(v) => set({ k: v })} min={1} max={K_MAX} step={1} integer />
@@ -131,6 +131,7 @@ export function ElbowCurve() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab7}
               axis="x"
               value={k}
               min={1}

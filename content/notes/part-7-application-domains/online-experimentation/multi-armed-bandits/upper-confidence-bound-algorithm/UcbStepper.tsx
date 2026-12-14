@@ -166,7 +166,7 @@ export function UcbStepper() {
       width="fill"
       height="auto"
       title="UCB1 round by round"
-      caption="Three Bernoulli arms whose true means are the draggable diamonds. Left: after $t$ rounds, each arm's empirical mean (lower dot) and index (upper dot), the top of a confidence interval of half-width $\sqrt{c \ln t / N}$, with $N$ the arm's pull count. The arm with the highest index is pulled next. Right: pull counts. Play to watch the intervals shrink and the pulls concentrate on the best arm, or drag the vertical line to move through the rounds. A suboptimal arm's count tracks the dashed curve $c \ln t / \Delta^2$, with $\Delta$ its gap to the best mean, the count at which its index falls below the best mean. With $c$ near 0 the policy is greedy and can lock onto a wrong arm; with large $c$ it explores for longer."
+      caption="Three Bernoulli arms whose true means are the diamonds, dragged by their amber handles. Left: after $t$ rounds, each arm's empirical mean (lower dot) and index (upper dot), the top of a confidence interval of half-width $\sqrt{c \ln t / N}$, with $N$ the arm's pull count. The arm with the highest index is pulled next. Right: pull counts. Play to watch the intervals shrink and the pulls concentrate on the best arm, or drag the amber vertical line to move through the rounds. A suboptimal arm's count tracks the dashed curve $c \ln t / \Delta^2$, with $\Delta$ its gap to the best mean, the count at which its index falls below the best mean. With $c$ near 0 the policy is greedy and can lock onto a wrong arm; with large $c$ it explores for longer."
       controls={
         <>
           <NumberField
@@ -209,7 +209,7 @@ export function UcbStepper() {
             <DraggablePoints
               points={means.map((m, i): [number, number] => [i + 1, m])}
               constrainEach={(i) => chain(alongAxis('y', i + 1), inBox([i + 1, i + 1], [0.05, 0.95]))}
-              colour={tk.fg}
+              colour={tk.tab3}
               labels={means.map((_, i) => `arm ${i + 1}`)}
               onChange={(pts) =>
                 setMeans((prev) =>
@@ -228,6 +228,7 @@ export function UcbStepper() {
           build={buildCounts}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={t}
               onChange={(x) => seek(Math.min(HORIZON, Math.max(FIRST, Math.round(x))) - FIRST)}

@@ -170,6 +170,7 @@ export function ShrinkageExplorer() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={delta}
               min={0}

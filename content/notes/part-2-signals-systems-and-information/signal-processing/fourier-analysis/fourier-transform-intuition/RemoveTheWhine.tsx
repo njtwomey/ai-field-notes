@@ -113,6 +113,7 @@ export function RemoveTheWhine() {
           build={buildSpectrum}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={cutoff}
               onChange={(v) => set({ cutoff: snap(v) })}

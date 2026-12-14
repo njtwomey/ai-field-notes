@@ -104,6 +104,7 @@ export function MetricThresholds() {
 
   const handle = (
     <DraggableLine
+      colour={t.tab5}
       axis="x"
       value={THRESHOLDS[at]}
       onChange={(x) => set({ threshold: Math.round(Math.max(0.02, Math.min(0.98, x)) * 50) / 50 })}

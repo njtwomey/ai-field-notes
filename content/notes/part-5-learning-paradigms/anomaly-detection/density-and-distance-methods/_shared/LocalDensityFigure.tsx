@@ -159,7 +159,7 @@ export function LocalDensityFigure({ initialScore = 'lof' }: { initialScore?: Sc
           <DraggablePoints
             points={[probe]}
             labels={['probe']}
-            colour={tk.fg}
+            colour={tk.tab2}
             constrain={PROBE}
             onChange={(p) => {
               const q = p[0]

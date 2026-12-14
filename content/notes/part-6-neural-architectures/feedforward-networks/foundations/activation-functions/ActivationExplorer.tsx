@@ -74,14 +74,23 @@ export function ActivationExplorer() {
   const buildSlopes = useMemo(() => build('df'), [build])
 
   const handle = (
-    <DraggableLine axis="x" value={x} onChange={(v) => set({ at: snap(v) })} min={-5} max={5} step={0.05} label="x" />
+    <DraggableLine
+      colour={tk.tab3}
+      axis="x"
+      value={x}
+      onChange={(v) => set({ at: snap(v) })}
+      min={-5}
+      max={5}
+      step={0.05}
+      label="x"
+    />
   )
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Activation functions and their derivatives"
-      caption="Left: the activation $\phi(x)$. Right: its derivative $\phi'(x)$, the factor by which the activation passes a gradient back. Drag the vertical line on either chart, or use the slider, to read both at a point. Sigmoid and tanh have derivatives near 0 once $|x|$ exceeds about 3; ReLU passes gradient 1 for $x > 0$ and nothing for $x < 0$; GELU, SiLU and Mish are smooth versions of ReLU that dip slightly below zero."
+      caption="Left: the activation $\phi(x)$. Right: its derivative $\phi'(x)$, the factor by which the activation passes a gradient back. Drag the amber vertical line on either chart, or use the slider, to read both at a point. Sigmoid and tanh have derivatives near 0 once $|x|$ exceeds about 3; ReLU passes gradient 1 for $x > 0$ and nothing for $x < 0$; GELU, SiLU and Mish are smooth versions of ReLU that dip slightly below zero."
       controls={
         <div className="flex w-full flex-col gap-3">
           <ControlPanel title="show" columns={4} collapsible={false}>

@@ -136,6 +136,7 @@ export function TestSetTails() {
         overlay={
           <>
             <DraggableLine
+              colour={tk.tab1}
               axis="x"
               value={Math.min(t, tMax)}
               onChange={(v) => set({ t: v })}
@@ -145,6 +146,7 @@ export function TestSetTails() {
               label="t"
             />
             <DraggableLine
+              colour={tk.tab1}
               axis="y"
               value={delta}
               onChange={(v) => set({ delta: Math.max(0.001, Math.min(0.5, Number(v.toPrecision(3)))) })}

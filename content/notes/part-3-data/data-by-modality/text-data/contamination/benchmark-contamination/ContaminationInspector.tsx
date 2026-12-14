@@ -161,6 +161,7 @@ export function ContaminationInspector() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={n}
             onChange={(val) => set({ n: Math.max(2, Math.min(15, Math.round(val))) })}

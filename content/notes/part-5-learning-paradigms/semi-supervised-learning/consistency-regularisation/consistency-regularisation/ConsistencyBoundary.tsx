@@ -136,7 +136,7 @@ export function ConsistencyBoundary() {
           <DraggablePoints
             points={[[centre[0] + sigma, centre[1]]]}
             labels={['σ']}
-            colour={t.fg}
+            colour={t.tab0}
             onChange={(p) => {
               const q = p[0]
               if (!q) return

@@ -129,6 +129,7 @@ export function InferenceAware() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={n}
             onChange={(v) => set({ logN: Number(Math.log10(v).toFixed(2)) })}

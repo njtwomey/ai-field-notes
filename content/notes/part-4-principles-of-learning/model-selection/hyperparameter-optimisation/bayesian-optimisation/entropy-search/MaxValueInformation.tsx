@@ -138,6 +138,7 @@ export function MaxValueInformation() {
           build={buildDensity}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={ystar}
               onChange={(v) => set({ ystar: snap(v) })}

@@ -188,7 +188,7 @@ export function IrlsContour() {
                 const p = pts[0]
                 if (p) set({ b0: round(p[0]), b1: round(p[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['start of IRLS']}
             />
           }

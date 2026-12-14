@@ -111,6 +111,7 @@ export function BayesRiskEnvelope() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={p}
             onChange={(v) => set({ p: v })}

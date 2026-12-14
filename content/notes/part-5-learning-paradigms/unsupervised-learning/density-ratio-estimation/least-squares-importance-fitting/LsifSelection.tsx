@@ -210,7 +210,7 @@ export function LsifSelection() {
           overlay={
             <DraggablePoints
               points={[[logSigma, logLambda]]}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['(σ, λ)']}
               constrain={inBox([-1, 0.5], [-3, 1])}
               onChange={(pts) => {

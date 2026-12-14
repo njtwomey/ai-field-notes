@@ -675,6 +675,7 @@ export function ClassifierDashboard() {
             build={buildScores}
             overlay={
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={threshold}
                 onChange={setThreshold}
@@ -698,7 +699,7 @@ export function ClassifierDashboard() {
                   const p = pts[0]
                   if (p) fromCurve(nearest(roc.x, roc.y, p)[0], roc.thresholds)
                 }}
-                colour={tk.fg}
+                colour={tk.tab2}
                 labels={['t']}
               />
             }
@@ -714,7 +715,7 @@ export function ClassifierDashboard() {
                   const p = pts[0]
                   if (p) fromCurve(nearest(pr.x, pr.y, p)[0], pr.thresholds)
                 }}
-                colour={tk.fg}
+                colour={tk.tab2}
                 labels={['t']}
               />
             }

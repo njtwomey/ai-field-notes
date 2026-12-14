@@ -541,7 +541,7 @@ export function FontManifold() {
                 const p = pts[0]
                 if (p) setLatent(p)
               }}
-              colour={tk.fg}
+              colour={tk.tab6}
               labels={['font']}
             />
           }

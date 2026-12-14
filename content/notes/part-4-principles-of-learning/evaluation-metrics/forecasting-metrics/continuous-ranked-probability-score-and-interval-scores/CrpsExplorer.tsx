@@ -109,6 +109,7 @@ export function CrpsExplorer() {
           build={buildLeft}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={y}
               onChange={(x) => set({ obs: Math.min(3.5, Math.max(-3.5, x)) })}
@@ -126,6 +127,7 @@ export function CrpsExplorer() {
           build={buildRight}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={s}
               onChange={(x) => set({ sigma: Math.min(3, Math.max(0.1, x)) })}

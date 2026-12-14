@@ -254,6 +254,7 @@ export function GlmLassoPath() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={logAlpha}
               onChange={(v) => set({ logAlpha: Math.round(Math.min(xLimits[1], Math.max(xLimits[0], v)) * 100) / 100 })}

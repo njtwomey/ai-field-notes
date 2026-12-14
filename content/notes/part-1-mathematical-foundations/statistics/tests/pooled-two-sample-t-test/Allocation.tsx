@@ -86,6 +86,7 @@ export function Allocation() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab1}
             axis="x"
             value={split}
             onChange={(x) => set({ n1: Math.min(total - 2, Math.max(2, Math.round(x))) })}

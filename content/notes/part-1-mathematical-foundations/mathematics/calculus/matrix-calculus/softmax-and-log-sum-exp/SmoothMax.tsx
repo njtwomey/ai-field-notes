@@ -81,6 +81,7 @@ export function SmoothMax() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab3}
             axis="x"
             value={state.x}
             onChange={(v) => set({ x: v })}

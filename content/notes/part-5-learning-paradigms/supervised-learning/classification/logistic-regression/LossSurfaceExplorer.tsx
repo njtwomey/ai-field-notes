@@ -219,7 +219,7 @@ export function LossSurfaceExplorer() {
             <DraggablePoints
               points={[[w1, w2]]}
               constrain={chain(onGrid(0.1), inBox([-4, 4], [-4, 4]))}
-              colour={t.fg}
+              colour={t.tab5}
               labels={['w']}
               onChange={(pts) => {
                 const p = pts[0]

@@ -189,6 +189,7 @@ export function SyncByCrossCorrelation() {
           build={buildCorrelation}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={tau}
               onChange={(x) => setTau(Math.max(-1.2, Math.min(1.2, Math.round(x * 100) / 100)))}

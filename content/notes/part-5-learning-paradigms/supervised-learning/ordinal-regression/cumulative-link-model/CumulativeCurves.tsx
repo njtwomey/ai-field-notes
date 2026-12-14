@@ -60,7 +60,7 @@ export function CumulativeCurves() {
       height="auto"
       title="Cumulative curves and the gaps between them"
       caption={
-        <MathText text="Each curve is $P(y \le k \mid \eta) = \sigma(\theta_k - \eta)$ for thresholds $\theta = (-2, 0, 1.5)$. The three curves are the same sigmoid shifted sideways, so they never cross. At the cursor, the gap between neighbouring curves is a class probability: the lowest gap is $P(y = 1)$ and the gap above the top curve is $P(y = 4)$. Drag the cursor along $\eta$." />
+        <MathText text="Each curve is $P(y \le k \mid \eta) = \sigma(\theta_k - \eta)$ for thresholds $\theta = (-2, 0, 1.5)$. The three curves are the same sigmoid shifted sideways, so they never cross. At the cursor, the gap between neighbouring curves is a class probability: the lowest gap is $P(y = 1)$ and the gap above the top curve is $P(y = 4)$. Drag the dark green cursor along $\eta$." />
       }
       controls={
         <NumberField
@@ -80,7 +80,16 @@ export function CumulativeCurves() {
           narrowAspect={1.4}
           build={build}
           overlay={
-            <DraggableLine axis="x" value={state.eta} onChange={setEta} min={-6} max={6} step={0.05} label="η" />
+            <DraggableLine
+              colour={t.tab5}
+              axis="x"
+              value={state.eta}
+              onChange={setEta}
+              min={-6}
+              max={6}
+              step={0.05}
+              label="η"
+            />
           }
         />
       </div>

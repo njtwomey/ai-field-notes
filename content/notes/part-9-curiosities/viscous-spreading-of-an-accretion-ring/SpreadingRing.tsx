@@ -122,6 +122,7 @@ export function SpreadingRing() {
 
   const splitLine = (
     <DraggableLine
+      colour={t.tab3}
       axis="x"
       value={split}
       onChange={(v) => set({ split: v })}
@@ -181,6 +182,7 @@ export function SpreadingRing() {
           build={buildHistory}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={tau}
               onChange={(v) => seek(frameOf(v))}

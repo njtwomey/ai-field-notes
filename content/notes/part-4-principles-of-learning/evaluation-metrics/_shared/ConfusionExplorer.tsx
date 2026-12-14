@@ -118,6 +118,7 @@ export function ConfusionExplorer({
           build={build}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={t}
               onChange={(v) => set({ t: v })}

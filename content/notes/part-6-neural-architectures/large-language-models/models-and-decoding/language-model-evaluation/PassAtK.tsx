@@ -144,6 +144,7 @@ export function PassAtK() {
         build={buildSample}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={k}
             onChange={(v) => set({ k: Math.max(1, Math.min(n, Math.round(v))) })}

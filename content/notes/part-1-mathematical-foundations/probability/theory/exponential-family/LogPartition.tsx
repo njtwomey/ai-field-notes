@@ -147,6 +147,7 @@ export function LogPartition() {
         build={build}
         overlay={
           <DraggablePoints
+            colour={tk.tab2}
             points={[[e, f.A(e)]]}
             labels={['η']}
             constrain={onGraph(f.A, f.range)}

@@ -227,7 +227,7 @@ export function ChainEvolution() {
       width="fill"
       height="auto"
       title="A three-state chain approaching its stationary distribution"
-      caption="States sunny (S), cloudy (C) and rainy (R). Each row of $P$ is set by the probability of staying and the share of the remainder that moves on to the next state (S → C → R → S). The graph shows the chain at time $t$: arrows carry the transition probabilities, self-loops included, and each state is shaded by $P(X_t = \text{state})$. Solid lines are $P(X_t = \text{state})$ from the chosen start; dashed lines are the stationary $\pi$. The distance shrinks like $|\lambda_2|^t$. Step $t$ with the arrows or drag it on the chart. The cycle preset is periodic and never settles; the sticky preset settles slowly."
+      caption="States sunny (S), cloudy (C) and rainy (R). Each row of $P$ is set by the probability of staying and the share of the remainder that moves on to the next state (S → C → R → S). The graph shows the chain at time $t$: arrows carry the transition probabilities, self-loops included, and each state is shaded by $P(X_t = \text{state})$. Solid lines are $P(X_t = \text{state})$ from the chosen start; dashed lines are the stationary $\pi$. The distance shrinks like $|\lambda_2|^t$. Step $t$ with the arrows or drag the red vertical line on the chart. The cycle preset is periodic and never settles; the sticky preset settles slowly."
       controls={
         <>
           <div className="flex w-full flex-wrap items-center gap-2">
@@ -267,6 +267,7 @@ export function ChainEvolution() {
           build={build}
           overlay={
             <DraggableLine
+              colour={tk.tab7}
               axis="x"
               value={t}
               onChange={(v) => set({ time: v })}

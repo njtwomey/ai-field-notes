@@ -166,6 +166,7 @@ export function LinkExplorer() {
           build={buildMean}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.eta}
               onChange={(v) => set({ eta: Math.round(Math.min(3, Math.max(-3, v)) * 20) / 20 })}

@@ -179,8 +179,24 @@ export function HeatParticles() {
           build={buildDensity}
           overlay={
             <>
-              <DraggableLine axis="x" value={c1} onChange={(v) => set({ c1: v })} min={-3.5} max={3.5} step={0.05} />
-              <DraggableLine axis="x" value={c2} onChange={(v) => set({ c2: v })} min={-3.5} max={3.5} step={0.05} />
+              <DraggableLine
+                colour={tk.tab2}
+                axis="x"
+                value={c1}
+                onChange={(v) => set({ c1: v })}
+                min={-3.5}
+                max={3.5}
+                step={0.05}
+              />
+              <DraggableLine
+                colour={tk.tab2}
+                axis="x"
+                value={c2}
+                onChange={(v) => set({ c2: v })}
+                min={-3.5}
+                max={3.5}
+                step={0.05}
+              />
             </>
           }
         />

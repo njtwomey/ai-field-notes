@@ -128,6 +128,7 @@ export function ContrastiveBound() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab5}
             axis="x"
             value={scale}
             onChange={(v) => set({ scale: Math.min(3, Math.max(0, Math.round(v * 20) / 20)) })}

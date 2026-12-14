@@ -181,6 +181,7 @@ export function ImprovementGeometry() {
           build={buildDensity}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={best}
               onChange={(v) => set({ best: snap(v) })}

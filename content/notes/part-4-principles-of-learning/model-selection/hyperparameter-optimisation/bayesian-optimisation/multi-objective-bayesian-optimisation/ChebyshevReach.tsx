@@ -131,7 +131,7 @@ export function ChebyshevReach() {
       width="fill"
       height="auto"
       title="A Chebyshev scalarisation reaches a point no weighted sum can"
-      caption="Three non-dominated outcomes (green), error against latency. Drag the aim point $a$ (ink square): the weights are $\lambda \propto (1/a_1, 1/a_2)$, so the aim sets a direction from the origin (ink dashed ray). The augmented Chebyshev scalarisation $\max(\lambda_1 y_1, \lambda_2 y_2) + 0.05(\lambda_1 y_1 + \lambda_2 y_2)$ has L-shaped level sets with their corner on the ray (blue), and it picks the first point the L meets. The weighted sum $\lambda_1 y_1 + \lambda_2 y_2$ has straight level sets (orange) and picks the first point a straight line meets. With $p_2' = (0.20, 55)$ above the chord from $p_1$ to $p_3$ (grey), aiming at $p_2'$ makes the Chebyshev function pick it, and no aim makes the weighted sum pick it. Drag $p_2'$ below the chord and the weighted sum can reach it too. The last two readouts run ParEGO's 11 evenly spaced weight vectors on the objectives rescaled to $[0, 1]$: with $p_2'$ at its starting place, the Chebyshev function picks it for 2 of them and the weighted sum for none."
+      caption="Three non-dominated outcomes (green), error against latency. Drag the aim point $a$ (amber square): the weights are $\lambda \propto (1/a_1, 1/a_2)$, so the aim sets a direction from the origin (ink dashed ray). The augmented Chebyshev scalarisation $\max(\lambda_1 y_1, \lambda_2 y_2) + 0.05(\lambda_1 y_1 + \lambda_2 y_2)$ has L-shaped level sets with their corner on the ray (blue), and it picks the first point the L meets. The weighted sum $\lambda_1 y_1 + \lambda_2 y_2$ has straight level sets (orange) and picks the first point a straight line meets. With $p_2' = (0.20, 55)$ above the chord from $p_1$ to $p_3$ (grey), aiming at $p_2'$ makes the Chebyshev function pick it, and no aim makes the weighted sum pick it. Drag $p_2'$ below the chord and the weighted sum can reach it too. The last two readouts run ParEGO's 11 evenly spaced weight vectors on the objectives rescaled to $[0, 1]$: with $p_2'$ at its starting place, the Chebyshev function picks it for 2 of them and the weighted sum for none."
       readouts={[
         { label: 'weights λ', value: `(${formatNumber(weights[0])}, ${formatNumber(weights[1])})` },
         { label: 'Chebyshev picks', value: NAMES[chebWinner] },
@@ -158,7 +158,7 @@ export function ChebyshevReach() {
               points={[[a1, a2]]}
               constrain={AIM}
               shape="square"
-              colour={t.fg}
+              colour={t.tab3}
               labels={['a']}
               onChange={(p) => p[0] && set({ a1: p[0][0], a2: p[0][1] })}
             />

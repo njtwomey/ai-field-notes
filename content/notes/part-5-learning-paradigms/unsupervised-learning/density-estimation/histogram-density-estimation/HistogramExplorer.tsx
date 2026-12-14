@@ -131,6 +131,7 @@ export function HistogramExplorer() {
         overlay={
           layout === 'width' ? (
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={origin}
               min={-1.5}

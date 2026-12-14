@@ -173,7 +173,7 @@ export function HyperSine() {
       width="fill"
       height="auto"
       title="A hypernetwork generates a regressor for each task"
-      caption="Top left: the training tasks (grey) in the plane of phase $\phi$ and amplitude $a$; drag the ink point to choose a task, inside or between them. Top right: the task's curve (dashed), the 1-16-1 tanh regressor whose weights the hypernetwork generates for it (blue), and, for comparison, one network that reads $(a, \phi, x)$ together (orange). Bottom: the 49 generated weights. Every task gets its own small network; the hypernetwork's parameters are shared by all of them. With few training tasks the generated regressors are poor between the tasks."
+      caption="Top left: the training tasks (grey) in the plane of phase $\phi$ and amplitude $a$; drag the green point to choose a task, inside or between them. Top right: the task's curve (dashed), the 1-16-1 tanh regressor whose weights the hypernetwork generates for it (blue), and, for comparison, one network that reads $(a, \phi, x)$ together (orange). Bottom: the 49 generated weights. Every task gets its own small network; the hypernetwork's parameters are shared by all of them. With few training tasks the generated regressors are poor between the tasks."
       controls={
         <>
           <NumberField
@@ -246,7 +246,7 @@ export function HyperSine() {
                 const p = pts[0]
                 if (p) setTask({ phase: clamp(p[0], PHASE), a: clamp(p[1], AMPLITUDE) })
               }}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['task (φ, a)']}
             />
           }

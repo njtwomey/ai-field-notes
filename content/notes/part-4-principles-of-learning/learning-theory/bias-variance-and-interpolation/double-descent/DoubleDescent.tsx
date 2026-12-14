@@ -138,6 +138,7 @@ export function DoubleDescent() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={values.p}
             onChange={(v) => set({ p: v })}

@@ -186,6 +186,7 @@ export function SureCurve() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab1}
             axis="x"
             value={state.t}
             onChange={(v) => set({ t: snapT(v) })}

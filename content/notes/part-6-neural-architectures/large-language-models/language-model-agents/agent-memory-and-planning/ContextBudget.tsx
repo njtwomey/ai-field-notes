@@ -126,7 +126,7 @@ export function ContextBudget() {
       width="fill"
       height="auto"
       title="What an agent keeps in a fixed context window"
-      caption="Each step adds a turn: the agent's action and a tool observation that carries one fact. The upper chart shows the tokens the model reads at the call after each step. Without management the context grows until it exceeds the window (diamond) and the task fails. Truncation keeps the latest turns that fit. Summarisation replaces the oldest turns with a fixed-size summary once the window is full, down to half the window. External memory keeps the latest turn and retrieves three 100-token notes. The lower chart gives the probability that each step's fact is still available at the final call: lost under truncation, kept with probability equal to the retention per summarisation, and found with the retrieval recall. Drag the horizontal line to change the window."
+      caption="Each step adds a turn: the agent's action and a tool observation that carries one fact. The upper chart shows the tokens the model reads at the call after each step. Without management the context grows until it exceeds the window (diamond) and the task fails. Truncation keeps the latest turns that fit. Summarisation replaces the oldest turns with a fixed-size summary once the window is full, down to half the window. External memory keeps the latest turn and retrieves three 100-token notes. The lower chart gives the probability that each step's fact is still available at the final call: lost under truncation, kept with probability equal to the retention per summarisation, and found with the retrieval recall. Drag the pink horizontal line to change the window."
       controls={
         <>
           <Choice
@@ -188,6 +188,7 @@ export function ContextBudget() {
         build={buildContext}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="y"
             value={budget}
             onChange={(y) => set({ budget: Math.min(MAX_BUDGET[taskId], Math.max(1000, Math.round(y / 100) * 100)) })}

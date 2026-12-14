@@ -121,6 +121,7 @@ export function SolverAccuracy() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={values.degree}
             onChange={(x) => set({ degree: Math.min(MAX_DEGREE, Math.max(1, Math.round(x))) })}

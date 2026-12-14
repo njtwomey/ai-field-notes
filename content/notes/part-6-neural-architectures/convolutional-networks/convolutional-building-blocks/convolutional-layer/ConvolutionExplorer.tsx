@@ -217,7 +217,7 @@ export function ConvolutionExplorer() {
             <DraggablePoints
               points={[[c0 + 1, r0 + 1]]}
               labels={['window']}
-              colour={t.fg}
+              colour={t.tab0}
               onChange={(pts) => {
                 const q = pts[0]
                 if (q) set({ col: clampOut((q[0] - 1 + p) / s), row: clampOut((q[1] - 1 + p) / s) })

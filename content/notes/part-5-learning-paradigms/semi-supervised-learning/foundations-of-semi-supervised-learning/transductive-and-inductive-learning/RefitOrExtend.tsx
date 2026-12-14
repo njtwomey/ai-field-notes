@@ -219,7 +219,7 @@ export function RefitOrExtend() {
           <DraggablePoints
             points={[[tx, ty]]}
             labels={['new point']}
-            colour={t.fg}
+            colour={t.tab2}
             constrain={IN_BOX}
             onChange={(p) => {
               const q = p[0]

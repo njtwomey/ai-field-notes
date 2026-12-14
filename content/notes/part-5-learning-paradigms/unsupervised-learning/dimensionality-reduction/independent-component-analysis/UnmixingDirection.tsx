@@ -208,7 +208,7 @@ export function UnmixingDirection() {
               <DraggablePoints
                 points={[tip]}
                 constrain={onTip}
-                colour={tk.fg}
+                colour={tk.tab3}
                 labels={['w']}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -224,6 +224,7 @@ export function UnmixingDirection() {
             build={buildKurtosis}
             overlay={
               <DraggableLine
+                colour={tk.tab3}
                 axis="x"
                 value={state.angle}
                 onChange={(angle) => set({ angle })}

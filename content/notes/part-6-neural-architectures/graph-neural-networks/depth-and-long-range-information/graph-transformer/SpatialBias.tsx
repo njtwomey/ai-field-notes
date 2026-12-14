@@ -210,7 +210,7 @@ export function SpatialBias() {
           overlay={
             <DraggablePoints
               points={[POS[i]]}
-              colour={t.fg}
+              colour={t.tab0}
               labels={['i']}
               onChange={(pts) => {
                 const p = pts[0]

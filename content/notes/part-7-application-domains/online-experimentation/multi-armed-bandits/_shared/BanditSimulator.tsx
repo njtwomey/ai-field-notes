@@ -182,7 +182,7 @@ export function BanditSimulator({
       title={title}
       caption={
         caption ??
-        `Bernoulli arms with the true means shown as diamonds; drag a diamond to change an arm. Each curve is the cumulative pseudo-regret, the expected reward lost to pulling suboptimal arms, averaged over ${values.runs} seeded runs. Every algorithm sees the same reward draws. A curve that keeps a constant slope has linear regret; a curve that flattens has sublinear regret. The bars show how one algorithm split its pulls.`
+        `Bernoulli arms with the true means shown as diamonds; drag a diamond's dark green handle to change an arm. Each curve is the cumulative pseudo-regret, the expected reward lost to pulling suboptimal arms, averaged over ${values.runs} seeded runs. Every algorithm sees the same reward draws. A curve that keeps a constant slope has linear regret; a curve that flattens has sublinear regret. The bars show how one algorithm split its pulls.`
       }
       controls={
         <>
@@ -282,7 +282,7 @@ export function BanditSimulator({
             <DraggablePoints
               points={armMeans.map((v, i): [number, number] => [i + 1, v])}
               constrainEach={(i) => chain(alongAxis('y', i + 1), inBox([i + 1, i + 1], [0.01, 0.99]))}
-              colour={t.fg}
+              colour={t.tab5}
               labels={armMeans.map((_, i) => `arm ${i + 1}`)}
               onChange={(pts) =>
                 setMeans((prev) =>

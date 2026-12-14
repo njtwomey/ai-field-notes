@@ -216,7 +216,16 @@ export function OtlStream() {
   )
 
   const timeLine = (
-    <DraggableLine axis="x" value={i} onChange={(v) => seek(snapT(v))} min={0} max={T} step={1} label="time" />
+    <DraggableLine
+      colour={tk.tab5}
+      axis="x"
+      value={i}
+      onChange={(v) => seek(snapT(v))}
+      min={0}
+      max={T}
+      step={1}
+      label="time"
+    />
   )
 
   return (

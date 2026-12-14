@@ -148,7 +148,7 @@ export function LinearAutoencoder() {
           <DraggablePoints
             points={[tip]}
             labels={['u']}
-            colour={tokens.fg}
+            colour={tokens.tab2}
             constrain={onCircle([0, 0], ARROW)}
             onChange={(pts) => {
               const p = pts[0]

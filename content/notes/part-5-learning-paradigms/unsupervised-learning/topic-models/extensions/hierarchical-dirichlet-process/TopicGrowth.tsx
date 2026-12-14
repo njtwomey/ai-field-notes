@@ -193,6 +193,7 @@ export function TopicGrowth() {
           build={buildGrowth}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={D}
               onChange={(x) => seek(Math.min(MAX_DOCS, Math.max(1, Math.round(x))) - 1)}

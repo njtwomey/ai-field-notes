@@ -319,7 +319,7 @@ export function BackretrievalToy() {
                 <DraggablePoints
                   points={[e.textS[q]]}
                   labels={['query']}
-                  colour={tk.fg}
+                  colour={tk.tab3}
                   place
                   onChange={(pts) => {
                     const p = pts[0]

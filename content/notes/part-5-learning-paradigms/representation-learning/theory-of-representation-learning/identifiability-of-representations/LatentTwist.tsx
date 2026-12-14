@@ -149,7 +149,7 @@ export function LatentTwist() {
             <DraggablePoints
               points={[[Math.cos(angle), Math.sin(angle)]]}
               labels={['angle α']}
-              colour={t.fg}
+              colour={t.tab2}
               constrain={onCircle([0, 0], 1)}
               onChange={(pts) => {
                 const p = pts[0]

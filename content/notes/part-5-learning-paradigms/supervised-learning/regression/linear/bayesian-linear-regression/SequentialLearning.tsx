@@ -243,7 +243,7 @@ export function SequentialLearning() {
               <DraggablePoints
                 points={[truth]}
                 labels={['true weights']}
-                colour={t.fg}
+                colour={t.tab3}
                 constrain={inBox([-1, 1], [-1, 1])}
                 onChange={(p) => {
                   const q = p[0]

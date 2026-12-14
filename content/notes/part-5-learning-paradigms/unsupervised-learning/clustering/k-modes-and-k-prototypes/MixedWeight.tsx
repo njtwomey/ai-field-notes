@@ -81,7 +81,7 @@ export function MixedWeight() {
       width="fill"
       height="auto"
       title="The weight of the categorical attributes decides the clusters"
-      caption="160 records with two numeric attributes and two categorical ones of three levels each. The numeric attributes come from two round Gaussian blobs side by side; the categorical attributes come from an independent split of the records, one group mostly at level a, the other mostly at level c. k-prototypes with $k = 2$ (five random starts, the lowest cost kept) follows the blobs when $\gamma$ is small and the categorical split when $\gamma$ is large. Left: the clusters (blue and orange) at the chosen $\gamma$; the marker shape is the first categorical attribute. Right: the adjusted Rand index of the clustering with the numeric grouping (green) and with the categorical grouping (pink), 1 for perfect agreement and 0 for chance. Drag the vertical line or type $\gamma$."
+      caption="160 records with two numeric attributes and two categorical ones of three levels each. The numeric attributes come from two round Gaussian blobs side by side; the categorical attributes come from an independent split of the records, one group mostly at level a, the other mostly at level c. k-prototypes with $k = 2$ (five random starts, the lowest cost kept) follows the blobs when $\gamma$ is small and the categorical split when $\gamma$ is large. Left: the clusters (blue and orange) at the chosen $\gamma$; the marker shape is the first categorical attribute. Right: the adjusted Rand index of the clustering with the numeric grouping (green) and with the categorical grouping (pink), 1 for perfect agreement and 0 for chance. Drag the amber vertical line or type $\gamma$."
       controls={
         <>
           <NumberField
@@ -117,6 +117,7 @@ export function MixedWeight() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={values.gamma}
               onChange={(x) => set({ gamma: Math.min(8, Math.max(0, Math.round(x * 20) / 20)) })}

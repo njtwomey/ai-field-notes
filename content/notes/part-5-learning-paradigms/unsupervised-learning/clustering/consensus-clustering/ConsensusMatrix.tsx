@@ -134,6 +134,7 @@ export function ConsensusMatrix() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={values.k}
               onChange={(x) => set({ k: Math.min(6, Math.max(2, Math.round(x))) })}

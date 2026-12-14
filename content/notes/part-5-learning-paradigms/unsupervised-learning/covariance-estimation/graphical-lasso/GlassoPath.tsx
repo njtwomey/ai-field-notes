@@ -181,6 +181,7 @@ export function GlassoPath() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={lam}
               min={study.alphas[study.alphas.length - 1]}

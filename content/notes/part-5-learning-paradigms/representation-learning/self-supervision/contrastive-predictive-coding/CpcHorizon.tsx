@@ -178,7 +178,7 @@ export function CpcHorizon() {
               max={MAX_HORIZON}
               step={1}
               label="horizon $k$"
-              colour={t.fg}
+              colour={t.tab4}
               onChange={(v) => set({ horizon: Math.round(v) })}
             />
           }

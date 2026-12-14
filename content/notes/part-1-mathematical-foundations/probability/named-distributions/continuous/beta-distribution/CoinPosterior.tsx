@@ -106,6 +106,7 @@ export function CoinPosterior() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={state.p}
             onChange={(p) => set({ p })}

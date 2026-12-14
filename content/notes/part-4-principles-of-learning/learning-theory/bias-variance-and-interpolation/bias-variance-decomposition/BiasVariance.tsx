@@ -183,6 +183,7 @@ export function BiasVariance() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={values.degree}
               onChange={(v) => set({ degree: v })}

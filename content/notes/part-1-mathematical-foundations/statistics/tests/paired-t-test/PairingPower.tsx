@@ -113,6 +113,7 @@ export function PairingPower() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={values.rho}
             onChange={(v) => set({ rho: Math.min(0.95, Math.max(-0.5, v)) })}

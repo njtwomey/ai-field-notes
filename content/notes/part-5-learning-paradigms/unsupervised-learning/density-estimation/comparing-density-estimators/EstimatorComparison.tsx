@@ -268,6 +268,7 @@ export function EstimatorComparison() {
         build={buildCurve}
         overlay={
           <DraggableLine
+            colour={t.tab5}
             axis="x"
             value={snap(n)}
             min={SIZES[0]}

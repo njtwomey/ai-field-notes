@@ -126,6 +126,7 @@ export function EtcTradeoff() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={mNow}
             onChange={(x) => set({ m: Math.max(1, Math.min(mMax, Math.round(x))) })}

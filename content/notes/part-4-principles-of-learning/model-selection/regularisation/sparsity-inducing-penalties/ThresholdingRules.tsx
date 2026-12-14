@@ -211,7 +211,16 @@ export function ThresholdingRules() {
           square
           build={buildRule}
           overlay={
-            <DraggableLine axis="x" value={lambda} onChange={dragLambda} min={0.2} max={3} step={0.05} label="λ" />
+            <DraggableLine
+              colour={t.tab4}
+              axis="x"
+              value={lambda}
+              onChange={dragLambda}
+              min={0.2}
+              max={3}
+              step={0.05}
+              label="λ"
+            />
           }
         />
         <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildPenalty} />

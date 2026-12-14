@@ -194,7 +194,7 @@ export function DividingDensities() {
           overlay={
             <DraggablePoints
               points={[[mean, peak]]}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['p']}
               constrain={onGraph(peakAt, [-2, 3])}
               onChange={(pts) => {

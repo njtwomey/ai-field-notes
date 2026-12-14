@@ -76,7 +76,9 @@ export function TeamScaling() {
     [curves, votingCost, orchCost, t],
   )
 
-  const handle = <DraggableLine axis="x" value={n} onChange={nextN} min={1} max={N_MAX} step={1} label="agents" />
+  const handle = (
+    <DraggableLine colour={t.tab2} axis="x" value={n} onChange={nextN} min={1} max={N_MAX} step={1} label="agents" />
+  )
 
   return (
     <FigureFrame

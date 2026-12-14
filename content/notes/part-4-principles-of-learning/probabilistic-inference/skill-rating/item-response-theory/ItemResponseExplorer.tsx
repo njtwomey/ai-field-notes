@@ -300,6 +300,7 @@ export function ItemResponseExplorer() {
           overlay={
             <>
               <DraggableLine
+                colour={tk.tab3}
                 axis="x"
                 value={cur.b}
                 min={-3}
@@ -310,6 +311,7 @@ export function ItemResponseExplorer() {
               />
               {k >= 2 && (
                 <DraggableLine
+                  colour={tk.tab3}
                   axis="y"
                   value={cur.c}
                   min={0}
@@ -321,6 +323,7 @@ export function ItemResponseExplorer() {
               )}
               {k >= 3 && (
                 <DraggableLine
+                  colour={tk.tab3}
                   axis="y"
                   value={cur.d}
                   min={0.6}

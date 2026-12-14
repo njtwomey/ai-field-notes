@@ -207,6 +207,7 @@ export function BetaMapShapes() {
           build={buildMap}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={m}
               onChange={(v) => set({ m: v })}

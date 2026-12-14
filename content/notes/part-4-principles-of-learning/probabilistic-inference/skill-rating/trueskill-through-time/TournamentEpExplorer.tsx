@@ -133,6 +133,7 @@ export function TournamentEpExplorer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab4}
             axis="x"
             value={step}
             min={0}

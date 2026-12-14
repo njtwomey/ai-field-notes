@@ -120,7 +120,16 @@ export function TanhVersusSigmoid() {
   ]
 
   const handle = (
-    <DraggableLine axis="x" value={x0} onChange={(v) => set({ x0: v })} min={-6} max={6} step={0.05} label="x" />
+    <DraggableLine
+      colour={tokens.tab3}
+      axis="x"
+      value={x0}
+      onChange={(v) => set({ x0: v })}
+      min={-6}
+      max={6}
+      step={0.05}
+      label="x"
+    />
   )
 
   return (
@@ -128,7 +137,7 @@ export function TanhVersusSigmoid() {
       width="fill"
       height="auto"
       title="$\tanh$, the sigmoid and saturation"
-      caption="Top: $\tanh x$ (blue), the logistic sigmoid $\sigma(x)$ (orange), and $2\sigma(2x) - 1$ (dashed), which lies exactly on $\tanh$. Bottom: the derivatives. $\tanh'(0) = 1$ and $\sigma'(0) = 1/4$, and both fall off exponentially: at $|x| = 3$, $\tanh'$ is below 0.01. Drag the vertical line to a pre-activation $x$. Backpropagation through $L$ units all at that input multiplies the gradient by $f'(x)$ once per unit; the readouts give that factor. Away from 0 it vanishes quickly for both functions, faster for the sigmoid. Softsign (green) saturates polynomially, so its derivative decays more slowly."
+      caption="Top: $\tanh x$ (blue), the logistic sigmoid $\sigma(x)$ (orange), and $2\sigma(2x) - 1$ (dashed), which lies exactly on $\tanh$. Bottom: the derivatives. $\tanh'(0) = 1$ and $\sigma'(0) = 1/4$, and both fall off exponentially: at $|x| = 3$, $\tanh'$ is below 0.01. Drag the amber vertical line to a pre-activation $x$. Backpropagation through $L$ units all at that input multiplies the gradient by $f'(x)$ once per unit; the readouts give that factor. Away from 0 it vanishes quickly for both functions, faster for the sigmoid. Softsign (green) saturates polynomially, so its derivative decays more slowly."
       controls={
         <>
           <NumberField

@@ -168,7 +168,7 @@ export function ObliqueSoftTrees() {
                 const p = pts[0]
                 if (p) set({ angle: Number(Math.atan2(p[1], p[0]).toFixed(3)) })
               }}
-              colour={t.fg}
+              colour={t.tab4}
               labels={['mean of class 1']}
             />
           }

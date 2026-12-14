@@ -157,7 +157,16 @@ export function RoughPath() {
         narrowAspect={1.4}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={state.k} onChange={(v) => set({ k: v })} min={1} max={16} step={1} label="k" />
+          <DraggableLine
+            colour={tk.tab2}
+            axis="x"
+            value={state.k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={16}
+            step={1}
+            label="k"
+          />
         }
       />
     </FigureFrame>

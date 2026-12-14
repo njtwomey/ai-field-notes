@@ -234,6 +234,7 @@ export function OpenSetContamination() {
           build={buildFit}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={unseen}
               min={-4.5}
@@ -251,6 +252,7 @@ export function OpenSetContamination() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={rho}
               min={0}

@@ -147,7 +147,7 @@ export function Ar2Triangle() {
             <DraggablePoints
               points={[[p1, p2]]}
               labels={['(φ₁, φ₂)']}
-              colour={t.fg}
+              colour={t.tab2}
               constrain={KEEP_IN_PLANE}
               onChange={(pts) => {
                 const p = pts[0]

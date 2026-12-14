@@ -210,6 +210,7 @@ function Side({
         build={buildTree}
         overlay={
           <DraggableLine
+            colour={tokens.tab0}
             axis="y"
             value={c.height}
             min={0}

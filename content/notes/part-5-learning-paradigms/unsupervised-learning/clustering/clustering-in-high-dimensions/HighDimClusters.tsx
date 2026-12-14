@@ -182,6 +182,7 @@ export function HighDimClusters() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={values.dim}
               onChange={(x) => set({ dim: snap(x) })}

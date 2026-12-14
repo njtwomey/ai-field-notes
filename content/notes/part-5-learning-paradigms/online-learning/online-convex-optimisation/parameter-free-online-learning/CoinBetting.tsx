@@ -231,6 +231,7 @@ export function CoinBetting() {
           build={buildPlays}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="y"
               value={target}
               onChange={(v) => set({ target: Math.round(v * 10) / 10 })}

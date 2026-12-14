@@ -202,7 +202,7 @@ export function DecisionRegionsGallery() {
           </ControlPanel>
         </div>
       }
-      caption="Drag the query handle to read the predicted class and the posterior probabilities at that point. Gaussian naive Bayes, LDA and QDA model each class as one Gaussian, so their boundaries are straight lines (LDA) or conics, which cannot follow interleaved moons. The flexible discriminative models (the RBF SVM, k-nearest neighbours, trees and their ensembles) bend their boundaries around the data; the linear ones (logistic regression, the perceptron, the linear SVM) draw straight boundaries like LDA. Ink diamonds mark the query's 7 nearest neighbours under k-nearest neighbours and the support vectors under the RBF SVM."
+      caption="Drag the pink query handle to read the predicted class and the posterior probabilities at that point. Gaussian naive Bayes, LDA and QDA model each class as one Gaussian, so their boundaries are straight lines (LDA) or conics, which cannot follow interleaved moons. The flexible discriminative models (the RBF SVM, k-nearest neighbours, trees and their ensembles) bend their boundaries around the data; the linear ones (logistic regression, the perceptron, the linear SVM) draw straight boundaries like LDA. Ink diamonds mark the query's 7 nearest neighbours under k-nearest neighbours and the support vectors under the RBF SVM."
     >
       <ResponsiveChart
         aspect={720 / 400}
@@ -212,7 +212,7 @@ export function DecisionRegionsGallery() {
           <DraggablePoints
             points={[query]}
             labels={['query']}
-            colour={tk.fg}
+            colour={tk.tab4}
             onChange={(p) => {
               const q = p[0]
               if (q) setQuery([q[0], q[1]])

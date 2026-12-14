@@ -289,6 +289,7 @@ export function SpatialBlocks() {
             build={buildEstimates}
             overlay={
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={buffer ? radius : 1 / blocks}
                 onChange={(x) => {

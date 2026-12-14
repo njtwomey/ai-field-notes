@@ -333,6 +333,7 @@ export function IsingLattice() {
               build={buildPhase}
               overlay={
                 <DraggableLine
+                  colour={tk.tab3}
                   axis="x"
                   value={T}
                   onChange={(v) => set({ T: Math.round(Math.min(5, Math.max(0.5, v)) * 100) / 100 })}

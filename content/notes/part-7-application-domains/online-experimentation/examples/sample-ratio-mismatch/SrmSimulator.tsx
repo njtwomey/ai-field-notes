@@ -153,6 +153,7 @@ export function SrmSimulator() {
 
   const lossLine = (
     <DraggableLine
+      colour={t.tab3}
       axis="x"
       value={100 * loss}
       onChange={(x) => set({ loss: Math.min(LOSS_MAX, Math.max(0, Math.round(x / 0.5) * 0.005)) })}

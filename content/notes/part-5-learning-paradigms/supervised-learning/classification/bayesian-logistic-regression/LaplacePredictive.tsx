@@ -151,7 +151,7 @@ export function LaplacePredictive() {
         const p = pts[0]
         if (p) set({ qx: clamp(Number(p[0].toFixed(2))), qy: clamp(Number(p[1].toFixed(2))) })
       }}
-      colour={t.fg}
+      colour={t.tab2}
       labels={['query point']}
     />
   )

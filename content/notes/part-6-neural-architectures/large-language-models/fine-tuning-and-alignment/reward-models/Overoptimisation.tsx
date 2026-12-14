@@ -250,6 +250,7 @@ export function Overoptimisation() {
           overlay={
             at ? (
               <DraggableLine
+                colour={t.tab2}
                 axis="x"
                 value={at.d}
                 onChange={(d) => set({ n: nearestN(d) })}

@@ -149,6 +149,7 @@ export function BoostingStages() {
           build={buildLoss}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={stage}
               onChange={(v) => set({ stage: Math.round(v) })}

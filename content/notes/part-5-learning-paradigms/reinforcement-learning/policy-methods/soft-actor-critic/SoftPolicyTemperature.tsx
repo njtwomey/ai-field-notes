@@ -120,6 +120,7 @@ export function SoftPolicyTemperature() {
           build={buildPolicy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={alpha}
               onChange={(x) => set({ alpha: clampAlpha(x) })}
@@ -134,6 +135,7 @@ export function SoftPolicyTemperature() {
           build={buildEntropy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="y"
               value={target}
               onChange={(y) => set({ target: Number(Math.min(1.09, Math.max(0.01, y)).toFixed(2)) })}

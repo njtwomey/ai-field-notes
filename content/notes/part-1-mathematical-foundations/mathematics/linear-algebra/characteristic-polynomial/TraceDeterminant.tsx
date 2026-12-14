@@ -115,7 +115,7 @@ export function TraceDeterminant() {
                 points={[[t, d]]}
                 onChange={([p]) => set({ t: p[0], d: p[1] })}
                 constrain={keep}
-                colour={tk.fg}
+                colour={tk.tab0}
                 labels={['(t, d)']}
               />
             }

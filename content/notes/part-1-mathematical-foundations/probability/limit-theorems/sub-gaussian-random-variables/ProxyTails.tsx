@@ -202,6 +202,7 @@ export function ProxyTails() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={state.t}
             onChange={(t) => set({ t })}

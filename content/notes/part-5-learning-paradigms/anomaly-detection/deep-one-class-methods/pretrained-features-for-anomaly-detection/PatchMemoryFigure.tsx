@@ -185,7 +185,7 @@ export function PatchMemoryFigure() {
               <DraggablePoints
                 points={[rivet]}
                 labels={['rivet']}
-                colour={tk.fg}
+                colour={tk.tab0}
                 onChange={(p) => {
                   const q = p[0]
                   if (q) setRivet(clampSpot([q[0], q[1]]))
@@ -195,7 +195,7 @@ export function PatchMemoryFigure() {
                 <DraggablePoints
                   points={[dent]}
                   labels={['dent']}
-                  colour={tk.fg}
+                  colour={tk.tab0}
                   onChange={(p) => {
                     const q = p[0]
                     if (q) setDent(clampSpot([q[0], q[1]]))

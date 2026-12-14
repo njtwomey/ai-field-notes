@@ -196,6 +196,7 @@ export function ChainOrder() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={DEPENDENCE[at]}
               onChange={(x) => set({ dependence: Math.round(Math.max(0, Math.min(1, x)) * 10) / 10 })}

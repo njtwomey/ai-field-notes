@@ -144,7 +144,7 @@ export function MedoidVersusMean() {
           <DraggablePoints
             points={[outlier]}
             constrain={inBox(X_RANGE, Y_RANGE)}
-            colour={t.fg}
+            colour={t.tab3}
             labels={['outlier']}
             onChange={(pts) => {
               const p = pts[0]

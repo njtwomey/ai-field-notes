@@ -108,7 +108,7 @@ export function RdaExplorer() {
     <DraggablePoints
       points={[[s.alpha, s.gamma]]}
       labels={['alpha and gamma']}
-      colour={t.fg}
+      colour={t.tab3}
       constrain={chain(onGrid(0.1), inBox([0, 1], [0, 1]))}
       onChange={(pts) => {
         const p = pts[0]

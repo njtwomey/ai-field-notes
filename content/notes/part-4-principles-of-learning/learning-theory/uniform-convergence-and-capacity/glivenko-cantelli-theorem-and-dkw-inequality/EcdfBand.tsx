@@ -167,6 +167,7 @@ export function EcdfBand() {
           build={buildCdf}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={t0}
               onChange={(v) => setT0(Math.max(LO, Math.min(HI, v)))}

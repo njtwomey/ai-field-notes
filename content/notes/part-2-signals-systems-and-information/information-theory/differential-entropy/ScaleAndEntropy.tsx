@@ -89,7 +89,18 @@ export function ScaleAndEntropy() {
           aspect={1.2}
           narrowAspect={1.5}
           build={buildEntropies}
-          overlay={<DraggableLine axis="x" value={s} onChange={setS} min={0.05} max={3} step={0.01} label="s" />}
+          overlay={
+            <DraggableLine
+              colour={tokens.tab2}
+              axis="x"
+              value={s}
+              onChange={setS}
+              min={0.05}
+              max={3}
+              step={0.01}
+              label="s"
+            />
+          }
         />
       </div>
     </FigureFrame>

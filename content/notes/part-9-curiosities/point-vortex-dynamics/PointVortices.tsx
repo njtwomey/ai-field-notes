@@ -391,7 +391,7 @@ export function PointVortices() {
               onChange={(pts) =>
                 setCase({ vortices: vortices.map((v, i) => ({ ...v, x: pts[i]?.[0] ?? v.x, y: pts[i]?.[1] ?? v.y })) })
               }
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={vortices.map((_, i) => `vortex ${i + 1}`)}
             />
           }

@@ -127,6 +127,7 @@ export function MetricSteps() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="x"
             value={score}
             onChange={(v) => set({ score: snap(v) })}

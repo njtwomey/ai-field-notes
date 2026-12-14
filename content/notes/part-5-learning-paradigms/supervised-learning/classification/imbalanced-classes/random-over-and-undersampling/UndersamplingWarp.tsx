@@ -118,6 +118,7 @@ export function UndersamplingWarp() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={mx}
             min={logOdds ? -8 : 0}

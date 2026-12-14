@@ -159,7 +159,7 @@ export function NelderMeadExplorer() {
                 const p = pts[0]
                 if (p) setStart([clamp(p[0], X_RANGE), clamp(p[1], Y_RANGE)])
               }}
-              colour={tokens.fg}
+              colour={tokens.tab0}
               labels={['start']}
             />
           }
@@ -169,6 +169,7 @@ export function NelderMeadExplorer() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={tokens.tab0}
               axis="x"
               value={iteration}
               onChange={setIteration}

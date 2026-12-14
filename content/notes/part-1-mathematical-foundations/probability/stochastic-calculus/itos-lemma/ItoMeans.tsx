@@ -123,6 +123,7 @@ export function ItoMeans() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab4}
             axis="x"
             value={state.t}
             onChange={(v) => set({ t: snapT(v) })}

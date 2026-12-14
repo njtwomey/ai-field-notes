@@ -125,7 +125,7 @@ export function HnswSearch() {
             <DraggablePoints
               points={[query]}
               constrain={chain(onGrid(0.05), inBox(RANGE, RANGE))}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['query']}
               onChange={(moved) => {
                 const q = moved[0]

@@ -155,6 +155,7 @@ export function LogitScaleEntropy() {
           build={buildEntropy}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={values.logSigma}
               onChange={(v) => set({ logSigma: Math.min(1.3, Math.max(-1, v)) })}

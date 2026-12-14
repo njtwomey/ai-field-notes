@@ -79,7 +79,7 @@ export function SeriesPartialSums() {
       width="fill"
       height="auto"
       title="Summing the exponential series of $i\theta$"
-      caption="Each arrow is one term $(i\theta)^k/k!$ of the exponential series, placed tip to tail from 0. Powers of $i$ turn each term a quarter turn from the last: real terms (blue, $k = 0, 4, 8, \dots$), imaginary terms (orange), negative real (green) and negative imaginary (yellow). The real terms add up to the series of $\cos\theta$ and the imaginary terms to the series of $\sin\theta$. Increase the number of terms $n$ and the end of the chain closes in on the ink point $\cos\theta + i\sin\theta$ on the unit circle; drag that point to change $\theta$. Larger $|\theta|$ needs more terms, because the terms grow until $k$ passes $|\theta|$ and only then shrink."
+      caption="Each arrow is one term $(i\theta)^k/k!$ of the exponential series, placed tip to tail from 0. Powers of $i$ turn each term a quarter turn from the last: real terms (blue, $k = 0, 4, 8, \dots$), imaginary terms (orange), negative real (green) and negative imaginary (amber). The real terms add up to the series of $\cos\theta$ and the imaginary terms to the series of $\sin\theta$. Increase the number of terms $n$ and the end of the chain closes in on the pink point $\cos\theta + i\sin\theta$ on the unit circle; drag that point to change $\theta$. Larger $|\theta|$ needs more terms, because the terms grow until $k$ passes $|\theta|$ and only then shrink."
       controls={
         <>
           <NumberField
@@ -108,7 +108,7 @@ export function SeriesPartialSums() {
             <DraggablePoints
               points={[[Math.cos(theta), Math.sin(theta)]]}
               labels={['exp(iθ)']}
-              colour={tokens.fg}
+              colour={tokens.tab4}
               constrain={onCircle([0, 0], 1)}
               onChange={(pts) => {
                 const p = pts[0]

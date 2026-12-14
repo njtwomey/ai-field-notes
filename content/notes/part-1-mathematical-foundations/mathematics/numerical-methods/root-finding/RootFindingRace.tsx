@@ -186,7 +186,7 @@ export function RootFindingRace() {
               points={[[x0, 0]]}
               onChange={([[x]]) => set({ x0s: state.x0s.map((v, i) => (i === at ? x : v)) })}
               constrain={keepX0}
-              colour={tk.fg}
+              colour={tk.tab3}
               labels={['x₀']}
             />
           }

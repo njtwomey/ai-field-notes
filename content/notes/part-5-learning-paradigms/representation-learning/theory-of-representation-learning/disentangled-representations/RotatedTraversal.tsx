@@ -148,7 +148,7 @@ export function RotatedTraversal() {
             <DraggablePoints
               points={[[RADIUS * u1[0], RADIUS * u1[1]]]}
               labels={['code axis c₁']}
-              colour={t.fg}
+              colour={t.tab1}
               constrain={onCircle([0, 0], RADIUS)}
               onChange={(pts) => {
                 const p = pts[0]

@@ -128,7 +128,16 @@ export function EvaluationGap() {
         narrowAspect={1.4}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={k} onChange={(v) => set({ k: v })} min={1} max={K_MAX} step={1} label="k" />
+          <DraggableLine
+            colour={tokens.tab3}
+            axis="x"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={K_MAX}
+            step={1}
+            label="k"
+          />
         }
       />
     </FigureFrame>

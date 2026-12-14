@@ -199,6 +199,7 @@ export function HoldOutSize() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={FRACTIONS[j]}
               onChange={(x) => set({ fraction: Math.min(0.9, Math.max(0.1, Math.round(x * 10) / 10)) })}

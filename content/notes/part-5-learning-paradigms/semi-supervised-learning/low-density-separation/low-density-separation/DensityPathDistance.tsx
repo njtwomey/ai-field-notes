@@ -128,7 +128,7 @@ export function DensityPathDistance() {
       width="fill"
       height="auto"
       title="A density-sensitive distance on two moons"
-      caption="Two hundred points with one labelled point per class (large markers). Every point is classified by its nearest labelled point under the $\rho$-path distance on the full graph of the points: an edge of length $d$ costs $e^{\rho d} - 1$ and the distance is $\ln(1 + \text{cheapest path cost})/\rho$. The shading is $(D_0 - D_1)/(D_0 + D_1)$, with $D_0$ and $D_1$ the distances to the two labelled points, and the boundary in ink. Drag either labelled point (it snaps to the nearest point of its class) or the probe (the ink handle): the coloured polylines are the probe's cheapest paths to the two labelled points. At $\rho = 0$ the distance is Euclidean, the paths are straight lines, and the boundary is the perpendicular bisector of the labels. As $\rho$ grows, long edges become expensive, the paths hop along each moon, and the boundary moves into the gap between the moons. With noise near 0.3 the moons touch, short edges cross between them, and no $\rho$ separates them."
+      caption="Two hundred points with one labelled point per class (large markers). Every point is classified by its nearest labelled point under the $\rho$-path distance on the full graph of the points: an edge of length $d$ costs $e^{\rho d} - 1$ and the distance is $\ln(1 + \text{cheapest path cost})/\rho$. The shading is $(D_0 - D_1)/(D_0 + D_1)$, with $D_0$ and $D_1$ the distances to the two labelled points, and the boundary in ink. Drag either labelled point (it snaps to the nearest point of its class) or the probe (the green handle): the coloured polylines are the probe's cheapest paths to the two labelled points. At $\rho = 0$ the distance is Euclidean, the paths are straight lines, and the boundary is the perpendicular bisector of the labels. As $\rho$ grows, long edges become expensive, the paths hop along each moon, and the boundary moves into the gap between the moons. With noise near 0.3 the moons touch, short edges cross between them, and no $\rho$ separates them."
       controls={
         <>
           <NumberField
@@ -187,7 +187,7 @@ export function DensityPathDistance() {
             <DraggablePoints
               points={[probe]}
               labels={['probe']}
-              colour={t.fg}
+              colour={t.tab2}
               onChange={(pts) => {
                 const p = pts[0]
                 if (p) setProbe([p[0], p[1]])

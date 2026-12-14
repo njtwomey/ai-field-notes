@@ -186,7 +186,7 @@ export function SetMatching() {
               [cx, cy],
             ]}
             labels={['person centre', 'car centre']}
-            colour={t.fg}
+            colour={t.tab1}
             constrain={KEEP}
             onChange={(pts) => {
               const [a, b] = pts

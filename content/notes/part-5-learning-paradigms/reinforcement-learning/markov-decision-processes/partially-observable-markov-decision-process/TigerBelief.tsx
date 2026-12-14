@@ -224,6 +224,7 @@ export function TigerBelief() {
           build={buildValue}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={b0}
               onChange={(v) => set({ b0: Math.round(Math.min(0.99, Math.max(0.01, v)) * 100) / 100 })}

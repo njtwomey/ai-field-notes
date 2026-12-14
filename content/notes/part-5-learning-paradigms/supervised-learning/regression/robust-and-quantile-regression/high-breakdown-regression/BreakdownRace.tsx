@@ -104,7 +104,7 @@ export function BreakdownRace() {
       width="fill"
       height="auto"
       title="Breakdown under a cluster of leverage points"
-      caption={`Fifty points: good ones on $y = 1 + x$ for $x$ in $[0, 4]$ with noise of standard deviation 0.3 (blue), and a fraction replaced by a tight cluster far to the right (amber). Drag the ink handle to move the cluster. With the cluster at (9, −1) and the default seed, a single point in it pulls the least-squares slope (orange) from about 1 to 0.41. Huber (pink) and least absolute deviations (purple) resist a few cluster points (slopes 0.71 and 0.83 with five) but turn negative once the cluster holds a fifth of the data. Least trimmed squares (green) fits the 26 points with the smallest residuals. It follows the good points up to 20 cluster points; at 21 the cluster plus five good points has a smaller trimmed sum of squares (0.74) than the best 26 good points (0.80), and the fit switches to the cluster. The reweighted version refits least squares to the points within 2.5 robust standard deviations of the trimmed fit, which recovers most of the efficiency trimming gives away.`}
+      caption={`Fifty points: good ones on $y = 1 + x$ for $x$ in $[0, 4]$ with noise of standard deviation 0.3 (blue), and a fraction replaced by a tight cluster far to the right (amber). Drag the red handle to move the cluster. With the cluster at (9, −1) and the default seed, a single point in it pulls the least-squares slope (orange) from about 1 to 0.41. Huber (pink) and least absolute deviations (purple) resist a few cluster points (slopes 0.71 and 0.83 with five) but turn negative once the cluster holds a fifth of the data. Least trimmed squares (green) fits the 26 points with the smallest residuals. It follows the good points up to 20 cluster points; at 21 the cluster plus five good points has a smaller trimmed sum of squares (0.74) than the best 26 good points (0.80), and the fit switches to the cluster. The reweighted version refits least squares to the points within 2.5 robust standard deviations of the trimmed fit, which recovers most of the efficiency trimming gives away.`}
       controls={
         <>
           <NumberField
@@ -136,7 +136,7 @@ export function BreakdownRace() {
           <DraggablePoints
             points={[[cx, cy]]}
             labels={['cluster centre']}
-            colour={t.fg}
+            colour={t.tab7}
             constrain={inBox([4.5, 12], Y_LIMITS)}
             onChange={(p) => {
               const q = p[0]

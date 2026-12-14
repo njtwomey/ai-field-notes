@@ -291,7 +291,7 @@ export function SemanticIdMap() {
             <DraggablePoints
               points={[[px, py]]}
               labels={[`probe ${id}`]}
-              colour={tokens.fg}
+              colour={tokens.tab4}
               constrain={inBox([-SPAN, SPAN], [-SPAN, SPAN])}
               onChange={(pts) => {
                 const p = pts[0]

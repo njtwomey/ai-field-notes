@@ -224,6 +224,7 @@ export function RankSweep() {
           build={buildRank}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={r}
               onChange={(x) => set({ rank: Math.max(1, Math.min(OUTPUTS, Math.round(x))) })}

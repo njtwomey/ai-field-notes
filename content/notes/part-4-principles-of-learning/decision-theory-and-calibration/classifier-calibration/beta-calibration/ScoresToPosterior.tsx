@@ -141,6 +141,7 @@ export function ScoresToPosterior() {
 
   const queryLine = (
     <DraggableLine
+      colour={t.tab4}
       axis="x"
       value={query}
       onChange={(v) => set({ query: v })}

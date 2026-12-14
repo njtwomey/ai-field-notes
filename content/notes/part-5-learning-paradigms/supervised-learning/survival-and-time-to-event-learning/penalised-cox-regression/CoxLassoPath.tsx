@@ -258,6 +258,7 @@ export function CoxLassoPath() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab5}
               axis="x"
               value={values.logLambda}
               onChange={(v) =>

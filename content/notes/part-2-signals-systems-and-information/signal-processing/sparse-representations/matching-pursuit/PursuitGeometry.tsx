@@ -251,7 +251,7 @@ export function PursuitGeometry() {
             <DraggablePoints
               points={[y]}
               labels={['y']}
-              colour={tk.fg}
+              colour={tk.tab3}
               constrain={KEEP_Y}
               onChange={(pts) => {
                 const p = pts[0]

@@ -49,7 +49,7 @@ export function AttentionSmoother() {
 
   const onDrag = useCallback((x: number) => set({ query: clampQuery(x) }), [set])
   const handle = (
-    <DraggableLine axis="x" value={query} onChange={onDrag} min={-LIMIT} max={LIMIT} label="query" colour={t.fg} />
+    <DraggableLine axis="x" value={query} onChange={onDrag} min={-LIMIT} max={LIMIT} label="query" colour={t.tab3} />
   )
 
   const top = useCallback(

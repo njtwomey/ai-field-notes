@@ -164,7 +164,7 @@ export function CoordinateCheck() {
             max={10}
             step={1}
             label="base width $n_0$"
-            colour={t.fg}
+            colour={t.tab1}
           />
         }
       />

@@ -323,7 +323,7 @@ export function DdaWalkthrough() {
             <DraggablePoints
               points={[[state.x, state.y]]}
               labels={['camera']}
-              colour={tk.fg}
+              colour={tk.tab3}
               constrain={chain(onGrid(0.05), inBox([1.05, 6.95], [1.05, 6.95]))}
               onChange={(pts) => {
                 const p = pts[0]

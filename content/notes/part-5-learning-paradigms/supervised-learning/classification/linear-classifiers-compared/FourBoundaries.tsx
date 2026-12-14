@@ -237,7 +237,7 @@ export function FourBoundaries() {
                 points={extra}
                 constrain={inBox([-BOX + 0.3, BOX - 0.3], [-BOX + 0.3, BOX - 0.3])}
                 onChange={(pts) => setExtra(pts.map((p): [number, number] => [clamp(p[0]), clamp(p[1])]))}
-                colour={t.fg}
+                colour={t.tab4}
                 labels={extra.map((_, i) => `extra point ${i + 1}`)}
               />
             ) : undefined

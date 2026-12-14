@@ -280,7 +280,7 @@ export function MergeLandscape() {
                   const p = pts[0]
                   if (p) set({ base: [snap(p[0]), snap(p[1])] })
                 }}
-                colour={t.fg}
+                colour={t.tab3}
                 labels={['pretrained θ₀']}
               />
               <DraggablePoints
@@ -311,6 +311,7 @@ export function MergeLandscape() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={coefficient}
               onChange={setCoefficient}

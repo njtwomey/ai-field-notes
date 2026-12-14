@@ -110,7 +110,8 @@ Notes are encyclopedia entries. Every sentence carries information and stands on
 - Bind any parameter with a natural place on the chart (a point, threshold, centroid, vector tip) to a handle in the
   chart's `overlay`, by default: `DraggableLine` for a threshold, `DraggablePoints` with `constrain` (`chain`, `onGrid`,
   `inBox`, `onGraph`, `onCircle`) for points. Distribution parameters stay on fields. Say in the caption what can be
-  dragged. Handle `labels` are aria only; draw visible labels with a `symbol: 'none'` `points` layer.
+  dragged. A handle takes the first palette slot its figure does not use (`colour={t.tabN}`), never `t.fg`, `t.bg` or
+  `t.muted` and never unset (omai draws unset handles in ink, which vanishes against marks and flips with the theme). Handle `labels` are aria only; draw visible labels with a `symbol: 'none'` `points` layer.
 - Walk-throughs compute their trace up front and scrub it with one `usePlayback(n, { fps: 60 })` and its
   `Player controller` per figure, opening at step 0; a new trace calls `pause(); seek(0)` in an effect.
 - Training lengths and rates are typed `NumberField`s (`integer` where it applies) with `ladder` suggestions, not fixed

@@ -75,7 +75,7 @@ export function Shrinkage() {
       width="fill"
       height="auto"
       title="Partial pooling in the eight schools"
-      caption="Each line is one school's conditional posterior mean effect as a function of the between-school standard deviation $\tau$. At $\tau = 0$ the model pools completely and every school gets the precision-weighted mean 7.7. As $\tau$ grows the shrinkage factor $B_j = \sigma_j^2/(\sigma_j^2 + \tau^2)$ falls and each estimate returns to the school's own result. Schools with large standard errors (A, C, H) are pulled hardest. Drag the $\tau$ line or use the field."
+      caption="Each line is one school's conditional posterior mean effect as a function of the between-school standard deviation $\tau$. At $\tau = 0$ the model pools completely and every school gets the precision-weighted mean 7.7. As $\tau$ grows the shrinkage factor $B_j = \sigma_j^2/(\sigma_j^2 + \tau^2)$ falls and each estimate returns to the school's own result. Schools with large standard errors (A, C, H) are pulled hardest. Drag the red $\tau$ line or use the field."
       controls={
         <NumberField
           label="between-school sd $\tau$"
@@ -99,6 +99,7 @@ export function Shrinkage() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab7}
             axis="x"
             value={state.tau}
             onChange={(v) => set({ tau: snap(v) })}

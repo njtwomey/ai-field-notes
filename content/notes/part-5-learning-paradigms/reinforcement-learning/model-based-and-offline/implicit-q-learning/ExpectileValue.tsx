@@ -131,6 +131,7 @@ export function ExpectileValue() {
           build={buildActions}
           overlay={
             <DraggablePoints
+              colour={t.tab2}
               points={[...qs.map((q, i): [number, number] => [ACTIONS[i] ?? 0, q]), [UNSEEN_X, unseen]]}
               labels={['Q of action 1', 'Q of action 2', 'Q of action 3', 'Q of action 4', 'Q of the untried action']}
               constrainEach={(i) => inBox(i < 4 ? [ACTIONS[i] ?? 0, ACTIONS[i] ?? 0] : [UNSEEN_X, UNSEEN_X], Q_RANGE)}

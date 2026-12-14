@@ -115,7 +115,7 @@ export function Atan2Quadrants() {
             <DraggablePoints
               points={[[x, y]]}
               labels={['(x, y)']}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               constrain={POINT_RULE}
               onChange={(pts) => {
                 const q = pts[0]

@@ -166,7 +166,18 @@ export function MazePlanner() {
           aspect={720 / 220}
           narrowAspect={1.6}
           build={buildCurve}
-          overlay={<DraggableLine axis="x" value={k} onChange={go} min={0} max={total} step={1} label={String(k)} />}
+          overlay={
+            <DraggableLine
+              colour={tokens.tab2}
+              axis="x"
+              value={k}
+              onChange={go}
+              min={0}
+              max={total}
+              step={1}
+              label={String(k)}
+            />
+          }
         />
       </div>
     </FigureFrame>

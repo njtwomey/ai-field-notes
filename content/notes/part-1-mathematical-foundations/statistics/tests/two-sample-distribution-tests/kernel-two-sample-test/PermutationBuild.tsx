@@ -239,7 +239,7 @@ export function PermutationBuild() {
                 const p = pts[0]
                 if (p) set({ mx: snap(p[0]), my: snap(p[1]) })
               }}
-              colour={tokens.fg}
+              colour={tokens.tab3}
               labels={['mean of Q']}
             />
           }

@@ -143,6 +143,7 @@ export function VisualTokenBudget() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={values.side}
             onChange={(v) => set({ side: Math.max(56, Math.min(1344, Math.round(v / 4) * 4)) })}

@@ -96,7 +96,7 @@ export function PendulumLinearisation() {
           <DraggablePoints
             points={[[0, values.theta0]]}
             labels={['θ₀']}
-            colour={tokens.fg}
+            colour={tokens.tab2}
             constrain={KEEP_THETA0}
             onChange={(pts) => {
               const p = pts[0]

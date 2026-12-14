@@ -91,6 +91,7 @@ export function SoftThreshold() {
           build={buildObjective}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={v}
               onChange={(x) => set({ v: x })}

@@ -275,6 +275,7 @@ export function SurrogateFidelity() {
             overlay={
               size ? (
                 <DraggableLine
+                  colour={t.tab4}
                   axis="x"
                   value={size.leaves}
                   onChange={(x) => set({ leaves: Math.max(2, Math.round(x)) })}

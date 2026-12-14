@@ -118,6 +118,7 @@ export function BandwidthExplorer() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={h}
               min={0.03}

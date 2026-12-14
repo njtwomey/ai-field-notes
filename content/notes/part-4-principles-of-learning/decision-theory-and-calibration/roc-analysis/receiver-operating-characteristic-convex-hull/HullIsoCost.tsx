@@ -131,7 +131,7 @@ export function HullIsoCost() {
             <DraggablePoints
               points={[point]}
               constrain={HANDLE}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['iso-cost line']}
               onChange={(pts) => {
                 const p = pts[0]

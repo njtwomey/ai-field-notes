@@ -211,6 +211,7 @@ export function FeatureVisualisation() {
           overlay={
             run ? (
               <DraggableLine
+                colour={t.tab1}
                 axis="x"
                 value={at}
                 min={0}

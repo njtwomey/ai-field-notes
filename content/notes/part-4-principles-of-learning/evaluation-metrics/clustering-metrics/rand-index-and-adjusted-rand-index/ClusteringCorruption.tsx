@@ -140,7 +140,7 @@ export function ClusteringCorruption() {
       width="fill"
       height="auto"
       title="Comparing clusterings as one degrades"
-      caption="Left: the predicted clustering, coloured by its labels. Right: five scores against the true clustering as the corruption grows; drag the level. Fully random labels drive the adjusted Rand index and adjusted mutual information to about 0, as they are designed to; the Rand index stays near 0.56 and Fowlkes–Mallows near 0.33. V-measure is near 0 here, but its value for random labels grows with the number of clusters. Merging two clusters and splitting one hurt the scores differently: homogeneity falls under merges and completeness under splits. The bracketed values are averages over 30 fully random labellings."
+      caption="Left: the predicted clustering, coloured by its labels. Right: five scores against the true clustering as the corruption grows; drag the red level line. Fully random labels drive the adjusted Rand index and adjusted mutual information to about 0, as they are designed to; the Rand index stays near 0.56 and Fowlkes–Mallows near 0.33. V-measure is near 0 here, but its value for random labels grows with the number of clusters. Merging two clusters and splitting one hurt the scores differently: homogeneity falls under merges and completeness under splits. The bracketed values are averages over 30 fully random labellings."
       controls={
         <>
           <Select label="corruption" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
@@ -174,6 +174,7 @@ export function ClusteringCorruption() {
           build={buildScores}
           overlay={
             <DraggableLine
+              colour={tk.tab7}
               axis="x"
               value={level}
               onChange={(x) => set({ level: Math.min(1, Math.max(0, x)) })}

@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, Choice } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  Choice,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MathText } from '@/components/content/MathText'
 import { classAxis, classBars, useClassColors } from '../_shared/classColor'
@@ -37,6 +45,7 @@ export function LatentThresholds() {
     })
 
   const colors = useClassColors(4)
+  const tk = useTokens()
   const [t0, t1, t2] = theta
   const { pieces, probs } = useMemo(() => {
     const th = [t0, t1, t2]
@@ -119,6 +128,7 @@ export function LatentThresholds() {
               <>
                 {theta.map((t, j) => (
                   <DraggableLine
+                    colour={tk.tab4}
                     key={j}
                     axis="x"
                     value={t}

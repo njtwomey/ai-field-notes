@@ -218,6 +218,7 @@ export function GapCurves() {
           build={buildDegree}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.degree}
               onChange={(v) => set({ degree: v })}

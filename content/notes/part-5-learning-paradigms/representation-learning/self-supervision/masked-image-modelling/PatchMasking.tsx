@@ -232,7 +232,7 @@ export function PatchMasking() {
               max={0.95}
               step={0.05}
               label="mask ratio"
-              colour={t.fg}
+              colour={t.tab3}
               onChange={(v) => set({ ratio: Math.round(v * 20) / 20 })}
             />
           }

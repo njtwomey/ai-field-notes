@@ -198,7 +198,7 @@ export function StormQueries() {
               <DraggablePoints
                 points={[query]}
                 labels={['x']}
-                colour={t.fg}
+                colour={t.tab0}
                 constrain={constrainChain(inBox([rlo, rhi], [rlo, rhi]))}
                 onChange={(p) => {
                   const q = p[0]

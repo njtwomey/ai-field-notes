@@ -96,6 +96,7 @@ export function NoisyThreshold() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={values.threshold}
             onChange={(v) => set({ threshold: v })}

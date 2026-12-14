@@ -87,6 +87,7 @@ export function GraphFrequencies() {
           build={buildSpectrum}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={k}
               onChange={(x) => set({ k: Math.max(0, Math.min(N - 1, Math.round(x))) })}

@@ -131,7 +131,7 @@ export function EgnnEquivariance() {
         points={[[sx, sy]]}
         labels={['translation']}
         shape="square"
-        colour={t.fg}
+        colour={t.tab2}
         constrain={inBox([-2.5, 2.5], [-2.5, 2.5])}
         onChange={(pts) => {
           const p = pts[0]
@@ -141,7 +141,7 @@ export function EgnnEquivariance() {
       <DraggablePoints
         points={[knob]}
         labels={['rotation']}
-        colour={t.fg}
+        colour={t.tab2}
         constrain={onCircle([sx, sy], KNOB)}
         onChange={(pts) => {
           const p = pts[0]

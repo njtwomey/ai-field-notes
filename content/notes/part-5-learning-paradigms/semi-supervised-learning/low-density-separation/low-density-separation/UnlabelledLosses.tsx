@@ -79,6 +79,7 @@ export function UnlabelledLosses() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={z}
             onChange={(v) => setZ(Math.max(-3, Math.min(3, v)))}

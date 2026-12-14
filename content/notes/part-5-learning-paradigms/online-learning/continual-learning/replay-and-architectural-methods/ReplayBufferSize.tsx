@@ -143,6 +143,7 @@ export function ReplayBufferSize() {
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={memory}
               onChange={(x) => set({ memory: nearest(x) })}

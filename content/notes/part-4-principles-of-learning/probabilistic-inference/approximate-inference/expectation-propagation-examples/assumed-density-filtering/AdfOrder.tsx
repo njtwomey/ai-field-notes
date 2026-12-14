@@ -152,6 +152,7 @@ export function AdfOrder() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={state.above}
               onChange={(v) => set({ above: snap(v) })}
@@ -161,6 +162,7 @@ export function AdfOrder() {
               label="reading above"
             />
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={state.below}
               onChange={(v) => set({ below: snap(v) })}

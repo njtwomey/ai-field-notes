@@ -212,7 +212,7 @@ export function ProbeCurves() {
               min={4}
               max={512}
               label={`n = ${n}`}
-              colour={t.fg}
+              colour={t.tab7}
             />
           }
         />

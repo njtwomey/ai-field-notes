@@ -223,6 +223,7 @@ export function SpiralRegression() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={Math.min(1e6, Math.max(1, gammaI))}
               min={1}

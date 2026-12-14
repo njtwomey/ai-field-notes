@@ -159,6 +159,7 @@ export function BradleyTerryFit() {
           build={build}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={u}
               min={0}

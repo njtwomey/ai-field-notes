@@ -144,7 +144,7 @@ export function MamlLandscape() {
       width="fill"
       height="auto"
       title="Where MAML puts the initialisation"
-      caption="Three tasks with loss $\tfrac{1}{2} a \lVert \boldsymbol{\theta} - \mathbf{c} \rVert^2$ and curvatures $a = 1.6$, 0.4 and 0.9. The grey contours show the summed loss after $k$ gradient steps of size $\alpha$ from $\boldsymbol{\theta}$, the quantity MAML minimises. Drag the task optima (blue) and the initialisation $\boldsymbol{\theta}$. Arrows from $\boldsymbol{\theta}$ point downhill along the pooled gradient (orange), the first-order MAML direction (green) and the exact MAML meta-gradient (ink); dashed blue lines are the $k$ inner steps on each task. Each method's fixed point is a weighted mean of the task optima: pooled (orange square), first-order MAML (green triangle), Reptile (amber cross) and MAML (ink diamond). MAML gives little weight to a task that the inner steps already solve ($\alpha a$ near 1), so it sits near the flat task, where adaptation is slow."
+      caption="Three tasks with loss $\tfrac{1}{2} a \lVert \boldsymbol{\theta} - \mathbf{c} \rVert^2$ and curvatures $a = 1.6$, 0.4 and 0.9. The grey contours show the summed loss after $k$ gradient steps of size $\alpha$ from $\boldsymbol{\theta}$, the quantity MAML minimises. Drag the task optima and the initialisation $\boldsymbol{\theta}$ (pink handles). Arrows from $\boldsymbol{\theta}$ point downhill along the pooled gradient (orange), the first-order MAML direction (green) and the exact MAML meta-gradient (ink); dashed blue lines are the $k$ inner steps on each task. Each method's fixed point is a weighted mean of the task optima: pooled (orange square), first-order MAML (green triangle), Reptile (amber cross) and MAML (ink diamond). MAML gives little weight to a task that the inner steps already solve ($\alpha a$ near 1), so it sits near the flat task, where adaptation is slow."
       controls={
         <>
           <NumberField
@@ -191,7 +191,7 @@ export function MamlLandscape() {
               points={pts}
               onChange={(p) => setPts(p.slice(0, 4) as Vec2[])}
               constrain={keep}
-              colour={t.fg}
+              colour={t.tab4}
               labels={['optimum of task 1', 'optimum of task 2', 'optimum of task 3', 'initialisation θ']}
             />
           }

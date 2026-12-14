@@ -299,7 +299,7 @@ export function TreeDistortion() {
                 const value = 2 * Math.atanh(Math.min(Math.max(r, 0), 0.99999))
                 set({ tau: Math.round(Math.min(TAU_RANGE[1], Math.max(TAU_RANGE[0], value)) * 10) / 10 })
               }}
-              colour={t.fg}
+              colour={t.tab2}
               labels={["the root's first child: edge length τ"]}
             />
           }

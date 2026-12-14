@@ -301,7 +301,7 @@ export function PrimalDualGrid() {
               max={1.2}
               step={0.01}
               label="limit $d$"
-              colour={t.fg}
+              colour={t.tab2}
             />
           }
         />

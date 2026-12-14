@@ -197,6 +197,7 @@ export function PowerLawExtrapolation() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={cutoff}
               onChange={(x) => set({ cutoff: Math.max(3, Math.min(R, Math.round(x))) })}

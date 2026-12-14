@@ -130,7 +130,7 @@ export function Curvature() {
             <DraggablePoints
               points={[tip1]}
               labels={['q₁']}
-              colour={tokens.fg}
+              colour={tokens.tab0}
               onChange={(pts) => {
                 const p = pts[0]
                 if (p === undefined) return

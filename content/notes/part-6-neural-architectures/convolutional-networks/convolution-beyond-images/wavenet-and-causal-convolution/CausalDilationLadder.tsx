@@ -248,7 +248,7 @@ export function CausalDilationLadder() {
               max={N - 1}
               step={1}
               label="perturbed input"
-              colour={tk.fg}
+              colour={tk.tab2}
             />
           }
         />

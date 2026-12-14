@@ -258,7 +258,7 @@ export function ConstrainedClustering() {
       width="fill"
       height="auto"
       title="Constraints move the constrained points; a learned metric moves them all"
-      caption="Two long parallel bars of 60 points each are the two classes. Plain k-means with $k = 2$ cuts them across the middle, because that split has the lower inertia. Random pairs become must-links (green, same bar) or cannot-links (red dashed, different bars); click two points to add a constraint of the chosen kind. COP-k-means places each point, in index order, in the nearest cluster that breaks no constraint with the points already placed, and fails when a point has no legal cluster (red points are unplaced). PCK-means pays $w$ per broken constraint instead. RCA learns a Mahalanobis metric from the must-link groups and runs plain k-means in it, so the constraints reshape the distance for every point. Drag the two starting centroids (ink) and step through the iterations with the player. With 30 constraints COP-k-means and PCK-means change little or fail; with 200, PCK-means finds the bars; the learned metric finds them with a handful of must-links."
+      caption="Two long parallel bars of 60 points each are the two classes. Plain k-means with $k = 2$ cuts them across the middle, because that split has the lower inertia. Random pairs become must-links (green, same bar) or cannot-links (red dashed, different bars); click two points to add a constraint of the chosen kind. COP-k-means places each point, in index order, in the nearest cluster that breaks no constraint with the points already placed, and fails when a point has no legal cluster (red points are unplaced). PCK-means pays $w$ per broken constraint instead. RCA learns a Mahalanobis metric from the must-link groups and runs plain k-means in it, so the constraints reshape the distance for every point. Drag the two starting centroids (amber) and step through the iterations with the player. With 30 constraints COP-k-means and PCK-means change little or fail; with 200, PCK-means finds the bars; the learned metric finds them with a handful of must-links."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -314,7 +314,7 @@ export function ConstrainedClustering() {
             <ClickPoint onClick={onPlotClick} />
             <DraggablePoints
               points={starts}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['start 1', 'start 2']}
               onChange={(pts) => setStarts(pts.map((p): [number, number] => [p[0], p[1]]))}
             />

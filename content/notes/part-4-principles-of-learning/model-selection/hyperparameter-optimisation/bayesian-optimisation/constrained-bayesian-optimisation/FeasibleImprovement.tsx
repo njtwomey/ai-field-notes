@@ -292,6 +292,7 @@ export function FeasibleImprovement() {
           build={buildConstraint}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="y"
               value={values.tau}
               onChange={(x) => set({ tau: snap(x) })}

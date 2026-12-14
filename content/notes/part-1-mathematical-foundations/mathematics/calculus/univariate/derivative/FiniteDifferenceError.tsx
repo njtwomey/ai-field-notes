@@ -133,6 +133,7 @@ export function FiniteDifferenceError() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={state.logH}
             onChange={(v) => set({ logH: v })}

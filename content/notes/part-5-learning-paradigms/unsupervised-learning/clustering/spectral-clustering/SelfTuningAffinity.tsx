@@ -204,7 +204,7 @@ export function SelfTuningAffinity() {
             <DraggablePoints
               points={[probe]}
               place
-              colour={t.fg}
+              colour={t.tab2}
               labels={['centre of the scale circles']}
               onChange={(pts) => {
                 const p = pts[0]
@@ -219,6 +219,7 @@ export function SelfTuningAffinity() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.lengthscale}
               onChange={(x) => set({ lengthscale: snap(x) })}

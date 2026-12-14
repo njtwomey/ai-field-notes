@@ -105,7 +105,7 @@ export function ShrinkageFactors() {
             min={LAMBDA_RANGE[0]}
             max={LAMBDA_RANGE[1]}
             label="$\alpha$"
-            colour={t.fg}
+            colour={t.tab2}
           />
         }
       />

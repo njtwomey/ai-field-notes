@@ -182,7 +182,18 @@ export function KernelRegressionExplorer() {
           aspect={720 / 280}
           narrowAspect={1.3}
           build={buildFit}
-          overlay={<DraggableLine axis="x" value={p.x0} onChange={setX0} min={0} max={1} step={0.005} label="x₀" />}
+          overlay={
+            <DraggableLine
+              colour={t.tab3}
+              axis="x"
+              value={p.x0}
+              onChange={setX0}
+              min={0}
+              max={1}
+              step={0.005}
+              label="x₀"
+            />
+          }
         />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2} build={buildWeights} />
       </div>

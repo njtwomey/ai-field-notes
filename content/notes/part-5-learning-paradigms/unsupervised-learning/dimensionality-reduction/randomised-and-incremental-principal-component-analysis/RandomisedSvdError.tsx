@@ -206,6 +206,7 @@ export function RandomisedSvdError() {
           build={buildSpectrum}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={fig.rank + 0.5}
               onChange={(x) => set({ rank: Math.min(25, Math.max(1, Math.round(x - 0.5))) })}
@@ -221,6 +222,7 @@ export function RandomisedSvdError() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={fig.power}
               onChange={(x) => set({ power: Math.min(MAX_POWER, Math.max(0, Math.round(x))) })}

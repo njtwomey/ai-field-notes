@@ -321,6 +321,7 @@ export function PythagoreanProblem() {
           build={buildLog}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={now}
               onChange={(t) => seek(Math.min(view.frames.length - 1, Math.round(Math.max(0, t) / DT)))}

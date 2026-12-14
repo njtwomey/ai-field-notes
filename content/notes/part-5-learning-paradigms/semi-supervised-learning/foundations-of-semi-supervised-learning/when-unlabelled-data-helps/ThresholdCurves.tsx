@@ -297,6 +297,7 @@ export function ThresholdCurves() {
           overlay={
             kind === 'uniform' ? (
               <DraggableLine
+                colour={t.tab4}
                 axis="x"
                 value={boundary}
                 onChange={(v) => set({ boundary: Math.round(Math.min(0.95, Math.max(0.05, v)) * 100) / 100 })}
@@ -315,6 +316,7 @@ export function ThresholdCurves() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={perClass}
               onChange={(v) => set({ perClass: Math.round(Math.min(64, Math.max(1, v))) })}

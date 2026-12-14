@@ -166,6 +166,7 @@ export function ScoreFiltering() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={threshold}
             onChange={(t) => setThreshold(Math.max(-0.95, Math.min(0.95, Math.round(t * 100) / 100)))}

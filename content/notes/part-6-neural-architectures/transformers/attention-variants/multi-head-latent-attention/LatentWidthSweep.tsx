@@ -64,6 +64,7 @@ export function LatentWidthSweep() {
   )
   const handle = (
     <DraggableLine
+      colour={t.tab3}
       axis="x"
       value={Math.log2(dc)}
       onChange={(v) => set({ latent: Math.max(32, Math.round(2 ** v / 16) * 16) })}

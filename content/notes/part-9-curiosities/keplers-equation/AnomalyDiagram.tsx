@@ -148,7 +148,7 @@ export function AnomalyDiagram() {
                   const angle = (Math.atan2(p[1], p[0]) + TAU) % TAU
                   seek(Math.round((angle / TAU) * FRAMES))
                 }}
-                colour={tk.fg}
+                colour={tk.tab2}
                 labels={['M']}
               />
             }

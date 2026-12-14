@@ -137,7 +137,7 @@ export function TheilSenSlopes() {
       width="fill"
       height="auto"
       title="Theil–Sen: the median of the pairwise slopes"
-      caption={`Left: fifty points from omai's linearOutliers generator (clean line $y = 2 + 1.5x$, dashed grey; clean points blue, outliers amber) plus one more point, the ink circle, which you can drag. Right: the slopes of all 1275 pairs, with their median (ink), which is the Theil–Sen slope, beside the least-squares slope (orange) and the clean slope 1.5 (dashed grey); the intercept is the median of $y - bx$ over the points, with $b$ that slope. The dashed pink line is omai's theilSen, the spatial median of the exact fits through every pair, which is scikit-learn's multivariate form; at the opening state its slope, 1.13, is so close to the median slope that it runs along the green Theil–Sen line. With 10 leverage outliers (20%) at seed 1, least squares has slope 0.36 and Theil–Sen 1.16: the median survives but is biased, because pairs of one clean point and one outlier have slopes spread to the left. At 30% fewer than half of the pairs are clean (0.49) and the median slope falls to 0.73; at 40% it is −0.05. Outliers shifted straight up leave the slope intact at any fraction, because a pair of two outliers has the clean slope too; only the intercept moves.`}
+      caption={`Left: fifty points from omai's linearOutliers generator (clean line $y = 2 + 1.5x$, dashed grey; clean points blue, outliers amber) plus one more point, the purple circle, which you can drag. Right: the slopes of all 1275 pairs, with their median (ink), which is the Theil–Sen slope, beside the least-squares slope (orange) and the clean slope 1.5 (dashed grey); the intercept is the median of $y - bx$ over the points, with $b$ that slope. The dashed pink line is omai's theilSen, the spatial median of the exact fits through every pair, which is scikit-learn's multivariate form; at the opening state its slope, 1.13, is so close to the median slope that it runs along the green Theil–Sen line. With 10 leverage outliers (20%) at seed 1, least squares has slope 0.36 and Theil–Sen 1.16: the median survives but is biased, because pairs of one clean point and one outlier have slopes spread to the left. At 30% fewer than half of the pairs are clean (0.49) and the median slope falls to 0.73; at 40% it is −0.05. Outliers shifted straight up leave the slope intact at any fraction, because a pair of two outliers has the clean slope too; only the intercept moves.`}
       controls={
         <>
           <Choice label="outliers" value={kind} options={KINDS} onChange={(v) => set({ kind: v })} width="auto" />
@@ -170,7 +170,7 @@ export function TheilSenSlopes() {
             <DraggablePoints
               points={[[px, py]]}
               labels={['your point']}
-              colour={t.fg}
+              colour={t.tab6}
               constrain={inBox(X_LIMITS, Y_LIMITS)}
               onChange={(p) => {
                 const q = p[0]

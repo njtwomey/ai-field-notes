@@ -135,7 +135,7 @@ export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean
       width="fill"
       height="auto"
       title={values.learn ? 'Optimised product quantisation in the plane' : 'Product quantisation in the plane'}
-      caption={`Each 2-D point is split into two 1-D sub-vectors, and each sub-vector is replaced by the nearest of $k$ values learnt by $k$-means on that coordinate. The $k \\times k$ ink codewords (diamonds) form a grid; thin lines join each point to its reconstruction. The clusters lie along a diagonal, so an axis-aligned grid wastes most codewords on empty space. Switch on the learned rotation to align the grid with the data (OPQ). Drag the query (ink handle): the asymmetric distance compares the exact query with each reconstruction, and its nearest point (green) can differ from the true nearest (orange).`}
+      caption={`Each 2-D point is split into two 1-D sub-vectors, and each sub-vector is replaced by the nearest of $k$ values learnt by $k$-means on that coordinate. The $k \\times k$ ink codewords (diamonds) form a grid; thin lines join each point to its reconstruction. The clusters lie along a diagonal, so an axis-aligned grid wastes most codewords on empty space. Switch on the learned rotation to align the grid with the data (OPQ). Drag the query (amber handle): the asymmetric distance compares the exact query with each reconstruction, and its nearest point (green) can differ from the true nearest (orange).`}
       controls={
         <>
           <NumberField
@@ -170,7 +170,7 @@ export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean
           overlay={
             <DraggablePoints
               points={[query]}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['query']}
               onChange={(moved) => {
                 const q = moved[0]

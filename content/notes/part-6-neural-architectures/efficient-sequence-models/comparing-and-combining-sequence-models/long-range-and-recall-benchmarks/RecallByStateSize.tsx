@@ -81,6 +81,7 @@ export function RecallByStateSize() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={d}
             min={2}

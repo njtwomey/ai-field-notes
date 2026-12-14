@@ -301,6 +301,7 @@ export function SeamCarvingExplorer() {
 
   const widthLine = (
     <DraggableLine
+      colour={tk.tab0}
       axis="x"
       value={w - 0.5}
       onChange={(x) => set({ width: clamp(Math.round(x + 0.5), W - MAX_REMOVE, W + MAX_INSERT) })}

@@ -216,6 +216,7 @@ export function DaggerRounds() {
           build={buildCost}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={k + 1}
               onChange={(x) => seek(Math.max(0, Math.min(n - 1, Math.round(x) - 1)))}

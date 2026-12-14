@@ -196,7 +196,7 @@ export function NeuralProcess() {
       width="fill"
       height="auto"
       title="A neural process against the exact posterior"
-      caption="Tasks are functions drawn from a Gaussian process (RBF kernel, length scale 1, noise standard deviation 0.05). A conditional neural process is meta-trained on thousands of them (in the worker, a few seconds): an encoder embeds each context point, the embeddings are averaged, and a decoder maps the average and a query $x$ to a predictive mean and standard deviation. Left: one new function (dashed grey) and its context points (ink dots; drag them); the GP posterior (orange, mean and ±2 sd band) is the exact Bayesian answer under the true task prior, the neural process (blue) an amortised approximation computed in one forward pass. Right: log-likelihood of held-out points per point, averaged over 30 new tasks, against the number of context points, in the same colours, with the prior alone as a dashed grey line. The neural process uses its context but stays well short of the posterior; more meta-training closes part of the gap."
+      caption="Tasks are functions drawn from a Gaussian process (RBF kernel, length scale 1, noise standard deviation 0.05). A conditional neural process is meta-trained on thousands of them (in the worker, a few seconds): an encoder embeds each context point, the embeddings are averaged, and a decoder maps the average and a query $x$ to a predictive mean and standard deviation. Left: one new function (dashed grey) and its context points (green dots; drag them); the GP posterior (orange, mean and ±2 sd band) is the exact Bayesian answer under the true task prior, the neural process (blue) an amortised approximation computed in one forward pass. Right: log-likelihood of held-out points per point, averaged over 30 new tasks, against the number of context points, in the same colours, with the prior alone as a dashed grey line. The neural process uses its context but stays well short of the posterior; more meta-training closes part of the gap."
       controls={
         <>
           <NumberField
@@ -251,7 +251,7 @@ export function NeuralProcess() {
             <DraggablePoints
               points={context}
               constrain={inBox([X_RANGE[0] + 0.05, X_RANGE[1] - 0.05], [Y_LIMITS[0] + 0.2, Y_LIMITS[1] - 0.2])}
-              colour={t.fg}
+              colour={t.tab2}
               labels={context.map((_, i) => `context point ${i + 1}`)}
               onChange={(pts) => setContext(pts.map((p) => [p[0], p[1]]))}
             />

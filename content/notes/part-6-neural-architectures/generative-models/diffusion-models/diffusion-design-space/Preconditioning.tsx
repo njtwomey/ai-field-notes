@@ -114,6 +114,7 @@ export function Preconditioning() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={values.logSigma}
             onChange={(v) => set({ logSigma: Math.round(v * 20) / 20 })}

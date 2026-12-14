@@ -144,6 +144,7 @@ export function CircuitGraph() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={threshold}
             onChange={(x) => set({ threshold: Math.round(Math.max(0, Math.min(0.6, x)) * 100) / 100 })}

@@ -292,7 +292,7 @@ export function EstimatorLab() {
           value: `${formatNumber(stats[key].bias)}, ${formatNumber(stats[key].sd)}, ${formatNumber(stats[key].rmse)}`,
         })),
       ]}
-      caption="A production recommender shows one of six items on each of four product pages, with probabilities set by item popularity alone; the propensity skew $\beta$ sharpens them. A new recommender, which follows the true click rates, is evaluated from 200 simulated logs. Top: the 200 estimates from each estimator against the true click rate of the new recommender (dashed ink) and the production click rate (dashed grey), which is what the log’s own average reports. Bottom: bias, spread and RMSE of clipped IPS as the clip threshold $M$ varies; drag the line labelled $M$ to set it. The reward model used by the direct method and doubly robust blends the true click rates with a model that ignores the page; misspecification 1 is the page-blind model. Raise the skew and IPS spreads out; clip hard and the estimate falls below the truth; misspecify the model and the direct method is confidently wrong while doubly robust stays centred."
+      caption="A production recommender shows one of six items on each of four product pages, with probabilities set by item popularity alone; the propensity skew $\beta$ sharpens them. A new recommender, which follows the true click rates, is evaluated from 200 simulated logs. Top: the 200 estimates from each estimator against the true click rate of the new recommender (dashed ink) and the production click rate (dashed grey), which is what the log’s own average reports. Bottom: bias, spread and RMSE of clipped IPS as the clip threshold $M$ varies; drag the red line labelled $M$ to set it. The reward model used by the direct method and doubly robust blends the true click rates with a model that ignores the page; misspecification 1 is the page-blind model. Raise the skew and IPS spreads out; clip hard and the estimate falls below the truth; misspecify the model and the direct method is confidently wrong while doubly robust stays centred."
     >
       <div className="grid gap-4">
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={buildStrip} />
@@ -302,6 +302,7 @@ export function EstimatorLab() {
           build={buildTradeOff}
           overlay={
             <DraggableLine
+              colour={t.tab7}
               axis="x"
               value={clip}
               onChange={(v) => set({ clip: snapClip(v) })}

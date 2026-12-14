@@ -92,6 +92,7 @@ export function InterfaceComparison() {
 
   const handle = (
     <DraggableLine
+      colour={t.tab1}
       axis="x"
       value={s}
       onChange={(v) => set({ s: Math.round(Math.min(0.8, Math.max(0.2, v)) * 100) / 100 })}

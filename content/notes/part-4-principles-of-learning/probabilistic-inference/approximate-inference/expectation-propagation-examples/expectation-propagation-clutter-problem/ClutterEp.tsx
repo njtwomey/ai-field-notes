@@ -164,7 +164,7 @@ export function ClutterEp() {
               points={points.map((x): [number, number] => [x, 0])}
               constrain={DRAG}
               labels={LABELS}
-              colour={t.fg}
+              colour={t.tab3}
               onChange={(pts) => setPoints(pts.map((p) => Math.round(p[0] * 20) / 20))}
             />
           }

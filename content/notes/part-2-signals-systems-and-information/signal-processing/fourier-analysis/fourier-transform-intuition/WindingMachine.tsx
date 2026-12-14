@@ -236,7 +236,18 @@ export function WindingMachine() {
           <ResponsiveChart
             aspect={1}
             build={buildTransform}
-            overlay={<DraggableLine axis="x" value={f} onChange={setF} min={0} max={F_MAX} step={STEP} label="f" />}
+            overlay={
+              <DraggableLine
+                colour={t.tab4}
+                axis="x"
+                value={f}
+                onChange={setF}
+                min={0}
+                max={F_MAX}
+                step={STEP}
+                label="f"
+              />
+            }
           />
         </div>
       </div>

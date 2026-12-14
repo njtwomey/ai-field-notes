@@ -111,6 +111,7 @@ export function ElboGap() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={state.m}
             min={-3}

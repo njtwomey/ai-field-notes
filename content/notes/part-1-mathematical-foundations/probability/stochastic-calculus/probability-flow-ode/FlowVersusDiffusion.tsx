@@ -131,7 +131,16 @@ export function FlowVersusDiffusion() {
           narrowAspect={1.6}
           build={buildPaths}
           overlay={
-            <DraggableLine axis="x" value={t} onChange={seekTime} min={0} max={T_END} step={H * STRIDE} label="$t$" />
+            <DraggableLine
+              colour={tk.tab2}
+              axis="x"
+              value={t}
+              onChange={seekTime}
+              min={0}
+              max={T_END}
+              step={H * STRIDE}
+              label="$t$"
+            />
           }
         />
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildDensity} />

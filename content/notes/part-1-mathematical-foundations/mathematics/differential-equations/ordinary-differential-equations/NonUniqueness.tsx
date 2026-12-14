@@ -52,7 +52,9 @@ export function NonUniqueness() {
         aspect={2.1}
         narrowAspect={1.3}
         build={build}
-        overlay={<DraggableLine axis="x" value={c} onChange={setC} min={0} max={4} step={0.05} label="c" />}
+        overlay={
+          <DraggableLine colour={tk.tab2} axis="x" value={c} onChange={setC} min={0} max={4} step={0.05} label="c" />
+        }
       />
     </FigureFrame>
   )

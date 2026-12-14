@@ -69,6 +69,7 @@ export function FocalLossCurves() {
   )
   const handle = (
     <DraggableLine
+      colour={t.tab2}
       axis="x"
       value={values.pt}
       min={0.01}

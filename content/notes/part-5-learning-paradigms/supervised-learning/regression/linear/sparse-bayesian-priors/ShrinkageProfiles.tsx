@@ -172,6 +172,7 @@ export function ShrinkageProfiles() {
           build={buildMeans}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={y0}
               onChange={(x) => set({ observed: Math.min(Y_MAX, Math.max(0, Math.round(x * 20) / 20)) })}

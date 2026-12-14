@@ -102,7 +102,7 @@ export function AngleExplorer() {
               points={[x, y]}
               onChange={(p) => setVectors(p.slice(0, 2))}
               constrain={keep}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['x', 'y']}
             />
           }

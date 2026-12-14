@@ -98,6 +98,7 @@ export function TruncatedMoments() {
   )
   const epsHandle = (
     <DraggableLine
+      colour={tk.tab2}
       axis="x"
       value={state.eps}
       onChange={(v) => set({ eps: snap(v) })}

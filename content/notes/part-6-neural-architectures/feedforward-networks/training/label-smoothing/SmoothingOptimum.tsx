@@ -127,7 +127,7 @@ export function SmoothingOptimum() {
               max={0.5}
               step={0.005}
               label="$\epsilon$"
-              colour={t.fg}
+              colour={t.tab2}
             />
           }
         />

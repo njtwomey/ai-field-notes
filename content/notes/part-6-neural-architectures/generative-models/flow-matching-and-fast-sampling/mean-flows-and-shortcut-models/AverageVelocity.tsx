@@ -109,7 +109,7 @@ export function AverageVelocity() {
         ],
         {
           figure: fig,
-          title: 'One step from the ink point',
+          title: 'One step from the amber point',
           aspect: 'equal',
           legend: false,
           x: { label: 'coordinate 1', limits: [-BOX, BOX] },
@@ -173,7 +173,7 @@ export function AverageVelocity() {
         { label: '$|u(x, r, t)|$', value: formatNumber(Math.hypot(geometry.u[0] ?? 0, geometry.u[1] ?? 0)) },
         { label: 'gap between the two endpoints', value: formatNumber(geometry.miss) },
       ]}
-      caption="The exact straight-path flow from Gaussian noise ($t = 0$) to a three-mode mixture ($t = 1$, grey). Left: the trajectory (blue) from the ink point at time $r$ to time $t$. A step of length $t - r$ with the instantaneous velocity $v$ (orange, dashed) follows the tangent and misses the trajectory's end. A step with the average velocity $u = (x_t - x_r)/(t - r)$ (green) lands on it by definition, and so do two half steps with the average velocities of the two halves (dotted), the self-consistency a shortcut model is trained on. Drag the ink point; set $r$ and $t$ in the fields. Right: one step of each kind for 300 noise points. With $v$ every point moves towards the data mean; with $u$ the points land on the data. A mean-flow or shortcut network learns $u$, so its one-step samples look like the green cloud."
+      caption="The exact straight-path flow from Gaussian noise ($t = 0$) to a three-mode mixture ($t = 1$, grey). Left: the trajectory (blue) from the amber point at time $r$ to time $t$. A step of length $t - r$ with the instantaneous velocity $v$ (orange, dashed) follows the tangent and misses the trajectory's end. A step with the average velocity $u = (x_t - x_r)/(t - r)$ (green) lands on it by definition, and so do two half steps with the average velocities of the two halves (dotted), the self-consistency a shortcut model is trained on. Drag the amber point; set $r$ and $t$ in the fields. Right: one step of each kind for 300 noise points. With $v$ every point moves towards the data mean; with $u$ the points land on the data. A mean-flow or shortcut network learns $u$, so its one-step samples look like the green cloud."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart
@@ -185,7 +185,7 @@ export function AverageVelocity() {
               points={[start]}
               onChange={([p]) => p && setStart([p[0], p[1]])}
               constrain={keep}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['start of the step at time r']}
             />
           }

@@ -121,6 +121,7 @@ export function FatShatteringMonotone() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="y"
             value={2 * gamma}
             onChange={(y) => set({ gamma: Math.round(Math.max(GAMMA_MIN, Math.min(GAMMA_MAX, y / 2)) * 100) / 100 })}

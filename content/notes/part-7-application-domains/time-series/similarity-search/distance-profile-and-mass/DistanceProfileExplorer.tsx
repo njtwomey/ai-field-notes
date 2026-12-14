@@ -123,7 +123,16 @@ export function DistanceProfileExplorer() {
           narrowAspect={2}
           build={buildSeries}
           overlay={
-            <DraggableLine axis="x" value={r.start} onChange={setQuery} min={0} max={N - m} step={1} label="query" />
+            <DraggableLine
+              colour={tk.tab3}
+              axis="x"
+              value={r.start}
+              onChange={setQuery}
+              min={0}
+              max={N - m}
+              step={1}
+              label="query"
+            />
           }
         />
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildProfile} />

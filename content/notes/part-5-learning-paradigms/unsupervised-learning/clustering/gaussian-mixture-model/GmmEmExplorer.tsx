@@ -275,7 +275,7 @@ export function GmmEmExplorer() {
         { label: 'weights π', value: state.weights.map((w) => w.toFixed(2)).join(', ') },
         { label: 'converged', value: state.converged ? 'yes' : 'no' },
       ]}
-      caption="Top: ellipses display the $1\sigma$ (solid) and $2\sigma$ (dashed) contours of each component, with the means as ink diamonds; each point takes the colour of its most responsible component. Bottom: the mean log-likelihood after each EM step (blue), with the current step as an ink diamond. Step through EM with the player, which opens at the starting point. Drag the ink starting-centre handles on the top chart to change the initialisation and the local optimum EM reaches. Full covariance rotates arbitrarily to capture correlation; diagonal stays axis-aligned; spherical remains circular."
+      caption="Top: ellipses display the $1\sigma$ (solid) and $2\sigma$ (dashed) contours of each component, with the means as ink diamonds; each point takes the colour of its most responsible component. Bottom: the mean log-likelihood after each EM step (blue), with the current step as an ink diamond. Step through EM with the player, which opens at the starting point. Drag the red starting-centre handles on the top chart to change the initialisation and the local optimum EM reaches. Full covariance rotates arbitrarily to capture correlation; diagonal stays axis-aligned; spherical remains circular."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart
@@ -285,7 +285,7 @@ export function GmmEmExplorer() {
           overlay={
             <DraggablePoints
               points={start}
-              colour={t.fg}
+              colour={t.tab7}
               labels={start.map((_, j) => `start ${j + 1}`)}
               onChange={(pts) => setStart(pts.map((p): Vec2 => [p[0], p[1]]))}
             />

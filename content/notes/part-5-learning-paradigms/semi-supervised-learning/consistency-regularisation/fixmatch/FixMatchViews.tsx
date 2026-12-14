@@ -209,7 +209,7 @@ export function FixMatchViews() {
             <DraggablePoints
               points={[[px, py]]}
               labels={['probe']}
-              colour={t.fg}
+              colour={t.tab0}
               constrain={IN_BOX}
               onChange={(p) => {
                 const q = p[0]
@@ -232,7 +232,7 @@ export function FixMatchViews() {
               max={0.999}
               step={0.001}
               label="$\tau$"
-              colour={t.fg}
+              colour={t.tab0}
             />
           }
         />

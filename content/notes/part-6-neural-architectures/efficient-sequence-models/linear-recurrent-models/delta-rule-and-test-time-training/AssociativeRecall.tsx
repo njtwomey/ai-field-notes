@@ -137,6 +137,7 @@ export function AssociativeRecall() {
           build={buildTop}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={N}
               min={1}

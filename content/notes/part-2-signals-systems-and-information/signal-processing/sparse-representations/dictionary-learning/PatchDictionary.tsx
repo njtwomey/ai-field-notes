@@ -332,7 +332,7 @@ export function PatchDictionary() {
             <DraggablePoints
               points={[[cx, W - cy]]}
               labels={['tile']}
-              colour={tk.fg}
+              colour={tk.tab1}
               constrain={(p) => [snapTile(p[0]), snapTile(p[1])]}
               onChange={(pts) => {
                 const p = pts[0]

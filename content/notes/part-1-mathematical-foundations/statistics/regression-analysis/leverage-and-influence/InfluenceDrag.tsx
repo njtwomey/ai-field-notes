@@ -79,7 +79,7 @@ export function InfluenceDrag() {
       width="fill"
       height="auto"
       title="Leverage, outliers and influence"
-      caption="Drag the ink point anywhere on the plot. Its leverage $h$ depends only on how far its $x$ lies from the mean of $x$. A high-leverage point on the line of the other points changes nothing (Cook's distance near 0). The same point moved off the line drags the fit toward it (Cook's distance far above 1). A point near the centre with a large residual is an outlier but moves the slope little."
+      caption="Drag the green point anywhere on the plot. Its leverage $h$ depends only on how far its $x$ lies from the mean of $x$. A high-leverage point on the line of the other points changes nothing (Cook's distance near 0). The same point moved off the line drags the fit toward it (Cook's distance far above 1). A point near the centre with a large residual is an outlier but moves the slope little."
       readouts={[
         { label: 'leverage h', value: formatNumber(r.h) },
         { label: 'studentised residual', value: formatNumber(r.tExt) },
@@ -100,7 +100,7 @@ export function InfluenceDrag() {
               const p = pts[0]
               if (p) setPt([p[0], p[1]])
             }}
-            colour={tokens.fg}
+            colour={tokens.tab2}
             labels={['movable point']}
           />
         }

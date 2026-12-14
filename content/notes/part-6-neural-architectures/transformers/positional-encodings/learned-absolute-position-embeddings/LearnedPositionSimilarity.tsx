@@ -184,6 +184,7 @@ export function LearnedPositionSimilarity() {
           build={buildNeighbour}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={cutAt}
               onChange={(x) => set({ trainLength: Math.min(LENGTH, Math.max(2, Math.round(x))) })}

@@ -193,7 +193,7 @@ export function TruncationWindow() {
               max={T - 1}
               step={1}
               label={`delay $d = ${delay}$`}
-              colour={t.fg}
+              colour={t.tab2}
               onChange={(v) => set({ delay: Math.round(v) })}
             />
           }

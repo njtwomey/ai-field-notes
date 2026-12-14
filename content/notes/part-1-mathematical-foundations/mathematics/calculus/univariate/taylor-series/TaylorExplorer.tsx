@@ -144,6 +144,7 @@ export function TaylorExplorer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={centre}
             onChange={setCentre}

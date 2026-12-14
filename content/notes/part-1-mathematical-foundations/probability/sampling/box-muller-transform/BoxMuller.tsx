@@ -116,7 +116,7 @@ export function BoxMuller() {
       width="fill"
       height="auto"
       title="Two uniforms in, two Gaussians out"
-      caption="Each uniform pair $(u_1, u_2)$ on the left maps to one point on the right. The band of $u_1$ sets the ring: small $u_1$ gives a large radius $\sqrt{-2 \log u_1}$. The second uniform $u_2$ sets the angle $2\pi u_2$. The dashed circles are the images of $u_1 = 1/3$ and $u_1 = 2/3$. Drag the ink point on either side to see where a single pair goes."
+      caption="Each uniform pair $(u_1, u_2)$ on the left maps to one point on the right. The band of $u_1$ sets the ring: small $u_1$ gives a large radius $\sqrt{-2 \log u_1}$. The second uniform $u_2$ sets the angle $2\pi u_2$. The dashed circles are the images of $u_1 = 1/3$ and $u_1 = 2/3$. Drag the amber point on either side to see where a single pair goes."
       controls={
         <NumberField
           label="pairs"
@@ -145,7 +145,7 @@ export function BoxMuller() {
             <DraggablePoints
               points={[u]}
               labels={['(u₁, u₂)']}
-              colour={tk.fg}
+              colour={tk.tab3}
               constrain={inBox([0.002, 0.998], [0.002, 0.998])}
               onChange={([p]) => {
                 if (p) setU([clampU(p[0]), clampU(p[1])])
@@ -160,7 +160,7 @@ export function BoxMuller() {
             <DraggablePoints
               points={[z]}
               labels={['(z₁, z₂)']}
-              colour={tk.fg}
+              colour={tk.tab3}
               onChange={([p]) => {
                 if (!p) return
                 const [u1, u2] = inverse([p[0], p[1]])

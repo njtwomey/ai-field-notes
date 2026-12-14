@@ -85,7 +85,7 @@ export function IntegratedGradients() {
       height="auto"
       title="Integrated gradients on a two-feature model"
       purpose="Drag the input and the baseline and change the number of Riemann steps to see how integrated gradients split the change in output between the two features."
-      caption="The background is the model output $f(\mathbf{x}) = \sigma(2x_1 + x_2 + 1.5x_1x_2 - 1)$. Drag the input (ink) and the baseline $\mathbf{x}'$ (grey). Integrated gradients average the gradient at the Riemann points (orange) along the straight path (blue) and multiply by the displacement. Their sum approaches $f(\mathbf{x}) - f(\mathbf{x}')$ as the number of steps $m$ grows. Gradient $\times\, (\mathbf{x} - \mathbf{x}')$ uses only the gradient at the input, so it misses most of the change when the input sits where the sigmoid has flattened."
+      caption="The background is the model output $f(\mathbf{x}) = \sigma(2x_1 + x_2 + 1.5x_1x_2 - 1)$. Drag the input (green) and the baseline $\mathbf{x}'$ (pink). Integrated gradients average the gradient at the Riemann points (orange) along the straight path (blue) and multiply by the displacement. Their sum approaches $f(\mathbf{x}) - f(\mathbf{x}')$ as the number of steps $m$ grows. Gradient $\times\, (\mathbf{x} - \mathbf{x}')$ uses only the gradient at the input, so it misses most of the change when the input sits where the sigmoid has flattened."
       controls={
         <>
           <NumberField
@@ -137,7 +137,7 @@ export function IntegratedGradients() {
                   const p = pts[0]
                   if (p) set({ x1: snap(p[0]), x2: snap(p[1]) })
                 }}
-                colour={t.fg}
+                colour={t.tab2}
                 labels={['input x']}
               />
               <DraggablePoints
@@ -147,7 +147,7 @@ export function IntegratedGradients() {
                   const p = pts[0]
                   if (p) set({ b1: snap(p[0]), b2: snap(p[1]) })
                 }}
-                colour={t.muted}
+                colour={t.tab4}
                 labels={['baseline']}
               />
             </>

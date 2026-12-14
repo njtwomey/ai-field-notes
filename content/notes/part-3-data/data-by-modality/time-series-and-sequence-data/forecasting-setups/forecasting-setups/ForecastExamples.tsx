@@ -125,6 +125,7 @@ export function ForecastExamples() {
           build={buildOne}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={view.o}
               onChange={(x) => set({ origin: Math.max(1, Math.min(T - 1, Math.round(x))) })}

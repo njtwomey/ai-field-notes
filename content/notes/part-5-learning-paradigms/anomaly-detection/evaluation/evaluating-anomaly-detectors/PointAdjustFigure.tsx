@@ -127,6 +127,7 @@ export function PointAdjustFigure() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={state.p}
             min={P_MIN}

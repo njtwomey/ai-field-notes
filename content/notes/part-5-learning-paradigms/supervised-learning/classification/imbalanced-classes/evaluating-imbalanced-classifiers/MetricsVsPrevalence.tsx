@@ -110,6 +110,7 @@ export function MetricsVsPrevalence() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab6}
             axis="x"
             value={state.logPi}
             min={LOG_MIN}

@@ -190,6 +190,7 @@ export function SvrTube() {
           build={buildLoss}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={values.epsilon}
               onChange={(v) => set({ epsilon: Math.min(EPSILON_MAX, Math.max(0, Math.round(v * 100) / 100)) })}

@@ -278,7 +278,18 @@ export function HopfieldMemory() {
             className="min-w-0"
             aspect={1.3}
             build={buildEnergy}
-            overlay={<DraggableLine axis="x" value={shown} onChange={go} min={0} max={total} step={1} label="update" />}
+            overlay={
+              <DraggableLine
+                colour={tk.tab1}
+                axis="x"
+                value={shown}
+                onChange={go}
+                min={0}
+                max={total}
+                step={1}
+                label="update"
+              />
+            }
           />
         </div>
       </div>

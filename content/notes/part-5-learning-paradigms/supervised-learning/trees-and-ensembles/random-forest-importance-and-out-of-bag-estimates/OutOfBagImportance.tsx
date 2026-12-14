@@ -163,6 +163,7 @@ export function OutOfBagImportance() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={shownB}
               onChange={(v) => set({ b: Math.max(1, Math.round(v)) })}

@@ -200,6 +200,7 @@ export function KFoldBias() {
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={j}
               onChange={(x) => set({ k: shownKs[Math.max(0, Math.min(shownKs.length - 1, Math.round(x)))] })}

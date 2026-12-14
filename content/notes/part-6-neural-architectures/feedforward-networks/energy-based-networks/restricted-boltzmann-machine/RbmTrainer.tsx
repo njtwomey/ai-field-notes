@@ -152,7 +152,7 @@ export function RbmTrainer() {
           method and step through its epochs to see its filters (the weights of each hidden unit over the 16 pixels),
           ten Gibbs chains started from random pixels, and one-step reconstructions of data patterns. Raising the
           sampling temperature flattens every conditional and the chains lose the patterns; lowering it freezes them.
-          Drag the epoch line on the chart.
+          Drag the pink epoch line on the chart.
         </>
       }
       controls={
@@ -221,7 +221,18 @@ export function RbmTrainer() {
             className="min-w-0"
             aspect={1.4}
             build={build}
-            overlay={<DraggableLine axis="x" value={epoch} onChange={go} min={0} max={EPOCHS} step={1} label="epoch" />}
+            overlay={
+              <DraggableLine
+                colour={tk.tab4}
+                axis="x"
+                value={epoch}
+                onChange={go}
+                min={0}
+                max={EPOCHS}
+                step={1}
+                label="epoch"
+              />
+            }
           />
         </div>
         <div className="grid grid-cols-3 content-start gap-3">

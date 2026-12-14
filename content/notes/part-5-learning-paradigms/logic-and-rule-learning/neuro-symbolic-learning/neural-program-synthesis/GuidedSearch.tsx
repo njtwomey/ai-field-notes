@@ -254,6 +254,7 @@ export function GuidedSearch() {
         build={buildSearch}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={Math.log10(Math.min(Math.max(budget, 1), SPACE))}
             onChange={(v) => set({ budget: Math.min(SPACE, Math.max(1, Math.round(10 ** v))) })}

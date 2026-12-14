@@ -346,7 +346,7 @@ export function WalkEmbedding() {
                 const pt = pts[0]
                 if (pt) set({ start: nearestNode(pt) })
               }}
-              colour={t.fg}
+              colour={t.tab5}
               labels={['start node of the walk']}
             />
           }

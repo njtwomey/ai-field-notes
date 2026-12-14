@@ -173,7 +173,7 @@ export function ContextShortcut() {
               max={MAX_GAP}
               step={1}
               label="gap between patches"
-              colour={t.fg}
+              colour={t.tab1}
               onChange={(v) => set({ gap: Math.round(v) })}
             />
           }

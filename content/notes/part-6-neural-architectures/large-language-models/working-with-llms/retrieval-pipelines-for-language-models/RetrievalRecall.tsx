@@ -134,6 +134,7 @@ export function RetrievalRecall() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={size}
               min={SIZES[0] ?? 8}

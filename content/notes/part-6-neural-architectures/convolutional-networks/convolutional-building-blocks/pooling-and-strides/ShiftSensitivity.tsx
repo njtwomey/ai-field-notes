@@ -130,6 +130,7 @@ export function ShiftSensitivity() {
           build={buildEnergy}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={t}
               onChange={(v) => set({ shift: Math.min(SHIFTS - 1, Math.max(0, Math.round(v))) })}

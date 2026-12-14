@@ -156,6 +156,7 @@ export function TemplateSelection() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={templates}
               min={1}

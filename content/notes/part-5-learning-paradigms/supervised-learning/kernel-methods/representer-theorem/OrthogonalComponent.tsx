@@ -139,6 +139,7 @@ export function OrthogonalComponent() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.z}
               onChange={(v) => set({ z: Math.min(Z_BOX[1], Math.max(Z_BOX[0], Math.round(v * 100) / 100)) })}
@@ -150,7 +151,7 @@ export function OrthogonalComponent() {
             <DraggablePoints
               points={pts}
               constrain={inBox([0.02, 1], [-1.4, 1.9])}
-              colour={t.fg}
+              colour={t.tab2}
               labels={pts.map((_, i) => `point ${i + 1}`)}
               onChange={(moved) => setPts(moved.map((p): [number, number] => [p[0], p[1]]))}
             />

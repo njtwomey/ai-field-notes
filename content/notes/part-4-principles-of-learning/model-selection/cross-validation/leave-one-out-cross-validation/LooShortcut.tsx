@@ -179,7 +179,7 @@ export function LooShortcut() {
             <DraggablePoints
               points={[[px, py]]}
               labels={['moved point']}
-              colour={t.fg}
+              colour={t.tab3}
               constrain={BOX}
               onChange={(pts) => {
                 const p = pts[0]

@@ -229,6 +229,7 @@ export function HeatPinn() {
           build={errorMap}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="y"
               value={slice}
               onChange={(v) => setSlice(Math.min(1, Math.max(0, v)))}

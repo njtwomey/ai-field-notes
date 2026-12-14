@@ -111,7 +111,7 @@ export function SlackExplorer() {
               <DraggablePoints
                 points={[pts[k]]}
                 place
-                colour={t.fg}
+                colour={t.tab0}
                 labels={[`x${k + 1}`]}
                 onChange={(moved) => {
                   const q = moved[0]

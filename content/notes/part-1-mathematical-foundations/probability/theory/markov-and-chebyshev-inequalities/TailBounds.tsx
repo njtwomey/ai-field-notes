@@ -183,6 +183,7 @@ export function TailBounds() {
     const below = bound === 'chebyshev' && i === 0
     return (
       <DraggableLine
+        colour={tk.tab3}
         key={i}
         axis="x"
         value={x}
@@ -230,6 +231,7 @@ export function TailBounds() {
           build={buildBound}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={c}
               onChange={setMultiple}

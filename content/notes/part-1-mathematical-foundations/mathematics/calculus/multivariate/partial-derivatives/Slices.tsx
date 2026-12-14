@@ -159,7 +159,7 @@ export function Slices() {
             <DraggablePoints
               points={[point]}
               labels={['point']}
-              colour={tokens.fg}
+              colour={tokens.tab3}
               onChange={(pts) => {
                 const p = pts[0]
                 if (p !== undefined) setPoint([clamp(p[0]), clamp(p[1])])

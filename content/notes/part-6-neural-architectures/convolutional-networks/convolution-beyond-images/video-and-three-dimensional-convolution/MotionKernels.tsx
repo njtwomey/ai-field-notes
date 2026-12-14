@@ -263,7 +263,7 @@ export function MotionKernels() {
               max={T - 2}
               step={1}
               label="frame shown"
-              colour={tk.fg}
+              colour={tk.tab1}
             />
           }
         />

@@ -279,7 +279,7 @@ export function SganExplorer() {
             <DraggablePoints
               points={[[centre[0] + radius, centre[1]]]}
               labels={['r']}
-              colour={t.fg}
+              colour={t.tab3}
               onChange={(pts) => {
                 const p = pts[0]
                 if (!p) return

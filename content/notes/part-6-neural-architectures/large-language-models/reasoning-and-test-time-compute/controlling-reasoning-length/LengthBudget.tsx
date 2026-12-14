@@ -205,6 +205,7 @@ export function LengthBudget() {
           build={buildCap}
           overlay={
             <DraggableLine
+              colour={t.tab5}
               axis="x"
               value={cap}
               onChange={(v) => set({ cap: v })}

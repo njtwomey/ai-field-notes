@@ -248,6 +248,7 @@ export function PointNetCriticalPoints() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={removed}
               onChange={(v) => set({ removed: Math.min(SHOWN - 1, Math.max(0, Math.round(v))) })}

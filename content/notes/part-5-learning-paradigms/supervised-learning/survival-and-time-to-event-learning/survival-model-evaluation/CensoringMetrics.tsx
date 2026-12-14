@@ -137,6 +137,7 @@ export function CensoringMetrics() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={values.rate}
               onChange={(v) =>

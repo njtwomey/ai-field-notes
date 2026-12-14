@@ -245,6 +245,7 @@ export function RidgeValidationCurve() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={state.logLambda}
               onChange={(x) => set({ logLambda: Math.max(LOG_MIN, Math.min(LOG_MAX, Math.round(x * 4) / 4)) })}

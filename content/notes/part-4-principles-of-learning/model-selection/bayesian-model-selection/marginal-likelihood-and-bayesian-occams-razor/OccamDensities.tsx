@@ -96,6 +96,7 @@ export function OccamDensities() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab4}
             axis="x"
             value={ybar}
             onChange={(x) => setYbar(snap(x))}

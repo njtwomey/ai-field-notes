@@ -142,6 +142,7 @@ export function KnnRegressionFit() {
           build={buildFit}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={query}
               onChange={(v) => set({ query: Math.round(v * 200) / 200 })}
@@ -158,6 +159,7 @@ export function KnnRegressionFit() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={kk}
               onChange={(v) => set({ k: Math.round(v) })}

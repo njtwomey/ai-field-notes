@@ -103,6 +103,7 @@ export function EllaForwardTransfer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={shown}
             min={0}

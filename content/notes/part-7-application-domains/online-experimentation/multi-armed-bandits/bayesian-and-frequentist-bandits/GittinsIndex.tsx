@@ -144,6 +144,7 @@ export function GittinsIndex() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={m}
             onChange={(x) => set({ count: Math.min(100, Math.max(2, Math.round(x))) })}

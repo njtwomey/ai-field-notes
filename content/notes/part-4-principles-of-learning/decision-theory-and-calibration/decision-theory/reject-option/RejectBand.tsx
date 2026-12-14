@@ -131,6 +131,7 @@ export function RejectBand() {
           build={buildPosterior}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="y"
               value={1 - state.d}
               onChange={(y) => set({ d: snapD(1 - y) })}

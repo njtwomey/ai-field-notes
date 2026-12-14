@@ -135,6 +135,7 @@ export function DriftAndNoise() {
   const range = START[state.model]
   const handle = (
     <DraggablePoints
+      colour={tk.tab4}
       points={[[0, x0]]}
       labels={['x₀']}
       constrain={chain(alongAxis('y', 0), inBox([0, 0], [range.min, range.max]))}

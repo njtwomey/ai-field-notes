@@ -188,6 +188,7 @@ export function SteinRisk() {
           build={buildRisk}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={distance}
               onChange={(x) => set({ distance: Math.max(0, Math.min(MAX_DISTANCE, Math.round(x * 4) / 4)) })}

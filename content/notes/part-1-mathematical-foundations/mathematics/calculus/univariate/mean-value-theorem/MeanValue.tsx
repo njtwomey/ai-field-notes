@@ -102,6 +102,7 @@ export function MeanValue() {
         overlay={
           <>
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={a}
               onChange={(x) => setA(clamp(x))}
@@ -110,6 +111,7 @@ export function MeanValue() {
               label="$a$"
             />
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={b}
               onChange={(x) => setB(clamp(x))}

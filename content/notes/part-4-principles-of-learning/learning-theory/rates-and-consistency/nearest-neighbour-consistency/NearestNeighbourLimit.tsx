@@ -151,6 +151,7 @@ export function NearestNeighbourLimit() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={query}
             onChange={(v) => set({ query: v })}

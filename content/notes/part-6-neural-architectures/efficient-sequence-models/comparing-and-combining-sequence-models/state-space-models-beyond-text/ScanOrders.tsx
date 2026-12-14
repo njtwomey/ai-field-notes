@@ -163,7 +163,7 @@ export function ScanOrders() {
             <DraggablePoints
               points={[[col + 0.5, flipY(row + 0.5)]]}
               labels={['patch']}
-              colour={t.fg}
+              colour={t.tab1}
               onChange={(pts) => {
                 const p = pts[0]
                 if (p) set({ col: clampCell(p[0]), row: clampCell(flipY(p[1])) })

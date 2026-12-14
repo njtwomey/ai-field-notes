@@ -175,7 +175,7 @@ export function SimplexLikelihood() {
                 const q = pts[0]
                 if (q) setP(clampToSimplex(toSimplex(q)))
               }}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               labels={['p']}
             />
           }

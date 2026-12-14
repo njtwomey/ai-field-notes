@@ -136,6 +136,7 @@ export function DisjointSupports() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={tokens.tab5}
               axis="x"
               value={state.theta}
               onChange={(theta) => set({ theta })}

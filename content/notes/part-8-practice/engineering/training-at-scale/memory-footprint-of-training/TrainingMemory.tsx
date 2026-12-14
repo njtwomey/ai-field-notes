@@ -128,7 +128,7 @@ export function TrainingMemory() {
         { label: 'full recompute', value: `${formatNumber(now.recompute / GB)} GB` },
         { label: '5as/h against 34', value: formatNumber((5 * a * values.len) / h) },
       ]}
-      caption="Model state is fixed by the parameter count. Stored activations grow linearly in sequence length $s$ from the $34sbh$ term and quadratically from the $5as^2b$ attention term. Selective recomputation drops the quadratic term; full recomputation keeps only each layer's input. Tensor parallelism with sequence parallelism divides everything by $t$. Drag the vertical line to read the values at a length."
+      caption="Model state is fixed by the parameter count. Stored activations grow linearly in sequence length $s$ from the $34sbh$ term and quadratically from the $5as^2b$ attention term. Selective recomputation drops the quadratic term; full recomputation keeps only each layer's input. Tensor parallelism with sequence parallelism divides everything by $t$. Drag the pink vertical line to read the values at a length."
     >
       <ResponsiveChart
         aspect={720 / 320}
@@ -136,6 +136,7 @@ export function TrainingMemory() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab4}
             axis="x"
             value={values.len}
             onChange={(v) => set({ len: Math.min(MAX_S, Math.max(256, Math.round(v / 256) * 256)) })}

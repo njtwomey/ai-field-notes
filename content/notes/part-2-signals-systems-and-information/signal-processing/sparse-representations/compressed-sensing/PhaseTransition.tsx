@@ -214,7 +214,7 @@ export function PhaseTransition() {
             <DraggablePoints
               points={[[delta, rho]]}
               labels={['cell']}
-              colour={tk.fg}
+              colour={tk.tab1}
               constrain={KEEP_CELL}
               onChange={(pts) => {
                 const p = pts[0]

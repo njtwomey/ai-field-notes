@@ -239,7 +239,7 @@ export function BbviPaths() {
           <DraggablePoints
             points={[[state.m0, state.w0]]}
             labels={['start']}
-            colour={tk.fg}
+            colour={tk.tab0}
             constrain={START}
             onChange={(p) => {
               const q = p[0]

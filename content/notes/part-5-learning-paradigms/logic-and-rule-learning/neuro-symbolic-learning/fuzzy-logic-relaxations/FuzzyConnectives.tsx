@@ -217,7 +217,7 @@ export function FuzzyConnectives() {
                 const p = pts[0]
                 if (p) set({ a: snap(p[0]), b: snap(p[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['start point (a, b)']}
             />
           }

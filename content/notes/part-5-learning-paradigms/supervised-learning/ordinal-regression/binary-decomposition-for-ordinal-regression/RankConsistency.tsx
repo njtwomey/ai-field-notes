@@ -101,7 +101,7 @@ export function RankConsistency() {
       height="auto"
       title="Rank consistency of binary decompositions"
       caption={
-        <MathText text="Each curve is one binary classifier's estimate of $P(y > k \mid x)$, and class probabilities are the differences $P(y > k - 1) - P(y > k)$. The data's true splits have slopes $1.2\,(1 + \delta(k - 2))$. Independent fits to a small sample can cross, and where they cross a class probability is negative. A shared slope with ordered intercepts keeps the curves nested. The heads not selected are drawn dashed grey. Drag the cursor to read the class probabilities of the selected heads." />
+        <MathText text="Each curve is one binary classifier's estimate of $P(y > k \mid x)$, and class probabilities are the differences $P(y > k - 1) - P(y > k)$. The data's true splits have slopes $1.2\,(1 + \delta(k - 2))$. Independent fits to a small sample can cross, and where they cross a class probability is negative. A shared slope with ordered intercepts keeps the curves nested. The heads not selected are drawn dashed grey. Drag the pink cursor to read the class probabilities of the selected heads." />
       }
       controls={
         <>
@@ -146,7 +146,16 @@ export function RankConsistency() {
             narrowAspect={430 / 300}
             build={buildCurves}
             overlay={
-              <DraggableLine axis="x" value={state.at} onChange={setAt} min={-3} max={3} step={0.02} label="x" />
+              <DraggableLine
+                colour={t.tab4}
+                axis="x"
+                value={state.at}
+                onChange={setAt}
+                min={-3}
+                max={3}
+                step={0.02}
+                label="x"
+              />
             }
           />
         </div>

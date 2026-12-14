@@ -221,6 +221,7 @@ export function ThresholdBand() {
         build={buildCurve}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={level}
             min={grid[0]}

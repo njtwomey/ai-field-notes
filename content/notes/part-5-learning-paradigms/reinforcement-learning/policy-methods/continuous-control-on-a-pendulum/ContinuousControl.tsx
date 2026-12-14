@@ -328,7 +328,7 @@ export function ContinuousControl() {
             <DraggablePoints
               points={[[theta0, omega0]]}
               labels={['start']}
-              colour={t.fg}
+              colour={t.tab3}
               constrain={KEEP}
               onChange={(pts) => {
                 const q = pts[0]

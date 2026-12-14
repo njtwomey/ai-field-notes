@@ -123,6 +123,7 @@ export function OrdinalReward() {
           build={buildPrediction}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={a}
               onChange={(v) => set({ a: v })}

@@ -148,6 +148,7 @@ export function ScoreThreshold() {
           build={buildScores}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.tau}
               onChange={(v) => set({ tau: v })}

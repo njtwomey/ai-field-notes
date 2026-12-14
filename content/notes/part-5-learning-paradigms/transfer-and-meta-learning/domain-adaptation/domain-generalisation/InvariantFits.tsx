@@ -255,6 +255,7 @@ export function InvariantFits() {
           overlay={
             <>
               <DraggableLine
+                colour={t.tab0}
                 axis="x"
                 value={s1}
                 onChange={(x) => set({ s1: clampS(x) })}
@@ -264,6 +265,7 @@ export function InvariantFits() {
                 label="env 1"
               />
               <DraggableLine
+                colour={t.tab0}
                 axis="x"
                 value={s2}
                 onChange={(x) => set({ s2: clampS(x) })}

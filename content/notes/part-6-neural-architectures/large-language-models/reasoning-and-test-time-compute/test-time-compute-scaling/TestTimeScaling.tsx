@@ -137,7 +137,16 @@ export function TestTimeScaling() {
         narrowAspect={1.2}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={n} onChange={(v) => set({ n: v })} min={1} max={N_MAX} step={1} label="$N$" />
+          <DraggableLine
+            colour={t.tab3}
+            axis="x"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={1}
+            max={N_MAX}
+            step={1}
+            label="$N$"
+          />
         }
       />
     </FigureFrame>

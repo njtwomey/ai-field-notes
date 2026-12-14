@@ -92,7 +92,7 @@ export function MinimumNorm() {
               points={[a]}
               onChange={([p]) => setA([p[0], p[1]])}
               constrain={keep}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['a']}
             />
           }

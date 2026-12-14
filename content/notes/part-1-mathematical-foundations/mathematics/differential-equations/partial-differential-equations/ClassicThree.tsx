@@ -124,7 +124,16 @@ export function ClassicThree() {
   )
   const setCentre = useCallback((v: number) => set({ centre: v }), [set])
   const handle = (
-    <DraggableLine axis="x" value={centre} onChange={setCentre} min={0.1} max={0.9} step={0.01} label="bump" />
+    <DraggableLine
+      colour={tk.tab1}
+      axis="x"
+      value={centre}
+      onChange={setCentre}
+      min={0.1}
+      max={0.9}
+      step={0.01}
+      label="bump"
+    />
   )
 
   const area = profile.length ? profile.reduce((s, v) => s + v, 0) * (X[1] - X[0]) : 0

@@ -168,6 +168,7 @@ export function IirDesignExplorer() {
             build={magnitude}
             overlay={
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={values.cutoff}
                 onChange={(v) => set({ cutoff: snap(v) })}

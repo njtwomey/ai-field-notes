@@ -900,7 +900,7 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
             overlay={
               <DraggablePoints
                 points={[query]}
-                colour={t.fg}
+                colour={t.tab2}
                 labels={['query']}
                 onChange={(moved) => {
                   const q = moved[0]

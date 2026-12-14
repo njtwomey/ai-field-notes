@@ -284,6 +284,7 @@ export function NeuralSdeFit() {
           build={buildPaths}
           overlay={
             <DraggablePoints
+              colour={t.tab1}
               points={[[0, start]]}
               labels={['start x₀']}
               constrain={alongAxis('y', 0)}

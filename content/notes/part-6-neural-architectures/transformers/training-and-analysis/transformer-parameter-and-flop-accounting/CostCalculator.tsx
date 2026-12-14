@@ -294,7 +294,7 @@ export function CostCalculator() {
             max={6}
             step={0.01}
             label="context $n$"
-            colour={tk.fg}
+            colour={tk.tab6}
           />
         }
       />

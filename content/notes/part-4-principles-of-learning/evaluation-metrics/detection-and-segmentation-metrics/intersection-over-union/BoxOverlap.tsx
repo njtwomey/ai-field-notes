@@ -94,7 +94,7 @@ export function BoxOverlap() {
       width="fill"
       height="auto"
       title="IoU and its variants"
-      caption="Drag the prediction's centre or its top-right corner, or the ground truth's centre. The ground truth is blue and the prediction orange. The dashed box is $C$, the smallest box enclosing both, and the grey line joins the two centres. The second chart moves the prediction horizontally with its current size and height: IoU is flat at 0 once the boxes stop overlapping, so it gives no gradient, while GIoU, DIoU and CIoU keep falling with distance."
+      caption="Drag the prediction's centre or its top-right corner, or the ground truth's centre. The ground truth is blue and the prediction orange. The dashed box is $C$, the smallest box enclosing both, and the grey line joins the two centres. The second chart moves the prediction horizontally with its current size and height: IoU is flat at 0 once the boxes stop overlapping, so it gives no gradient, while GIoU, DIoU and CIoU keep falling with distance. Drag the pink line on the second chart to set the offset; the box handles take their box colours."
       readouts={[
         { label: 'IoU', value: formatNumber(o.iou) },
         { label: 'GIoU', value: formatNumber(o.giou) },
@@ -155,6 +155,7 @@ export function BoxOverlap() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={offset}
               onChange={(d) => setPredCentre([clamp(truthCentre[0] + d, 1, 11), predCentre[1]])}

@@ -125,6 +125,7 @@ export function CompoundingError() {
           build={buildDistance}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={k}
               onChange={(x) => set({ k: Math.min(STEPS, Math.max(0, Math.round(x))) })}

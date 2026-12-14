@@ -191,7 +191,7 @@ export function LensedSky() {
                   const p = pts[0]
                   if (p) set({ hx: clamp(p[0]), hy: clamp(p[1]) })
                 }}
-                colour={tk.fg}
+                colour={tk.tab0}
                 labels={['black hole']}
               />
             }

@@ -240,6 +240,7 @@ export function ThresholdSweep() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={tau}
               onChange={(v) => set({ tau: Math.round(Math.min(0.995, Math.max(0.5, v)) * 200) / 200 })}

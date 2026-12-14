@@ -256,7 +256,18 @@ export function BoltzmannLearning() {
           aspect={4}
           narrowAspect={2}
           build={buildTrace}
-          overlay={<DraggableLine axis="x" value={epoch} onChange={go} min={0} max={EPOCHS} step={1} label="epoch" />}
+          overlay={
+            <DraggableLine
+              colour={tk.tab1}
+              axis="x"
+              value={epoch}
+              onChange={go}
+              min={0}
+              max={EPOCHS}
+              step={1}
+              label="epoch"
+            />
+          }
         />
       </div>
     </FigureFrame>

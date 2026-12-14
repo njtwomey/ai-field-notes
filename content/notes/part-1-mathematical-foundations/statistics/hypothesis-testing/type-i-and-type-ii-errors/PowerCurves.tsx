@@ -96,7 +96,7 @@ export function PowerCurves() {
       width="fill"
       height="auto"
       title="α, β and power"
-      caption="The blue curve is the test statistic when there is no effect; the orange curve is the same statistic when the effect is real. Shaded blue: rejections that are false ($\alpha$). Shaded orange: real effects the test misses ($\beta$). Power is $1 - \beta$. Raise $n$ or the effect: the curves separate and $\beta$ shrinks. Lower $\alpha$: the cut-off moves out and $\beta$ grows. Drag the dashed ink lines to move the cut-off, which sets $\alpha$, or the mean under $H_1$, which sets the effect."
+      caption="The blue curve is the test statistic when there is no effect; the orange curve is the same statistic when the effect is real. Shaded blue: rejections that are false ($\alpha$). Shaded orange: real effects the test misses ($\beta$). Power is $1 - \beta$. Raise $n$ or the effect: the curves separate and $\beta$ shrinks. Lower $\alpha$: the cut-off moves out and $\beta$ grows. Drag the dashed green lines to move the cut-off, which sets $\alpha$, or the mean under $H_1$, which sets the effect."
       controls={
         <>
           <NumberField
@@ -143,6 +143,7 @@ export function PowerCurves() {
           <>
             {/* The cut-off maps back to α through the tail area beyond it; the H₁ mean δ√n maps back to the effect δ. */}
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={result.crit}
               onChange={(c) =>
@@ -159,6 +160,7 @@ export function PowerCurves() {
               label="cut-off"
             />
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={result.shift}
               onChange={(m) => set({ effect: clampStep(m / Math.sqrt(n), 0, 1.5, 0.01, 2) })}

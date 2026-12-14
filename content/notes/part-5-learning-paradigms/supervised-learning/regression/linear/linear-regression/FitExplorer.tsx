@@ -111,7 +111,7 @@ export function FitExplorer() {
       width="fill"
       height="auto"
       title="Fit a line by hand"
-      caption="Move the slope and intercept with the sliders, or drag the two ink dots on your line (orange): the dot at $x = 0$ sets the intercept, the other turns the line. The grey segments are residuals. Least squares minimises the mean of their squared lengths; its line is dashed green."
+      caption="Move the slope and intercept with the sliders, or drag the two amber dots on your line (orange): the dot at $x = 0$ sets the intercept, the other turns the line. The grey segments are residuals. Least squares minimises the mean of their squared lengths; its line is dashed green."
       controls={
         <>
           <NumberField
@@ -168,7 +168,7 @@ export function FitExplorer() {
             <DraggablePoints
               points={[[0, intercept]]}
               labels={['intercept']}
-              colour={t.fg}
+              colour={t.tab3}
               constrain={chain(alongAxis('y', 0), inBox([0, 0], [-3, 3]))}
               onChange={(p) => {
                 const q = p[0]
@@ -178,7 +178,7 @@ export function FitExplorer() {
             <DraggablePoints
               points={[[SLOPE_AT, SLOPE_AT * slope + intercept]]}
               labels={['slope']}
-              colour={t.fg}
+              colour={t.tab3}
               constrain={chain(alongAxis('y', SLOPE_AT), inBox([SLOPE_AT, SLOPE_AT], [-9, 6]))}
               onChange={(p) => {
                 const q = p[0]

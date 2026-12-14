@@ -138,6 +138,7 @@ export function EntropicBias() {
           build={buildCosts}
           overlay={
             <DraggableLine
+              colour={tokens.tab3}
               axis="x"
               value={scale}
               onChange={(v) => set({ scale: v })}

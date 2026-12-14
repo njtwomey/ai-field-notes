@@ -151,7 +151,7 @@ export function ReconstructionWeights() {
           />
         </>
       }
-      caption="Left: 40 points on an arc of radius 2. Drag the ink point: its $k$ nearest sample points (blue) carry the weights printed inside the arc and joined to them by faint lines (engine barycentreWeights, regularised by $\varepsilon$ times the trace of the local Gram matrix), and the orange diamond is their weighted sum. With more neighbours than the 2 dimensions need, many weight vectors rebuild the point exactly, and $\varepsilon$ picks the smallest; a large $\varepsilon$ flattens the weights toward $1/k$ and the reconstruction drifts. Right: the one-dimensional LLE coordinate of every sample point against its arc length. Sampled at random, the points fall into clumps: with $k = 5$ the neighbour graph splits into 3 pieces and the coordinate jumps between them (correlation below 0.8); $k = 8$ joins them (0.9996). Evenly spaced points embed correctly from $k = 3$."
+      caption="Left: 40 points on an arc of radius 2. Drag the green point: its $k$ nearest sample points (blue) carry the weights printed inside the arc and joined to them by faint lines (engine barycentreWeights, regularised by $\varepsilon$ times the trace of the local Gram matrix), and the orange diamond is their weighted sum. With more neighbours than the 2 dimensions need, many weight vectors rebuild the point exactly, and $\varepsilon$ picks the smallest; a large $\varepsilon$ flattens the weights toward $1/k$ and the reconstruction drifts. Right: the one-dimensional LLE coordinate of every sample point against its arc length. Sampled at random, the points fall into clumps: with $k = 5$ the neighbour graph splits into 3 pieces and the coordinate jumps between them (correlation below 0.8); $k = 8$ joins them (0.9996). Evenly spaced points embed correctly from $k = 3$."
       readouts={[
         { label: 'reconstruction error', value: formatNumber(local.error) },
         { label: '$\\sum_j w_j$', value: formatNumber(local.w.reduce((s, v) => s + v, 0)) },
@@ -172,7 +172,7 @@ export function ReconstructionWeights() {
                 const p = pts[0]
                 if (p) setQuery([p[0], p[1]])
               }}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['point being reconstructed']}
             />
           }

@@ -156,7 +156,7 @@ export function FuzzyMemberships() {
       width="fill"
       height="auto"
       title="Fuzzy memberships and the fuzzifier"
-      caption="Left: two unit-variance blobs of 60 points, shaded from blue (wholly in cluster 2) through pale (shared equally) to red (wholly in cluster 1). Drag the two ink handles to set the starting centres; the dashed grey lines lead to the centres fuzzy c-means converges to (ink diamonds). Right: the membership $u_1$ in cluster 1 of a point moved along the line through the two converged centres, with centre 1 at 0 and centre 2 at 1, for the chosen $m$ (blue) beside $m = 1.1$ (dashed grey) and $m = 5$ (dotted grey). Near $m = 1$ the membership is a step, as in $k$-means. Larger $m$ softens the step and pulls the centres towards each other. Beyond either centre the membership drifts back towards $\tfrac{1}{2}$: memberships compare distances, so a point far from both centres is shared equally."
+      caption="Left: two unit-variance blobs of 60 points, shaded from blue (wholly in cluster 2) through pale (shared equally) to red (wholly in cluster 1). Drag the two orange handles to set the starting centres; the dashed grey lines lead to the centres fuzzy c-means converges to (ink diamonds). Right: the membership $u_1$ in cluster 1 of a point moved along the line through the two converged centres, with centre 1 at 0 and centre 2 at 1, for the chosen $m$ (blue) beside $m = 1.1$ (dashed grey) and $m = 5$ (dotted grey). Near $m = 1$ the membership is a step, as in $k$-means. Larger $m$ softens the step and pulls the centres towards each other. Beyond either centre the membership drifts back towards $\tfrac{1}{2}$: memberships compare distances, so a point far from both centres is shared equally."
       controls={
         <>
           <NumberField
@@ -196,7 +196,7 @@ export function FuzzyMemberships() {
             <DraggablePoints
               points={start}
               constrain={inBox(X_RANGE, Y_RANGE)}
-              colour={t.fg}
+              colour={t.tab1}
               labels={['starting centre 1', 'starting centre 2']}
               onChange={(pts) => {
                 const [a, b] = pts

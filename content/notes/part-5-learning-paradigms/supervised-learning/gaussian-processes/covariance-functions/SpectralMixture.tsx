@@ -186,7 +186,7 @@ export function SpectralMixture() {
               points={peaks}
               constrain={inBox([0, 1.2], [0.02, 1.5])}
               onChange={(pts) => setPeaks(pts.map((p) => [p[0], p[1]]))}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['component 1 peak', 'component 2 peak']}
             />
           }

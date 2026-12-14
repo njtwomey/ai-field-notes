@@ -607,7 +607,7 @@ export function CounterfactualExplorer() {
                   const q = p[0]
                   if (q) setQuery([q[0], q[1]])
                 }}
-                colour={tk.fg}
+                colour={tk.tab2}
                 labels={['x']}
               />
             </>

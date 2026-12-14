@@ -161,7 +161,7 @@ export function SpectralNormaliser() {
             <DraggablePoints
               points={[a, b]}
               labels={['first column of W', 'second column of W']}
-              colour={t.fg}
+              colour={t.tab2}
               constrain={inBox([-BOX + 0.2, BOX - 0.2], [-BOX + 0.2, BOX - 0.2])}
               onChange={(pts) => {
                 const p = pts[0]

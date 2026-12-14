@@ -77,7 +77,16 @@ export function FoldingDiagram() {
         <ResponsiveChart
           aspect={1.3}
           build={buildLeft}
-          overlay={<DraggableLine axis="x" value={f} onChange={(v) => set({ f: v })} label="$f$" {...F_FIELD} />}
+          overlay={
+            <DraggableLine
+              colour={tk.tab2}
+              axis="x"
+              value={f}
+              onChange={(v) => set({ f: v })}
+              label="$f$"
+              {...F_FIELD}
+            />
+          }
         />
         <ResponsiveChart aspect={1.3} build={buildRight} />
       </div>

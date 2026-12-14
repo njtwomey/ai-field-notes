@@ -132,6 +132,7 @@ export function LeCamTwoPoint() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={m}
               onChange={(v) => set({ m: Math.max(1, Math.min(M_MAX, Math.round(v))) })}

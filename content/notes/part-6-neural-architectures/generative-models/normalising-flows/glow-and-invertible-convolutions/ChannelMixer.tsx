@@ -169,6 +169,7 @@ export function ChannelMixer() {
           build={build}
           overlay={
             <DraggablePoints
+              colour={t.tab2}
               points={[c1, c2]}
               labels={['tip of the first column of W', 'tip of the second column of W']}
               constrain={inBox(BOX, BOX)}

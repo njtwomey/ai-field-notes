@@ -208,7 +208,7 @@ export function AugmentationFamilies() {
       width="fill"
       height="auto"
       title="Which transformations preserve the label"
-      caption={`Two noisy concentric circles of radii 1 and ${FACTOR}; the class depends only on the radius. A network with two hidden layers of 16 tanh units learns from the points on one arc (grey), with every training point transformed afresh at each step: rotated about the centre by up to the chosen angle, jittered by Gaussian noise of standard deviation $\\sigma$, or scaled from the centre by a factor between $1 - s$ and $1 + s$. Left: the training points, four transformed copies of each, the copies whose true (Bayes) label differs from the label they carry as ink diamonds, the network's boundary (ink) and the Bayes boundary (dashed). Drag the grey handle to change the arc. Right: test accuracy on the whole circles, and the share of copies whose label changed, at each strength of the family. Rotation changes no label and fills the circles in. Jitter and scaling change labels at similar rates, but only jitter moves the boundary, once $\\sigma$ passes about 0.4.`}
+      caption={`Two noisy concentric circles of radii 1 and ${FACTOR}; the class depends only on the radius. A network with two hidden layers of 16 tanh units learns from the points on one arc (grey), with every training point transformed afresh at each step: rotated about the centre by up to the chosen angle, jittered by Gaussian noise of standard deviation $\\sigma$, or scaled from the centre by a factor between $1 - s$ and $1 + s$. Left: the training points, four transformed copies of each, the copies whose true (Bayes) label differs from the label they carry as ink diamonds, the network's boundary (ink) and the Bayes boundary (dashed). Drag the pink handle to change the arc. Right: test accuracy on the whole circles, and the share of copies whose label changed, at each strength of the family. Rotation changes no label and fills the circles in. Jitter and scaling change labels at similar rates, but only jitter moves the boundary, once $\\sigma$ passes about 0.4.`}
       controls={
         <>
           <Choice
@@ -278,7 +278,7 @@ export function AugmentationFamilies() {
               <DraggablePoints
                 points={[handle]}
                 labels={['end of the training arc']}
-                colour={t.muted}
+                colour={t.tab4}
                 constrain={onCircle([0, 0], HANDLE_RADIUS)}
                 onChange={(pts) => {
                   const q = pts[0]

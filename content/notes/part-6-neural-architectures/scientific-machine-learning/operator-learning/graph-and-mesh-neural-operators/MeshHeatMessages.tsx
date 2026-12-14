@@ -110,7 +110,7 @@ export function MeshHeatMessages() {
           <DraggablePoints
             points={interior}
             constrain={alongAxis('x', MESH_Y)}
-            colour={tk.fg}
+            colour={tk.tab2}
             labels={interior.map((_, k) => `node ${k + 1}`)}
             onChange={(pts) => {
               const k = pts.findIndex((p, j) => p !== interior[j])

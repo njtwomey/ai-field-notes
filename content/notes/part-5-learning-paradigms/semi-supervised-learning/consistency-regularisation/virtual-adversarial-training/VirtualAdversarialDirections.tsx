@@ -148,7 +148,7 @@ export function VirtualAdversarialDirections() {
           <DraggablePoints
             points={[[centre[0] + epsilon, centre[1]]]}
             labels={['ε']}
-            colour={t.fg}
+            colour={t.tab0}
             onChange={(p) => {
               const q = p[0]
               if (!q) return

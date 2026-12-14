@@ -117,7 +117,7 @@ export function DiscriminantExplorer() {
     <DraggablePoints
       points={[muA, muB]}
       labels={['mean of class 0', 'mean of class 1']}
-      colour={tk.fg}
+      colour={tk.tab2}
       constrain={chain(inBox([-LIM, LIM], [-LIM, LIM]))}
       onChange={(pts) => {
         const [a, b] = pts

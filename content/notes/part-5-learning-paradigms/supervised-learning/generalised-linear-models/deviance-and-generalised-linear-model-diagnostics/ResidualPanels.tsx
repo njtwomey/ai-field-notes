@@ -180,7 +180,7 @@ export function ResidualPanels() {
       title="Residuals and influence of a GLM"
       caption={
         <>
-          {values.n} simulated responses and one extra point (the ink handle in the top-left panel, which can be
+          {values.n} simulated responses and one extra point (the pink handle in the top-left panel, which can be
           dragged, and the diamond in the residual and leverage panels), fitted by IRLS. Top right: the chosen residuals
           against the linear predictor; a trend means a wrong mean, a funnel a wrong variance function. Bottom left:
           their normal quantile plot. Bottom right: leverage of the IRLS weighted design against Cook&apos;s distance.
@@ -254,7 +254,7 @@ export function ResidualPanels() {
                       : Math.max(0.05, Math.round(p[1] * 20) / 20)
                 set({ mx: Math.round(p[0] * 20) / 20, my })
               }}
-              colour={t.fg}
+              colour={t.tab4}
               labels={['extra observation']}
             />
           }

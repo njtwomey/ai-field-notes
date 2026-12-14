@@ -182,6 +182,7 @@ export function WinnersCurse() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab0}
             axis="x"
             value={effect}
             onChange={(v) => set({ effect: Math.min(0.4, Math.max(0.02, Math.round(v * 100) / 100)) })}

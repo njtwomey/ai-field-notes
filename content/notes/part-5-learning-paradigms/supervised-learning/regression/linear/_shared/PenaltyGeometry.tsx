@@ -147,7 +147,7 @@ export function PenaltyGeometry({ mode }: { mode: 'compare' | 'elastic' }) {
             <DraggablePoints
               points={[centre]}
               labels={['OLS']}
-              colour={t.fg}
+              colour={t.tab2}
               constrain={inBox([RANGE[0] + 0.1, RANGE[1] - 0.1], [RANGE[0] + 0.1, RANGE[1] - 0.1])}
               onChange={(p) => {
                 const q = p[0]

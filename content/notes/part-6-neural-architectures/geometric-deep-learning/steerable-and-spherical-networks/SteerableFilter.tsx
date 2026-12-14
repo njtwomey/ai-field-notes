@@ -169,7 +169,7 @@ export function SteerableFilter() {
     <DraggablePoints
       points={[knobAt(value)]}
       labels={[label]}
-      colour={t.fg}
+      colour={t.tab1}
       constrain={onCircle([0, 0], KNOB)}
       onChange={(pts) => {
         const p = pts[0]
@@ -228,6 +228,7 @@ export function SteerableFilter() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={theta}
               onChange={(v) => set({ theta: Math.round(wrap360(v)) })}

@@ -298,6 +298,7 @@ export function Deblurring() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={LOG_LAMBDAS[j]}
               onChange={setLambda}

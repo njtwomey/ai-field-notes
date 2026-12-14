@@ -148,7 +148,18 @@ export function LoessExplorer() {
         aspect={720 / 280}
         narrowAspect={1.3}
         build={build}
-        overlay={<DraggableLine axis="x" value={state.x0} onChange={setX0} min={0} max={1} step={0.005} label="x₀" />}
+        overlay={
+          <DraggableLine
+            colour={t.tab4}
+            axis="x"
+            value={state.x0}
+            onChange={setX0}
+            min={0}
+            max={1}
+            step={0.005}
+            label="x₀"
+          />
+        }
       />
     </FigureFrame>
   )

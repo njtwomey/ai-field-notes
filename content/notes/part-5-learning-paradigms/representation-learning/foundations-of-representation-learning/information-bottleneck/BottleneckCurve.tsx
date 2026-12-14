@@ -181,7 +181,7 @@ export function BottleneckCurve() {
             <DraggablePoints
               points={[[ix, iy]]}
               labels={['operating point at β']}
-              colour={t.fg}
+              colour={t.tab4}
               constrain={(p) => {
                 let best = 0
                 let bestD = Number.POSITIVE_INFINITY

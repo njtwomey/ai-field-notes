@@ -232,6 +232,7 @@ export function OnePointBandit() {
           build={buildPlays}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="y"
               value={centre}
               onChange={(v) => set({ centre: Math.round(Math.max(-0.8, Math.min(0.8, v)) * 20) / 20 })}

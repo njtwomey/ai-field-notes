@@ -146,6 +146,7 @@ export function CostCurve() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={state.threshold}
             onChange={(v) => set({ threshold: v })}

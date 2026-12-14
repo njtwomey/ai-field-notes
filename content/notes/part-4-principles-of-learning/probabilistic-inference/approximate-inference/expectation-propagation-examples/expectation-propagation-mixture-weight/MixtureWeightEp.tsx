@@ -134,7 +134,7 @@ export function MixtureWeightEp() {
       height="auto"
       title="EP for a mixture weight, with a Beta approximation"
       playback={playback}
-      caption="Top: the two known components, $p_1$ (amber) and $p_2$ (pink), and the data (ink); drag the points. A point near 0 favours $p_1$ and raises $w$; a point near 2 lowers it; a point at 1 is equally likely under both and carries no information. Bottom: the posterior of the weight $w$ of $p_1$ as the site updates play, projected onto the Beta family either by the KL projection (blue; matching $\expect \log w$ and $\expect \log(1 - w)$) or by matching the mean and variance (orange, dashed), against the exact posterior (ink) and a Laplace approximation on the logit scale (green, dashed)."
+      caption="Top: the two known components, $p_1$ (amber) and $p_2$ (pink), and the data (dark green); drag the points. A point near 0 favours $p_1$ and raises $w$; a point near 2 lowers it; a point at 1 is equally likely under both and carries no information. Bottom: the posterior of the weight $w$ of $p_1$ as the site updates play, projected onto the Beta family either by the KL projection (blue; matching $\expect \log w$ and $\expect \log(1 - w)$) or by matching the mean and variance (orange, dashed), against the exact posterior (ink) and a Laplace approximation on the logit scale (green, dashed)."
       controls={
         <>
           <Button variant="outline" size="sm" onClick={() => setPoints(INITIAL)}>
@@ -161,7 +161,7 @@ export function MixtureWeightEp() {
               points={points.map((x): [number, number] => [x, 0])}
               constrain={DRAG}
               labels={LABELS}
-              colour={t.fg}
+              colour={t.tab5}
               onChange={(pts) => setPoints(pts.map((p) => Math.round(p[0] * 20) / 20))}
             />
           }

@@ -140,7 +140,7 @@ export function SoftmaxRegions() {
                   c3y: snap(c[1]),
                 })
             }}
-            colour={t.fg}
+            colour={t.tab3}
             labels={['centre of class 1', 'centre of class 2', 'centre of class 3']}
           />
         }

@@ -125,7 +125,7 @@ export function UnitCircleTrace() {
             <DraggablePoints
               points={[[c, s]]}
               labels={['(cos θ, sin θ)']}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               constrain={onCircle([0, 0], 1)}
               onChange={(pts) => {
                 const p = pts[0]
@@ -139,6 +139,7 @@ export function UnitCircleTrace() {
           build={buildGraph}
           overlay={
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={theta}
               onChange={goTo}

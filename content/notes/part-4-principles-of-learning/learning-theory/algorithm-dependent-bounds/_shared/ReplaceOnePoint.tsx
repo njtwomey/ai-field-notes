@@ -152,7 +152,7 @@ export function ReplaceOnePoint({ learner = 'least-squares' }: { learner?: Learn
       readouts={[
         { label: 'largest change in prediction on [−1, 1]', value: formatNumber(Number(largest.toPrecision(3))) },
       ]}
-      caption={`A sample $S$ of $m$ points drawn from $y = \\sin(\\pi x) + \\varepsilon$ with $x$ uniform on $[-1, 1]$ and noise standard deviation ${NOISE}. The orange points are shared by both samples. The grey point is the first training point $z_1$; drag the ink diamond to choose its replacement $z_1'$, which gives the sample $S^{(1)}$. The grey dashed curve is the learner's fit to $S$ and the blue solid curve its fit to $S^{(1)}$. Uniform stability asks how far apart the two curves can be, over every sample, every replacement and every input. Least squares with a degree-9 polynomial swings across the whole interval when one point moves, and more so with few points. Ridge with a larger penalty $\\lambda$ (on the sum of squared residuals) moves less. The 1-nearest-neighbour rule changes only near the moved point, but there it changes by the full jump in the label; with 9 neighbours the jump is shared nine ways. Raising $m$ shrinks the change for least squares and ridge, because each point carries less weight; for the nearest-neighbour rules it shrinks the region that changes but not the size of the jump. The penalty $\\lambda$ multiplies $\\|w\\|^2$ against the sum of squared residuals, which is the per-example penalty $(\\lambda'/2)\\|w\\|^2$ with $\\lambda' = 2\\lambda/m$. Predictions are clipped to $[-${LIMIT}, ${LIMIT}]$.`}
+      caption={`A sample $S$ of $m$ points drawn from $y = \\sin(\\pi x) + \\varepsilon$ with $x$ uniform on $[-1, 1]$ and noise standard deviation ${NOISE}. The orange points are shared by both samples. The grey point is the first training point $z_1$; drag the green point to choose its replacement $z_1'$, which gives the sample $S^{(1)}$. The grey dashed curve is the learner's fit to $S$ and the blue solid curve its fit to $S^{(1)}$. Uniform stability asks how far apart the two curves can be, over every sample, every replacement and every input. Least squares with a degree-9 polynomial swings across the whole interval when one point moves, and more so with few points. Ridge with a larger penalty $\\lambda$ (on the sum of squared residuals) moves less. The 1-nearest-neighbour rule changes only near the moved point, but there it changes by the full jump in the label; with 9 neighbours the jump is shared nine ways. Raising $m$ shrinks the change for least squares and ridge, because each point carries less weight; for the nearest-neighbour rules it shrinks the region that changes but not the size of the jump. The penalty $\\lambda$ multiplies $\\|w\\|^2$ against the sum of squared residuals, which is the per-example penalty $(\\lambda'/2)\\|w\\|^2$ with $\\lambda' = 2\\lambda/m$. Predictions are clipped to $[-${LIMIT}, ${LIMIT}]$.`}
     >
       <ResponsiveChart
         aspect={720 / 340}
@@ -162,7 +162,7 @@ export function ReplaceOnePoint({ learner = 'least-squares' }: { learner?: Learn
           <DraggablePoints
             points={[[values.zx, values.zy]]}
             constrain={HANDLE}
-            colour={t.fg}
+            colour={t.tab2}
             labels={['z₁′']}
             onChange={(p) => {
               const q = p[0]

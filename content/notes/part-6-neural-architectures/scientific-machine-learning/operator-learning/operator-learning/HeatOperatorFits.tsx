@@ -184,6 +184,7 @@ export function HeatOperatorFits() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={N}
               onChange={(v) => set({ N: Math.min(TRAIN, Math.max(1, Math.round(v))) })}

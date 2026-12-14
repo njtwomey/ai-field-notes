@@ -215,6 +215,7 @@ export function SenseSplit() {
           build={buildLayers}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={shown}
               onChange={(x) => set({ shown: Math.max(0, Math.min(layers, Math.round(x))) })}

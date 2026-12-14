@@ -160,7 +160,7 @@ export function GpcEp() {
               points={xs.map((x, i): [number, number] => [x, LABELS[i] > 0 ? 1 : 0])}
               constrainEach={dragAt}
               labels={POINT_LABELS}
-              colour={t.fg}
+              colour={t.tab3}
               onChange={(pts) => setXs(pts.map((p) => Math.round(p[0] * 20) / 20))}
             />
           }

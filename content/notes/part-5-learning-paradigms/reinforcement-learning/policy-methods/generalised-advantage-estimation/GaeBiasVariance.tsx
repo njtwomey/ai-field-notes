@@ -152,6 +152,7 @@ export function GaeBiasVariance() {
           build={buildStudy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={lambda}
               onChange={(x) => set({ lambda: snap(x) })}

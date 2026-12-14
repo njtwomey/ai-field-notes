@@ -247,6 +247,7 @@ export function AnchorSearch() {
             build={buildPrecision}
             overlay={
               <DraggableLine
+                colour={t.tab2}
                 axis="y"
                 value={threshold}
                 onChange={(v) => set({ threshold: Math.min(0.99, Math.max(0.5, Math.round(v * 100) / 100)) })}

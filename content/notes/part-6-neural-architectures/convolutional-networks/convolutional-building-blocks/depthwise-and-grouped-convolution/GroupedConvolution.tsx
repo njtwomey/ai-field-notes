@@ -199,6 +199,7 @@ export function GroupedConvolution() {
           build={buildConnections}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="y"
               value={rowY(o, SHOWN)}
               onChange={(v) => set({ output: Math.min(SHOWN - 1, Math.max(0, Math.round(yRow(v, SHOWN)))) })}

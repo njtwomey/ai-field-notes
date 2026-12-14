@@ -173,6 +173,7 @@ export function SelectionFrequencies() {
           build={buildRates}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={state.n}
               onChange={(v) => set({ n: Math.max(30, Math.min(2000, Math.round(v))) })}

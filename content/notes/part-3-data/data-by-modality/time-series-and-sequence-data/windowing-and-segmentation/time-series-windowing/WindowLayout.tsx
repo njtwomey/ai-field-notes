@@ -151,6 +151,7 @@ export function WindowLayout() {
           overlay={
             <>
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={length}
                 onChange={(x) => set({ length: Math.max(4, Math.min(150, Math.round(x))) })}
@@ -160,6 +161,7 @@ export function WindowLayout() {
                 label="L"
               />
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={stride}
                 onChange={(x) => set({ stride: Math.max(1, Math.min(150, Math.round(x))) })}

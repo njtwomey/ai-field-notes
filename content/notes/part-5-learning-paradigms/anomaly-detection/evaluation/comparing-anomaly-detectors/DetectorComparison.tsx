@@ -296,6 +296,7 @@ export function DetectorComparison() {
           build={buildRoc}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={budget}
               min={0}

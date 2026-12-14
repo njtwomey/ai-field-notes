@@ -127,7 +127,7 @@ export function SplineActivation() {
       width="fill"
       height="auto"
       title="A learnable spline activation"
-      caption="Each ink point is one coefficient $c_i$, drawn at its Greville abscissa $\xi_i$ (for cubic splines the outermost lie beyond $[-1, 1]$, on the extended grid); drag it up or down to reshape $\phi$. Only the $k + 1$ grid intervals under its B-spline move: four for cubic splines, two for linear ones. Linear splines give the piecewise-linear activations of deep spline networks; with an even $G$, setting the coefficients to $\max(0, \xi_i)$ gives a ReLU. Change the grid size $G$ or the degree: the spline is refitted by least squares, which is how a KAN extends the grid of a trained edge. Raise the base weight to add the SiLU term that a KAN keeps beside the spline."
+      caption="Each green point is one coefficient $c_i$, drawn at its Greville abscissa $\xi_i$ (for cubic splines the outermost lie beyond $[-1, 1]$, on the extended grid); drag it up or down to reshape $\phi$. Only the $k + 1$ grid intervals under its B-spline move: four for cubic splines, two for linear ones. Linear splines give the piecewise-linear activations of deep spline networks; with an even $G$, setting the coefficients to $\max(0, \xi_i)$ gives a ReLU. Change the grid size $G$ or the degree: the spline is refitted by least squares, which is how a KAN extends the grid of a trained edge. Raise the base weight to add the SiLU term that a KAN keeps beside the spline."
       controls={
         <>
           <NumberField
@@ -169,7 +169,7 @@ export function SplineActivation() {
             <DraggablePoints
               points={handlePoints}
               labels={handlePoints.map((_, i) => `c${i}`)}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               constrainEach={(i) => chain(alongAxis('y', xi[i] ?? 0), inBox(xRange, [-2, 2]))}
               onChange={(pts) => {
                 const i = pts.findIndex((p, j) => p !== handlePoints[j])

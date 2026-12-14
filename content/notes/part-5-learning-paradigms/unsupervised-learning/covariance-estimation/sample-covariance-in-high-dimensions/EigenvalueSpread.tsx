@@ -188,6 +188,7 @@ export function EigenvalueSpread() {
           build={buildHistogram}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={spike}
               min={0.2}

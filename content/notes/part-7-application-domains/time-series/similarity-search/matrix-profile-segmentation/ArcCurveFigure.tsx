@@ -130,7 +130,16 @@ export function ArcCurveFigure() {
           narrowAspect={2.2}
           build={buildSeries}
           overlay={
-            <DraggableLine axis="x" value={change} onChange={setChange} min={120} max={480} step={1} label="change" />
+            <DraggableLine
+              colour={tk.tab3}
+              axis="x"
+              value={change}
+              onChange={setChange}
+              min={120}
+              max={480}
+              step={1}
+              label="change"
+            />
           }
         />
         <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildArcs} />

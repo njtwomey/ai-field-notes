@@ -293,7 +293,7 @@ export function RandomProjectionExplorer() {
         { label: 'evaluated pairs', value: String(at.ratios.length) },
         { label: `$k$ for $\\varepsilon = 0.25$ ($n = ${n}$)`, value: String(johnsonLindenstraussDimension(n, 0.25)) },
       ]}
-      caption="Top left: the ratio of each pair's squared distance after projection to its squared distance before, over all pairs, against the target dimension $k$: the 2.5%–97.5% quantile band (shaded blue), the median (blue line) and the smallest and largest ratios (blue dots), with the Johnson–Lindenstrauss envelope $1 \pm \varepsilon(k, n)$ (ink, dashed). Drag the vertical line to set $k$ for the ratio histogram (bottom left). Bottom right: the worst-case distortion $1 + \max |\text{ratio} - 1|$ (orange) against the bound $1 + \varepsilon$ (ink, dashed). Top right: the target dimension $k$ the lemma requires as a function of $n$ for $\varepsilon \in \{0.1, 0.25, 0.5\}$ (green, yellow, pink), with the current $n$ as ink diamonds; it grows as $\log n$."
+      caption="Top left: the ratio of each pair's squared distance after projection to its squared distance before, over all pairs, against the target dimension $k$: the 2.5%–97.5% quantile band (shaded blue), the median (blue line) and the smallest and largest ratios (blue dots), with the Johnson–Lindenstrauss envelope $1 \pm \varepsilon(k, n)$ (ink, dashed). Drag the purple vertical line to set $k$ for the ratio histogram (bottom left). Bottom right: the worst-case distortion $1 + \max |\text{ratio} - 1|$ (orange) against the bound $1 + \varepsilon$ (ink, dashed). Top right: the target dimension $k$ the lemma requires as a function of $n$ for $\varepsilon \in \{0.1, 0.25, 0.5\}$ (green, amber, pink), with the current $n$ as ink diamonds; it grows as $\log n$."
     >
       <div className="grid gap-3 md:grid-cols-[3fr_2fr]">
         <ResponsiveChart
@@ -301,7 +301,16 @@ export function RandomProjectionExplorer() {
           aspect={1.5}
           build={buildRatios}
           overlay={
-            <DraggableLine axis="x" value={k} onChange={setKClamped} min={4} max={600} step={1} label={`k = ${k}`} />
+            <DraggableLine
+              colour={tk.tab6}
+              axis="x"
+              value={k}
+              onChange={setKClamped}
+              min={4}
+              max={600}
+              step={1}
+              label={`k = ${k}`}
+            />
           }
         />
         <ResponsiveChart className="min-w-0" aspect={1} build={buildDimension} />

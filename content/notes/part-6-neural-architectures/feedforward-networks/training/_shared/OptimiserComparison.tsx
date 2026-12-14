@@ -162,7 +162,7 @@ export function OptimiserComparison({
       width="fill"
       height="auto"
       title="Optimisers on three surfaces"
-      caption={`Left: $\\log_{10}(L + 0.01)$ over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale; losses below $10^{-12}$, round-off at the minimum, leave a gap. The valley is $L = \\tfrac{1}{2}(x^2 + ${KAPPA} y^2)$, with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size $\\eta$, and momentum and Nesterov the coefficient $\\beta$ (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp ($\\rho = 0.9$) and Adam ($\\beta_1 = 0.9$, $\\beta_2 = 0.999$)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size $\\alpha$. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
+      caption={`Left: $\\log_{10}(L + 0.01)$ over the parameters, with each optimiser's path from the same start; drag the blue start point to move it. Right: the loss per step on a log scale; losses below $10^{-12}$, round-off at the minimum, leave a gap. The valley is $L = \\tfrac{1}{2}(x^2 + ${KAPPA} y^2)$, with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size $\\eta$, and momentum and Nesterov the coefficient $\\beta$ (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp ($\\rho = 0.9$) and Adam ($\\beta_1 = 0.9$, $\\beta_2 = 0.999$)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size $\\alpha$. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -239,7 +239,7 @@ export function OptimiserComparison({
             <DraggablePoints
               points={[start]}
               labels={['start']}
-              colour={tokens.fg}
+              colour={tokens.tab0}
               constrain={inBox(surface.xRange, surface.yRange)}
               onChange={(pts) => {
                 const p = pts[0]

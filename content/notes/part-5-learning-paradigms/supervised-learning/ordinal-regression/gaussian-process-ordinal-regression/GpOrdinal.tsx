@@ -151,6 +151,7 @@ export function GpOrdinal() {
               <>
                 {b.map((v, j) => (
                   <DraggableLine
+                    colour={t.tab0}
                     key={j}
                     axis="y"
                     value={v}

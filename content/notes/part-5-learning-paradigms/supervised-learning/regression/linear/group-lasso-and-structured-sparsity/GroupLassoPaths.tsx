@@ -71,6 +71,7 @@ export function GroupLassoPaths() {
   const lasso = groupStatus(paths.lasso, k)
   const line = (
     <DraggableLine
+      colour={t.tab4}
       axis="x"
       value={logs[k]}
       onChange={(x) => set({ index: nearest(logs, x) })}

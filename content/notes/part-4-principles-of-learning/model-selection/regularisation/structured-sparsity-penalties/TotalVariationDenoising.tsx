@@ -175,6 +175,7 @@ export function TotalVariationDenoising() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={LOG_LAMBDAS[j]}
               onChange={(x) => set({ logLambda: Math.max(-1, Math.min(3, Math.round(x * 10) / 10)) })}

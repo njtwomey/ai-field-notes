@@ -192,7 +192,7 @@ export function HeterophilySweep() {
           />
         </>
       }
-      caption={`Two classes of ${BLOCK} nodes in a contextual stochastic block model: each node expects $d$ neighbours, a share $h$ of them in its own class, and carries two features whose class means differ by the feature signal. Three logistic regressions are fitted on the labelled nodes: on the node's own features (no edges), on the mean over the node and its neighbours (a linear GCN layer), and on the node's own features next to its neighbours' mean (H2GCN's separation of ego and neighbours). Left: every node at the chosen $h$, along the class-difference direction, its own value $u$ against its neighbours' mean $m$, coloured by class; the dashed line $u + d\\,m = 0$ is the only boundary the GCN mean can draw. Right: test accuracy against $h$, averaged over three graphs (solid), and the accuracy the formula of the note predicts when every node has degree exactly $d$ (dashed). The GCN mean is worst near $h = (d - 1)/(2d)$, where a node's own value and its neighbours' cancel; the separated model never falls below the features-only model. Drag the vertical line or use the slider to set $h$.`}
+      caption={`Two classes of ${BLOCK} nodes in a contextual stochastic block model: each node expects $d$ neighbours, a share $h$ of them in its own class, and carries two features whose class means differ by the feature signal. Three logistic regressions are fitted on the labelled nodes: on the node's own features (no edges), on the mean over the node and its neighbours (a linear GCN layer), and on the node's own features next to its neighbours' mean (H2GCN's separation of ego and neighbours). Left: every node at the chosen $h$, along the class-difference direction, its own value $u$ against its neighbours' mean $m$, coloured by class; the dashed line $u + d\\,m = 0$ is the only boundary the GCN mean can draw. Right: test accuracy against $h$, averaged over three graphs (solid), and the accuracy the formula of the note predicts when every node has degree exactly $d$ (dashed). The GCN mean is worst near $h = (d - 1)/(2d)$, where a node's own value and its neighbours' cancel; the separated model never falls below the features-only model. Drag the amber vertical line or use the slider to set $h$.`}
       readouts={[
         { label: 'measured edge homophily', value: formatNumber(current.measured) },
         ...VIEWS.map((v) => ({ label: VIEW_NAMES[v], value: percent(current.accuracy[v]) })),
@@ -207,6 +207,7 @@ export function HeterophilySweep() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={homophily}
               onChange={(v) => set({ homophily: v })}

@@ -338,6 +338,7 @@ export function NaturalGradientBoosting() {
         build={buildData}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={values.query}
             onChange={(v) => set({ query: v })}

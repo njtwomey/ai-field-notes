@@ -161,6 +161,7 @@ export function BestOfNVersusVoting() {
           build={buildAccuracy}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={n}
               onChange={(v) => set({ n: v })}

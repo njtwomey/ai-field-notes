@@ -165,13 +165,14 @@ export function LeaderboardAttack() {
         </>
       }
       readouts={readouts}
-      caption={`A holdout of $n$ random binary labels and $k$ submissions of random label vectors, each with true loss exactly $\\tfrac{1}{2}$. After each submission $t$ the attacker submits the majority vote of the submissions it has kept: against the full-precision leaderboard, those scored at loss $\\tfrac{1}{2}$ or less; against the Ladders, those that moved the leaderboard; against Thresholdout, those whose answer was $\\tfrac{1}{2}$ or less. Solid lines, one colour per leaderboard: what each leaderboard reports for the vote. Thin lines in the same colour: the vote's loss on $n$ fresh labels, the truth, whose expectation is $\\tfrac{1}{2}$ (grey, dashed). The full-precision report falls like $\\tfrac{1}{2} - c\\sqrt{t/n}$ while the fresh loss stays at $\\tfrac{1}{2}$; the Ladder's report stays within about $\\eta$ of $\\tfrac{1}{2}$. Every leaderboard sees the same holdout and the same submissions. Drag the vertical line to read off one submission.`}
+      caption={`A holdout of $n$ random binary labels and $k$ submissions of random label vectors, each with true loss exactly $\\tfrac{1}{2}$. After each submission $t$ the attacker submits the majority vote of the submissions it has kept: against the full-precision leaderboard, those scored at loss $\\tfrac{1}{2}$ or less; against the Ladders, those that moved the leaderboard; against Thresholdout, those whose answer was $\\tfrac{1}{2}$ or less. Solid lines, one colour per leaderboard: what each leaderboard reports for the vote. Thin lines in the same colour: the vote's loss on $n$ fresh labels, the truth, whose expectation is $\\tfrac{1}{2}$ (grey, dashed). The full-precision report falls like $\\tfrac{1}{2} - c\\sqrt{t/n}$ while the fresh loss stays at $\\tfrac{1}{2}$; the Ladder's report stays within about $\\eta$ of $\\tfrac{1}{2}$. Every leaderboard sees the same holdout and the same submissions. Drag the amber vertical line to read off one submission.`}
     >
       <ResponsiveChart
         aspect={720 / 280}
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={t}
             onChange={(x) => setPicked(Math.min(shownK, Math.max(1, Math.round(x))))}

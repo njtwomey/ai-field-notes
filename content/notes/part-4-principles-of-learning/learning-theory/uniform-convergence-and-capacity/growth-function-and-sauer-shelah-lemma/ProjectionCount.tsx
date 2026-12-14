@@ -178,7 +178,7 @@ export function ProjectionCount() {
             <DraggablePoints
               points={points}
               constrain={IN_BOX}
-              colour={t.fg}
+              colour={t.tab3}
               labels={points.map((_, i) => `${i + 1}`)}
               onChange={(pts) =>
                 setMoved((m) => [

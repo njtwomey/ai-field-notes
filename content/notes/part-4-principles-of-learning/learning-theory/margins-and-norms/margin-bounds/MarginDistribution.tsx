@@ -261,6 +261,7 @@ export function MarginDistribution() {
           build={buildMargins}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={gamma}
               onChange={(v) => set({ gamma: v })}

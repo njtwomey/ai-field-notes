@@ -241,6 +241,7 @@ export function AicAgainstTruth() {
           build={buildDeviance}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={state.degree}
               onChange={(v) => set({ degree: Math.max(0, Math.min(10, Math.round(v))) })}

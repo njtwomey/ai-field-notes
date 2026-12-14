@@ -231,6 +231,7 @@ export function MethodComparison() {
         build={buildSweep}
         overlay={
           <DraggableLine
+            colour={t.tab5}
             axis="x"
             value={angle}
             onChange={(x) => set({ angle: Math.min(90, Math.max(0, Math.round(x / 5) * 5)) })}

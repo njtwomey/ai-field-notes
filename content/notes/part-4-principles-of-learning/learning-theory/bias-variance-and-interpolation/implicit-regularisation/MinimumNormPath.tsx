@@ -181,7 +181,7 @@ export function MinimumNormPath() {
               <DraggablePoints
                 points={[x]}
                 constrain={HANDLE}
-                colour={tk.fg}
+                colour={tk.tab2}
                 labels={['x']}
                 onChange={(p) => {
                   const q = p[0]

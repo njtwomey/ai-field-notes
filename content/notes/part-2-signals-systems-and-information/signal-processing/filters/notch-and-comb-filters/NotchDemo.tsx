@@ -150,6 +150,7 @@ export function NotchDemo() {
           build={freq}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={values.f0}
               onChange={(v) => set({ f0: Math.round(v) })}

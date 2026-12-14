@@ -265,6 +265,7 @@ export function LruRing() {
           overlay={
             <>
               <DraggableLine
+                colour={tk.tab4}
                 axis="x"
                 value={rMin}
                 onChange={(v) => set({ rMin: snap(v, 0.001) })}
@@ -273,6 +274,7 @@ export function LruRing() {
                 step={0.001}
               />
               <DraggableLine
+                colour={tk.tab4}
                 axis="x"
                 value={rMax}
                 onChange={(v) => set({ rMax: snap(v, 0.0001) })}

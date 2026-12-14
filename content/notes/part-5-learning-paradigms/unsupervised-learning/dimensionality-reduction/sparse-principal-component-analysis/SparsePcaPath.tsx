@@ -179,6 +179,7 @@ export function SparsePcaPath() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={fig.alpha}
               onChange={(x) => set({ alpha: Math.min(0.95, Math.max(0, Math.round(x * 100) / 100)) })}

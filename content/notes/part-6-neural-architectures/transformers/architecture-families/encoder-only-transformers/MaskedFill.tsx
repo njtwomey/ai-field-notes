@@ -178,7 +178,7 @@ export function MaskedFill() {
             max={CONTEXT - 1}
             step={1}
             label="hidden position"
-            colour={t.fg}
+            colour={t.tab2}
           />
         }
       />

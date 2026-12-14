@@ -128,6 +128,7 @@ export function KnnDensity() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={x0}
             min={DOMAIN[0]}

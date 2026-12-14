@@ -110,6 +110,7 @@ export function DisentanglementScores() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab6}
             axis="x"
             value={DEGREES[at]}
             onChange={(v) => set({ angle: Math.max(0, Math.min(90, Math.round(v / 7.5) * 7.5)) })}

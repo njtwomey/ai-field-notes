@@ -393,7 +393,7 @@ export function ConstrainedExplorer({
                 const p = pts[0]
                 if (p) setT(snapTo(nearestT(a.ts, a.points, p), tStep))
               }}
-              colour={tokens.fg}
+              colour={tokens.tab3}
               labels={['point on the constraint']}
             />
           }
@@ -404,6 +404,7 @@ export function ConstrainedExplorer({
             build={buildProfile}
             overlay={
               <DraggableLine
+                colour={tokens.tab3}
                 axis="x"
                 value={t}
                 onChange={setT}
@@ -488,6 +489,7 @@ export function SensitivityPanel({
       build={build}
       overlay={
         <DraggableLine
+          colour={tokens.tab3}
           axis="x"
           value={c}
           onChange={param.set}

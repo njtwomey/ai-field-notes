@@ -131,7 +131,7 @@ export function TiedDepth() {
             max={MAX_DEPTH}
             step={1}
             label="depth $T$"
-            colour={t.fg}
+            colour={t.tab2}
           />
         }
       />

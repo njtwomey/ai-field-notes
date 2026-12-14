@@ -71,7 +71,7 @@ export function DbscanExplorer() {
       width="fill"
       height="auto"
       title="DBSCAN on two moons with background noise"
-      caption="A point is a core point when its $\varepsilon$-ball holds at least minPts points, itself included. Clusters are the core points linked through overlapping balls, plus the border points they reach; everything else is noise. Points are coloured by cluster, with noise in grey. Drag the dashed ink $\varepsilon$-ball to count the points around any location. Too small an $\varepsilon$ breaks the moons into fragments and labels most points noise; too large an $\varepsilon$ merges the moons."
+      caption="A point is a core point when its $\varepsilon$-ball holds at least minPts points, itself included. Clusters are the core points linked through overlapping balls, plus the border points they reach; everything else is noise. Points are coloured by cluster, with noise in grey. Drag the purple centre of the dashed ink $\varepsilon$-ball to count the points around any location. Too small an $\varepsilon$ breaks the moons into fragments and labels most points noise; too large an $\varepsilon$ merges the moons."
       controls={
         <>
           <NumberField
@@ -109,7 +109,7 @@ export function DbscanExplorer() {
           <DraggablePoints
             points={[probe]}
             place
-            colour={t.fg}
+            colour={t.tab6}
             labels={['ε-ball centre']}
             onChange={(pts) => {
               const p = pts[0]

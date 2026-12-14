@@ -147,6 +147,7 @@ export function SoftLogicMap() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={wPrior}
             onChange={(x) => set({ wPrior: Math.round(x * 100) / 100 })}

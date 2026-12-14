@@ -149,7 +149,7 @@ export function ArdSurface() {
                 const p = pts[0]
                 if (p) set({ log1: snap(p[0]), log2: snap(p[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab0}
               labels={['(ℓ₁, ℓ₂)']}
             />
           }

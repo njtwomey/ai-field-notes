@@ -128,6 +128,7 @@ export function ThresholdLosses() {
             <>
               {theta.map((v, j) => (
                 <DraggableLine
+                  colour={t.tab3}
                   key={j}
                   axis="x"
                   value={v}

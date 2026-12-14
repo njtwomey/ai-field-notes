@@ -65,7 +65,7 @@ export function ScalingDemo() {
     (x: number) => set({ logD: Math.min(MAX_LOG_D, Math.max(0, Math.round(Math.log2(Math.max(x, 1))))) }),
     [set],
   )
-  const dLine = <DraggableLine axis="x" value={d} onChange={onDrag} min={1} max={MAX_D} label="$d$" colour={tk.fg} />
+  const dLine = <DraggableLine axis="x" value={d} onChange={onDrag} min={1} max={MAX_D} label="$d$" colour={tk.tab2} />
 
   const rawChart = useCallback(
     (fig: Figure) =>

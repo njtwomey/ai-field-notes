@@ -205,6 +205,7 @@ export function AggregatorSweep() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab5}
             axis="x"
             value={grid[index]}
             min={grid[0]}

@@ -150,6 +150,7 @@ export function LooShortcut() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.logLambda}
               onChange={(v) =>

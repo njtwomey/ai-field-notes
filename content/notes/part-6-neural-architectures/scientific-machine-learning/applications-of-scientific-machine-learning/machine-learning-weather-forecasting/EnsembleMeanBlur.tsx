@@ -151,6 +151,7 @@ export function EnsembleMeanBlur() {
         build={buildPaths}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={lead}
             onChange={(v) => seek(Math.min(run.times.length - 1, Math.max(0, Math.round(v / 0.05))))}
@@ -167,6 +168,7 @@ export function EnsembleMeanBlur() {
         build={buildErrors}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={lead}
             onChange={(v) => seek(Math.min(run.times.length - 1, Math.max(0, Math.round(v / 0.05))))}

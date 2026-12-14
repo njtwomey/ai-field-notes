@@ -177,6 +177,7 @@ export function GatedDecayExplorer() {
           build={buildTop}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={burst}
               min={0}

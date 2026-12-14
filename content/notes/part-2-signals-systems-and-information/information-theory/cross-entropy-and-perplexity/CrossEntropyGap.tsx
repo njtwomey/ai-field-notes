@@ -88,7 +88,16 @@ export function CrossEntropyGap() {
           narrowAspect={1.5}
           build={buildCurve}
           overlay={
-            <DraggableLine axis="x" value={temperature} onChange={setT} min={0.25} max={4} step={0.05} label="$T$" />
+            <DraggableLine
+              colour={tokens.tab2}
+              axis="x"
+              value={temperature}
+              onChange={setT}
+              min={0.25}
+              max={4}
+              step={0.05}
+              label="$T$"
+            />
           }
         />
       </div>

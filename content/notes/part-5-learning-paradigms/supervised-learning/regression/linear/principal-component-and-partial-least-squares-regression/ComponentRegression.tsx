@@ -170,7 +170,7 @@ export function ComponentRegression() {
             <DraggablePoints
               points={[w]}
               labels={['true coefficients w']}
-              colour={t.fg}
+              colour={t.tab3}
               constrain={onCircle([0, 0], RADIUS)}
               onChange={(p) => {
                 const q = p[0]

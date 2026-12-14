@@ -177,6 +177,7 @@ export function DemonstrationLookup() {
           build={buildTrace}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={position}
               min={2}

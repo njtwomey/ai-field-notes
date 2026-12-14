@@ -128,6 +128,7 @@ export function KlBounds() {
           overlay={
             <>
               <DraggableLine
+                colour={t.tab1}
                 axis="x"
                 value={pv}
                 onChange={(x) => set({ p: snap(x, 0.01, 0.01, 0.99) })}
@@ -137,6 +138,7 @@ export function KlBounds() {
                 label="$\hat{p}$"
               />
               <DraggableLine
+                colour={t.tab1}
                 axis="y"
                 value={lv}
                 onChange={(y) => set({ level: snap(y, 0.01, 0.5, 12) })}

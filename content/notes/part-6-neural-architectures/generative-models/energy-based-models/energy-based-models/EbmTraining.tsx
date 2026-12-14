@@ -288,6 +288,7 @@ export function EbmTraining() {
           build={buildLoss}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={it}
               onChange={(v) => {

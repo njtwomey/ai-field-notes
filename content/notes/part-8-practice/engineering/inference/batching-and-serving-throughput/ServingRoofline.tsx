@@ -102,6 +102,7 @@ export function ServingRoofline() {
 
   const batchLine = (
     <DraggableLine
+      colour={t.tab2}
       axis="x"
       value={values.batch}
       onChange={(v) => set({ batch: Math.round(v) })}

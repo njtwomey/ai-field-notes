@@ -167,6 +167,7 @@ export function SelfTrainingRounds() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="y"
             value={tau}
             onChange={(v) => set({ tau: Math.round(Math.min(0.999, Math.max(0.5, v)) * 1000) / 1000 })}

@@ -176,7 +176,18 @@ export function HippoMemory() {
           aspect={2.25}
           narrowAspect={1.4}
           build={buildTop}
-          overlay={<DraggableLine axis="x" value={t} onChange={goTo} min={T_MIN} max={1} step={T_STEP} label="$t$" />}
+          overlay={
+            <DraggableLine
+              colour={tk.tab2}
+              axis="x"
+              value={t}
+              onChange={goTo}
+              min={T_MIN}
+              max={1}
+              step={T_STEP}
+              label="$t$"
+            />
+          }
         />
         <ResponsiveChart aspect={4.5} narrowAspect={2.8} build={buildBottom} />
       </div>

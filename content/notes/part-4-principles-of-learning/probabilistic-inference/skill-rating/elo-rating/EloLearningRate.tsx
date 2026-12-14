@@ -138,6 +138,7 @@ export function EloLearningRate() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="y"
             value={state.after}
             span={[JUMP_AT, N]}

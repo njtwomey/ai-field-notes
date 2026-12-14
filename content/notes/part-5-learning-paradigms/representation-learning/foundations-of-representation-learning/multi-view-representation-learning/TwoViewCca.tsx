@@ -172,7 +172,7 @@ export function TwoViewCca() {
             <DraggablePoints
               points={[[R * w[0], R * w[1]]]}
               labels={['tip of your direction w']}
-              colour={t.fg}
+              colour={t.tab1}
               constrain={onCircle([0, 0], R)}
               onChange={(pts) => {
                 const p = pts[0]

@@ -344,7 +344,7 @@ export function MahalanobisExplorer() {
                     const p = pts[0]
                     if (p) setPointA([p[0], p[1]])
                   }}
-                  colour={tk.fg}
+                  colour={tk.tab7}
                   labels={['point A']}
                 />
                 <DraggablePoints

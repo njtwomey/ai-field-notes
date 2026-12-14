@@ -130,6 +130,7 @@ export function RidgeSelection() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={LOGS[i]}
               onChange={(x) => set({ index: nearest(LOGS, x) })}

@@ -119,6 +119,7 @@ export function Planner() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={values.n}
             onChange={(v) => set({ n: Math.min(N_MAX, Math.max(N_MIN, Math.round(v))) })}

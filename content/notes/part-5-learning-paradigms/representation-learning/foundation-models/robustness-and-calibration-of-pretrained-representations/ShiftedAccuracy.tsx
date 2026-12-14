@@ -193,6 +193,7 @@ export function ShiftedAccuracy() {
           build={buildAccuracy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={at}
               onChange={(x) => set({ at: Math.min(MAX_SHIFT, Math.max(0, Math.round(x / STEP) * STEP)) })}

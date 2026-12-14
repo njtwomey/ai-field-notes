@@ -94,6 +94,7 @@ export function TailsExplorer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={state.cut}
             onChange={(cut) => set({ cut })}

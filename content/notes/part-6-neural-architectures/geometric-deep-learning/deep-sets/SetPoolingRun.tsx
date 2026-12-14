@@ -201,6 +201,7 @@ export function SetPoolingRun() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={size}
               onChange={(v) => set({ size: Math.min(TEST_MAX, Math.max(1, Math.round(v))) })}

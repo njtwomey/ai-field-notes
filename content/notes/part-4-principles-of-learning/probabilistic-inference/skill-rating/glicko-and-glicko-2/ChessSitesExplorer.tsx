@@ -528,6 +528,7 @@ export function ChessSitesExplorer() {
             build={buildTrajectory}
             overlay={
               <DraggableLine
+                colour={tk.tab3}
                 axis="x"
                 value={played}
                 min={0}

@@ -167,6 +167,7 @@ export function RidgeHyperDescent() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab0}
             axis="x"
             value={10 ** start}
             onChange={(v) => set({ start: snap(Math.log10(v)) })}

@@ -120,6 +120,7 @@ export function PercentageAsymmetry() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={tk.tab5}
               axis="x"
               value={f}
               onChange={(x) => set({ forecast: Math.round(Math.min(300, Math.max(0, x))) })}

@@ -252,6 +252,7 @@ export function LabelSpaceShift() {
           build={buildHistogram}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={threshold}
               onChange={(x) => set({ threshold: Math.min(1, Math.max(0.34, Math.round(x * 100) / 100)) })}

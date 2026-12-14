@@ -136,7 +136,7 @@ export function PcaProjectionExplorer() {
         { label: 'PC1 score of query q', value: score.toFixed(3) },
         { label: 'reconstruction error $\\lVert q - \\hat{q} \\rVert_2$', value: reconstructionError.toFixed(3) },
       ]}
-      caption="200 points (grey) from a Gaussian whose spread and orientation the controls set. The principal component arrows (green for PC1, yellow for PC2) run two standard deviations along each eigenvector from the sample mean. Drag the query point $q$: its orthogonal projection onto PC1, the one-component reconstruction $\hat{q}$ (orange diamond), joins $q$ by the dashed orange residual. As the spread ratio approaches 1 (isotropic data), the explained variance ratio of PC1 approaches 0.5 and the axes lose any preferred direction."
+      caption="200 points (grey) from a Gaussian whose spread and orientation the controls set. The principal component arrows (green for PC1, amber for PC2) run two standard deviations along each eigenvector from the sample mean. Drag the blue query point $q$: its orthogonal projection onto PC1, the one-component reconstruction $\hat{q}$ (orange diamond), joins $q$ by the dashed orange residual. As the spread ratio approaches 1 (isotropic data), the explained variance ratio of PC1 approaches 0.5 and the axes lose any preferred direction."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart
@@ -146,7 +146,7 @@ export function PcaProjectionExplorer() {
             <DraggablePoints
               points={[query]}
               constrain={inPlot}
-              colour={tk.fg}
+              colour={tk.tab0}
               labels={['query q']}
               onChange={(pts) => {
                 const p = pts[0]

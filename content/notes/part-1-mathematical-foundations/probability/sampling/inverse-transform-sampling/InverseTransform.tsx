@@ -146,6 +146,7 @@ export function InverseTransform() {
           build={buildCdf}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="y"
               value={u}
               onChange={(v) => set({ u: v })}

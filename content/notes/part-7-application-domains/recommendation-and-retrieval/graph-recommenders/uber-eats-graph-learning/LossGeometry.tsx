@@ -102,6 +102,7 @@ export function LossGeometry() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={sv}
               onChange={(v) => set({ sv: snap(v) })}
@@ -111,6 +112,7 @@ export function LossGeometry() {
               label="$v$"
             />
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={sl}
               onChange={(v) => set({ sl: snap(v) })}
@@ -120,6 +122,7 @@ export function LossGeometry() {
               label="$l$"
             />
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={sn}
               onChange={(v) => set({ sn: snap(v) })}

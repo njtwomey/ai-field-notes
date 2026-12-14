@@ -269,7 +269,7 @@ export function LaplacianBoundary() {
               <DraggablePoints
                 points={[probe]}
                 labels={['new point']}
-                colour={t.fg}
+                colour={t.tab2}
                 onChange={(pts) => {
                   const q = pts[0]
                   if (q) setProbe([q[0], q[1]])

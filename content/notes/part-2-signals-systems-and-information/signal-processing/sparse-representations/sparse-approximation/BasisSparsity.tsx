@@ -238,6 +238,7 @@ export function BasisSparsity() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={s}
               onChange={(v) => set({ s: v })}

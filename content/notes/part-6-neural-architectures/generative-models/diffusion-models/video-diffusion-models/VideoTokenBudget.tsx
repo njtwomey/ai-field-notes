@@ -154,6 +154,7 @@ export function VideoTokenBudget() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={values.seconds}
             onChange={(v) => set({ seconds: Math.max(0.25, Math.round(v * 4) / 4) })}

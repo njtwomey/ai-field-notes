@@ -183,7 +183,7 @@ export function HaltingSteps() {
             max={1}
             step={0.005}
             label="threshold $1 - \varepsilon$"
-            colour={t.fg}
+            colour={t.tab3}
           />
         }
       />

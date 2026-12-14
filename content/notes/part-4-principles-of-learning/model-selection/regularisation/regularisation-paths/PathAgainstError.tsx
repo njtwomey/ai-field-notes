@@ -185,6 +185,7 @@ export function PathAgainstError() {
     Number(Math.max(LOG_MIN, Math.min(LOG_MAX, LOG_MIN + Math.round((v - LOG_MIN) / STEP) * STEP)).toFixed(4))
   const handle = (
     <DraggableLine
+      colour={t.tab3}
       axis="x"
       value={state.logLambda}
       onChange={(v) => set({ logLambda: snap(v) })}

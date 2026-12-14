@@ -103,7 +103,16 @@ export function EntropyExplorer() {
           narrowAspect={1.5}
           build={buildCoin}
           overlay={
-            <DraggableLine axis="x" value={values.p} onChange={setP} min={0.01} max={0.99} step={0.01} label="$p$" />
+            <DraggableLine
+              colour={tokens.tab2}
+              axis="x"
+              value={values.p}
+              onChange={setP}
+              min={0.01}
+              max={0.99}
+              step={0.01}
+              label="$p$"
+            />
           }
         />
         <ResponsiveChart aspect={1.2} narrowAspect={1.5} build={buildCategorical} />

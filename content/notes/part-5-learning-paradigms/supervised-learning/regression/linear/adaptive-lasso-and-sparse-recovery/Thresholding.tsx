@@ -102,6 +102,7 @@ export function Thresholding() {
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab5}
               axis="x"
               value={values.lambda}
               onChange={(x) => set({ lambda: Math.min(3, Math.max(0.1, Math.round(x / 0.05) * 0.05)) })}

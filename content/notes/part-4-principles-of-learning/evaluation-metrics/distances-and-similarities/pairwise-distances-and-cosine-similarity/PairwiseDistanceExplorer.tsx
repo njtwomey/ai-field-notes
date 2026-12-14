@@ -276,7 +276,7 @@ export function PairwiseDistanceExplorer() {
                   const p = pts[0]
                   if (p) setQuery([p[0], p[1]])
                 }}
-                colour={tk.fg}
+                colour={tk.tab1}
                 labels={['query q']}
               />
             }

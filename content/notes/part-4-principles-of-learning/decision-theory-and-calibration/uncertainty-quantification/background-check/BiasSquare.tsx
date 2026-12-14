@@ -126,7 +126,7 @@ export function BiasSquare() {
     <DraggablePoints
       points={[[state.mu0, state.mu1]]}
       constrain={HANDLE}
-      colour={t.fg}
+      colour={t.tab0}
       labels={['bias']}
       onChange={(pts) => {
         const p = pts[0]

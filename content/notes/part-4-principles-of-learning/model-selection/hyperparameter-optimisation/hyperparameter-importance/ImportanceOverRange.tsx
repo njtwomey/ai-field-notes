@@ -117,7 +117,7 @@ export function ImportanceOverRange() {
       width="fill"
       height="auto"
       title="Hyperparameter importance depends on the range"
-      caption="Left: the cross-validated error of an RBF support vector machine on two iris classes, tabulated on a 21 × 21 grid of $\log_{10} C$ and $\log_{10} \gamma$. Drag the two ink corners of the ink box to choose the range over which importance is measured. Right: the marginal error of each hyperparameter ($C$ blue, $\gamma$ orange), averaged over the other inside the box. The readouts give the fraction of the variance of the error inside the box explained by each main effect and by the interaction, from the exact functional ANOVA of the table. Over the whole grid the cliff at large $\gamma$ dominates and $\gamma$ explains 95%. Drag the upper $\gamma$ corner to 0 to remove the cliff, or cap the error at its 25% quantile to measure importance among good settings only: the diagonal valley then makes the interaction the largest term."
+      caption="Left: the cross-validated error of an RBF support vector machine on two iris classes, tabulated on a 21 × 21 grid of $\log_{10} C$ and $\log_{10} \gamma$. Drag the two green corners of the ink box to choose the range over which importance is measured. Right: the marginal error of each hyperparameter ($C$ blue, $\gamma$ orange), averaged over the other inside the box. The readouts give the fraction of the variance of the error inside the box explained by each main effect and by the interaction, from the exact functional ANOVA of the table. Over the whole grid the cliff at large $\gamma$ dominates and $\gamma$ explains 95%. Drag the upper $\gamma$ corner to 0 to remove the cliff, or cap the error at its 25% quantile to measure importance among good settings only: the diagonal valley then makes the interaction the largest term."
       controls={<Toggle label="cap at the 25% quantile" value={cap} onChange={(v) => set({ cap: v })} />}
     >
       <div className="flex w-full flex-col gap-3">
@@ -131,14 +131,14 @@ export function ImportanceOverRange() {
                 <DraggablePoints
                   points={[[gLo, cLo]]}
                   constrain={CORNER}
-                  colour={t.fg}
+                  colour={t.tab2}
                   labels={['corner']}
                   onChange={(p) => p[0] && set({ gLo: p[0][0], cLo: p[0][1] })}
                 />
                 <DraggablePoints
                   points={[[gHi, cHi]]}
                   constrain={CORNER}
-                  colour={t.fg}
+                  colour={t.tab2}
                   labels={['corner']}
                   onChange={(p) => p[0] && set({ gHi: p[0][0], cHi: p[0][1] })}
                 />

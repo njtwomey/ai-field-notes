@@ -131,6 +131,7 @@ export function MiBounds() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={mi}
             onChange={(v) => set({ mi: Math.min(8, Math.max(0, Math.round(v * 10) / 10)) })}

@@ -208,6 +208,7 @@ export function CausalLikelihood() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={lag + 0.5}
             onChange={(v) => set({ lag: Math.min(D - 1, Math.max(1, Math.round(v - 0.5))) })}

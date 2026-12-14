@@ -148,7 +148,7 @@ export function IsolationForestFigure() {
                 const p = pts[0]
                 if (p) set({ px: snap(p[0], REGION.x0, REGION.x1), py: snap(p[1], REGION.y0, REGION.y1) })
               }}
-              colour={t.fg}
+              colour={t.tab1}
               labels={['probe']}
             />
           }

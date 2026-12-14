@@ -221,6 +221,7 @@ export function SubbandBreakdown() {
           build={bandsChart}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="y"
               value={bandHz(k)}
               onChange={(hz) => set({ band: Math.max(0, Math.min(r.half, Math.round(hz / (FS / r.K)))) })}

@@ -221,7 +221,7 @@ export function AttentionOnGraph() {
             <DraggablePoints
               points={[[state.ax, state.ay]]}
               constrain={ATTENTION_HANDLE}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['a']}
               onChange={(pts) => {
                 const p = pts[0]

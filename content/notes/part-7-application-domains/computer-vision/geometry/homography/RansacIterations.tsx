@@ -53,7 +53,7 @@ export function RansacIterations() {
       width="fill"
       height="auto"
       title="How many RANSAC samples are enough"
-      caption="The number of random minimal samples $N = \log(1 - p) / \log(1 - w^s)$ needed to draw at least one sample of $s$ inliers with probability $p$, when a fraction $w$ of the correspondences are inliers. Drag the vertical line to set $w$. The cost explodes as $w$ falls, and faster for larger $s$: at $w = 0.3$ and $p = 0.99$ a homography needs about 566 samples and an 8-point fundamental matrix about 70,000."
+      caption="The number of random minimal samples $N = \log(1 - p) / \log(1 - w^s)$ needed to draw at least one sample of $s$ inliers with probability $p$, when a fraction $w$ of the correspondences are inliers. Drag the red vertical line to set $w$. The cost explodes as $w$ falls, and faster for larger $s$: at $w = 0.3$ and $p = 0.99$ a homography needs about 566 samples and an 8-point fundamental matrix about 70,000."
       controls={
         <>
           <NumberField
@@ -88,6 +88,7 @@ export function RansacIterations() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab7}
             axis="x"
             value={values.w}
             onChange={(v) => set({ w: snap(v) })}

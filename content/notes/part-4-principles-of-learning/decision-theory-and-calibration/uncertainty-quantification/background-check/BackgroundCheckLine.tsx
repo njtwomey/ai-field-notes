@@ -250,6 +250,7 @@ export function BackgroundCheckLine() {
                 }}
               />
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={state.probe}
                 onChange={(v) => set({ probe: v })}
@@ -270,7 +271,7 @@ export function BackgroundCheckLine() {
               <DraggablePoints
                 points={[[0, b.mu0]]}
                 constrain={AT_ZERO}
-                colour={t.fg}
+                colour={t.tab3}
                 labels={['μ(0)']}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -280,7 +281,7 @@ export function BackgroundCheckLine() {
               <DraggablePoints
                 points={[[1, b.mu1]]}
                 constrain={AT_ONE}
-                colour={t.fg}
+                colour={t.tab3}
                 labels={['μ(1)']}
                 onChange={(pts) => {
                   const p = pts[0]

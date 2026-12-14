@@ -151,7 +151,7 @@ export function ChaikinSubdivision() {
           <DraggablePoints
             points={points}
             labels={points.map((_, i) => `control point ${i + 1}`)}
-            colour={tokens.fg}
+            colour={tokens.tab2}
             constrain={IN_VIEW}
             onChange={(pts) => setPoints(pts.map((p): Vec2 => [p[0], p[1]]))}
           />

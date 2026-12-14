@@ -147,6 +147,7 @@ export function SkillsPosterior() {
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={u}
               onChange={(v) => {

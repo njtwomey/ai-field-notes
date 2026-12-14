@@ -122,7 +122,7 @@ export function FgsmLinear() {
                 const p = pts[0]
                 if (p) set({ px: snap(p[0]), py: snap(p[1]) })
               }}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['input']}
             />
           }

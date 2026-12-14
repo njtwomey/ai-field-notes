@@ -214,7 +214,7 @@ export function SecantTangent() {
               <DraggablePoints
                 points={[[a + h, fq]]}
                 labels={['Q']}
-                colour={tokens.fg}
+                colour={tokens.tab2}
                 constrain={onGraph(fn.f)}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -224,7 +224,7 @@ export function SecantTangent() {
               <DraggablePoints
                 points={[[a, fa]]}
                 labels={['P']}
-                colour={tokens.fg}
+                colour={tokens.tab2}
                 constrain={onGraph(fn.f, [-2, 2])}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -240,6 +240,7 @@ export function SecantTangent() {
           build={buildQuotient}
           overlay={
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={h}
               onChange={(v) => set({ h: v })}

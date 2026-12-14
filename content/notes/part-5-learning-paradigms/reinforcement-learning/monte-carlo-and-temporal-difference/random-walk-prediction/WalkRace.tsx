@@ -207,6 +207,7 @@ export function WalkRace() {
         build={buildCurves}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="x"
             value={at}
             onChange={(x) => {

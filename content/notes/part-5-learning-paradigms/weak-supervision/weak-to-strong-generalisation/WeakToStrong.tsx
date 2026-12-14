@@ -226,6 +226,7 @@ export function WeakToStrong() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={k}
               onChange={(v) => set({ k: Math.round(Math.min(MAX_K, Math.max(1, v))) })}

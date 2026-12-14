@@ -127,6 +127,7 @@ export function MultiTokenHeads() {
         build={buildLoss}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={heads}
             onChange={(v) => set({ heads: Math.max(1, Math.min(MAX_K, Math.round(v))) })}

@@ -204,6 +204,7 @@ export function TraceWalk() {
         build={buildTraces}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={k}
             onChange={(x) => {

@@ -169,7 +169,7 @@ export function AsppSampling() {
           </ControlPanel>
         </div>
       }
-      caption="Left: a 513 × 513 input (outlined) and its feature map at the chosen output stride, 33 × 33 cells at stride 16 or 65 × 65 at stride 8. Drag the ink point to pick a cell; each ASPP branch is a 3 × 3 convolution whose taps sit a rate of cells apart, drawn in its colour where they land on the map and faded where they land on zero padding. Right: the share of map positions at which all nine taps (ink), only four, or only one land inside the map, for every rate. At stride 16, rate 18 never has all nine taps inside: its 3 × 3 kernel acts as a 2 × 2 or smaller filter everywhere, which is why ASPP adds a global-pooling branch. Halving the stride to 8 and doubling the rates keeps the spans in pixels and the shares about the same."
+      caption="Left: a 513 × 513 input (outlined) and its feature map at the chosen output stride, 33 × 33 cells at stride 16 or 65 × 65 at stride 8. Drag the amber point to pick a cell; each ASPP branch is a 3 × 3 convolution whose taps sit a rate of cells apart, drawn in its colour where they land on the map and faded where they land on zero padding. Right: the share of map positions at which all nine taps (ink), only four, or only one land inside the map, for every rate. At stride 16, rate 18 never has all nine taps inside: its 3 × 3 kernel acts as a 2 × 2 or smaller filter everywhere, which is why ASPP adds a global-pooling branch. Halving the stride to 8 and doubling the rates keeps the spans in pixels and the shares about the same."
     >
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
@@ -181,7 +181,7 @@ export function AsppSampling() {
               <DraggablePoints
                 points={[[values.x, values.y]]}
                 labels={['cell']}
-                colour={t.fg}
+                colour={t.tab3}
                 constrain={KEEP}
                 onChange={(pts) => {
                   const p = pts[0]

@@ -105,6 +105,7 @@ export function LshSCurve() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={near}
               onChange={(v) => set({ near: v })}
@@ -114,6 +115,7 @@ export function LshSCurve() {
               label="near"
             />
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={far}
               onChange={(v) => set({ far: v })}

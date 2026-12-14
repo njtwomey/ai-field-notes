@@ -229,7 +229,7 @@ export function ShapeletSplit() {
         { label: 'accuracy at this split', value: `${correct}/${r.labels.length}` },
         { label: 'shapelet from', value: `series ${r.source + 1}, t = ${r.start}` },
       ]}
-      caption="Class 1 series contain a sharp spike-and-dip, class 0 a smooth bump, each at a random position in noise. The shapelet is the subsequence, searched among two class-1 series, whose distance to every series best separates the classes. Top: three series of each class with their best-matching window highlighted. Bottom: each series placed on the orderline by its distance to the shapelet; the split sends distances below the threshold to class 1. Drag the split to see accuracy and information gain change; change the shapelet length or the noise."
+      caption="Class 1 series contain a sharp spike-and-dip, class 0 a smooth bump, each at a random position in noise. The shapelet is the subsequence, searched among two class-1 series, whose distance to every series best separates the classes. Top: three series of each class with their best-matching window highlighted. Bottom: each series placed on the orderline by its distance to the shapelet; the split sends distances below the threshold to class 1. Drag the green split line to see accuracy and information gain change; change the shapelet length or the noise."
     >
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
@@ -248,6 +248,7 @@ export function ShapeletSplit() {
           build={buildOrderline}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={t}
               min={0}

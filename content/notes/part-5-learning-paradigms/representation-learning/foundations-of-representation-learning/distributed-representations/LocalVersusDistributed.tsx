@@ -166,7 +166,7 @@ export function LocalVersusDistributed() {
               labels={ends.map(
                 (_, j) => `feature ${Math.floor(j / 2) + 1}, ${j % 2 === 0 ? 'first' : 'second'} point of its line`,
               )}
-              colour={t.fg}
+              colour={t.tab0}
               constrain={BOX}
               onChange={(pts) =>
                 setMoved((m) => ({ ...m, lines: { ...m.lines, [n]: pts.map((p): Point2 => [p[0], p[1]]) } }))
@@ -182,7 +182,7 @@ export function LocalVersusDistributed() {
             <DraggablePoints
               points={prototypes}
               labels={prototypes.map((_, j) => `prototype ${j + 1}`)}
-              colour={t.fg}
+              colour={t.tab0}
               constrain={BOX}
               onChange={(pts) =>
                 setMoved((m) => ({ ...m, prototypes: { ...m.prototypes, [n]: pts.map((p): Point2 => [p[0], p[1]]) } }))

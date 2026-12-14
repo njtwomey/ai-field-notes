@@ -223,7 +223,7 @@ export function CovarianceExplorer() {
               <DraggablePoints
                 points={[mu]}
                 labels={['mean']}
-                colour={tk.fg}
+                colour={tk.tab2}
                 onChange={([p]) => {
                   if (p) set({ mx: centre(p[0]), my: centre(p[1]) })
                 }}
@@ -231,7 +231,7 @@ export function CovarianceExplorer() {
               <DraggablePoints
                 points={[tip1]}
                 labels={['axis 1']}
-                colour={tk.fg}
+                colour={tk.tab2}
                 onChange={([p]) => {
                   if (!p) return
                   const d: Vec2 = [p[0] - state.mx, p[1] - state.my]
@@ -241,7 +241,7 @@ export function CovarianceExplorer() {
               <DraggablePoints
                 points={[tip2]}
                 labels={['axis 2']}
-                colour={tk.fg}
+                colour={tk.tab2}
                 onChange={([p]) => {
                   if (!p) return
                   const d: Vec2 = [p[0] - state.mx, p[1] - state.my]

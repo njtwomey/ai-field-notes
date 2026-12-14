@@ -76,6 +76,7 @@ export function KvHeadSweep() {
   }
   const handle = (
     <DraggableLine
+      colour={t.tab2}
       axis="x"
       value={Math.log2(g)}
       onChange={snap}

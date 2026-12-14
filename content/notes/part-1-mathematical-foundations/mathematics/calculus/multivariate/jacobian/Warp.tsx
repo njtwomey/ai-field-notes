@@ -128,7 +128,7 @@ export function Warp() {
             <DraggablePoints
               points={[r.f0]}
               labels={['square']}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               onChange={(pts) => {
                 const p = pts[0]
                 if (p === undefined) return

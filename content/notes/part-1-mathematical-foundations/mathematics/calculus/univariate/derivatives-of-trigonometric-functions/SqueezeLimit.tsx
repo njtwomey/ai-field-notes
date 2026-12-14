@@ -139,7 +139,7 @@ export function SqueezeLimit() {
             <DraggablePoints
               points={[[c, s]]}
               labels={['P']}
-              colour={tokens.fg}
+              colour={tokens.tab3}
               constrain={onCircle([0, 0], 1)}
               onChange={(pts) => {
                 const p = pts[0]
@@ -151,7 +151,18 @@ export function SqueezeLimit() {
         <ResponsiveChart
           square
           build={buildSqueeze}
-          overlay={<DraggableLine axis="x" value={h} onChange={setH} min={H_MIN} max={H_MAX} step={0.01} label="h" />}
+          overlay={
+            <DraggableLine
+              colour={tokens.tab3}
+              axis="x"
+              value={h}
+              onChange={setH}
+              min={H_MIN}
+              max={H_MAX}
+              step={0.01}
+              label="h"
+            />
+          }
         />
       </div>
     </FigureFrame>

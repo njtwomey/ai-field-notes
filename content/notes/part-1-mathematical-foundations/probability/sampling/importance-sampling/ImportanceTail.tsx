@@ -142,6 +142,7 @@ export function ImportanceTail() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={state.t}
             onChange={(t) => set({ t })}

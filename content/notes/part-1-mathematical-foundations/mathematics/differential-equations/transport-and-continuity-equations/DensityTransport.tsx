@@ -250,7 +250,17 @@ export function DensityTransport() {
         <ResponsiveChart
           aspect={1.1}
           build={buildDensity}
-          overlay={<DraggableLine axis="x" value={c} onChange={(v) => set({ c: v })} min={-2} max={2} step={0.05} />}
+          overlay={
+            <DraggableLine
+              colour={tk.tab3}
+              axis="x"
+              value={c}
+              onChange={(v) => set({ c: v })}
+              min={-2}
+              max={2}
+              step={0.05}
+            />
+          }
         />
         <ResponsiveChart aspect={1.1} build={buildField} />
       </div>

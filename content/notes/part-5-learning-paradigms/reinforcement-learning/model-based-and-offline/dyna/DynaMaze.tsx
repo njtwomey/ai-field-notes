@@ -100,7 +100,7 @@ export function DynaMaze() {
       width="fill"
       height="auto"
       title="Dyna-Q on the Dyna maze"
-      caption="The maze of Sutton and Barto (Figure 8.2): 6 by 9 cells, start S on the left, goal G top right, reward 1 on reaching the goal and 0 for every other step, discount 0.95. Both agents act $\varepsilon$-greedily with $\varepsilon = 0.1$ and step size $\alpha = 0.1$. Q-learning is Dyna-Q with $n = 0$. Dyna-Q makes $n$ extra Q-learning updates after every real step, on state-action pairs drawn at random from its model of the transitions seen so far. Top: steps per episode on a log scale. Bottom: the greedy action of the first run in every cell whose value is above 0, after the chosen episode. A cell without an arrow has a value that the goal's reward has not reached yet. Drag the vertical line to choose the episode; episode 0 is before any learning."
+      caption="The maze of Sutton and Barto (Figure 8.2): 6 by 9 cells, start S on the left, goal G top right, reward 1 on reaching the goal and 0 for every other step, discount 0.95. Both agents act $\varepsilon$-greedily with $\varepsilon = 0.1$ and step size $\alpha = 0.1$. Q-learning is Dyna-Q with $n = 0$. Dyna-Q makes $n$ extra Q-learning updates after every real step, on state-action pairs drawn at random from its model of the transitions seen so far. Top: steps per episode on a log scale. Bottom: the greedy action of the first run in every cell whose value is above 0, after the chosen episode. A cell without an arrow has a value that the goal's reward has not reached yet. Drag the green vertical line to choose the episode; episode 0 is before any learning."
       controls={
         <>
           <NumberField
@@ -155,6 +155,7 @@ export function DynaMaze() {
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={episode}
               onChange={(x) => set({ episode: Math.min(total, Math.max(0, Math.round(x))) })}

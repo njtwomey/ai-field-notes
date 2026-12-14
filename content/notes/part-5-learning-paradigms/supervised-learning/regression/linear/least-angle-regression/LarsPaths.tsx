@@ -97,6 +97,7 @@ export function LarsPaths() {
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={shown}
               onChange={(x) => set({ t: Math.min(1, Math.max(0, x / max)) })}

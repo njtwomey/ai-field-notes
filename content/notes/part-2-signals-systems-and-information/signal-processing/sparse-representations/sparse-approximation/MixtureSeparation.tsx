@@ -192,6 +192,7 @@ export function MixtureSeparation() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={s}
               onChange={(v) => set({ s: v })}

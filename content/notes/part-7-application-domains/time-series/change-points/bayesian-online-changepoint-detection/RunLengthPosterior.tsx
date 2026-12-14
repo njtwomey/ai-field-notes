@@ -347,7 +347,15 @@ export function RunLengthPosterior() {
   const timeTools = (
     <>
       <PickTime onPick={seekTo} />
-      <DraggableLine axis="x" value={cursor} onChange={seekTo} min={xRange[0]} max={xRange[1]} label="$t$" />
+      <DraggableLine
+        colour={tk.tab3}
+        axis="x"
+        value={cursor}
+        onChange={seekTo}
+        min={xRange[0]}
+        max={xRange[1]}
+        label="$t$"
+      />
     </>
   )
 

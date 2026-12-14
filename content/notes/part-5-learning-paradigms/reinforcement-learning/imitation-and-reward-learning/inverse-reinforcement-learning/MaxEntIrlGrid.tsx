@@ -209,6 +209,7 @@ export function MaxEntIrlGrid() {
           build={buildWeights}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={k}
               onChange={(x) => seek(Math.max(0, Math.min(n - 1, Math.round(x))))}

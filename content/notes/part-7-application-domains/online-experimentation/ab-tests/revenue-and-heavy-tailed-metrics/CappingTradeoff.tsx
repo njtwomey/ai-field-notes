@@ -128,6 +128,7 @@ export function CappingTradeoff() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={state.share}
             onChange={(x) => set({ share: Math.round(x * 4) / 4 })}

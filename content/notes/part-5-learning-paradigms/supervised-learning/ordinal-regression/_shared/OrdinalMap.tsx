@@ -113,7 +113,7 @@ export function OrdinalMap({ fitted, data: d, resolution, fill, query, setQuery 
             <DraggablePoints
               points={[query]}
               labels={['x']}
-              colour={t.fg}
+              colour={t.tab0}
               constrain={chain(inBox([lo, hi], [lo, hi]))}
               onChange={(p) => {
                 const q = p[0]

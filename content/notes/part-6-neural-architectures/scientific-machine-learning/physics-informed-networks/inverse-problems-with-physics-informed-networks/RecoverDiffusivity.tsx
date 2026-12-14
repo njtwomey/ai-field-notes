@@ -302,6 +302,7 @@ export function RecoverDiffusivity() {
           build={fieldChart}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="y"
               value={end}
               onChange={(v) => setDraft(Math.min(1, Math.max(0.01, Math.round(v * 100) / 100)))}

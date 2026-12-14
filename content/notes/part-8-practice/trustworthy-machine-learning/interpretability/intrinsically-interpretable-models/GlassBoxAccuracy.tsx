@@ -203,6 +203,7 @@ export function GlassBoxAccuracy() {
           overlay={
             result ? (
               <DraggableLine
+                colour={t.tab2}
                 axis="x"
                 value={budget}
                 onChange={(x) => set({ budget: Math.min(xMax, Math.max(1, Math.round(x))) })}

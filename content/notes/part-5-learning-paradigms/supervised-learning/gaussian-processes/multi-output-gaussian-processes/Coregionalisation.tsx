@@ -144,6 +144,7 @@ export function Coregionalisation() {
         build={buildEvidence}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={rho}
             onChange={(v) => set({ rho: Math.min(RHO_RANGE[1], Math.max(RHO_RANGE[0], Math.round(v * 100) / 100)) })}

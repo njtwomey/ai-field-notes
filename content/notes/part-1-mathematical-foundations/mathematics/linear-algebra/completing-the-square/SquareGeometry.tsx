@@ -162,7 +162,7 @@ export function SquareGeometry() {
       width="fill"
       height="auto"
       title="Completing the square, as a construction"
-      caption="Solve $x^2 + bx = c$. Left: the square of side $x$ and two strips of width $b/2$ form an L-shaped gnomon of area $c$. The gnomon is a square of side $x + b/2$ missing its dashed corner of area $(b/2)^2$. Adding that corner to both sides gives $(x + b/2)^2 = c + (b/2)^2$, so the side of the completed square is known, and $x$ is that side minus $b/2$. Right: the parabola $x^2 + bx - c$ crosses zero at the same $x$, and at a negative root that has no geometric meaning. Drag the vertex, or use the sliders."
+      caption="Solve $x^2 + bx = c$. Left: the square of side $x$ and two strips of width $b/2$ form an L-shaped gnomon of area $c$. The gnomon is a square of side $x + b/2$ missing its dashed corner of area $(b/2)^2$. Adding that corner to both sides gives $(x + b/2)^2 = c + (b/2)^2$, so the side of the completed square is known, and $x$ is that side minus $b/2$. Right: the parabola $x^2 + bx - c$ crosses zero at the same $x$, and at a negative root that has no geometric meaning. Drag the amber vertex, or use the sliders."
       controls={
         <>
           <NumberField label="b" value={b} onChange={(v) => set({ b: v })} {...B} />
@@ -239,7 +239,7 @@ export function SquareGeometry() {
               <DraggablePoints
                 points={[[-h, -cVal - h * h]]}
                 onChange={([[vx, vy]]) => set({ b: snap(-2 * vx, B), c: snap(-vy - vx * vx, C) })}
-                colour={tk.fg}
+                colour={tk.tab3}
                 labels={['vertex']}
               />
             }

@@ -255,6 +255,7 @@ export function OptimismStudy() {
           overlay={
             ready ? (
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={at}
                 onChange={(x) => setPicked({ family, value: values[nearest(values, x, spec.log)] })}

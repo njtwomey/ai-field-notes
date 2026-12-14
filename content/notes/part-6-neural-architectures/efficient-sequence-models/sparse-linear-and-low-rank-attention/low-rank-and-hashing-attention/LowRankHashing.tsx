@@ -184,6 +184,7 @@ export function LowRankHashing() {
   )
   const handle = (
     <DraggableLine
+      colour={t.tab3}
       axis="x"
       value={k}
       min={1}

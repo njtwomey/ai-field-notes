@@ -165,7 +165,7 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
       width="fill"
       height="auto"
       title="Covariate shift, a domain classifier and importance weights"
-      caption="Drag the target mean (ink handle), or use the sliders. Source points are labelled (class 0 blue, class 1 orange); target points are unlabelled (grey). The labelling rule is the same in both domains, but the true boundary (ink) is curved, so the best line for the source (green) is not the best line for the target; the importance-weighted line is dashed amber. A logistic domain classifier separates source from target inputs: its held-out error $\epsilon$ gives the proxy distance $2(1 - 2\epsilon)$, and its odds give the importance weights. Far shifts leave few effective samples and no weighting can recover."
+      caption="Drag the target mean (pink handle), or use the sliders. Source points are labelled (class 0 blue, class 1 orange); target points are unlabelled (grey). The labelling rule is the same in both domains, but the true boundary (ink) is curved, so the best line for the source (green) is not the best line for the target; the importance-weighted line is dashed amber. A logistic domain classifier separates source from target inputs: its held-out error $\epsilon$ gives the proxy distance $2(1 - 2\epsilon)$, and its odds give the importance weights. Far shifts leave few effective samples and no weighting can recover."
       controls={
         <>
           <NumberField
@@ -212,7 +212,7 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
             <DraggablePoints
               points={[[mx, my]]}
               constrain={MOVE}
-              colour={t.fg}
+              colour={t.tab4}
               labels={['target mean']}
               onChange={(pts) => {
                 const p = pts[0]

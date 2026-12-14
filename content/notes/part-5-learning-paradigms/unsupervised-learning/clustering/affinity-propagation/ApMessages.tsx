@@ -205,7 +205,7 @@ export function ApMessages() {
             <DraggablePoints
               points={values.pts}
               constrain={inBox(BOX, BOX)}
-              colour={t.fg}
+              colour={t.tab6}
               labels={NAMES.map((n) => `point ${n}`)}
               onChange={(pts) =>
                 set({ pts: pts.map((p): Vec2 => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]) })
@@ -219,6 +219,7 @@ export function ApMessages() {
           build={buildCounts}
           overlay={
             <DraggableLine
+              colour={t.tab6}
               axis="x"
               value={values.preference}
               onChange={(x) => set({ preference: Math.min(0, Math.max(-60, Math.round(x * 2) / 2)) })}

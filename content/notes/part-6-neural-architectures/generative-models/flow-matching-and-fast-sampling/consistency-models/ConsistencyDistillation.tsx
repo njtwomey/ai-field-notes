@@ -266,6 +266,7 @@ export function ConsistencyDistillation() {
           build={buildPlane}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={values.logSigma}
               onChange={(v) => set({ logSigma: v })}

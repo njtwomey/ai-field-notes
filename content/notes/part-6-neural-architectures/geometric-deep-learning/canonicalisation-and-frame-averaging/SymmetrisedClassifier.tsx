@@ -338,7 +338,7 @@ export function SymmetrisedClassifier() {
             <DraggablePoints
               points={[knob]}
               labels={['rotation of the outline']}
-              colour={t.fg}
+              colour={t.tab3}
               constrain={onCircle([0, 0], KNOB)}
               onChange={(pts) => {
                 const p = pts[0]
@@ -356,6 +356,7 @@ export function SymmetrisedClassifier() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={angle}
               onChange={(v) => set({ angle: snap(v) })}

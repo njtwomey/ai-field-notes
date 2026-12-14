@@ -253,7 +253,7 @@ export function ThresholdTrajectories() {
               max={0.999}
               step={0.001}
               label="τ"
-              colour={t.fg}
+              colour={t.tab0}
             />
           }
         />

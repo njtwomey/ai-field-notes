@@ -245,6 +245,7 @@ export function PinoSpectrum() {
           build={buildSpectrum}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={smooth + 0.5}
               onChange={(v) => set({ smooth: Math.min(K, Math.max(1, Math.round(v - 0.5))) })}

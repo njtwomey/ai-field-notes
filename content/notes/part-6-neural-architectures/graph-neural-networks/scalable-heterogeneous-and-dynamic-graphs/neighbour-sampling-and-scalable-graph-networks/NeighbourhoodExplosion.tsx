@@ -226,7 +226,18 @@ export function NeighbourhoodExplosion() {
           className="min-w-0"
           aspect={ASPECT}
           build={buildTradeOff}
-          overlay={<DraggableLine axis="x" value={fanout} onChange={setFanout} min={1} max={20} step={1} label="$S$" />}
+          overlay={
+            <DraggableLine
+              colour={t.tab2}
+              axis="x"
+              value={fanout}
+              onChange={setFanout}
+              min={1}
+              max={20}
+              step={1}
+              label="$S$"
+            />
+          }
         />
       </div>
     </FigureFrame>

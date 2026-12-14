@@ -178,6 +178,7 @@ export function BlockSelection() {
   )
   const pick = (
     <DraggableLine
+      colour={t.tab3}
       axis="y"
       value={N - 1 - i}
       min={0}

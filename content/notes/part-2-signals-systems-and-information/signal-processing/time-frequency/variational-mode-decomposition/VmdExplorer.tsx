@@ -178,7 +178,7 @@ export function VmdExplorer() {
       width="fill"
       height="auto"
       title="VMD, one ADMM iteration at a time"
-      caption="Top left: the magnitude spectrum of the mirrored signal (grey) and of each mode after the chosen iteration, with a vertical line at each centre frequency. Top right: the centre frequencies over the iterations, starting spread evenly over [0, 0.5); drag the vertical line to step through them. Bottom: the modes. With the right number of modes the centre frequencies lock onto the tones within a few iterations. Too few modes and a tone is dropped (the widget runs without the reconstruction constraint, $\tau = 0$); too many and a tone is split between two modes. VMD separates the two tones at 0.10 and 0.12 cycles per sample, which EMD returns as one IMF. A small $\alpha$ widens the filters and lets the noise into every mode."
+      caption="Top left: the magnitude spectrum of the mirrored signal (grey) and of each mode after the chosen iteration, with a vertical line at each centre frequency. Top right: the centre frequencies over the iterations, starting spread evenly over [0, 0.5); drag the red vertical line to step through them. Bottom: the modes. With the right number of modes the centre frequencies lock onto the tones within a few iterations. Too few modes and a tone is dropped (the widget runs without the reconstruction constraint, $\tau = 0$); too many and a tone is split between two modes. VMD separates the two tones at 0.10 and 0.12 cycles per sample, which EMD returns as one IMF. A small $\alpha$ widens the filters and lets the noise into every mode."
       playback={walk}
       controls={
         <>
@@ -233,6 +233,7 @@ export function VmdExplorer() {
               build={buildTrajectories}
               overlay={
                 <DraggableLine
+                  colour={tokens.tab7}
                   axis="x"
                   value={iteration}
                   onChange={(v) => seek(Math.min(MAX_ITER, Math.max(1, Math.round(v))) - 1)}

@@ -104,7 +104,16 @@ export function GroupLassoPaths() {
   const buildLasso = useMemo(() => panel(v.lasso, 'lasso'), [panel, v])
   const setAlpha = (x: number) => set({ logAlpha: Math.max(-3, Math.min(0.5, Math.round(x * 20) / 20)) })
   const handle = (
-    <DraggableLine axis="x" value={LOG_ALPHAS[j]} onChange={setAlpha} min={-3} max={0.5} step={0.05} label="$\alpha$" />
+    <DraggableLine
+      colour={t.tab3}
+      axis="x"
+      value={LOG_ALPHAS[j]}
+      onChange={setAlpha}
+      min={-3}
+      max={0.5}
+      step={0.05}
+      label="$\alpha$"
+    />
   )
 
   return (

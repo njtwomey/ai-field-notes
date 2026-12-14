@@ -103,6 +103,7 @@ export function FlipAndSlide() {
           build={buildBottom}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={n}
               onChange={(v) => set({ n: v })}

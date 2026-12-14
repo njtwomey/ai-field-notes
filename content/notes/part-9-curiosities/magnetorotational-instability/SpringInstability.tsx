@@ -201,6 +201,7 @@ export function SpringInstability() {
               build={buildRate}
               overlay={
                 <DraggableLine
+                  colour={tk.tab3}
                   axis="x"
                   value={k}
                   onChange={(v) => set({ k: v })}

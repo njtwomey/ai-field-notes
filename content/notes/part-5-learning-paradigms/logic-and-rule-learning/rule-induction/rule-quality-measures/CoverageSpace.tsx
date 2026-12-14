@@ -265,7 +265,7 @@ export function CoverageSpace() {
       width="fill"
       height="auto"
       title="Rule quality measures in coverage space"
-      caption={`Coverage space of the Titanic data with "${target === 1 ? 'survived' : 'died'}" as the positive class: $P = ${P}$ positives and $N = ${N}$ negatives. Each point is one rule of at most two conditions (class, sex, age), placed at the negatives $n$ and positives $p$ it covers; the three best under the chosen measure are in ink and the others blue, numbered by rank as in the readouts, and the largest other rules carry their text where it fits. The shading is the measure over the whole space and the curves are its isometrics, the rules it scores equally. The grey dashed diagonal holds rules whose precision equals the prior $P/(P + N)$. Precision's isometrics are lines through the origin, so a rule covering a few positives and no negatives beats every larger rule; the Laplace and m-estimates pivot their lines about a point below and left of the origin, which favours coverage; rule accuracy's isometrics are the 45° lines $p - n$ = constant, and weighted relative accuracy's are parallel to the diagonal, so it weighs a positive by $N$ and a negative by $P$; the m-estimate turns from precision at $m = 0$ towards weighted relative accuracy as $m$ grows. Drag the ink point to read every measure for a hypothetical rule.`}
+      caption={`Coverage space of the Titanic data with "${target === 1 ? 'survived' : 'died'}" as the positive class: $P = ${P}$ positives and $N = ${N}$ negatives. Each point is one rule of at most two conditions (class, sex, age), placed at the negatives $n$ and positives $p$ it covers; the three best under the chosen measure are in ink and the others blue, numbered by rank as in the readouts, and the largest other rules carry their text where it fits. The shading is the measure over the whole space and the curves are its isometrics, the rules it scores equally. The grey dashed diagonal holds rules whose precision equals the prior $P/(P + N)$. Precision's isometrics are lines through the origin, so a rule covering a few positives and no negatives beats every larger rule; the Laplace and m-estimates pivot their lines about a point below and left of the origin, which favours coverage; rule accuracy's isometrics are the 45° lines $p - n$ = constant, and weighted relative accuracy's are parallel to the diagonal, so it weighs a positive by $N$ and a negative by $P$; the m-estimate turns from precision at $m = 0$ towards weighted relative accuracy as $m$ grows. Drag the orange point to read every measure for a hypothetical rule.`}
       controls={
         <>
           <Select label="measure" value={measure} options={MEASURE_OPTIONS} onChange={(v) => set({ measure: v })} />
@@ -291,7 +291,7 @@ export function CoverageSpace() {
             <DraggablePoints
               points={[at]}
               labels={['a rule']}
-              colour={tokens.fg}
+              colour={tokens.tab1}
               constrain={inBox([0, N], [0, P])}
               onChange={(pts) => {
                 const q = pts[0]

@@ -280,6 +280,7 @@ export function GapExplorer() {
             build={buildShift}
             overlay={
               <DraggableLine
+                colour={t.tab5}
                 axis="x"
                 value={lambda}
                 onChange={(v) => set({ lambda: Math.round(v * 20) / 20 })}

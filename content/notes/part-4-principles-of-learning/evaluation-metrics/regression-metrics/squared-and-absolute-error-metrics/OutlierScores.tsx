@@ -116,7 +116,7 @@ export function OutlierScores() {
                 const p = pts[0]
                 if (p) setPoint([p[0], p[1]])
               }}
-              colour={tk.bg}
+              colour={tk.tab1}
               labels={['movable prediction']}
             />
           }

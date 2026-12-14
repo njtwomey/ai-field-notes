@@ -150,7 +150,7 @@ export function OpticsExplorer() {
         { label: 'border points', value: String(counts.border) },
         { label: 'noise points', value: String(counts.noise) },
       ]}
-      caption="Drag the horizontal $\varepsilon$ line on the reachability diagram below (blue bars, in OPTICS order): each valley below the dashed threshold defines a cluster, while high peaks mark boundaries between clusters or isolated noise points. In the top plot, core points are filled by cluster, border points are ringed in ink, and noise is grey."
+      caption="Drag the red horizontal $\varepsilon$ line on the reachability diagram below (blue bars, in OPTICS order): each valley below the dashed threshold defines a cluster, while high peaks mark boundaries between clusters or isolated noise points. In the top plot, core points are filled by cluster, border points are ringed in ink, and noise is grey."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 330} narrowAspect={1.1} build={buildData} />
@@ -160,6 +160,7 @@ export function OpticsExplorer() {
           build={buildReach}
           overlay={
             <DraggableLine
+              colour={t.tab7}
               axis="y"
               value={eps}
               min={0.02}

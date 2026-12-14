@@ -243,6 +243,7 @@ export function SindyLorenz() {
           build={buildCoefficients}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="y"
               value={Math.log10(threshold)}
               min={FLOOR}

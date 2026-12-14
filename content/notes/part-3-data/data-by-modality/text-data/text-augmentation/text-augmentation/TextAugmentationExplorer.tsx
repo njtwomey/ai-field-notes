@@ -202,6 +202,7 @@ export function TextAugmentationExplorer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={alpha}
             onChange={(val) => set({ alpha: Math.max(0.05, Math.min(0.4, Math.round(val * 20) / 20)) })}

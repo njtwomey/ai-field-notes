@@ -105,7 +105,7 @@ export function CriteriaAgainstK() {
       width="fill"
       height="auto"
       title="Silhouette and gap statistic against $k$"
-      caption="$k$-means with $k = 1$ to 8 on 200 points, scored by the mean silhouette (blue; undefined at $k = 1$) and the gap statistic (orange, with bars of one standard error $s_k$ over the uniform reference sets). Ink diamonds mark the $k$ each criterion picks: the largest silhouette, and the smallest $k$ with $\mathrm{Gap}(k) \ge \mathrm{Gap}(k + 1) - s_{k+1}$. Drag the vertical line to see the clustering at any $k$. On the four blobs the silhouette merges the two close blobs and picks 3; the gap statistic picks 4 or 3 depending on the seed. On uniform noise the gap picks $k = 1$, while the silhouette, which cannot return 1, still picks a $k$ with a mean silhouette near 0.4. On the two moons both criteria fail: k-means cannot separate the moons, and the gap rises steadily with $k$ because the moons fill the box less than uniform data do."
+      caption="$k$-means with $k = 1$ to 8 on 200 points, scored by the mean silhouette (blue; undefined at $k = 1$) and the gap statistic (orange, with bars of one standard error $s_k$ over the uniform reference sets). Ink diamonds mark the $k$ each criterion picks: the largest silhouette, and the smallest $k$ with $\mathrm{Gap}(k) \ge \mathrm{Gap}(k + 1) - s_{k+1}$. Drag the red vertical line to see the clustering at any $k$. On the four blobs the silhouette merges the two close blobs and picks 3; the gap statistic picks 4 or 3 depending on the seed. On uniform noise the gap picks $k = 1$, while the silhouette, which cannot return 1, still picks a $k$ with a mean silhouette near 0.4. On the two moons both criteria fail: k-means cannot separate the moons, and the gap rises steadily with $k$ because the moons fill the box less than uniform data do."
       controls={
         <>
           <Select
@@ -141,6 +141,7 @@ export function CriteriaAgainstK() {
           build={buildCriteria}
           overlay={
             <DraggableLine
+              colour={t.tab7}
               axis="x"
               value={k}
               min={1}

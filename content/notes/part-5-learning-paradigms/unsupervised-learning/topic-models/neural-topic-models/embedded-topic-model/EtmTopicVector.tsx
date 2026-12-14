@@ -138,7 +138,7 @@ export function EtmTopicVector() {
                 const p = pts[0]
                 if (p) set({ ax: snap(p[0]), ay: snap(p[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab4}
               labels={['topic vector α']}
             />
           }

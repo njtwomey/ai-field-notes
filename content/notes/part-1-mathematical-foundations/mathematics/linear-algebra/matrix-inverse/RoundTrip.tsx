@@ -353,7 +353,7 @@ export function RoundTrip() {
                   ])
                 }
                 constrain={keep}
-                colour={t.fg}
+                colour={t.tab3}
                 labels={['A e₁', 'A e₂']}
               />
             }

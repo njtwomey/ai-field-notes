@@ -97,6 +97,7 @@ export function LoggingOverlap() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab1}
             axis="x"
             value={eps}
             onChange={(v) => set({ eps: v })}

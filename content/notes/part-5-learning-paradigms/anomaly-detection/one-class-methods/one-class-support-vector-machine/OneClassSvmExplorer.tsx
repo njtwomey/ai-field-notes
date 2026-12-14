@@ -185,7 +185,7 @@ export function OneClassSvmExplorer() {
                 const p = pts[0]
                 if (p) set({ px: snap(p[0]), py: snap(p[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['probe']}
             />
           }

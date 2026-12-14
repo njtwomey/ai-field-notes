@@ -252,6 +252,7 @@ export function MdnExplorer() {
           build={buildMain}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={probeX}
               onChange={(v) => set({ probeX: Math.min(X_RANGE[1], Math.max(X_RANGE[0], v)) })}

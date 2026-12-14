@@ -120,7 +120,7 @@ export function ChannelMixing() {
     <DraggablePoints
       points={[[j, rowY(i, N)]]}
       labels={['pixel']}
-      colour={t.fg}
+      colour={t.tab0}
       constrain={chain(onGrid(1), inBox([0, N - 1], [0, N - 1]))}
       onChange={(pts) => {
         const p = pts[0]

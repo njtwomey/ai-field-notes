@@ -114,7 +114,7 @@ export function CompoundScaling() {
       width="fill"
       height="auto"
       title="Compound scaling from EfficientNet-B0"
-      caption="Each curve starts at EfficientNet-B0 and scales it, network by network, from $\phi = 0$ to 6: deeper only (repeats $\times 2^\phi$), wider only (channels $\times 2^{\phi/2}$), higher resolution only (input side $\times 2^{\phi/2}$), and the compound rule ($\alpha^\phi, \beta^\phi, \gamma^\phi$), every point counted layer by layer. The single-dimension paths double the multiply-adds per unit of $\phi$ and spend them differently: resolution adds no parameters, while depth and width add parameters about in proportion to the cost. The compound path sits between them, because part of its budget goes to resolution. Grey points are the published B0 to B7. Drag the ink point along the compound curve to set $\phi$; change $\alpha$, $\beta$ and $\gamma$ to move the curve, and watch $\alpha \beta^2 \gamma^2$, the factor by which each unit of $\phi$ multiplies the cost."
+      caption="Each curve starts at EfficientNet-B0 and scales it, network by network, from $\phi = 0$ to 6: deeper only (repeats $\times 2^\phi$), wider only (channels $\times 2^{\phi/2}$), higher resolution only (input side $\times 2^{\phi/2}$), and the compound rule ($\alpha^\phi, \beta^\phi, \gamma^\phi$), every point counted layer by layer. The single-dimension paths double the multiply-adds per unit of $\phi$ and spend them differently: resolution adds no parameters, while depth and width add parameters about in proportion to the cost. The compound path sits between them, because part of its budget goes to resolution. Grey points are the published B0 to B7. Drag the amber point along the compound curve to set $\phi$; change $\alpha$, $\beta$ and $\gamma$ to move the curve, and watch $\alpha \beta^2 \gamma^2$, the factor by which each unit of $\phi$ multiplies the cost."
       controls={
         <>
           {base('alpha', 'depth base $\\alpha$', 2)}
@@ -131,7 +131,7 @@ export function CompoundScaling() {
           <DraggablePoints
             points={[[at.macs, at.params]]}
             labels={[`φ = ${formatNumber(at.phi)}`]}
-            colour={t.fg}
+            colour={t.tab3}
             onChange={(pts) => {
               const p = pts[0]
               if (p && p[0] > 0 && p[1] > 0) set({ phi: nearest(p[0], p[1]) })

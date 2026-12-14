@@ -84,6 +84,7 @@ export function SelfConsistency() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={state.k}
             onChange={(k) => set({ k })}

@@ -246,6 +246,7 @@ export function Se3Equivariance() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={angle}
               onChange={(v) => set({ angle: Math.round(Math.min(360, Math.max(0, v))) })}

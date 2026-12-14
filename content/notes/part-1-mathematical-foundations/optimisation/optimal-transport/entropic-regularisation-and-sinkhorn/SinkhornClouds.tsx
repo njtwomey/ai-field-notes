@@ -123,7 +123,7 @@ export function SinkhornClouds() {
       width="fill"
       height="auto"
       title="Exact matching against the entropic plan"
-      caption="Blue points are sources; ink points are targets, and each target can be dragged. Arrows show the exact optimal matching; grey lines join pairs that carry at least 10% of a source point's mass under the Sinkhorn plan. The matrix shows the Sinkhorn plan, row $i$ being where source point $i$ sends its mass; diamonds mark the exact matching. Small $\varepsilon$ gives a plan close to the matching but needs more iterations; large $\varepsilon$ blurs every row towards uniform. Step the iterations up from 0 to watch the row sums converge."
+      caption="Blue points are sources; orange points are targets, and each target can be dragged. Arrows show the exact optimal matching; grey lines join pairs that carry at least 10% of a source point's mass under the Sinkhorn plan. The matrix shows the Sinkhorn plan, row $i$ being where source point $i$ sends its mass; diamonds mark the exact matching. Small $\varepsilon$ gives a plan close to the matching but needs more iterations; large $\varepsilon$ blurs every row towards uniform. Step the iterations up from 0 to watch the row sums converge."
       controls={
         <>
           <NumberField
@@ -161,7 +161,7 @@ export function SinkhornClouds() {
             <DraggablePoints
               points={tgt}
               onChange={(pts) => setTgt(pts.map((p): Pt => [clampR(p[0]), clampR(p[1])]))}
-              colour={tokens.fg}
+              colour={tokens.tab1}
               labels={tgt.map((_, j) => `target ${j + 1}`)}
             />
           }

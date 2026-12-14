@@ -191,7 +191,7 @@ export function GradientSurgery() {
               points={spots}
               onChange={(p) => setSpots(p.slice(0, 3) as Vec2[])}
               constrain={keepB}
-              colour={t.fg}
+              colour={t.tab1}
               labels={['optimum of task 1', 'optimum of task 2', 'starting point']}
             />
           }

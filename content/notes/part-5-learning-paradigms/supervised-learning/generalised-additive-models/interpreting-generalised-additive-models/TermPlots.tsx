@@ -170,8 +170,26 @@ export function TermPlots() {
           build={build0}
           overlay={
             <>
-              <DraggableLine axis="x" value={a} onChange={(v) => set({ a: v })} min={0} max={1} step={0.01} label="a" />
-              <DraggableLine axis="x" value={b} onChange={(v) => set({ b: v })} min={0} max={1} step={0.01} label="b" />
+              <DraggableLine
+                colour={tk.tab1}
+                axis="x"
+                value={a}
+                onChange={(v) => set({ a: v })}
+                min={0}
+                max={1}
+                step={0.01}
+                label="a"
+              />
+              <DraggableLine
+                colour={tk.tab1}
+                axis="x"
+                value={b}
+                onChange={(v) => set({ b: v })}
+                min={0}
+                max={1}
+                step={0.01}
+                label="b"
+              />
             </>
           }
         />

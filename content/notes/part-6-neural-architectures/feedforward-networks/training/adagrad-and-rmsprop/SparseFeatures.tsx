@@ -191,7 +191,7 @@ export function SparseFeatures() {
               min={0.003}
               max={3}
               label="η"
-              colour={t.fg}
+              colour={t.tab0}
             />
           }
         />

@@ -74,7 +74,16 @@ export function SlopeOfSine() {
     [x0, dq, slope, tokens],
   )
   const line = (
-    <DraggableLine axis="x" value={x0} onChange={(v) => set({ x0: v })} min={-SPAN} max={SPAN} step={0.01} label="x₀" />
+    <DraggableLine
+      colour={tokens.tab3}
+      axis="x"
+      value={x0}
+      onChange={(v) => set({ x0: v })}
+      min={-SPAN}
+      max={SPAN}
+      step={0.01}
+      label="x₀"
+    />
   )
   return (
     <FigureFrame

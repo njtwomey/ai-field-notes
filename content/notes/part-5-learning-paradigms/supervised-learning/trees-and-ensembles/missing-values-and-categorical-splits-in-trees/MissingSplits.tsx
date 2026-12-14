@@ -168,6 +168,7 @@ export function MissingSplits() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={threshold}
             onChange={(v) => set({ threshold: Number(Math.min(0.98, Math.max(0.02, v)).toFixed(3)) })}

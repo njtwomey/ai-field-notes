@@ -214,6 +214,7 @@ export function SteeringSweep() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={scale}
               onChange={(v) => set({ scale: v })}

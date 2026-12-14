@@ -234,7 +234,7 @@ export function RelationalMessages() {
           <Toggle label="published in" value={state.publishedIn} onChange={(v) => set({ publishedIn: v })} />
         </>
       }
-      caption={`Left: a bibliographic graph of 8 authors (circles), 8 papers (squares) and 4 venues (triangles), with three relations into papers: written by (author to paper), cites (cited paper to citing paper) and published in (venue to paper). Drag the marker to choose the paper that receives; its incoming edges are drawn solid. Right: the paper's new vector before the ReLU, built tip to tail from the self term $W_0 h$ and one term per relation, $(1/c) \\sum W_r h_j$ over that relation's neighbours. The weights are the worked example's: written by swaps the two features, cites halves them, published in keeps the first. The grey point is a homogeneous layer with one shared weight (the identity) averaging all neighbours together. Switching a relation off removes its arrow; with normalisation per relation, every relation weighs the same however many neighbours it has, while normalising across relations lets the relation with most neighbours dominate.`}
+      caption={`Left: a bibliographic graph of 8 authors (circles), 8 papers (squares) and 4 venues (triangles), with three relations into papers: written by (author to paper), cites (cited paper to citing paper) and published in (venue to paper). Drag the amber marker to choose the paper that receives; its incoming edges are drawn solid. Right: the paper's new vector before the ReLU, built tip to tail from the self term $W_0 h$ and one term per relation, $(1/c) \\sum W_r h_j$ over that relation's neighbours. The weights are the worked example's: written by swaps the two features, cites halves them, published in keeps the first. The grey point is a homogeneous layer with one shared weight (the identity) averaging all neighbours together. Switching a relation off removes its arrow; with normalisation per relation, every relation weighs the same however many neighbours it has, while normalising across relations lets the relation with most neighbours dominate.`}
       readouts={[
         ...terms.map((term, r) => ({ label: `${RELATION_NAMES[r]} term`, value: term ? fmt(term[i]) : 'off' })),
         { label: 'R-GCN output after ReLU', value: fmt(out) },
@@ -249,7 +249,7 @@ export function RelationalMessages() {
           overlay={
             <DraggablePoints
               points={[POSITIONS[i]]}
-              colour={t.fg}
+              colour={t.tab3}
               labels={[`P${target}`]}
               onChange={(pts) => {
                 const p = pts[0]

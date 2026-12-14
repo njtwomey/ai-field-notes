@@ -297,7 +297,7 @@ export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: Landscap
                 points={[[col, row]]}
                 constrain={START_CONSTRAINT}
                 labels={['start']}
-                colour={tk.fg}
+                colour={tk.tab4}
                 onChange={([q]) => {
                   if (q) set({ col: Math.round(q[0]), row: Math.round(q[1]) })
                 }}
@@ -310,7 +310,18 @@ export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: Landscap
             className="min-w-0"
             aspect={1.3}
             build={buildEnergy}
-            overlay={<DraggableLine axis="x" value={shown} onChange={go} min={0} max={total} step={1} label="update" />}
+            overlay={
+              <DraggableLine
+                colour={tk.tab4}
+                axis="x"
+                value={shown}
+                onChange={go}
+                min={0}
+                max={total}
+                step={1}
+                label="update"
+              />
+            }
           />
         </div>
       </div>

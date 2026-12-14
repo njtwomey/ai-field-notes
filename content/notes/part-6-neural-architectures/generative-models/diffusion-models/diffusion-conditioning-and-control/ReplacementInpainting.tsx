@@ -136,6 +136,7 @@ export function ReplacementInpainting() {
           build={buildJoint}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={values.c}
               onChange={(v) => set({ c: Math.round(v * 20) / 20 })}

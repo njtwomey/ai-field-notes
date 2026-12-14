@@ -207,6 +207,7 @@ export function PosteriorWithRope() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={rope}
             onChange={(v) => setRope(Math.min(MAX_ROPE, Math.max(0, v)))}

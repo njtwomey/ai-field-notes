@@ -150,6 +150,7 @@ export function EffectiveParameters() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={LOG_ALPHAS[j]}
             onChange={(v) => setLogAlpha(snap(v))}

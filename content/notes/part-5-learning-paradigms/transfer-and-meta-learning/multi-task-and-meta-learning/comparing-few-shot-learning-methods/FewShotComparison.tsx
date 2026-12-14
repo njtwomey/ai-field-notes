@@ -233,6 +233,7 @@ export function FewShotComparison() {
           build={buildClass}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={k}
               onChange={(v) => set({ k: SHOTS.reduce((b, s) => (Math.abs(s - v) < Math.abs(b - v) ? s : b), 1) })}

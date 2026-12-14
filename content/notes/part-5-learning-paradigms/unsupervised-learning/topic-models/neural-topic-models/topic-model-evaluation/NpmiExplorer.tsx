@@ -110,7 +110,7 @@ export function NpmiExplorer() {
             max={hi}
             step={1}
             label="co-occurrences $n_{ab}$"
-            colour={t.fg}
+            colour={t.tab1}
           />
         }
       />

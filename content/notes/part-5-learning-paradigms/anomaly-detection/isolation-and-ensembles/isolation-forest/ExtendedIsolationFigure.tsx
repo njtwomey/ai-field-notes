@@ -108,7 +108,7 @@ export function ExtendedIsolationFigure() {
         const p = pts[0]
         if (p) set({ px: snap(p[0]), py: snap(p[1]) })
       }}
-      colour={t.fg}
+      colour={t.tab1}
       labels={['probe']}
     />
   )

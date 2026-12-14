@@ -144,6 +144,7 @@ export function CoRanking() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={state.k}
               onChange={(k) => set({ k })}

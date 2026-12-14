@@ -182,7 +182,7 @@ export function HistogramTransport() {
                 setA(pts.slice(0, N).map((p) => clamp(p[1])))
                 setB(pts.slice(N).map((p) => clamp(-p[1])))
               }}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               labels={[...BINS.map((x) => `a${x}`), ...BINS.map((x) => `b${x}`)]}
             />
           }

@@ -265,6 +265,7 @@ export function QueryExtraction() {
             overlay={
               chosen ? (
                 <DraggableLine
+                  colour={t.tab3}
                   axis="x"
                   value={n0 + chosen.budget}
                   onChange={(x) =>

@@ -165,7 +165,18 @@ export function LambdaSweep() {
           aspect={720 / 260}
           narrowAspect={1.3}
           build={buildFit}
-          overlay={<DraggableLine axis="x" value={p.x0} onChange={setX0} min={0} max={1} step={0.005} label="$x_0$" />}
+          overlay={
+            <DraggableLine
+              colour={t.tab4}
+              axis="x"
+              value={p.x0}
+              onChange={setX0}
+              min={0}
+              max={1}
+              step={0.005}
+              label="$x_0$"
+            />
+          }
         />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <ResponsiveChart
@@ -173,6 +184,7 @@ export function LambdaSweep() {
             build={buildSweep}
             overlay={
               <DraggableLine
+                colour={t.tab4}
                 axis="x"
                 value={p.logLambda}
                 onChange={setLog}

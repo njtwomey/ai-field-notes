@@ -121,6 +121,7 @@ export function PolarFeatures() {
           build={buildPolar}
           overlay={
             <DraggableLine
+              colour={tokens.tab2}
               axis="y"
               value={cut}
               onChange={(v) => set({ cut: v })}

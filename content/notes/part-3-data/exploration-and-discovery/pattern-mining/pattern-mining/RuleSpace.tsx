@@ -169,6 +169,7 @@ export function RuleSpace() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={minSupport}
               onChange={(v) => set({ minSupport: v })}
@@ -178,6 +179,7 @@ export function RuleSpace() {
               label="min support"
             />
             <DraggableLine
+              colour={t.tab2}
               axis="y"
               value={minConfidence}
               onChange={(v) => set({ minConfidence: v })}

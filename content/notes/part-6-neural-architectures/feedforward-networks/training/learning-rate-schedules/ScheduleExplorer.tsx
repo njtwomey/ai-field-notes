@@ -97,7 +97,16 @@ export function ScheduleExplorer() {
         narrowAspect={1.4}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={w} onChange={setWarmup} min={0} max={3000} step={50} label="end of warmup" />
+          <DraggableLine
+            colour={tokens.tab4}
+            axis="x"
+            value={w}
+            onChange={setWarmup}
+            min={0}
+            max={3000}
+            step={50}
+            label="end of warmup"
+          />
         }
       />
     </FigureFrame>

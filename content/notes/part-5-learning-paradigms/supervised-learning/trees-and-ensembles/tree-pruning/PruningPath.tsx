@@ -180,6 +180,7 @@ export function PruningPath() {
           build={buildPath}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={logAlpha}
               onChange={(v) => set({ logAlpha: v })}

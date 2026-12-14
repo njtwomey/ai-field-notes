@@ -155,6 +155,7 @@ export function ScaleInvariance() {
           build={buildGain}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={gain}
               onChange={(v) => set({ gain: v })}

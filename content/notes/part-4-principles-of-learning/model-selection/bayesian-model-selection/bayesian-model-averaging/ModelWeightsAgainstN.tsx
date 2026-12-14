@@ -111,6 +111,7 @@ export function ModelWeightsAgainstN() {
   )
   const handle = (
     <DraggableLine
+      colour={tk.tab3}
       axis="x"
       value={LOG_SIZES[j]}
       onChange={(x) => setLogN(Math.max(LOG_SIZES[0], Math.min(LOG_SIZES[LOG_SIZES.length - 1], x)))}

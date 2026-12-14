@@ -219,6 +219,7 @@ export function CnfTransport() {
           build={buildPlane}
           overlay={
             <DraggablePoints
+              colour={t.tab2}
               points={[values.start]}
               labels={['start of the trajectory, x(0)']}
               constrain={inBox([-BOX, BOX], [-BOX, BOX])}

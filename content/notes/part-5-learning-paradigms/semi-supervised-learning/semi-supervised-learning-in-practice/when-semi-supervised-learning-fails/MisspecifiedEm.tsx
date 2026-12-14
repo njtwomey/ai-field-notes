@@ -296,6 +296,7 @@ export function MisspecifiedEm() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={u}
               min={1}

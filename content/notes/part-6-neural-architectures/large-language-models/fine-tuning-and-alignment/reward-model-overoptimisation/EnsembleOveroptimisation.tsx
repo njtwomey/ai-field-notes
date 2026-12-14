@@ -230,6 +230,7 @@ export function EnsembleOveroptimisation() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={distance}
             onChange={(d) => set({ distance: Math.min(D_MAX, Math.max(0, Number(d.toFixed(2)))) })}

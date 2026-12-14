@@ -172,6 +172,7 @@ export function CreditAssignment() {
           build={buildSpread}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={agents}
               onChange={(v) => set({ agents: Math.round(v) })}

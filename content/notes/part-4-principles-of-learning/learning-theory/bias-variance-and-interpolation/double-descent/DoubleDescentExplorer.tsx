@@ -224,7 +224,7 @@ export function DoubleDescentExplorer() {
           narrowAspect={380 / 280}
           narrowBelow={560}
           build={buildError}
-          overlay={<DraggableLine axis="x" value={currentP} onChange={select} label="$p$" />}
+          overlay={<DraggableLine colour={t.tab2} axis="x" value={currentP} onChange={select} label="$p$" />}
         />
         <ResponsiveChart
           className="min-w-0"

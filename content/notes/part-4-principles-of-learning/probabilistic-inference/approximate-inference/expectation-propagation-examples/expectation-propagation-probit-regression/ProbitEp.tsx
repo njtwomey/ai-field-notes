@@ -147,7 +147,7 @@ export function ProbitEp() {
       width="fill"
       height="auto"
       title="EP for probit regression, site by site"
-      caption="Left: the exact posterior density of the weights (shaded, relative to its peak), with the 2-sd ellipses and means of EP after the chosen number of site updates (green) and of the Laplace approximation (amber). Press play to step through the site updates; at step 0 EP is still the prior. Right: the data ($y = -1$ blue, $y = +1$ orange squares), EP's predictive probability of $y = +1$ (shaded, 0.5 in the middle of the scale) and both decision boundaries $w^\top x = 0$. Choose a point, then drag it on the right-hand chart (the ink marker) or flip its label with the button."
+      caption="Left: the exact posterior density of the weights (shaded, relative to its peak), with the 2-sd ellipses and means of EP after the chosen number of site updates (green) and of the Laplace approximation (amber). Press play to step through the site updates; at step 0 EP is still the prior. Right: the data ($y = -1$ blue, $y = +1$ orange squares), EP's predictive probability of $y = +1$ (shaded, 0.5 in the middle of the scale) and both decision boundaries $w^\top x = 0$. Choose a point, then drag it on the right-hand chart (the pink marker) or flip its label with the button."
       controls={
         <>
           <Select label="point to move" value={state.active} options={CHOICES} onChange={(v) => set({ active: v })} />
@@ -189,7 +189,7 @@ export function ProbitEp() {
               points={[points[idx]]}
               constrain={DRAG}
               labels={[`point ${idx + 1}`]}
-              colour={t.fg}
+              colour={t.tab4}
               onChange={(pts) => {
                 const q = pts[0]
                 if (q) setPoints((ps) => ps.map((p, j): V2 => (j === idx ? [q[0], q[1]] : p)))

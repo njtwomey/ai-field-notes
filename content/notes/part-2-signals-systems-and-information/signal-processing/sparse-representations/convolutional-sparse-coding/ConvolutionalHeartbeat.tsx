@@ -417,6 +417,7 @@ export function ConvolutionalHeartbeat() {
             build={buildTrace}
             overlay={
               <DraggableLine
+                colour={tk.tab5}
                 axis="x"
                 value={t}
                 onChange={(v) => set({ t: v })}

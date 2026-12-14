@@ -134,6 +134,7 @@ export function SmoothingSelection() {
           build={buildCriteria}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={values.logLambda}
               onChange={(v) => set({ logLambda: v })}

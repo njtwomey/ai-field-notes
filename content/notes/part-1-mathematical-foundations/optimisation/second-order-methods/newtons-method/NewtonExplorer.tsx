@@ -232,7 +232,16 @@ export function NewtonExplorer() {
           aspect={1.05}
           build={buildF}
           overlay={
-            <DraggableLine axis="x" value={start} onChange={setStart} min={lo} max={hi} step={0.01} label="start" />
+            <DraggableLine
+              colour={tokens.tab3}
+              axis="x"
+              value={start}
+              onChange={setStart}
+              min={lo}
+              max={hi}
+              step={0.01}
+              label="start"
+            />
           }
         />
         <ResponsiveChart aspect={1.05} build={buildGradients} />

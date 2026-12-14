@@ -94,7 +94,7 @@ export function CacheMemory() {
       height="auto"
       title="KV cache memory against sequence length"
       purpose="Change the model's shape, the precision and the batch size to compare KV cache sizes for multi-head, grouped-query and multi-query attention."
-      caption="Cache size grows linearly with the number of cached tokens, with a slope set by layers × KV heads × head width × bytes. Grouped-query attention divides the slope by the number of query heads per KV head, and multi-query attention by the number of query heads. Drag the vertical line to read the three sizes at a given length."
+      caption="Cache size grows linearly with the number of cached tokens, with a slope set by layers × KV heads × head width × bytes. Grouped-query attention divides the slope by the number of query heads per KV head, and multi-query attention by the number of query heads. Drag the amber vertical line to read the three sizes at a given length."
       controls={
         <>
           <NumberField
@@ -172,6 +172,7 @@ export function CacheMemory() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={values.length}
             onChange={(v) => set({ length: snapLength(v) })}

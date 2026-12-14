@@ -187,7 +187,7 @@ export function ProjectionAxis() {
             <DraggablePoints
               points={[tip]}
               constrain={onTip}
-              colour={tk.fg}
+              colour={tk.tab3}
               labels={['u']}
               onChange={(pts) => {
                 const p = pts[0]
@@ -203,6 +203,7 @@ export function ProjectionAxis() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={angle}
               onChange={(v) => set({ angle: v })}

@@ -172,7 +172,7 @@ export function TsPosterior() {
       width="fill"
       height="auto"
       title="Thompson sampling, one round at a time"
-      caption="Three Bernoulli arms with uniform $\mathrm{Beta}(1, 1)$ priors. Top: each arm's posterior after $t$ rounds, the draw $\tilde{\theta}$ from each posterior (dots on the axis) and the pulled arm, whose draw is largest (ink diamond). The vertical guides are the true means $\mu_1$, $\mu_2$, $\mu_3$; drag one to change the problem. Play the rounds with the player or step through them. Early on the posteriors overlap and every arm is drawn highest sometimes; as the best arm's posterior sharpens it wins almost every draw. Bottom: the posterior probability that each arm is best, which is exactly the probability that Thompson sampling pulls it next. Drag the guide to move through the rounds."
+      caption="Three Bernoulli arms with uniform $\mathrm{Beta}(1, 1)$ priors. Top: each arm's posterior after $t$ rounds, the draw $\tilde{\theta}$ from each posterior (dots on the axis) and the pulled arm, whose draw is largest (ink diamond). The vertical guides are the true means $\mu_1$, $\mu_2$, $\mu_3$; drag one (each in its arm's colour) to change the problem. Play the rounds with the player or step through them. Early on the posteriors overlap and every arm is drawn highest sometimes; as the best arm's posterior sharpens it wins almost every draw. Bottom: the posterior probability that each arm is best, which is exactly the probability that Thompson sampling pulls it next. Drag the amber guide to move through the rounds."
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -221,6 +221,7 @@ export function TsPosterior() {
           build={buildHistory}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={t}
               onChange={(x) => seek(Math.max(0, Math.min(HORIZON, Math.round(x))))}

@@ -226,6 +226,7 @@ export function PowersetCombinations() {
           build={buildMethods}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={kAt}
               onChange={(x) => set({ k: Math.max(1, Math.min(labels, Math.round(x))) })}

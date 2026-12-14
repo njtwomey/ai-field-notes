@@ -108,6 +108,7 @@ export function BirthdayCurve() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={people}
             onChange={(x) => set({ n: Math.min(Math.max(Math.round(x), 2), nMax) })}

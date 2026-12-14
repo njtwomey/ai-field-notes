@@ -145,7 +145,7 @@ export function IvfProbe() {
             <DraggablePoints
               points={[query]}
               place
-              colour={t.fg}
+              colour={t.tab1}
               labels={['query']}
               onChange={(moved) => {
                 const q = moved[0]
@@ -159,6 +159,7 @@ export function IvfProbe() {
           build={buildRecall}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={nprobe}
               onChange={(v) => set({ nprobe: Math.round(v) })}

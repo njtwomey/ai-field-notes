@@ -144,7 +144,16 @@ export function SpanChoice() {
           narrowAspect={2}
           build={buildScore}
           overlay={
-            <DraggableLine axis="x" value={p.span} onChange={setSpan} min={0.1} max={1} step={0.025} label="α" />
+            <DraggableLine
+              colour={t.tab1}
+              axis="x"
+              value={p.span}
+              onChange={setSpan}
+              min={0.1}
+              max={1}
+              step={0.025}
+              label="α"
+            />
           }
         />
       </div>

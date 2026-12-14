@@ -90,6 +90,7 @@ export function SidedPower() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab3}
             axis="x"
             value={values.effect}
             onChange={(v) => set({ effect: Math.min(1, Math.max(-1, v)) })}

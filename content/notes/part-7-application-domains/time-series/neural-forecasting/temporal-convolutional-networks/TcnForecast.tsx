@@ -241,6 +241,7 @@ export function TcnForecast() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={SERIES.times[month]}
             onChange={(v) => set({ month: monthOf(v) })}

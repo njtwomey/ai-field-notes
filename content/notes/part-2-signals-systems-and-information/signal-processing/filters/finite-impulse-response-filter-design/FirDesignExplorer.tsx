@@ -145,6 +145,7 @@ export function FirDesignExplorer() {
           build={response}
           overlay={
             <DraggableLine
+              colour={tk.tab1}
               axis="x"
               value={values.cutoff}
               onChange={(v) => set({ cutoff: snap(v) })}

@@ -197,6 +197,7 @@ export function TrAdaBoostRounds() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={cut}
             onChange={(x) => set({ cut: Math.min(2.5, Math.max(-1, Math.round(x * 10) / 10)) })}

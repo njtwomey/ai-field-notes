@@ -207,7 +207,7 @@ export function NormalisationAxes() {
             <DraggablePoints
               points={[[params.x, rowY(params.y, 2 * N)]]}
               labels={['value']}
-              colour={t.fg}
+              colour={t.tab0}
               constrain={chain(onGrid(1), inBox([0, 2 * C - 1], [0, 2 * N - 1]))}
               onChange={(pts) => {
                 const p = pts[0]

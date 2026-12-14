@@ -157,6 +157,7 @@ export function InContextRegression() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={n}
             onChange={(v) => set({ n: Math.round(v) })}

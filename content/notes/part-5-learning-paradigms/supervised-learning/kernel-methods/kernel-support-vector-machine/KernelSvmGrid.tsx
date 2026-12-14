@@ -239,7 +239,7 @@ export function KernelSvmGrid() {
                 const p = pts[0]
                 if (p) set({ logC: p[0], logGamma: p[1] })
               }}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['(C, γ)']}
             />
           }

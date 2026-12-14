@@ -195,6 +195,7 @@ export function RuinExplorer() {
           build={buildCurve}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={i}
               onChange={(x) => set({ start: Math.min(Math.max(Math.round(x), 1), state.target - 1) })}

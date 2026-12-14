@@ -90,7 +90,7 @@ export function OutlierSensitivity() {
                 const p = pts[0]
                 if (p) setStray([p[0], p[1]])
               }}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['stray point']}
             />
           }

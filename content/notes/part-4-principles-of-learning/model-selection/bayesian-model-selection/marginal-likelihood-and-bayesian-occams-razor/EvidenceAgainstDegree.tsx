@@ -120,6 +120,7 @@ export function EvidenceAgainstDegree() {
   )
   const handle = (
     <DraggableLine
+      colour={tk.tab3}
       axis="x"
       value={d}
       onChange={(x) => setDegree(Math.max(0, Math.min(9, Math.round(x))))}

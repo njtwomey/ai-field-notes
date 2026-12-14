@@ -318,6 +318,7 @@ export function BeadRollouts() {
           build={buildPhase}
           overlay={
             <DraggablePoints
+              colour={t.tab2}
               points={[[x0, v0]]}
               labels={['start (x₀, v₀)']}
               constrain={inBox(X_BOX, V_BOX)}

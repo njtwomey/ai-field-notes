@@ -187,6 +187,7 @@ export function RopeScaling() {
           overlay={
             <>
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={Math.min(last, Math.max(0, betaAt))}
                 onChange={(i) => set({ beta: Math.max(round2(toRotations(i)), values.alpha * 1.1) })}
@@ -195,6 +196,7 @@ export function RopeScaling() {
                 label="$\beta$"
               />
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={Math.min(last, Math.max(0, alphaAt))}
                 onChange={(i) => set({ alpha: Math.min(round2(toRotations(i)), values.beta / 1.1) })}

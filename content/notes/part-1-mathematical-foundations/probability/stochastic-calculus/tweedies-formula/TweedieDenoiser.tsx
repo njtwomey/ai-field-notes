@@ -126,6 +126,7 @@ export function TweedieDenoiser() {
 
   const yLine = (
     <DraggableLine
+      colour={tk.tab2}
       axis="x"
       value={state.y}
       onChange={(v) => set({ y: v })}
@@ -178,6 +179,7 @@ export function TweedieDenoiser() {
             <>
               {yLine}
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={state.mu1}
                 onChange={(v) => set({ mu1: v })}
@@ -187,6 +189,7 @@ export function TweedieDenoiser() {
                 label="bump 1"
               />
               <DraggableLine
+                colour={tk.tab2}
                 axis="x"
                 value={state.mu2}
                 onChange={(v) => set({ mu2: v })}

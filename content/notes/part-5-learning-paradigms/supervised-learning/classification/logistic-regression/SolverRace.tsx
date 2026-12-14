@@ -354,7 +354,7 @@ export function SolverRace() {
             <DraggablePoints
               points={[[state.w1, state.w2]]}
               constrain={chain(onGrid(0.1), inBox([-BOX, BOX], [-BOX, BOX]))}
-              colour={t.fg}
+              colour={t.tab5}
               labels={['start']}
               onChange={(pts) => {
                 const p = pts[0]
@@ -370,6 +370,7 @@ export function SolverRace() {
             build={buildGap}
             overlay={
               <DraggableLine
+                colour={t.tab5}
                 axis="x"
                 value={k}
                 min={0}

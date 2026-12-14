@@ -289,7 +289,7 @@ export function OodScores() {
                 const p = pts[0]
                 if (p) set({ cx: snap(p[0]), cy: snap(p[1]) })
               }}
-              colour={t.fg}
+              colour={t.tab7}
               labels={['centre of the out-of-distribution cluster']}
             />
           }

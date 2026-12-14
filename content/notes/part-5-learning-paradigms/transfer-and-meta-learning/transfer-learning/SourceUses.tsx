@@ -189,7 +189,7 @@ export function SourceUses() {
       width="fill"
       height="auto"
       title="Three ways to use a labelled source"
-      caption={`Source and target are two unit-variance Gaussian classes whose means lie ${formatNumber(separation)} apart; the target is the source turned through ${angle}°. Left: one source sample (faint) and a target sample (solid), class 0 blue and class 1 orange, with the source logistic fit's boundary (dashed grey) and the best target boundary (ink). Drag the ink diamond, the target's class-1 mean, round its circle to change the angle. Right: exact target error of four logistic regressions, averaged over ${repeats} draws, against the number of target labels: target labels only (green), source labels only (dashed dark green), the two pooled (amber), and target labels with a penalty $(\\lambda/2n_t) \\|\\theta - \\theta_S\\|^2$ that pulls the weights and intercept $\\theta$ towards the source fit $\\theta_S$ (pink; computed in the background). The dotted grey line is the Bayes error. Pooling helps while the target sample is small and hurts once the target labels alone do better; the pulled fit starts at the source and moves to the target as its labels grow. At 0° every transfer matches the Bayes error; at 90° the source is useless.`}
+      caption={`Source and target are two unit-variance Gaussian classes whose means lie ${formatNumber(separation)} apart; the target is the source turned through ${angle}°. Left: one source sample (faint) and a target sample (solid), class 0 blue and class 1 orange, with the source logistic fit's boundary (dashed grey) and the best target boundary (ink). Drag the purple handle on the ink diamond, the target's class-1 mean, round its circle to change the angle. Right: exact target error of four logistic regressions, averaged over ${repeats} draws, against the number of target labels: target labels only (green), source labels only (dashed dark green), the two pooled (amber), and target labels with a penalty $(\\lambda/2n_t) \\|\\theta - \\theta_S\\|^2$ that pulls the weights and intercept $\\theta$ towards the source fit $\\theta_S$ (pink; computed in the background). The dotted grey line is the Bayes error. Pooling helps while the target sample is small and hurts once the target labels alone do better; the pulled fit starts at the source and moves to the target as its labels grow. At 0° every transfer matches the Bayes error; at 90° the source is useless.`}
       controls={
         <>
           <NumberField
@@ -274,7 +274,7 @@ export function SourceUses() {
             <DraggablePoints
               points={[handle]}
               labels={['target class-1 mean']}
-              colour={t.fg}
+              colour={t.tab6}
               constrain={onCircle([0, 0], h)}
               onChange={(pts) => {
                 const p = pts[0]

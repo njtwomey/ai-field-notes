@@ -212,6 +212,7 @@ export function FittedQCartPole() {
           build={buildReturn}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={at}
               onChange={(x) => set({ k: Math.min(K, Math.max(1, Math.round(x))) })}

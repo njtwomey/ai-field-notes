@@ -117,6 +117,7 @@ export function BaselineVariance() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={values.baseline}
             onChange={(v) => set({ baseline: snap(v) })}

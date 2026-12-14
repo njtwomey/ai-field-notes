@@ -100,6 +100,7 @@ export function WarmUp() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={n}
             onChange={(x) => set({ count: Math.min(N_MAX, Math.max(0, Math.round(x))) })}

@@ -174,6 +174,7 @@ export function TentAdaptation() {
           build={buildAccuracy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={severity}
               min={0}

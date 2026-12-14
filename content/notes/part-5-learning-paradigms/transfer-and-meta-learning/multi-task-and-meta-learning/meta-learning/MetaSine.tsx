@@ -244,6 +244,7 @@ export function MetaSine() {
           build={buildLoss}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={pos}
               onChange={(v) => seek(Math.round(Math.min(MAX_STEPS, Math.max(0, v))) * SUB)}

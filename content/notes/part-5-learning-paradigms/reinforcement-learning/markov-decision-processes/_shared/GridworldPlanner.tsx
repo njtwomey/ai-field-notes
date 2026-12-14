@@ -335,6 +335,7 @@ export function GridworldPlanner({ algorithm = 'value-iteration' }: { algorithm?
             build={buildResidual}
             overlay={
               <DraggableLine
+                colour={tokens.tab3}
                 axis="x"
                 value={Math.max(1, k)}
                 onChange={(x) => seek(Math.round(x))}

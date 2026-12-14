@@ -91,6 +91,7 @@ export function MatchedLinks() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={eta}
             onChange={(v) => set({ eta: Math.min(6, Math.max(-6, v)) })}

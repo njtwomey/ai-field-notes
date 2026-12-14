@@ -454,6 +454,7 @@ export function HeartbeatDictionary() {
               build={buildTrace}
               overlay={
                 <DraggableLine
+                  colour={tk.tab2}
                   axis="x"
                   value={w}
                   onChange={(v) => set({ w: v })}

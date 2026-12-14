@@ -145,6 +145,7 @@ export function PathVariation() {
           build={buildFunctional}
           overlay={
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={eps}
               onChange={(v) => set({ eps: v })}

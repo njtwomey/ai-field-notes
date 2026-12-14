@@ -138,7 +138,7 @@ export function ImageTile({
           <DraggablePoints
             points={handles.map((h) => [h.at[0], flip(h.at[1])] as [number, number])}
             labels={handles.map((h) => h.label)}
-            colour={t.fg}
+            colour={t.tab0}
             onChange={(pts) =>
               pts.forEach((p, i) => {
                 const h = handles[i]

@@ -121,7 +121,16 @@ export function DecisionLatency() {
         narrowAspect={1.3}
         build={build}
         overlay={
-          <DraggableLine axis="x" value={q} onChange={(v) => set({ q: v })} min={1} max={24} step={1} label="$Q$" />
+          <DraggableLine
+            colour={t.tab3}
+            axis="x"
+            value={q}
+            onChange={(v) => set({ q: v })}
+            min={1}
+            max={24}
+            step={1}
+            label="$Q$"
+          />
         }
       />
     </FigureFrame>

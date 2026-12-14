@@ -158,7 +158,7 @@ export function PretextGallery() {
     <DraggablePoints
       points={[anchor]}
       labels={['anchor']}
-      colour={t.fg}
+      colour={t.tab1}
       constrain={BOX}
       onChange={(p) => {
         const q = p[0]
@@ -172,7 +172,7 @@ export function PretextGallery() {
       width="fill"
       height="auto"
       title="What three pretext tasks ask of the encoder"
-      caption="Grey dots are samples from a known two-dimensional density; drag the ink anchor point in any panel. Masked prediction hides $x_2$ and asks for it given $x_1$: the best answer is the conditional density $p(x_2 \mid x_1)$ (shaded, each column a density) with its mean (blue curve), so the task asks where the data lie along $x_2$ for each $x_1$. Contrastive prediction makes two views of each point by Gaussian jitter of sd $\sigma$ and asks which candidate is the anchor's partner: the best critic scores a candidate by its pointwise mutual information with the anchor (red above zero, blue below), so the task asks to locate the anchor to within about the jitter. Rotation prediction turns each point by 0, 90, 180 or 270 degrees about the origin and asks which turn was applied: the shading is the posterior that a point was not turned, and the open circles are the anchor's three turned copies. On the eight-blob ring every turn maps the data onto itself, the posterior is 1/4 everywhere, and the rotation task teaches nothing."
+      caption="Grey dots are samples from a known two-dimensional density; drag the orange anchor point in any panel. Masked prediction hides $x_2$ and asks for it given $x_1$: the best answer is the conditional density $p(x_2 \mid x_1)$ (shaded, each column a density) with its mean (blue curve), so the task asks where the data lie along $x_2$ for each $x_1$. Contrastive prediction makes two views of each point by Gaussian jitter of sd $\sigma$ and asks which candidate is the anchor's partner: the best critic scores a candidate by its pointwise mutual information with the anchor (red above zero, blue below), so the task asks to locate the anchor to within about the jitter. Rotation prediction turns each point by 0, 90, 180 or 270 degrees about the origin and asks which turn was applied: the shading is the posterior that a point was not turned, and the open circles are the anchor's three turned copies. On the eight-blob ring every turn maps the data onto itself, the posterior is 1/4 everywhere, and the rotation task teaches nothing."
       controls={
         <>
           <Choice label="data" value={toyName} options={TOY_OPTIONS} onChange={(v) => set({ toy: v })} />

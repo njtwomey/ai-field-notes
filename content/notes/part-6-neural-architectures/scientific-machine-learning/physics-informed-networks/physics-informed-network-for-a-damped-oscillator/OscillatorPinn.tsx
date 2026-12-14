@@ -459,6 +459,7 @@ export function OscillatorPinn() {
             build={buildMotion}
             overlay={
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={end}
                 onChange={(v) => setDraft(Math.min(0.6, Math.max(0.1, Math.round(v * 50) / 50)))}

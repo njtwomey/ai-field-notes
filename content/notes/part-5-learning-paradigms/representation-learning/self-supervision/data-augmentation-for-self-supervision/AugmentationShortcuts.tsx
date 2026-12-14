@@ -219,7 +219,7 @@ export function AugmentationShortcuts() {
               min={0}
               max={1}
               label="colour-jitter strength"
-              colour={t.fg}
+              colour={t.tab2}
               onChange={(v) => set({ strength: STRENGTHS[nearest(v)] ?? 0 })}
             />
           }

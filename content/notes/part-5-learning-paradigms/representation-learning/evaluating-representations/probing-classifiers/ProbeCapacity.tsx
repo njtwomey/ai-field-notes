@@ -198,6 +198,7 @@ export function ProbeCapacity() {
           build={buildAccuracy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={k}
               onChange={(v) => set({ capacity: Math.round(v) })}

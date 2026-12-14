@@ -190,6 +190,7 @@ export function AaSimulator() {
           build={buildP}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={alpha}
               onChange={(v) => set({ alpha: Math.min(0.2, Math.max(0.01, Math.round(v * 100) / 100)) })}

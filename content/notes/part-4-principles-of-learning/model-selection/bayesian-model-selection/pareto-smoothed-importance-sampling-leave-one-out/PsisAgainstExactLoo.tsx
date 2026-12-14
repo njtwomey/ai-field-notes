@@ -174,7 +174,7 @@ export function PsisAgainstExactLoo() {
       width="fill"
       height="auto"
       title="PSIS leave-one-out against exact refits"
-      caption="A Bayesian polynomial regression with a $\mathcal{N}(0, 1/\alpha)$ prior on each coefficient, fitted to $n$ points of $y = \sin(\pi x) + \sigma\varepsilon$ and one more point that can be dragged. Left: the data (blue), the moved point (the ink handle) and the posterior mean (orange). Middle: each point's Pareto $\hat{k}$ from $S$ posterior draws (blue, the moved point in ink), with the reliability threshold ink dashed. Right: each point's PSIS estimate of $\log p(y_i \mid \text{the other points})$ against the exact value from refitting without it (blue, the moved point in ink); points on the ink dashed diagonal are estimated well. Drag the point to an edge of the range and away from the curve: its $\hat{k}$ rises past the threshold and its estimate leaves the diagonal. A high degree with a weak prior (small $\alpha$) raises $\hat{k}$ at the ends of the range even for ordinary points, because each end point there determines the fit near it."
+      caption="A Bayesian polynomial regression with a $\mathcal{N}(0, 1/\alpha)$ prior on each coefficient, fitted to $n$ points of $y = \sin(\pi x) + \sigma\varepsilon$ and one more point that can be dragged. Left: the data (blue), the moved point (the green handle) and the posterior mean (orange). Middle: each point's Pareto $\hat{k}$ from $S$ posterior draws (blue, the moved point in ink), with the reliability threshold ink dashed. Right: each point's PSIS estimate of $\log p(y_i \mid \text{the other points})$ against the exact value from refitting without it (blue, the moved point in ink); points on the ink dashed diagonal are estimated well. Drag the point to an edge of the range and away from the curve: its $\hat{k}$ rises past the threshold and its estimate leaves the diagonal. A high degree with a weak prior (small $\alpha$) raises $\hat{k}$ at the ends of the range even for ordinary points, because each end point there determines the fit near it."
       controls={
         <>
           <NumberField
@@ -246,7 +246,7 @@ export function PsisAgainstExactLoo() {
             <DraggablePoints
               points={[[ox, oy]]}
               constrain={MOVED}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['moved point']}
               onChange={(pts) => {
                 const p = pts[0]

@@ -701,7 +701,15 @@ export function EpicycleDrawing() {
           build={strip}
           overlay={
             spec ? (
-              <DraggableLine axis="y" value={cutoff} onChange={setCut} min={floor} max={top} label="cut-off" />
+              <DraggableLine
+                colour={tk.tab2}
+                axis="y"
+                value={cutoff}
+                onChange={setCut}
+                min={floor}
+                max={top}
+                label="cut-off"
+              />
             ) : undefined
           }
         />

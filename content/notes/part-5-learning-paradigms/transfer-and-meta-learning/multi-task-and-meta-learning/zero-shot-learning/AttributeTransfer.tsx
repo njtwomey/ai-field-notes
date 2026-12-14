@@ -138,6 +138,7 @@ export function AttributeTransfer() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={gamma}
               onChange={(v) => set({ gamma: v })}

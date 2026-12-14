@@ -78,6 +78,7 @@ export function KlInversion() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={q}
               onChange={(v) => set({ q: v })}
@@ -87,6 +88,7 @@ export function KlInversion() {
               label="$\hat{q}$"
             />
             <DraggableLine
+              colour={t.tab1}
               axis="y"
               value={budget}
               onChange={(v) => set({ budget: v })}

@@ -123,6 +123,7 @@ export function LabelBias() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={p}
             onChange={(v) => set({ p: snap(v) })}

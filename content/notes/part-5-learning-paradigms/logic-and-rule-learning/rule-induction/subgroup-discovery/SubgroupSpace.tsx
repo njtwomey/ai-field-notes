@@ -237,7 +237,7 @@ export function SubgroupSpace() {
       width="fill"
       height="auto"
       title="Subgroup discovery: size against unusualness"
-      caption={`A population of ${N} people with age, smoking, sex, region, exercise, BMI and income; the outcome rate is ${formatNumber(p0)} overall and was planted at 0.7 among smokers aged 50 or more. Each grey point is a description of up to ${depth} selectors (age and the numeric attributes cut into ${bins} equal-frequency intervals), placed by the rows it covers and the outcome rate among them. The quality is the Klösgen family $(n/N)^a (p - p_0)$: $a = 0$ ranks by the rise in rate alone, $a = 1/2$ by the binomial test statistic, $a = 1$ by weighted relative accuracy. The curves are isometrics through the best qualities, and the blue points are the top ${K} found by exhaustive search; the orange triangle is the planted subgroup. Raising $a$ moves the isometrics so that larger subgroups win; lowering it rewards small, pure ones. The grey dashed line is the overall rate. Drag the ink point to read the quality of any size and rate.`}
+      caption={`A population of ${N} people with age, smoking, sex, region, exercise, BMI and income; the outcome rate is ${formatNumber(p0)} overall and was planted at 0.7 among smokers aged 50 or more. Each grey point is a description of up to ${depth} selectors (age and the numeric attributes cut into ${bins} equal-frequency intervals), placed by the rows it covers and the outcome rate among them. The quality is the Klösgen family $(n/N)^a (p - p_0)$: $a = 0$ ranks by the rise in rate alone, $a = 1/2$ by the binomial test statistic, $a = 1$ by weighted relative accuracy. The curves are isometrics through the best qualities, and the blue points are the top ${K} found by exhaustive search; the orange triangle is the planted subgroup. Raising $a$ moves the isometrics so that larger subgroups win; lowering it rewards small, pure ones. The grey dashed line is the overall rate. Drag the green point to read the quality of any size and rate.`}
       controls={
         <>
           <NumberField
@@ -293,7 +293,7 @@ export function SubgroupSpace() {
             <DraggablePoints
               points={[at]}
               labels={['probe']}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               constrain={inBox([1, N], [0, 1])}
               onChange={(pts) => {
                 const q = pts[0]

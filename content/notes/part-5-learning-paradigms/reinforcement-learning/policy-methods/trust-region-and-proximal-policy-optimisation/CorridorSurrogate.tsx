@@ -119,6 +119,7 @@ export function CorridorSurrogate() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={pOld}
             onChange={(x) => set({ pOld: snap(x) })}

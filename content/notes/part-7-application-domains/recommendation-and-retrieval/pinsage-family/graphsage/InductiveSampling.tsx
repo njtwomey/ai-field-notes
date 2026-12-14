@@ -265,6 +265,7 @@ export function InductiveSampling() {
           build={buildAccuracy}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={trainFanout}
               onChange={setFanout}

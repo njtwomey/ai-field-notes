@@ -137,7 +137,7 @@ export function ChebyshevFilter() {
   const sourceHandle = (
     <DraggablePoints
       points={[POSITIONS[source]]}
-      colour={t.fg}
+      colour={t.tab1}
       labels={['impulse']}
       onChange={(pts) => {
         const p = pts[0]
@@ -206,6 +206,7 @@ export function ChebyshevFilter() {
             build={buildResponse}
             overlay={
               <DraggableLine
+                colour={t.tab1}
                 axis="x"
                 value={cutoff}
                 onChange={(x) => set({ cutoff: snapCutoff(x) })}

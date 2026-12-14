@@ -158,7 +158,7 @@ export function BeadRace() {
       width="fill"
       height="auto"
       title="The race to the bottom"
-      caption="Four frictionless beads start from rest at the origin and slide to the same end point: along the straight line, a circular arc that leaves vertically, a power curve $y = H(x/L)^p$, and the cycloid. The cycloid is always fastest. It drops steeply at first, so its bead builds speed early, and that beats the shorter but shallower paths. Play to race the beads at quarter speed, or step the clock; drag the end point or change $p$."
+      caption="Four frictionless beads start from rest at the origin and slide to the same end point: along the straight line, a circular arc that leaves vertically, a power curve $y = H(x/L)^p$, and the cycloid. The cycloid is always fastest. It drops steeply at first, so its bead builds speed early, and that beats the shorter but shallower paths. Play to race the beads at quarter speed, or step the clock; drag the red end point or change $p$."
       playback={playback}
       controls={
         <>
@@ -188,7 +188,7 @@ export function BeadRace() {
             <DraggablePoints
               points={[[L, -H]]}
               labels={['end']}
-              colour={tokens.fg}
+              colour={tokens.tab7}
               onChange={(pts) => {
                 const [x, y] = pts[0] ?? [L, -H]
                 const nx = Math.min(2, Math.max(0.3, x))

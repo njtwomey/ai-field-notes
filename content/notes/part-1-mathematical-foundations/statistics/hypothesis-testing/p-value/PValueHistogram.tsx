@@ -74,7 +74,7 @@ export function PValueHistogram() {
       width="fill"
       height="auto"
       title="2,000 studies, one p-value each"
-      caption="With no effect ($\delta = 0$) the p-values are uniform: about $\alpha$ of them fall below $\alpha$ by chance. Add an effect and they pile up near zero; the share below $\alpha$ is then the test's power. The dashed green line is the uniform density. The ink line labelled $\alpha$ marks the significance level: drag it to change it."
+      caption="With no effect ($\delta = 0$) the p-values are uniform: about $\alpha$ of them fall below $\alpha$ by chance. Add an effect and they pile up near zero; the share below $\alpha$ is then the test's power. The dashed green line is the uniform density. The orange line labelled $\alpha$ marks the significance level: drag it to change it."
       controls={
         <>
           <NumberField
@@ -120,6 +120,7 @@ export function PValueHistogram() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab1}
             axis="x"
             value={alpha}
             onChange={(v) => set({ alpha: snapAlpha(v) })}

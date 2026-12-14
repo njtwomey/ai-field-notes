@@ -130,7 +130,7 @@ export function InverseGraphs() {
             <DraggablePoints
               points={[[x0, y0]]}
               labels={['(x, f(x))']}
-              colour={tokens.fg}
+              colour={tokens.tab1}
               constrain={onGraph(spec.forward, [xLo, xHi])}
               onChange={(pts) => {
                 const p = pts[0]

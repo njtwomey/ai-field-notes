@@ -105,6 +105,7 @@ export function AlsVsSgd() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={sweep}
             onChange={(x) => set({ sweep: Math.min(STEPS, Math.max(0, Math.round(x))) })}

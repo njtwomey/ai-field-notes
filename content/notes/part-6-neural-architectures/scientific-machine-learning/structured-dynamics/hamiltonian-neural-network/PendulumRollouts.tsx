@@ -323,6 +323,7 @@ export function PendulumRollouts() {
           build={buildPhase}
           overlay={
             <DraggablePoints
+              colour={t.tab2}
               points={[[q0, p0]]}
               labels={['start (q₀, p₀)']}
               constrain={inBox(Q_BOX, P_BOX)}

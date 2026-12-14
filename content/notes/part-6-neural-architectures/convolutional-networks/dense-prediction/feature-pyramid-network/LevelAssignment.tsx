@@ -134,7 +134,7 @@ export function LevelAssignment() {
               <DraggablePoints
                 points={[[state.cx, state.cy]]}
                 labels={['centre']}
-                colour={t.fg}
+                colour={t.tab2}
                 constrain={KEEP_CENTRE}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -144,7 +144,7 @@ export function LevelAssignment() {
               <DraggablePoints
                 points={[[box[2], box[3]]]}
                 labels={['corner']}
-                colour={t.fg}
+                colour={t.tab2}
                 onChange={(pts) => {
                   const p = pts[0]
                   if (p) set({ w: clampW(2 * (p[0] - state.cx)), h: clampH(2 * (p[1] - state.cy)) })

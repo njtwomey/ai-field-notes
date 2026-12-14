@@ -112,7 +112,7 @@ export function GramSchmidtStepper() {
               points={[v1, v2]}
               onChange={([a, b]) => set({ v1x: a[0], v1y: a[1], v2x: b[0], v2y: b[1] })}
               constrain={keep}
-              colour={tk.fg}
+              colour={tk.tab0}
               labels={['v₁', 'v₂']}
             />
           }

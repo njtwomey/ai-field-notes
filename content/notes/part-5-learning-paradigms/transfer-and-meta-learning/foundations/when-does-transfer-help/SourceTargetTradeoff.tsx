@@ -112,6 +112,7 @@ export function SourceTargetTradeoff() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={alpha}
             onChange={(v) => set({ alpha: snap(v) })}

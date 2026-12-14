@@ -107,7 +107,7 @@ export function SubspaceSplit() {
               points={[[px, py]]}
               onChange={([p]) => p && set({ px: p[0], py: p[1] })}
               constrain={inBox([-5, 5], [-5, 5])}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['test point']}
             />
           }

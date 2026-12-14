@@ -286,6 +286,7 @@ export function SparseDenoising() {
           overlay={
             method === 'lasso' ? (
               <DraggableLine
+                colour={tk.tab1}
                 axis="y"
                 span={[-1, K + 12]}
                 value={lambda}

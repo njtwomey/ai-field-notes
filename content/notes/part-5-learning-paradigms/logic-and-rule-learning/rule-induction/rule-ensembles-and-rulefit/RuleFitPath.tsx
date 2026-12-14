@@ -227,7 +227,7 @@ export function RuleFitPath() {
       width="fill"
       height="auto"
       title="RuleFit: a lasso path over rules from a boosted ensemble"
-      caption={`Friedman's first benchmark: ${N_TRAIN} training rows of ten uniform inputs, $y = 10 \\sin(\\pi x_1 x_2) + 20 (x_3 - \\tfrac{1}{2})^2 + 10 x_4 + 5 x_5$ plus noise of variance 1, and ${N_TEST} held-out rows; $x_6$ to $x_{10}$ are noise. Gradient boosting grows the trees (half of the rows per tree); every node except a root becomes a 0/1 rule, rules with identical coverage are merged, and the winsorised inputs, scaled to standard deviation 0.4, join as linear terms when switched on. Left: training (orange) and held-out (blue) error along the lasso path against the number of terms kept, with the held-out error of the boosted ensemble that supplied the rules (dashed ink) and of the best lasso on the linear terms alone (dashed grey). Right: the coefficient paths as the penalty falls; the three most important terms at the chosen penalty are coloured and the rest grey. Drag the vertical line to choose a penalty; it opens at the smallest held-out error.`}
+      caption={`Friedman's first benchmark: ${N_TRAIN} training rows of ten uniform inputs, $y = 10 \\sin(\\pi x_1 x_2) + 20 (x_3 - \\tfrac{1}{2})^2 + 10 x_4 + 5 x_5$ plus noise of variance 1, and ${N_TEST} held-out rows; $x_6$ to $x_{10}$ are noise. Gradient boosting grows the trees (half of the rows per tree); every node except a root becomes a 0/1 rule, rules with identical coverage are merged, and the winsorised inputs, scaled to standard deviation 0.4, join as linear terms when switched on. Left: training (orange) and held-out (blue) error along the lasso path against the number of terms kept, with the held-out error of the boosted ensemble that supplied the rules (dashed ink) and of the best lasso on the linear terms alone (dashed grey). Right: the coefficient paths as the penalty falls; the three most important terms at the chosen penalty are coloured and the rest grey. Drag the red vertical line on the left chart to choose a penalty; it opens at the smallest held-out error.`}
       controls={
         <>
           <NumberField
@@ -271,6 +271,7 @@ export function RuleFitPath() {
             build={buildError}
             overlay={
               <DraggableLine
+                colour={tokens.tab7}
                 axis="x"
                 value={fit.nonzero[t]}
                 onChange={(x) => setPick({ settings, t: nearest(x) })}

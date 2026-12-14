@@ -80,6 +80,7 @@ export function ClippedObjective() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={r}
             onChange={(x) => set({ ratio: Number(x.toFixed(2)) })}

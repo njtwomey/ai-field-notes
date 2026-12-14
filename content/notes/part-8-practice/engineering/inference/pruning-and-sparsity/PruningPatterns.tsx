@@ -353,6 +353,7 @@ export function PruningPatterns() {
           build={buildCurves}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="x"
               value={values.target}
               onChange={(x) => set({ target: Math.min(0.98, Math.max(0, Math.round(100 * x) / 100)) })}

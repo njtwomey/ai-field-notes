@@ -205,7 +205,7 @@ export function BandwidthMatrices() {
                   u2y: (q[1] - centre[1]) / REACH,
                 })
               }}
-              colour={t.fg}
+              colour={t.tab0}
               labels={['first semi-axis', 'second semi-axis']}
             />
           }

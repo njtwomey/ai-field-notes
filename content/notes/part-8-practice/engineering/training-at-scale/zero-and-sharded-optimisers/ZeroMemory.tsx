@@ -100,7 +100,7 @@ export function ZeroMemory() {
         { label: 'stage 2', value: at(2) },
         { label: 'stage 3', value: at(3) },
       ]}
-      caption="Mixed-precision Adam keeps 16 bytes per parameter: 2 for 16-bit weights, 2 for 16-bit gradients and 12 for the 32-bit master weights and two moments. Each ZeRO stage shards one more of these across the $N$ data-parallel devices. Only stage 3 keeps falling as $1/N$. Activations are not included. Drag the vertical line to change $N$."
+      caption="Mixed-precision Adam keeps 16 bytes per parameter: 2 for 16-bit weights, 2 for 16-bit gradients and 12 for the 32-bit master weights and two moments. Each ZeRO stage shards one more of these across the $N$ data-parallel devices. Only stage 3 keeps falling as $1/N$. Activations are not included. Drag the pink vertical line to change $N$."
     >
       <ResponsiveChart
         aspect={720 / 320}
@@ -108,6 +108,7 @@ export function ZeroMemory() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="x"
             value={values.n}
             onChange={(v) => set({ n: Math.round(v) })}

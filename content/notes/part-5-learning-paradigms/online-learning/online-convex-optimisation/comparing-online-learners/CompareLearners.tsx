@@ -222,6 +222,7 @@ export function CompareLearners() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={sparsity}
               onChange={(v) => set({ sparsity: v })}

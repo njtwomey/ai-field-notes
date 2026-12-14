@@ -107,7 +107,18 @@ export function DivergenceGrowth() {
       ),
     [tokens],
   )
-  const handle = <DraggableLine axis="x" value={mu} onChange={setMu} min={0} max={MU_MAX} step={0.05} label="μ" />
+  const handle = (
+    <DraggableLine
+      colour={tokens.tab4}
+      axis="x"
+      value={mu}
+      onChange={setMu}
+      min={0}
+      max={MU_MAX}
+      step={0.05}
+      label="μ"
+    />
+  )
 
   return (
     <FigureFrame

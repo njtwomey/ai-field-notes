@@ -128,7 +128,7 @@ export function IsometricPlot() {
             <DraggablePoints
               points={[here]}
               constrain={HANDLE}
-              colour={t.fg}
+              colour={t.tab1}
               labels={['classifier']}
               onChange={(pts) => {
                 const p = pts[0]

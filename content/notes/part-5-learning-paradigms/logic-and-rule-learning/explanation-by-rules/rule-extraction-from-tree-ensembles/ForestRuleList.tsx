@@ -202,6 +202,7 @@ export function ForestRuleList() {
 
   const overlay = list ? (
     <DraggableLine
+      colour={t.tab4}
       axis="x"
       value={list.threshold}
       onChange={(x) => set({ threshold: thresholds[nearestIndex(thresholds, x)] })}

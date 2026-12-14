@@ -55,6 +55,7 @@ export function PenaltyCurves() {
           build={build}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={q}
               onChange={(v) => set({ q: v })}

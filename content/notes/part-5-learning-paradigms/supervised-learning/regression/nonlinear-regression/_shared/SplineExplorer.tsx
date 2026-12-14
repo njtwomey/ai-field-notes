@@ -132,7 +132,16 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
           draggable ? (
             <>
               {knots.map((k, i) => (
-                <DraggableLine key={i} axis="x" value={k} onChange={moveKnot(i)} min={0.02} max={0.98} label="knot" />
+                <DraggableLine
+                  colour={t.tab3}
+                  key={i}
+                  axis="x"
+                  value={k}
+                  onChange={moveKnot(i)}
+                  min={0.02}
+                  max={0.98}
+                  label="knot"
+                />
               ))}
             </>
           ) : undefined

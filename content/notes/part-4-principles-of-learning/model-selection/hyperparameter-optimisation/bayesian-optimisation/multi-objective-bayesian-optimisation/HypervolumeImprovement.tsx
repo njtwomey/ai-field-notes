@@ -177,7 +177,7 @@ export function HypervolumeImprovement() {
       width="fill"
       height="auto"
       title="Hypervolume and the improvement a new outcome adds"
-      caption="Six evaluated configurations in objective space, error against latency, both minimised. The three on the Pareto front (blue) dominate the blue shaded staircase up to the reference point $r$ (the ink square); the other three (grey) add nothing. Drag the candidate outcome $q$ (ink) and the reference point. The orange region is the part of the box between $q$ and $r$ that the front does not already dominate, and its area is the hypervolume improvement. At its starting place, $q = (0.12, 50)$, the hypervolume grows from 11.0 to 11.9. Moved behind the staircase, $q$ adds nothing. Switch on the expected hypervolume improvement to colour each point (blue ramp) by the EHVI of a candidate predicted there with the given posterior standard deviations: it is largest just beyond the front, and stays positive behind it, where the posterior still reaches past the staircase."
+      caption="Six evaluated configurations in objective space, error against latency, both minimised. The three on the Pareto front (blue) dominate the blue shaded staircase up to the reference point $r$ (the green square); the other three (grey) add nothing. Drag the candidate outcome $q$ (green) and the reference point. The orange region is the part of the box between $q$ and $r$ that the front does not already dominate, and its area is the hypervolume improvement. At its starting place, $q = (0.12, 50)$, the hypervolume grows from 11.0 to 11.9. Moved behind the staircase, $q$ adds nothing. Switch on the expected hypervolume improvement to colour each point (blue ramp) by the EHVI of a candidate predicted there with the given posterior standard deviations: it is largest just beyond the front, and stays positive behind it, where the posterior still reaches past the staircase."
       controls={
         <>
           <Toggle label="show expected hypervolume improvement" value={ehvi} onChange={(v) => set({ ehvi: v })} />
@@ -221,14 +221,14 @@ export function HypervolumeImprovement() {
               points={[[r1, r2]]}
               constrain={R_HANDLE}
               shape="square"
-              colour={t.fg}
+              colour={t.tab2}
               labels={['r']}
               onChange={(p) => p[0] && set({ r1: p[0][0], r2: p[0][1] })}
             />
             <DraggablePoints
               points={[[q1, q2]]}
               constrain={Q_HANDLE}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['q']}
               onChange={(p) => p[0] && set({ q1: p[0][0], q2: p[0][1] })}
             />

@@ -158,7 +158,7 @@ export function MomentumExplorer() {
                 const p = pts[0]
                 if (p) setStart([inGrid(p[0], surface.w), inGrid(p[1], surface.b)])
               }}
-              colour={tokens.fg}
+              colour={tokens.tab0}
               labels={['start']}
             />
           }

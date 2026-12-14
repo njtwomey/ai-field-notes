@@ -149,6 +149,7 @@ export function OverconfidenceLab() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={logP}
             onChange={(v) => set({ logP: snap(v) })}

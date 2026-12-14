@@ -132,7 +132,7 @@ export function RobustRegression() {
       width="fill"
       height="auto"
       title="A Student-t likelihood ignores gross outliers"
-      caption="Thirty points from $\sin(x) + 0.2x$ (dashed) with Gaussian noise of sd 0.15, plus three outliers (the ink diamonds) that can be dragged. Both GPs use the same squared exponential kernel ($\ell = 1.2$, $\sigma_f = 1$) and the same noise scale 0.15. The Gaussian likelihood bends toward every outlier, because a residual of 15 noise sds costs it a penalty quadratic in the residual. The Student-t likelihood's penalty grows only logarithmically, so a point far from the rest is explained as an outlier and barely moves the fit. Small degrees of freedom $\nu$ give the heaviest tails; as $\nu$ grows the Student-t fit approaches the Gaussian one."
+      caption="Thirty points from $\sin(x) + 0.2x$ (dashed) with Gaussian noise of sd 0.15, plus three outliers (the green points) that can be dragged. Both GPs use the same squared exponential kernel ($\ell = 1.2$, $\sigma_f = 1$) and the same noise scale 0.15. The Gaussian likelihood bends toward every outlier, because a residual of 15 noise sds costs it a penalty quadratic in the residual. The Student-t likelihood's penalty grows only logarithmically, so a point far from the rest is explained as an outlier and barely moves the fit. Small degrees of freedom $\nu$ give the heaviest tails; as $\nu$ grows the Student-t fit approaches the Gaussian one."
       controls={
         <NumberField
           label="degrees of freedom $\nu$"
@@ -159,7 +159,7 @@ export function RobustRegression() {
             points={outliers}
             constrain={inBox(X_RANGE, Y_RANGE)}
             onChange={(pts) => setOutliers(pts.map((p) => [p[0], p[1]]))}
-            colour={t.fg}
+            colour={t.tab2}
             labels={['outlier 1', 'outlier 2', 'outlier 3']}
           />
         }

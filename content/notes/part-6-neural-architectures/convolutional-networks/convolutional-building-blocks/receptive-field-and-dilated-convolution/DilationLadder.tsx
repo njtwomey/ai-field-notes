@@ -230,6 +230,7 @@ export function DilationLadder() {
         build={buildTree}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={centre}
             onChange={(x) => set({ unit: Math.min(N - 1, Math.max(0, Math.round(x))) })}

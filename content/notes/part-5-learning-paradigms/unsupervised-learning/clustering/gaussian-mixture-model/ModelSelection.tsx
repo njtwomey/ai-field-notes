@@ -192,7 +192,7 @@ export function ModelSelection() {
       width="fill"
       height="auto"
       title="Choosing $k$: likelihood, AIC and BIC"
-      caption="Each $k$ is fitted by EM from several $k$-means++ starts, keeping the best. The dashed blue line is $-2 \log L$. It only falls, so on its own it always prefers more components; its bend at $k = 3$ is the elbow. AIC (orange) adds 2 per parameter and BIC (green) adds $\log n$ per parameter, turning the elbow into a minimum, marked by a dot. Lower is better. Change $n$: BIC's penalty grows with $n$, AIC's does not. Drag the line labelled $k$, or use its slider, to see the fitted mixture at that $k$ on the right, with $1\sigma$ (solid) and $2\sigma$ (dashed) ellipses and the means as ink diamonds: beyond $k = 3$, extra components split real clusters or cover a few stray points. The fits are made a few at a time after the page loads, one restart of every k before the next, and the curves update as each restart finishes."
+      caption="Each $k$ is fitted by EM from several $k$-means++ starts, keeping the best. The dashed blue line is $-2 \log L$. It only falls, so on its own it always prefers more components; its bend at $k = 3$ is the elbow. AIC (orange) adds 2 per parameter and BIC (green) adds $\log n$ per parameter, turning the elbow into a minimum, marked by a dot. Lower is better. Change $n$: BIC's penalty grows with $n$, AIC's does not. Drag the red line labelled $k$, or use its slider, to see the fitted mixture at that $k$ on the right, with $1\sigma$ (solid) and $2\sigma$ (dashed) ellipses and the means as ink diamonds: beyond $k = 3$, extra components split real clusters or cover a few stray points. The fits are made a few at a time after the page loads, one restart of every k before the next, and the curves update as each restart finishes."
       controls={
         <>
           <NumberField
@@ -244,6 +244,7 @@ export function ModelSelection() {
           build={buildCriteria}
           overlay={
             <DraggableLine
+              colour={t.tab7}
               axis="x"
               value={values.k}
               min={1}

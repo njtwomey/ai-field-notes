@@ -143,6 +143,7 @@ export function LowRankImage() {
             build={buildSpectrum}
             overlay={
               <DraggableLine
+                colour={tk.tab1}
                 axis="x"
                 value={k + 0.5}
                 onChange={(x) => set({ k: Math.min(Math.max(Math.round(x - 0.5), 1), r.size) })}

@@ -160,6 +160,7 @@ export function ThresholdExplorer() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={state.t}
             min={-4}

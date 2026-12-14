@@ -247,6 +247,7 @@ export function ParticlesAndDensity() {
           build={buildDensity}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={state.x0}
               onChange={(v) => set({ x0: snap(v, 0.05) })}
@@ -263,6 +264,7 @@ export function ParticlesAndDensity() {
           build={buildMap}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={TIMES[frame]}
               onChange={seekTime}

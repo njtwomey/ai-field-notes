@@ -144,6 +144,7 @@ export function ExactVsNormal() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="x"
             value={s}
             onChange={(x) => set({ s: Math.min(values.n, Math.max(0, Math.round(x))) })}

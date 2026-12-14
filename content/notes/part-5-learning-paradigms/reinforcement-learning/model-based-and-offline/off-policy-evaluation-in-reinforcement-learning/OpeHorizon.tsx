@@ -172,6 +172,7 @@ export function OpeHorizon() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab5}
             axis="x"
             value={at + 1}
             onChange={(x) => set({ T: Math.min(HORIZON, Math.max(1, Math.round(x))) })}

@@ -183,7 +183,7 @@ export function NewtonOnKepler() {
           </div>
         </div>
       }
-      caption="Left: the curve $y = E - e \sin E$ and the level $y = M$ (drag the line to change $M$). Each Newton step runs up the vertical to the curve, then down its tangent to the level, from the start $E_0 = M$ and from $E_0 = \pi$. Play to take the steps one at a time. Middle: the error of each iterate on a log scale; once close, the number of correct digits doubles every step. Right: the number of steps for every $M$ at this eccentricity, capped at 100 (drag the vertical line to choose $M$). At high eccentricity the curve is nearly flat near $E = 0$, so the first tangent from $E_0 = M$ overshoots by many radians and the iterates wander before they settle; from $E_0 = \pi$ the iterates fall monotonically onto the root."
+      caption="Left: the curve $y = E - e \sin E$ and the level $y = M$ (drag the green line to change $M$). Each Newton step runs up the vertical to the curve, then down its tangent to the level, from the start $E_0 = M$ and from $E_0 = \pi$. Play to take the steps one at a time. Middle: the error of each iterate on a log scale; once close, the number of correct digits doubles every step. Right: the number of steps for every $M$ at this eccentricity, capped at 100 (drag the green vertical line to choose $M$). At high eccentricity the curve is nearly flat near $E = 0$, so the first tangent from $E_0 = M$ overshoots by many radians and the iterates wander before they settle; from $E_0 = \pi$ the iterates fall monotonically onto the root."
     >
       <div className="flex flex-col gap-3">
         <div className="grid items-start gap-3 lg:grid-cols-[1.3fr_1fr_1fr]">
@@ -192,14 +192,18 @@ export function NewtonOnKepler() {
             aspect={1.05}
             narrowAspect={1.05}
             build={buildNewton}
-            overlay={<DraggableLine axis="y" value={M} onChange={setM} min={0} max={TAU} label="$M$" />}
+            overlay={
+              <DraggableLine colour={tk.tab2} axis="y" value={M} onChange={setM} min={0} max={TAU} label="$M$" />
+            }
           />
           <ResponsiveChart className="min-w-0" aspect={0.8} build={buildErrors} />
           <ResponsiveChart
             className="min-w-0"
             aspect={0.8}
             build={buildSweep}
-            overlay={<DraggableLine axis="x" value={M} onChange={setM} min={0} max={TAU} label="$M$" />}
+            overlay={
+              <DraggableLine colour={tk.tab2} axis="x" value={M} onChange={setM} min={0} max={TAU} label="$M$" />
+            }
           />
         </div>
       </div>

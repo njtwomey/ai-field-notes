@@ -216,6 +216,7 @@ export function EmBound() {
           build={buildBound}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={start}
               min={problem.range[0]}

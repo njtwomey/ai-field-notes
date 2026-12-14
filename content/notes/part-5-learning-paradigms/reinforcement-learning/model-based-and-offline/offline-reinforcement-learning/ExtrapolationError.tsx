@@ -192,6 +192,7 @@ export function ExtrapolationError() {
           build={buildDensity}
           overlay={
             <DraggableLine
+              colour={t.tab4}
               axis="y"
               value={epsilon}
               onChange={(y) => set({ epsilon: Math.max(0, Math.min(peak, y)) })}

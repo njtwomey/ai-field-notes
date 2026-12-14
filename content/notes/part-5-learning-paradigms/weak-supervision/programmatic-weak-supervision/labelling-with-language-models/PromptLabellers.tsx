@@ -160,6 +160,7 @@ export function PromptLabellers() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={rho}
               onChange={(x) => set({ rho: Math.min(1, Math.max(0, Math.round(x * 100) / 100)) })}

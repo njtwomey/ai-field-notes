@@ -117,6 +117,7 @@ export function NoveltyDecay() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={days}
             onChange={(x) => set({ days: Math.min(MAX_DAYS, Math.max(1, Math.round(x))) })}

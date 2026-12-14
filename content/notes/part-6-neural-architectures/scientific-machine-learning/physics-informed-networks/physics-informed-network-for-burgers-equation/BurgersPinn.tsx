@@ -178,6 +178,7 @@ export function BurgersPinn() {
   const percent = (e?: number) => (e === undefined || !Number.isFinite(e) ? '…' : `${(100 * e).toFixed(1)}%`)
   const handle = (
     <DraggableLine
+      colour={t.tab3}
       axis="y"
       value={slice}
       onChange={(v) => setSlice(Math.min(1, Math.max(0, v)))}

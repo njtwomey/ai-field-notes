@@ -67,6 +67,7 @@ export function PivotedNormalisation() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab1}
             axis="x"
             value={p}
             onChange={(v) => set({ pivot: v })}

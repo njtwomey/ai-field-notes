@@ -154,6 +154,7 @@ export function RiemannSums() {
           build={buildRight}
           overlay={
             <DraggableLine
+              colour={tokens.tab2}
               axis="x"
               value={x}
               onChange={(v) => setX0(Math.min(Math.max(v, a), b))}

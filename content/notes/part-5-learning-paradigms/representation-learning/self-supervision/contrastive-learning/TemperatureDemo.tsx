@@ -101,6 +101,7 @@ export function TemperatureDemo() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={values.sPos}
             onChange={(v) => set({ sPos: v })}

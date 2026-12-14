@@ -151,6 +151,7 @@ export function AmbiguitySweep() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={GRID[index]}
             min={0}

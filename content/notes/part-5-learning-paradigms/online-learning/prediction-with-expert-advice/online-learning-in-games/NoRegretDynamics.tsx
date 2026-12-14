@@ -246,7 +246,7 @@ export function NoRegretDynamics() {
                 const b = pts[1]
                 if (a && b) set({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] })
               }}
-              colour={tokens.fg}
+              colour={tokens.tab4}
               labels={['player 1 start', 'player 2 start']}
             />
           }

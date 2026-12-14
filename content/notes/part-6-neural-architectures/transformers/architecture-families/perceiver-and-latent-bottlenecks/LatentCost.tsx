@@ -183,7 +183,7 @@ export function LatentCost() {
             max={HI}
             step={0.01}
             label="input length $n$"
-            colour={t.fg}
+            colour={t.tab3}
           />
         }
       />

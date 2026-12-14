@@ -187,6 +187,7 @@ export function TopicDrift() {
   )
   const sliceLine = (
     <DraggableLine
+      colour={tk.tab2}
       axis="x"
       value={state.slice}
       onChange={(slice) => set({ slice })}
@@ -232,7 +233,7 @@ export function TopicDrift() {
           <Select label="word" value={state.word} options={WORD_OPTIONS} onChange={(word) => set({ word })} />
         </>
       }
-      caption="One topic over 12 time slices. Left: the true word probabilities, softmax of natural parameters that follow a random walk. Right, for one word: the true probability (ink), the per-slice frequency among $N$ tokens (blue points), the Kalman-smoothed estimate that the dynamic topic model's variational update computes (orange, dashed), and the single static topic that LDA would fit to the pooled corpus (grey). With few tokens per slice the raw frequencies are noisy and smoothing borrows strength from neighbouring slices. A very small drift variance flattens the topic towards the static fit; a very large one reproduces the raw frequencies. Drag the slice line on either chart, or type the slice."
+      caption="One topic over 12 time slices. Left: the true word probabilities, softmax of natural parameters that follow a random walk. Right, for one word: the true probability (ink), the per-slice frequency among $N$ tokens (blue points), the Kalman-smoothed estimate that the dynamic topic model's variational update computes (orange, dashed), and the single static topic that LDA would fit to the pooled corpus (grey). With few tokens per slice the raw frequencies are noisy and smoothing borrows strength from neighbouring slices. A very small drift variance flattens the topic towards the static fit; a very large one reproduces the raw frequencies. Drag the green slice line on either chart, or type the slice."
       readouts={[
         { label: `top words at t = ${state.slice} (true)`, value: top(truth[t0]) },
         { label: 'top words (smoothed)', value: top(smoothed[t0]) },

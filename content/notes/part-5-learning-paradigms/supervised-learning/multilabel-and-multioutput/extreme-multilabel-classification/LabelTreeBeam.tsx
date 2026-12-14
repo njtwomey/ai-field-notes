@@ -223,6 +223,7 @@ export function LabelTreeBeam() {
           build={buildPrecision}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={BEAMS[b]}
               onChange={(x) => set({ beam: BEAMS[nearestBeam(x)] })}

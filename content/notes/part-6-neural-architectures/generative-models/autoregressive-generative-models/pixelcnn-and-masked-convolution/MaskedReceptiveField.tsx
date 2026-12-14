@@ -155,7 +155,7 @@ export function MaskedReceptiveField() {
     <DraggablePoints
       points={[[col, rowY(row, N)]]}
       labels={['target pixel']}
-      colour={t.fg}
+      colour={t.tab2}
       constrain={chain(onGrid(1), inBox([0, N - 1], [0, N - 1]))}
       onChange={(pts) => {
         const p = pts[0]
@@ -170,7 +170,7 @@ export function MaskedReceptiveField() {
       width="fill"
       height="auto"
       title="Masked convolutions and the blind spot"
-      caption="Top: the kernel masks of the chosen architecture; blue cells are kept weights, pale cells are fixed at zero, the diamond is the kernel centre. Bottom: a $15 \times 15$ image and the pixels that the output at the target pixel (ink diamond) depends on after $L$ layers, shaded in blue by their share of the paths from input to output. Orange cells come before the target in raster order and lie within the stack's reach, yet the output never reads them: the blind spot. Drag the target pixel. A plain PixelCNN's field grows up and to the left but never to the upper right, because mask B lets each layer look only at pixels left of the centre in the centre row, and that gap is inherited layer by layer. Gated PixelCNN's vertical stack sees full rows above and reaches the horizontal stack one row lower, so its field has no blind spot. The count of pixels read at or after the target stays zero in both: the masks are causal."
+      caption="Top: the kernel masks of the chosen architecture; blue cells are kept weights, pale cells are fixed at zero, the diamond is the kernel centre. Bottom: a $15 \times 15$ image and the pixels that the output at the target pixel (ink diamond) depends on after $L$ layers, shaded in blue by their share of the paths from input to output. Orange cells come before the target in raster order and lie within the stack's reach, yet the output never reads them: the blind spot. Drag the green handle on the target pixel. A plain PixelCNN's field grows up and to the left but never to the upper right, because mask B lets each layer look only at pixels left of the centre in the centre row, and that gap is inherited layer by layer. Gated PixelCNN's vertical stack sees full rows above and reaches the horizontal stack one row lower, so its field has no blind spot. The count of pixels read at or after the target stays zero in both: the masks are causal."
       controls={
         <>
           <Select

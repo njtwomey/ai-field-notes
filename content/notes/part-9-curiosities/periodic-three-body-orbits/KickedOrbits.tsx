@@ -192,6 +192,7 @@ export function KickedOrbits() {
           build={buildLog}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={run.periods[k]}
               onChange={(t) =>

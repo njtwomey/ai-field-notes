@@ -190,6 +190,7 @@ export function FitAndErrors() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={state.degree}
               onChange={(x) => set({ degree: Math.max(0, Math.min(MAX_DEGREE, Math.round(x))) })}

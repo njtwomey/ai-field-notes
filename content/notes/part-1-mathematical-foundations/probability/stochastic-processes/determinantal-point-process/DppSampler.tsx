@@ -479,6 +479,7 @@ export function DppSampler() {
           overlay={
             hill ? (
               <DraggablePoints
+                colour={tk.tab3}
                 points={[[cx, cy]]}
                 labels={['quality peak']}
                 constrain={inBox([0, 1], [0, 1])}

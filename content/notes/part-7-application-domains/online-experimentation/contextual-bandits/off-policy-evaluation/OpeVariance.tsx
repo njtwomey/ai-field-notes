@@ -202,6 +202,7 @@ export function OpeVariance() {
           build={buildRmse}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={state.eps}
               onChange={(v) => set({ eps: v })}

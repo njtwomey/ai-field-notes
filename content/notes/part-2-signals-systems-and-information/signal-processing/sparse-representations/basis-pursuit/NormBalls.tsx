@@ -127,7 +127,7 @@ export function NormBalls() {
             <DraggablePoints
               points={[[px, py]]}
               labels={['$\\ell_2$ solution']}
-              colour={tk.fg}
+              colour={tk.tab3}
               constrain={KEEP_P}
               onChange={(pts) => {
                 const p = pts[0]

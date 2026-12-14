@@ -222,6 +222,7 @@ export function PromptTopicRuns() {
           overlay={
             <>
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={values.newTopic}
                 onChange={(v) => set({ newTopic: snap(v) })}
@@ -230,6 +231,7 @@ export function PromptTopicRuns() {
                 step={0.01}
               />
               <DraggableLine
+                colour={t.tab3}
                 axis="x"
                 value={values.merge}
                 onChange={(v) => set({ merge: snap(v) })}

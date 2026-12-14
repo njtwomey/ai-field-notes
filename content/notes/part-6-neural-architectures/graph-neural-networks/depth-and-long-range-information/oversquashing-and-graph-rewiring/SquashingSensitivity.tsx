@@ -268,7 +268,7 @@ export function SquashingSensitivity() {
           overlay={
             <DraggablePoints
               points={[POS[v]]}
-              colour={t.fg}
+              colour={t.tab3}
               labels={['v']}
               onChange={(pts) => {
                 const p = pts[0]

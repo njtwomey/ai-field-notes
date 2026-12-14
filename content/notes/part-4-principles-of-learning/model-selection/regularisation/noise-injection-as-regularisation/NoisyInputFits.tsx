@@ -187,6 +187,7 @@ export function NoisyInputFits() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={state.sigma}
               onChange={(v) =>

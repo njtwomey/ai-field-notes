@@ -220,7 +220,7 @@ export function MatrixProfileFigureExplorer() {
         { label: 'Top discord', value: odd ? `[${odd.at}] (dist: ${fmt(odd.distance)})` : '—' },
         { label: 'SCRIMP++ progress', value: `${Math.round((100 * at) / Math.max(1, run.steps.length - 1))}%` },
       ]}
-      caption="Top: a random walk with one shape planted twice and a fast oscillation planted once, with the top motif pair (blue and orange) and the top discord (red) of the current profile highlighted. Drag the dashed ink probe window. Middle: the exact STOMP matrix profile (dashed ink) against the SCRIMP++ profile computed so far (green); play to add random diagonals until the two agree. Bottom: the MASS distance profile (amber) from the probe window to every offset, with its nearest match."
+      caption="Top: a random walk with one shape planted twice and a fast oscillation planted once, with the top motif pair (blue and orange) and the top discord (red) of the current profile highlighted. Drag the pink line to move the dashed ink probe window. Middle: the exact STOMP matrix profile (dashed ink) against the SCRIMP++ profile computed so far (green); play to add random diagonals until the two agree. Bottom: the MASS distance profile (amber) from the probe window to every offset, with its nearest match."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart
@@ -229,6 +229,7 @@ export function MatrixProfileFigureExplorer() {
           build={buildSeries}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={p}
               onChange={(v) => setProbe(Math.round(v))}

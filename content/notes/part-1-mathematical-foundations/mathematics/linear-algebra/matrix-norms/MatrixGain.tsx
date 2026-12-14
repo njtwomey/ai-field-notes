@@ -134,7 +134,7 @@ export function MatrixGain() {
               points={columns}
               onChange={([e1, e2]) => set({ a: e1[0], c: e1[1], b: e2[0], d: e2[1] })}
               constrain={keep}
-              colour={tk.fg}
+              colour={tk.tab2}
               labels={['A e₁', 'A e₂']}
             />
           }

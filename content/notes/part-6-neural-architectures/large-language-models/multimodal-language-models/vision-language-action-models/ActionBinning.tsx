@@ -162,6 +162,7 @@ export function ActionBinning() {
           build={buildError}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={action}
               onChange={(v) => set({ action: Number(v.toFixed(2)) })}

@@ -90,6 +90,7 @@ export function AttentionCost() {
   )
   const handle = (
     <DraggableLine
+      colour={t.tab6}
       axis="x"
       value={n}
       min={512}
@@ -162,7 +163,7 @@ export function AttentionCost() {
           />
         </>
       }
-      caption="Left: multiply-adds of one transformer layer's attention (all heads, one sequence, forward pass) against the sequence length $n$, on log-log axes, with the projections and feed-forward network of the same layer as the dashed line. Full attention's arithmetic, which FlashAttention shares, grows as $n^2$ and overtakes the rest of the layer at $n = 6 d_{\text{model}}$. Windows, block selection, linear attention and Linformer grow as $n$. Right: the attention scores or running statistics one head holds at once. Full attention stores the $n \times n$ matrix; FlashAttention keeps two numbers per query; linear attention keeps a $d \times d$ state whatever $n$ is. Drag the vertical line to set $n$; set the layer and head widths, the window, the number of 64-token blocks kept per query and Linformer's rank."
+      caption="Left: multiply-adds of one transformer layer's attention (all heads, one sequence, forward pass) against the sequence length $n$, on log-log axes, with the projections and feed-forward network of the same layer as the dashed line. Full attention's arithmetic, which FlashAttention shares, grows as $n^2$ and overtakes the rest of the layer at $n = 6 d_{\text{model}}$. Windows, block selection, linear attention and Linformer grow as $n$. Right: the attention scores or running statistics one head holds at once. Full attention stores the $n \times n$ matrix; FlashAttention keeps two numbers per query; linear attention keeps a $d \times d$ state whatever $n$ is. Drag the purple vertical line to set $n$; set the layer and head widths, the window, the number of 64-token blocks kept per query and Linformer's rank."
       readouts={[
         { label: 'attention share of the layer (full)', value: `${formatNumber(Math.round(1000 * share) / 10)}%` },
         { label: 'crossover $n = 6 d_{\\text{model}}$', value: formatNumber(6 * dModel) },

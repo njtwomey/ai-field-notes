@@ -93,6 +93,7 @@ export function CanarySizing() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={values.frac}
             onChange={(v) => set({ frac: v })}

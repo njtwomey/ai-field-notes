@@ -129,6 +129,7 @@ export function WindowedTone() {
           build={spectrum}
           overlay={
             <DraggableLine
+              colour={tk.tab2}
               axis="x"
               value={values.bin}
               onChange={(v) => set({ bin: snap(v) })}

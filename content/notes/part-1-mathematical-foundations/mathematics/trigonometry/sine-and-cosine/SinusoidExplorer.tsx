@@ -93,7 +93,7 @@ export function SinusoidExplorer() {
           <DraggablePoints
             points={[[crest, amp]]}
             labels={['crest']}
-            colour={tokens.fg}
+            colour={tokens.tab1}
             onChange={(pts) => {
               const q = pts[0]
               if (q === undefined) return

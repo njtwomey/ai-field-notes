@@ -152,7 +152,7 @@ export function DerivativeGraph() {
             <DraggablePoints
               points={[[a, fa]]}
               labels={['a']}
-              colour={tokens.fg}
+              colour={tokens.tab2}
               constrain={onGraph(fn.f, [-2.8, 2.8])}
               onChange={(pts) => {
                 const p = pts[0]
@@ -165,7 +165,18 @@ export function DerivativeGraph() {
           aspect={2.6}
           narrowAspect={1.6}
           build={buildBottom}
-          overlay={<DraggableLine axis="x" value={a} onChange={setA} min={-2.8} max={2.8} step={0.02} label="a" />}
+          overlay={
+            <DraggableLine
+              colour={tokens.tab2}
+              axis="x"
+              value={a}
+              onChange={setA}
+              min={-2.8}
+              max={2.8}
+              step={0.02}
+              label="a"
+            />
+          }
         />
       </div>
     </FigureFrame>

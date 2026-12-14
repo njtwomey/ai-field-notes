@@ -708,7 +708,7 @@ export function SplinePlayground({
       y: { label: lower === 'curvature' ? 'curvature' : 'derivative', limits: lowerRange },
     })
 
-  const tLine = <DraggableLine axis="x" value={u} onChange={setT} min={lo} max={hi} label="t" />
+  const tLine = <DraggableLine colour={tokens.tab4} axis="x" value={u} onChange={setT} min={lo} max={hi} label="t" />
 
   const knotText = usesKnots ? knots.map((k) => formatNumber(Number(k.toFixed(3)))).join(', ') : null
   const inner = usesKnots ? interiorKnots(knots, p) : []
@@ -906,7 +906,7 @@ export function SplinePlayground({
             <DraggablePoints
               points={points}
               labels={points.map((_, i) => `point ${i + 1}`)}
-              colour={tokens.fg}
+              colour={tokens.tab4}
               constrain={inView}
               add
               max={MAX_POINTS}
@@ -932,7 +932,7 @@ export function SplinePlayground({
                       onChange={(v) => dragKnot(j, v)}
                       min={lo}
                       max={hi}
-                      colour={tokens.muted}
+                      colour={tokens.tab4}
                       label={knotLabel(j)}
                     />
                   ))}

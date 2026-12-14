@@ -113,6 +113,7 @@ export function PrincipalBranches() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tokens.tab2}
             axis="y"
             value={y}
             onChange={(v) => set({ y: v })}

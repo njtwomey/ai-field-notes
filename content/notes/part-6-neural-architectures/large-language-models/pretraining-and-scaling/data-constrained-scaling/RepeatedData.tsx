@@ -161,6 +161,7 @@ export function RepeatedData() {
           build={buildWorth}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={values.epochs}
               onChange={(v) => set({ epochs: Number(v.toFixed(1)) })}

@@ -143,6 +143,7 @@ export function ExactMatch() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={n}
             onChange={(v) => set({ logN: Number(Math.log10(v).toFixed(2)) })}

@@ -209,6 +209,7 @@ export function CcaViews() {
         build={buildStudy}
         overlay={
           <DraggableLine
+            colour={t.tab3}
             axis="x"
             value={fig.logKappa}
             onChange={(x) => set({ logKappa: Math.min(2, Math.max(-4, Math.round(x * 5) / 5)) })}

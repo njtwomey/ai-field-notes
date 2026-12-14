@@ -151,7 +151,7 @@ export function SparseGp() {
           <DraggablePoints
             points={z.map((zj, j): [number, number] => [zj, r.zMean[j]])}
             onChange={(next) => setPlaced(next.map((p) => Math.min(Math.max(p[0], X_RANGE[0]), X_RANGE[1])))}
-            colour={t.fg}
+            colour={t.tab1}
             labels={z.map((_, j) => `inducing input ${j + 1}`)}
           />
         }

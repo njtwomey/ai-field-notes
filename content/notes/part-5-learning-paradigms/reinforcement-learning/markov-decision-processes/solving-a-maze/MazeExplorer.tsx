@@ -375,6 +375,7 @@ export function MazeExplorer() {
               build={buildCurve}
               overlay={
                 <DraggableLine
+                  colour={tokens.tab3}
                   axis="x"
                   value={episode + 1}
                   onChange={(x) => setPicked({ run, episode: Math.min(count, Math.max(1, Math.round(x))) - 1 })}

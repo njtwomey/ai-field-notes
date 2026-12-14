@@ -223,7 +223,7 @@ export function CliffClipping() {
             <DraggablePoints
               points={[start]}
               labels={['start']}
-              colour={t.fg}
+              colour={t.tab2}
               constrain={inBox(START_BOX[0], START_BOX[1])}
               onChange={(pts) => {
                 const p = pts[0]
@@ -244,7 +244,7 @@ export function CliffClipping() {
               min={0.01}
               max={50}
               label="$c$"
-              colour={t.fg}
+              colour={t.tab2}
             />
           }
         />

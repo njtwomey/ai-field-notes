@@ -144,7 +144,7 @@ export function SignDescent() {
       width="fill"
       height="auto"
       title="Sign-based optimisers on three surfaces"
-      caption="Left: $\log_{10}(L + 0.01)$ over the two parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. Signum (sign of a momentum with $\beta = 0.9$) and Lion ($\beta_1 = 0.9$, $\beta_2 = 0.99$) move every coordinate by exactly the step size $\eta$ each step, so their paths run at 45° to the axes and, with a constant $\eta$, end in an oscillation of size $\eta$ around the minimum. A cosine decay of $\eta$ to zero over the run shrinks that oscillation. SGD with momentum ($\beta = 0.9$) and Adam keep the step sizes of the optimiser comparison for each surface. Sign updates depend on the coordinate axes: on the rotated valley the axes of curvature lie along the diagonals, the directions every sign step takes. Play to watch the four runs step by step (dots mark the current parameters, over the full paths drawn faint)."
+      caption="Left: $\log_{10}(L + 0.01)$ over the two parameters, with each optimiser's path from the same start; drag the pink start point to move it. Right: the loss per step on a log scale. Signum (sign of a momentum with $\beta = 0.9$) and Lion ($\beta_1 = 0.9$, $\beta_2 = 0.99$) move every coordinate by exactly the step size $\eta$ each step, so their paths run at 45° to the axes and, with a constant $\eta$, end in an oscillation of size $\eta$ around the minimum. A cosine decay of $\eta$ to zero over the run shrinks that oscillation. SGD with momentum ($\beta = 0.9$) and Adam keep the step sizes of the optimiser comparison for each surface. Sign updates depend on the coordinate axes: on the rotated valley the axes of curvature lie along the diagonals, the directions every sign step takes. Play to watch the four runs step by step (dots mark the current parameters, over the full paths drawn faint)."
       controls={
         <>
           <Select
@@ -193,7 +193,7 @@ export function SignDescent() {
             <DraggablePoints
               points={[start]}
               labels={['start']}
-              colour={t.fg}
+              colour={t.tab4}
               constrain={inBox(surface.xRange, surface.yRange)}
               onChange={(pts) => {
                 const p = pts[0]

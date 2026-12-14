@@ -202,6 +202,7 @@ export function SoftmaxVsSigmoid() {
         build={buildSweep}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={n}
             onChange={(v) => set({ n: Math.round(v) })}

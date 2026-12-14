@@ -153,7 +153,7 @@ export function SgdTrajectories() {
       height="auto"
       title="SGD against the exact solution"
       playback={playback}
-      caption={`SGD on the standardised diabetes data with $\\alpha = ${SGD_ALPHA}$ (elastic net: $\\ell_1$ ratio ${SGD_L1_RATIO}), one point per epoch, against the exact minimiser of the same objective (dashed). Pick a run and play to watch the weights move epoch by epoch (the faint lines are the whole run), or drag the epoch line. With the decaying invscaling schedule the weights settle near the exact values but keep a small jitter; with a constant step they wander far more. Averaging the iterates of the constant-step ridge run removes most of that wander. Watch the count of exact zeros: the cumulative-penalty $\\ell_1$ update lands on the lasso's zero set from about epoch 50, and plain subgradient descent never produces an exact zero. The right-hand chart compares the objective gap of every run on a log scale, the chosen run drawn thicker.${running}${failed}`}
+      caption={`SGD on the standardised diabetes data with $\\alpha = ${SGD_ALPHA}$ (elastic net: $\\ell_1$ ratio ${SGD_L1_RATIO}), one point per epoch, against the exact minimiser of the same objective (dashed). Pick a run and play to watch the weights move epoch by epoch (the faint lines are the whole run), or drag the red epoch line. With the decaying invscaling schedule the weights settle near the exact values but keep a small jitter; with a constant step they wander far more. Averaging the iterates of the constant-step ridge run removes most of that wander. Watch the count of exact zeros: the cumulative-penalty $\\ell_1$ update lands on the lasso's zero set from about epoch 50, and plain subgradient descent never produces an exact zero. The right-hand chart compares the objective gap of every run on a log scale, the chosen run drawn thicker.${running}${failed}`}
       controls={
         <>
           <Select
@@ -181,6 +181,7 @@ export function SgdTrajectories() {
           build={buildPaths}
           overlay={
             <DraggableLine
+              colour={t.tab7}
               axis="x"
               value={pos}
               onChange={(x) => seek(Math.round(Math.min(SGD_EPOCHS, Math.max(0, x)) * SUB))}

@@ -139,6 +139,7 @@ export function CusumChart() {
           build={buildCusum}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="y"
               value={h}
               onChange={(v) => set({ h: snap(Math.min(15, Math.max(0.5, v)), 0.1) })}

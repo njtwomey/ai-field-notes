@@ -229,7 +229,7 @@ export function ShiftProbe() {
             <DraggablePoints
               points={[[mod(peak + shift, SENSORS), template[peak] ?? 0]]}
               labels={['peak of the signal']}
-              colour={t.fg}
+              colour={t.tab1}
               constrain={chain(alongAxis('y', template[peak] ?? 0), onGrid(1))}
               onChange={(pts) => {
                 const p = pts[0]

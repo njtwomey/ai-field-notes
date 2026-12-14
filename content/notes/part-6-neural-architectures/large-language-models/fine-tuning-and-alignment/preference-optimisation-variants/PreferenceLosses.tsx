@@ -244,6 +244,7 @@ export function PreferenceLosses() {
             build={buildLoss}
             overlay={
               <DraggableLine
+                colour={t.tab7}
                 axis="x"
                 value={z}
                 onChange={(v) => set({ z: Math.min(4, Math.max(-4, Number(v.toFixed(2)))) })}

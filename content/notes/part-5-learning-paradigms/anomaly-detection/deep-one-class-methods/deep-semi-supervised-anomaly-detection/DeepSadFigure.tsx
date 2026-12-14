@@ -116,7 +116,7 @@ export function DeepSadFigure() {
       width="fill"
       height="auto"
       title="Deep SAD: a few labelled anomalies reshape the score"
-      caption="The network and centre of the Deep SVDD figure, trained for 200 epochs on 150 unlabelled normal points plus the three labelled anomalies, drawn as large ink handles; the unlabelled normal points are blue. The colour is $\log_{10} \norm{\phi(x) - c}^2$. A cluster of unseen anomalies (orange) sits between the two normal blobs, where a network trained on the blobs alone interpolates between them and gives about a quarter of the anomalies scores below the threshold. At $\eta = 0$ the labels are ignored and the model is Deep SVDD. Raise $\eta$, or drag the labelled anomalies, and watch the high-score region follow them. The readout counts how many of the unseen cluster exceed the 95th percentile of the training scores."
+      caption="The network and centre of the Deep SVDD figure, trained for 200 epochs on 150 unlabelled normal points plus the three labelled anomalies, drawn as large green handles; the unlabelled normal points are blue. The colour is $\log_{10} \norm{\phi(x) - c}^2$. A cluster of unseen anomalies (orange) sits between the two normal blobs, where a network trained on the blobs alone interpolates between them and gives about a quarter of the anomalies scores below the threshold. At $\eta = 0$ the labels are ignored and the model is Deep SVDD. Raise $\eta$, or drag the labelled anomalies, and watch the high-score region follow them. The readout counts how many of the unseen cluster exceed the 95th percentile of the training scores."
       controls={
         <NumberField
           label="η (weight of labelled anomalies)"
@@ -142,7 +142,7 @@ export function DeepSadFigure() {
             <DraggablePoints
               points={labelled}
               labels={labelled.map((_, i) => `labelled anomaly ${i + 1}`)}
-              colour={tk.fg}
+              colour={tk.tab2}
               radius={8}
               constrain={IN_BOX}
               onChange={(pts) => setLabelled(pts.map((p): Point => [p[0], p[1]]))}

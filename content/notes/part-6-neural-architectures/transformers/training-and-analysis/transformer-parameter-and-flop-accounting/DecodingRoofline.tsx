@@ -135,7 +135,7 @@ export function DecodingRoofline() {
             max={10}
             step={1}
             label="batch $B$"
-            colour={tk.fg}
+            colour={tk.tab2}
           />
         }
       />

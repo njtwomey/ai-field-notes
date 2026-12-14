@@ -173,6 +173,7 @@ export function BifurcationDiagram() {
   )
   const rLine = (
     <DraggableLine
+      colour={tk.tab3}
       axis="x"
       value={r}
       onChange={setR}

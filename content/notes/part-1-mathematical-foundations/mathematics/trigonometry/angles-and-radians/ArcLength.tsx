@@ -102,7 +102,7 @@ export function ArcLength() {
             <DraggablePoints
               points={[p]}
               labels={['θ']}
-              colour={tokens.fg}
+              colour={tokens.tab1}
               constrain={onCircle([0, 0], r)}
               onChange={(pts) => {
                 const q = pts[0]

@@ -187,6 +187,7 @@ export function SolverComparison() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={tk.tab4}
               axis="x"
               value={logH}
               onChange={setLogH}

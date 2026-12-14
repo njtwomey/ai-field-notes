@@ -174,6 +174,7 @@ export function NoisyLabels() {
           build={buildSweep}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={alpha}
               onChange={(v) => set({ alpha: Math.round(Math.min(0.999, Math.max(0.01, v)) * 1000) / 1000 })}

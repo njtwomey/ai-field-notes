@@ -204,6 +204,7 @@ export function GcvAgainstLoo() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={LOG_LAMBDAS[j]}
               onChange={(x) => set({ logLambda: Math.max(-5, Math.min(2, Math.round(x * 4) / 4)) })}

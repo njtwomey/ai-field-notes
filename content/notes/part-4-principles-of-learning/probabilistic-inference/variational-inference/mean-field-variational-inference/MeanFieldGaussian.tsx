@@ -155,7 +155,7 @@ export function MeanFieldGaussian() {
             <DraggablePoints
               points={[start]}
               labels={['start']}
-              colour={tk.fg}
+              colour={tk.tab3}
               constrain={inBox([-2.8, 2.8], [-2.8, 2.8])}
               onChange={(p) => {
                 const q = p[0]

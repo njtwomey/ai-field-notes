@@ -289,7 +289,7 @@ export function FlowMatchingPaths() {
         { label: 'network evaluations per sample', value: String(n) },
         ...jobReadouts(job),
       ]}
-      caption="Left: the regression targets of flow matching. Each noise point $\mathbf{x}_0$ is joined to a data point $\mathbf{x}_1$ drawn independently, and the network is trained to output $\mathbf{x}_1 - \mathbf{x}_0$ at every point of the line. The lines cross, so one point $\mathbf{x}_t$ has many targets, and the loss cannot reach zero. Right: the trained field integrated from noise with the chosen number of Euler steps. Its paths are the average of the crossing lines and bend instead of crossing. Drag the ink point to start a path anywhere; its diamond is the sample it produces. With one Euler step every sample lands near the data mean; with 8 or more the samples fill the data. Play to watch time run from $t = 0$ to 1: the ink points slide along the straight training lines (left) while the 400 orange samples follow the learned field from noise to data (right)."
+      caption="Left: the regression targets of flow matching. Each noise point $\mathbf{x}_0$ is joined to a data point $\mathbf{x}_1$ drawn independently, and the network is trained to output $\mathbf{x}_1 - \mathbf{x}_0$ at every point of the line. The lines cross, so one point $\mathbf{x}_t$ has many targets, and the loss cannot reach zero. Right: the trained field integrated from noise with the chosen number of Euler steps. Its paths are the average of the crossing lines and bend instead of crossing. Drag the green point to start a path anywhere; its diamond is the sample it produces. With one Euler step every sample lands near the data mean; with 8 or more the samples fill the data. Play to watch time run from $t = 0$ to 1: the ink points slide along the straight training lines (left) while the 400 orange samples follow the learned field from noise to data (right)."
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildConditional} />
@@ -302,7 +302,7 @@ export function FlowMatchingPaths() {
               points={[start]}
               onChange={([p]) => p && setStart([p[0], p[1]])}
               constrain={keep}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['start of the ink path']}
             />
           }

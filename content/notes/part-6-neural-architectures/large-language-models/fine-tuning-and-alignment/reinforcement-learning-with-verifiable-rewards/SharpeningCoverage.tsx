@@ -340,6 +340,7 @@ export function SharpeningCoverage() {
               build={buildPassAt}
               overlay={
                 <DraggableLine
+                  colour={t.tab4}
                   axis="x"
                   value={k}
                   onChange={(v) => set({ k: Math.round(v) })}

@@ -177,6 +177,7 @@ export function TemporalNeighbours() {
         overlay={
           neighbourhood < SHOWN - ANCHOR ? (
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={ANCHOR + neighbourhood}
               onChange={(x) => set({ neighbourhood: Math.max(1, Math.round(x) - ANCHOR) })}

@@ -181,7 +181,16 @@ export function ThreeForms() {
   )
   const setLambda = (x: number) => set({ logLambda: Math.max(-1, Math.min(4, Math.round(x * 20) / 20)) })
   const handle = (
-    <DraggableLine axis="x" value={LOG_LAMBDAS[j]} onChange={setLambda} min={-1} max={4} step={0.05} label="λ" />
+    <DraggableLine
+      colour={tk.tab3}
+      axis="x"
+      value={LOG_LAMBDAS[j]}
+      onChange={setLambda}
+      min={-1}
+      max={4}
+      step={0.05}
+      label="λ"
+    />
   )
 
   return (

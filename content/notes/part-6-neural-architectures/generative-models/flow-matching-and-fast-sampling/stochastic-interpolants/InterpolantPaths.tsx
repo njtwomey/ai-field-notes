@@ -190,6 +190,7 @@ export function InterpolantPaths() {
           build={buildField}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={time}
               onChange={(v) => {

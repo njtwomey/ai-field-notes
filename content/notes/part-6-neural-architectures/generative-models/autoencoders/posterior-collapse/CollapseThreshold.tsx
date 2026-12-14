@@ -121,6 +121,7 @@ export function CollapseThreshold() {
           build={buildErrors}
           overlay={
             <DraggableLine
+              colour={t.tab2}
               axis="y"
               value={result.level}
               onChange={(v) => set({ noiseVariance: Math.min(5, Math.max(0.01, v / beta)) })}
@@ -138,6 +139,7 @@ export function CollapseThreshold() {
           overlay={
             objective === 'free-bits' ? (
               <DraggableLine
+                colour={t.tab2}
                 axis="y"
                 value={freeBits}
                 onChange={(v) => set({ freeBits: Math.min(2, Math.max(0, v)) })}

@@ -175,7 +175,7 @@ export function MixingMatrices() {
         const p = pts[0]
         if (p) set({ qx: Math.round(p[0]), qy: side - 1 - Math.round(p[1]) })
       }}
-      colour={tk.fg}
+      colour={tk.tab2}
       labels={['query patch']}
     />
   )
@@ -185,7 +185,7 @@ export function MixingMatrices() {
       width="fill"
       height="auto"
       title="Mixing patches: a convolution against a token-mixing layer"
-      caption="An image cut into a side × side grid of patches has $S = \text{side}^2$ patches. Top: the $S \times S$ matrix that maps the patches of one channel to new values, for a 3 × 3 convolution with circular padding (left) and for a dense token-mixing layer as initialised (right); red is positive, blue negative. Bottom: the row of each matrix for one query patch, drawn on the patch grid. Drag the ink point to choose the query patch. The convolution's row is the same 3 × 3 stencil around every patch, so its matrix is banded and has 9 free numbers. The token-mixing row covers the whole grid and differs for every patch, so the layer has $S^2$ free numbers and no notion of neighbours."
+      caption="An image cut into a side × side grid of patches has $S = \text{side}^2$ patches. Top: the $S \times S$ matrix that maps the patches of one channel to new values, for a 3 × 3 convolution with circular padding (left) and for a dense token-mixing layer as initialised (right); red is positive, blue negative. Bottom: the row of each matrix for one query patch, drawn on the patch grid. Drag the green point to choose the query patch. The convolution's row is the same 3 × 3 stencil around every patch, so its matrix is banded and has 9 free numbers. The token-mixing row covers the whole grid and differs for every patch, so the layer has $S^2$ free numbers and no notion of neighbours."
       controls={
         <>
           <NumberField

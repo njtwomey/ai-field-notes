@@ -139,6 +139,7 @@ export function MonitoringCharts() {
 
   const handle = (
     <DraggableLine
+      colour={t.tab2}
       axis="x"
       value={i + 1}
       onChange={(x) => set({ step: Math.min(N_TEST, Math.max(1, Math.round(x))) })}

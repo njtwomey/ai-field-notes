@@ -128,6 +128,7 @@ export function BlockingAndMatching() {
         overlay={
           <>
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={lowerBound}
               onChange={(x) => set({ tLower: Math.min(x, upperBound - 0.5) })}
@@ -137,6 +138,7 @@ export function BlockingAndMatching() {
               label="$T_\lambda$"
             />
             <DraggableLine
+              colour={t.tab2}
               axis="x"
               value={upperBound}
               onChange={(x) => set({ tUpper: Math.max(x, lowerBound + 0.5) })}

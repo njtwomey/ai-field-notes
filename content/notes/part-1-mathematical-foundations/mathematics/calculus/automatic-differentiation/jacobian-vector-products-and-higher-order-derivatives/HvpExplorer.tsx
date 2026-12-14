@@ -399,7 +399,17 @@ export function HigherOrderDerivativesExplorer() {
           aspect={2.25}
           narrowAspect={1.4}
           build={buildTop}
-          overlay={<DraggableLine axis="x" value={at} onChange={setX0} min={range[0]} max={range[1]} label="x₀" />}
+          overlay={
+            <DraggableLine
+              colour={tokens.tab4}
+              axis="x"
+              value={at}
+              onChange={setX0}
+              min={range[0]}
+              max={range[1]}
+              label="x₀"
+            />
+          }
         />
         <ResponsiveChart aspect={4.5} narrowAspect={2.6} build={buildBottom} />
       </div>

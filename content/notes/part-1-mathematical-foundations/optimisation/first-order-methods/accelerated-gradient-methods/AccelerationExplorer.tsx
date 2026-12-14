@@ -184,7 +184,7 @@ export function AccelerationExplorer() {
       width="fill"
       height="auto"
       title="Acceleration on an ill-conditioned quadratic"
-      caption="Left: $\log_{10} f$ for $f = \frac{1}{2}(\mu x^2 + y^2)$, with each method's path from the same start; drag the start point to move it. Right: $f - f^*$ per iteration on a log scale, with the guaranteed bounds dashed. Gradient descent uses step $1/L$; heavy ball uses Polyak's tuned step and momentum; Nesterov uses step $1/L$ with momentum $(\sqrt{\kappa} - 1)/(\sqrt{\kappa} + 1)$ when $\mu$ is known, or the $(t_k - 1)/t_{k+1}$ schedule when it is not. Raise $\kappa$ and compare the slopes."
+      caption="Left: $\log_{10} f$ for $f = \frac{1}{2}(\mu x^2 + y^2)$, with each method's path from the same start; drag the blue start point to move it. Right: $f - f^*$ per iteration on a log scale, with the guaranteed bounds dashed. Gradient descent uses step $1/L$; heavy ball uses Polyak's tuned step and momentum; Nesterov uses step $1/L$ with momentum $(\sqrt{\kappa} - 1)/(\sqrt{\kappa} + 1)$ when $\mu$ is known, or the $(t_k - 1)/t_{k+1}$ schedule when it is not. Raise $\kappa$ and compare the slopes."
       controls={
         <>
           <NumberField
@@ -229,7 +229,7 @@ export function AccelerationExplorer() {
                 const p = pts[0]
                 if (p) setStart([clamp(p[0]), clamp(p[1])])
               }}
-              colour={tokens.fg}
+              colour={tokens.tab0}
               labels={['start']}
             />
           }

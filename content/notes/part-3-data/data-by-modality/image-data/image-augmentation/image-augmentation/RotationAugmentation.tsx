@@ -196,7 +196,7 @@ export function RotationAugmentation() {
               min={0}
               max={LARGEST}
               label="largest training angle"
-              colour={t.fg}
+              colour={t.tab2}
               onChange={(v) => set({ maxAngle: Math.round(v / 5) * 5 })}
             />
           }

@@ -138,7 +138,7 @@ export function TrpoUpdate() {
           <DraggablePoints
             points={[old]}
             labels={['θ_old']}
-            colour={t.fg}
+            colour={t.tab3}
             constrain={KEEP}
             onChange={(pts) => {
               const q = pts[0]

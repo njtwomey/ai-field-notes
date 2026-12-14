@@ -182,6 +182,7 @@ export function KernelApproximation() {
 
   const handle = (
     <DraggableLine
+      colour={t.tab3}
       axis="x"
       value={Math.min(SIZES[SIZES.length - 1], Math.max(SIZES[0], m))}
       onChange={(v) => set({ m: Math.round(v) })}

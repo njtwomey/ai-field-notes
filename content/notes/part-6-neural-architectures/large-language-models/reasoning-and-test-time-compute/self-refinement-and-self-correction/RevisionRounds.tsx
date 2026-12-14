@@ -133,6 +133,7 @@ export function RevisionRounds() {
         build={build}
         overlay={
           <DraggablePoints
+            colour={t.tab1}
             points={[[0, start]]}
             labels={['first-answer accuracy']}
             constrain={inBox([0, 0], [0, 1])}

@@ -174,7 +174,7 @@ export function KeplerOrbit() {
                   points={[r0]}
                   constrain={inBox([-START_MAX, START_MAX], [-START_MAX, START_MAX])}
                   onChange={(pts) => pts[0] && moveStart(pts[0])}
-                  colour={t.fg}
+                  colour={t.tab3}
                   labels={['start']}
                 />
                 <DraggablePoints

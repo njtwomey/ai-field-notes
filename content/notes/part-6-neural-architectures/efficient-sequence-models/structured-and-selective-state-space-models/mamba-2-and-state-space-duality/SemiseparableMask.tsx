@@ -253,6 +253,7 @@ export function SemiseparableMask() {
           build={buildMask}
           overlay={
             <DraggableLine
+              colour={tk.tab3}
               axis="x"
               value={chunk}
               onChange={(v) => set({ chunk: Math.min(T, Math.max(1, Math.round(v))) })}

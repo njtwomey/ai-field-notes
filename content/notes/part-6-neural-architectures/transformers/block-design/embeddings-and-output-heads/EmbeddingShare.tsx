@@ -144,7 +144,7 @@ export function EmbeddingShare() {
             max={6}
             step={0.005}
             label="$V$"
-            colour={tk.fg}
+            colour={tk.tab2}
           />
         }
       />

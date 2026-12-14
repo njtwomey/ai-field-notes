@@ -172,6 +172,7 @@ export function SoftAndHardConditions() {
   const percent = (e?: number) => (e === undefined || !Number.isFinite(e) ? '…' : `${(100 * e).toFixed(2)}%`)
   const handle = (
     <DraggableLine
+      colour={t.tab2}
       axis="y"
       value={slice}
       onChange={(v) => setSlice(Math.min(1, Math.max(0, v)))}

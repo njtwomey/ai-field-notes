@@ -186,6 +186,7 @@ export function LowPassFilter() {
           build={buildGain}
           overlay={
             <DraggableLine
+              colour={t.tab1}
               axis="x"
               value={cutoff}
               onChange={(x) => set({ cutoff: snapCutoff(x) })}

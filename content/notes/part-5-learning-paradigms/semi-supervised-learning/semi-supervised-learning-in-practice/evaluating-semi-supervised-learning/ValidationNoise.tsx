@@ -107,6 +107,7 @@ export function ValidationNoise() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab1}
             axis="x"
             value={n}
             min={N_MIN}

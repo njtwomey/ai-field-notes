@@ -128,6 +128,7 @@ export function MixingCost() {
           build={buildCost}
           overlay={
             <DraggableLine
+              colour={t.tab3}
               axis="x"
               value={n}
               onChange={(v) => set({ side: Math.min(64, Math.max(2, Math.round(v))) })}

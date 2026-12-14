@@ -193,6 +193,7 @@ export function CodeExplorer() {
             build={buildCurves}
             overlay={
               <DraggableLine
+                colour={t.tab4}
                 axis="x"
                 value={state.p}
                 min={0}

@@ -130,7 +130,7 @@ export function RocPrCurves({
                 const p = pts[0]
                 if (p) set({ t: clampT(c.thresholds[nearestIndex(c.fpr, c.tpr, [p[0], p[1]])]) })
               }}
-              colour={tk.fg}
+              colour={tk.tab3}
               labels={['operating point']}
             />
           }

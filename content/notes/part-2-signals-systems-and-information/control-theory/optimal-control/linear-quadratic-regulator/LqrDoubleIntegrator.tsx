@@ -158,7 +158,7 @@ export function LqrDoubleIntegrator() {
             <DraggablePoints
               points={[[values.p0, values.v0]]}
               labels={['initial state']}
-              colour={tokens.fg}
+              colour={tokens.tab3}
               constrain={KEEP_STATE}
               onChange={(pts) => {
                 const p = pts[0]

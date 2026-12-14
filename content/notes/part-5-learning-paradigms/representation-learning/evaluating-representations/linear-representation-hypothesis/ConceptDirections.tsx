@@ -236,7 +236,7 @@ export function ConceptDirections() {
                   qy: p ? snap(p[1]) : qy,
                 })
               }}
-              colour={t.fg}
+              colour={t.tab4}
               labels={['tip of u₁', 'tip of u₂', 'query point']}
             />
           }

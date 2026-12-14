@@ -83,6 +83,7 @@ export function CoefficientPathExplorer({
           build={build}
           overlay={
             <DraggableLine
+              colour={t.tab0}
               axis="x"
               value={logs[i]}
               onChange={(x) => setI(nearest(logs, x))}

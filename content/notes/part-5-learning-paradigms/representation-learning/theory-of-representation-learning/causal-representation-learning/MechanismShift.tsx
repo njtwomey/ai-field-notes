@@ -243,7 +243,7 @@ export function MechanismShift() {
               <DraggablePoints
                 points={[[RADIUS * Math.cos(theta), RADIUS * Math.sin(theta)]]}
                 labels={['code angle θ']}
-                colour={t.fg}
+                colour={t.tab4}
                 constrain={onCircle([0, 0], RADIUS)}
                 onChange={(pts) => {
                   const p = pts[0]
@@ -263,6 +263,7 @@ export function MechanismShift() {
         build={buildScore}
         overlay={
           <DraggableLine
+            colour={t.tab4}
             axis="x"
             value={angle}
             onChange={(v) => set({ angle: Math.max(0, Math.min(180, Math.round(v / 2.5) * 2.5)) })}

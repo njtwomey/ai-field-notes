@@ -108,6 +108,7 @@ export function UnitMismatch() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab2}
             axis="x"
             value={m}
             onChange={(x) => set({ m: Math.min(M_MAX, Math.max(1, Math.round(x))) })}

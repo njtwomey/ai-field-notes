@@ -82,6 +82,7 @@ export function CostCurvePlot() {
         build={build}
         overlay={
           <DraggableLine
+            colour={t.tab0}
             axis="x"
             value={pc}
             onChange={(v) => set({ pc: v })}

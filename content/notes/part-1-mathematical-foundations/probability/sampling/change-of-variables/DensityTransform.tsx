@@ -621,7 +621,7 @@ export function DensityTransform() {
                     key={i}
                     points={[k]}
                     labels={[`knot ${i + 1}`]}
-                    colour={tk.fg}
+                    colour={tk.tab4}
                     onChange={([p]) => {
                       if (p) dragKnot(i, [p[0], p[1]])
                     }}

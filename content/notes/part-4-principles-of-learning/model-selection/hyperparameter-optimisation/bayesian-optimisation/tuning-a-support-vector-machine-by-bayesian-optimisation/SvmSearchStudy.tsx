@@ -175,6 +175,7 @@ export function SvmSearchStudy() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab2}
             axis="x"
             value={t}
             onChange={(v) => set({ t: Math.min(Math.max(1, Math.round(v)), budget) })}

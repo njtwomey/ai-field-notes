@@ -1,7 +1,15 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, Choice } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  Choice,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { MathText } from '@/components/content/MathText'
 import { useClassColors } from '../_shared/classColor'
@@ -48,6 +56,7 @@ function logits(family: Family, eta: number): { label: string; value: number }[]
 export function LinkFamilies() {
   const { values: state, set } = useParams({ family: 'continuation' as Family, eta: 0 })
   const colors = useClassColors(4)
+  const t = useTokens()
 
   const curves = useMemo(() => {
     const flat = probabilities(state.family, ETA)
@@ -103,7 +112,16 @@ export function LinkFamilies() {
           narrowAspect={1.4}
           build={build}
           overlay={
-            <DraggableLine axis="x" value={state.eta} onChange={setEta} min={-6} max={6} step={0.05} label="η" />
+            <DraggableLine
+              colour={t.tab4}
+              axis="x"
+              value={state.eta}
+              onChange={setEta}
+              min={-6}
+              max={6}
+              step={0.05}
+              label="η"
+            />
           }
         />
       </div>

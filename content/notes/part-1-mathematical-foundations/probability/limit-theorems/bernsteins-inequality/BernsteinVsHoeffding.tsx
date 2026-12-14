@@ -157,6 +157,7 @@ export function BernsteinVsHoeffding() {
         build={build}
         overlay={
           <DraggableLine
+            colour={tk.tab3}
             axis="x"
             value={THRESHOLDS[at] ?? t}
             onChange={(v) => set({ t: Math.max(STEP, Math.min(0.3, v)) })}

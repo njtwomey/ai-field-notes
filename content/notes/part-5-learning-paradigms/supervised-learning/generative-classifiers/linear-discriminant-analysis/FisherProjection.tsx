@@ -146,7 +146,7 @@ export function FisherProjection() {
               <DraggablePoints
                 points={[handle]}
                 labels={['direction w']}
-                colour={t.fg}
+                colour={t.tab3}
                 constrain={onCircle([cx, cy], ARM)}
                 onChange={(pts) => {
                   const p = pts[0]

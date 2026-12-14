@@ -227,7 +227,7 @@ export function SparseCodes() {
       width="fill"
       height="auto"
       title="A sparse code over learned directions"
-      caption={`Four hundred points are drawn as $x = \\sum c_j d_j$ + noise along four planted unit directions $d_j$ (dashed), each weight $c_j$ zero with probability ${formatNumber(SPARSITY)} and otherwise uniform on $[0.5, 1.5]$, so a point uses ${formatNumber(trueL0)} directions on average. A sparse autoencoder with ReLU units, $f(x) = \\mathrm{ReLU}(W_{\\mathrm{enc}} (x - b_{\\mathrm{dec}}) + b_{\\mathrm{enc}})$ and $\\hat{x} = b_{\\mathrm{dec}} + \\sum f_j w_j$, is trained on them with Adam in batches of 100, its decoder directions $w_j$ kept at unit length (blue rays, numbered, drawn from $b_{\\mathrm{dec}}$). Drag the ink input point: the orange segment joins it to its reconstruction (diamond), and the right panel shows its code (orange) next to how often each unit fires on the training points (blue). With $\\lambda = 0$ the code is dense and the rays need not follow the data. A moderate $\\lambda$ turns each ray onto a planted direction, often two units per direction, and shrinks the code, so reconstructions fall short of the input. Top-$k$ keeps exactly $k$ units per input and can leave units dead (amber).${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Four hundred points are drawn as $x = \\sum c_j d_j$ + noise along four planted unit directions $d_j$ (dashed), each weight $c_j$ zero with probability ${formatNumber(SPARSITY)} and otherwise uniform on $[0.5, 1.5]$, so a point uses ${formatNumber(trueL0)} directions on average. A sparse autoencoder with ReLU units, $f(x) = \\mathrm{ReLU}(W_{\\mathrm{enc}} (x - b_{\\mathrm{dec}}) + b_{\\mathrm{enc}})$ and $\\hat{x} = b_{\\mathrm{dec}} + \\sum f_j w_j$, is trained on them with Adam in batches of 100, its decoder directions $w_j$ kept at unit length (blue rays, numbered, drawn from $b_{\\mathrm{dec}}$). Drag the green input point: the orange segment joins it to its reconstruction (diamond), and the right panel shows its code (orange) next to how often each unit fires on the training points (blue). With $\\lambda = 0$ the code is dense and the rays need not follow the data. A moderate $\\lambda$ turns each ray onto a planted direction, often two units per direction, and shrinks the code, so reconstructions fall short of the input. Top-$k$ keeps exactly $k$ units per input and can leave units dead (amber).${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice label="sparsity by" value={mode} options={MODES} onChange={(v) => set({ mode: v })} width="auto" />
@@ -322,7 +322,7 @@ export function SparseCodes() {
                 const p = pts[0]
                 if (p) setProbe([p[0], p[1]])
               }}
-              colour={t.fg}
+              colour={t.tab2}
               labels={['input point']}
             />
           }

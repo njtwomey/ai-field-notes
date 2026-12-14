@@ -109,7 +109,7 @@ export function LloydStepper() {
       width="fill"
       height="auto"
       title="Lloyd's algorithm, step by step"
-      caption="Points are coloured by their nearest centroid (ink diamonds). Each step moves every centroid to the mean of its points, then reassigns points to the nearest centroid. Inertia never increases. Step through the iterations with the player. Try random initialisation with different seeds: some runs converge to a worse split. Drag a centroid to place it by hand; the run restarts from there."
+      caption="Points are coloured by their nearest centroid (ink diamonds). Each step moves every centroid to the mean of its points, then reassigns points to the nearest centroid. Inertia never increases. Step through the iterations with the player. Try random initialisation with different seeds: some runs converge to a worse split. Drag the red handle on a centroid to place it by hand; the run restarts from there."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -148,7 +148,7 @@ export function LloydStepper() {
         overlay={
           <DraggablePoints
             points={state.centroids}
-            colour={t.fg}
+            colour={t.tab7}
             labels={state.centroids.map((_, j) => `centroid ${j + 1}`)}
             constrain={inBox(xLimits, yLimits)}
             onChange={(pts) => onDrag(pts.map((p): [number, number] => [p[0], p[1]]))}
