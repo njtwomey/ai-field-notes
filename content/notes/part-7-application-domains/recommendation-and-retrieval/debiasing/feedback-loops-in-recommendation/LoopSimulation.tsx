@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { toFlat } from 'omai-engine/tensor'
@@ -11,6 +11,17 @@ const SLATE = 5
 const USERS = 100
 const ROUNDS = 40
 const ROUND_AXIS = Array.from({ length: ROUNDS }, (_, t) => t + 1)
+/** Player frames per round: the curves grow smoothly between rounds. */
+const SUB = 6
+const FRAMES = (ROUNDS - 1) * SUB + 1
+
+/** The first ⌊pos⌋ values of a per-round series, then its linear interpolation at the fractional round pos. */
+function upTo(y: number[], pos: number): { x: number[]; y: number[] } {
+  const t = Math.floor(pos)
+  const frac = pos - t
+  if (frac === 0) return { x: ROUND_AXIS.slice(0, t), y: y.slice(0, t) }
+  return { x: [...ROUND_AXIS.slice(0, t), pos], y: [...y.slice(0, t), y[t - 1] + frac * (y[t] - y[t - 1])] }
+}
 
 type Policy = 'clicks' | 'ctr' | 'explore'
 type Trace = { gini: number[]; regret: number[]; distinct: number[] }
@@ -89,8 +100,8 @@ function simulate(policy: Policy, eps: number, seed: number): Trace {
 /** Popularity-driven, click-rate-driven and exploring policies, round by round. */
 export function LoopSimulation() {
   const tk = useTokens()
-  const { values, set } = useParams({ round: ROUNDS, eps: 0.2, seed: 3 })
-  const { round: t, eps, seed } = values
+  const { values, set } = useParams({ eps: 0.2, seed: 3 })
+  const { eps, seed } = values
 
   const traces = useMemo(
     () => ({
@@ -100,16 +111,28 @@ export function LoopSimulation() {
     }),
     [eps, seed],
   )
+  // Frame f is round 1 + f/SUB; a new simulation restarts at round 1.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [traces, pause, seek])
+  const pos = 1 + Math.min(playback.frame, FRAMES - 1) / SUB
+  const t = Math.floor(pos)
 
   const build = useCallback(
     (fig: Figure) => {
-      const x = ROUND_AXIS.slice(0, t)
       return cartesian(
         [
           lines([
-            { name: 'rank by total clicks', x, y: traces.clicks.gini.slice(0, t), colour: tk.tab0 },
-            { name: 'rank by click rate', x, y: traces.ctr.gini.slice(0, t), colour: tk.tab1 },
-            { name: `click rate + ε = ${eps} exploration`, x, y: traces.explore.gini.slice(0, t), colour: tk.tab2 },
+            { name: 'rank by total clicks', ...upTo(traces.clicks.gini, pos), colour: tk.tab0 },
+            { name: 'rank by click rate', ...upTo(traces.ctr.gini, pos), colour: tk.tab1 },
+            {
+              name: `click rate + $\\varepsilon$ = ${eps} exploration`,
+              ...upTo(traces.explore.gini, pos),
+              colour: tk.tab2,
+            },
           ]),
         ],
         {
@@ -119,7 +142,7 @@ export function LoopSimulation() {
         },
       )
     },
-    [traces, t, eps, tk],
+    [traces, pos, eps, tk],
   )
 
   return (
@@ -130,15 +153,6 @@ export function LoopSimulation() {
       controls={
         <>
           <NumberField
-            label="round"
-            value={t}
-            onChange={(v) => set({ round: v })}
-            min={1}
-            max={ROUNDS}
-            step={1}
-            integer
-          />
-          <NumberField
             label="exploration share ε"
             value={eps}
             onChange={(v) => set({ eps: v })}
@@ -147,8 +161,10 @@ export function LoopSimulation() {
             step={0.05}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
+          <Player controller={playback} stamp={(k) => `round ${Math.floor(1 + k / SUB)} of ${ROUNDS}`} />
         </>
       }
+      playback={playback}
       readouts={[
         {
           label: 'items ever shown (clicks / rate / explore)',
@@ -158,7 +174,7 @@ export function LoopSimulation() {
         { label: 'click rate', value: formatNumber(traces.ctr.regret[t - 1]) },
         { label: 'with exploration', value: formatNumber(traces.explore.regret[t - 1]) },
       ]}
-      caption="Forty items with hidden appeal; each round a hundred users see a five-item slate with position bias π(k) = 1/k, and the system re-ranks from the clicks it has logged. Ranking by total clicks locks in at once: the items with a head start are the only ones ever shown, they collect all the clicks, and exposure stays concentrated (Gini near 0.9). Ranking by click rate lets a shown item whose rate falls be replaced by an untried one, so more items get a chance. Random exploration shows every item; it lowers concentration and, depending on the seed, costs or saves reward. Regret is the expected clicks lost per user against always showing the five best items. Step through rounds with the arrows; change the seed to redraw the items."
+      caption="Forty items with hidden appeal; each round a hundred users see a five-item slate with position bias π(k) = 1/k, and the system re-ranks from the clicks it has logged. Ranking by total clicks locks in at once: the items with a head start are the only ones ever shown, they collect all the clicks, and exposure stays concentrated (Gini near 0.9). Ranking by click rate lets a shown item whose rate falls be replaced by an untried one, so more items get a chance. Random exploration shows every item; it lowers concentration and, depending on the seed, costs or saves reward. Regret is the expected clicks lost per user against always showing the five best items. Play to watch the exposure concentrate round by round, or step through the rounds with the arrows; change the seed to redraw the items."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

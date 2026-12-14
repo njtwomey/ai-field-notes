@@ -6,6 +6,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   SeedInput,
   useJob,
@@ -15,9 +16,21 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { clamp, snap, useLastResult } from '../_shared/figure-helpers'
+import { clamp, pathTo, snap, useLastResult, useTracePlayback } from '../_shared/figure-helpers'
 import { beadEnergy } from '../_shared/mechanics'
 import type { BeadModels, BeadRollout, BeadRolloutInput, BeadTrainInput } from './lagrangian.stage'
+
+/** A dot at the current position (sample k, a fraction f of the way to the next) of each path still finite there. */
+const heads = (
+  paths: { x: readonly number[]; v: readonly number[]; colour: string }[],
+  k: number,
+  f: number,
+  opacity: number,
+) =>
+  paths
+    .map((path) => ({ x: pathTo(path.x, k, f).slice(-1), y: pathTo(path.v, k, f).slice(-1), colour: path.colour }))
+    .filter((h) => Number.isFinite(h.x[0]) && Number.isFinite(h.y[0]))
+    .map((h) => ({ ...h, size: 9, opacity }))
 
 const X_BOX: [number, number] = [-1.6, 1.6]
 const V_BOX: [number, number] = [-1.6, 1.6]
@@ -85,6 +98,8 @@ export function BeadRollouts() {
     rollout.input.dt !== dt ||
     rollout.input.horizon !== horizon
   const fade = stale ? 0.35 : 1
+  // Play the rollouts along time: each path grows up to the time shown, over its full path drawn faint.
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(rollout?.times.length ?? 0, rollout)
 
   const buildPhase = useCallback(
     (fig: Figure) =>
@@ -96,31 +111,46 @@ export function BeadRollouts() {
           ...(rollout
             ? [
                 lines([
+                  { x: rollout.truth.x, y: rollout.truth.v, colour: t.fg, width: 1, opacity: 0.2 },
+                  { x: rollout.lnn.x, y: rollout.lnn.v, colour: t.tab0, width: 1, opacity: 0.2 * fade },
+                  { x: rollout.hnn.x, y: rollout.hnn.v, colour: t.tab1, width: 1, opacity: 0.2 * fade },
                   {
                     name: 'true bead',
-                    x: rollout.truth.x,
-                    y: rollout.truth.v,
+                    x: pathTo(rollout.truth.x, k, frac),
+                    y: pathTo(rollout.truth.v, k, frac),
                     colour: t.fg,
                     dash: 'dashed',
                     width: 1.5,
                   },
                   {
                     name: 'Lagrangian network',
-                    x: rollout.lnn.x,
-                    y: rollout.lnn.v,
+                    x: pathTo(rollout.lnn.x, k, frac),
+                    y: pathTo(rollout.lnn.v, k, frac),
                     colour: t.tab0,
                     width: 1.2,
                     opacity: fade,
                   },
                   {
                     name: 'Hamiltonian network on $(x, v)$',
-                    x: rollout.hnn.x,
-                    y: rollout.hnn.v,
+                    x: pathTo(rollout.hnn.x, k, frac),
+                    y: pathTo(rollout.hnn.v, k, frac),
                     colour: t.tab1,
                     width: 1.2,
                     opacity: fade,
                   },
                 ]),
+                points(
+                  heads(
+                    [
+                      { ...rollout.truth, colour: t.fg },
+                      { ...rollout.lnn, colour: t.tab0 },
+                      { ...rollout.hnn, colour: t.tab1 },
+                    ],
+                    k,
+                    frac,
+                    fade,
+                  ),
+                ),
               ]
             : []),
           points([{ x: [x0], y: [v0], colour: t.fg, symbol: 'none', labels: ['start'], labelOffset: [8, -12] }]),
@@ -132,7 +162,7 @@ export function BeadRollouts() {
           y: { label: 'velocity $v$', limits: [-2.5, 2.5] },
         },
       ),
-    [models, rollout, x0, v0, fade, t],
+    [models, rollout, x0, v0, fade, k, frac, t],
   )
 
   const buildEnergy = useCallback(
@@ -143,24 +173,30 @@ export function BeadRollouts() {
               lines([
                 {
                   name: 'true bead',
-                  x: rollout.times,
-                  y: rollout.truth.energy,
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.truth.energy, k, frac),
                   colour: t.fg,
                   dash: 'dashed',
                   width: 1.5,
                 },
-                { name: 'Lagrangian network', x: rollout.times, y: rollout.lnn.energy, colour: t.tab0, opacity: fade },
+                {
+                  name: 'Lagrangian network',
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.lnn.energy, k, frac),
+                  colour: t.tab0,
+                  opacity: fade,
+                },
                 {
                   name: 'Hamiltonian network on $(x, v)$',
-                  x: rollout.times,
-                  y: rollout.hnn.energy,
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.hnn.energy, k, frac),
                   colour: t.tab1,
                   opacity: fade,
                 },
                 {
                   name: 'learned energy $E_\\theta$ (shifted)',
-                  x: rollout.times,
-                  y: rollout.learnedEnergy,
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.learnedEnergy, k, frac),
                   colour: t.tab0,
                   dash: 'dotted',
                   opacity: fade,
@@ -175,7 +211,7 @@ export function BeadRollouts() {
           y: { label: 'energy', limits: [0, 3] },
         },
       ),
-    [rollout, horizon, fade, t],
+    [rollout, horizon, fade, k, frac, t],
   )
 
   const last = (xs: readonly number[] | undefined) => {
@@ -196,7 +232,7 @@ export function BeadRollouts() {
       width="fill"
       height="auto"
       title="A bead on a curved wire: Lagrangian against Hamiltonian network"
-      caption={`A bead slides without friction on the wire $y = x^2/2$ under unit gravity, with Lagrangian $L(x, v) = \\tfrac{1}{2}(1 + x^2)v^2 - x^2/2$ and energy $E = \\tfrac{1}{2}(1 + x^2)v^2 + x^2/2$. The training set (grey dots) is 128 noisy observations of the state $(x, v)$ and the acceleration: 16 slides started at the bottom with energies between 0.1 and 1, each seen 8 times 0.7 apart, with Gaussian noise of standard deviation $\\sigma$. The Lagrangian network is a softplus network with two hidden layers of 16 units for $L_\\theta(x, v)$, whose Euler–Lagrange acceleration is fitted to the observed one. The Hamiltonian network (tanh, same size) takes $v$ for the momentum and fits $(dx/dt, dv/dt) = (v, a)$. Both are trained with Adam and then L-BFGS, and rolled out with RK4 at step $h$; the true bead (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the Lagrangian network's own energy $E_\\theta = v\\, \\partial L_\\theta/\\partial v - L_\\theta$ (dotted, shifted to agree at $t = 0$). Drag the start point in the portrait.`}
+      caption={`A bead slides without friction on the wire $y = x^2/2$ under unit gravity, with Lagrangian $L(x, v) = \\tfrac{1}{2}(1 + x^2)v^2 - x^2/2$ and energy $E = \\tfrac{1}{2}(1 + x^2)v^2 + x^2/2$. The training set (grey dots) is 128 noisy observations of the state $(x, v)$ and the acceleration: 16 slides started at the bottom with energies between 0.1 and 1, each seen 8 times 0.7 apart, with Gaussian noise of standard deviation $\\sigma$. The Lagrangian network is a softplus network with two hidden layers of 16 units for $L_\\theta(x, v)$, whose Euler–Lagrange acceleration is fitted to the observed one. The Hamiltonian network (tanh, same size) takes $v$ for the momentum and fits $(dx/dt, dv/dt) = (v, a)$. Both are trained with Adam and then L-BFGS, and rolled out with RK4 at step $h$; the true bead (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the Lagrangian network's own energy $E_\\theta = v\\, \\partial L_\\theta/\\partial v - L_\\theta$ (dotted, shifted to agree at $t = 0$). Play to watch the trajectories unfold in time (the full paths are faint). Drag the start point in the portrait.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -258,8 +294,13 @@ export function BeadRollouts() {
               ladder={[15, 30, 60]}
             />
           </div>
+          <Player
+            controller={playback}
+            stamp={(f) => `$t$ = ${formatNumber((rollout?.times[1] ?? 0) * sampleAt(f))}`}
+          />
         </div>
       }
+      playback={playback}
       readouts={[
         { label: 'status', value: status },
         { label: 'start energy $E(x_0, v_0)$', value: formatNumber(beadEnergy(x0, v0)) },

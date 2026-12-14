@@ -1,10 +1,19 @@
 import { useCallback, useMemo } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, SeedInput, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  SeedInput,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { useLastResult } from '../_shared/figure-helpers'
+import { useLastResult, useTracePlayback } from '../_shared/figure-helpers'
 import { LV_TERMS, recoverMissing, ROLL_TIMES, rolloutRecovered, TRAIN_TIMES } from '../_shared/lotka-volterra'
 import type { UdeModels, UdeTrainInput } from './ude.stage'
 
@@ -41,25 +50,32 @@ export function UdeLotka() {
     [models, threshold],
   )
   const symbolic = useMemo(() => (recovered ? rolloutRecovered(recovered) : undefined), [recovered])
+  // Play the four rollouts along time to t = 10; a new fit or threshold returns to t = 0.
+  const { playback, index: k, sampleAt } = useTracePlayback(ROLL_TIMES.length, symbolic)
+  // Prey and predator columns of each rollout, in legend order.
+  const paths = useMemo(
+    () =>
+      models && symbolic
+        ? [models.truth, models.node, models.ude, symbolic].map((rows) => ({ x: column(rows, 0), y: column(rows, 1) }))
+        : [],
+    [models, symbolic],
+  )
 
   const curves = useCallback(
-    (j: number) =>
-      models && symbolic
-        ? [
-            {
-              name: 'truth',
-              x: ROLL_TIMES,
-              y: column(models.truth, j),
-              colour: t.fg,
-              dash: 'dashed' as const,
-              width: 1.5,
-            },
-            { name: 'neural ODE', x: ROLL_TIMES, y: column(models.node, j), colour: t.tab1 },
-            { name: 'UDE', x: ROLL_TIMES, y: column(models.ude, j), colour: t.tab2 },
-            { name: 'UDE + sparse regression', x: ROLL_TIMES, y: column(symbolic, j), colour: t.tab0, width: 2 },
-          ]
-        : [],
-    [models, symbolic, t],
+    (j: number) => {
+      const styles = [
+        { name: 'truth', colour: t.fg, dash: 'dashed' as const, width: 1.5 },
+        { name: 'neural ODE', colour: t.tab1 },
+        { name: 'UDE', colour: t.tab2 },
+        { name: 'UDE + sparse regression', colour: t.tab0, width: 2 },
+      ]
+      return paths.map((path, i) => ({
+        ...styles[i],
+        x: ROLL_TIMES.slice(0, k + 1),
+        y: (j === 0 ? path.x : path.y).slice(0, k + 1),
+      }))
+    },
+    [paths, k, t],
   )
 
   const buildSeries = useCallback(
@@ -86,13 +102,19 @@ export function UdeLotka() {
     (fig: Figure) =>
       cartesian(
         [
-          lines(
-            curves(0).map((c, i) => ({
-              ...c,
-              x: c.y,
-              y: models && symbolic ? column([models.truth, models.node, models.ude, symbolic][i] ?? [], 1) : [],
-            })),
-          ),
+          lines([
+            ...paths.map((path, i) => ({ x: path.x, y: path.y, colour: curves(0)[i]?.colour, width: 1, opacity: 0.2 })),
+            ...curves(0).map((c, i) => ({ ...c, x: c.y, y: curves(1)[i]?.y ?? [] })),
+          ]),
+          ...(paths.length > 0
+            ? [
+                points(
+                  paths
+                    .map((path, i) => ({ x: [path.x[k]], y: [path.y[k]], colour: curves(0)[i]?.colour, size: 9 }))
+                    .filter((h) => Number.isFinite(h.x[0]) && Number.isFinite(h.y[0])),
+                ),
+              ]
+            : []),
         ],
         {
           figure: fig,
@@ -102,7 +124,7 @@ export function UdeLotka() {
           y: { label: 'predator y', limits: [0, 8] },
         },
       ),
-    [models, symbolic, curves],
+    [paths, curves, k],
   )
 
   const buildMissing = useCallback(
@@ -146,7 +168,7 @@ export function UdeLotka() {
       width="fill"
       height="auto"
       title="A universal differential equation for predator and prey"
-      caption={`Lotka–Volterra dynamics dx/dt = 1.3x − 0.9xy, dy/dt = 0.8xy − 1.8y are observed every 0.1 on [0, 3] (shaded), with Gaussian noise whose standard deviation is the given fraction of each state's mean size. The observations are smoothed with a cubic smoothing spline chosen by cross-validation, whose derivative gives the targets. The neural ODE fits a tanh network with two hidden layers of 16 units to the whole field. The UDE knows the growth 1.3x and the decay −1.8y and fits the same network to the rest. Sparse regression (STLSQ with threshold λ on the terms x, y, x², xy, y²) turns the UDE's network into a formula, readable below. All three are integrated with RK4 to t = 10. Bottom right: the network's output on the training window against the true interaction terms.`}
+      caption={`Lotka–Volterra dynamics dx/dt = 1.3x − 0.9xy, dy/dt = 0.8xy − 1.8y are observed every 0.1 on [0, 3] (shaded), with Gaussian noise whose standard deviation is the given fraction of each state's mean size. The observations are smoothed with a cubic smoothing spline chosen by cross-validation, whose derivative gives the targets. The neural ODE fits a tanh network with two hidden layers of 16 units to the whole field. The UDE knows the growth 1.3x and the decay −1.8y and fits the same network to the rest. Sparse regression (STLSQ with threshold λ on the terms x, y, x², xy, y²) turns the UDE's network into a formula, readable below. All three are integrated with RK4 to t = 10; play to watch them unfold in time (dots in the phase plane mark the current states, over the full paths drawn faint). Bottom right: the network's output on the training window against the true interaction terms.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
@@ -195,8 +217,10 @@ export function UdeLotka() {
             max={2}
             ladder={[0.01, 0.05, 0.1, 0.3]}
           />
+          <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber((ROLL_TIMES[1] ?? 0) * sampleAt(f))}`} />
         </div>
       }
+      playback={playback}
       readouts={[
         { label: 'status', value: status },
         { label: 'recovered prey term (true −0.9 xy)', value: recovered ? term(recovered[0] ?? []) : '…' },

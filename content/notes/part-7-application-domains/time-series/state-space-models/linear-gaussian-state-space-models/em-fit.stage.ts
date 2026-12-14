@@ -3,13 +3,15 @@
  * the stage worker: the data are simulated from the true parameters, and the engine's EM (Kalman smoother E-step,
  * closed-form M-step) learns a, q and r from a fixed start with the observation weight and the prior held fixed.
  */
-import { emAlgorithm, type LinearGaussianModel } from 'omai-engine/dynamics/filtering'
+import { emAlgorithm, kalmanFilter, rtsSmoother, type LinearGaussianModel } from 'omai-engine/dynamics/filtering'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, toFlat } from 'omai-engine/tensor'
 import { iterate } from 'omai-engine/trace'
 
 export const T = 200
 export const ITERATIONS = 150
+/** The steps whose smoothed state the figure draws. */
+export const SHOWN = 100
 export const TRUTH = { a: 0.9, q: 0.5, r: 1 }
 export const START = { a: 0.2, q: 2, r: 0.2 }
 /** Prior on the initial state z_0, held fixed. */
@@ -35,6 +37,8 @@ export type EmFitResult = {
   x: number[]
   /** The parameters after k iterations (k = 0 is the start) and their log-likelihood. */
   history: (Params & { logLik: number })[]
+  /** The smoothed state (E-step) under the parameters of each iteration, first SHOWN steps. */
+  smoothed: number[][]
 }
 
 function simulate(seed: number) {
@@ -65,7 +69,7 @@ export function emFit(input: EmFitInput, progress: (fraction: number) => void): 
   for (const s of iterate(algorithm, { maxSteps: ITERATIONS + 1 })) {
     const m = s.state.model
     states.push({ params: { a: toFlat(m.F)[0], q: toFlat(m.Q)[0], r: toFlat(m.R)[0] }, logLik: s.state.logLikelihood })
-    progress(states.length / (ITERATIONS + 2))
+    progress((0.7 * states.length) / (ITERATIONS + 2))
   }
   // EM stops early only when the log-likelihood stops changing exactly: hold the last iterate from then on.
   const history = Array.from({ length: ITERATIONS + 1 }, (_, k) => {
@@ -73,5 +77,11 @@ export function emFit(input: EmFitInput, progress: (fraction: number) => void): 
     const next = states[Math.min(k + 1, states.length - 1)]
     return { ...now.params, logLik: next.logLik }
   })
-  return { seed: input.seed, truth: data.truth, x: data.x, history }
+  const observations = data.x.map((v) => [v])
+  const smoothed = history.map((h, k) => {
+    const model = modelOf(h)
+    progress(0.7 + (0.3 * k) / history.length)
+    return Array.from(toFlat(rtsSmoother(model, kalmanFilter(model, observations)).means)).slice(0, SHOWN)
+  })
+  return { seed: input.seed, truth: data.truth, x: data.x, history, smoothed }
 }

@@ -1,26 +1,28 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useJob,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
 import { zeroRange } from '../../_shared/figure-helpers'
-import { kalmanFilter, rtsSmoother } from 'omai-engine/dynamics/filtering'
-import { toFlat } from 'omai-engine/tensor'
 import { contentStage } from '@/workers/stage'
-import { type EmFitInput, type EmFitResult, ITERATIONS, modelOf, START, TRUTH } from './em-fit.stage'
+import { type EmFitInput, type EmFitResult, ITERATIONS, SHOWN, START, TRUTH } from './em-fit.stage'
 
-const SHOWN = 100
 const TIME = Array.from({ length: SHOWN }, (_, t) => t + 1)
 const ITS = Array.from({ length: ITERATIONS + 1 }, (_, i) => i)
+/** Player frames per EM iteration: the smoothed state moves smoothly between iterations. */
+const SUB = 2
+const FRAMES = ITERATIONS * SUB + 1
 
 /** The last finished result of a job, kept while a new one runs. */
 function useLastResult<R>(result: R | undefined): R | undefined {
@@ -31,8 +33,7 @@ function useLastResult<R>(result: R | undefined): R | undefined {
 
 export function EmFit() {
   const t = useTokens()
-  const { values, set } = useParams({ iteration: 10, seed: 7 })
-  const k = values.iteration
+  const { values, set } = useParams({ seed: 7 })
 
   // EM runs in the stage worker (about 3 s on the engine); a new seed replaces the run.
   const stages = useMemo(
@@ -50,23 +51,32 @@ export function EmFit() {
   const run = useLastResult(job.phase === 'done' ? job.result : undefined)
   const fitting = job.phase === 'running'
 
+  // Frame f is iteration f/SUB; a new run restarts the walk-through at the start values.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const pos = Math.min(playback.frame, FRAMES - 1) / SUB
+  const k = Math.floor(pos)
+  const frac = pos - k
+  const lerp = (a: number[], i: number) => a[i] + (frac > 0 ? frac * (a[i + 1] - a[i]) : 0)
   const now = run?.history[k]
-  // The E-step at iteration k: the smoothed state under that iteration's parameters.
+  const logLikAt =
+    run === undefined
+      ? undefined
+      : lerp(
+          run.history.map((h) => h.logLik),
+          k,
+        )
+  // The E-step at iteration k (from the worker): the smoothed state under that iteration's parameters.
   const smoothed = useMemo(() => {
-    if (run === undefined || now === undefined) return []
-    const model = modelOf(now)
-    return Array.from(
-      toFlat(
-        rtsSmoother(
-          model,
-          kalmanFilter(
-            model,
-            run.x.map((v) => [v]),
-          ),
-        ).means,
-      ),
-    ).slice(0, SHOWN)
-  }, [run, now])
+    if (run === undefined) return []
+    const a = run.smoothed[k]
+    const b = run.smoothed[Math.min(k + 1, ITERATIONS)]
+    return a.map((v, i) => v + frac * (b[i] - v))
+  }, [run, k, frac])
 
   const stateRange = useHeldRange(
     fitRange([...(run?.x.slice(0, SHOWN) ?? []), ...(run?.truth.slice(0, SHOWN) ?? [])], [-3, 3], 0.04),
@@ -105,7 +115,7 @@ export function EmFit() {
           ? []
           : [
               lines([{ name: 'log-likelihood', x: ITS, y: run.history.map((h) => h.logLik), colour: t.tab0 }]),
-              points([{ name: 'iteration $k$', x: [k], y: [now.logLik], colour: t.fg }]),
+              points([{ name: 'iteration $k$', x: [pos], y: [logLikAt ?? now.logLik], colour: t.fg }]),
             ],
         {
           figure: fig,
@@ -113,7 +123,7 @@ export function EmFit() {
           y: { label: 'log-likelihood', limits: llRange },
         },
       ),
-    [run, now, k, t, llRange],
+    [run, now, pos, logLikAt, t, llRange],
   )
   const buildParams = useCallback(
     (fig: Figure) => {
@@ -138,11 +148,36 @@ export function EmFit() {
             truth('true $q$', TRUTH.q, t.tab1),
             truth('true $r$', TRUTH.r, t.tab2),
           ]),
+          ...(run === undefined
+            ? []
+            : [
+                points([
+                  {
+                    name: 'iteration $k$',
+                    x: [pos, pos, pos],
+                    y: [
+                      lerp(
+                        run.history.map((h) => h.a),
+                        k,
+                      ),
+                      lerp(
+                        run.history.map((h) => h.q),
+                        k,
+                      ),
+                      lerp(
+                        run.history.map((h) => h.r),
+                        k,
+                      ),
+                    ],
+                    colour: t.fg,
+                  },
+                ]),
+              ]),
         ],
         { figure: fig, x: { label: 'iteration', limits: [0, ITERATIONS] }, y: { label: 'value', limits: paramRange } },
       )
     },
-    [run, t, paramRange],
+    [run, pos, k, frac, t, paramRange],
   )
 
   const show = (v: number | undefined) => (v === undefined ? '—' : formatNumber(v))
@@ -154,15 +189,6 @@ export function EmFit() {
       controls={
         <>
           <NumberField
-            label="EM iteration $k$"
-            value={k}
-            onChange={(v) => set({ iteration: v })}
-            min={0}
-            max={ITERATIONS}
-            step={1}
-            integer
-          />
-          <NumberField
             label="seed"
             value={values.seed}
             onChange={(v) => set({ seed: v })}
@@ -171,15 +197,17 @@ export function EmFit() {
             step={1}
             integer
           />
+          <Player controller={playback} stamp={(f) => `EM iteration $k$ = ${Math.floor(f / SUB)}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: '$a$', value: show(now?.a) },
         { label: '$q$', value: show(now?.q) },
         { label: '$r$', value: show(now?.r) },
         { label: 'log-likelihood', value: show(now?.logLik) },
       ]}
-      caption={`${fitting ? `Fitting… ${Math.round(100 * job.progress)}%. ` : ''}Data: 200 steps of $z_t = a z_{t-1} + w_t$, $x_t = z_t + v_t$ with $a$ = ${TRUTH.a}, $q$ = ${TRUTH.q}, $r$ = ${TRUTH.r}. EM starts from $a$ = ${START.a}, $q$ = ${START.q}, $r$ = ${START.r}. Each iteration runs the Kalman smoother (E-step) and then updates $a$, $q$ and $r$ in closed form (M-step). The log-likelihood rises at every iteration. It rises fast at first, as $a$ is corrected, then slowly, as EM trades process noise $q$ against measurement noise $r$: many $(q, r)$ pairs explain the data almost equally well. With 200 points the maximum-likelihood estimates differ from the true values by sampling error.`}
+      caption={`${fitting ? `Fitting… ${Math.round(100 * job.progress)}%. ` : ''}Data: 200 steps of $z_t = a z_{t-1} + w_t$, $x_t = z_t + v_t$ with $a$ = ${TRUTH.a}, $q$ = ${TRUTH.q}, $r$ = ${TRUTH.r}. EM starts from $a$ = ${START.a}, $q$ = ${START.q}, $r$ = ${START.r}. Each iteration runs the Kalman smoother (E-step) and then updates $a$, $q$ and $r$ in closed form (M-step). The log-likelihood rises at every iteration. It rises fast at first, as $a$ is corrected, then slowly, as EM trades process noise $q$ against measurement noise $r$: many $(q, r)$ pairs explain the data almost equally well. Play to watch the smoothed state and the parameters move iteration by iteration. With 200 points the maximum-likelihood estimates differ from the true values by sampling error.`}
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildState} />

@@ -6,6 +6,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   SeedInput,
   useJob,
@@ -16,7 +17,7 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { clamp, snap, useLastResult } from '../_shared/figure-helpers'
+import { clamp, pathTo, snap, useLastResult, useTracePlayback } from '../_shared/figure-helpers'
 import { pendulumEnergy } from '../_shared/mechanics'
 import type {
   PendulumModels,
@@ -31,6 +32,18 @@ const SOLVERS: { value: PendulumSolver; label: string }[] = [
   { value: 'RK4', label: 'Runge-Kutta 4 (order 4)' },
   { value: 'ImplicitMidpoint', label: 'implicit midpoint (symplectic)' },
 ]
+/** A dot at the current position (sample k, a fraction f of the way to the next) of each path still finite there. */
+const heads = (
+  paths: { q: readonly number[]; p: readonly number[]; colour: string }[],
+  k: number,
+  f: number,
+  opacity: number,
+) =>
+  paths
+    .map((path) => ({ x: pathTo(path.q, k, f).slice(-1), y: pathTo(path.p, k, f).slice(-1), colour: path.colour }))
+    .filter((h) => Number.isFinite(h.x[0]) && Number.isFinite(h.y[0]))
+    .map((h) => ({ ...h, size: 9, opacity }))
+
 const Q_BOX: [number, number] = [-2, 2]
 const P_BOX: [number, number] = [-1.6, 1.6]
 
@@ -99,6 +112,8 @@ export function PendulumRollouts() {
     rollout.input.dt !== dt ||
     rollout.input.horizon !== horizon
   const fade = stale ? 0.35 : 1
+  // Play the rollouts along time: each path grows up to the time shown, over its full path drawn faint.
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(rollout?.times.length ?? 0, rollout)
 
   const buildPhase = useCallback(
     (fig: Figure) =>
@@ -110,31 +125,46 @@ export function PendulumRollouts() {
           ...(rollout
             ? [
                 lines([
+                  { x: rollout.truth.q, y: rollout.truth.p, colour: t.fg, width: 1, opacity: 0.2 },
+                  { x: rollout.baseline.q, y: rollout.baseline.p, colour: t.tab1, width: 1, opacity: 0.2 * fade },
+                  { x: rollout.hnn.q, y: rollout.hnn.p, colour: t.tab0, width: 1, opacity: 0.2 * fade },
                   {
                     name: 'true pendulum',
-                    x: rollout.truth.q,
-                    y: rollout.truth.p,
+                    x: pathTo(rollout.truth.q, k, frac),
+                    y: pathTo(rollout.truth.p, k, frac),
                     colour: t.fg,
                     dash: 'dashed',
                     width: 1.5,
                   },
                   {
                     name: 'neural ODE',
-                    x: rollout.baseline.q,
-                    y: rollout.baseline.p,
+                    x: pathTo(rollout.baseline.q, k, frac),
+                    y: pathTo(rollout.baseline.p, k, frac),
                     colour: t.tab1,
                     width: 1.2,
                     opacity: fade,
                   },
                   {
                     name: 'Hamiltonian network',
-                    x: rollout.hnn.q,
-                    y: rollout.hnn.p,
+                    x: pathTo(rollout.hnn.q, k, frac),
+                    y: pathTo(rollout.hnn.p, k, frac),
                     colour: t.tab0,
                     width: 1.2,
                     opacity: fade,
                   },
                 ]),
+                points(
+                  heads(
+                    [
+                      { ...rollout.truth, colour: t.fg },
+                      { ...rollout.baseline, colour: t.tab1 },
+                      { ...rollout.hnn, colour: t.tab0 },
+                    ],
+                    k,
+                    frac,
+                    fade,
+                  ),
+                ),
               ]
             : []),
           points([{ x: [q0], y: [p0], colour: t.fg, symbol: 'none', labels: ['start'], labelOffset: [8, -12] }]),
@@ -146,7 +176,7 @@ export function PendulumRollouts() {
           y: { label: 'momentum $p$', limits: [-2.6, 2.6] },
         },
       ),
-    [models, rollout, q0, p0, fade, t],
+    [models, rollout, q0, p0, fade, k, frac, t],
   )
 
   const buildEnergy = useCallback(
@@ -157,18 +187,30 @@ export function PendulumRollouts() {
               lines([
                 {
                   name: 'true pendulum',
-                  x: rollout.times,
-                  y: rollout.truth.energy,
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.truth.energy, k, frac),
                   colour: t.fg,
                   dash: 'dashed',
                   width: 1.5,
                 },
-                { name: 'neural ODE', x: rollout.times, y: rollout.baseline.energy, colour: t.tab1, opacity: fade },
-                { name: 'Hamiltonian network', x: rollout.times, y: rollout.hnn.energy, colour: t.tab0, opacity: fade },
+                {
+                  name: 'neural ODE',
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.baseline.energy, k, frac),
+                  colour: t.tab1,
+                  opacity: fade,
+                },
+                {
+                  name: 'Hamiltonian network',
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.hnn.energy, k, frac),
+                  colour: t.tab0,
+                  opacity: fade,
+                },
                 {
                   name: 'learned energy $H_\\theta$ (shifted)',
-                  x: rollout.times,
-                  y: rollout.learnedEnergy,
+                  x: pathTo(rollout.times, k, frac),
+                  y: pathTo(rollout.learnedEnergy, k, frac),
                   colour: t.tab0,
                   dash: 'dotted',
                   opacity: fade,
@@ -183,7 +225,7 @@ export function PendulumRollouts() {
           y: { label: 'energy', limits: [0, 3.5] },
         },
       ),
-    [rollout, horizon, fade, t],
+    [rollout, horizon, fade, k, frac, t],
   )
 
   const last = (xs: readonly number[] | undefined) => {
@@ -204,7 +246,7 @@ export function PendulumRollouts() {
       width="fill"
       height="auto"
       title="Energy drift: a neural ODE against a Hamiltonian network"
-      caption={`Both models are trained with Adam on the same 200 noisy observations of the pendulum $H(q, p) = p^2/2 + 1 - \\cos q$ (grey dots): 20 swings started at the bottom with energies between 0.2 and 1.4, each seen 10 times 0.6 apart, with Gaussian noise of standard deviation $\\sigma$ on every state and time derivative. The neural ODE is a tanh network with two hidden layers of 32 units mapping $(q, p)$ to $(dq/dt, dp/dt)$; the Hamiltonian network is the same network with one output, $H_\\theta(q, p)$, whose field is $(\\partial H_\\theta/\\partial p, -\\partial H_\\theta/\\partial q)$. Each is rolled out from the start point with the chosen fixed-step solver and step $h$; the true pendulum (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the network's own energy $H_\\theta$ along its rollout (dotted, shifted to agree at $t = 0$). Drag the start point in the phase portrait; a start outside the band of training energies asks both models to extrapolate.`}
+      caption={`Both models are trained with Adam on the same 200 noisy observations of the pendulum $H(q, p) = p^2/2 + 1 - \\cos q$ (grey dots): 20 swings started at the bottom with energies between 0.2 and 1.4, each seen 10 times 0.6 apart, with Gaussian noise of standard deviation $\\sigma$ on every state and time derivative. The neural ODE is a tanh network with two hidden layers of 32 units mapping $(q, p)$ to $(dq/dt, dp/dt)$; the Hamiltonian network is the same network with one output, $H_\\theta(q, p)$, whose field is $(\\partial H_\\theta/\\partial p, -\\partial H_\\theta/\\partial q)$. Each is rolled out from the start point with the chosen fixed-step solver and step $h$; the true pendulum (dashed) is solved to 10 digits. Right: the true energy along each rollout, and the network's own energy $H_\\theta$ along its rollout (dotted, shifted to agree at $t = 0$). Play to watch the three trajectories unfold in time (the full paths are faint). Drag the start point in the phase portrait; a start outside the band of training energies asks both models to extrapolate.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -257,8 +299,13 @@ export function PendulumRollouts() {
               ladder={[20, 40, 80]}
             />
           </div>
+          <Player
+            controller={playback}
+            stamp={(f) => `$t$ = ${formatNumber((rollout?.times[1] ?? 0) * sampleAt(f))}`}
+          />
         </div>
       }
+      playback={playback}
       readouts={[
         { label: 'status', value: status },
         { label: 'start energy $H(q_0, p_0)$', value: formatNumber(pendulumEnergy(q0, p0)) },

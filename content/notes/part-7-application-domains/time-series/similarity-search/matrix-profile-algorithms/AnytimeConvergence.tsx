@@ -1,7 +1,16 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, type Curve, lines, points } from 'omai-render/charts'
 import { type Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { stampAlgorithm } from 'omai-engine/timeseries'
 import { iterate } from 'omai-engine/trace'
@@ -18,8 +27,8 @@ const PCTS = Array.from({ length: 100 }, (_, k) => k + 1)
  */
 export function AnytimeConvergence() {
   const tk = useTokens()
-  const { values, set } = useParams({ percent: 5, seed: 1 })
-  const { percent, seed } = values
+  const { values, set } = useParams({ seed: 1 })
+  const { seed } = values
 
   const run = useMemo(() => {
     const x = beats(N, seed, 0.05, [6]).x
@@ -29,12 +38,12 @@ export function AnytimeConvergence() {
     const snapshots = Array.from(iterate(stampAlgorithm(x, M, { batch: 1 }), { maxSteps: n, seed: seed + 7 }), (s) =>
       Float64Array.from(s.state.profile.P),
     )
-    // After each percent of rows: the share of entries already exact, and the mean excess over the exact profile as a
-    // fraction of the largest possible distance 2√m.
+    // After each row: the share of entries already exact, and the mean excess over the exact profile as a fraction of
+    // the largest possible distance 2√m.
     const exactShare: number[] = [0]
     const excess: number[] = [Number.NaN]
-    for (const pct of PCTS) {
-      const p = snapshots[Math.round((pct / 100) * n)]
+    for (let k = 1; k <= n; k++) {
+      const p = snapshots[k]
       let same = 0
       let s = 0
       for (let i = 0; i < n; i++) {
@@ -44,10 +53,19 @@ export function AnytimeConvergence() {
       exactShare.push(same / n)
       excess.push(s / n / (2 * Math.sqrt(M)))
     }
-    return { exact: Array.from(exact), idx: Array.from(exact, (_, i) => i), snapshots, exactShare, excess, n }
+    const pct = Array.from({ length: n }, (_, k) => (100 * (k + 1)) / n)
+    return { exact: Array.from(exact), idx: Array.from(exact, (_, i) => i), snapshots, exactShare, excess, n, pct }
   }, [seed])
 
-  const rows = Math.round((percent / 100) * run.n)
+  // One frame per processed row; a new series restarts at no rows.
+  const playback = usePlayback(run.n + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const rows = Math.min(playback.frame, run.n)
+  const percent = (100 * rows) / run.n
   const approx = useMemo(() => Array.from(run.snapshots[rows]), [run, rows])
   const finite = approx.filter(Number.isFinite)
   const pRange = useHeldRange([0, Math.max(...run.exact, ...finite) * 1.05])
@@ -56,7 +74,8 @@ export function AnytimeConvergence() {
       const curves: Curve[] = [
         { name: 'exact profile', x: run.idx, y: run.exact, colour: tk.muted, width: 1, opacity: 0.7 },
       ]
-      if (rows > 0) curves.push({ name: `after ${percent}% of rows`, x: run.idx, y: approx, colour: tk.tab0, width: 2 })
+      if (rows > 0)
+        curves.push({ name: `after ${Math.round(percent)}% of rows`, x: run.idx, y: approx, colour: tk.tab0, width: 2 })
       return cartesian([lines(curves)], {
         figure: fig,
         x: { label: 'subsequence start i', limits: [0, run.n - 1] },
@@ -72,8 +91,8 @@ export function AnytimeConvergence() {
           lines([
             {
               name: 'share of entries exact',
-              x: PCTS,
-              y: PCTS.map((k) => run.exactShare[k]),
+              x: run.pct,
+              y: run.exactShare.slice(1),
               colour: tk.tab1,
               width: 2,
             },
@@ -86,10 +105,10 @@ export function AnytimeConvergence() {
               opacity: 0.7,
               dash: 'dashed',
             },
-            { name: 'mean excess / 2√m', x: PCTS, y: PCTS.map((k) => run.excess[k]), colour: tk.tab2, width: 2 },
+            { name: 'mean excess / 2√m', x: run.pct, y: run.excess.slice(1), colour: tk.tab2, width: 2 },
           ]),
           ...(rows > 0
-            ? [points([{ name: 'now', x: [percent], y: [run.exactShare[percent]], colour: tk.fg, size: 9 }])]
+            ? [points([{ name: 'now', x: [percent], y: [run.exactShare[rows]], colour: tk.fg, size: 9 }])]
             : []),
         ],
         { figure: fig, x: { label: 'rows computed (%)', limits: [0, 100] }, y: { label: 'share', limits: [0, 1] } },
@@ -102,27 +121,19 @@ export function AnytimeConvergence() {
       width="fill"
       height="auto"
       title="STAMP converges fast in random row order"
-      caption={`A heartbeat-like series of ${N} samples with one abnormal beat, m = ${M}. Top: the exact matrix profile (grey) and the anytime approximation after the given share r of distance-matrix rows, taken in random order. Each processed row i sets P[i] exactly and lowers every other P[j] to at most the distance to i, so the approximation is an upper bound that only falls. Bottom: the share of entries that are already exact follows 1 − (1 − r)², because entry i is exact once row i or the row of its nearest neighbour has been processed. The mean excess falls faster than that share rises, because a near neighbour almost as close as the nearest one also brings P[i] close.`}
+      caption={`A heartbeat-like series of ${N} samples with one abnormal beat, m = ${M}. Top: the exact matrix profile (grey) and the anytime approximation after a share r of distance-matrix rows, taken in random order; play to process the rows one at a time. Each processed row i sets P[i] exactly and lowers every other P[j] to at most the distance to i, so the approximation is an upper bound that only falls. Bottom: the share of entries that are already exact follows 1 − (1 − r)², because entry i is exact once row i or the row of its nearest neighbour has been processed. The mean excess falls faster than that share rises, because a near neighbour almost as close as the nearest one also brings P[i] close.`}
       controls={
         <>
-          <NumberField
-            label="rows computed (%)"
-            value={percent}
-            onChange={(v) => set({ percent: v })}
-            min={0}
-            max={100}
-            step={1}
-            integer
-            format={(v) => `${v}%`}
-          />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
+          <Player controller={playback} stamp={(k) => `${k} of ${run.n} rows`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'rows computed', value: `${rows} of ${run.n}` },
-        { label: 'entries exact', value: formatNumber(run.exactShare[percent]) },
+        { label: 'entries exact', value: formatNumber(run.exactShare[rows]) },
         { label: 'predicted 1 − (1 − r)²', value: formatNumber(1 - (1 - percent / 100) ** 2) },
-        { label: 'mean excess / 2√m', value: rows > 0 ? formatNumber(run.excess[percent]) : '∞' },
+        { label: 'mean excess / 2√m', value: rows > 0 ? formatNumber(run.excess[rows]) : '∞' },
       ]}
     >
       <div className="space-y-4">

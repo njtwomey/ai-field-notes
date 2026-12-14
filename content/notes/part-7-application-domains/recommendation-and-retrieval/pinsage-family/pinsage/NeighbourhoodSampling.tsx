@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { MathText } from '@/components/content/MathText'
 import { link, variable } from '@/components/diagram/components'
 import { Diagram } from '@/components/diagram/Diagram'
@@ -9,6 +9,9 @@ import type { DiagramEdge, DiagramNode } from '@/components/diagram/types'
 import { BOARDS, PINS, QUERY, pinBoardWalks, visitCounts } from '../_shared/pin-board-walks'
 
 const MAX_WALKS = 60
+/** Player frames each walk stays on screen. */
+const HOLD = 6
+const FRAMES = MAX_WALKS * HOLD + 1
 
 const PIN_IDS = Array.from({ length: PINS }, (_, i) => i + 1)
 const pinId = (p: number) => `p${p}`
@@ -31,11 +34,18 @@ function useHeldTop(top: number): number {
 /** Random-walk neighbourhood sampling and importance pooling, as in PinSage, on a nine-pin, five-board graph. */
 export function NeighbourhoodSampling() {
   const t = useTokens()
-  const { values, set } = useParams({ walks: 12, length: 2, top: 3 })
-  const n = values.walks
+  const { values, set } = useParams({ length: 2, top: 3 })
   const T = values.top
 
   const all = useMemo(() => pinBoardWalks(values.length, MAX_WALKS), [values.length])
+  // Frame 0 has no walks; each walk then holds for HOLD frames. New walks restart at none.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [all, pause, seek])
+  const n = Math.ceil(Math.min(playback.frame, FRAMES - 1) / HOLD)
   const counts = useMemo(() => visitCounts(all, n), [all, n])
 
   // Neighbourhood: the T non-query pins with the highest visit counts (ties broken by pin number), visited at least once.
@@ -104,15 +114,6 @@ export function NeighbourhoodSampling() {
       controls={
         <>
           <NumberField
-            label="walks simulated"
-            value={n}
-            onChange={(v) => set({ walks: v })}
-            min={0}
-            max={MAX_WALKS}
-            step={1}
-            integer
-          />
-          <NumberField
             label="steps per walk"
             value={values.length}
             onChange={(v) => set({ length: v })}
@@ -130,14 +131,16 @@ export function NeighbourhoodSampling() {
             step={1}
             integer
           />
+          <Player controller={playback} stamp={(k) => `walk ${Math.ceil(k / HOLD)} of ${MAX_WALKS}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'latest walk', value: <MathText text={path} /> },
         { label: 'pooling weights', value: <MathText text={weights} /> },
       ]}
       caption={
-        <MathText text="Pins sit on the bottom row and boards on the top; an edge means the pin is saved to the board. Every walk starts at the query pin $p_1$ (coloured) and repeats a step pin → random board → random pin of that board. Each pin reached is counted. Step through the walks with the arrows: the latest walk is drawn with arrows, the counts are the bars, and the $T$ most-visited pins other than $p_1$ (shaded) form the neighbourhood. Their pooling weights are the counts divided by the neighbourhood's total. Longer walks reach pins that share no board with $p_1$, such as $p_7$ and $p_8$." />
+        <MathText text="Pins sit on the bottom row and boards on the top; an edge means the pin is saved to the board. Every walk starts at the query pin $p_1$ (coloured) and repeats a step pin → random board → random pin of that board. Each pin reached is counted. Play to run the walks one after another, or step through them with the arrows: the latest walk is drawn with arrows, the counts are the bars, and the $T$ most-visited pins other than $p_1$ (shaded) form the neighbourhood. Their pooling weights are the counts divided by the neighbourhood's total. Longer walks reach pins that share no board with $p_1$, such as $p_7$ and $p_8$." />
       }
     >
       <Diagram

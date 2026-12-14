@@ -6,6 +6,7 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   SeedInput,
   useParams,
@@ -13,7 +14,7 @@ import {
   Select,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
-import { clamp, joinPaths, snap } from '../_shared/figure-helpers'
+import { clamp, joinPaths, pathTo, snap, useTracePlayback } from '../_shared/figure-helpers'
 import {
   DICTIONARIES,
   type DictionaryName,
@@ -71,6 +72,15 @@ export function KoopmanLift() {
     const c = lambda / (lambda - 2 * mu)
     return { x: xs, y: xs.map((v) => c * v * v) }
   }, [mu, lambda])
+  // Play the three paths along time from the start: each grows over its full path drawn faint, with a dot at its head.
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(times.length, chosenPath)
+  const shown = useMemo(() => {
+    const cols = [truth, plainPath, chosenPath].map((path) => ({
+      x: path.map((s) => s[0]),
+      y: path.map((s) => s[1]),
+    }))
+    return cols.map((c) => ({ full: c, x: pathTo(c.x, k, frac), y: pathTo(c.y, k, frac) }))
+  }, [truth, plainPath, chosenPath, k, frac])
   const error = (path: readonly [number, number][]) => {
     let sum = 0
     for (let k = 0; k < path.length; k++) {
@@ -89,23 +99,22 @@ export function KoopmanLift() {
           lines([
             { name: 'training trajectories', x: training.x, y: training.y, colour: t.muted, width: 0.7 },
             { name: 'slow manifold', x: manifold.x, y: manifold.y, colour: t.muted, dash: 'dotted' },
-            {
-              name: 'truth',
-              x: truth.map((s) => s[0]),
-              y: truth.map((s) => s[1]),
-              colour: t.fg,
-              dash: 'dashed',
-              width: 1.5,
-            },
-            { name: 'plain DMD', x: plainPath.map((s) => s[0]), y: plainPath.map((s) => s[1]), colour: t.tab1 },
-            {
-              name: 'chosen dictionary',
-              x: chosenPath.map((s) => s[0]),
-              y: chosenPath.map((s) => s[1]),
-              colour: t.tab0,
-              width: 2,
-            },
+            ...shown.map(({ full }, i) => ({
+              x: full.x,
+              y: full.y,
+              colour: [t.fg, t.tab1, t.tab0][i],
+              width: 1,
+              opacity: 0.2,
+            })),
+            { name: 'truth', x: shown[0].x, y: shown[0].y, colour: t.fg, dash: 'dashed', width: 1.5 },
+            { name: 'plain DMD', x: shown[1].x, y: shown[1].y, colour: t.tab1 },
+            { name: 'chosen dictionary', x: shown[2].x, y: shown[2].y, colour: t.tab0, width: 2 },
           ]),
+          points(
+            shown
+              .map((c, i) => ({ x: c.x.slice(-1), y: c.y.slice(-1), colour: [t.fg, t.tab1, t.tab0][i], size: 9 }))
+              .filter((h) => Number.isFinite(h.x[0]) && Number.isFinite(h.y[0])),
+          ),
           points([{ x: [x0], y: [y0], colour: t.fg, symbol: 'none', labels: ['start'], labelOffset: [8, -12] }]),
         ],
         {
@@ -116,7 +125,7 @@ export function KoopmanLift() {
           y: { label: '$x_2$', limits: [-2.5, 4] },
         },
       ),
-    [training, manifold, truth, plainPath, chosenPath, x0, y0, t],
+    [training, manifold, shown, x0, y0, t],
   )
 
   const buildRates = useCallback(
@@ -175,7 +184,7 @@ export function KoopmanLift() {
       width="fill"
       height="auto"
       title="Lifting a nonlinear system to a linear one"
-      caption={`The system $dx_1/dt = \\mu x_1$, $dx_2/dt = \\lambda(x_2 - x_1^2)$ is sampled every $\\Delta t$ along ten trajectories (grey) from random starts in $[-2, 2]^2$, with Gaussian noise of standard deviation $\\sigma$. Its slow manifold $x_2 = \\lambda x_1^2/(\\lambda - 2\\mu)$ is dotted. Extended DMD fits a matrix $K$ with $\\psi(x_{k+1}) \\approx \\psi(x_k) K$ by least squares, for a dictionary $\\psi$ of observables; plain DMD is the dictionary $(x_1, x_2)$. Left: each model's prediction from the start point, made by multiplying the lifted start by $K$ once per step and reading $x_1$ and $x_2$ off the lifted state, against the exact solution. Drag the start point. Right: the eigenvalues $\\nu$ of each $K$ as continuous-time rates $\\log(\\nu)/\\Delta t$, against the true Koopman eigenvalues $n\\mu + m\\lambda$ with $n + m \\leq 3$.`}
+      caption={`The system $dx_1/dt = \\mu x_1$, $dx_2/dt = \\lambda(x_2 - x_1^2)$ is sampled every $\\Delta t$ along ten trajectories (grey) from random starts in $[-2, 2]^2$, with Gaussian noise of standard deviation $\\sigma$. Its slow manifold $x_2 = \\lambda x_1^2/(\\lambda - 2\\mu)$ is dotted. Extended DMD fits a matrix $K$ with $\\psi(x_{k+1}) \\approx \\psi(x_k) K$ by least squares, for a dictionary $\\psi$ of observables; plain DMD is the dictionary $(x_1, x_2)$. Left: each model's prediction from the start point, made by multiplying the lifted start by $K$ once per step and reading $x_1$ and $x_2$ off the lifted state, against the exact solution. Play to watch the three unfold in time (the full paths are faint): with $\\lambda$ much more negative than $\\mu$ the exact solution falls onto the slow manifold fast and then slides along it slowly. Drag the start point. Right: the eigenvalues $\\nu$ of each $K$ as continuous-time rates $\\log(\\nu)/\\Delta t$, against the true Koopman eigenvalues $n\\mu + m\\lambda$ with $n + m \\leq 3$.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <Select
@@ -211,8 +220,10 @@ export function KoopmanLift() {
             ladder={[0, 0.01, 0.05]}
           />
           <SeedInput value={seed} onChange={(v) => set({ seed: v })} />
+          <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(dt * sampleAt(f))}`} />
         </div>
       }
+      playback={playback}
       readouts={[
         { label: 'observables', value: names.join(', ') },
         { label: 'mean error, plain DMD', value: formatNumber(error(plainPath)) },

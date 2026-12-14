@@ -1,13 +1,15 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   SeedInput,
   useParams,
+  usePlayback,
   useTokens,
   useSettled,
 } from 'omai-render/react'
@@ -20,6 +22,9 @@ const FLOOR = -4
 /** The rollout: 10 time units with RK4 at step 0.01. */
 const ROLL_DT = 0.01
 const ROLL_TIMES = Array.from({ length: 1001 }, (_, i) => i * ROLL_DT)
+/** Player frames over the 10 time units of the rollout. */
+const FRAMES = 241
+const timeAt = (frame: number) => (10 * frame) / (FRAMES - 1)
 
 const log10 = (v: number) => (v === 0 ? FLOOR : Math.max(FLOOR, Math.log10(Math.abs(v))))
 const equation = (row: readonly number[]) => {
@@ -110,14 +115,42 @@ export function SindyLorenz() {
     [rollout],
   )
 
+  // Play the data and the rollout along time from the shared start; a new rollout returns to t = 0.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [data, rollout, pause, seek])
+  const tau = timeAt(Math.min(playback.frame, FRAMES - 1))
+  const iData = Math.min(dataT.length - 1, Math.round(tau / dt))
+  const iRoll = Math.min(ROLL_TIMES.length - 1, Math.round(tau / ROLL_DT))
+  const shown = useMemo(
+    () => ({
+      dataT: dataT.slice(0, iData + 1),
+      dataX: dataX.slice(0, iData + 1),
+      dataZ: dataZ.slice(0, iData + 1),
+      rollT: ROLL_TIMES.slice(0, iRoll + 1),
+      rollX: rollX.slice(0, iRoll + 1),
+      rollZ: rollZ.slice(0, iRoll + 1),
+    }),
+    [dataT, dataX, dataZ, rollX, rollZ, iData, iRoll],
+  )
+
   const buildAttractor = useCallback(
-    (fig: Figure) =>
-      cartesian(
+    (fig: Figure) => {
+      const heads = [
+        { x: [dataX[iData]], y: [dataZ[iData]], colour: t.fg, size: 9 },
+        { x: [rollX[iRoll]], y: [rollZ[iRoll]], colour: t.tab0, size: 9 },
+      ].filter((h) => Number.isFinite(h.x[0]) && Number.isFinite(h.y[0]))
+      return cartesian(
         [
           lines([
-            { name: 'data', x: dataX, y: dataZ, colour: t.muted, width: 0.8 },
-            { name: 'recovered model', x: rollX, y: rollZ, colour: t.tab0, width: 1.1 },
+            { x: dataX, y: dataZ, colour: t.muted, width: 0.6, opacity: 0.3 },
+            { name: 'data', x: shown.dataX, y: shown.dataZ, colour: t.muted, width: 0.8 },
+            { name: 'recovered model', x: shown.rollX, y: shown.rollZ, colour: t.tab0, width: 1.1 },
           ]),
+          ...(heads.length > 0 ? [points(heads)] : []),
         ],
         {
           figure: fig,
@@ -125,8 +158,9 @@ export function SindyLorenz() {
           x: { label: 'x', limits: [-25, 25] },
           y: { label: 'z', limits: [0, 55] },
         },
-      ),
-    [dataX, dataZ, rollX, rollZ, t],
+      )
+    },
+    [dataX, dataZ, rollX, rollZ, shown, iData, iRoll, t],
   )
 
   const buildSeries = useCallback(
@@ -134,8 +168,8 @@ export function SindyLorenz() {
       cartesian(
         [
           lines([
-            { name: 'data', x: dataT, y: dataX, colour: t.muted, width: 0.8 },
-            { name: 'recovered model', x: ROLL_TIMES, y: rollX, colour: t.tab0, width: 1.1 },
+            { name: 'data', x: shown.dataT, y: shown.dataX, colour: t.muted, width: 0.8 },
+            { name: 'recovered model', x: shown.rollT, y: shown.rollX, colour: t.tab0, width: 1.1 },
           ]),
         ],
         {
@@ -145,7 +179,7 @@ export function SindyLorenz() {
           y: { label: 'x', limits: [-25, 25] },
         },
       ),
-    [dataT, dataX, rollX, t],
+    [shown, t],
   )
 
   return (
@@ -153,7 +187,7 @@ export function SindyLorenz() {
       width="fill"
       height="auto"
       title="SINDy recovers the Lorenz equations from noisy samples"
-      caption={`The Lorenz system dx/dt = 10(y − x), dy/dt = x(28 − z) − y, dz/dt = xy − (8/3)z, sampled every Δt from (−8, 8, 27), with Gaussian noise of standard deviation σ on each coordinate. Derivatives are central differences of the noisy samples, and the library holds the 10 monomials of degree at most 2. Top: open circles are the magnitudes of the ridge least-squares coefficients of each equation on a log scale, coloured by equation as in the legend, and filled dots the coefficients that sequentially thresholded least squares keeps; magnitudes below 10⁻⁴ sit on the floor. Drag the horizontal line to set the threshold. Bottom: the recovered model integrated with RK4 from the same start, against the data; the system is chaotic, so even a correct model separates from the data after a few time units while staying on the same attractor.`}
+      caption={`The Lorenz system dx/dt = 10(y − x), dy/dt = x(28 − z) − y, dz/dt = xy − (8/3)z, sampled every Δt from (−8, 8, 27), with Gaussian noise of standard deviation σ on each coordinate. Derivatives are central differences of the noisy samples, and the library holds the 10 monomials of degree at most 2. Top: open circles are the magnitudes of the ridge least-squares coefficients of each equation on a log scale, coloured by equation as in the legend, and filled dots the coefficients that sequentially thresholded least squares keeps; magnitudes below 10⁻⁴ sit on the floor. Drag the horizontal line to set the threshold. Bottom: the recovered model integrated with RK4 from the same start, against the data; play to watch both unfold from the start (dots mark the current states). The system is chaotic, so even a correct model separates from the data after a few time units while staying on the same attractor.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
@@ -192,8 +226,10 @@ export function SindyLorenz() {
             ladder={[0.01, 0.1, 1]}
           />
           <SeedInput value={seed} onChange={(v) => set({ seed: v })} />
+          <Player controller={playback} stamp={(k) => `$t$ = ${formatNumber(timeAt(k))}`} />
         </div>
       }
+      playback={playback}
       readouts={[
         { label: 'dx/dt', value: equation(fitted[0] ?? []) },
         { label: 'dy/dt', value: equation(fitted[1] ?? []) },

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points, type Curve, type PointSet } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -9,7 +9,9 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
+  usePlayback,
   useParams,
   useTokens,
   useHeldRange,
@@ -20,6 +22,8 @@ import { item } from 'omai-engine/tensor'
 import { slotColour, zeroRange } from '../../_shared/figure-helpers'
 
 const HORIZON = 400
+/** The first round shown: every arm has been pulled once, so every interval is finite. */
+const FIRST = 3
 const START_MEANS = [0.6, 0.45, 0.3]
 
 type Trajectory = {
@@ -62,11 +66,20 @@ function runUcb(means: number[], c: number, seed: number): Trajectory {
 export function UcbStepper() {
   const tk = useTokens()
   const [means, setMeans] = useState(START_MEANS)
-  const { values, set } = useParams({ round: 60, c: 2, seed: 3 })
-  const { round: t, c, seed } = values
+  const { values, set } = useParams({ c: 2, seed: 3 })
+  const { c, seed } = values
 
   const meansKey = means.join(',')
   const traj = useMemo(() => runUcb(meansKey.split(',').map(Number), c, seed), [meansKey, c, seed])
+  // One frame per round from FIRST to HORIZON; a new problem restarts the walk-through at its first round.
+  const playback = usePlayback(HORIZON - FIRST + 1, { fps: 60 })
+  const { pause, seek } = playback
+  const problem = `${meansKey}/${c}/${seed}`
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [problem, pause, seek])
+  const t = FIRST + Math.min(playback.frame, HORIZON - FIRST)
   const next = t + 1
   const { n, radius, est, index } = useMemo(() => {
     const counts = traj.n[t]
@@ -141,7 +154,7 @@ export function UcbStepper() {
       })
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'round t', limits: [0, HORIZON] },
+        x: { label: 'round $t$', limits: [0, HORIZON] },
         y: { label: 'pulls', limits: countY },
       })
     },
@@ -153,19 +166,9 @@ export function UcbStepper() {
       width="fill"
       height="auto"
       title="UCB1 round by round"
-      caption="Three Bernoulli arms whose true means are the draggable diamonds. Left: after t rounds, each arm's empirical mean (lower dot) and index (upper dot), the top of a confidence interval of half-width √(c ln t / N). The arm with the highest index is pulled next. Right: pull counts; drag the vertical line to move through the rounds. A suboptimal arm's count tracks the dashed curve c ln t / Δ², the count at which its index falls below the best mean. With c near 0 the policy is greedy and can lock onto a wrong arm; with large c it explores for longer."
+      caption="Three Bernoulli arms whose true means are the draggable diamonds. Left: after t rounds, each arm's empirical mean (lower dot) and index (upper dot), the top of a confidence interval of half-width √(c ln t / N). The arm with the highest index is pulled next. Right: pull counts. Play to watch the intervals shrink and the pulls concentrate on the best arm, or drag the vertical line to move through the rounds. A suboptimal arm's count tracks the dashed curve c ln t / Δ², the count at which its index falls below the best mean. With c near 0 the policy is greedy and can lock onto a wrong arm; with large c it explores for longer."
       controls={
         <>
-          <NumberField
-            label="round t"
-            value={t}
-            onChange={(v) => set({ round: v })}
-            min={3}
-            max={HORIZON}
-            step={1}
-            integer
-            format={(v) => String(v)}
-          />
           <NumberField
             label="exploration constant c (UCB1: 2)"
             value={c}
@@ -184,8 +187,10 @@ export function UcbStepper() {
             integer
             format={(v) => String(v)}
           />
+          <Player controller={playback} stamp={(k) => `round $t$ = ${FIRST + k}`} />
         </>
       }
+      playback={playback}
       readouts={[
         ...index.map((v, i) => ({
           label: `arm ${i + 1}: N, mean, index`,
@@ -225,8 +230,8 @@ export function UcbStepper() {
             <DraggableLine
               axis="x"
               value={t}
-              onChange={(x) => set({ round: Math.min(HORIZON, Math.max(3, Math.round(x))) })}
-              min={3}
+              onChange={(x) => seek(Math.min(HORIZON, Math.max(FIRST, Math.round(x))) - FIRST)}
+              min={FIRST}
               max={HORIZON}
               step={1}
               label="round"

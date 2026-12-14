@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import palette from '@design/palette.json'
 import { history, makeRatings, predict, rmse } from '../_shared/mf'
@@ -15,6 +15,9 @@ const TRAIN_Y = DATA.train.map((t) => t[0] + 1)
 const TEST_X = DATA.test.map((t) => t[1] + 1)
 const TEST_Y = DATA.test.map((t) => t[0] + 1)
 const SWEEPS = Array.from({ length: STEPS + 1 }, (_, t) => t)
+/** Player frames per ALS sweep: the predictions blend from one sweep to the next. */
+const SUB = 8
+const FRAMES = STEPS * SUB + 1
 
 /** The top of a [0, auto] axis, held: it only grows while the settings change. */
 function useHeldTop(values: readonly number[]): number {
@@ -27,8 +30,8 @@ function useHeldTop(values: readonly number[]): number {
 /** Matrix factorisation of a small ratings matrix by ALS: rank, regularisation and the number of sweeps. */
 export function MfFigure() {
   const t = useTokens()
-  const { values, set } = useParams({ rank: 2, lambda: 1, sweep: STEPS })
-  const { rank, lambda, sweep } = values
+  const { values, set } = useParams({ rank: 2, lambda: 1 })
+  const { rank, lambda } = values
 
   const hist = useMemo(() => history(DATA, rank, lambda, STEPS), [rank, lambda])
   const curves = useMemo(
@@ -38,23 +41,36 @@ export function MfFigure() {
     }),
     [hist],
   )
-  const f = hist[sweep]
-  // Rows are users (row 0 at the bottom, user 1), columns items.
-  const surface = useMemo(
-    () =>
-      heatmap(
-        USERS.map((_, u) => ITEMS.map((_, i) => predict(DATA, f.W[u], f.V[i]))),
-        {
-          x: [1, DATA.items],
-          y: [1, DATA.users],
-          smooth: 'cells',
-          ramp: palette.sequential,
-          range: [1, 5],
-          label: 'predicted rating',
-        },
-      ),
-    [f],
+  // Every sweep's predicted matrix, computed once per fit; rows are users (row 0 at the bottom, user 1), columns items.
+  const predictions = useMemo(
+    () => hist.map((f) => USERS.map((_, u) => ITEMS.map((_, i) => predict(DATA, f.W[u], f.V[i])))),
+    [hist],
   )
+  // Frame k is sweep k/SUB, blending the two neighbouring sweeps' predictions; a new fit restarts at sweep 0.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [hist, pause, seek])
+  const pos = Math.min(playback.frame, FRAMES - 1) / SUB
+  const sweep = Math.floor(pos)
+  const frac = pos - sweep
+  const surface = useMemo(() => {
+    const a = predictions[sweep]
+    const b = predictions[Math.min(sweep + 1, STEPS)]
+    return heatmap(
+      a.map((row, u) => row.map((v, i) => v + frac * (b[u][i] - v))),
+      {
+        x: [1, DATA.items],
+        y: [1, DATA.users],
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [1, 5],
+        label: 'predicted rating',
+      },
+    )
+  }, [predictions, sweep, frac])
   const buildMatrix = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -83,10 +99,20 @@ export function MfFigure() {
             { name: 'training RMSE', x: SWEEPS, y: curves.train, colour: t.tab0, width: 2 },
             { name: 'held-out RMSE', x: SWEEPS, y: curves.test, colour: t.tab1, width: 2 },
           ]),
+          points([
+            {
+              name: 'shown sweep',
+              x: [sweep, sweep],
+              y: [curves.train[sweep], curves.test[sweep]],
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 10,
+            },
+          ]),
         ],
         { figure: fig, x: { label: 'ALS sweep', limits: [0, STEPS] }, y: { label: 'RMSE', limits: [0, top] } },
       ),
-    [curves, top, t],
+    [curves, sweep, top, t],
   )
 
   return (
@@ -94,7 +120,7 @@ export function MfFigure() {
       width="fill"
       height="auto"
       title="Filling in a ratings matrix"
-      caption="Twelve users rate sixteen items on a 1–5 scale. The true ratings come from two hidden taste dimensions plus noise. Markers show which ratings were used for training and which were held out; every other cell is predicted by $\hat{r}$ = mean + $w_u \cdot v_i$. Step through ALS sweeps with the arrows. Rank 1 underfits; a high rank with little regularisation fits the training ratings closely and predicts the held-out ones worse. A large $\lambda$ shrinks every prediction towards the mean."
+      caption="Twelve users rate sixteen items on a 1–5 scale. The true ratings come from two hidden taste dimensions plus noise. Markers show which ratings were used for training and which were held out; every other cell is predicted by $\hat{r}$ = mean + $w_u \cdot v_i$. Play to watch the predictions fill in sweep by sweep (diamonds mark the sweep shown), or step through the sweeps with the arrows. Rank 1 underfits; a high rank with little regularisation fits the training ratings closely and predicts the held-out ones worse. A large $\lambda$ shrinks every prediction towards the mean."
       controls={
         <>
           <NumberField
@@ -115,18 +141,10 @@ export function MfFigure() {
             max={4}
             step={0.05}
           />
-          <NumberField
-            label="ALS sweeps"
-            value={sweep}
-            onChange={(v) => set({ sweep: v })}
-            min={0}
-            max={STEPS}
-            step={1}
-            integer
-            format={(v) => String(v)}
-          />
+          <Player controller={playback} stamp={(k) => `ALS sweep ${Math.floor(k / SUB)} of ${STEPS}`} />
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'training RMSE', value: formatNumber(curves.train[sweep]) },
         { label: 'held-out RMSE', value: formatNumber(curves.test[sweep]) },

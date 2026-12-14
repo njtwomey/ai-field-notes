@@ -6,6 +6,7 @@ import {
   DraggablePoints,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   SeedInput,
   useJob,
@@ -15,7 +16,7 @@ import {
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
-import { clamp, joinPaths, snap, useLastResult } from '../_shared/figure-helpers'
+import { clamp, joinPaths, pathTo, snap, useLastResult, useTracePlayback } from '../_shared/figure-helpers'
 import {
   GRID,
   HORIZON,
@@ -97,10 +98,13 @@ export function NeuralSdeFit() {
     () => (models ? joinPaths(models.observed.map((y) => ({ x: models.times, y }))) : { x: [], y: [] }),
     [models],
   )
-  const sampled = useMemo(
-    () => (samples ? joinPaths(samples.paths.map((y) => ({ x: samples.times, y }))) : { x: [], y: [] }),
-    [samples],
-  )
+  // Play the fitted SDE's sample paths growing from x₀ along time; a new set of samples returns to t = 0.
+  const { playback, index: k, frac, sampleAt } = useTracePlayback(samples?.times.length ?? 0, samples)
+  const sampled = useMemo(() => {
+    if (!samples) return { x: [], y: [] }
+    const times = pathTo(samples.times, k, frac)
+    return joinPaths(samples.paths.map((y) => ({ x: times, y: pathTo(y, k, frac) })))
+  }, [samples, k, frac])
 
   const buildPaths = useCallback(
     (fig: Figure) =>
@@ -191,7 +195,7 @@ export function NeuralSdeFit() {
       width="fill"
       height="auto"
       title="A neural SDE fitted to Ornstein–Uhlenbeck paths"
-      caption={`The data (grey) are Ornstein–Uhlenbeck paths $dX = \\theta(\\mu - X)\\, dt + \\sigma\\, dW$ with $\\theta = 2$ and $\\mu = 1$, simulated exactly over $[0, 2]$ from starts spread evenly over $[-1, 3]$ and observed every $\\Delta t$. A drift network $f$ (tanh, two hidden layers of 16) and a diffusion network $g$ (one hidden layer of 16, softplus output) are fitted by Adam to the Euler–Maruyama likelihood, under which each step $X_{k+1} - X_k$ is Gaussian with mean $f(X_k)\\Delta t$ and variance $g(X_k)^2 \\Delta t$. Top: paths drawn from the fitted SDE with Euler–Maruyama against the true mean and a band of two standard deviations of the process from the same start. Drag the start point at $t = 0$. Bottom: the learned drift and diffusion against the truth. A coarse $\\Delta t$ biases both down, because the Euler–Maruyama step is not the exact transition.`}
+      caption={`The data (grey) are Ornstein–Uhlenbeck paths $dX = \\theta(\\mu - X)\\, dt + \\sigma\\, dW$ with $\\theta = 2$ and $\\mu = 1$, simulated exactly over $[0, 2]$ from starts spread evenly over $[-1, 3]$ and observed every $\\Delta t$. A drift network $f$ (tanh, two hidden layers of 16) and a diffusion network $g$ (one hidden layer of 16, softplus output) are fitted by Adam to the Euler–Maruyama likelihood, under which each step $X_{k+1} - X_k$ is Gaussian with mean $f(X_k)\\Delta t$ and variance $g(X_k)^2 \\Delta t$. Top: paths drawn from the fitted SDE with Euler–Maruyama against the true mean and a band of two standard deviations of the process from the same start. Play to watch the sampled paths spread from the start into the band. Drag the start point at $t = 0$. Bottom: the learned drift and diffusion against the truth. A coarse $\\Delta t$ biases both down, because the Euler–Maruyama step is not the exact transition.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -254,8 +258,13 @@ export function NeuralSdeFit() {
             />
             <SeedInput label="sample seed" value={sampleSeed} onChange={(v) => set({ sampleSeed: v })} />
           </div>
+          <Player
+            controller={playback}
+            stamp={(f) => `$t$ = ${formatNumber((samples?.times[1] ?? 0) * sampleAt(f))}`}
+          />
         </div>
       }
+      playback={playback}
       readouts={[
         { label: 'status', value: status },
         { label: '$\\theta$ from the learned drift (true 2)', value: models ? formatNumber(models.thetaHat) : '…' },
