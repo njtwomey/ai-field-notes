@@ -62,7 +62,7 @@ export function ProportionalOddsMap() {
       width="fill"
       height="auto"
       title="Proportional odds on shared data"
-      caption={`Proportional odds fits one slope vector for every cumulative split, so its class boundaries are parallel lines. The alternative fits a separate logistic regression to each split y > k, the fits Brant's test compares; their boundaries can tilt and cross, and where they cross a class probability is negative. On the linear data the test does not reject; on the arc and the spiral it rejects decisively. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class.`}
+      caption={`Proportional odds fits one slope vector for every cumulative split, so its class boundaries are parallel lines. The alternative fits a separate logistic regression to each split $y > k$, the fits Brant's test compares; their boundaries can tilt and cross, and where they cross a class probability is negative. On the linear data the test does not reject; on the arc and the spiral it rejects decisively. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class.`}
       controls={
         <>
           <Select label="fit" value={values.which} options={FITS} onChange={(v) => set({ which: v })} />

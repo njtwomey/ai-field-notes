@@ -59,7 +59,7 @@ export function CqrCoverage() {
     (fig: Figure) => {
       const e = run?.example
       if (e === undefined)
-        return cartesian([], { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-1, 6] } })
+        return cartesian([], { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-1, 6] } })
       return cartesian(
         [
           band([
@@ -74,7 +74,7 @@ export function CqrCoverage() {
             { name: 'training points', x: e.x, y: e.y, colour: t.tab0, size: 6 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-1, 6] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-1, 6] } },
       )
     },
     [run, t],
@@ -89,7 +89,7 @@ export function CqrCoverage() {
             ? [
                 band([
                   {
-                    name: 'conformalised, ±1 sd over draws',
+                    name: 'conformalised, $\\pm 1$ sd over draws',
                     x: xs,
                     lower: summary.conformal.map((m, j) => m - (summary.conformalSd[j] ?? 0)),
                     upper: summary.conformal.map((m, j) => m + (summary.conformalSd[j] ?? 0)),
@@ -137,7 +137,7 @@ export function CqrCoverage() {
       width="fill"
       height="auto"
       title="Conformalising a quantile band"
-      caption={`Funnel data with mean 1 + 2x and noise of standard deviation 0.1 + ${formatNumber(values.growth)}x. Each draw fits linear quantile regressions at ${formatNumber(values.alpha / 2)} and ${formatNumber(1 - values.alpha / 2)} to ${values.nTrain} training points (the raw band), then corrects both lines by one conformal quantile of the calibration scores (the conformalised band), and measures both bands on 1000 new points. Left: the first draw with 100 calibration points. Right: mean test coverage over ${values.trials} draws against the number of calibration points, with a ±1 standard deviation band. The raw band undercovers because its lines are fitted to few points; the conformalised band is on target for every calibration size, and its coverage varies less from draw to draw as the calibration set grows.${status}`}
+      caption={`Funnel data with mean $1 + 2x$ and noise of standard deviation $0.1 + ${formatNumber(values.growth)}x$. Each draw fits linear quantile regressions at ${formatNumber(values.alpha / 2)} and ${formatNumber(1 - values.alpha / 2)} to ${values.nTrain} training points (the raw band, orange lines), then corrects both lines by one conformal quantile of the calibration scores (the conformalised band, shaded green), and measures both bands on 1000 new points. Left: the first draw with 100 calibration points (grey) and the training points (blue). Right: mean test coverage over ${values.trials} draws against the number of calibration points, with a $\\pm 1$ standard deviation band, against the target (dashed ink). The raw band undercovers because its lines are fitted to few points; the conformalised band is on target for every calibration size, and its coverage varies less from draw to draw as the calibration set grows.${status}`}
       controls={
         <>
           <NumberField
@@ -150,7 +150,7 @@ export function CqrCoverage() {
             ladder={[15, 30, 60]}
           />
           <NumberField
-            label="miscoverage α"
+            label="miscoverage $\alpha$"
             value={values.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.02}

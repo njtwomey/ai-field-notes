@@ -75,7 +75,7 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
             ...(basis ? [{ ...basis, colour: t.muted, width: 1 }] : []),
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       ),
     [data, curve, basis, t],
   )
@@ -86,26 +86,14 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
       height="auto"
       title={draggable ? 'Knots and smoothing' : 'Smoothing parameter and effective degrees of freedom'}
       caption={
-        draggable ? (
-          <>
-            A cubic B-spline fitted by penalised least squares. Drag the vertical knot lines, or change their number.
-            The true curve oscillates faster on the right, so moving knots there improves the fit with the same number
-            of parameters. Raising λ penalises curvature and lowers the effective degrees of freedom below the basis
-            size; the largest λ leaves a straight line, 2 degrees of freedom.
-          </>
-        ) : (
-          <>
-            Twenty evenly spaced knots, more than the data need, with a curvature penalty λ. Small λ interpolates the
-            noise; large λ flattens the fit towards a straight line. The effective degrees of freedom, the trace of the
-            smoother matrix, falls continuously from the basis size to 2. Generalised cross-validation (GCV) is smallest
-            at an intermediate λ.
-          </>
-        )
+        draggable
+          ? 'A cubic B-spline (orange) fitted by penalised least squares to the data (blue); the true curve is dashed green. Drag the vertical knot lines, or change their number. The true curve oscillates faster on the right, so moving knots there improves the fit with the same number of parameters. Raising $\\lambda$ penalises curvature and lowers the effective degrees of freedom below the basis size; the largest $\\lambda$ leaves a straight line, 2 degrees of freedom.'
+          : 'Twenty evenly spaced knots, more than the data need, with a curvature penalty $\\lambda$; the spline fit is orange, the data blue and the true curve dashed green. Small $\\lambda$ interpolates the noise; large $\\lambda$ flattens the fit towards a straight line. The effective degrees of freedom, the trace of the smoother matrix, falls continuously from the basis size to 2. Generalised cross-validation (GCV) is smallest at an intermediate $\\lambda$.'
       }
       controls={
         <>
           <NumberField
-            label="log₁₀ λ"
+            label="$\log_{10} \lambda$"
             value={state.logLambda}
             onChange={(v) => set({ logLambda: v })}
             min={-9}

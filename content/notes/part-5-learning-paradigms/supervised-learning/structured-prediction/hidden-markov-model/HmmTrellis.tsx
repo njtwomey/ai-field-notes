@@ -57,7 +57,7 @@ export function HmmTrellis() {
           smooth: 'cells',
           range: [0, 1],
           ramp: palette.sequential,
-          label: 'p(yₙ | x)',
+          label: '$p(y_n \\mid \\mathbf{x})$',
         },
       ),
     [r, positions],
@@ -71,7 +71,7 @@ export function HmmTrellis() {
         ],
         {
           figure: fig,
-          x: { label: 'position n', limits: [0.5, positions.length + 0.5], ticks: { interval: 1 } },
+          x: { label: 'position $n$', limits: [0.5, positions.length + 0.5], ticks: { interval: 1 } },
           y: { label: 'die (0 fair, 1 loaded)', limits: [-0.5, 1.5], ticks: { interval: 1 } },
         },
       ),
@@ -83,14 +83,14 @@ export function HmmTrellis() {
         [
           lines([
             {
-              name: 'filtering p(loaded | x₁…xₙ)',
+              name: 'filtering $p(\\mathrm{loaded} \\mid x_1, \\dots, x_n)$',
               x: positions,
               y: r.fb.filtered.map((p) => p[1]),
               colour: t.tab1,
               width: 2,
             },
             {
-              name: 'smoothing p(loaded | x)',
+              name: 'smoothing $p(\\mathrm{loaded} \\mid \\mathbf{x})$',
               x: positions,
               y: r.fb.marginal.map((p) => p[1]),
               colour: t.tab0,
@@ -100,8 +100,8 @@ export function HmmTrellis() {
         ],
         {
           figure: fig,
-          x: { label: 'position n', limits: [1, positions.length] },
-          y: { label: 'p(loaded)', limits: [0, 1] },
+          x: { label: 'position $n$', limits: [1, positions.length] },
+          y: { label: '$p(\\mathrm{loaded})$', limits: [0, 1] },
         },
       ),
     [positions, r, t],
@@ -112,7 +112,7 @@ export function HmmTrellis() {
       width="fill"
       height="auto"
       title="Forward–backward and Viterbi on a short sequence"
-      caption="Top: the posterior probability of each die at each roll (dark = probable), with the Viterbi path drawn on top. Middle: filtering uses only the rolls so far (α ⊙ ψ); smoothing also uses the rolls after (α ⊙ ψ ⊙ β), so it can revise an early roll once later rolls arrive. Bottom: the normalised vectors themselves. Click a roll to change its face, and move the sliders to change the model."
+      caption="Top: the posterior probability of each die at each roll (dark = probable), with the Viterbi path drawn on top in ink. Middle: filtering (orange) uses only the rolls so far ($\alpha \odot \psi$); smoothing (blue) also uses the rolls after ($\alpha \odot \psi \odot \beta$), so it can revise an early roll once later rolls arrive. Bottom: the normalised vectors themselves, in a table. Click a roll to change its face, and move the sliders to change the model."
       controls={
         <>
           <NumberField

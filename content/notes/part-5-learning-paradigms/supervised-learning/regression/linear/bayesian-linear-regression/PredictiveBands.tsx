@@ -74,16 +74,22 @@ export function PredictiveBands() {
       return cartesian(
         [
           lines([
-            { name: 'sin 2πx', x: GRID, y: GRID.map((x) => Math.sin(2 * Math.PI * x)), colour: t.tab2, dash: 'dashed' },
-            { name: 'noise only (±2/√β)', x: GRID, y: r.mean.map((v) => v + noise), ...muted },
-            { name: 'noise only (±2/√β)', x: GRID, y: r.mean.map((v) => v - noise), ...muted },
-            { name: 'predictive ±2 sd', x: GRID, y: r.mean.map((v, i) => v + 2 * r.sd[i]), ...band },
-            { name: 'predictive ±2 sd', x: GRID, y: r.mean.map((v, i) => v - 2 * r.sd[i]), ...band },
+            {
+              name: '$\\sin 2\\pi x$',
+              x: GRID,
+              y: GRID.map((x) => Math.sin(2 * Math.PI * x)),
+              colour: t.tab2,
+              dash: 'dashed',
+            },
+            { name: 'noise only ($\\pm 2/\\sqrt{\\beta}$)', x: GRID, y: r.mean.map((v) => v + noise), ...muted },
+            { name: 'noise only ($\\pm 2/\\sqrt{\\beta}$)', x: GRID, y: r.mean.map((v) => v - noise), ...muted },
+            { name: 'predictive $\\pm 2$ sd', x: GRID, y: r.mean.map((v, i) => v + 2 * r.sd[i]), ...band },
+            { name: 'predictive $\\pm 2$ sd', x: GRID, y: r.mean.map((v, i) => v - 2 * r.sd[i]), ...band },
             { name: 'predictive mean', x: GRID, y: r.mean, colour: t.tab0 },
           ]),
           points([{ name: 'data', x: data.map((d) => d.x), y: data.map((d) => d.y), colour: t.tab1 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       )
     },
     [r, noise, data, t],
@@ -94,11 +100,11 @@ export function PredictiveBands() {
       width="fill"
       height="auto"
       title="The posterior predictive"
-      caption="Noisy samples of sin 2πx fitted with a constant plus Gaussian bumps of width 0.1. The dashed blue band is two predictive standard deviations, noise plus parameter uncertainty; the grey band is the noise alone. Away from the data the parameter term dominates and the band widens. Few points and a weak prior (small α) overfit; a strong prior flattens the fit. Maximise the evidence to let the data choose α and β."
+      caption="Noisy samples (orange) of $\sin 2\pi x$ (dashed green) fitted with a constant plus Gaussian bumps of width 0.1; the solid blue line is the predictive mean. The dashed blue band is two predictive standard deviations, noise plus parameter uncertainty; the grey band is the noise alone. Away from the data the parameter term dominates and the band widens. Few points and a weak prior (small $\alpha$) overfit; a strong prior flattens the fit. The Maximise evidence button lets the data choose $\alpha$ and $\beta$."
       controls={
         <>
           <NumberField
-            label="points N"
+            label="points $N$"
             integer
             value={state.n}
             onChange={(v) => set({ n: v })}
@@ -116,7 +122,7 @@ export function PredictiveBands() {
             step={1}
           />
           <NumberField
-            label="prior precision α"
+            label="prior precision $\alpha$"
             value={alpha}
             onChange={(v) => set({ logAlpha: clamp(Math.log10(v), -3, 3) })}
             min={10 ** -3}
@@ -124,7 +130,7 @@ export function PredictiveBands() {
             log
           />
           <NumberField
-            label="noise precision β"
+            label="noise precision $\beta$"
             value={beta}
             onChange={(v) => set({ logBeta: clamp(Math.log10(v), -1, 3) })}
             min={10 ** -1}

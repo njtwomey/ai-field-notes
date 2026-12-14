@@ -101,7 +101,7 @@ export function ComparablePairs() {
       width="fill"
       height="auto"
       title="Comparable pairs for Harrell's C"
-      caption="Six subjects with fixed risk scores r: diamonds are events, crosses are censored follow-up. A pair is comparable when the subject with the shorter time had an event; each comparable pair is drawn at that event time, green when the earlier failure has the higher risk and red otherwise. Drag the end of any follow-up line along its row: moving a censored time below an event removes pairs, and moving an event past another subject reverses which of the two must fail first."
+      caption="Six subjects with fixed risk scores $r$: diamonds are events, crosses are censored follow-up. A pair is comparable when the subject with the shorter time had an event; each comparable pair is drawn at that event time, green when the earlier failure has the higher risk and red otherwise. Drag the end of any follow-up line along its row: moving a censored time below an event removes pairs, and moving an event past another subject reverses which of the two must fail first."
       readouts={[
         { label: 'comparable pairs', value: String(r.c.comparable) },
         { label: 'concordant / discordant / tied', value: `${r.c.concordant} / ${r.c.discordant} / ${r.c.tied}` },

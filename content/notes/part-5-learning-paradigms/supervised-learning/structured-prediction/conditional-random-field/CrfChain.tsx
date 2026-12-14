@@ -67,7 +67,14 @@ export function CrfChain() {
     () =>
       heatmap(
         r.ys.map((_, y) => r.inf.marginals.map((m) => m[y])),
-        { x: POSITIONS, y: r.ys, smooth: 'cells', range: [0, 1], ramp: palette.sequential, label: 'P(Yₙ = y | x)' },
+        {
+          x: POSITIONS,
+          y: r.ys,
+          smooth: 'cells',
+          range: [0, 1],
+          ramp: palette.sequential,
+          label: '$P(Y_n = y \\mid \\mathbf{x})$',
+        },
       ),
     [r],
   )
@@ -100,8 +107,8 @@ export function CrfChain() {
         ],
         {
           figure: fig,
-          x: { label: 'position n', limits: [0.5, N + 0.5], ticks: { interval: 1 } },
-          y: { label: 'label y', limits: [0.5, k + 0.5], ticks: { interval: 1 } },
+          x: { label: 'position $n$', limits: [0.5, N + 0.5], ticks: { interval: 1 } },
+          y: { label: 'label $y$', limits: [0.5, k + 0.5], ticks: { interval: 1 } },
         },
       ),
     [surface, r, k, t],
@@ -112,7 +119,7 @@ export function CrfChain() {
       width="fill"
       height="auto"
       title="Marginals and the Viterbi path on a chain"
-      caption="Each column is a position n and each row a label y; the colour is the marginal P(Yₙ = y | x) from forward–backward. Evidence strength scales the node potentials ψₙ; stickiness sets the diagonal of the edge potential Ψ, so a large value makes neighbours agree. The line is the Viterbi path, the single most probable sequence; the diamonds pick each position's most probable label on its own, and the two can disagree. Switching Ψ to its rank-1 approximation makes the positions independent: the marginals then depend only on each position's own evidence."
+      caption="Each column is a position $n$ and each row a label $y$; the shading (dark = probable) is the marginal $P(Y_n = y \mid \mathbf{x})$ from forward–backward. Evidence strength scales the node potentials $\psi_n$; stickiness sets the diagonal of the edge potential $\Psi$, so a large value makes neighbours agree. The orange line is the Viterbi path, the single most probable sequence; the ink diamonds pick each position's most probable label on its own, and the two can disagree. Switching $\Psi$ to its rank-1 approximation makes the positions independent: the marginals then depend only on each position's own evidence."
       controls={
         <>
           <NumberField
@@ -124,7 +131,7 @@ export function CrfChain() {
             step={0.1}
           />
           <NumberField
-            label="stickiness s (Ψ diagonal = eˢ)"
+            label="stickiness $s$ ($\Psi$ diagonal $= e^s$)"
             value={sticky}
             onChange={(v) => set({ sticky: v })}
             min={-2}
@@ -140,8 +147,18 @@ export function CrfChain() {
             step={1}
             integer
           />
-          <Choice label="labels |𝒴|" value={labels} options={LABEL_OPTIONS} onChange={(v) => set({ labels: v })} />
-          <Choice label="edge potential Ψ" value={rank} options={RANK_OPTIONS} onChange={(v) => set({ rank: v })} />
+          <Choice
+            label="labels $|\mathcal{Y}|$"
+            value={labels}
+            options={LABEL_OPTIONS}
+            onChange={(v) => set({ labels: v })}
+          />
+          <Choice
+            label="edge potential $\Psi$"
+            value={rank}
+            options={RANK_OPTIONS}
+            onChange={(v) => set({ rank: v })}
+          />
         </>
       }
       readouts={[

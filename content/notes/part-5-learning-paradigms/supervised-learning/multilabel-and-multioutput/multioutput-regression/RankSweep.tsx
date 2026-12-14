@@ -72,7 +72,7 @@ export function RankSweep() {
           colour: t.tab0,
           dash: 'dashed',
         },
-        { name: 'noise floor σ²', x: [1, OUTPUTS], y: [floor, floor], colour: t.muted, dash: 'dotted' },
+        { name: 'noise floor $\\sigma^2$', x: [1, OUTPUTS], y: [floor, floor], colour: t.muted, dash: 'dotted' },
       ]
       const best = ys.length > 0 ? ys.reduce((bi, v, i) => (v < ys[bi] ? i : bi), 0) : -1
       return cartesian(
@@ -124,7 +124,7 @@ export function RankSweep() {
           opacity: stale ? 0.4 : 1,
         },
         {
-          name: 'noise floor σ²',
+          name: 'noise floor $\\sigma^2$',
           x: [SIZES[0], SIZES[SIZES.length - 1]],
           y: [floor, floor],
           colour: t.muted,
@@ -165,7 +165,7 @@ export function RankSweep() {
       width="fill"
       height="auto"
       title="Reduced-rank regression against separate fits"
-      caption={`Six outputs from ten standard-normal features, Y = X B + E, where the 10 × 6 coefficient matrix B has rank ${trueRank} and the noise E has standard deviation ${formatNumber(noise)}; each output's signal has variance about 1. Every fit is least squares with an intercept, scored on 2000 held-out rows. Left: held-out error against the rank imposed on the coefficient matrix at one training size; rank 6 is ordinary least squares, which equals the separate fits (dashed). Right: held-out error against the number of training rows for the separate fits and for reduced-rank regression at the chosen rank. Drag the vertical line on the left, or type a value, to choose the rank. With few rows the low-rank fits are far better, because a rank-2 coefficient matrix has 2 × (10 + 6 − 2) = 28 free numbers instead of 60; with many rows every rank at or above the true one approaches the noise floor, and a rank below it stays biased. A regressor chain of least-squares fits gives the same predictions as the separate fits (largest gap ${run ? run.chainGap.toExponential(1) : '…'}).${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
+      caption={`Six outputs from ten standard-normal features, $\\mathbf{Y} = \\mathbf{X} \\mathbf{B} + \\mathbf{E}$, where the 10 × 6 coefficient matrix $\\mathbf{B}$ has rank ${trueRank} and the noise $\\mathbf{E}$ has standard deviation ${formatNumber(noise)}; each output's signal has variance about 1. Every fit is least squares with an intercept, scored on 2000 held-out rows. Left: held-out error against the rank imposed on the coefficient matrix at one training size; rank 6 is ordinary least squares, which equals the separate fits (dashed); the dotted line is the noise floor $\\sigma^2$. Right: held-out error against the number of training rows for the separate fits and for reduced-rank regression at the chosen rank. Drag the vertical line on the left, or type a value, to choose the rank. With few rows the low-rank fits are far better, because a rank-2 coefficient matrix has 2 × (10 + 6 − 2) = 28 free numbers instead of 60; with many rows every rank at or above the true one approaches the noise floor, and a rank below it stays biased. A regressor chain of least-squares fits gives the same predictions as the separate fits (largest gap ${run ? run.chainGap.toExponential(1) : '…'}).${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField

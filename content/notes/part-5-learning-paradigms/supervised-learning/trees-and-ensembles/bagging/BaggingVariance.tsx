@@ -88,7 +88,7 @@ export function BaggingVariance() {
           ]),
           points([{ name: 'training data', x: sim.firstData.x, y: sim.firstData.y, colour: t.muted, opacity: 0.7 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$y$', limits: Y_RANGE } },
       )
     },
     [bagged, b, sim, t],
@@ -101,9 +101,15 @@ export function BaggingVariance() {
         [
           points([{ name: 'measured variance', x: ready ? BS : [], y: sim.empirical, colour: t.tab0 }]),
           lines([
-            { name: 'ρσ² + (1 − ρ)σ²/B', x: ready ? BS : [], y: theory, colour: t.tab1, width: 2 },
             {
-              name: 'floor ρσ²',
+              name: '$\\rho\\sigma^2 + (1 - \\rho)\\sigma^2/B$',
+              x: ready ? BS : [],
+              y: theory,
+              colour: t.tab1,
+              width: 2,
+            },
+            {
+              name: 'floor $\\rho\\sigma^2$',
               x: ready ? [1, B_MAX] : [],
               y: ready ? [sim.rho * sim.sigma2, sim.rho * sim.sigma2] : [],
               colour: t.muted,
@@ -114,7 +120,7 @@ export function BaggingVariance() {
           ]),
           points([
             {
-              name: 'chosen B',
+              name: 'chosen $B$',
               x: ready ? [b] : [],
               y: ready ? [sim.empirical[b - 1]] : [],
               colour: t.fg,
@@ -125,7 +131,7 @@ export function BaggingVariance() {
         ],
         {
           figure: fig,
-          x: { label: 'number of trees B', limits: [1, B_MAX] },
+          x: { label: 'number of trees $B$', limits: [1, B_MAX] },
           y: { label: 'variance of prediction', limits: yTop },
         },
       ),
@@ -137,10 +143,18 @@ export function BaggingVariance() {
       width="fill"
       height="auto"
       title="Variance of a bagged tree against the number of trees"
-      caption="Forty training sets of 50 points each are drawn from y = sin(2πx) plus Gaussian noise of sd 0.5. On each, B unpruned regression trees are fitted to bootstrap samples and averaged. Left: the first training set, each of its B bootstrap trees as a light line, and the bag, their average. Right: the variance of the bagged prediction across the forty training sets, averaged over x, with the formula computed from the measured single-tree variance σ² and between-tree correlation ρ. The variance falls like 1/B and levels off at ρσ². Smaller resamples make the trees less alike (lower ρ) but individually noisier (higher σ²). Drag the line labelled B, or use the slider."
+      caption="Forty training sets of 50 points each are drawn from $y = \sin(2\pi x)$ plus Gaussian noise of sd 0.5. On each, $B$ unpruned regression trees are fitted to bootstrap samples and averaged. Left: the first training set (grey), each of its $B$ bootstrap trees as a thin orange line, and the bag, their average (blue); the true function is dashed grey. Right: the variance of the bagged prediction across the forty training sets, averaged over $x$ (blue dots), with the formula $\rho\sigma^2 + (1 - \rho)\sigma^2/B$ (orange) computed from the measured single-tree variance $\sigma^2$ and between-tree correlation $\rho$. The variance falls like $1/B$ and levels off at $\rho\sigma^2$ (dashed grey). Smaller resamples make the trees less alike (lower $\rho$) but individually noisier (higher $\sigma^2$). Drag the vertical line at $B$, or use the slider."
       controls={
         <>
-          <NumberField label="trees B" value={b} onChange={(v) => set({ b: v })} min={1} max={B_MAX} step={1} integer />
+          <NumberField
+            label="trees $B$"
+            value={b}
+            onChange={(v) => set({ b: v })}
+            min={1}
+            max={B_MAX}
+            step={1}
+            integer
+          />
           <NumberField
             label="minimum leaf size"
             value={minLeaf}
@@ -151,7 +165,7 @@ export function BaggingVariance() {
             integer
           />
           <NumberField
-            label="resample size / n"
+            label="resample size / $n$"
             value={fraction}
             onChange={(v) => set({ fraction: v })}
             min={0.2}

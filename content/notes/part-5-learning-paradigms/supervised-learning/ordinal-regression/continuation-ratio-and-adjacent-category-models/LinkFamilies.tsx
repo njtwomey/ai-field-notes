@@ -53,7 +53,7 @@ export function LinkFamilies() {
     const flat = probabilities(state.family, ETA)
     const K = THETA.length + 1
     return [0, 1, 2, 3].map((k) => ({
-      name: `P(y = ${k + 1})`,
+      name: `$P(y = ${k + 1})$`,
       x: ETA,
       y: ETA.map((_, i) => flat[i * K + k]),
       colour: colors[k],
@@ -68,7 +68,7 @@ export function LinkFamilies() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'linear predictor η', limits: [-6, 6] },
+        x: { label: 'linear predictor $\\eta$', limits: [-6, 6] },
         y: { label: 'class probability', limits: [0, 1] },
       }),
     [curves],
@@ -86,7 +86,7 @@ export function LinkFamilies() {
         <>
           <Choice label="family" value={state.family} options={FAMILIES} onChange={(v) => set({ family: v })} />
           <NumberField
-            label="linear predictor η"
+            label="linear predictor $\eta$"
             value={state.eta}
             onChange={(v) => set({ eta: v })}
             min={-6}

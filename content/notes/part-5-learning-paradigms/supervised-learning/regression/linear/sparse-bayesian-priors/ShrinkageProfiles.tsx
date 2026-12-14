@@ -71,8 +71,8 @@ export function ShrinkageProfiles() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'observation y', limits: [0, Y_MAX] },
-          y: { label: 'posterior mean E[θ | y]', limits: [0, Y_MAX] },
+          x: { label: 'observation $y$', limits: [0, Y_MAX] },
+          y: { label: 'posterior mean $E[\\theta \\mid y]$', limits: [0, Y_MAX] },
         },
       ),
     [curves, at, y0, t],
@@ -82,12 +82,12 @@ export function ShrinkageProfiles() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'P(θ ≠ 0 | y)', x: GRID, y: curves.probability, colour: t.tab3 }]),
+          lines([{ name: '$P(\\theta \\ne 0 \\mid y)$', x: GRID, y: curves.probability, colour: t.tab3 }]),
           points([{ x: [y0], y: [at.probability], colour: t.fg, symbol: 'diamond', size: 9 }]),
         ],
         {
           figure: fig,
-          x: { label: 'observation y', limits: [0, Y_MAX] },
+          x: { label: 'observation $y$', limits: [0, Y_MAX] },
           y: { label: 'inclusion probability', limits: [0, 1] },
         },
       ),
@@ -99,11 +99,11 @@ export function ShrinkageProfiles() {
       width="fill"
       height="auto"
       title="How four priors shrink one observation"
-      caption="One mean θ observed once with unit noise, y ~ N(θ, 1). Left: the posterior mean of θ under each prior; the curves are odd, so only y ≥ 0 is drawn. Drag the vertical line to move the observation. The Gaussian prior shrinks every observation by the same factor τ²/(1 + τ²). The Laplace prior shrinks small observations more but still subtracts a constant from large ones. The horseshoe and the spike and slab pull small observations almost to zero and leave large ones almost untouched. Right: the spike-and-slab posterior probability that θ is not zero. The readouts give the total squared error of each estimator on one draw of 200 means, ten of them equal to the signal size and the rest zero."
+      caption="One mean $\theta$ observed once with unit noise, $y \sim \mathcal{N}(\theta, 1)$. Left: the posterior mean of $\theta$ under each prior, against the dashed grey line of no shrinkage; the curves are odd, so only $y \ge 0$ is drawn. Drag the vertical line to move the observation. The Gaussian prior (blue) shrinks every observation by the same factor $\tau^2/(1 + \tau^2)$. The Laplace prior (orange) shrinks small observations more but still subtracts a constant from large ones. The horseshoe (green) and the spike and slab (amber) pull small observations almost to zero and leave large ones almost untouched. Right: the spike-and-slab posterior probability that $\theta$ is not zero. The readouts give the total squared error of each estimator on one draw of 200 means, ten of them equal to the signal size and the rest zero."
       controls={
         <>
           <NumberField
-            label="Gaussian sd τ"
+            label="Gaussian sd $\tau$"
             value={values.tau}
             onChange={(v) => set({ tau: v })}
             min={0.1}
@@ -111,7 +111,7 @@ export function ShrinkageProfiles() {
             step={0.1}
           />
           <NumberField
-            label="Laplace scale b"
+            label="Laplace scale $b$"
             value={values.laplace}
             onChange={(v) => set({ laplace: v })}
             min={0.1}
@@ -127,7 +127,7 @@ export function ShrinkageProfiles() {
             step={0.01}
           />
           <NumberField
-            label="slab probability π"
+            label="slab probability $\pi$"
             value={values.inclusion}
             onChange={(v) => set({ inclusion: v })}
             min={0.01}

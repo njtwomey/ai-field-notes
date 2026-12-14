@@ -50,7 +50,7 @@ export function MedianVersusMean() {
           ]),
           points([{ name: 'data', x: data.x.slice(0, -1), y: data.y.slice(0, -1), colour: t.tab0, size: 5 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_LIMITS }, y: { label: 'y', limits: Y_LIMITS } },
+        { figure: fig, x: { label: '$x$', limits: X_LIMITS }, y: { label: '$y$', limits: Y_LIMITS } },
       ),
     [fits, data, median, t],
   )
@@ -60,11 +60,11 @@ export function MedianVersusMean() {
       width="fill"
       height="auto"
       title="Mean and median lines under skewed noise"
-      caption={`${n} points on [0, 4] with noise exp(σz) − exp(σ²/2): mean zero, long right tail. The dashed lines are the true conditional mean (orange) and median (green); the solid lines are the least-squares and least-absolute-deviation fits. The two fits estimate different lines, separated by the gap between the noise's mean and median. Drag the ink point up and down: it barely moves the median line while it sits among the data, and moves the mean line in proportion. Drag it far to the right and down: a point with extreme x is a leverage point, and it tilts both lines.`}
+      caption={`${n} points on $[0, 4]$ with noise $\\exp(\\sigma z) - \\exp(\\sigma^2/2)$: mean zero, long right tail. The dashed lines are the true conditional mean (orange) and median (green); the solid lines are the least-squares (orange) and least-absolute-deviation (green) fits; standard-normal $z$ draws the noise. The two fits estimate different lines, separated by the gap between the noise's mean and median. Drag the ink point up and down: it barely moves the median line while it sits among the data, and moves the mean line in proportion. Drag it far to the right and down: a point with extreme $x$ is a leverage point, and it tilts both lines.`}
       controls={
         <>
           <NumberField
-            label="skewness σ"
+            label="skewness $\sigma$"
             value={sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.1}

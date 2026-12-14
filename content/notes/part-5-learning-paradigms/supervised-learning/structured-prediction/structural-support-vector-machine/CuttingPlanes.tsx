@@ -150,8 +150,8 @@ export function CuttingPlanes() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'emission weight λ₁', limits: [LO, HI] },
-          y: { label: 'transition weight λ₂', limits: [LO, HI] },
+          x: { label: 'emission weight $\\lambda_1$', limits: [LO, HI] },
+          y: { label: 'transition weight $\\lambda_2$', limits: [LO, HI] },
         },
       )
     },
@@ -189,13 +189,13 @@ export function CuttingPlanes() {
           ]),
           points([
             { name: 'true label', x: positions, y: truth.map(sign), colour: t.fg, symbol: 'diamond', size: 12 },
-            { name: 'observation xₙ', x: positions, y: x, colour: t.tab2, size: 8 },
+            { name: 'observation $x_n$', x: positions, y: x, colour: t.tab2, size: 8 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'position n', limits: [0.5, n + 0.5], ticks: { interval: 1 } },
-          y: { label: 'xₙ, and label sign (+1 = label 2)', limits: [-XMAX - 0.2, XMAX + 0.2] },
+          x: { label: 'position $n$', limits: [0.5, n + 0.5], ticks: { interval: 1 } },
+          y: { label: '$x_n$, and label sign (+1 = label 2)', limits: [-XMAX - 0.2, XMAX + 0.2] },
         },
       ),
     [positions, prediction, now, truth, x, n, t],
@@ -214,7 +214,7 @@ export function CuttingPlanes() {
       height="auto"
       playback={playback}
       title="Training a structural SVM on one sequence"
-      caption="Top: the weight plane of a two-weight chain model, shaded by the objective ½‖λ‖² + C·hinge. Each dashed line is the boundary λᵀδΦ = Δ of one margin constraint, one per group of wrong labellings; the hard-margin solution is the point nearest the origin on the side of every line. The marked path is the engine solver's iterates and the diamond the current one. Constraints drawn heavy are those loss-augmented Viterbi has returned so far: for cutting planes, the working set, which reaches the optimum with two of the five constraints in the worked example. Bottom: drag the observations xₙ up or down. Diamonds are the true labels, the solid line the Viterbi prediction at the current weights and the dashed line the most violated labelling, the next cutting plane. Lower C to see the solution give up on the noisy middle observation."
+      caption="Top: the weight plane of a two-weight chain model, shaded by the objective $\frac{1}{2}\lVert\lambda\rVert^2 + C\,\mathrm{hinge}$. Each line is the boundary $\lambda^\top \delta\Phi = \Delta$ of one margin constraint, one per group of wrong labellings; the hard-margin solution is the point nearest the origin on the side of every line. The blue path is the engine solver's iterates and the ink diamond the current one. Constraints drawn heavy in orange are those loss-augmented Viterbi has returned so far, and the rest are dashed grey: for cutting planes, the working set, which reaches the optimum with two of the five constraints in the worked example. Bottom: drag the observations $x_n$ (green) up or down. Ink diamonds are the true labels, the solid blue line the Viterbi prediction at the current weights and the dashed orange line the most violated labelling, the next cutting plane. Lower $C$ to see the solution give up on the noisy middle observation."
       controls={
         <>
           <Player controller={playback} stamp={(f) => `${isCutting ? 'round' : 'epoch'} ${f}`} />
@@ -235,7 +235,7 @@ export function CuttingPlanes() {
           />
           <Choice label="solver" value={solver} options={SOLVER_OPTIONS} onChange={(v) => set({ solver: v })} />
           <NumberField
-            label="C"
+            label="$C$"
             value={C}
             onChange={(v) => set({ C: v })}
             min={0.05}

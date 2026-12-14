@@ -98,13 +98,13 @@ export function LoessExplorer() {
               dash: 'dashed',
             },
             { name: 'LOESS', x: GRID, y: fit.curve, colour: t.tab2 },
-            { name: 'local fit at x₀', x: lx, y: ly, colour: t.tab3 },
+            { name: 'local fit at $x_0$', x: lx, y: ly, colour: t.tab3 },
           ]),
           points([
-            { name: 'estimate at x₀', x: [state.x0], y: [local.value], colour: t.fg, symbol: 'diamond', size: 12 },
+            { name: 'estimate at $x_0$', x: [state.x0], y: [local.value], colour: t.fg, symbol: 'diamond', size: 12 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 4.5] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 4.5] } },
       )
     },
     [data, inWindow, fit, lx, ly, state.x0, local.value, t],
@@ -115,19 +115,12 @@ export function LoessExplorer() {
       width="fill"
       height="auto"
       title="Local regression"
-      caption={
-        <>
-          Drag the vertical line to move the target point x₀. The points inside the window get tricube weights, and a
-          weighted polynomial fitted to them gives the estimate at x₀ (the ink diamond). Sweeping x₀ traces the LOESS
-          curve. Near the edges a local constant is pulled towards the interior; a local line is not. Three points are
-          shifted up by 3; robustness iterations downweight them.
-        </>
-      }
+      caption="Drag the vertical line to move the target point $x_0$. The points inside the window (orange squares) get tricube weights, and a weighted polynomial fitted to them (amber) gives the estimate at $x_0$ (the ink diamond). Sweeping $x_0$ traces the LOESS curve (green). Near the edges a local constant is pulled towards the interior; a local line is not. Three points are shifted up by 3; robustness iterations downweight them."
       controls={
         <>
-          <NumberField label="x₀" value={state.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
+          <NumberField label="$x_0$" value={state.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
           <NumberField
-            label="span α"
+            label="span $\alpha$"
             value={state.span}
             onChange={(v) => set({ span: v })}
             min={0.05}

@@ -63,9 +63,9 @@ export function GpOrdinal() {
       return cartesian(
         [
           lines([
-            { name: 'posterior mean of f', x: XS, y: result.latentCurves.mean, colour: t.fg },
+            { name: 'posterior mean of $f$', x: XS, y: result.latentCurves.mean, colour: t.fg },
             {
-              name: '± 2 sd',
+              name: '$+2$ sd',
               x: XS,
               y: result.latentCurves.upper,
               colour: t.muted,
@@ -74,7 +74,7 @@ export function GpOrdinal() {
               dash: 'dashed',
             },
             {
-              name: '− 2 sd',
+              name: '$-2$ sd',
               x: XS,
               y: result.latentCurves.lower,
               colour: t.muted,
@@ -85,7 +85,11 @@ export function GpOrdinal() {
           ]),
           ...(sets.length ? [points(sets)] : []),
         ],
-        { figure: fig, x: { label: 'input x', limits: [-3.2, 3.2] }, y: { label: 'latent f', limits: [-3.5, 3.5] } },
+        {
+          figure: fig,
+          x: { label: 'input $x$', limits: [-3.2, 3.2] },
+          y: { label: 'latent $f$', limits: [-3.5, 3.5] },
+        },
       )
     },
     [result, colors, t],
@@ -93,10 +97,10 @@ export function GpOrdinal() {
   const buildProbs = useCallback(
     (fig: Figure) =>
       cartesian(
-        [lines(result.probCurves.map((y, k) => ({ name: `P(y = ${k + 1} | x)`, x: XS, y, colour: colors[k] })))],
+        [lines(result.probCurves.map((y, k) => ({ name: `$P(y = ${k + 1} \\mid x)$`, x: XS, y, colour: colors[k] })))],
         {
           figure: fig,
-          x: { label: 'input x', limits: [-3.2, 3.2] },
+          x: { label: 'input $x$', limits: [-3.2, 3.2] },
           y: { label: 'class probability', limits: [0, 1] },
         },
       ),
@@ -109,12 +113,12 @@ export function GpOrdinal() {
       height="auto"
       title="Gaussian-process ordinal regression"
       caption={
-        <MathText text="Top: the posterior over the latent function $f$ under a squared-exponential kernel, with the thresholds $b_1 < b_2 < b_3$ as horizontal lines. Markers show the posterior mode $\hat f(x_i)$ at each training input, coloured by its observed class; a good fit places each marker between its class's thresholds. Bottom: the predictive class probabilities, which widen where the latent posterior is uncertain. Drag a threshold to move it and watch the approximate log evidence, which is the quantity Chu and Ghahramani maximise to set the thresholds, the lengthscale and the noise." />
+        <MathText text="Top: the posterior over the latent function $f$ under a squared-exponential kernel (ink mean, dashed grey $\pm 2$ standard deviations), with the thresholds $b_1 < b_2 < b_3$ as horizontal lines. Markers show the posterior mode $\hat f(x_i)$ at each training input, coloured by its observed class; a good fit places each marker between its class's thresholds. Bottom: the predictive class probabilities, which widen where the latent posterior is uncertain. Drag a threshold to move it and watch the approximate log evidence, which is the quantity Chu and Ghahramani maximise to set the thresholds, the lengthscale and the noise." />
       }
       controls={
         <>
           <NumberField
-            label="lengthscale ℓ"
+            label="lengthscale $\ell$"
             value={state.lengthscale}
             onChange={(v) => set({ lengthscale: v })}
             min={0.2}
@@ -122,7 +126,7 @@ export function GpOrdinal() {
             step={0.05}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.05}

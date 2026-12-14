@@ -26,8 +26,8 @@ const line = (name: string, pts: Vec[], extra: Partial<Curve> = {}): Curve => ({
 
 type Shape = 'l1' | 'l2'
 const SHAPES: { value: Shape; label: string }[] = [
-  { value: 'l1', label: 'lasso ℓ₁' },
-  { value: 'l2', label: 'ridge ℓ₂' },
+  { value: 'l1', label: 'lasso $\\ell_1$' },
+  { value: 'l2', label: 'ridge $\\ell_2$' },
 ]
 
 /**
@@ -47,13 +47,17 @@ export function PenaltyGeometry({ mode }: { mode: 'compare' | 'elastic' }) {
     const curves: Curve[] = []
     const muted = { colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' as const }
     if (mode === 'elastic') {
-      curves.push(line('ℓ₁ diamond', boundary(1, 8), muted))
-      curves.push(line('ℓ₂ disc', boundary(0, 240), muted))
+      curves.push(line('$\\ell_1$ diamond', boundary(1, 8), muted))
+      curves.push(line('$\\ell_2$ disc', boundary(0, 240), muted))
     }
     curves.push(
-      line(mode === 'elastic' ? 'elastic-net ball' : r === 1 ? 'ℓ₁ ball (lasso)' : 'ℓ₂ ball (ridge)', boundary(r), {
-        colour: t.tab0,
-      }),
+      line(
+        mode === 'elastic' ? 'elastic-net ball' : r === 1 ? '$\\ell_1$ ball (lasso)' : '$\\ell_2$ ball (ridge)',
+        boundary(r),
+        {
+          colour: t.tab0,
+        },
+      ),
     )
     if (!inside) {
       curves.push(line('contour touching the ball', contour(centre, rho, q), { colour: t.tab1 }))
@@ -84,7 +88,7 @@ export function PenaltyGeometry({ mode }: { mode: 'compare' | 'elastic' }) {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'w₁', limits: RANGE }, y: { label: 'w₂', limits: RANGE } },
+        { figure: fig, aspect: 'equal', x: { label: '$w_1$', limits: RANGE }, y: { label: '$w_2$', limits: RANGE } },
       ),
     [result, w, centre, t],
   )
@@ -96,13 +100,13 @@ export function PenaltyGeometry({ mode }: { mode: 'compare' | 'elastic' }) {
       title={mode === 'elastic' ? 'The elastic-net ball' : 'Why the lasso sets coefficients to zero'}
       caption={
         mode === 'elastic'
-          ? 'The ball r‖w‖₁ + (1 − r)‖w‖₂² ≤ 1 for two standardised features with correlation ρ. At r = 1 it is the lasso diamond and at r = 0 the ridge disc; in between it keeps corners on the axes but its edges curve outwards. Drag the OLS point along the direction w₁ = −w₂, the direction in which it is least certain when the features are correlated. The lasso solution runs along the diamond’s edge into a corner and drops a feature; the elastic-net solution moves far less and keeps weight on both.'
-          : 'The round handle is the least-squares solution; the ellipses around it are contours of the squared error, stretched when the features are correlated. The penalised solution is the point where the smallest contour touches the ball of allowed coefficients. The ℓ₁ ball is a diamond with corners on the axes, and a whole region of OLS positions first touches it at a corner, where one coefficient is exactly zero. The ℓ₂ disc has no corners, so its contact point almost never lies on an axis.'
+          ? 'The blue ball $r\\lVert \\mathbf{w} \\rVert_1 + (1 - r)\\lVert \\mathbf{w} \\rVert_2^2 \\le 1$ for two standardised features with correlation $\\rho$. At $r = 1$ it is the lasso diamond and at $r = 0$ the ridge disc (both dashed grey); in between it keeps corners on the axes but its edges curve outwards. The ink diamond is the solution. Drag the OLS point along the direction $w_1 = -w_2$, the direction in which it is least certain when the features are correlated. The lasso solution runs along the diamond’s edge into a corner and drops a feature; the elastic-net solution moves far less and keeps weight on both.'
+          : 'The round handle labelled OLS is the least-squares solution; the orange ellipses around it are contours of the squared error, stretched when the features are correlated. The penalised solution (ink diamond) is the point where the smallest contour touches the blue ball of allowed coefficients. The $\\ell_1$ ball is a diamond with corners on the axes, and a whole region of OLS positions first touches it at a corner, where one coefficient is exactly zero. The $\\ell_2$ disc has no corners, so its contact point almost never lies on an axis.'
       }
       controls={
         <>
           <NumberField
-            label="feature correlation ρ"
+            label="feature correlation $\rho$"
             value={state.correlation}
             onChange={(v) => set({ correlation: v })}
             min={-0.9}
@@ -111,7 +115,7 @@ export function PenaltyGeometry({ mode }: { mode: 'compare' | 'elastic' }) {
           />
           {mode === 'elastic' && (
             <NumberField
-              label="l1 ratio r"
+              label="$\ell_1$ ratio $r$"
               value={state.ratio}
               onChange={(v) => set({ ratio: v })}
               min={0}

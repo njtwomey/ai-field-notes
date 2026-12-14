@@ -88,8 +88,8 @@ export function RankOneSplit() {
         ],
         {
           figure: fig,
-          x: { label: 'position n', limits: [1, 10] },
-          y: { label: 'P(Yₙ = y | x)', limits: [0, 1] },
+          x: { label: 'position $n$', limits: [1, 10] },
+          y: { label: '$P(Y_n = y \\mid \\mathbf{x})$', limits: [0, 1] },
         },
       ),
     [r, t],
@@ -100,7 +100,7 @@ export function RankOneSplit() {
       width="fill"
       height="auto"
       title="A rank-1 edge splits the chain"
-      caption="Each grey line is P(Yₙ = y | x) along a ten-position chain with three labels, for one of 40 redraws of every potential after position 5. With a full-rank edge potential between positions 5 and 6, the redraws change the marginals everywhere. With the rank-1 approximation of the same edge, the lines coincide at positions 1 to 5: the second half of the chain carries no information about the first."
+      caption="Each grey line is $P(Y_n = y \mid \mathbf{x})$ along a ten-position chain with three labels, for one of 40 redraws of every potential after position 5. With a full-rank edge potential between positions 5 and 6, the redraws change the marginals everywhere. With the rank-1 approximation of the same edge, the lines coincide at positions 1 to 5: the second half of the chain carries no information about the first."
       controls={
         <>
           <Choice
@@ -109,7 +109,7 @@ export function RankOneSplit() {
             options={RANKS}
             onChange={(v) => set({ rank: v })}
           />
-          <Choice label="label y" value={label} options={LABELS} onChange={(v) => set({ label: v })} />
+          <Choice label="label $y$" value={label} options={LABELS} onChange={(v) => set({ label: v })} />
         </>
       }
       readouts={[

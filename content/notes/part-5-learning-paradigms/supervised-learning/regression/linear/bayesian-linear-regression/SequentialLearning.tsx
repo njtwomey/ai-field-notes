@@ -39,8 +39,8 @@ function WeightMap({ z, overlay, layers }: { z: number[][]; overlay?: ReactNode;
     (fig: Figure) =>
       cartesian([surface, ...(layers ?? [])], {
         figure: fig,
-        x: { label: 'w₀ (intercept)', limits: [-1, 1] },
-        y: { label: 'w₁ (slope)', limits: [-1, 1] },
+        x: { label: '$w_0$ (intercept)', limits: [-1, 1] },
+        y: { label: '$w_1$ (slope)', limits: [-1, 1] },
       }),
     [surface, layers],
   )
@@ -144,7 +144,7 @@ export function SequentialLearning() {
           ]),
           points(sets),
         ],
-        { figure: fig, x: { label: 'x', limits: [-1, 1] }, y: { label: 'y', limits: [-1.5, 1.5] } },
+        { figure: fig, x: { label: '$x$', limits: [-1, 1] }, y: { label: '$y$', limits: [-1.5, 1.5] } },
       )
     },
     [sampled, many, data, r.last, truth, t],
@@ -178,7 +178,7 @@ export function SequentialLearning() {
       width="fill"
       height="auto"
       title="Learning a line one point at a time"
-      caption="Bayes' theorem one point at a time, over the intercept w₀ and slope w₁ (dark = probable), with prior N(0, 0.5 I) and noise precision β = 25. Top left: the prior, which is the posterior from the earlier points. Top right: the likelihood of the newest point, a band of lines passing near it. Bottom left: their product, the new posterior. Bottom right: lines drawn from the posterior (light; the draws slider sets how many), with the newest point marked. Step through the points with the arrows; each posterior becomes the next prior. Drag the true weights on the posterior to move the line that generates the data."
+      caption="Bayes' theorem one point at a time, over the intercept $w_0$ and slope $w_1$ (dark = probable), with prior $\mathcal{N}(\mathbf{0}, 0.5\,\mathbf{I})$ and noise precision $\beta = 25$. Top left: the prior, which is the posterior from the earlier points. Top right: the likelihood of the newest point, a band of lines passing near it. Bottom left: their product, the new posterior. Bottom right: lines drawn from the posterior (thin blue; the draws field sets how many), with the data (orange), the true line (dashed green) and the newest point (ink diamond). Step through the points with the points-observed field; each posterior becomes the next prior. Drag the true weights on the posterior to move the line that generates the data."
       controls={
         <>
           <NumberField

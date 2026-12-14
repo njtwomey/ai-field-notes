@@ -115,8 +115,8 @@ export function KnnRegions() {
         ],
         {
           figure: fig,
-          x: { label: 'x₁', limits: [GRID[0], GRID[GRID.length - 1]] },
-          y: { label: 'x₂', limits: [GRID[0], GRID[GRID.length - 1]] },
+          x: { label: '$x_1$', limits: [GRID[0], GRID[GRID.length - 1]] },
+          y: { label: '$x_2$', limits: [GRID[0], GRID[GRID.length - 1]] },
         },
       )
     },
@@ -134,7 +134,7 @@ export function KnnRegions() {
             { name: 'Bayes error', x: [1, K_MAX], y: [pre.bayes, pre.bayes], colour: t.muted, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'k', limits: [1, K_MAX] }, y: { label: 'error rate', limits: [0, errorTop] } },
+        { figure: fig, x: { label: '$k$', limits: [1, K_MAX] }, y: { label: 'error rate', limits: [0, errorTop] } },
       ),
     [pre, errorTop, t],
   )
@@ -145,11 +145,11 @@ export function KnnRegions() {
       width="fill"
       height="auto"
       title="k-nearest neighbours: decision regions and the choice of k"
-      caption="Each class is a mixture of six Gaussian bumps; 100 training points per class. Left: shading (blue 0 to red 1) is the share of the k nearest training points that are in class 1, and the classifier predicts class 1 where it exceeds one half. With k = 1 every training point owns a cell and training error is zero. Large k averages over a wide neighbourhood and smooths away real structure. Right: training and test error against k, with the Bayes error of the true mixture. Drag the line labelled k, or use the slider."
+      caption="Each class is a mixture of six Gaussian bumps; 100 training points per class. Left: shading (blue 0 to red 1) is the share of the $k$ nearest training points that are in class 1, and the classifier predicts class 1 where it exceeds one half. With $k = 1$ every training point owns a cell and training error is zero. Large $k$ averages over a wide neighbourhood and smooths away real structure. Right: training and test error against $k$ (blue and orange), with the Bayes error of the true mixture (dashed grey). Drag the vertical line at $k$, or use the slider."
       controls={
         <>
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={1}

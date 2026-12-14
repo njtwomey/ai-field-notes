@@ -119,7 +119,7 @@ export function HuberFit() {
               ]
             : []),
         ],
-        { figure: fig, x: { label: 'x', limits: X_LIMITS }, y: { label: 'y', limits: Y_LIMITS } },
+        { figure: fig, x: { label: '$x$', limits: X_LIMITS }, y: { label: '$y$', limits: Y_LIMITS } },
       ),
     [fits, data, clean, dirty, w, loss, t],
   )
@@ -129,7 +129,7 @@ export function HuberFit() {
       width="fill"
       height="auto"
       title="Least squares and an M-estimate on contaminated data"
-      caption={`Thirty points on y = 1 + 0.5x (dashed) with Gaussian noise of standard deviation 0.5, drawn by omai's lineData generator; a fraction of them (amber) have 6 added to y, and the ink point is yours to drag. Orange: least squares; green: the M-estimate (omai's huber, or a biweight fit started from it). Marker area shows each point's weight in the last iteratively reweighted least-squares step of the M-estimate: full-size points count as in least squares, small ones are down-weighted. Huber weights never reach zero, so a far outlier still pulls with a bounded force; biweight weights are zero beyond c times the residual scale, so a far enough outlier has no effect at all.`}
+      caption={`Thirty points (blue) on $y = 1 + 0.5x$ (dashed grey) with Gaussian noise of standard deviation 0.5, drawn by omai's lineData generator; a fraction of them (amber) have 6 added to $y$, and the ink point is yours to drag. Orange: least squares; green: the M-estimate (omai's huber, or a biweight fit started from it). Marker area shows each point's weight in the last iteratively reweighted least-squares step of the M-estimate: full-size points count as in least squares, small ones are down-weighted. Huber weights never reach zero, so a far outlier still pulls with a bounded force; biweight weights are zero beyond $c$ times the residual scale, so a far enough outlier has no effect at all.`}
       controls={
         <>
           <Choice
@@ -140,7 +140,7 @@ export function HuberFit() {
             width="auto"
           />
           <NumberField
-            label="tuning constant c (in scale units)"
+            label="tuning constant $c$ (in scale units)"
             value={c}
             onChange={(v) => set({ c: v })}
             min={0.5}

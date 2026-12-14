@@ -41,7 +41,11 @@ export function TreeQuantileBands() {
   const panel = useCallback(
     (fig: Figure, curves: BandCurves | undefined, name: string, colour: string) => {
       if (run === undefined || curves === undefined)
-        return cartesian([], { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: Y_LIMITS } })
+        return cartesian([], {
+          figure: fig,
+          x: { label: '$x$', limits: [0, 1] },
+          y: { label: '$y$', limits: Y_LIMITS },
+        })
       return cartesian(
         [
           points([{ name: 'training data', x: run.x, y: run.y, colour: t.tab0, size: 3, opacity: 0.5 }]),
@@ -61,7 +65,7 @@ export function TreeQuantileBands() {
             { x: run.grid, y: run.truth.upper, colour: t.fg, dash: 'dashed', width: 1 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: Y_LIMITS } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: Y_LIMITS } },
       )
     },
     [run, t],
@@ -85,7 +89,7 @@ export function TreeQuantileBands() {
       width="fill"
       height="auto"
       title="Nonlinear quantile bands from trees"
-      caption={`${values.n} training points from y = sin(2πx) + (0.1 + ${formatNumber(values.growth)}x)ε with standard normal ε (omai's heteroscedastic generator); the dashed lines are the true 5% and 95% quantiles. Left: a quantile regression forest of ${values.trees} trees with at least ${values.minLeaf} points per leaf; one forest serves every level, each read off the forest-weighted training targets. Right: three gradient-boosting models of ${values.trees} depth-${values.depth} trees each, fitted to the pinball loss at 0.05, 0.5 and 0.95 with learning rate ${formatNumber(values.learningRate)}. Coverage, width and mean pinball loss of the 90% band are measured on 2000 fresh points. The forest's band is a step function and flattens near the ends of the range; boosting's extreme quantiles overfit as rounds accumulate, which shows as undercoverage.${status}`}
+      caption={`${values.n} training points from $y = \\sin(2\\pi x) + (0.1 + ${formatNumber(values.growth)}x)\\epsilon$ with standard normal $\\epsilon$ (omai's heteroscedastic generator); the dashed ink lines are the true 5% and 95% quantiles. Left: a quantile regression forest (green) of ${values.trees} trees with at least ${values.minLeaf} points per leaf; one forest serves every level, each read off the forest-weighted training targets. Right: three gradient-boosting models (orange) of ${values.trees} depth-${values.depth} trees each, fitted to the pinball loss at 0.05, 0.5 and 0.95 with learning rate ${formatNumber(values.learningRate)}. Coverage, width and mean pinball loss of the 90% band are measured on 2000 fresh points. The forest's band is a step function and flattens near the ends of the range; boosting's extreme quantiles overfit as rounds accumulate, which shows as undercoverage.${status}`}
       controls={
         <>
           <NumberField

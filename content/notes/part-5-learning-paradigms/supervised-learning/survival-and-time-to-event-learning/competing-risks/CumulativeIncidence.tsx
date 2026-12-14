@@ -92,8 +92,8 @@ export function CumulativeIncidence() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (years)', limits: [0, FOLLOW_UP] },
-          y: { label: 'probability of the event by t', limits: [0, 1] },
+          x: { label: 'time $t$ (years)', limits: [0, FOLLOW_UP] },
+          y: { label: 'probability of the event by $t$', limits: [0, 1] },
         },
       ),
     [r, values.rate2, t],
@@ -105,7 +105,7 @@ export function CumulativeIncidence() {
       width="fill"
       height="auto"
       title="Cumulative incidence against one minus Kaplan–Meier"
-      caption={`${values.n} simulated subjects with independent exponential latent times for cause 1 (rate ${RATE_1} per year) and cause 2 (rate ${formatNumber(values.rate2)} per year), exponential censoring at rate ${formatNumber(values.censoringRate)} and follow-up to ${FOLLOW_UP} years. The Aalen–Johansen curves (blue and orange) estimate the probability that each cause has happened by t; together with all-cause survival they add to one. One minus Kaplan–Meier with cause 2 treated as censoring (red) instead estimates the dashed curve, the probability of cause 1 in a world where cause 2 never happens, and overstates cause 1 more as cause 2 grows. With no competing cause the two estimates agree.`}
+      caption={`${values.n} simulated subjects with independent exponential latent times for cause 1 (rate ${RATE_1} per year) and cause 2 (rate ${formatNumber(values.rate2)} per year), exponential censoring at rate ${formatNumber(values.censoringRate)} and follow-up to ${FOLLOW_UP} years. The Aalen–Johansen curves (blue and orange) estimate the probability that each cause has happened by time $t$, and the dotted ink curve is the true incidence of cause 1; together with all-cause survival they add to one. One minus Kaplan–Meier with cause 2 treated as censoring (red) instead estimates the dashed grey curve, the probability of cause 1 in a world where cause 2 never happens, and overstates cause 1 more as cause 2 grows. With no competing cause the two estimates agree.`}
       controls={
         <>
           <NumberField

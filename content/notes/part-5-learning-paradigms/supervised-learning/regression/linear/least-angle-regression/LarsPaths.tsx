@@ -58,7 +58,7 @@ export function LarsPaths() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: '‖w‖₁', limits: ranges.x },
+        x: { label: '$\\lVert \\mathbf{w} \\rVert_1$', limits: ranges.x },
         y: { label: 'coefficient', limits: [ranges.y[0], ranges.y[1]] },
       }),
     [curves, ranges],
@@ -69,12 +69,12 @@ export function LarsPaths() {
       width="fill"
       height="auto"
       title="Least-angle regression on the diabetes data"
-      caption="Coefficients against ‖w‖₁, the total absolute size of the fit, from the empty model (left) to OLS (right). Each kink is a knot where a feature joins the active set. In plain LARS the ten features enter in ten steps and never leave. With the lasso modification, the coefficient of s3 reaches zero at α = 0.104 and s3 leaves the active set; it rejoins at α = 0.062 and ends with the opposite sign. The LARS–lasso path is exactly the lasso path. The table lists each change to the active set with the α at which it happens, in the lasso's scaling. Drag the ‖w‖₁ line to read the coefficients anywhere along the path."
+      caption="Coefficients against $\lVert \mathbf{w} \rVert_1$, the total absolute size of the fit, from the empty model (left) to OLS (right). Each kink is a knot where a feature joins the active set. In plain LARS the ten features enter in ten steps and never leave. With the lasso modification, the coefficient of s3 reaches zero at $\alpha = 0.104$ and s3 leaves the active set; it rejoins at $\alpha = 0.062$ and ends with the opposite sign. The LARS–lasso path is exactly the lasso path. The table lists each change to the active set with the $\alpha$ at which it happens, in the lasso's scaling. Drag the $\lVert \mathbf{w} \rVert_1$ line to read the coefficients anywhere along the path."
       controls={
         <>
           <Choice label="method" value={state.method} options={METHODS} onChange={(v) => set({ method: v })} />
           <NumberField
-            label="‖w‖₁ as a fraction of the OLS ‖w‖₁"
+            label="$\lVert \mathbf{w} \rVert_1$ as a fraction of the OLS $\lVert \mathbf{w} \rVert_1$"
             value={state.t}
             onChange={(v) => set({ t: v })}
             min={0}

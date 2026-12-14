@@ -121,8 +121,8 @@ export function ForestCurves() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁ (sets the hazard shape)', limits: BOX },
-          y: { label: 'x₂ (log hazard ratio 0.8 x₂)', limits: BOX },
+          x: { label: '$x_1$ (sets the hazard shape)', limits: BOX },
+          y: { label: '$x_2$ (log hazard ratio $0.8 x_2$)', limits: BOX },
         },
       )
     },
@@ -163,8 +163,8 @@ export function ForestCurves() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (years)', limits: [0, 15] },
-          y: { label: 'survival S(t | x)', limits: [0, 1] },
+          x: { label: 'time $t$ (years)', limits: [0, 15] },
+          y: { label: 'survival $S(t \\mid x)$', limits: [0, 1] },
         },
       ),
     [curves, colours, t],
@@ -182,7 +182,7 @@ export function ForestCurves() {
       width="fill"
       height="auto"
       title="A random survival forest on crossing hazards"
-      caption={`${values.n} simulated subjects with two features uniform on [−1, 1]. Event times are Weibull with shape exp(1.1 x₁) and log hazard ratio 0.8 x₂, so subjects that differ in x₁ have survival curves that cross near 5 years and no proportional hazards model fits them. Drag the subjects A, B and C on the left. On the right, each subject's survival from the forest (solid; ${values.trees} trees, log-rank splits, Nelson–Aalen leaves), from a Cox model fitted to the same data (dashed) and the truth (dotted). The integrated Brier score is measured on a fresh test cohort of the same size.${status}`}
+      caption={`${values.n} simulated subjects with two features uniform on $[-1, 1]$. Event times are Weibull with shape $\\exp(1.1 x_1)$ and log hazard ratio $0.8 x_2$, so subjects that differ in $x_1$ have survival curves that cross near 5 years and no proportional hazards model fits them. Drag the subjects A, B and C on the left. On the right, each subject's survival from the forest (solid; ${values.trees} trees, log-rank splits, Nelson–Aalen leaves), from a Cox model fitted to the same data (dashed) and the truth (dotted). The integrated Brier score is measured on a fresh test cohort of the same size.${status}`}
       controls={
         <>
           <NumberField

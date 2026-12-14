@@ -68,7 +68,7 @@ export function CoxLassoPath() {
             Array.from({ length: p }, (_, j) => ({
               name:
                 j < ACTIVE.length
-                  ? `x${j + 1} (true ${formatNumber(ACTIVE[j] ?? 0)})`
+                  ? `$x_{${j + 1}}$ (true ${formatNumber(ACTIVE[j] ?? 0)})`
                   : j === ACTIVE.length
                     ? 'null features'
                     : undefined,
@@ -101,7 +101,7 @@ export function CoxLassoPath() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ penalty λ', limits: xLimits },
+          x: { label: '$\\log_{10}$ penalty $\\lambda$', limits: xLimits },
           y: { label: 'coefficient (standardised feature)', limits: [-lim, lim] },
         },
       )
@@ -119,7 +119,7 @@ export function CoxLassoPath() {
         [
           band([
             {
-              name: '± 1 standard error',
+              name: '$\\pm 1$ standard error',
               x: r ? r.logLambdas : [],
               lower: r ? r.cvMean.map((m, i) => m - (r.cvSe[i] ?? 0)) : [],
               upper: r ? r.cvMean.map((m, i) => m + (r.cvSe[i] ?? 0)) : [],
@@ -161,7 +161,7 @@ export function CoxLassoPath() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ penalty λ', limits: xLimits },
+          x: { label: '$\\log_{10}$ penalty $\\lambda$', limits: xLimits },
           y: { label: 'per held-out event', limits: [lo - 0.05 * (hi - lo), hi + 0.05 * (hi - lo)] },
         },
       )
@@ -181,11 +181,11 @@ export function CoxLassoPath() {
       width="fill"
       height="auto"
       title="Elastic-net Cox regression along a penalty path"
-      caption={`${values.n} simulated subjects with ${values.p} standard normal features, of which the first five have log hazard ratios 1.0, −0.8, 0.6, −0.5 and 0.4 (coloured) and the rest none (grey); event times are exponential and censoring exponential at rate ${formatNumber(values.censoringRate)} per year. Left: the coefficients along 30 penalties, each fit by Newton rounds with a weighted elastic net inside, warm-started from the previous penalty. Drag the vertical line to read the coefficients at a penalty. Right: the ${values.folds}-fold cross-validated partial log-likelihood per held-out event, its maximum, and the largest penalty within one standard error of it.${status}`}
+      caption={`${values.n} simulated subjects with ${values.p} standard normal features, of which the first five have log hazard ratios 1.0, −0.8, 0.6, −0.5 and 0.4 (coloured) and the rest none (grey); event times are exponential and censoring exponential at rate ${formatNumber(values.censoringRate)} per year. Left: the coefficients along 30 penalties, each fit by Newton rounds with a weighted elastic net inside, warm-started from the previous penalty. Drag the vertical line to read the coefficients at a penalty; the dashed ink and red lines mark the two choices on the right. Right: the ${values.folds}-fold cross-validated partial log-likelihood per held-out event (blue, with a band of $\\pm 1$ standard error), its maximum (ink diamond), and the largest penalty within one standard error of it (red diamond).${status}`}
       controls={
         <>
           <NumberField
-            label="L1 share α"
+            label="$\ell_1$ share $\alpha$"
             value={values.l1Ratio}
             onChange={(v) => set({ l1Ratio: v })}
             min={0.05}

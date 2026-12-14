@@ -147,7 +147,7 @@ export function OrderedThresholds() {
     (fig: Figure) =>
       cartesian([points(classPoints), lines(thresholdCurves)], {
         figure: fig,
-        x: { label: 'score s', limits: X_RANGE },
+        x: { label: 'score $s$', limits: X_RANGE },
         y: { label: 'class', limits: [0.4, K + 0.6] },
       }),
     [classPoints, thresholdCurves],
@@ -158,7 +158,7 @@ export function OrderedThresholds() {
         [
           polygons(
             f.mu.map((m, k) => ({
-              name: 'μₖ',
+              name: '$\\mu_k$',
               colour: t.tab0,
               opacity: 0.85,
               edges: false,
@@ -175,12 +175,12 @@ export function OrderedThresholds() {
           figure: fig,
           legend: false,
           x: {
-            label: 'constraint k',
+            label: 'constraint $k$',
             limits: [0.5, K - 0.5],
             ticks: { interval: 1 },
             format: (v) => (Number.isInteger(v) ? String(v) : ''),
           },
-          y: { label: 'μₖ', limits: [0, 1] },
+          y: { label: '$\\mu_k$', limits: [0, 1] },
         },
       ),
     [f, t],
@@ -192,7 +192,7 @@ export function OrderedThresholds() {
       height="auto"
       title="Ordering constraint and its multiplier"
       caption={
-        <MathText text="The worked example: one row per class, with the examples at their scores; the slider sets how many examples class 2 has. Each dashed line is a threshold fitted on its own to the two classes it separates, drawn across their two rows. Each solid line is the constrained fit, with $\theta_1 \le \theta_2 \le \theta_3$ imposed. Move the slider left. With two or more class-2 examples the two fits agree and every multiplier is 0. With one, the dashed $\theta_1$ and $\theta_2$ cross, the solid ones merge instead, and the multiplier $\mu_1$ rises above 0. With none, the dashed pair runs off to $\pm\infty$ (drawn at the edges) and $\mu_1$ rises further. The bars show $\mu_1$ and $\mu_2$; $\mu_2$ stays 0 because $\theta_2 < \theta_3$ throughout." />
+        <MathText text="The worked example: one row per class, with the examples at their scores; the slider sets how many examples class 2 has. Each dashed line is a threshold fitted on its own to the two classes it separates, drawn across their two rows (grey, or amber where it crosses a neighbour). Each solid ink line is the constrained fit, with $\theta_1 \le \theta_2 \le \theta_3$ imposed. Move the slider left. With two or more class-2 examples the two fits agree and every multiplier is 0. With one, the dashed $\theta_1$ and $\theta_2$ cross, the solid ones merge instead, and the multiplier $\mu_1$ rises above 0. With none, the dashed pair runs off to $\pm\infty$ (drawn at the edges) and $\mu_1$ rises further. The blue bars show $\mu_1$ and $\mu_2$; $\mu_2$ stays 0 because $\theta_2 < \theta_3$ throughout." />
       }
       controls={
         <NumberField

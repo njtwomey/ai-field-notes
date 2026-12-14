@@ -21,11 +21,11 @@ function appliancePanel(t: Tokens, truth: number[], exact: number[], mf: number[
       [
         lines([
           { name: 'on (truth)', ...steps(truth), colour: t.tab2, width: 2, area: true },
-          { name: 'exact p(on | x)', x: T, y: exact, colour: t.tab0, width: 2 },
-          { name: 'mean-field q(on)', x: T, y: mf, colour: t.tab1, width: 2, dash: 'dashed' },
+          { name: 'exact $p(\\mathrm{on} \\mid x)$', x: T, y: exact, colour: t.tab0, width: 2 },
+          { name: 'mean-field $q(\\mathrm{on})$', x: T, y: mf, colour: t.tab1, width: 2, dash: 'dashed' },
         ]),
       ],
-      { figure: fig, x: { label: 'time step', limits: X_LIMITS }, y: { label: 'p(on)', limits: [0, 1] } },
+      { figure: fig, x: { label: 'time step', limits: X_LIMITS }, y: { label: '$p(\\mathrm{on})$', limits: [0, 1] } },
     )
 }
 
@@ -59,7 +59,7 @@ export function Disaggregation() {
         [
           lines([
             { name: 'true total power', ...r.total, colour: t.tab2, width: 2, area: true },
-            { name: 'meter reading x', x: T, y: r.sim.x, colour: t.tab0, width: 2 },
+            { name: 'meter reading $x$', x: T, y: r.sim.x, colour: t.tab0, width: 2 },
           ]),
         ],
         { figure: fig, x: { label: 'time step', limits: X_LIMITS }, y: { label: 'power (W)', limits: yRange } },
@@ -73,11 +73,11 @@ export function Disaggregation() {
       width="fill"
       height="auto"
       title="One meter, several appliances"
-      caption="The meter reads only the total power. Each appliance is a two-state hidden chain, and the factorial HMM infers which appliances are on. Exact inference runs forward–backward over all $2^M$ combinations; structured mean field runs one forward–backward per appliance against the others' expected power. With more appliances and more noise, combinations with similar totals (a kettle against a heater plus a microwave) become hard to tell apart, and mean field can lock onto the wrong one."
+      caption="The meter reads only the total power: the top panel draws the meter reading (blue) over the true total (shaded green). Each appliance is a two-state hidden chain, and the factorial HMM infers which appliances are on; each appliance's panel draws its true state (shaded green), the exact posterior (blue) and the mean-field approximation (dashed orange). Exact inference runs forward–backward over all $2^M$ combinations; structured mean field runs one forward–backward per appliance against the others' expected power. With more appliances and more noise, combinations with similar totals (a kettle against a heater plus a microwave) become hard to tell apart, and mean field can lock onto the wrong one."
       controls={
         <>
           <NumberField
-            label="appliances M"
+            label="appliances $M$"
             value={count}
             onChange={(v) => set({ count: v })}
             min={1}

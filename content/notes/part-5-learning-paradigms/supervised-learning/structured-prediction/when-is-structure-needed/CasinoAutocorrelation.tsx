@@ -59,7 +59,7 @@ export function CasinoAutocorrelation() {
           lines([{ name: 'exact', x: LAGS, y: r.exact, colour: t.tab0, width: 2 }]),
           points([{ name: 'one simulated run', x: LAGS, y: r.sample, colour: t.tab1 }]),
         ],
-        { figure: fig, x: { label: 'lag n', limits: [1, 30] }, y: { label: 'auto-correlation', limits: yRange } },
+        { figure: fig, x: { label: 'lag $n$', limits: [1, 30] }, y: { label: 'auto-correlation', limits: yRange } },
       ),
     [r, yRange, t],
   )
@@ -69,11 +69,11 @@ export function CasinoAutocorrelation() {
       width="fill"
       height="auto"
       title="How fast the casino forgets"
-      caption="The auto-correlation of the rolled faces at lag n, for a casino that switches between a fair die and one loaded towards a chosen face. The faces are independent given which die is in use, so all of their correlation comes from the die persisting: it is a fixed fraction of the die's own correlation (1 − 2pₛ)ⁿ. Rare switching gives slow decay and long-range dependence; frequent switching gives almost none. A loaded face near the middle, 3 or 4, barely changes the mean face, so the linear correlation is small even when the die persists."
+      caption="The auto-correlation of the rolled faces at lag $n$ (exact in blue, one simulated run in orange), for a casino that switches between a fair die and one loaded towards a chosen face. The faces are independent given which die is in use, so all of their correlation comes from the die persisting: it is a fixed fraction of the die's own correlation $(1 - 2p_s)^n$. Rare switching gives slow decay and long-range dependence; frequent switching gives almost none. A loaded face near the middle, 3 or 4, barely changes the mean face, so the linear correlation is small even when the die persists."
       controls={
         <>
           <NumberField
-            label="switching probability pₛ"
+            label="switching probability $p_s$"
             value={switchP}
             onChange={(v) => set({ switchP: v })}
             min={0.01}

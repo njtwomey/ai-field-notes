@@ -59,7 +59,7 @@ export function RankConsistency() {
       const off = kind !== state.heads
       ;[0, 1, 2].forEach((j) =>
         out.push({
-          name: `P(y > ${j + 1}), ${kind}`,
+          name: `$P(y > ${j + 1})$, ${kind}`,
           x: X,
           y: rows.map((r) => r[j]),
           ...(off
@@ -79,17 +79,17 @@ export function RankConsistency() {
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'feature x', limits: [-3, 3] },
-        y: { label: 'P(y > k | x)', limits: [0, 1] },
+        x: { label: 'feature $x$', limits: [-3, 3] },
+        y: { label: '$P(y > k \\mid x)$', limits: [0, 1] },
       }),
     [curves],
   )
   const buildBars = useCallback(
     (fig: Figure) =>
-      cartesian([classBars(probs, colors, 'P(y = k | x)')], {
+      cartesian([classBars(probs, colors, '$P(y = k \\mid x)$')], {
         figure: fig,
         legend: false,
-        x: classAxis('class k', K),
+        x: classAxis('class $k$', K),
         y: { label: 'probability', limits: [lowest < 0 ? Math.floor(lowest * 10) / 10 : 0, 1] },
       }),
     [probs, colors, lowest],
@@ -101,13 +101,13 @@ export function RankConsistency() {
       height="auto"
       title="Rank consistency of binary decompositions"
       caption={
-        <MathText text="Each curve is one binary classifier's estimate of $P(y > k \mid x)$, and class probabilities are the differences $P(y > k - 1) - P(y > k)$. The data's true splits have slopes $1.2\,(1 + \delta(k - 2))$. Independent fits to a small sample can cross, and where they cross a class probability is negative. A shared slope with ordered intercepts keeps the curves nested. Drag the cursor to read the class probabilities of the selected heads." />
+        <MathText text="Each curve is one binary classifier's estimate of $P(y > k \mid x)$, and class probabilities are the differences $P(y > k - 1) - P(y > k)$. The data's true splits have slopes $1.2\,(1 + \delta(k - 2))$. Independent fits to a small sample can cross, and where they cross a class probability is negative. A shared slope with ordered intercepts keeps the curves nested. The heads not selected are drawn dashed grey. Drag the cursor to read the class probabilities of the selected heads." />
       }
       controls={
         <>
           <Choice label="binary heads" value={state.heads} options={HEADS} onChange={(v) => set({ heads: v })} />
           <NumberField
-            label="sample size n"
+            label="sample size $n$"
             integer
             value={state.n}
             onChange={(v) => set({ n: v })}
@@ -116,14 +116,21 @@ export function RankConsistency() {
             step={10}
           />
           <NumberField
-            label="slope spread δ"
+            label="slope spread $\delta$"
             value={state.delta}
             onChange={(v) => set({ delta: v })}
             min={0}
             max={1.2}
             step={0.05}
           />
-          <NumberField label="query x" value={state.at} onChange={(v) => set({ at: v })} min={-3} max={3} step={0.02} />
+          <NumberField
+            label="query $x$"
+            value={state.at}
+            onChange={(v) => set({ at: v })}
+            min={-3}
+            max={3}
+            step={0.02}
+          />
         </>
       }
       readouts={[

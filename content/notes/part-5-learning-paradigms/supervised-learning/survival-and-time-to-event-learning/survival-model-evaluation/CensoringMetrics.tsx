@@ -26,7 +26,13 @@ export function CensoringMetrics() {
         [
           lines([
             { name: "Harrell's C", x: RATES, y: sweep.rows.map((r) => r.harrell), colour: t.tab0, width: 2.5 },
-            { name: `Uno's C (τ = ${TAU})`, x: RATES, y: sweep.rows.map((r) => r.uno), colour: t.tab1, width: 2.5 },
+            {
+              name: `Uno's C ($\\tau$ = ${TAU})`,
+              x: RATES,
+              y: sweep.rows.map((r) => r.uno),
+              colour: t.tab1,
+              width: 2.5,
+            },
             {
               name: 'censoring-free target',
               x: RATES,
@@ -57,14 +63,14 @@ export function CensoringMetrics() {
         [
           lines([
             {
-              name: 'AUC(t) from censored data (weighted)',
+              name: '$\\mathrm{AUC}(t)$ from censored data (weighted)',
               x: HORIZONS.filter((_, i) => keep[i]),
               y: now.auc.filter((_, i) => keep[i]),
               colour: t.tab2,
               width: 2.5,
             },
             {
-              name: 'AUC(t) without censoring',
+              name: '$\\mathrm{AUC}(t)$ without censoring',
               x: HORIZONS,
               y: now.latentAuc,
               colour: t.fg,
@@ -76,7 +82,7 @@ export function CensoringMetrics() {
         ],
         {
           figure: fig,
-          x: { label: 'horizon t (years)', limits: [0, 8.5] },
+          x: { label: 'horizon $t$ (years)', limits: [0, 8.5] },
           y: { label: 'cumulative/dynamic AUC', limits: [0.3, 1] },
         },
       )
@@ -89,7 +95,7 @@ export function CensoringMetrics() {
       width="fill"
       height="auto"
       title="Concordance under rising censoring"
-      caption={`${values.n} subjects of the crossing-hazards cohort (Weibull shape exp(1.1 x₁), log hazard ratio 0.8 x₂), scored by r = −1.1 x₁ + 0.8 x₂, a score that ranks early failures correctly and late ones the wrong way. Left: as exponential censoring removes more late follow-up, Harrell's C (blue) climbs because its comparable pairs shift to early times; Uno's C (orange), which weights each pair by the inverse squared probability of remaining uncensored and stops at τ = ${TAU} years, stays near the value the same score has on the uncensored latent times (dashed). Drag the vertical line to set the censoring rate. Right: the weighted cumulative/dynamic AUC at each horizon for that rate, against the same AUC without censoring; past 5 years the score ranks worse than chance.`}
+      caption={`${values.n} subjects of the crossing-hazards cohort (Weibull shape $\\exp(1.1 x_1)$, log hazard ratio $0.8 x_2$), scored by $r = -1.1 x_1 + 0.8 x_2$, a score that ranks early failures correctly and late ones the wrong way. Left: as exponential censoring removes more late follow-up, Harrell's C (blue) climbs because its comparable pairs shift to early times; Uno's C (orange), which weights each pair by the inverse squared probability of remaining uncensored and stops at $\\tau = ${TAU}$ years, stays near the value the same score has on the uncensored latent times (dashed ink); diamonds mark the chosen rate. Drag the vertical line to set the censoring rate. Right: the weighted cumulative/dynamic AUC at each horizon for that rate (green), against the same AUC without censoring (dashed ink) and chance (grey); past 5 years the score ranks worse than chance.`}
       controls={
         <>
           <NumberField

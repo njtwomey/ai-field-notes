@@ -101,7 +101,7 @@ export function KernelRegressionExplorer() {
             ? [
                 points([
                   {
-                    name: 'estimates at x₀',
+                    name: 'estimates at $x_0$',
                     x: marks.map(() => p.x0),
                     y: marks,
                     colour: t.fg,
@@ -112,7 +112,7 @@ export function KernelRegressionExplorer() {
               ]
             : []),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       )
     },
     [data, nw, ll, weights, p.localLinear, p.x0, t],
@@ -128,7 +128,7 @@ export function KernelRegressionExplorer() {
             ? [points([{ name: 'local linear weights', x: data.x, y: weights.ll, colour: t.tab2, size: 5 }])]
             : []),
         ],
-        { figure: fig, x: { label: 'xⱼ', limits: [0, 1] }, y: { label: 'weight lⱼ(x₀)' } },
+        { figure: fig, x: { label: '$x_j$', limits: [0, 1] }, y: { label: 'weight $l_j(x_0)$' } },
       )
     },
     [data, weights, p.localLinear, t],
@@ -139,19 +139,11 @@ export function KernelRegressionExplorer() {
       width="fill"
       height="auto"
       title="Kernel regression on a skewed design"
-      caption={
-        <>
-          Noisy draws of sin(2πx) at inputs x = u² for uniform u, so the data crowd towards 0 and thin out towards 1.
-          Drag the vertical line to move the target x₀. The lower panel shows the weight each response gets in the
-          estimate at x₀. Nadaraya–Watson weights are a normalised kernel and never negative; near x = 1 they all lie to
-          the left of x₀, so the estimate is pulled towards the values there. Local linear weights turn negative on the
-          far side and cancel that pull. Widen the bandwidth to see the boundary bias of Nadaraya–Watson grow.
-        </>
-      }
+      caption="Noisy draws (blue) of $\sin(2\pi x)$ (dashed grey) at inputs $x = u^2$ for uniform $u$, so the data crowd towards 0 and thin out towards 1. Drag the vertical line to move the target $x_0$; the ink diamonds are the two estimates there. The lower panel shows the weight each response gets in the estimate at $x_0$. Nadaraya–Watson weights (orange) are a normalised kernel and never negative; near $x = 1$ they all lie to the left of $x_0$, so the estimate is pulled towards the values there. Local linear weights (green) turn negative on the far side and cancel that pull. Widen the bandwidth to see the boundary bias of Nadaraya–Watson grow."
       controls={
         <>
           <NumberField
-            label="bandwidth h"
+            label="bandwidth $h$"
             value={p.bandwidth}
             onChange={(v) => set({ bandwidth: v })}
             min={0.005}
@@ -160,9 +152,9 @@ export function KernelRegressionExplorer() {
             ladder={[0.02, 0.05, 0.1, 0.2]}
           />
           <Select label="kernel" value={p.kernel} options={KERNELS} onChange={(v) => set({ kernel: v })} />
-          <NumberField label="x₀" value={p.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
+          <NumberField label="$x_0$" value={p.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
           <NumberField
-            label="points n"
+            label="points $n$"
             integer
             value={p.n}
             onChange={(v) => set({ n: v })}

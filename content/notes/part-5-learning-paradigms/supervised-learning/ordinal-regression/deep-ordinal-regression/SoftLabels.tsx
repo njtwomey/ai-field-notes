@@ -10,8 +10,8 @@ import { classAxis, classBars, useClassColors } from '../_shared/classColor'
 
 type Distance = 'absolute' | 'squared'
 const DISTANCES: { value: Distance; label: string }[] = [
-  { value: 'absolute', label: '|k − y|' },
-  { value: 'squared', label: '(k − y)²' },
+  { value: 'absolute', label: '$|k - y|$' },
+  { value: 'squared', label: '$(k - y)^2$' },
 ]
 
 /** SORD target: softmax of −α φ(k, y) over the classes. */
@@ -75,7 +75,7 @@ export function SoftLabels() {
           classBars(left.target, colors, 'SORD target'),
           lines([
             {
-              name: 'uniform label smoothing (ε = 0.1)',
+              name: 'uniform label smoothing ($\\epsilon = 0.1$)',
               x: left.classes,
               y: left.smooth,
               colour: t.tab1,
@@ -85,7 +85,7 @@ export function SoftLabels() {
         ],
         {
           figure: fig,
-          x: classAxis('class k', state.k),
+          x: classAxis('class $k$', state.k),
           y: { label: 'target probability', limits: [0, 1] },
         },
       ),
@@ -102,7 +102,7 @@ export function SoftLabels() {
         ],
         {
           figure: fig,
-          x: { label: 'predicted class c', limits: [1, state.k] },
+          x: { label: 'predicted class $c$', limits: [1, state.k] },
           y: { label: 'cross-entropy', limits: [0, top * 1.05] },
         },
       ),
@@ -115,12 +115,12 @@ export function SoftLabels() {
       height="auto"
       title="Soft ordinal labels"
       caption={
-        <MathText text="Left: the SORD target for the true class $y$, $t_k \propto \exp(-\alpha\,\phi(k, y))$, beside uniform label smoothing, which spreads its mass evenly whatever the distance. Right: the cross-entropy of each target against a confident prediction that puts 0.9 on class $c$. With a one-hot target every wrong $c$ costs the same; with the SORD target the cost grows with the distance from $y$. Larger $\alpha$ sharpens the target towards one-hot." />
+        <MathText text="Left: the SORD target for the true class $y$, $t_k \propto \exp(-\alpha\,\phi(k, y))$ (bars), beside uniform label smoothing (dashed orange), which spreads its mass evenly whatever the distance. Right: the cross-entropy of the one-hot (green) and SORD (blue) targets against a confident prediction that puts 0.9 on class $c$. With a one-hot target every wrong $c$ costs the same; with the SORD target the cost grows with the distance from $y$. Larger $\alpha$ sharpens the target towards one-hot." />
       }
       controls={
         <>
           <NumberField
-            label="classes K"
+            label="classes $K$"
             integer
             value={state.k}
             onChange={(v) => set({ k: v })}
@@ -129,7 +129,7 @@ export function SoftLabels() {
             step={1}
           />
           <NumberField
-            label="sharpness α"
+            label="sharpness $\alpha$"
             value={state.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.1}
@@ -137,13 +137,13 @@ export function SoftLabels() {
             step={0.05}
           />
           <Choice
-            label="distance φ"
+            label="distance $\phi$"
             value={state.distance}
             options={DISTANCES}
             onChange={(v) => set({ distance: v })}
           />
           <NumberField
-            label="true class y (at most K)"
+            label="true class $y$ (at most $K$)"
             integer
             value={state.y}
             onChange={(v) => set({ y: v })}

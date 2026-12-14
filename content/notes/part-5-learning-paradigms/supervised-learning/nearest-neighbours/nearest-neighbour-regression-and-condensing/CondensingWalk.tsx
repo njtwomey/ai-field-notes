@@ -109,7 +109,12 @@ export function CondensingWalk() {
           contours(store.field, { x: GRID.gx, y: GRID.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
           points(layers),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [world, store, step, t],
@@ -120,7 +125,7 @@ export function CondensingWalk() {
       width="fill"
       height="auto"
       title="Hart's condensed nearest neighbour, one point at a time"
-      caption="Two moons with noise 0.2. The store starts with one point. Each frame examines one training point (ink diamond) with the 1-nearest-neighbour rule on the current store; a point the store misclassifies joins it (large coloured marks). Passes repeat until one adds nothing. The ink line is the 1-NN boundary of the store, the dashed grey line that of the whole training set. At the end the store classifies every training point it was built from correctly, with a small fraction of them. With editing on, Wilson's rule (3 neighbours, majority) first removes the points its neighbours outvote (crosses), and condensing then keeps fewer points. Step or play with the player."
+      caption="Two moons with noise 0.2. The store starts with one point. Each frame examines one training point (ink diamond) with the 1-nearest-neighbour rule on the current store; a point the store misclassifies joins it (blue dots for class 0, orange squares for class 1). Passes repeat until one adds nothing. The ink line is the 1-NN boundary of the store, the dashed grey line that of the whole training set. At the end the store classifies every training point it was built from correctly, with a small fraction of them. With editing on, Wilson's rule (3 neighbours, majority) first removes the points its neighbours outvote (grey crosses), and condensing then keeps fewer points. Step or play with the player."
       controls={
         <>
           <NumberField

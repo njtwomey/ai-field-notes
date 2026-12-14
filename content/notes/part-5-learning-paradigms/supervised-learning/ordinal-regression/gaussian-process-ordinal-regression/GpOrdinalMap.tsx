@@ -38,7 +38,7 @@ export function GpOrdinalMap() {
       controls={
         <>
           <NumberField
-            label="lengthscale ℓ"
+            label="lengthscale $\ell$"
             value={state.lengthscale}
             onChange={(v) => set({ lengthscale: v })}
             min={0.2}
@@ -46,7 +46,7 @@ export function GpOrdinalMap() {
             step={0.05}
           />
           <NumberField
-            label="noise σ of the likelihood"
+            label="noise $\sigma$ of the likelihood"
             value={state.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.05}

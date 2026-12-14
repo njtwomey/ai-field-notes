@@ -16,7 +16,7 @@ const NY = 41
 const GRID = grid2(X_RANGE, Y_RANGE, NX, NY)
 const WEIGHTS = [
   { value: 'uniform', label: 'uniform votes' },
-  { value: 'distance', label: 'votes weighted by 1/d' },
+  { value: 'distance', label: 'votes weighted by $1/d$' },
 ] as const
 const METRICS = [
   { value: 'euclidean', label: 'Euclidean' },
@@ -78,7 +78,12 @@ export function KnnMetricScaling() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [fit, data, t],
@@ -89,11 +94,11 @@ export function KnnMetricScaling() {
       width="fill"
       height="auto"
       title="k-nearest neighbours: the unit of a feature, the metric and the vote"
-      caption="Two moons, 200 training points (dots and squares), drawn in their own units. The classifier measures x₂ in a unit the factor times smaller: it multiplies x₂ by the factor before it takes distances. The shading is the share of the k neighbours' vote for class 1 and the ink line is where it crosses one half. At factor 10, vertical gaps of 0.1 count as much as horizontal gaps of 1, so the neighbourhoods are flat slabs and the boundary follows x₂ alone; at factor 0.1 the reverse happens. Standardising the features first removes the factor entirely. The readouts give the accuracy on 1,000 test points, and the same with standardised features at factor 1."
+      caption="Two moons, 200 training points (dots and squares), drawn in their own units. The classifier measures $x_2$ in a unit the factor times smaller: it multiplies $x_2$ by the factor before it takes distances. The shading (blue 0 to red 1) is the share of the $k$ neighbours' vote for class 1 and the ink line is where it crosses one half. At factor 10, vertical gaps of 0.1 count as much as horizontal gaps of 1, so the neighbourhoods are flat slabs and the boundary follows $x_2$ alone; at factor 0.1 the reverse happens. Standardising the features first removes the factor entirely. The readouts give the accuracy on 1,000 test points, and the same with standardised features at factor 1."
       controls={
         <>
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -103,7 +108,7 @@ export function KnnMetricScaling() {
             ladder={[1, 5, 15, 45]}
           />
           <NumberField
-            label="factor on x₂"
+            label="factor on $x_2$"
             value={scale}
             onChange={(v) => set({ scale: v })}
             min={0.01}

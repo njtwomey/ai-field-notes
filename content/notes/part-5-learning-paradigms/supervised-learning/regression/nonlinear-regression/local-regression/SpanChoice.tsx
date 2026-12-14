@@ -65,7 +65,7 @@ export function SpanChoice() {
             { name: 'LOESS', x: GRID, y: fit.curve, colour: t.tab2 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       ),
     [data, fit, t],
   )
@@ -80,7 +80,7 @@ export function SpanChoice() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'span α', limits: [0.1, 1] },
+          x: { label: 'span $\\alpha$', limits: [0.1, 1] },
           y: { label: p.criterion === 'aicc' ? 'AICc' : 'GCV' },
         },
       ),
@@ -92,18 +92,11 @@ export function SpanChoice() {
       width="fill"
       height="auto"
       title="Choosing the LOESS span"
-      caption={
-        <>
-          LOESS fits of noisy sin(2πx) without robustness iterations. Drag the vertical line in the lower panel to set
-          the span α; the diamond marks the span that minimises the chosen criterion. Both criteria trade the residual
-          sum of squares against the effective degrees of freedom, the trace of the smoother matrix. A local quadratic
-          has less bias, so its best span is wider than a local line's, at a similar number of degrees of freedom.
-        </>
-      }
+      caption="LOESS fits (green) of noisy $\sin(2\pi x)$ (data blue, truth dashed grey) without robustness iterations. Drag the vertical line in the lower panel to set the span $\alpha$; the amber curve is the chosen criterion and the ink diamond marks the span that minimises it. Both criteria trade the residual sum of squares against the effective degrees of freedom, the trace of the smoother matrix. A local quadratic has less bias, so its best span is wider than a local line's, at a similar number of degrees of freedom."
       controls={
         <>
           <NumberField
-            label="span α"
+            label="span $\alpha$"
             value={p.span}
             onChange={(v) => set({ span: v })}
             min={0.1}
@@ -125,7 +118,7 @@ export function SpanChoice() {
             width="auto"
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             integer
             value={p.n}
             onChange={(v) => set({ n: v })}

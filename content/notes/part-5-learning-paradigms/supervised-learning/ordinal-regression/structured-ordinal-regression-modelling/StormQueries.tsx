@@ -55,12 +55,12 @@ const FEATURES: { value: Features; label: string }[] = [
 
 type View = 'valid' | 'chain' | 'invalid'
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'valid', label: 'P(a ≤ y ≤ b), valid codes' },
+  { value: 'valid', label: '$P(a \\le y \\le b)$, valid codes' },
   { value: 'chain', label: 'chain marginal' },
   { value: 'invalid', label: 'invalid-code mass' },
 ]
 /** Marker shapes: a circle for a class inside [a, b], a square for one outside it. */
-const INTERVAL_GROUPS = ['class in [a, b]', 'class outside [a, b]']
+const INTERVAL_GROUPS = ['class in $[a, b]$', 'class outside $[a, b]$']
 const INTERVAL_SYMBOLS = ['circle', 'rect']
 
 export function StormQueries() {
@@ -92,7 +92,7 @@ export function StormQueries() {
         y: grid,
         ramp: palette.sequential,
         range: [0, 1],
-        label: state.view === 'invalid' ? 'invalid-code mass' : `P(${lo} ≤ y ≤ ${hi})`,
+        label: state.view === 'invalid' ? 'invalid-code mass' : `$P(${lo} \\le y \\le ${hi})$`,
       }),
     [z, grid, state.view, lo, hi],
   )
@@ -138,7 +138,7 @@ export function StormQueries() {
             { x: [query[0]], y: [query[1]], symbol: 'none', labels: ['x'], labelOffset: [8, -10], labelColour: t.fg },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: [rlo, rhi] }, y: { label: 'x₂', limits: [rlo, rhi] } },
+        { figure: fig, x: { label: '$x_1$', limits: [rlo, rhi] }, y: { label: '$x_2$', limits: [rlo, rhi] } },
       ),
     [surface, trainSets, query, rlo, rhi, t.fg],
   )
@@ -166,7 +166,7 @@ export function StormQueries() {
           <Select label="map" value={state.view} options={VIEWS} onChange={(v) => set({ view: v })} />
           <OrdinalDataControls spec={spec} setSpec={setSpec} resolution={resolution} setResolution={setResolution} />
           <NumberField
-            label="lowest class a"
+            label="lowest class $a$"
             integer
             value={lo}
             onChange={(v) => setRange([v, Math.max(v, hi)])}
@@ -175,7 +175,7 @@ export function StormQueries() {
             step={1}
           />
           <NumberField
-            label="highest class b"
+            label="highest class $b$"
             integer
             value={hi}
             onChange={(v) => setRange([Math.min(lo, v), v])}

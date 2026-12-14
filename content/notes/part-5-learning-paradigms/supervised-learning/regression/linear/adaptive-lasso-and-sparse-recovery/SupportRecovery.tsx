@@ -43,7 +43,7 @@ export function SupportRecovery() {
         [
           lines([
             {
-              name: 'irrepresentable condition fails (2ρ = 1)',
+              name: 'irrepresentable condition fails ($2\\rho = 1$)',
               x: [0.5, 0.5],
               y: [0, 1],
               colour: t.muted,
@@ -51,7 +51,7 @@ export function SupportRecovery() {
             },
             { name: 'lasso', x: result.rhos, y: result.lasso, colour: t.tab0, opacity: stale ? 0.4 : 1 },
             {
-              name: 'adaptive lasso (ν = 1)',
+              name: 'adaptive lasso ($\\nu = 1$)',
               x: result.rhos,
               y: result.adaptive,
               colour: t.tab1,
@@ -69,8 +69,8 @@ export function SupportRecovery() {
         ],
         {
           figure: fig,
-          x: { label: 'correlation ρ of the decoy with each true feature', limits: [0, 0.7] },
-          y: { label: 'share of draws recovering {x₁, x₂}', limits: [0, 1.02] },
+          x: { label: 'correlation $\\rho$ of the decoy with each true feature', limits: [0, 0.7] },
+          y: { label: 'share of draws recovering $\\{x_1, x_2\\}$', limits: [0, 1.02] },
         },
       ),
     [result, stale, t],
@@ -86,11 +86,11 @@ export function SupportRecovery() {
       width="fill"
       height="auto"
       title="When the lasso finds the right features"
-      caption={`Eight features: y = x₁ + x₂ + σε, five independent noise features, and a decoy x₃ with correlation ρ with each of x₁ and x₂. For each ρ, ${values.reps} data sets are drawn and the whole LARS–lasso path is computed; a draw counts as a recovery when some point of the path selects exactly {x₁, x₂}. The irrepresentable condition |ρ + ρ| < 1 fails at ρ = 0.5. Beyond it the decoy correlates with y more than either true feature, enters the lasso path first, and on most draws is still in the model when x₁ and x₂ have entered; the lasso's recovery rate falls towards zero. The adaptive lasso, which reweights the penalty by the least-squares estimates, keeps recovering the support until the decoy is almost a combination of x₁ and x₂.`}
+      caption={`Eight features: $y = x_1 + x_2 + \\sigma\\epsilon$, five independent noise features, and a decoy $x_3$ with correlation $\\rho$ with each of $x_1$ and $x_2$. For each $\\rho$, ${values.reps} data sets are drawn and the whole LARS–lasso path is computed; a draw counts as a recovery when some point of the path selects exactly $\\{x_1, x_2\\}$. The irrepresentable condition $|\\rho + \\rho| < 1$ fails at $\\rho = 0.5$ (dashed grey line). Beyond it the decoy correlates with $y$ more than either true feature, enters the lasso path first, and on most draws is still in the model when $x_1$ and $x_2$ have entered; the lasso's recovery rate (blue) falls towards zero. The adaptive lasso (orange), which reweights the penalty by the least-squares estimates, keeps recovering the support until the decoy is almost a combination of $x_1$ and $x_2$.`}
       controls={
         <>
           <NumberField
-            label="rows n"
+            label="rows $n$"
             integer
             value={values.n}
             onChange={(v) => set({ n: v })}
@@ -100,7 +100,7 @@ export function SupportRecovery() {
             ladder={[50, 100, 200, 500, 1000]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}
@@ -108,7 +108,7 @@ export function SupportRecovery() {
             step={0.1}
           />
           <NumberField
-            label="draws per ρ"
+            label="draws per $\rho$"
             integer
             value={values.reps}
             onChange={(v) => set({ reps: v })}

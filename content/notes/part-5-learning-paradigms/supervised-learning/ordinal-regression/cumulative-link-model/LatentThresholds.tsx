@@ -58,17 +58,17 @@ export function LatentThresholds() {
     (fig: Figure) =>
       cartesian([lines(pieces)], {
         figure: fig,
-        x: { label: 'latent score y*', limits: [-7, 7] },
+        x: { label: 'latent score $y^*$', limits: [-7, 7] },
         y: { label: 'density', limits: [0, top] },
       }),
     [pieces, top],
   )
   const buildBars = useCallback(
     (fig: Figure) =>
-      cartesian([classBars(probs, colors, 'P(y = k)')], {
+      cartesian([classBars(probs, colors, '$P(y = k)$')], {
         figure: fig,
         legend: false,
-        x: classAxis('class k', 4),
+        x: classAxis('class $k$', 4),
         y: { label: 'probability', limits: [0, 1] },
       }),
     [probs, colors],
@@ -85,7 +85,7 @@ export function LatentThresholds() {
       controls={
         <>
           <NumberField
-            label="linear predictor η"
+            label="linear predictor $\eta$"
             value={state.eta}
             onChange={(v) => set({ eta: v })}
             min={-5}
@@ -96,7 +96,7 @@ export function LatentThresholds() {
           {theta.map((t, j) => (
             <NumberField
               key={j}
-              label={`threshold θ${j + 1}`}
+              label={`threshold $\\theta_${j + 1}$`}
               value={t}
               onChange={setThreshold(j)}
               min={-6}

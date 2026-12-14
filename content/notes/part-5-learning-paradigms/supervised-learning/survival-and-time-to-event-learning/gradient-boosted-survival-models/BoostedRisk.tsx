@@ -43,7 +43,7 @@ export function BoostedRisk() {
         [
           lines([
             {
-              name: 'truth: 1.5 x₁²',
+              name: 'truth: $1.5 x_1^2$',
               x: r ? r.grid : [],
               y: r ? r.truth : [],
               colour: t.fg,
@@ -56,7 +56,7 @@ export function BoostedRisk() {
         ],
         {
           figure: fig,
-          x: { label: 'x₁ (x₂ = 0)', limits: [-1.5, 1.5] },
+          x: { label: '$x_1$ ($x_2 = 0$)', limits: [-1.5, 1.5] },
           y: { label: 'log relative risk (centred)', limits: [-1.8, 2.6] },
         },
       ),
@@ -102,7 +102,7 @@ export function BoostedRisk() {
       width="fill"
       height="auto"
       title="Boosting the Cox partial likelihood"
-      caption={`${values.n} simulated subjects with two features uniform on [−1.5, 1.5] and log hazard ratio 1.5 x₁² + 0.5 x₂ (Weibull shape 1.5, light censoring). Left: the log relative risk along x₁ at x₂ = 0 from a linear Cox model, which can only tilt a line through the U, and from ${values.rounds} rounds of gradient boosting with depth-${values.maxDepth} regression trees fitted to the gradient of the partial log-likelihood; each curve is centred, because a Cox risk is identified only up to a constant. Right: the loss on the training cohort keeps falling while the loss on a test cohort of the same size turns up once the trees start fitting noise.${status}`}
+      caption={`${values.n} simulated subjects with two features uniform on $[-1.5, 1.5]$ and log hazard ratio $1.5 x_1^2 + 0.5 x_2$ (Weibull shape 1.5, light censoring). Left: the log relative risk along $x_1$ at $x_2 = 0$ from a linear Cox model (blue), which can only tilt a line through the U, and from ${values.rounds} rounds of gradient boosting (orange) with depth-${values.maxDepth} regression trees fitted to the gradient of the partial log-likelihood; the dashed ink curve is the truth; each curve is centred, because a Cox risk is identified only up to a constant. Right: the loss on the training cohort (orange) keeps falling while the loss on a test cohort (green) of the same size turns up once the trees start fitting noise.${status}`}
       controls={
         <>
           <NumberField

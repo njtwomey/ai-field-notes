@@ -113,7 +113,7 @@ export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean
           points([
             { name: 'data', x: data.map((p) => p[0]), y: data.map((p) => p[1]), colour: t.tab0, size: 5 },
             {
-              name: `codewords (${k} × ${k})`,
+              name: `codewords ($${k} \\times ${k}$)`,
               x: model.grid.map((p) => p[0]),
               y: model.grid.map((p) => p[1]),
               colour: t.fg,
@@ -124,7 +124,7 @@ export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean
             { name: 'nearest by ADC', x: [data[adcNn][0]], y: [data[adcNn][1]], colour: t.tab2, size: 10 },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: RANGE }, y: { label: '$x_2$', limits: RANGE } },
       )
     },
     [data, model, k, trueNn, adcNn, t],
@@ -135,11 +135,11 @@ export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean
       width="fill"
       height="auto"
       title={values.learn ? 'Optimised product quantisation in the plane' : 'Product quantisation in the plane'}
-      caption={`Each 2-D point is split into two 1-D sub-vectors, and each sub-vector is replaced by the nearest of k values learnt by k-means on that coordinate. The k × k codewords (diamonds) form a grid; thin lines join each point to its reconstruction. The clusters lie along a diagonal, so an axis-aligned grid wastes most codewords on empty space. Switch on the learned rotation to align the grid with the data (OPQ). Drag the query: the asymmetric distance compares the exact query with each reconstruction, and its nearest point can differ from the true nearest.`}
+      caption={`Each 2-D point is split into two 1-D sub-vectors, and each sub-vector is replaced by the nearest of $k$ values learnt by $k$-means on that coordinate. The $k \\times k$ ink codewords (diamonds) form a grid; thin lines join each point to its reconstruction. The clusters lie along a diagonal, so an axis-aligned grid wastes most codewords on empty space. Switch on the learned rotation to align the grid with the data (OPQ). Drag the query (ink handle): the asymmetric distance compares the exact query with each reconstruction, and its nearest point (green) can differ from the true nearest (orange).`}
       controls={
         <>
           <NumberField
-            label="codewords per sub-quantiser k"
+            label="codewords per sub-quantiser $k$"
             value={k}
             onChange={(v) => set({ kParam: v })}
             min={2}

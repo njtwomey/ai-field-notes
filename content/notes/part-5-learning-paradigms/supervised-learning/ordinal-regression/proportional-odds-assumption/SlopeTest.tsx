@@ -32,9 +32,9 @@ export function SlopeTest() {
     const curves = [0, 1, 2].flatMap((j) => {
       const f = test.fits[j]
       return [
-        { name: `P(y > ${j + 1}), separate`, j, x: X, y: X.map((v) => item(expit(f.a + f.b * v))), dashed: false },
+        { name: `$P(y > ${j + 1})$, separate`, j, x: X, y: X.map((v) => item(expit(f.a + f.b * v))), dashed: false },
         {
-          name: `P(y > ${j + 1}), shared slope`,
+          name: `$P(y > ${j + 1})$, shared slope`,
           j,
           x: X,
           y: X.map((v) => item(expit(pom.w * v - pom.theta[j]))),
@@ -49,7 +49,7 @@ export function SlopeTest() {
       })
       // Empty bins are left out rather than drawn at NaN.
       const keep = props.flatMap((p, b) => (Number.isFinite(p) ? [b] : []))
-      return { name: `binned y > ${j + 1}`, j, x: keep.map((b) => centres[b]), y: keep.map((b) => props[b]) }
+      return { name: `binned $y > ${j + 1}$`, j, x: keep.map((b) => centres[b]), y: keep.map((b) => props[b]) }
     })
     return { test, pom, curves, binned }
   }, [state.delta, state.n])
@@ -69,8 +69,8 @@ export function SlopeTest() {
         .map((b) => ({ name: b.name, x: b.x, y: b.y, colour: slotColour(t, b.j) }))
       return cartesian([lines(curves), ...(sets.length ? [points(sets)] : [])], {
         figure: fig,
-        x: { label: 'feature x', limits: [-3, 3] },
-        y: { label: 'P(y > j | x)', limits: [0, 1] },
+        x: { label: 'feature $x$', limits: [-3, 3] },
+        y: { label: '$P(y > j \\mid x)$', limits: [0, 1] },
       })
     },
     [result, t],
@@ -87,7 +87,7 @@ export function SlopeTest() {
       controls={
         <>
           <NumberField
-            label="slope spread δ"
+            label="slope spread $\delta$"
             value={state.delta}
             onChange={(v) => set({ delta: v })}
             min={-0.6}
@@ -95,7 +95,7 @@ export function SlopeTest() {
             step={0.02}
           />
           <NumberField
-            label="sample size n"
+            label="sample size $n$"
             integer
             value={state.n}
             onChange={(v) => set({ n: v })}

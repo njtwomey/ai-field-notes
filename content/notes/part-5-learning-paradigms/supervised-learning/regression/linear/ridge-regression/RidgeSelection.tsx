@@ -44,7 +44,7 @@ export function RidgeSelection() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ λ', limits: [LOGS[LAST], LOGS[0]] },
+          x: { label: '$\\log_{10} \\lambda$', limits: [LOGS[LAST], LOGS[0]] },
           y: { label: 'mean squared error', scale: 'log' },
         },
       ),
@@ -58,13 +58,13 @@ export function RidgeSelection() {
           histogram(DIRECTIONS, {
             bins: DIRECTIONS.flatMap((k) => [k - 0.4, k + 0.4]),
             weights: factors,
-            name: 'd²/(d² + λ)',
+            name: '$d^2/(d^2 + \\lambda)$',
             colour: t.tab0,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'principal direction j', limits: [0.4, 10.6] },
+          x: { label: 'principal direction $j$', limits: [0.4, 10.6] },
           y: { label: 'shrinkage factor', limits: [0, 1] },
         },
       ),
@@ -76,11 +76,11 @@ export function RidgeSelection() {
       width="fill"
       height="auto"
       title="Choosing λ by generalised cross-validation"
-      caption="Ten collinear features whose variances halve from one principal direction to the next, with signal of the same size along every direction. Left: GCV and leave-one-out error, both computed for every λ from one SVD of the training inputs, against the error of the same fits on 2,000 fresh rows. The diamond marks the λ that minimises GCV. Right: the factor d²/(d² + λ) by which ridge shrinks the coefficient along each principal direction; the factors sum to the degrees of freedom. Drag the vertical line to move λ. With 20 rows, GCV picks λ ≈ 2.8 and cuts the fresh-data error from 2.5 (least squares) to 1.9; with 200 rows ridge and least squares reach almost the same error (1.03 against 1.04)."
+      caption="Ten collinear features whose variances halve from one principal direction to the next, with signal of the same size along every direction. Left: GCV (blue) and leave-one-out error (dashed orange), both computed for every $\lambda$ from one SVD of the training inputs, against the error of the same fits on 2,000 fresh rows (green). The ink diamond marks the $\lambda$ that minimises GCV. Right: the factor $d^2/(d^2 + \lambda)$ by which ridge shrinks the coefficient along each principal direction; the factors sum to the degrees of freedom. Drag the vertical line to move $\lambda$. With 20 rows, GCV picks $\lambda \approx 2.8$ and cuts the fresh-data error from 2.5 (least squares) to 1.9; with 200 rows ridge and least squares reach almost the same error (1.03 against 1.04)."
       controls={
         <>
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             integer
             value={values.n}
             onChange={(v) => set({ n: v })}
@@ -90,7 +90,7 @@ export function RidgeSelection() {
             ladder={[15, 20, 40, 100, 200, 400]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}
@@ -98,7 +98,7 @@ export function RidgeSelection() {
             step={0.1}
           />
           <NumberField
-            label="penalty λ"
+            label="penalty $\lambda$"
             integer
             value={i}
             onChange={(v) => set({ index: v })}

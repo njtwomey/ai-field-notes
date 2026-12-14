@@ -32,11 +32,11 @@ const SCENARIOS: { value: Scenario; label: string }[] = [
 ]
 
 const LAWS: Record<Scenario, string> = {
-  proportional: 'Weibull shape 1.5 and log hazard ratio x₁ + 0.5 x₂, the Cox model with a linear predictor',
+  proportional: 'Weibull shape 1.5 and log hazard ratio $x_1 + 0.5 x_2$, the Cox model with a linear predictor',
   crossing:
-    'Weibull shape exp(1.1 x₁) and log hazard ratio 0.8 x₂, so x₁ changes the shape of the hazard and curves cross',
-  'u-shaped': 'Weibull shape 1.5 and log hazard ratio 1.5 x₁² + 0.5 x₂, so risk rises at both ends of x₁',
-  interaction: 'Weibull shape 1.5 and log hazard ratio 1.5 x₁ x₂, so neither feature has an effect on its own',
+    'Weibull shape $\\exp(1.1 x_1)$ and log hazard ratio $0.8 x_2$, so $x_1$ changes the shape of the hazard and curves cross',
+  'u-shaped': 'Weibull shape 1.5 and log hazard ratio $1.5 x_1^2 + 0.5 x_2$, so risk rises at both ends of $x_1$',
+  interaction: 'Weibull shape 1.5 and log hazard ratio $1.5 x_1 x_2$, so neither feature has an effect on its own',
 }
 
 const triple = (a: ModelScores, b: ModelScores, c: ModelScores, key: keyof ModelScores) =>
@@ -142,8 +142,8 @@ export function LinearOrFlexible() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'feature x₁', limits: BOX },
-          y: { label: 'feature x₂', limits: BOX },
+          x: { label: 'feature $x_1$', limits: BOX },
+          y: { label: 'feature $x_2$', limits: BOX },
         },
       )
     },
@@ -184,8 +184,8 @@ export function LinearOrFlexible() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (years)', limits: [0, 15] },
-          y: { label: 'survival S(t | x)', limits: [0, 1] },
+          x: { label: 'time $t$ (years)', limits: [0, 15] },
+          y: { label: 'survival $S(t \\mid x)$', limits: [0, 1] },
         },
       ),
     [curves, colours, t],
@@ -203,7 +203,7 @@ export function LinearOrFlexible() {
       width="fill"
       height="auto"
       title="One cohort, a linear model and a flexible one"
-      caption={`${values.n} simulated subjects with two features uniform on [−1, 1] (dots: event seen; crosses: censored). Event times are ${LAWS[values.scenario]}. Censoring is exponential at rate ${formatNumber(values.censoringRate, { digits: 2 })} per year and at 15 years. Drag the subjects A and B on the left. On the right, each subject's survival from a random survival forest (solid; ${values.trees} trees), from a linear Cox model fitted to the same data (dashed) and the truth (dotted). The readouts score both models and the true curves on a fresh test cohort of the same size: Harrell's C ranks subjects by their summed cumulative hazard over 0.5 to 10 years, and the integrated Brier score averages over the same years.${status}`}
+      caption={`${values.n} simulated subjects with two features uniform on $[-1, 1]$ (grey dots: event seen; crosses: censored). Event times are ${LAWS[values.scenario]}. Censoring is exponential at rate ${formatNumber(values.censoringRate, { digits: 2 })} per year and at 15 years. Drag the subjects A and B on the left. On the right, each subject's survival from a random survival forest (solid; ${values.trees} trees), from a linear Cox model fitted to the same data (dashed) and the truth (dotted). The readouts score both models and the true curves on a fresh test cohort of the same size: Harrell's C ranks subjects by their summed cumulative hazard over 0.5 to 10 years, and the integrated Brier score averages over the same years.${status}`}
       controls={
         <>
           <Choice

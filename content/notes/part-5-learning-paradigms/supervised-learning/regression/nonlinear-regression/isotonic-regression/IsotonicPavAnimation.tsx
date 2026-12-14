@@ -352,7 +352,7 @@ export function IsotonicPavAnimation() {
         { label: 'residual sum of squares (SSE)', value: fmt(step.sse) },
         { label: 'status', value: step.done ? 'Optimal solution' : eventDescription },
       ]}
-      caption="Step through the Pool Adjacent Violators Algorithm (PAVA). Circles are training observations (bright: added so far, dimmed: yet to be processed). Solid coloured bars indicate current block means in the stack. Notice how whenever an added point falls below the preceding block (event: POOL), the algorithm merges the two adjacent blocks into their weighted average and cascades backwards if necessary. The lower plot tracks the residual SSE across steps."
+      caption="Step through the Pool Adjacent Violators Algorithm (PAVA) with the player. Circles are training observations: blue once added, grey while pending, amber for the point just added. Thick green bars are the current block means in the stack. Whenever an added point falls below the preceding block (a pool step), the algorithm merges the two adjacent blocks into their weighted average, and cascades backwards while the merged block still violates the order. The faint blue step function is the final isotonic fit and the dashed orange line is least squares. The lower plot tracks the residual SSE across steps."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={2.25} narrowAspect={1.3} build={buildFit} />

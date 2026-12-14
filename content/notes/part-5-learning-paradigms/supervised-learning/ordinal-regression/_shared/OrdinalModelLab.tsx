@@ -107,14 +107,14 @@ export function OrdinalModelLab({
       width="fill"
       height="auto"
       title={title}
-      caption={`Each model is fitted to the same training points, an equal number per class, drawn along the chosen curve and cut into K classes by position along it; only the selected model is fitted. The neural models have one hidden layer of 24 units; the GP uses at most ${GP_CAP} points. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class from the same curve, whatever the training size.`}
+      caption={`Each model is fitted to the same training points, an equal number per class, drawn along the chosen curve and cut into $K$ classes by position along it; only the selected model is fitted. The neural models have one hidden layer of 24 units; the GP uses at most ${GP_CAP} points. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class from the same curve, whatever the training size.`}
       controls={
         <>
           <Select label="model" value={model} options={options} onChange={(v) => set({ model: v })} />
           {model === 'gp' && (
             <>
               <NumberField
-                label="GP lengthscale ℓ"
+                label="GP lengthscale $\ell$"
                 value={lengthscale}
                 onChange={(v) => set({ lengthscale: v })}
                 min={0.2}
@@ -122,7 +122,7 @@ export function OrdinalModelLab({
                 step={0.05}
               />
               <NumberField
-                label="GP noise σ"
+                label="GP noise $\sigma$"
                 value={sigma}
                 onChange={(v) => set({ sigma: v })}
                 min={0.05}

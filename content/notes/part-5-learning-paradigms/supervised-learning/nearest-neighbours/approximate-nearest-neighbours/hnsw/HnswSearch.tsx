@@ -91,7 +91,7 @@ export function HnswSearch() {
       width="fill"
       height="auto"
       title="HNSW: greedy descent through the layers"
-      caption={`${N} points inserted with M = ${M} links per node (${2 * M} on layer 0) and efConstruction = ${EF_CONSTRUCTION}. Layer sizes from the top: ${[...layerCounts].reverse().join(', ')}. The search starts at the entry point on the top layer, moves greedily to whichever neighbour is closest to the query, drops a layer when no neighbour is closer, and finishes with a beam of width ef on layer 0. Drag the query; step through the search with the player. Grey lines are the edges of the layer being searched.`}
+      caption={`${N} points inserted with $M = ${M}$ links per node (${2 * M} on layer 0) and efConstruction = ${EF_CONSTRUCTION}. Layer sizes from the top: ${[...layerCounts].reverse().join(', ')}. The search starts at the entry point on the top layer, moves greedily to whichever neighbour is closest to the query, drops a layer when no neighbour is closer, and finishes with a beam of width ef on layer 0. Drag the query; step through the search with the player. Grey lines are the edges of the layer being searched.`}
       playback={pb}
       controls={
         <>

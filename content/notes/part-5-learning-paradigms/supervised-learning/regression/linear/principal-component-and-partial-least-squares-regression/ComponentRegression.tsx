@@ -43,16 +43,31 @@ export function ComponentRegression() {
       cartesian(
         [
           points([
-            { name: 'inputs xᵢ', x: toy.x.map((r) => r[0]), y: toy.x.map((r) => r[1]), colour: t.muted, size: 4 },
+            {
+              name: 'inputs $\\mathbf{x}_i$',
+              x: toy.x.map((r) => r[0]),
+              y: toy.x.map((r) => r[1]),
+              colour: t.muted,
+              size: 4,
+            },
           ]),
           lines([
             { name: 'first PCR direction', ...through(toy.pcr), colour: t.tab0 },
             { name: 'first PLS direction', ...through(toy.pls), colour: t.tab1 },
-            { name: 'true coefficients w', x: [0, w[0]], y: [0, w[1]], colour: t.fg, dash: 'dashed' },
+            { name: 'true coefficients $\\mathbf{w}$', x: [0, w[0]], y: [0, w[1]], colour: t.fg, dash: 'dashed' },
           ]),
-          points([{ x: [w[0]], y: [w[1]], symbol: 'none', labels: ['w'], labelOffset: [8, -10], labelColour: t.fg }]),
+          points([
+            {
+              x: [w[0]],
+              y: [w[1]],
+              symbol: 'none',
+              labels: ['$\\mathbf{w}$'],
+              labelOffset: [8, -10],
+              labelColour: t.fg,
+            },
+          ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: RANGE }, y: { label: '$x_2$', limits: RANGE } },
       ),
     [toy, w, t],
   )
@@ -65,7 +80,13 @@ export function ComponentRegression() {
             { name: 'PCR', x: study.components, y: study.pcr, colour: t.tab0 },
             { name: 'PLS', x: study.components, y: study.pls, colour: t.tab1 },
             { name: 'ridge (against its degrees of freedom)', x: study.ridgeDf, y: study.ridge, colour: t.tab2 },
-            { name: 'noise floor σ²', x: [0, 10], y: [study.floor, study.floor], colour: t.muted, dash: 'dashed' },
+            {
+              name: 'noise floor $\\sigma^2$',
+              x: [0, 10],
+              y: [study.floor, study.floor],
+              colour: t.muted,
+              dash: 'dashed',
+            },
           ]),
           points([
             { x: study.components, y: study.pcr, colour: t.tab0, size: 5 },
@@ -74,7 +95,7 @@ export function ComponentRegression() {
         ],
         {
           figure: fig,
-          x: { label: 'components k (ridge: degrees of freedom)', limits: [0, 10] },
+          x: { label: 'components $k$ (ridge: degrees of freedom)', limits: [0, 10] },
           y: { label: 'error on fresh data', scale: 'log' },
         },
       ),
@@ -88,11 +109,11 @@ export function ComponentRegression() {
       width="fill"
       height="auto"
       title="Directions of variance against directions of covariance"
-      caption="Left: 60 inputs from two features with variances 1 and 0.15 along their principal axes. Drag the dot w to change the true coefficients of y = wᵀx + noise. The first principal-component direction depends only on the inputs and does not move. The first PLS direction is proportional to Xᵀy, about Σw, so it turns towards w but stays pulled towards the axis of large variance. Right: ten features with variances 10, 5, 2.5, …; all the signal lies along one principal direction, chosen by the field. PCR needs every component up to that direction before its error drops; PLS finds it with fewer components; ridge, plotted against its degrees of freedom, shrinks smoothly instead of cutting."
+      caption="Left: 60 inputs (grey) from two features with variances 1 and 0.15 along their principal axes. Drag the dot $\mathbf{w}$ around its circle to change the true coefficients (dashed ink) of $y = \mathbf{w}^\top \mathbf{x}$ + noise. The first principal-component direction (blue) depends only on the inputs and does not move. The first PLS direction (orange) is proportional to $\mathbf{X}^\top \mathbf{y}$, about $\Sigma \mathbf{w}$, so it turns towards $\mathbf{w}$ but stays pulled towards the axis of large variance. Right: ten features with variances 10, 5, 2.5, …; all the signal lies along one principal direction, chosen by the field. PCR (blue) needs every component up to that direction before its error drops; PLS (orange) finds it with fewer components; ridge (green), plotted against its degrees of freedom, shrinks smoothly instead of cutting. The dashed grey line is the noise floor."
       controls={
         <>
           <NumberField
-            label="angle of w (degrees)"
+            label="angle of $\mathbf{w}$ (degrees)"
             integer
             value={values.angle}
             onChange={(v) => set({ angle: v })}
@@ -110,7 +131,7 @@ export function ComponentRegression() {
             step={1}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             integer
             value={values.n}
             onChange={(v) => set({ n: v })}
@@ -120,7 +141,7 @@ export function ComponentRegression() {
             ladder={[20, 50, 100, 200, 500]}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={values.noise}
             onChange={(v) => set({ noise: v })}
             min={0.1}

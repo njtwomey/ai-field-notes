@@ -86,7 +86,7 @@ export function ThresholdLosses() {
             { name: 'absolute error', x: S, y: rows.map((r) => r.error), colour: t.tab2, dash: 'dashed' },
           ]),
         ],
-        { figure: fig, x: { label: 'score s', limits: [-6, 6] }, y: { label: 'loss', limits: [0, top * 1.05] } },
+        { figure: fig, x: { label: 'score $s$', limits: [-6, 6] }, y: { label: 'loss', limits: [0, top * 1.05] } },
       ),
     [rows, top, t],
   )
@@ -97,12 +97,12 @@ export function ThresholdLosses() {
       height="auto"
       title="Immediate-threshold and all-threshold losses"
       caption={
-        <MathText text="Five classes and thresholds $\theta_1 < \dots < \theta_4$. For the chosen true class, the chart plots each loss against the score $s$; the dashed step is the absolute error of the class $s$ falls in. Immediate-threshold only penalises the two thresholds that bound the true class, so its slope stays the same however many thresholds $s$ crosses. All-threshold adds a penalty for every threshold on the wrong side, so its slope rises by one at each threshold crossed. With the hinge it never falls below the absolute error; with the logistic surrogate it never falls below $\log 2$ times the absolute error. Drag the thresholds." />
+        <MathText text="Five classes and thresholds $\theta_1 < \dots < \theta_4$. For the chosen true class, the chart plots each loss against the score $s$; the dashed green step is the absolute error of the class $s$ falls in. Immediate-threshold (orange) only penalises the two thresholds that bound the true class, so its slope stays the same however many thresholds $s$ crosses. All-threshold (blue) adds a penalty for every threshold on the wrong side, so its slope rises by one at each threshold crossed. With the hinge it never falls below the absolute error; with the logistic surrogate it never falls below $\log 2$ times the absolute error. Drag the thresholds." />
       }
       controls={
         <>
           <NumberField
-            label="true class y"
+            label="true class $y$"
             integer
             value={state.y}
             onChange={(v) => set({ y: v })}

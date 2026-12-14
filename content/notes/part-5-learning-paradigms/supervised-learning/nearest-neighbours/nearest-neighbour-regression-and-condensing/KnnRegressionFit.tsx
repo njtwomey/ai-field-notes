@@ -20,7 +20,7 @@ const K_MAX = 40
 const PLOT_X = Array.from({ length: 201 }, (_, i) => i / 200)
 const WEIGHTS = [
   { value: 'uniform', label: 'plain mean' },
-  { value: 'distance', label: 'mean weighted by 1/d' },
+  { value: 'distance', label: 'mean weighted by $1/d$' },
 ] as const
 
 /** k-nearest-neighbour regression of a noisy sine: the fit, one query's neighbours, and test error against k. */
@@ -62,7 +62,7 @@ export function KnnRegressionFit() {
             { name: 'prediction', x: [query], y: [atQuery], colour: t.tab1, size: 9 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-2, 2] } },
       ),
     [data, fit, near, query, atQuery, kk, t],
   )
@@ -74,13 +74,13 @@ export function KnnRegressionFit() {
         [
           lines([
             { name: 'plain mean', x: errors.uniform.ks, y: errors.uniform.test, colour: t.tab0 },
-            { name: 'weighted by 1/d', x: errors.distance.ks, y: errors.distance.test, colour: t.tab2 },
+            { name: 'weighted by $1/d$', x: errors.distance.ks, y: errors.distance.test, colour: t.tab2 },
             { name: 'noise variance', x: [1, top], y: [data.bayes, data.bayes], colour: t.muted, dash: 'dashed' },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'k', limits: [1, top] },
+          x: { label: '$k$', limits: [1, top] },
           y: { label: 'test mean squared error', limits: [0, 0.7] },
         },
       )
@@ -93,11 +93,11 @@ export function KnnRegressionFit() {
       width="fill"
       height="auto"
       title="k-nearest-neighbour regression of a noisy sine"
-      caption="Left: training points from y = sin(2πx) plus Gaussian noise of standard deviation 0.3 (dashed: the true function) and the k-nearest-neighbour fit. Drag the vertical line to move the query; its k neighbours are the ink diamonds and the large dot is their mean. The fit is a step function: it changes only where the set of k nearest points changes. Right: mean squared error on 500 test points against k, for the plain and the 1/d-weighted mean, with the noise variance 0.09 that no predictor beats. Small k chases the noise; large k flattens the peaks. Drag the line labelled k, or type it."
+      caption="Left: training points (blue) from $y = \sin(2\pi x)$ plus Gaussian noise of standard deviation 0.3 (dashed grey: the true function) and the $k$-nearest-neighbour fit (orange). Drag the vertical line to move the query; its $k$ neighbours are the ink diamonds and the large orange dot is their mean. The fit is a step function: it changes only where the set of $k$ nearest points changes. Right: mean squared error on 500 test points against $k$, for the plain (blue) and the $1/d$-weighted (green) mean, with the noise variance 0.09 (dashed grey) that no predictor beats. Small $k$ chases the noise; large $k$ flattens the peaks. Drag the vertical line at $k$, or type it."
       controls={
         <>
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}

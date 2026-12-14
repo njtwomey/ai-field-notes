@@ -90,8 +90,8 @@ export function IvfProbe() {
         ],
         {
           figure: fig,
-          x: { label: 'x₁', limits: [GRID[0], GRID[GRID.length - 1]] },
-          y: { label: 'x₂', limits: [GRID[0], GRID[GRID.length - 1]] },
+          x: { label: '$x_1$', limits: [GRID[0], GRID[GRID.length - 1]] },
+          y: { label: '$x_2$', limits: [GRID[0], GRID[GRID.length - 1]] },
         },
       ),
     [shade, world, truth, t],
@@ -115,7 +115,7 @@ export function IvfProbe() {
       width="fill"
       height="auto"
       title="Inverted file: which cells a query searches"
-      caption={`${N} points are clustered by k-means into ${NLIST} cells (diamonds are the centroids). A query compares itself with the ${NLIST} centroids, then scans only the points in its nprobe nearest cells, shaded. Drag the query towards a cell boundary: its true nearest neighbour (the highlighted point) can sit in a neighbouring cell, and nprobe = 1 misses it. Right: the fraction of ${N_EVAL} random queries whose true nearest neighbour lies in a searched cell. Drag the nprobe line or use the slider.`}
+      caption={`${N} points (green) are clustered by $k$-means into ${NLIST} cells (ink diamonds are the centroids). A query compares itself with the ${NLIST} centroids, then scans only the points in its nprobe nearest cells, shaded blue. Drag the query towards a cell boundary: its true nearest neighbour (amber) can sit in a neighbouring cell, and nprobe = 1 misses it. Right: the fraction of ${N_EVAL} random queries whose true nearest neighbour lies in a searched cell. Drag the nprobe line or use the slider.`}
       controls={
         <NumberField
           label="cells searched, nprobe"

@@ -101,7 +101,7 @@ export function FitExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-3, 3] }, y: { label: 'y', limits: [-9, 6] } },
+        { figure: fig, x: { label: '$x$', limits: [-3, 3] }, y: { label: '$y$', limits: [-9, 6] } },
       ),
     [grid, slope, intercept, state.showOls, ols, data, t],
   )
@@ -111,7 +111,7 @@ export function FitExplorer() {
       width="fill"
       height="auto"
       title="Fit a line by hand"
-      caption="Move the slope and intercept with the sliders, or drag the two dots on the line: the dot at x = 0 sets the intercept, the other turns the line. The grey segments are residuals. Least squares minimises the mean of their squared lengths."
+      caption="Move the slope and intercept with the sliders, or drag the two ink dots on your line (orange): the dot at $x = 0$ sets the intercept, the other turns the line. The grey segments are residuals. Least squares minimises the mean of their squared lengths; its line is dashed green."
       controls={
         <>
           <NumberField
@@ -131,7 +131,7 @@ export function FitExplorer() {
             step={0.05}
           />
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={state.noise}
             onChange={(v) => set({ noise: v })}
             min={0}

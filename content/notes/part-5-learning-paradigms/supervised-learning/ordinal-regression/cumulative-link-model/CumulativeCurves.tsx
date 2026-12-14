@@ -23,7 +23,7 @@ export function CumulativeCurves() {
   const curves = useMemo(
     () =>
       THETA.map((th, k) => ({
-        name: `P(y ≤ ${k + 1})`,
+        name: `$P(y \\le ${k + 1})$`,
         x: ETA,
         y: ETA.map((e) => item(expit(th - e))),
         colour: slotColour(t, k),
@@ -47,7 +47,7 @@ export function CumulativeCurves() {
       }
       return cartesian([lines([...curves, gaps])], {
         figure: fig,
-        x: { label: 'linear predictor η', limits: [-6, 6] },
+        x: { label: 'linear predictor $\\eta$', limits: [-6, 6] },
         y: { label: 'cumulative probability', limits: [0, 1] },
       })
     },
@@ -64,7 +64,7 @@ export function CumulativeCurves() {
       }
       controls={
         <NumberField
-          label="linear predictor η"
+          label="linear predictor $\eta$"
           value={state.eta}
           onChange={(v) => set({ eta: v })}
           min={-6}

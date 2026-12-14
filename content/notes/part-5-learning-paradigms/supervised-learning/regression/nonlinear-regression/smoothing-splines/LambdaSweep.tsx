@@ -139,7 +139,7 @@ export function LambdaSweep() {
           />
           <NumberField label="$x_0$" value={p.x0} onChange={(v) => set({ x0: v })} min={0} max={1} step={0.005} />
           <NumberField
-            label="points n"
+            label="points $n$"
             integer
             value={p.n}
             onChange={(v) => set({ n: v })}

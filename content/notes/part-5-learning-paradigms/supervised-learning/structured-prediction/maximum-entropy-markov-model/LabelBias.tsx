@@ -59,14 +59,14 @@ export function LabelBias() {
         [
           lines([
             {
-              name: 'MEMM: P(correct path | x)',
+              name: 'MEMM: $P(\\text{correct path} \\mid x)$',
               x: P_AXIS,
               y: curves.map((c) => c.memm[word]),
               colour: t.tab1,
               width: 2,
             },
             {
-              name: 'CRF: P(correct path | x)',
+              name: 'CRF: $P(\\text{correct path} \\mid x)$',
               x: P_AXIS,
               y: curves.map((c) => c.crf[word]),
               colour: t.tab0,
@@ -76,8 +76,8 @@ export function LabelBias() {
         ],
         {
           figure: fig,
-          x: { label: 'training share of rib, p', limits: [0, 1] },
-          y: { label: 'P(correct path | x)', limits: [0, 1] },
+          x: { label: 'training share of rib, $p$', limits: [0, 1] },
+          y: { label: '$P(\\text{correct path} \\mid x)$', limits: [0, 1] },
         },
       ),
     [curves, word, t],
@@ -88,12 +88,12 @@ export function LabelBias() {
       width="fill"
       height="auto"
       title="Label bias"
-      caption="Two words, rib and rob, share their first and last letters. In training, a fraction p of the words starting with r were rib. An MEMM decides between the two paths at the first letter and then passes probability 1 along each path, because each middle state has only one successor, so the second letter cannot change its mind. A CRF weighs the evidence of the second letter (weight w) against the same prior, over whole paths. Choose the observed word and drag p."
+      caption="Two words, rib and rob, share their first and last letters. In training, a fraction $p$ of the words starting with r were rib. An MEMM (orange) decides between the two paths at the first letter and then passes probability 1 along each path, because each middle state has only one successor, so the second letter cannot change its mind. A CRF (blue) weighs the evidence of the second letter (weight $w$) against the same prior, over whole paths. Choose the observed word and drag the vertical line at $p$."
       controls={
         <>
-          <Choice label="observed word x" value={word} options={WORDS} onChange={(v) => set({ word: v })} />
+          <Choice label="observed word $x$" value={word} options={WORDS} onChange={(v) => set({ word: v })} />
           <NumberField
-            label="training share of rib, p"
+            label="training share of rib, $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0.01}
@@ -101,7 +101,7 @@ export function LabelBias() {
             step={0.01}
           />
           <NumberField
-            label="CRF evidence weight w"
+            label="CRF evidence weight $w$"
             value={w}
             onChange={(v) => set({ w: v })}
             min={0}

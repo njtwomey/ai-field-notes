@@ -107,7 +107,7 @@ export function DistanceConcentration() {
       width="fill"
       height="auto"
       title="Distances concentrate as dimension grows"
-      caption="Points uniform in the unit cube $[0, 1]^d$. Left: the relative contrast (farthest − nearest) / nearest distance from a random query, averaged over 10 queries, against $\log_{10} d$ on a logarithmic scale. It falls roughly like $1/\sqrt{d}$. Right: the distances from one query at the chosen $d$, divided by their mean. In two dimensions they spread from near 0 to twice the mean; in a thousand dimensions nearly every point is at almost the same distance, so the nearest neighbour is barely nearer than the farthest. The $L_1$ norm keeps somewhat more contrast than $L_2$, and $L_\infty$ less."
+      caption="Points uniform in the unit cube $[0, 1]^d$. Left: the relative contrast (farthest − nearest) / nearest distance from a random query, averaged over 10 queries, on a logarithmic scale against $\log_{10} d$; the ink diamond marks the chosen $d$. It falls roughly like $1/\sqrt{d}$. Right: the distances from one query at the chosen $d$, divided by their mean. In two dimensions they spread from near 0 to twice the mean; in a thousand dimensions nearly every point is at almost the same distance, so the nearest neighbour is barely nearer than the farthest. The $L_1$ norm keeps somewhat more contrast than $L_2$, and $L_\infty$ less."
       controls={
         <>
           <NumberField

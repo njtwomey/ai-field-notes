@@ -82,10 +82,10 @@ export function BSplineBasis() {
                   { name: 'right term', x: GRID, y: curves.right, colour: t.tab3, dash: 'dashed' as const },
                 ]
               : []),
-            { name: `B${j},${q}`, x: GRID, y: curves.selected, colour: t.tab1, width: 2.5 },
+            { name: `$B_{${j},${q}}$`, x: GRID, y: curves.selected, colour: t.tab1, width: 2.5 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'B(x)', limits: [-0.05, 1.1] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$B(x)$', limits: [-0.05, 1.1] } },
       ),
     [curves, p.sum, p.recursion, q, j, t],
   )
@@ -95,19 +95,12 @@ export function BSplineBasis() {
       width="fill"
       height="auto"
       title="The B-spline basis and its recursion"
-      caption={
-        <>
-          The B-splines of the chosen degree on knots at 0 and 1 (each repeated degree + 1 times) and the interior
-          knots, which can be dragged. The highlighted function B with index j is the sum of the two dashed terms: the
-          degree q − 1 functions Bⱼ and Bⱼ₊₁, each multiplied by a linear ramp. Each function is nonzero over at most q
-          + 1 knot intervals, and the functions always sum to 1 between 0 and 1.
-        </>
-      }
+      caption="The B-splines (grey) of the chosen degree $q$ on knots at 0 and 1 (each repeated $q + 1$ times) and the interior knots, whose vertical lines can be dragged. The highlighted function $B_{j,q}$ (orange) is the sum of the two dashed terms (green and amber): the degree $q - 1$ functions $B_{j,q-1}$ and $B_{j+1,q-1}$, each multiplied by a linear ramp. Each function is nonzero over at most $q + 1$ knot intervals, and the functions always sum to 1 between 0 and 1 (dashed ink)."
       controls={
         <>
-          <Choice label="degree q" value={p.degree} options={DEGREES} onChange={(v) => set({ degree: v })} />
+          <Choice label="degree $q$" value={p.degree} options={DEGREES} onChange={(v) => set({ degree: v })} />
           <NumberField
-            label="highlighted function j"
+            label="highlighted function $j$"
             integer
             value={j}
             onChange={(v) => set({ j: v })}
@@ -115,7 +108,7 @@ export function BSplineBasis() {
             max={size - 1}
           />
           <NumberField
-            label="interior knots K"
+            label="interior knots $K$"
             integer
             value={knots.length}
             onChange={(k) => setKnots(even(k))}

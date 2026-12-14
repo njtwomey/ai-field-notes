@@ -106,7 +106,7 @@ export function QuantileFan() {
               ]
             : []),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-1, 6.5] } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$', limits: [-1, 6.5] } },
       )
     },
     [run, summary, truth, level, t],
@@ -119,11 +119,11 @@ export function QuantileFan() {
       width="fill"
       height="auto"
       title="A fan of linear quantile regressions"
-      caption={`${n} points with mean 1 + 2x and Gaussian noise whose standard deviation grows from ${formatNumber(base)} at x = 0 to ${formatNumber(base + growth)} at x = 1. Each grey line is a linear quantile regression at one of the levels 0.1, 0.2, …, 0.9, fitted separately by linear programming; the orange line is the level you choose and the dashed line its true conditional quantile. The fan opens to the right because the spread grows. Diamonds mark where two neighbouring fitted levels, at steps of 0.05, cross inside the data range: there the fitted 0.6-quantile, say, lies below the fitted 0.55-quantile, which no distribution allows. Crossings gather near x = 0, where the true quantiles are close together, and at the ends of the range, where few points pin each line; more points or wider spacing between levels make them rarer.${status}`}
+      caption={`${n} points with mean $1 + 2x$ and Gaussian noise whose standard deviation grows from ${formatNumber(base)} at $x = 0$ to ${formatNumber(base + growth)} at $x = 1$. Each grey line is a linear quantile regression at one of the levels 0.1, 0.2, …, 0.9, fitted separately by linear programming; the orange line is the level you choose and the dashed ink line its true conditional quantile. The fan opens to the right because the spread grows. Ink diamonds mark where two neighbouring fitted levels, at steps of 0.05, cross inside the data range: there the fitted 0.6-quantile, say, lies below the fitted 0.55-quantile, which no distribution allows. Crossings gather near $x = 0$, where the true quantiles are close together, and at the ends of the range, where few points pin each line; more points or wider spacing between levels make them rarer.${status}`}
       controls={
         <>
           <NumberField
-            label="quantile level τ"
+            label="quantile level $\tau$"
             value={tau}
             onChange={(v) => set({ tau: v })}
             min={0.05}
@@ -141,7 +141,7 @@ export function QuantileFan() {
             ladder={[20, 60, 120]}
           />
           <NumberField
-            label="noise at x = 0"
+            label="noise at $x = 0$"
             value={base}
             onChange={(v) => set({ base: v })}
             min={0.02}

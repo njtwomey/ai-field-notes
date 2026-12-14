@@ -82,11 +82,11 @@ export function SolverAccuracy() {
       width="fill"
       height="auto"
       title="Normal equations against QR and the SVD"
-      caption={`Each solver fits y = 1 + t + … + tᵏ exactly at ${values.n} equally spaced points, so every true coefficient is 1 and any error is rounding. The monomial columns 1, t, …, tᵏ grow more alike as k rises, and the condition number of X grows about fivefold per degree on [0, 1]. Forming XᵀX squares it: the normal-equations error tracks ε·cond(X)² and reaches 100% near k = 12, while QR and the SVD track ε·cond(X) and keep seven digits there. Drag the vertical line to read one degree. Centring the inputs on [−1, 1] makes the columns less alike and delays the collapse.`}
+      caption={`Each solver fits $y = 1 + t + \\dots + t^k$ exactly at ${values.n} equally spaced points, so every true coefficient is 1 and any error is rounding. The monomial columns $1, t, \\dots, t^k$ grow more alike as $k$ rises, and the condition number of $X$ grows about fivefold per degree on $[0, 1]$. Forming $X^\\top X$ squares it: the normal-equations error (blue) tracks $\\varepsilon \\, \\mathrm{cond}(X)^2$ (dashed grey) and reaches 100% near $k = 12$, while QR (orange) and the SVD (dashed green) track $\\varepsilon \\, \\mathrm{cond}(X)$ (dotted grey) and keep seven digits there. Drag the vertical line to read one degree; ink diamonds mark the three errors there. Centring the inputs on $[-1, 1]$ makes the columns less alike and delays the collapse.`}
       controls={
         <>
           <NumberField
-            label="samples n"
+            label="samples $n$"
             integer
             value={values.n}
             onChange={(v) => set({ n: v })}
@@ -96,7 +96,7 @@ export function SolverAccuracy() {
             ladder={[20, 50, 100, 200, 400]}
           />
           <NumberField
-            label="degree k"
+            label="degree $k$"
             integer
             value={values.degree}
             onChange={(v) => set({ degree: v })}
@@ -104,7 +104,7 @@ export function SolverAccuracy() {
             max={MAX_DEGREE}
             step={1}
           />
-          <Toggle label="centre inputs on [−1, 1]" value={values.centred} onChange={(v) => set({ centred: v })} />
+          <Toggle label="centre inputs on $[-1, 1]$" value={values.centred} onChange={(v) => set({ centred: v })} />
         </>
       }
       readouts={[

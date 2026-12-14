@@ -426,8 +426,8 @@ const spaceOptions = (fig: Figure) => ({
   figure: fig,
   aspect: 'equal' as const,
   legend: false,
-  x: { label: 'x₁', limits: RANGE },
-  y: { label: 'x₂', limits: RANGE },
+  x: { label: '$x_1$', limits: RANGE },
+  y: { label: '$x_2$', limits: RANGE },
 })
 
 /**
@@ -665,9 +665,9 @@ export function TreeBuild({ index = 'kd' }: { index?: TreeKind }) {
       caption={
         <>
           The space and its tree, one dot per node. Each step splits one node, breadth first: the node is ringed in the
-          tree with its path from the root, its region is shaded in the space, and its two children (and the points sent
-          to each) take the two colours. The finished tree is drawn faintly from the start, and nodes darken as their
-          parent is split. Below the space: why this split was made.{' '}
+          tree with its path from the root, its region is shaded blue in the space, and its two children (and the points
+          sent to each) are blue and orange. The finished tree is drawn faintly from the start, and nodes darken as
+          their parent is split. Below the space: why this split was made.{' '}
           {kind === 'kd'
             ? 'The k-d regions tile the plane: every point of space lies in exactly one leaf.'
             : kind === 'ball'
@@ -842,14 +842,14 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Searching the tree: exact k-NN by branch and bound"
+      title="Searching the tree: exact $k$-NN by branch and bound"
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
           <TreeControls values={values} set={set} />
           <ControlPanel title="2 · search">
             <NumberField
-              label="k"
+              label="$k$"
               value={k}
               onChange={(v) => set({ k: v })}
               min={1}
@@ -884,11 +884,11 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
       caption={
         <>
           The space and its tree. Each step visits one node, nearer child first, along the ringed node&apos;s path from
-          the root. A scanned leaf (colour 1{kind === 'kd' ? ', its region shaded' : ''}) adds its points to the
-          candidates, and the dashed circle around the query is the k-th best distance so far. A node is pruned (colour
-          2, dashed) when its lower bound, the distance from the query to the node&apos;s {boundName} (bold), already
-          exceeds that circle; its whole subtree is skipped and stays faint in the tree. Below the space: the reason for
-          this step. Drag the query; hover a node of the tree to outline its region.
+          the root. A scanned leaf (blue{kind === 'kd' ? ', its region shaded' : ''}) adds its points to the candidates,
+          and the dashed ink circle around the query is the k-th best distance so far. A node is pruned (orange, dashed)
+          when its lower bound, the distance from the query to the node&apos;s {boundName} (bold ink), already exceeds
+          that circle; its whole subtree is skipped and stays faint in the tree. Below the space: the reason for this
+          step. Drag the query; hover a node of the tree to outline its region.
         </>
       }
     >

@@ -83,8 +83,8 @@ export function FamilyEffects() {
       }))
       return cartesian([lines([...observed, ...fitted])], {
         figure: fig,
-        x: { label: 'level k', limits: [0.8, 2.2], ticks: { interval: 1 } },
-        y: { label: 'effect of x on the level-k comparison' },
+        x: { label: 'level $k$', limits: [0.8, 2.2], ticks: { interval: 1 } },
+        y: { label: 'effect of $x$ on the level-$k$ comparison' },
       })
     },
     [effects, fits, colours],
@@ -97,7 +97,7 @@ export function FamilyEffects() {
         x: [0, 1, 2].map((k) => k + 1 + (g === 0 ? -0.2 : 0.2)),
         height: [0, 1, 2].map((k) => counts[g][k] / total[g]),
         width: 0.36,
-        name: `x = ${g} observed`,
+        name: `$x = ${g}$ observed`,
         colour: g === 0 ? t.tab3 : t.tab4,
         opacity: 0.85,
       }))
@@ -139,7 +139,7 @@ export function FamilyEffects() {
       height="auto"
       title="Which binary comparison has a constant effect"
       caption={
-        <MathText text="A binary covariate $x \in \set{0, 1}$ and three ordered classes, given as a table of counts. Left: the observed effect of $x$ on each family's level-$k$ comparison, on the scale of that family's slope $w$ (solid), and the shared slope fitted by maximum likelihood (dashed). A family fits the table exactly when its two level effects are equal. Right: the observed class proportions of each group and the fitted probabilities of the chosen family (diamonds). The presets are tables on which one family fits exactly; the counts can be edited, and the multiplier scales every count, which multiplies each deviance and leaves the effects unchanged." />
+        <MathText text="A binary covariate $x \in \set{0, 1}$ and three ordered classes, given as a table of counts. Left: the observed effect of $x$ on each family's level-$k$ comparison, on the scale of that family's slope $w$ (solid), and the shared slope fitted by maximum likelihood (dashed). A family fits the table exactly when its two level effects are equal. Right: the observed class proportions of each group (amber bars for $x = 0$, pink for $x = 1$) and the fitted probabilities of the chosen family (diamonds). The presets are tables on which one family fits exactly; the counts can be edited, and the multiplier scales every count, which multiplies each deviance and leaves the effects unchanged." />
       }
       controls={
         <>
@@ -155,12 +155,12 @@ export function FamilyEffects() {
             options={FAMILY_OPTIONS}
             onChange={(f) => set({ family: f })}
           />
-          {cellField('a1', 'x = 0, class 1')}
-          {cellField('a2', 'x = 0, class 2')}
-          {cellField('a3', 'x = 0, class 3')}
-          {cellField('b1', 'x = 1, class 1')}
-          {cellField('b2', 'x = 1, class 2')}
-          {cellField('b3', 'x = 1, class 3')}
+          {cellField('a1', '$x = 0$, class 1')}
+          {cellField('a2', '$x = 0$, class 2')}
+          {cellField('a3', '$x = 0$, class 3')}
+          {cellField('b1', '$x = 1$, class 1')}
+          {cellField('b2', '$x = 1$, class 2')}
+          {cellField('b3', '$x = 1$, class 3')}
           <NumberField
             label="counts ×"
             value={v.scale}

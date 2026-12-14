@@ -106,7 +106,7 @@ export function RansacTrials() {
             ].filter((p) => p.x.length > 0),
           ),
         ],
-        { figure: fig, x: { label: 'x', limits: X_LIMITS }, y: { label: 'y', limits: Y_LIMITS } },
+        { figure: fig, x: { label: '$x$', limits: X_LIMITS }, y: { label: '$y$', limits: Y_LIMITS } },
       )
     },
     [data, trial, threshold, ols, run, last, t],
@@ -120,7 +120,7 @@ export function RansacTrials() {
       height="auto"
       title="RANSAC, one trial at a time"
       playback={walk}
-      caption={`Fifty points from omai's linearOutliers generator: inliers on y = 2 + 1.5x (dashed) with noise of standard deviation 1, and a fraction of outliers 15 units away, shifted up, at high leverage below the line on the right, or half of each. omai's ransacAlgorithm draws two points per trial (ink diamonds) and counts the points within the threshold of the line through them (blue band and blue points). Green is the trial with the most inliers so far; at the last frame the ink line is least squares refitted to that trial's inliers. The run stops once enough trials have been made for probability p of at least one all-inlier pair, given the best inlier fraction so far. With the defaults (20 outliers, threshold 2, p = 0.99, seed 1) least squares has slope −0.02. Trials 1 to 7 each contain an outlier. Trial 8 draws two clean points close together, and its line has slope 2.55 and only 10 inliers. Trial 9 draws two clean points far apart and gets 27 inliers, which cuts the trials needed from 93 to 14. The refit has slope 1.51 and intercept 2.04.`}
+      caption={`Fifty points from omai's linearOutliers generator: inliers on $y = 2 + 1.5x$ (dashed grey) with noise of standard deviation 1, and a fraction of outliers 15 units away, shifted up, at high leverage below the line on the right, or half of each. omai's ransacAlgorithm draws two points per trial (ink diamonds) and counts the points within the threshold of the line through them (blue band and blue points). Green is the trial with the most inliers so far; at the last frame the ink line is least squares refitted to that trial's inliers. The run stops once enough trials have been made for probability $p$ of at least one all-inlier pair, given the best inlier fraction so far. With the defaults (20 outliers, threshold 2, $p = 0.99$, seed 1) least squares (orange) has slope −0.02. Trials 1 to 7 each contain an outlier. Trial 8 draws two clean points close together, and its line has slope 2.55 and only 10 inliers. Trial 9 draws two clean points far apart and gets 27 inliers, which cuts the trials needed from 93 to 14. The refit has slope 1.51 and intercept 2.04.`}
       controls={
         <>
           <Player controller={walk} stamp={(f) => `trial ${f + 1}`} />
@@ -154,7 +154,7 @@ export function RansacTrials() {
             ladder={[10, 50, 100, 500]}
           />
           <NumberField
-            label="stop probability p"
+            label="stop probability $p$"
             value={stop}
             onChange={(v) => set({ stop: v })}
             min={0.5}

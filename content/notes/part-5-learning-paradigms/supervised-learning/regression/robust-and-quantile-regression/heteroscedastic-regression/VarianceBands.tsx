@@ -84,7 +84,7 @@ export function VarianceBands() {
           ]),
           points([{ name: 'data', x: result.train.x, y: result.train.y, colour: t.tab0, size: 4, opacity: 0.7 }]),
         ],
-        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y' } },
+        { figure: fig, x: { label: '$x$', limits: [0, 1] }, y: { label: '$y$' } },
       ),
     [result, sd, t],
   )
@@ -96,7 +96,7 @@ export function VarianceBands() {
       width="fill"
       height="auto"
       title="Modelling the variance as well as the mean"
-      caption={`${n} points with mean 1 + 2x and Gaussian noise of standard deviation 0.15·exp(${formatNumber(growth)}x), so the log-variance is linear in x. Orange: least squares with one residual variance, giving a band of constant width. Green: the mean and the log-variance fitted jointly by maximum likelihood (omai's heteroscedasticRegressor), giving a band that widens with x. The dashed lines are the true 5% and 95% quantiles. Coverage is measured on 4000 new points, separately for x below and above 0.5: the constant band is too wide on the left and too narrow on the right, though it covers about 90% overall. The modelled band's own coverage moves by a few points from seed to seed, because 150 points estimate the variance less precisely than the mean.`}
+      caption={`${n} points (blue) with mean $1 + 2x$ and Gaussian noise of standard deviation $0.15\\exp(${formatNumber(growth)}x)$, so the log-variance is linear in $x$. Orange: least squares with one residual variance, giving a band of constant width. Green: the mean and the log-variance fitted jointly by maximum likelihood (omai's heteroscedasticRegressor), giving a band that widens with $x$. The dashed ink lines are the true 5% and 95% quantiles. Coverage is measured on 4000 new points, separately for $x$ below and above 0.5: the constant band is too wide on the left and too narrow on the right, though it covers about 90% overall. The modelled band's own coverage moves by a few points from seed to seed, because ${n} points estimate the variance less precisely than the mean.`}
       controls={
         <>
           <NumberField

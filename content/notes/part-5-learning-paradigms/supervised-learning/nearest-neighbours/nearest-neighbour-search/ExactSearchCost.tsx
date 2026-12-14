@@ -66,7 +66,7 @@ export function ExactSearchCost() {
         ],
         {
           figure: fig,
-          x: { label: 'dimension d', limits: [DIMS[0], DIMS[DIMS.length - 1]] },
+          x: { label: 'dimension $d$', limits: [DIMS[0], DIMS[DIMS.length - 1]] },
           y: { label: 'share of points measured', scale: 'log', limits: [0.001, 1.5] },
         },
       ),
@@ -78,11 +78,11 @@ export function ExactSearchCost() {
       width="fill"
       height="auto"
       title="Exact search: how much of the data a tree query measures"
-      caption="Each curve is the mean share of the n stored points whose distance an exact k-nearest-neighbour query computes, over 50 queries drawn like the data, for omai-engine's k-d tree and ball tree (leaves of 10 points); a brute-force scan measures every point (dashed). Uniform data in the unit cube: the trees measure 1 to 2% of the points in 2 dimensions and almost all of them by 16 to 20, where a scan is as good and simpler. Data on a 2-D plane inside the cube: the trees keep pruning in every dimension, because what matters is the intrinsic dimension of the data, not the number of coordinates."
+      caption="Each curve is the mean share of the $n$ stored points whose distance an exact $k$-nearest-neighbour query computes, over 50 queries drawn like the data, for omai-engine's k-d tree (blue) and ball tree (orange), with leaves of 10 points; a brute-force scan measures every point (dashed grey). Uniform data in the unit cube: the trees measure 1 to 2% of the points in 2 dimensions and almost all of them by 16 to 20, where a scan is as good and simpler. Data on a 2-D plane inside the cube: the trees keep pruning in every dimension, because what matters is the intrinsic dimension of the data, not the number of coordinates."
       controls={
         <>
           <NumberField
-            label="stored points n"
+            label="stored points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={200}
@@ -92,7 +92,7 @@ export function ExactSearchCost() {
             ladder={[500, 2000, 8000]}
           />
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={1}

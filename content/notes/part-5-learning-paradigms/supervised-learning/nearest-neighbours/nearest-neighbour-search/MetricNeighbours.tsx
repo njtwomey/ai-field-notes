@@ -73,7 +73,7 @@ export function MetricNeighbours() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: BOX }, y: { label: 'x₂', limits: BOX } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: BOX }, y: { label: '$x_2$', limits: BOX } },
       )
     },
     [data, field, k, t],
@@ -84,12 +84,12 @@ export function MetricNeighbours() {
       width="fill"
       height="auto"
       title="The same query under five distances"
-      caption="Two classes of 120 points share a correlated covariance. Drag the query (the handle); its k nearest points are the ink diamonds, and the ink curve is the set of points at the k-th distance, the ball that holds them. Euclidean balls are discs, Manhattan balls diamonds and Chebyshev balls squares. The cosine distance ignores length, so its ball is a wedge from the origin and the neighbours can lie far from the query. The Mahalanobis ball is an ellipse stretched along the direction in which the data vary most, so it reaches along the cloud rather than across it. The readout counts the neighbours shared with the Euclidean answer."
+      caption="Two classes of 120 points share a correlated covariance. Drag the query (the handle); its $k$ nearest points are the ink diamonds, and the ink curve is the set of points at the $k$-th distance, the ball that holds them. Euclidean balls are discs, Manhattan balls diamonds and Chebyshev balls squares. The cosine distance ignores length, so its ball is a wedge from the origin and the neighbours can lie far from the query. The Mahalanobis ball is an ellipse stretched along the direction in which the data vary most, so it reaches along the cloud rather than across it. The readout counts the neighbours shared with the Euclidean answer."
       controls={
         <>
           <Select label="distance" value={metric} options={METRICS} onChange={(v) => set({ metric: v })} />
           <NumberField
-            label="neighbours k"
+            label="neighbours $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}
