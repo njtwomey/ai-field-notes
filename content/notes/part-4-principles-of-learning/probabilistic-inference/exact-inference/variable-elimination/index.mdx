@@ -12,6 +12,7 @@ updated: 2026-09-27
 ---
 
 import { EliminationSteps } from './EliminationSteps'
+import { NetworkInferenceWalkthrough } from './NetworkInferenceWalkthrough'
 
 <Definition>
 Variable elimination computes a marginal $p(\xvec_Q)$ of a distribution given as a product of factors,
@@ -69,6 +70,17 @@ $$
 
 The direct sum has four terms, each a product of three numbers. Here the saving is small. It grows exponentially with
 the number of variables.
+
+Add two neighbours who may call on hearing the alarm, $J$ and $M$, as children of $A$, with
+$p(J = 1 \mid A) = 0.90, 0.05$ and $p(M = 1 \mid A) = 0.70, 0.01$ for $A = 1, 0$. Both call, so the query is
+$p(B = 1 \mid J = 1, M = 1)$. Fixing the evidence turns $p(J \mid A)$ and $p(M \mid A)$ into factors of $A$ alone.
+Eliminating $E$ forms a factor $\tau_E(B, A)$; eliminating $A$ then multiplies $\tau_E$ with both evidence factors and
+leaves $\tau_A(B)$. Multiplying by $p(B)$ and normalising gives $p(B = 1 \mid J = 1, M = 1) = 0.284$. The figure steps
+through these tables for any evidence, query and order. It also runs
+<NoteLink to="belief-propagation">belief propagation</NoteLink> on the same network, which sends one message each way
+along every edge and gives every posterior marginal at once.
+
+<NetworkInferenceWalkthrough />
 
 ## Cost and the induced width
 
