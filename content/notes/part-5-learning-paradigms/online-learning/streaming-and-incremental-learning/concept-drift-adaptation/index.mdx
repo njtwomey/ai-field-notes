@@ -78,7 +78,7 @@ motivates adaptive memory.
 The same trade-off governs learning rates. <NoteLink to="online-gradient-descent" /> with a constant step size is a form
 of exponential forgetting; steps that decay as $1/\sqrt{t}$ or $1/t$ give an ever-longer memory and stop tracking. For
 least squares, the <NoteLink to="recursive-least-squares-filter">recursive least squares (RLS) filter</NoteLink> applies
-the factor $\lambda$ to the normal equations.
+the factor $\lambda$ to the <NoteLink to="linear-regression">normal equations</NoteLink>.
 
 ## Detect, then adapt: ADWIN
 
@@ -157,4 +157,5 @@ accurate <Cite id="hulten2001" />.
 - **Resetting on false alarms.** Each reset throws away data. With many streams or features monitored at once, correct
   $\delta$ for <NoteLink to="multiple-testing">multiple testing</NoteLink> or the model will be reset constantly.
 - **Evaluating with a random split.** A shuffled test set hides drift. Evaluate prequentially: predict each example
-  before training on it, and report the error over a sliding window or with a fading factor <Cite id="gama2014" />.
+  before training on it, and report the error over a sliding window or with a
+  <NoteLink to="evaluating-learners-on-data-streams">fading factor</NoteLink> <Cite id="gama2014" />.

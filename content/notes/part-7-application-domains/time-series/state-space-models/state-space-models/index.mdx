@@ -12,10 +12,10 @@ updated: 2026-10-12
 ---
 
 <Definition>
-A **state-space model** describes a time series $\xvec_1, \dots, \xvec_T$ through an unobserved state $\zvec_t$. The
-state follows a Markov transition $p(\zvec_t \mid \zvec_{t-1})$, and each observation depends only on the current
-state through $p(\xvec_t \mid \zvec_t)$. Inference recovers the state from the observations: **filtering** computes
-$p(\zvec_t \mid \xvec_{1:t})$ and **smoothing** computes $p(\zvec_t \mid \xvec_{1:T})$.
+A **state-space model** describes a <NoteLink to="time-series">time series</NoteLink> $\xvec_1, \dots, \xvec_T$ through
+an unobserved state $\zvec_t$. The state follows a Markov transition $p(\zvec_t \mid \zvec_{t-1})$, and each observation
+depends only on the current state through $p(\xvec_t \mid \zvec_t)$. Inference recovers the state from the observations:
+**filtering** computes $p(\zvec_t \mid \xvec_{1:t})$ and **smoothing** computes $p(\zvec_t \mid \xvec_{1:T})$.
 </Definition>
 
 ## What it is for

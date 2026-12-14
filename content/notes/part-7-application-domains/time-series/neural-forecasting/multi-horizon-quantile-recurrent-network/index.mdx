@@ -47,13 +47,15 @@ point forecast. Stock decisions depend on quantiles: an order that covers demand
 quantile of demand. The inputs have three kinds:
 
 - **history-only covariates** $\xvec^{(h)}_{1:t}$, known only up to the forecast creation time, such as past demand;
-- **known future covariates** $\xvec^{(f)}_{t+1:t+K}$, such as calendar features, holidays and planned promotions;
+- **<NoteLink to="forecasting-setups">known future covariates</NoteLink>** $\xvec^{(f)}_{t+1:t+K}$, such as calendar
+  features, holidays and planned promotions;
 - **static covariates** $\xvec^{(s)}$, attributes of the series such as its product category.
 
 One network is fitted to all series, so a new product with little history borrows patterns from the others.
 
-MQ-RNN combines three ideas: sequence-to-sequence networks for the temporal structure, quantile regression for the
-output distribution, and the direct multi-horizon strategy for producing several steps at once.
+MQ-RNN combines three ideas: sequence-to-sequence networks for the temporal structure,
+<NoteLink to="quantile-regression">quantile regression</NoteLink> for the output distribution, and the direct
+multi-horizon strategy for producing several steps at once.
 
 ## Quantile loss
 

@@ -16,16 +16,18 @@ import { TabularDataVisualizer } from './TabularDataVisualizer'
 <Definition>
 **Tabular data** is structured information arranged in rows of heterogeneous, mixed-type columns where individual
 features possess distinct physical measurement scales, marginal distributions, and semantics. Unlike perceptual
-modalities, tabular datasets lack spatial or temporal grid symmetries, exhibiting permutation invariance across columns
-and requiring fundamentally different feature representations for tree-based ensembles versus deep neural networks.
+modalities, tabular datasets lack spatial or temporal grid
+symmetries, exhibiting permutation invariance across columns and requiring fundamentally different feature
+representations for tree-based ensembles versus deep neural networks.
 </Definition>
 
 Tabular records are the economic engine of industrial machine learning—powering credit scoring, fraud prevention,
 medical diagnostics, demand forecasting, and recommendation ranking. Despite the triumph of deep learning in vision and
-language, tabular data has long resisted deep learning dominance. Tree-based ensembles (such as XGBoost, LightGBM, and
-CatBoost) routinely match or outperform complex neural networks on tabular benchmarks. Understanding how to represent
-tabular features—whether via rank-based splits or continuous column tokenization—is essential to building performant
-tabular systems <Cite id="grinsztajn2022, gorishniy2021, gorishniy2022" />.
+language, tabular data has long resisted deep learning dominance. Tree-based ensembles (such as
+<Gloss name="xgboost" />, LightGBM, and CatBoost) routinely match or outperform complex neural networks on
+<NoteLink to="tabular-benchmark-datasets">tabular benchmarks</NoteLink>. Understanding how to represent tabular
+features—whether via rank-based splits or continuous column tokenization—is essential to building performant tabular
+systems <Cite id="grinsztajn2022, gorishniy2021, gorishniy2022" />.
 
 <TabularDataVisualizer />
 
@@ -33,10 +35,10 @@ tabular systems <Cite id="grinsztajn2022, gorishniy2021, gorishniy2022" />.
 
 Tabular datasets possess mathematical properties that distinguish them from vision, audio, and language:
 
-1. **Permutation equivariance of columns**: In computer vision, neighboring pixels share spatial translation
-   equivariance; in language, tokens share sequential grammar. In tabular data, there is no natural spatial or temporal
-   distance between column $j$ and column $k$. Reordering columns via permutation matrix $\mathbf{P} \mathbf{x}$
-   preserves all underlying semantic information.
+1. **Permutation equivariance of columns**: In <NoteLink to="computer-vision">computer vision</NoteLink>, neighboring
+   pixels share spatial translation equivariance; in language, tokens share sequential grammar. In tabular data, there
+   is no natural spatial or temporal distance between column $j$ and column $k$. Reordering columns via permutation
+   matrix $\mathbf{P} \mathbf{x}$ preserves all underlying semantic information.
 2. **Axis-aligned coordinate geometry**: Tabular decisions are predominantly governed by single-feature threshold cuts
    (e.g. `Income < $30,000` or `CreditScore > 720`). Leo Breiman and Léo Grinsztajn et al. established that decision
    trees split along single coordinate axes with piecewise step functions, aligning naturally with tabular coordinate
@@ -46,7 +48,7 @@ Tabular datasets possess mathematical properties that distinguish them from visi
    approximate diagonal decision boundaries without hundreds of deep staircase splits. In contrast, neural networks are
    rotation-invariant.
 
-| Inductive Geometric Property | Decision Trees (GBDT) | Deep Neural Networks (MLP / Transformer) |
+| Inductive Geometric Property | <NoteLink to="decision-tree">Decision Trees</NoteLink> (GBDT) | Deep Neural Networks (<Gloss name="mlp" /> / Transformer) |
 | :--- | :--- | :--- |
 | **Separating Hyperplane Geometry** | Piecewise orthogonal cuts: $\mathbb{I}(x_j < \tau)$ along individual coordinates | Continuous, curved manifolds: $\sigma(\mathbf{w}^\top \mathbf{x} + b)$ |
 | **Rotational Transformation ($\mathbf{R}\mathbf{x}$)** | **Highly vulnerable**: Requires hundreds of deep staircase splits to model diagonal boundaries | **Invariant**: Linear layers rotate coordinates effortlessly via orthogonal weight matrices |
@@ -65,15 +67,15 @@ A single tabular row $\mathbf{x} = (x_1, \dots, x_D)$ typically combines fundame
 
 ## Preprocessing for trees and for networks
 
-Because decision trees and neural networks operate with contrasting inductive biases, optimal tabular preprocessing
-diverges sharply across model families <Cite id="grinsztajn2022" />:
+Because decision trees and neural networks operate with contrasting <NoteLink to="inductive-bias">inductive
+biases</NoteLink>, optimal tabular preprocessing diverges sharply across model families <Cite id="grinsztajn2022" />:
 
 | Preprocessing Dimension | Gradient Boosted Decision Trees (GBDT) | Deep Neural Networks (MLP, FT-Transformer) |
 | :--- | :--- | :--- |
-| **Numerical Scaling** | **Completely invariant**: Rank-based split finding is unaffected by scaling, power transforms, or monotonic shifts. | **Critical requirement**: Un-normalized continuous features cause gradient explosion; requires Quantile or Yeo-Johnson transforms. |
+| **Numerical Scaling** | **Completely invariant**: Rank-based split finding is unaffected by scaling, <NoteLink to="power-transforms">power transforms</NoteLink>, or monotonic shifts. | **Critical requirement**: Un-normalized continuous features cause gradient explosion; requires Quantile or Yeo-Johnson transforms. |
 | **Outlier Robustness** | **Immune**: An extreme outlier only affects a single leaf bucket boundary without pulling weights. | **Vulnerable**: Outliers generate massive loss gradients, destabilizing batch normalization and optimization. |
-| **Missing Values** | **Native handling**: Evaluates optimal default split direction (left vs right) during training. | **Imputation required**: Missing values must be imputed (mean, median, iterative) alongside explicit missingness indicator masks. |
-| **Categoricals** | **Native histogram sorting**: LightGBM sorts categories by target statistics; CatBoost computes ordered target encodings. | **Tokenization required**: High-cardinality categories require dense entity embedding lookups or target encoding. |
+| **Missing Values** | **Native handling**: Evaluates optimal default split direction (left vs right) during training. | **Imputation required**: Missing values must be imputed (mean, median, iterative) alongside explicit <NoteLink to="encoding-missingness">missingness indicator</NoteLink> masks. |
+| **Categoricals** | **Native histogram sorting**: LightGBM sorts categories by target statistics; CatBoost computes ordered <NoteLink to="categorical-encoding">target encodings</NoteLink>. | **Tokenization required**: High-cardinality categories require dense entity embedding lookups or target encoding. |
 
 ## Column embeddings
 
@@ -96,7 +98,8 @@ Yury Gorishniy et al. proved that standard scalar linear projections $\mathbf{e}
 severely cripple neural networks on tabular data because linear projections cannot represent multi-modal or
 non-monotonic target relationships <Cite id="gorishniy2022" />.
 
-To unlock neural expressivity, FT-Transformer deploys **Piecewise Linear Embeddings (PLE)** or **Periodic Embeddings**:
+To unlock neural expressivity, FT-Transformer deploys **Piecewise Linear Embeddings (PLE)** or
+**<NoteLink to="numeric-encoding">Periodic Embeddings</NoteLink>**:
 
 1. **Piecewise linear embeddings (PLE)**: The continuous feature range is partitioned into $K$ quantiles with boundary
    knots $T_1 < T_2 < \dots < T_K$. The feature $x_j$ is encoded as a $K$-dimensional vector of linear interpolation
@@ -131,14 +134,15 @@ non-linear feature interactions without manual polynomial expansion.
    Gaussian power transforms for XGBoost or LightGBM pipelines; decision tree split finding is strictly rank-based and
    entirely invariant to monotonic transforms.
 2. **One-hot dimensionality explosion in neural networks**: Converting high-cardinality categorical variables
-   ($> 10,000$ levels) into one-hot vectors, creating massive, ultra-sparse weight matrices that exhaust GPU VRAM;
-   high-cardinality levels require dense entity embeddings ($d \approx \min(50, \lfloor C_j^{0.5} \rfloor)$).
-3. **Imposing spatial order via 1D convolutions**: Passing tabular vectors directly into 1D convolutional neural
-   networks; 1D CNNs assume adjacent columns share local translation invariance, which is physically meaningless in
-   tabular data.
-4. **Target leakage through global categorical encoding**: Computing mean target encodings across the full dataset prior
-   to train-test splitting; target statistics must be computed strictly inside cross-validation training folds to
-   prevent severe out-of-fold generalization collapse.
+   ($> 10,000$ levels) into one-hot vectors, creating massive, ultra-sparse weight matrices that exhaust
+   <Gloss name="gpu" /> VRAM; high-cardinality levels require dense <NoteLink to="category-embeddings">entity
+   embeddings</NoteLink> ($d \approx \min(50, \lfloor C_j^{0.5} \rfloor)$).
+3. **Imposing spatial order via 1D convolutions**: Passing tabular vectors directly into 1D
+   <Gloss name="cnn">convolutional neural networks</Gloss>; 1D CNNs assume adjacent columns share local translation
+   invariance, which is physically meaningless in tabular data.
+4. **Target leakage through global categorical encoding**: Computing <NoteLink to="mean-target-encoding">mean target
+   encodings</NoteLink> across the full dataset prior to train-test splitting; target statistics must be computed
+   strictly inside cross-validation training folds to prevent severe out-of-fold generalization collapse.
 5. **Ignoring missingness indicators**: Imputing missing values with column medians without adding a corresponding
    binary missingness indicator column $\mathbb{I}(x_j = \text{null})$; the fact that a field was missing is frequently
    more predictive than the imputed value itself.

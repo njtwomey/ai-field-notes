@@ -14,18 +14,19 @@ updated: 2026-10-11
 import { AgentEnvironmentsVisualizer } from './AgentEnvironmentsVisualizer'
 
 <Definition>
-An **agent environment** is an interactive, open-ended Partially Observable Markov Decision Process (POMDP)
-$\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{O}, \mathcal{P}, \mathcal{R}, \Omega \rangle$ where
-observation space $\mathcal{O}$ comprises structured multimodal representations (DOM trees, accessibility trees,
-terminal streams, GUI screenshots, or 3D sensor scans) and action space $\mathcal{A}$ comprises programmatic tool
-invocations (browser operations, bash shell commands, Python scripts, or robotic actuators)
-<Cite id="zhou2023webarena" />.
+An **agent environment** is an interactive, open-ended <Gloss name="pomdp">Partially Observable Markov Decision Process
+(POMDP)</Gloss> $\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{O}, \mathcal{P}, \mathcal{R}, \Omega \rangle$
+where observation space $\mathcal{O}$ comprises structured <NoteLink to="multimodal-representations">multimodal
+representations</NoteLink> (DOM trees, accessibility trees, terminal streams, GUI screenshots, or 3D sensor scans) and
+action space $\mathcal{A}$ comprises programmatic tool invocations (browser operations, bash shell commands, Python
+scripts, or robotic actuators) <Cite id="zhou2023webarena" />.
 </Definition>
 
 ## What these environments test
 
-Unlike static language modeling or code generation benchmarks (such as HumanEval or MMLU), agent environments evaluate
-autonomous foundation models in closed-loop interactive systems:
+Unlike static language modeling or code generation benchmarks (such as HumanEval or <Gloss name="mmlu" />), agent
+environments evaluate autonomous <NoteLink to="foundation-models">foundation models</NoteLink> in closed-loop
+interactive systems:
 
 1. **Grounded tool use and API calling**: The agent must translate natural language instructions (e.g., "Find the
    cheapest direct flight from London to Tokyo departing next Friday and send a confirmation email") into syntactically
@@ -39,7 +40,7 @@ autonomous foundation models in closed-loop interactive systems:
    hallucinating progress.
 4. **End-to-end state verification**: Evaluation is determined by verifiable side-effects on the external environment
    (e.g. verifying a row exists in a database, a file is written with correct permissions, or a robot grasped an
-   object), eliminating subjective LLM-as-a-judge scoring.
+   object), eliminating subjective <Gloss name="llmaaj" /> scoring.
 
 ## Catalogue
 
@@ -76,7 +77,7 @@ operating systems:
 ### Habitat
 Developed by Meta AI <Cite id="savva2019habitat" /> for embodied visual navigation and mobile robotics:
 - **Extreme simulation throughput**: Leverages highly optimized C++ OpenGL rendering engines to render photorealistic 3D
-  scans of real homes (Matterport3D, Gibson) at over $10{,}000\text{ FPS}$ per GPU.
+  scans of real homes (Matterport3D, Gibson) at over $10{,}000\text{ FPS}$ per <Gloss name="gpu" />.
 - **Embodied challenges**: Evaluates PointNav (navigating to coordinate targets without a prior map), ObjectNav (finding
   target object categories like "sofa" or "sink"), and Habitat 2.0 / 3.0 mobile manipulation (tidy-up challenges with
   robot arms and human avatars).
@@ -107,10 +108,10 @@ obs, reward, terminated, info = env.step(action)
 
 ## Known problems and limitations
 
-1. **Security and destructive side-effects**: Empowering autonomous LLMs with bash access, file writing, or web
-   credentials carries extreme security risks (prompt injection vulnerabilities, unauthorized data deletion, or
-   unintended financial transactions). All benchmarking must take place within strictly isolated network and filesystem
-   sandboxes.
+1. **Security and destructive side-effects**: Empowering autonomous <Gloss name="llm" plural /> with bash access, file
+   writing, or web credentials carries extreme security risks (prompt injection vulnerabilities, unauthorized data
+   deletion, or unintended financial transactions). All benchmarking must take place within strictly isolated network
+   and filesystem sandboxes.
 2. **Context window consumption**: Complete web accessibility trees or desktop DOM structures often contain tens of
    thousands of tokens. Injecting full trees at every step quickly consumes LLM context windows and escalates API costs,
    necessitating semantic pruning and element filtering.

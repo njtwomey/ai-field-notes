@@ -12,9 +12,9 @@ updated: 2026-10-11
 ---
 
 <Definition>
-**Row normalisation** (or instance normalisation) is an individual sample transformation that scales each example vector
-$x_i \in \mathbb{R}^D$ independently to have unit norm under a chosen metric norm $\|\cdot\|_p$, discarding the
-magnitude of the instance while preserving its directional orientation.
+**Row normalisation** (or instance normalisation) is an individual sample
+transformation that scales each example vector $x_i \in \mathbb{R}^D$ independently to have unit norm under a chosen
+metric norm $\|\cdot\|_p$, discarding the magnitude of the instance while preserving its directional orientation.
 </Definition>
 
 Unlike column scaling (such as `StandardScaler` or `MinMaxScaler`), which operates column-wise across the entire dataset
@@ -69,7 +69,7 @@ guaranteeing that all coordinates fall within $[-1, 1]$ with at least one coordi
 ## Cosine geometry and Euclidean equivalence
 
 The central theoretical advantage of $L_2$ row normalisation is establishing exact mathematical equivalence between
-Euclidean distance and cosine similarity.
+<NoteLink to="pairwise-distances-and-cosine-similarity">Euclidean distance</NoteLink> and cosine similarity.
 
 For any two unit-length vectors $u, v \in \mathbb{R}^D$ where $\|u\|_2 = \|v\|_2 = 1$:
 
@@ -88,16 +88,18 @@ where $\cos(\theta) = \frac{\langle u, v \rangle}{\|u\|_2 \|v\|_2}$ is the cosin
 Because $\sqrt{2(1 - s)}$ is a strictly monotonically decreasing function of similarity $s \in [-1, 1]$:
 - Finding the nearest neighbor that minimizes Euclidean distance $\|u - v\|_2$ is **strictly identical** to finding the
   neighbor that maximizes cosine similarity $\cos(\theta)$.
-- Standard indexing algorithms and libraries optimized for Euclidean distance (such as FAISS, ScaNN, or KD-Trees) can
-  perform exact cosine similarity retrieval simply by $L_2$-normalizing vectors prior to insertion.
-- The inner product simplifies to a pure dot product: $\langle u, v \rangle = \cos(\theta)$, enabling fast matrix
-  multiplication for batch similarity queries.
+- Standard indexing algorithms and libraries optimized for Euclidean distance (such as <Gloss name="faiss" />,
+  <Gloss name="scann" />, or KD-Trees) can perform exact cosine similarity retrieval simply by $L_2$-normalizing vectors
+  prior to insertion.
+- The inner product simplifies to a pure dot product: $\langle u, v \rangle = \cos(\theta)$, enabling fast
+  <NoteLink to="matrix-multiplication">matrix multiplication</NoteLink> for batch similarity queries.
 
 ## Normalised TF-IDF vectors
 
-In bag-of-words and term frequency-inverse document frequency (TF-IDF) representations, document vectors have dimensions
-corresponding to vocabulary terms. Without row normalisation, long documents with thousands of words naturally exhibit
-large component magnitudes, whereas brief one-sentence abstracts have tiny magnitudes.
+In bag-of-words and <Gloss name="tf-idf">term frequency-inverse document frequency (TF-IDF)</Gloss> representations,
+document vectors have dimensions corresponding to vocabulary terms. Without row normalisation, long documents with
+thousands of words naturally exhibit large component magnitudes, whereas brief one-sentence abstracts have tiny
+magnitudes.
 
 In un-normalised Euclidean space, a long article and a brief summary discussing the exact same topic would appear
 separated by an enormous Euclidean distance simply due to length disparity.
@@ -105,20 +107,22 @@ separated by an enormous Euclidean distance simply due to length disparity.
 $L_2$ normalisation neutralizes document length bias:
 1. Two documents with identical relative word frequencies map to collinear rays from the origin.
 2. Normalisation collapses both documents to the exact same point on the unit sphere.
-3. Euclidean clustering ($k$-Means) or classification (SVM) then groups documents by topical content rather than
-   verbosity.
+3. Euclidean clustering ($k$-Means) or classification (<Gloss name="svm" />) then groups documents by topical content
+   rather than verbosity.
 
 ## Neural embedding vectors
 
-Modern representation learning in deep learning widely enforces unit-norm geometry on learned embeddings:
+Modern <NoteLink to="representation-learning">representation learning</NoteLink> in deep learning widely enforces
+unit-norm geometry on learned embeddings:
 
 - **Sentence and text embeddings:** Models like sentence-transformers and retrieval bi-encoders normalize output
   embeddings so that similarity scoring is computed via standard inner products $\langle e_q, e_d \rangle$.
 - **Face recognition (ArcFace / CosFace):** Normalizing both feature embeddings and classifier weight vectors to unit
   norm maps the classification problem onto angular margins on the hypersphere, dramatically boosting intra-class
   compactness and inter-class discrepancy.
-- **Multimodal contrastive learning (CLIP):** Image and text projection vectors are normalized to unit norm before
-  computing the cross-modal cosine similarity matrix scaled by a learnable temperature $\tau$.
+- **Multimodal <NoteLink to="contrastive-learning">contrastive learning</NoteLink> (<Gloss name="clip" />):** Image and
+  text projection vectors are normalized to unit norm before computing the cross-modal cosine similarity matrix scaled
+  by a learnable temperature $\tau$.
 
 ## Pitfalls and failure modes
 

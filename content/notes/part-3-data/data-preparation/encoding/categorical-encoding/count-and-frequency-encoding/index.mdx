@@ -17,10 +17,10 @@ marginal frequency of occurrence within the training set, mapping high-cardinali
 1-dimensional continuous numerical feature.
 </Definition>
 
-When handling high-cardinality categorical features (such as user IDs, merchant categories, search queries, IP subnets,
-or ZIP codes), standard one-hot encoding introduces thousands of sparse columns, inflating memory and fragmenting
-tree-split depth. Count encoding provides an ultra-lightweight alternative that summarizes the marginal prominence of an
-entity without expanding feature dimensionality.
+When handling <NoteLink to="categorical-encoding">high-cardinality categorical features</NoteLink> (such as user IDs,
+merchant categories, search queries, IP subnets, or ZIP codes), standard one-hot encoding introduces thousands of sparse
+columns, inflating memory and fragmenting tree-split depth. Count encoding provides an ultra-lightweight alternative
+that summarizes the marginal prominence of an entity without expanding feature dimensionality.
 
 import { FrequencyEncodingVisualizer } from './FrequencyEncodingVisualizer';
 
@@ -58,8 +58,8 @@ $$
 
 ## Popularity as an informative signal
 
-In many production machine learning systems, entity frequency is not merely a descriptive metadata attribute—it is
-directly correlated with the target:
+In many production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, entity frequency is
+not merely a descriptive metadata attribute—it is directly correlated with the target:
 
 - **Fraud detection:** Legitimate transactions concentrate heavily on popular, established merchants (high frequency,
   low fraud rate), whereas fraudulent transactions disproportionately exploit novel, obscure, or freshly generated
@@ -69,15 +69,16 @@ directly correlated with the target:
 - **Cybersecurity:** Malware processes and botnet command-and-control IP addresses exhibit low, bursty frequencies
   compared to benign system daemons.
 
-In gradient boosted decision trees (XGBoost, LightGBM), a single split on frequency ($f_c \le \theta$) immediately
-separates head entities from rare tail entities across an entire dataset.
+In gradient boosted <NoteLink to="decision-tree">decision trees</NoteLink> (<Gloss name="xgboost" />, LightGBM), a
+single split on frequency ($f_c \le \theta$) immediately separates head entities from rare tail entities across an
+entire dataset.
 
 ## The collision problem
 
 The primary theoretical drawback of count encoding is the **information loss caused by frequency collisions**.
 
 If two semantically distinct categories happen to occur with equal or near-equal counts in the training set:
-- Category $A$: `"Luxury Sports Cars"` ($N_A = 420$, conversion rate $= 2\%$)
+- Category $A$: `"Luxury Sports Cars"` ($N_A = 420$, <Gloss name="cvr">conversion rate</Gloss> $= 2\%$)
 - Category $B$: `"Organic Dog Treats"` ($N_B = 420$, conversion rate $= 35\%$)
 
 Both categories map to the exact same frequency $f = 420 / N = 0.042$.
@@ -95,7 +96,8 @@ collide completely.
    counts $N_c$ drift upward, causing train/test covariate shift. Always use relative frequency $f_c = N_c / N$ or a
    rolling-window frequency rate (e.g. counts per week).
 3. **Cross-validation leakage:** Frequency maps must be fitted strictly on training folds $D_{\text{train}}$. Computing
-   counts over the combined train and test sets leaks information regarding test distribution frequencies.
+   counts over the combined train and <NoteLink to="test-sets">test sets</NoteLink> leaks information regarding test
+   distribution frequencies.
 
 ## Remedying collisions: Multidimensional encodings
 
@@ -104,16 +106,17 @@ high-stakes features. Best practices pair frequency with complementary encodings
 
 - **Frequency + Target Encoding:** Frequency captures entity prominence, while target encoding captures conditional
   outcome rates.
-- **Frequency + Category Embeddings:** Pass frequency as an auxiliary numerical feature alongside dense learned
-  embeddings.
-- **Frequency + Hash Sign:** Combine frequency with feature hashing to distinguish distinct levels that share identical
-  counts.
+- **Frequency + <NoteLink to="category-embeddings">Category Embeddings</NoteLink>:** Pass frequency as an auxiliary
+  numerical feature alongside dense learned embeddings.
+- **Frequency + Hash Sign:** Combine frequency with <NoteLink to="feature-hashing">feature hashing</NoteLink> to
+  distinguish distinct levels that share identical counts.
 
 ## Pitfalls and failure modes
 
-1. **Monotonicity assumptions in linear models:** Linear models assume that the log-odds or response varies
-   monotonically with frequency ($w \cdot f_c$). If the true target rate is high for moderate-frequency items but low
-   for both rare and ultra-popular items, a single linear weight fails without polynomial expansion or tree binning.
+1. **Monotonicity assumptions in <NoteLink to="linear-models">linear models</NoteLink>:** Linear models assume that the
+   log-odds or response varies monotonically with frequency ($w \cdot f_c$). If the true target rate is high for
+   moderate-frequency items but low for both rare and ultra-popular items, a single linear weight fails without
+   polynomial expansion or tree binning.
 2. **Conflating rare categories with missing values:** Both unseen categories and categories with a single instance map
    near zero ($f_c \approx 0$). If missing values are also imputed to zero, the model cannot distinguish an unrecorded
    attribute from a rare entity.

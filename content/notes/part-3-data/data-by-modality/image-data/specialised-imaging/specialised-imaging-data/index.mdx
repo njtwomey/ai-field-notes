@@ -16,15 +16,17 @@ import { SpecialisedImagingDataVisualizer } from './SpecialisedImagingDataVisual
 <Definition>
 **Specialised imaging data** encompasses visual sensor representations that transcend standard 8-bit three-channel (RGB)
 perspective photographs. These include 3D volumetric tomographies, high-dimensional multispectral and hyperspectral
-earth observation cubes, gigapixel multi-resolution whole-slide pathology images, and metric range/depth arrays—each
-governed by distinct physical measurement scales, coordinate reference systems, and container standards.
+<NoteLink to="remote-sensing-imagery">earth observation</NoteLink> cubes, gigapixel multi-resolution whole-slide
+pathology images, and metric range/depth arrays—each governed by distinct physical measurement scales,
+<NoteLink to="coordinate-reference-systems">coordinate reference systems</NoteLink>, and container standards.
 </Definition>
 
-Standard computer vision pipelines assume images are bounded 2D pixel grids with integer intensities in $[0, 255]$
-sampled across visible red, green, and blue wavelengths. Applying naive vision models or standard image loaders to
-specialized modalities corrupts physical units (e.g., treating calibrated tissue radiodensities as display pixel
-colors), truncates scientific dynamic range, and induces catastrophic memory exhaustion when handling gigapixel slide
-pyramids or multi-gigabyte tomographic volumes <Cite id="hounsfield1973, macenko2009" />.
+Standard <NoteLink to="computer-vision">computer vision</NoteLink> pipelines assume images are bounded 2D
+<NoteLink to="digital-images">pixel grids</NoteLink> with integer intensities in $[0, 255]$ sampled across visible red,
+green, and blue wavelengths. Applying naive vision models or standard image loaders to specialized modalities corrupts
+physical units (e.g., treating calibrated tissue radiodensities as display pixel colors), truncates scientific dynamic
+range, and induces catastrophic memory exhaustion when handling gigapixel slide pyramids or multi-gigabyte tomographic
+volumes <Cite id="hounsfield1973, macenko2009" />.
 
 <SpecialisedImagingDataVisualizer client:load />
 
@@ -60,9 +62,10 @@ Common presets include:
 Unlike natural photography where pixels represent dimensionless squares, medical voxels possess physical millimeter
 dimensions $(\Delta x, \Delta y, \Delta z)$. Slices in clinical acquisitions are frequently anisotropic—for instance,
 in-plane resolution $\Delta x = \Delta y = 0.7\,\text{mm}$ with slice thickness $\Delta z = 5.0\,\text{mm}$. Feeding
-anisotropic volumes into 3D isotropic convolutional filters distorts spatial geometry; preprocessing pipelines must
-resample volumes onto isotropic grids $(\text{e.g., } 1.0 \times 1.0 \times 1.0\,\text{mm}^3)$ using B-spline
-interpolation for imagery and nearest-neighbor interpolation for segmentation masks.
+anisotropic volumes into 3D isotropic convolutional filters distorts spatial geometry;
+<NoteLink to="preprocessing-pipelines">preprocessing pipelines</NoteLink> must resample volumes onto isotropic grids
+$(\text{e.g., } 1.0 \times 1.0 \times 1.0\,\text{mm}^3)$ using B-spline interpolation for imagery and nearest-neighbor
+interpolation for segmentation masks.
 
 Storage containers adhere to the **DICOM** standard (which packs clinical patient tags, slice orientations, and
 calibration slopes into per-slice files) or **NIfTI** (`.nii.gz`) / **Zarr** (which encapsulate entire 3D/4D scalar
@@ -114,8 +117,8 @@ Handling WSIs necessitates specialized architectural and algorithmic conventions
   `.mrxs`). Level 0 represents full optical resolution ($0.25\,\mu\text{m/pixel}$ at $40\times$), while each successive
   level downsamples spatial dimensions by a factor of $2^k$, enabling fast sub-region random access via OpenSlide
   without loading the entire raster into memory.
-- **Tiling and Patching**: Because gigapixel arrays cannot be passed through GPUs, slides are partitioned into
-  non-overlapping or staggered square tiles (e.g., $256 \times 256$ or $512 \times 512$ pixels).
+- **Tiling and Patching**: Because gigapixel arrays cannot be passed through <Gloss name="gpu" plural />, slides are
+  partitioned into non-overlapping or staggered square tiles (e.g., $256 \times 256$ or $512 \times 512$ pixels).
 - **Tissue Background Masking**: Empty glass slides comprise $>70\%$ of the canvas area. Tiling pipelines apply Otsu
   thresholding in HSV color space to filter non-tissue background patches, saving massive GPU processing cycles.
 - **Stain Normalization**: Histopathology specimens stained with Hematoxylin and Eosin (H&E) suffer from extreme
@@ -124,8 +127,9 @@ Handling WSIs necessitates specialized architectural and algorithmic conventions
   $$
   \mathbf{OD} = -\log_{10}\left( \frac{\mathbf{I}}{I_0} \right)
   $$
-  Singular Value Decomposition (SVD) on non-background pixels identifies the 2D plane spanned by Hematoxylin and Eosin
-  stain vectors, projecting sample optical densities onto a standardized target reference distribution.
+  <Gloss name="svd">Singular Value Decomposition (SVD)</Gloss> on non-background pixels identifies the 2D plane spanned
+  by Hematoxylin and Eosin stain vectors, projecting sample optical densities onto a standardized target reference
+  distribution.
 
 ## Depth and range images
 

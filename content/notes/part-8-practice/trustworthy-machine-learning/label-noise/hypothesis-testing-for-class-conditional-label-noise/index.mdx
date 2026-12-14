@@ -19,9 +19,9 @@ binary data set with labels $\tilde y \in \set{-1, 1}$ was corrupted by class-co
 $\alpha = \Pr(\tilde Y = -1 \mid Y = 1)$ and $\beta = \Pr(\tilde Y = 1 \mid Y = -1)$ with $\alpha \ne \beta$, as opposed
 to uniform noise, $\alpha = \beta$ <Cite id="poyiadzi2022" />. It needs **anchor points** supplied by an expert: inputs
 whose true posterior $\eta(\xvec) = \Pr(Y = 1 \mid X = \xvec)$ is $1/2$. A <NoteLink to="logistic-regression">logistic
-regression</NoteLink> fitted to the noisy data predicts $\hat\eta$ at the anchors. Under uniform noise $\hat\eta$ is
-asymptotically normal around $1/2$ with a variance known from maximum-likelihood theory, which gives a two-sided
-<NoteLink to="z-test">z-test</NoteLink>.
+regression</NoteLink> fitted to the noisy data predicts $\hat\eta$ at the anchors.
+Under uniform noise $\hat\eta$ is asymptotically normal around $1/2$ with a variance known from maximum-likelihood
+theory, which gives a two-sided <NoteLink to="z-test">z-test</NoteLink>.
 </Definition>
 
 ## Why test
@@ -109,9 +109,9 @@ covariance of $\hat\thetavec_n$.
 
 ### Under the null and the alternative
 
-For an anchor $\xvec \in \Acal^k_{1/2}$ the noisy posterior is $1/2$ under $H_0$, so the model fitted to noisy labels
-estimates $1/2$ and $[\tilde\eta(1 - \tilde\eta)]^2 = 1/16$ as without noise. Writing
-$v(\xvec) = \frac{1}{16}\xvec^\top\hat\Hmat\xvec$:
+For an anchor $\xvec \in \Acal^k_{1/2}$ the noisy posterior is $1/2$ under $H_0$, so the model fitted to
+<NoteLink to="learning-with-noisy-labels">noisy labels</NoteLink> estimates $1/2$ and
+$[\tilde\eta(1 - \tilde\eta)]^2 = 1/16$ as without noise. Writing $v(\xvec) = \frac{1}{16}\xvec^\top\hat\Hmat\xvec$:
 
 $$
 H_0\colon\ \hat\eta(\xvec) \sim \Gauss\big(\tfrac12,\ v(\xvec)\big), \qquad H_1\colon\ \hat\eta(\xvec) \sim \Gauss\big(\tfrac{1 - \alpha + \beta}{2},\ \tilde v(\xvec)\big).

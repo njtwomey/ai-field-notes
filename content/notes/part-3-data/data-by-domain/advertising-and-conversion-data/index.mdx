@@ -16,13 +16,15 @@ import { AdvertisingConversionVisualizer } from './AdvertisingConversionVisualiz
 <Definition>
 **Advertising and conversion data** comprises the interaction logs, impression feeds, user contexts, and conversion
 signals generated in computational advertising and real-time bidding (RTB) auctions. This data is characterized by
-extreme class imbalance ($P(\text{conversion}) \ll 1\%$), heavy-tailed **delayed feedback** where conversion events
-arrive days or weeks after ad clicks, and **attribution window** rules that assign commercial credit across multi-touch
-customer journeys <Cite id="mcmahan2013adclick, chapelle2014" />.
+extreme <NoteLink to="class-imbalance">class imbalance</NoteLink> ($P(\text{conversion}) \ll 1\%$), heavy-tailed
+**<NoteLink to="delayed-and-partial-labels">delayed feedback</NoteLink>** where conversion events arrive days or weeks
+after ad clicks, and **attribution window** rules that assign commercial credit across multi-touch customer journeys
+<Cite id="mcmahan2013adclick, chapelle2014" />.
 </Definition>
 
-In digital advertising auctions, machine learning models estimate Click-Through Rate (CTR, $P(\text{click} \mid x)$) and
-Conversion Rate (CVR, $P(\text{conversion} \mid \text{click}, x)$) to compute expected revenue bids:
+In digital advertising auctions, machine learning models estimate <Gloss name="click-through-rate">Click-Through
+Rate</Gloss> (CTR, $P(\text{click} \mid x)$) and <Gloss name="cvr">Conversion Rate</Gloss> (CVR,
+$P(\text{conversion} \mid \text{click}, x)$) to compute expected revenue bids:
 
 $$
 \text{eCPM} = \text{pCTR} \times \text{pCVR} \times \text{TargetValue} \times 1{,}000
@@ -52,7 +54,7 @@ $$
 
 If a machine learning pipeline constructs training examples 48 hours after an ad click, an unconverted record falls into
 one of two unobservable states <Cite id="chapelle2014" />:
-1. **True Negative:** The user examined the product and decided never to convert.
+1. **<Gloss name="tn">True Negative</Gloss>:** The user examined the product and decided never to convert.
 2. **Right-Censored Positive:** The user will convert on day 7, but the label has not yet landed.
 
 Labeling all un-converted clicks as negatives introduces systematic **false negative bias**. Because recently launched
@@ -62,23 +64,24 @@ ads, starving new campaigns of auction exposure.
 ### Delayed Feedback Modeling (DFM)
 
 To resolve censorship without waiting months for conversion windows to close, Olivier Chapelle
-<Cite id="chapelle2014" /> introduced Delayed Feedback Models grounded in survival analysis. The model decomposes the
-joint probability of conversion indicator $C \in \{0, 1\}$ and elapsed delay $D \in \mathbb{R}^+$:
+<Cite id="chapelle2014" /> introduced Delayed Feedback Models grounded in <NoteLink to="survival-analysis">survival
+analysis</NoteLink>. The model decomposes the joint probability of conversion indicator $C \in \{0, 1\}$ and elapsed
+delay $D \in \mathbb{R}^+$:
 
 $$
 P(C = 1, D = d \mid x) = P(C = 1 \mid x) \cdot P(D = d \mid C = 1, x)
 $$
 
-The probability of conversion is parameterized via logistic regression or deep neural nets, while delay duration $D$ is
-parameterized via an exponential hazard rate $\lambda(x)$. For clicks that have not yet converted after elapsed
-observation time $E$, the likelihood integrates over all unobserved future times:
+The probability of conversion is parameterized via <NoteLink to="logistic-regression">logistic regression</NoteLink> or
+deep neural nets, while delay duration $D$ is parameterized via an exponential hazard rate $\lambda(x)$. For clicks that
+have not yet converted after elapsed observation time $E$, the likelihood integrates over all unobserved future times:
 
 $$
 P(C = 0 \text{ or } D > E \mid x) = 1 - P(C = 1 \mid x) + P(C = 1 \mid x) \int_E^\infty P(D = t \mid C = 1, x) \, dt
 $$
 
-Maximizing this censored log-likelihood enables continuous online learning on fresh traffic without waiting for full
-attribution closure.
+Maximizing this censored log-likelihood enables continuous <NoteLink to="online-learning">online learning</NoteLink> on
+fresh traffic without waiting for full attribution closure.
 
 ## Attribution windows
 

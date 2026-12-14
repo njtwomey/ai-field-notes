@@ -160,8 +160,9 @@ bound: a continuous variable can carry unlimited information about another.
   <Cite id="quinlan1986" />.
 - **<NoteLink to="feature-selection">Feature selection</NoteLink>** ranks features by their mutual information with the
   target, which catches non-linear relationships that correlation misses.
-- **Representation learning.** Contrastive objectives such as <Gloss name="infonce" /> maximise a lower bound on the
-  mutual information between two views of the same input <Cite id="oord2018" />. The information bottleneck trades off
+- **<NoteLink to="representation-learning">Representation learning</NoteLink>.** Contrastive objectives such as
+  <Gloss name="infonce" /> maximise a lower bound on the mutual information between two views of the same input
+  <Cite id="oord2018" />. The <NoteLink to="information-bottleneck">information bottleneck</NoteLink> trades off
   $I(X; T)$ against $I(T; Y)$ for a representation $T$.
 
 ## Pitfalls

@@ -25,10 +25,11 @@ need different resolutions at different frequencies: a click lasts milliseconds 
 Wavelets adapt the window to the scale, giving fine time resolution at high frequencies and fine
 <NoteLink to="zero-padding-and-resolution">frequency resolution</NoteLink> at low ones.
 
-Wavelet coefficients of piecewise smooth signals and images are sparse: most are near zero, and the few large ones
-sit at edges and jumps. Sparsity is what makes wavelets work for compression, as in the JPEG 2000 image standard, and
-for denoising by thresholding <Cite id="daubechies1992" />. In machine learning, wavelet coefficients serve as
-features for time series and images, and the sparsity they exhibit underlies <NoteLink to="compressed-sensing" />.
+Wavelet coefficients of piecewise smooth signals and images are sparse: most are near zero, and the few large ones sit
+at edges and jumps. Sparsity is what makes wavelets work for compression, as in the JPEG 2000 image standard, and for
+denoising by thresholding <Cite id="daubechies1992" />. In machine learning, wavelet coefficients serve as features for
+<NoteLink to="time-series">time series</NoteLink> and images, and the sparsity they exhibit underlies
+<NoteLink to="compressed-sensing" />.
 
 ## Main ideas
 

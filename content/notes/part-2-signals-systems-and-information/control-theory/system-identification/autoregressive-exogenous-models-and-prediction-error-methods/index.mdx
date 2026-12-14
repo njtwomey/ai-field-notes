@@ -21,8 +21,8 @@ $$
 by minimising $V_N(\thetavec) = \frac1N\sum_{t=1}^N \varepsilon_t(\thetavec)^2$, where
 $\varepsilon_t(\thetavec) = y_t - \hat{y}_{t \mid t-1}(\thetavec)$ is the error of the model's one-step-ahead
 prediction. Here $u_t$ is the measured input, $y_t$ the measured output, $e_t$ white noise, and $q$ the shift operator,
-$q^{-1}y_t = y_{t-1}$, so $G$ and $H$ are rational transfer functions in $q^{-1}$ with $H$ monic
-<Cite id="ljung1999" />. The **ARX model** is the special case
+$q^{-1}y_t = y_{t-1}$, so $G$ and $H$ are rational <NoteLink to="z-transform">transfer functions</NoteLink> in $q^{-1}$
+with $H$ monic <Cite id="ljung1999" />. The **ARX model** is the special case
 
 $$
 y_t + a_1y_{t-1} + \dots + a_{n_a}y_{t-n_a} = b_1u_{t-1} + \dots + b_{n_b}u_{t-n_b} + e_t,

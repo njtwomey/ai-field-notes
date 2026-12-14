@@ -162,7 +162,7 @@ computation for six context points.
   boosted trees remain the strong default and cost far less to run.
 - **No per-dataset model to inspect.** The predictor is the network plus the context. Feature importances and
   explanations must come from model-agnostic tools, such as permutation importance or
-  Shapley values computed through the network.
+  <NoteLink to="shapley-additive-explanations-for-trees">Shapley values</NoteLink> computed through the network.
 - **Benchmark claims.** Comparisons depend on the datasets, the baselines' tuning budget and the metric. A small-data
   advantage averaged over a benchmark can hide datasets where boosted trees win clearly.
 - **Licence of the weights.** The TabPFN code is open, and the licences of the weights differ between releases; check

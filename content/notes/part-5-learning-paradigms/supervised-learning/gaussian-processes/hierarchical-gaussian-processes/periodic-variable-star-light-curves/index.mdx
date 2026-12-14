@@ -29,10 +29,10 @@ precision.
 
 ### Light curves and periodic variable stars
 
-A light curve is a time series of the brightness of one celestial object. Astronomers record brightness as a magnitude
-$m = -2.5\log_{10} F + \text{const}$, where $F$ is the measured flux, so a brighter star has a smaller magnitude. A
-periodic variable star repeats its light curve with a fixed period $P$. The three classes in the data vary for
-different physical reasons <Cite id="sterken2005" />:
+A light curve is a <NoteLink to="time-series">time series</NoteLink> of the brightness of one celestial object.
+Astronomers record brightness as a magnitude $m = -2.5\log_{10} F + \text{const}$, where $F$ is the measured flux, so a
+brighter star has a smaller magnitude. A periodic variable star repeats its light curve with a fixed period $P$. The
+three classes in the data vary for different physical reasons <Cite id="sterken2005" />:
 
 - **Cepheids** are pulsating supergiant stars with periods of days to months. The light curve rises quickly to
   maximum and declines slowly. The period of a Cepheid is tied to its luminosity, which makes Cepheids calibrators of
@@ -85,7 +85,7 @@ $$
 the negative log marginal likelihood under the class model with hyperparameters $\thetavec$ inferred from the training
 curves <Cite id="twomey2019" />. Under the model a new star is a new replicate, so its curve is Gaussian with mean equal
 to the posterior mean of $g$ and covariance equal to the posterior covariance of $g$ plus $\Kmat_f + \tau^{-1}\eye$. The
-derivation and the reading of $S$ as a Mahalanobis distance are in
+derivation and the reading of $S$ as a <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> are in
 <NoteLink to="hierarchical-gaussian-process-anomaly-detection">HGP anomaly detection</NoteLink>. The method is called
 HGPAD.
 

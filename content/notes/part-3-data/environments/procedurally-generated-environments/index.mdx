@@ -14,8 +14,8 @@ updated: 2026-10-11
 import { ProceduralGenerationVisualizer } from './ProceduralGenerationVisualizer'
 
 <Definition>
-A **procedurally generated environment** is defined as a probability distribution over Markov Decision Processes
-$\mathcal{D}_{\mathcal{M}}$ parameterized by a random generation seed $z \sim P(\mathcal{Z})$
+A **procedurally generated environment** is defined as a probability distribution over <Gloss name="mdp">Markov Decision
+Processes</Gloss> $\mathcal{D}_{\mathcal{M}}$ parameterized by a random generation seed $z \sim P(\mathcal{Z})$
 <Cite id="cobbe2020procgen" />:
 
 $$
@@ -29,8 +29,8 @@ $\mathcal{Z}_{\text{test}}$ ($\mathcal{Z}_{\text{train}} \cap \mathcal{Z}_{\text
 
 ## What these environments test
 
-In classical reinforcement learning benchmarks (such as Atari 2600 or MuJoCo), the training and evaluation environments
-are identical. This creates a critical experimental vulnerability:
+In classical <Gloss name="rl">reinforcement learning</Gloss> benchmarks (such as Atari 2600 or MuJoCo), the training and
+evaluation environments are identical. This creates a critical experimental vulnerability:
 
 1. **Disentangling optimization from generalization**: Deep neural policies with millions of parameters can achieve
    near-perfect training return by memorizing precise sequences of timing cues or pixel coordinates. Procedural
@@ -56,11 +56,12 @@ directly in C++:
 - **Games**: Includes *CoinRun* (platform navigation), *StarPilot* (space shooting), *BigFish* (grow by eating smaller
   fish), *CaveFlyer*, *BossFight*, and *Chaser*.
 - **High-throughput simulation**: Employs vectorised native C++ rendering, executing over $100{,}000$ environment steps
-  per second on a single GPU.
+  per second on a single <Gloss name="gpu" />.
 - **Canonical evaluation protocol**: Agents are trained on a restricted training bank of $K=200$ or $K=500$ levels and
-  evaluated on the full distribution $P(\mathcal{Z})$. Standard model-free RL algorithms (such as PPO with an Impala
-  CNN) exhibit a substantial generalization gap unless regularized with data augmentations (Cutout, Random Crop) or L2
-  weight decay.
+  evaluated on the full distribution $P(\mathcal{Z})$. Standard model-free RL algorithms (such as <Gloss name="ppo" />
+  with an Impala <Gloss name="cnn" />) exhibit a substantial generalization gap unless regularized with
+  <NoteLink to="data-augmentation">data augmentations</NoteLink> (Cutout, Random Crop) or L2
+  <Gloss name="weight-decay">weight decay</Gloss>.
 
 ### NetHack Learning Environment (NLE)
 Built on the legendary 1987 rogue-like dungeon crawler *NetHack* <Cite id="kuttler2020" />:
@@ -114,8 +115,8 @@ test_env = gym.make(
    physically impossible topologies (e.g. a required key placed behind a locked door or an exit blocked by
    indestructible bedrock).
 2. **Heavy-tailed difficulty distributions**: Certain generated seeds present vastly higher obstacle density or tighter
-   timing windows than the median level, introducing high variance into evaluation metrics unless evaluated across
-   thousands of independent episode rollouts.
+   timing windows than the median level, introducing high variance into <NoteLink to="evaluation-metrics">evaluation
+   metrics</NoteLink> unless evaluated across thousands of independent episode rollouts.
 3. **Exploration versus generalization conflation**: When an agent fails on an unseen level, it is often difficult to
    diagnose whether the failure stems from visual misinterpretation (representation failure) or inability to explore an
    unfamiliar maze branch (exploration failure).

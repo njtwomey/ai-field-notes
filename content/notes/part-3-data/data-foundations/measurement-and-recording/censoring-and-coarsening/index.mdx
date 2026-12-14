@@ -14,10 +14,11 @@ updated: 2026-10-12
 import { CensoringCoarseningVisualizer } from './CensoringCoarseningVisualizer'
 
 <Definition>
-Censoring occurs when an observation exists in a dataset but its exact value is known only to lie beyond an upper bound
-(right-censoring), below a lower bound (left-censoring), or within an interval. Truncation occurs when observations
-falling outside a defined boundary are entirely excluded from the sampling frame. Coarsening represents the
-deterministic loss of precision through rounding, digit heaping, or aggregation into categorical brackets.
+<NoteLink to="censoring">Censoring</NoteLink> occurs when an observation exists in a dataset but its exact value is
+known only to lie beyond an upper bound (right-censoring), below a lower bound (left-censoring), or within an interval.
+Truncation occurs when observations falling outside a defined boundary are entirely excluded from the sampling frame.
+Coarsening represents the deterministic loss of precision through rounding, digit heaping, or aggregation into
+categorical brackets.
 </Definition>
 
 Machine learning models frequently ingest duration, financial, and physical measurements that have suffered systematic
@@ -37,8 +38,8 @@ Laboratory assays, physical sensors, and public census bureaus enforce hard math
    $\tau_{\text{LOD}} / 2$ creates an artificial spike at the substitution value, distorting distributional variance.
 2. **Top-Coding (Ceiling Effects):** In socioeconomic microdata, statistical agencies truncate high continuous values to
    preserve respondent anonymity. In the US Current Population Survey, annual incomes exceeding 150,000 USD are
-   collapsed to a single constant. Standard OLS regression treating top-coded limits as literal numbers underestimates
-   income inequality and attenuates education returns.
+   collapsed to a single constant. Standard <Gloss name="ols" /> regression treating top-coded limits as literal numbers
+   underestimates income inequality and attenuates education returns.
 
 ## Censoring
 
@@ -57,7 +58,7 @@ $$
 - **Independent vs Informative Censoring:** Standard estimators assume *independent (non-informative) censoring*: the
   censoring mechanism provides no information about the likelihood of event occurrence ($T^* \perp C \mid X$). If sick
   patients drop out of a clinical drug trial because their condition worsens, censoring is informative, and naive
-  survival curves dramatically overstate drug efficacy.
+  <NoteLink to="kaplan-meier-estimator">survival curves</NoteLink> dramatically overstate drug efficacy.
 
 In regression modeling, James Tobin formulated the **Tobit model** <Cite id="tobin1958" />, maximizing a piecewise
 log-likelihood that models uncensored points with probability density $f(y_i)$ and censored points with cumulative
@@ -113,10 +114,11 @@ Kaplan-Meier product-limit estimator to arbitrary interval-censored data via Exp
 - **Discarding Censored Rows:** Filtering out right-censored observations (e.g., training a customer churn model only on
   users who have already churned) discards the most loyal, long-lived customers. The model learns that every customer
   eventually churns rapidly.
-- **Imputing Censoring Limits as Targets:** Training an XGBoost regressor where right-censored subscriptions are
-  assigned target value $y = C$. The model treats the artificial study duration $C$ as true tenure, creating severe
-  under-prediction for high-value cohorts.
+- **Imputing Censoring Limits as Targets:** Training an <Gloss name="xgboost" /> regressor where right-censored
+  subscriptions are assigned target value $y = C$. The model treats the artificial study duration $C$ as true tenure,
+  creating severe under-prediction for high-value cohorts.
 - **Confusing Truncation with Censoring:** Applying Kaplan-Meier survival curves to left-truncated data without
   delayed-entry risk-set adjustments falsely credits treatments with early survival benefits.
-- **Heaping Artifacts in Anomaly Detection:** Anomaly detection algorithms that flag rare numerical values can mistake
-  the natural absence of non-rounded numbers (e.g., reporting 37 instead of 35 or 40) as anomalous fraudulent activity.
+- **Heaping Artifacts in <NoteLink to="anomaly-detection">Anomaly Detection</NoteLink>:** Anomaly detection algorithms
+  that flag rare numerical values can mistake the natural absence of non-rounded numbers (e.g., reporting 37 instead of
+  35 or 40) as anomalous fraudulent activity.

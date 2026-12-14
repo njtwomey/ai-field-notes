@@ -51,10 +51,10 @@ explanations. This is explaining away, and it means the posterior does not facto
 
 <FhmmGraph />
 
-Exact inference therefore treats the $M$ chains as one HMM over the joint state $s_n = (y_n^{(1)}, \dots, y_n^{(M)})$,
-which takes $K^M$ values. Its transition matrix is the Kronecker product $A = A_1 \otimes \dots \otimes A_M$, and
-forward–backward costs $O(N K^{2M})$: one $K^M \times K^M$ <NoteLink to="matrix-vector-product">matrix–vector
-product</NoteLink> per step.
+<NoteLink to="exact-inference">Exact inference</NoteLink> therefore treats the $M$ chains as one HMM over the joint
+state $s_n = (y_n^{(1)}, \dots, y_n^{(M)})$, which takes $K^M$ values. Its transition matrix is the Kronecker product
+$A = A_1 \otimes \dots \otimes A_M$, and forward–backward costs $O(N K^{2M})$: one $K^M \times K^M$
+<NoteLink to="matrix-vector-product">matrix–vector product</NoteLink> per step.
 
 The Kronecker structure helps but does not remove the exponential. Applying $A^\top$ to a vector of length $K^M$ one
 factor at a time touches each of the $K^M$ entries with $K$ values of one chain, $M$ times, which costs

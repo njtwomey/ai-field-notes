@@ -161,11 +161,12 @@ limit for series with strong trends.
 
 ## What is distinctive
 
-**Chronos: a language model for numbers.** It changes nothing in the transformer and shows that tokenisation plus
-cross-entropy is enough for <NoteLink to="probabilistic-forecasting">probabilistic forecasting</NoteLink>. Forecasts are
-sample paths drawn one token at a time, then dequantised and rescaled; quantiles come from the samples. On datasets in
-its training corpus it outperformed local and task-specific models. On 27 datasets it had not seen, its zero-shot
-accuracy was comparable to, and sometimes better than, models trained on those datasets <Cite id="ansari2024" />.
+**Chronos: a language model for numbers.** It changes nothing in the transformer and shows that
+<NoteLink to="tokenisation">tokenisation</NoteLink> plus cross-entropy is enough for
+<NoteLink to="probabilistic-forecasting">probabilistic forecasting</NoteLink>. Forecasts are sample paths drawn one
+token at a time, then dequantised and rescaled; quantiles come from the samples. On datasets in its training corpus it
+outperformed local and task-specific models. On 27 datasets it had not seen, its zero-shot accuracy was comparable to,
+and sometimes better than, models trained on those datasets <Cite id="ansari2024" />.
 
 **TimesFM: long output patches.** A language model generates one token per pass. Direct multi-horizon prediction is more
 accurate for long horizons, but a foundation model does not know the horizon in advance. An output patch four times as

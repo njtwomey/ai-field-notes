@@ -34,11 +34,12 @@ or the word vectors of a sentence, one per word. The two assumptions behind the
 - **Stationarity.** A feature means the same thing wherever it occurs. A heartbeat at second 3 has the same shape as a
   heartbeat at second 30. One kernel is applied at every position.
 
-Each kernel is a template. Its output is large where the window of the input looks like the kernel and small
-elsewhere, so a layer with $C'$ kernels is a bank of $C'$ detectors swept along the sequence. In signal processing the
-same operation is a <NoteLink to="finite-impulse-response-filters">finite impulse response filter</NoteLink>, and a
-filter designed to detect a known shape is the <NoteLink to="matched-filter">matched filter</NoteLink>. A
-one-dimensional convolutional network learns its filters from labelled data instead of designing them.
+Each kernel is a template. Its output is large where the window of the input looks like the kernel and small elsewhere,
+so a layer with $C'$ kernels is a bank of $C'$ detectors swept along the sequence. In
+<NoteLink to="signal-processing">signal processing</NoteLink> the same operation is a
+<NoteLink to="finite-impulse-response-filters">finite impulse response filter</NoteLink>, and a filter designed to
+detect a known shape is the <NoteLink to="matched-filter">matched filter</NoteLink>. A one-dimensional convolutional
+network learns its filters from labelled data instead of designing them.
 
 A one-dimensional input still has channels. The three accelerometer axes are three channels. Each word vector of
 dimension 300 is a column of a $[300, n]$ array, so a sentence of $n$ words has 300 channels. A kernel spans all input
@@ -75,9 +76,9 @@ convolution</NoteLink> derives the recursion. Strides and pooling shorten the se
 Dilation widens the field without shortening the sequence, which matters when every position needs an output;
 <NoteLink to="wavenet-and-causal-convolution">WaveNet and causal convolution</NoteLink> develops it.
 
-The feature encoder of wav2vec 2.0 shows the arithmetic on raw audio at 16 kHz <Cite id="baevski2020" />. It stacks
-seven layers of 512 channels with kernel sizes $10, 3, 3, 3, 3, 2, 2$ and strides $5, 2, 2, 2, 2, 2, 2$. The total
-stride is $5 \cdot 2^6 = 320$ samples, so it emits one vector every 20 milliseconds. The receptive field is
+The feature encoder of <Gloss name="wav2vec" /> shows the arithmetic on raw audio at 16 kHz <Cite id="baevski2020" />.
+It stacks seven layers of 512 channels with kernel sizes $10, 3, 3, 3, 3, 2, 2$ and strides $5, 2, 2, 2, 2, 2, 2$. The
+total stride is $5 \cdot 2^6 = 320$ samples, so it emits one vector every 20 milliseconds. The receptive field is
 
 $$
 r = 1 + 9 \cdot 1 + 2 \cdot 5 + 2 \cdot 10 + 2 \cdot 20 + 2 \cdot 40 + 1 \cdot 80 + 1 \cdot 160 = 400
@@ -87,9 +88,10 @@ samples, or 25 milliseconds: each term is a layer's $k - 1$ times the product of
 turns a waveform into a sequence of short-time features, the job a
 <NoteLink to="mel-spectrogram">mel spectrogram</NoteLink> does by hand.
 
-A task that needs one label per sequence ends with a global pooling layer, the maximum or the mean of each channel over
-all positions. The result has $C'$ numbers whatever $n$ is, so one network classifies sequences of any length. Global
-max pooling also makes the output invariant to where in the sequence a pattern occurs.
+A task that needs one label per sequence ends with a global pooling
+layer, the maximum or the mean of each channel over all positions. The result has $C'$ numbers whatever $n$ is, so one
+network classifies sequences of any length. Global <NoteLink to="pooling-and-strides">max pooling</NoteLink> also makes
+the output invariant to where in the sequence a pattern occurs.
 
 ### Learned filters and matched filters
 
@@ -115,10 +117,10 @@ where $\bar\xvec$ is the mean window. The second form follows because $\sum_t \b
 kernel to the average window at an event minus the average window. That is the template of the average event, the
 matched filter for it in white noise <Cite id="turin1960" />.
 
-Training does not stop there. Later steps also push down the output at every position where the kernel responds but
-the target is zero: shifted copies of the event, and other events that resemble it. The trained kernel keeps the
-template's main features and adds whatever separates the event from those look-alikes. Weight decay pulls it back
-towards the template.
+Training does not stop there. Later steps also push down the output at every position where the kernel responds but the
+target is zero: shifted copies of the event, and other events that resemble it. The trained kernel keeps the template's
+main features and adds whatever separates the event from those look-alikes. <Gloss name="weight-decay">Weight
+decay</Gloss> pulls it back towards the template.
 
 <Derivation title="Strong weight decay gives the matched filter">
 Add a penalty $\lambda \norm{\wvec}^2$ to the loss, with $\lambda > 0$, and leave the bias unpenalised. At a minimiser
@@ -142,13 +144,14 @@ weight decay they become the templates, false alarms included, as the derivation
 
 ### In practice
 
-- **Time-series classification.** A fully convolutional network of three convolutional blocks, each a convolution,
-  batch normalisation and a ReLU, followed by global average pooling, was a strong baseline on the UCR archive
-  <Cite id="wang2016fcn" />. InceptionTime ensembles five networks whose blocks run kernels of lengths 10, 20 and 40 in
-  parallel <Cite id="ismailfawaz2020" />. ROCKET skips training of the convolutions altogether: it applies 10,000
-  random kernels with random lengths and dilations, keeps two numbers per kernel, the maximum and the proportion of
-  positive outputs, and fits a linear classifier on them <Cite id="dempster2020" />. See
-  <NoteLink to="time-series-classification">time-series classification</NoteLink>.
+- **Time-series classification.** A <Gloss name="fcn">fully convolutional network</Gloss> of three convolutional blocks,
+  each a convolution, <NoteLink to="batch-normalisation">batch normalisation</NoteLink> and a <Gloss name="relu" />,
+  followed by global average pooling, was a strong baseline on the UCR archive <Cite id="wang2016fcn" />. InceptionTime
+  ensembles five networks whose blocks run kernels of lengths 10, 20 and 40 in parallel <Cite id="ismailfawaz2020" />.
+  ROCKET skips training of the convolutions altogether: it applies 10,000 random kernels with random lengths and
+  dilations, keeps two numbers per kernel, the maximum and the proportion of positive outputs, and fits a linear
+  classifier on them <Cite id="dempster2020" />. See <NoteLink to="time-series-classification">time-series
+  classification</NoteLink>.
 - **Medical signals.** A deep one-dimensional network trained on 91,232 single-lead ECGs from 53,549 patients
   classified 12 rhythm classes with an average F1 score above that of the average cardiologist on a test set labelled
   by expert consensus <Cite id="hannun2019" />.
@@ -158,10 +161,10 @@ weight decay they become the templates, false alarms included, as the derivation
 - **Text.** Kim's sentence classifier runs kernels of widths 3, 4 and 5 words, 100 of each, over pretrained word
   vectors and takes the maximum of each channel over the sentence <Cite id="kim2014cnn" />. Transformers have replaced
   such networks for most text tasks.
-- **Inside sequence models.** Mamba applies a short causal depthwise convolution, width 4 in the reference code, to
-  each channel before its state-space layer <Cite id="gu2023mambacode" />; see
-  <NoteLink to="mamba">Mamba</NoteLink>. Depthwise means one kernel per channel, $k$ weights per channel instead of
-  $kC'$.
+- **Inside <NoteLink to="sequence-models">sequence models</NoteLink>.** Mamba applies a short causal
+  <NoteLink to="depthwise-and-grouped-convolution">depthwise convolution</NoteLink>, width 4 in the reference code, to
+  each channel before its state-space layer <Cite id="gu2023mambacode" />; see <NoteLink to="mamba">Mamba</NoteLink>.
+  Depthwise means one kernel per channel, $k$ weights per channel instead of $kC'$.
 
 ## Worked example
 

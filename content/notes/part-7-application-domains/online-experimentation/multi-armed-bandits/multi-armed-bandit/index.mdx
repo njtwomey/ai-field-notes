@@ -31,7 +31,7 @@ the expected reward lost to not pulling an optimal arm in every round <Cite id="
 The name comes from a row of slot machines, each a "one-armed bandit", with unknown payout rates. A gambler with $T$
 coins wants to win as much as possible. Each coin spent on an arm returns a reward from that arm only, so the gambler
 learns about an arm only by playing it. Robbins posed the problem in this form in 1952, as a model of the sequential
-design of experiments <Cite id="robbins1952" />.
+<NoteLink to="experimental-design">design of experiments</NoteLink> <Cite id="robbins1952" />.
 
 The same structure appears whenever choices are made repeatedly and each choice reveals information about itself only.
 
@@ -48,8 +48,9 @@ unlucky start. An algorithm that explores at a constant rate keeps paying for in
 
 A **policy** maps the history $H_{t-1} = (A_1, X_1, \dots, A_{t-1}, X_{t-1})$ to a distribution over arms, from which
 $A_t$ is drawn. The feedback is **bandit feedback**: the learner sees $X_t$ but not the rewards the other arms would
-have paid. This is what separates a bandit from supervised learning, where every label is revealed, and from the
-full-information "experts" setting, where the rewards of all arms are revealed after each round.
+have paid. This is what separates a bandit from <NoteLink to="supervised-learning">supervised learning</NoteLink>, where
+every label is revealed, and from the full-information "experts" setting, where the rewards of all arms are revealed
+after each round.
 
 Two counts appear throughout the theory. $N_i(t) = \sum_{s=1}^{t} \indicator\set{A_s = i}$ is the number of pulls of
 arm $i$ in the first $t$ rounds. $\hat\mu_i(t)$ is the average of the rewards from those pulls, the **empirical mean**

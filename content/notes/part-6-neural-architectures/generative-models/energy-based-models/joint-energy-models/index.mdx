@@ -126,8 +126,9 @@ with inputs scaled to $[-1, 1]$, gradient step $\alpha = 1$, noise $\sigma = 0.0
   to a constant, the maximum softmax probability, and the **approximate mass**
   $-\norm{\nabla_{\xvec} \log p_{\thetavec}(\xvec)}$. The last one rests on the observation that a point of high density
   in a tiny region has little probability mass nearby, so the log-density changes steeply around it. Tractable
-  generative models such as flows can assign higher likelihood to out-of-distribution data than to their training data
-  <Cite id="nalisnick2019" />; JEM's density ranks in-distribution data higher on the benchmarks reported.
+  generative models such as flows can assign higher likelihood to <Gloss name="ood">out-of-distribution</Gloss> data
+  than to their training data <Cite id="nalisnick2019" />; JEM's density ranks in-distribution data higher on the
+  benchmarks reported.
 - **Robustness.** <NoteLink to="adversarial-examples">Adversarial perturbations</NoteLink> exploit inputs that lie off
   the data manifold. JEM is more robust to adversarial attacks than the baseline classifier, and running a few Langevin
 
@@ -168,7 +169,7 @@ Take three classes and logits $f(\xvec) = (2, 1, 0)$ for some input.
   model but cannot be compared across models or reported as a test likelihood.
 - **Stochastic layers.** Batch normalisation makes the energy of an input depend on the rest of its batch. The reported
   models removed it to keep the energy a deterministic function of the input; the authors add that later runs trained
-  with batch normalisation and dropout without trouble <Cite id="grathwohl2020" />.
+  with batch normalisation and <NoteLink to="dropout">dropout</NoteLink> without trouble <Cite id="grathwohl2020" />.
 - **Biased sampler.** At temperature $5 \times 10^{-5}$, the negative samples sit near energy minima rather than
   following $p_{\thetavec}$. The learned density is therefore not the maximum-likelihood fit that the objective names;
   the benefits above are empirical.

@@ -14,8 +14,8 @@ updated: 2026-10-11
 <Definition>
 A **quantile transform** is a non-linear, rank-based feature transformation that maps empirical continuous values to
 their corresponding cumulative probability quantiles under the training distribution, followed by an optional mapping
-through an inverse cumulative distribution function to enforce an exact target distribution such as $\mathcal{U}(0, 1)$
-or $\mathcal{N}(0, 1)$.
+through an inverse <Gloss name="cdf">cumulative distribution function</Gloss> to enforce an exact target distribution
+such as $\mathcal{U}(0, 1)$ or $\mathcal{N}(0, 1)$.
 </Definition>
 
 Standard linear transformations such as standardisation ($z = (x - \mu)/\sigma$) or min-max scaling
@@ -61,9 +61,10 @@ $$
 y = \hat{F}_X(x) \sim \mathcal{U}(0, 1)
 $$
 
-By the probability integral transform, applying the true continuous cumulative distribution function $F_X(X)$ to random
-variable $X$ yields a uniform distribution on $[0, 1]$. In sample data, the empirical quantile transform spreads
-observations uniformly across the interval, guaranteeing equal density across all feature percentiles.
+By the <Gloss name="probability-integral-transform">probability integral transform</Gloss>, applying the true continuous
+cumulative distribution function $F_X(X)$ to random variable $X$ yields a uniform distribution on $[0, 1]$. In sample
+data, the empirical quantile transform spreads observations uniformly across the interval, guaranteeing equal density
+across all feature percentiles.
 
 ## Gaussian output
 
@@ -78,7 +79,8 @@ where $\Phi(z) = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^z e^{-t^2/2} dt$.
 
 This mapping guarantees that the transformed feature follows an exact standard Gaussian distribution $\mathcal{N}(0, 1)$
 with zero mean, unit variance, and symmetric bell-curve density. This transformation is exceptionally potent for deep
-neural networks and linear models that struggle with heavy power laws or asymmetric tails.
+neural networks and <NoteLink to="linear-models">linear models</NoteLink> that struggle with heavy power laws or
+asymmetric tails.
 
 ## Values outside the training range
 
@@ -121,7 +123,8 @@ physical laws.
 2. **Knot overfitting on small sample sizes:** Fitting $M = 1{,}000$ quantiles on a dataset with only $N = 200$ rows
    causes the transformer to memorize sample noise. Constrain `n_quantiles` to be substantially smaller than $N$ (e.g.
    $N/5$ or $\le 50$).
-3. **Severe saturation on heavy-tailed test data:** In non-stationary environments where test distributions exhibit
-   larger extremes than training data, test points saturate at $\pm 3.5\sigma$, truncating predictive fidelity.
+3. **Severe saturation on heavy-tailed <NoteLink to="test-sets">test data</NoteLink>:** In non-stationary environments
+   where test distributions exhibit larger extremes than training data, test points saturate at $\pm 3.5\sigma$,
+   truncating predictive fidelity.
 4. **Fitting globally before cross-validation:** Because quantile thresholds depend directly on sample rank percentiles,
    fitting outside CV folds leaks rank information across splits.

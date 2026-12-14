@@ -66,7 +66,8 @@ A working order:
    batch size given enough steps <Cite id="godbole2023" /> <Cite id="shallue2019" />.
 3. **Sweep the learning rate** on a logarithmic grid, with warmup and decay in place.
 4. **Tune its partners** jointly with it: momentum or $\beta_1$, weight decay, the warmup length.
-5. **Tune regularisation** (dropout, label smoothing, augmentation strength) once the model fits well.
+5. **Tune regularisation** (dropout, <NoteLink to="label-smoothing">label smoothing</NoteLink>, augmentation strength)
+   once the model fits well.
 6. **Confirm with seeds.** Rerun the best few settings with new seeds before choosing.
 
 ## The learning rate

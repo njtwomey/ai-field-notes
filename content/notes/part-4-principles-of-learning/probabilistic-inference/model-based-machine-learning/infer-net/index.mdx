@@ -77,7 +77,8 @@ $\pr(c_1 = \text{heads} \mid b = \text{false}) = 0.25 / 0.75 = 1/3$.
   index, and the compiler generates loops instead of unrolled graphs.
 - **If and Switch blocks.** `Variable.If(c)` and `Variable.Switch(c)` build
   <NoteLink to="gates-in-factor-graphs">gates</NoteLink> <Cite id="minka2008gates" />. The compiler generates the gate
-  messages, including the evidence for each branch, so model selection and mixtures need no special code.
+  messages, including the evidence for each branch, so <NoteLink to="model-selection">model selection</NoteLink> and
+  mixtures need no special code.
 - **Constraints and soft evidence.** `ConstrainTrue`, `ConstrainBetween` and `ConstrainEqualRandom` add factors that
   restrict a variable or attach a fixed distribution to it, as in the
   <NoteLink to="clicks-and-relevance-judgements">click model</NoteLink>.

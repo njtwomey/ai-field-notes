@@ -16,15 +16,15 @@ import { MeasurementScalesVisualizer } from './MeasurementScalesVisualizer'
 <Definition>
 A measurement scale defines the mathematical and relational properties preserved when real-world empirical phenomena are
 mapped to numbers. Formalized by Stanley Smith Stevens, measurement scales dictate which mathematical transformations
-leave the empirical meaning of the numbers unchanged, and consequently which statistical operations, encodings, and loss
-functions are mathematically valid.
+leave the empirical meaning of the numbers unchanged, and consequently which statistical operations, encodings, and
+<NoteLink to="loss-functions">loss functions</NoteLink> are mathematically valid.
 </Definition>
 
 In machine learning pipelines, data types are frequently confused with storage formats: a floating-point column might
 represent a physical ratio (mass in kilograms), an arbitrary interval scale (calendar year), an encoded ordinal rating
 (star rating 1.0 to 5.0), or a hashed nominal identifier <Cite id="stevens1946" />. Treating numbers according to their
-programming data type (`float64`) rather than their underlying measurement scale injects spurious inductive biases,
-distorts distance metrics, and corrupts model optimization.
+programming data type (`float64`) rather than their underlying measurement scale injects spurious
+<NoteLink to="inductive-bias">inductive biases</NoteLink>, distorts distance metrics, and corrupts model optimization.
 
 <MeasurementScalesVisualizer />
 
@@ -42,8 +42,9 @@ empirical relation between two observations is equivalence ($=$ or $\neq$).
   $x_1 \neq x_2 \implies f(x_1) \neq f(x_2)$.
 - **Examples:** Postal codes, telephone area codes, IP addresses, blood types (`A`, `B`, `AB`, `O`), device operating
   systems.
-- **Valid Operations:** Mode, frequencies, contingency tables, entropy, mutual information. Computing the arithmetic
-  mean of postal codes (`mean([94103, 10001]) = 52052`) is mathematically meaningless.
+- **Valid Operations:** Mode, frequencies, contingency tables, entropy, <NoteLink to="mutual-information">mutual
+  information</NoteLink>. Computing the arithmetic mean of postal codes (`mean([94103, 10001]) = 52052`) is
+  mathematically meaningless.
 
 ### Ordinal
 
@@ -55,8 +56,8 @@ distance between adjacent ranks is undefined and non-uniform.
 - **Examples:** Likert agreement scales (1 = Strongly Disagree to 5 = Strongly Agree), education levels (High School <
   Bachelors < Masters < PhD), stage of cancer progression (Stage I through IV), search result ranks.
 - **Valid Operations:** Median, percentiles, rank-order correlations (Spearman's $\rho$, Kendall's $\tau$), ordinal
-  logistic regression. Subtracting ordinal values ($4 - 3 = 1$ and $2 - 1 = 1$) assumes equal subjective spacing that is
-  not supported by the scale.
+  logistic regression. Subtracting ordinal values ($4 - 3 = 1$ and
+  $2 - 1 = 1$) assumes equal subjective spacing that is not supported by the scale.
 
 ### Interval
 
@@ -67,9 +68,10 @@ attribute.
 - **Permissible Transformations:** Positive affine transformations: $f(x) = a x + b$ where $a > 0$.
 - **Examples:** Temperature in degrees Celsius or Fahrenheit ($0^\circ\text{C}$ is arbitrarily defined as the freezing
   point of water, not the total absence of thermodynamic heat), calendar years (AD/BC), credit scores.
-- **Valid Operations:** Arithmetic mean, standard deviation, variance, Pearson correlation, Euclidean distance, linear
-  regression. Ratios are invalid: $40^\circ\text{C}$ is not "twice as hot" as $20^\circ\text{C}$ (in absolute Kelvin,
-  $313.15\,\text{K}$ versus $293.15\,\text{K}$ represents an increase of only $6.8\%$).
+- **Valid Operations:** Arithmetic mean, standard deviation, variance, <NoteLink to="pearson-correlation">Pearson
+  correlation</NoteLink>, Euclidean distance, <NoteLink to="linear-regression">linear regression</NoteLink>. Ratios are
+  invalid: $40^\circ\text{C}$ is not "twice as hot" as $20^\circ\text{C}$ (in absolute Kelvin, $313.15\,\text{K}$ versus
+  $293.15\,\text{K}$ represents an increase of only $6.8\%$).
 
 ### Ratio
 
@@ -91,13 +93,15 @@ classical scales:
 
 Counts represent discrete, non-negative integers ($\mathbb{N}_0 = \{0, 1, 2, \dots\}$) with a natural zero. They are
 bounded below and often exhibit variance proportional to the mean. Standard Gaussian regression assumes symmetric
-continuous errors; count data requires Poisson, quasi-Poisson, or Negative Binomial generalized linear models with
-log-link functions and exposure offsets (e.g., clicks per impression, crimes per capita).
+continuous errors; count data requires Poisson, quasi-Poisson, or Negative Binomial
+<NoteLink to="generalised-linear-model">generalized linear models</NoteLink> with log-link functions and exposure
+offsets (e.g., clicks per impression, crimes per capita).
 
 ### Proportions and compositions
 
-Compositional data represents parts of a whole constrained to sum to a constant (e.g., budget allocations, chemical
-element concentrations, topic distribution mixtures). The sample space is the simplex:
+<NoteLink to="compositional-and-bounded-data">Compositional data</NoteLink> represents parts of a whole constrained to
+sum to a constant (e.g., budget allocations, chemical element concentrations, topic distribution mixtures). The sample
+space is the simplex:
 
 $$
 \mathcal{S}^D = \left\{ (x_1, \dots, x_D) \in \mathbb{R}^D : x_i > 0, \sum_{i=1}^D x_i = 1 \right\}
@@ -111,8 +115,9 @@ as the Centered Log-Ratio (CLR) or Isometric Log-Ratio (ILR) mapped onto Aitchis
 
 Temporal variables encompass two distinct scales:
 1. **Wall-clock Timestamps (Interval):** Point-in-time references (`2026-10-12T09:30:00Z`).
-2. **Elapsed Durations (Ratio):** Positive continuous time intervals ($\Delta t \ge 0$). In survival analysis, durations
-   are frequently right-censored, necessitating Cox proportional hazards or Weibull parametric formulations.
+2. **Elapsed Durations (Ratio):** Positive continuous time intervals ($\Delta t \ge 0$). In
+   <NoteLink to="survival-analysis">survival analysis</NoteLink>, durations are frequently right-censored, necessitating
+   Cox proportional hazards or Weibull parametric formulations.
 
 ### Circular quantities
 
@@ -129,32 +134,34 @@ $$
 ### Sets, lists and free text
 
 Modern inputs include permutation-invariant sets (tags, installed apps), ordered sequences (click paths, audio samples),
-and natural language text. These require permutation-equivariant neural architectures (DeepSets), sequence models
-(Transformers), or dense multi-dimensional vector embeddings.
+and natural language text. These require permutation-equivariant <NoteLink to="neural-architectures">neural
+architectures</NoteLink> (DeepSets), <NoteLink to="sequence-models">sequence models</NoteLink> (Transformers), or dense
+multi-dimensional vector embeddings.
 
 ## What each scale permits
 
 | Scale | Relation Preserved | Permissible Transformation | Central Tendency | Dispersion | Admissible Models |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Nominal** | Equality ($=, \neq$) | Permutation: $\pi(x)$ | Mode | Information Entropy | Tree splits, One-hot + linear, Embeddings |
-| **Ordinal** | Order ($<, >$) | Monotonic: $f'(x) > 0$ | Median | Interquartile Range (IQR) | Decision trees, Ordinal regression, RankNet |
-| **Interval** | Difference ($x_i - x_j$) | Positive Affine: $ax + b$ | Arithmetic Mean | Standard Deviation ($\sigma$) | Linear regression, Ridge/Lasso, PCA, Neural nets |
+| **Ordinal** | Order ($<, >$) | Monotonic: $f'(x) > 0$ | Median | Interquartile Range (IQR) | <NoteLink to="decision-tree">Decision trees</NoteLink>, <NoteLink to="ordinal-regression">Ordinal regression</NoteLink>, <Gloss name="ranknet" /> |
+| **Interval** | Difference ($x_i - x_j$) | Positive Affine: $ax + b$ | Arithmetic Mean | Standard Deviation ($\sigma$) | Linear regression, Ridge/Lasso, <Gloss name="pca" />, Neural nets |
 | **Ratio** | Ratio ($x_i / x_j$) | Positive Scale: $ax$ | Geometric Mean | Coeff. of Variation ($\sigma / \mu$) | Log-linear models, Gamma GLM, Elasticity models |
 | **Circular** | Angle on circle | Rotation: $\theta + \alpha \pmod{2\pi}$ | Mean Direction | Circular Variance | Harmonic embedding $[\sin, \cos]$, Von Mises |
 
 ## Consequences for encoding and models
 
-1. **Distance-Based Algorithms (k-NN, SVM, k-Means):** Computing Euclidean distance $\|x - y\|_2$ across raw nominal
-   integers (treating postal codes as numbers) or ordinal ranks implicitly assumes a uniform interval metric. Points
-   with numerical distance 10 are treated as 10 times further apart than points with distance 1, corrupting
-   nearest-neighbor graphs.
-2. **Gradient Descent and Feature Scaling:** Applying standard Z-score standardization ($z = (x - \mu) / \sigma$) to
-   ordinal scales assumes that the mean $\mu$ and standard deviation $\sigma$ are meaningful, altering the subjective
-   psychological spacing between rank steps.
-3. **Tree-Based Ensembles:** Decision trees (Random Forests, LightGBM, XGBoost) split on threshold inequalities
-   ($x_j \le c$). Because monotonic transformations preserve inequalities identically, tree models are invariant to
-   monotonic transformations of ordinal and continuous features, making them naturally robust to ordinal scaling
-   distortions.
+1. **Distance-Based Algorithms (<Gloss name="knn" />, <Gloss name="svm" />, k-Means):** Computing Euclidean distance
+   $\|x - y\|_2$ across raw nominal integers (treating postal codes as numbers) or ordinal ranks implicitly assumes a
+   uniform interval metric. Points with numerical distance 10 are treated as 10 times further apart than points with
+   distance 1, corrupting nearest-neighbor graphs.
+2. **<NoteLink to="gradient-descent">Gradient Descent</NoteLink> and <NoteLink to="feature-scaling">Feature
+   Scaling</NoteLink>:** Applying standard Z-score standardization ($z = (x - \mu) / \sigma$) to ordinal scales assumes
+   that the mean $\mu$ and standard deviation $\sigma$ are meaningful, altering the subjective psychological spacing
+   between rank steps.
+3. **Tree-Based Ensembles:** Decision trees (<NoteLink to="random-forest">Random Forests</NoteLink>, LightGBM,
+   <Gloss name="xgboost" />) split on threshold inequalities ($x_j \le c$). Because monotonic transformations preserve
+   inequalities identically, tree models are invariant to monotonic transformations of ordinal and continuous features,
+   making them naturally robust to ordinal scaling distortions.
 
 ## Pitfalls
 
@@ -165,7 +172,8 @@ and natural language text. These require permutation-equivariant neural architec
   learn that midnight ($0$) and 23:00 are polar opposites, destroying diurnal rhythm patterns.
 - **Log-Transforming Non-Ratio Variables:** Applying $\log(x)$ or $\log(x + 1)$ to interval variables (such as
   temperatures in Celsius or calendar years) produces arbitrary outputs that change completely if Celsius is converted
-  to Fahrenheit. Log transforms are admissible only on ratio scales where zero represents an absolute physical floor.
-- **One-Hot Encoding High-Cardinality Ordinal Variables:** Converting a 10-level ordinal severity score into 10
-  independent binary columns discards natural monotonic ordering, forcing downstream models to learn 10 independent
-  parameters and inviting overfitting.
+  to Fahrenheit. <NoteLink to="power-transforms">Log transforms</NoteLink> are admissible only on ratio scales where
+  zero represents an absolute physical floor.
+- **<NoteLink to="categorical-encoding">One-Hot Encoding</NoteLink> High-Cardinality Ordinal Variables:** Converting a
+  10-level ordinal severity score into 10 independent binary columns discards natural monotonic ordering, forcing
+  downstream models to learn 10 independent parameters and inviting overfitting.

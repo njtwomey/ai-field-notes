@@ -22,9 +22,10 @@ vertically via out-of-core streaming on single-node storage or horizontally via 
 </Definition>
 
 Machine learning practitioners frequently encounter datasets spanning hundreds of gigabytes to petabytes. Attempting to
-load these collections into standard in-memory data structures (such as pandas DataFrames or raw NumPy arrays) triggers
-fatal out-of-memory (OOM) crashes. Successfully engineering large-scale training pipelines requires understanding
-out-of-core chunking, network shuffle dynamics, and streaming probabilistic approximations.
+load these collections into standard in-memory data structures (such as pandas
+DataFrames or raw NumPy arrays) triggers fatal out-of-memory (OOM) crashes. Successfully engineering large-scale
+training pipelines requires understanding out-of-core chunking, network shuffle dynamics, and streaming probabilistic
+approximations.
 
 <LargeScaleProcessingVisualizer />
 
@@ -97,7 +98,7 @@ The **Count-Min sketch** <Cite id="cormode2005" /> estimates the frequency of it
 
 - **HyperLogLog (HLL):** Estimates the number of unique elements (cardinality) in a dataset by observing the maximum
   number of leading zeros in hashed bit patterns. HLL requires only 1.5 KB of state to estimate cardinalities in the
-  billions with standard errors below $1\%$.
+  billions with <NoteLink to="standard-error">standard errors</NoteLink> below $1\%$.
 - **$t$-digest and DDSketch:** Maintain dynamic clusters of centroids to compute extreme percentiles (e.g., p95, p99,
   p99.9) with bounded relative error, critical for outlier screening and continuous feature normalization.
 

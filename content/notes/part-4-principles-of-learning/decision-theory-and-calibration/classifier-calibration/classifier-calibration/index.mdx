@@ -40,10 +40,11 @@ imbalance</NoteLink>).
 ## What calibration can and cannot fix
 
 The <NoteLink to="scoring-rule-decompositions">decomposition of proper scoring rules</NoteLink> states the limit
-precisely. A model's expected log loss or Brier score is its calibration loss plus its refinement loss. A calibration
-map that sends each output $\svec$ to the class frequencies $\expect[\yvec \mid \svec]$ removes the calibration loss and
-leaves the refinement loss untouched. Calibration improves the probabilities a model reports. It cannot improve how well
-the model separates the classes, and a strictly increasing binary map leaves the ROC curve unchanged.
+precisely. A model's expected log loss or <NoteLink to="log-loss-and-brier-score">Brier score</NoteLink> is its
+calibration loss plus its refinement loss. A calibration map that sends each output $\svec$ to the class frequencies
+$\expect[\yvec \mid \svec]$ removes the calibration loss and leaves the refinement loss untouched. Calibration improves
+the probabilities a model reports. It cannot improve how well the model separates the classes, and a strictly increasing
+binary map leaves the <NoteLink to="receiver-operating-characteristic-curve-and-area">ROC curve</NoteLink> unchanged.
 
 ## Components
 

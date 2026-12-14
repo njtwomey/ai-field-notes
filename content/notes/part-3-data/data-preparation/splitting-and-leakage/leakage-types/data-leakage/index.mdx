@@ -37,9 +37,10 @@ A feature leaks the target when its value is determined by, or recorded after, t
   prediction time the outcome has not happened, so neither has the feature.
 - **Encodings built from labels.** Target encoding computed on rows that include the row itself; see
   <NoteLink to="categorical-encoding">categorical encoding</NoteLink>.
-- **Artefacts of data collection.** Identifiers, file paths or timestamps that correlate with the label because of how
-  the dataset was assembled. Kaufman et al. describe a competition in which patient identifiers predicted breast
-  cancer, because patients from different sources were numbered in different ranges <Cite id="kaufman2012" />.
+- **Artefacts of <NoteLink to="data-collection">data collection</NoteLink>.** Identifiers, file paths or timestamps that
+  correlate with the label because of how the dataset was assembled. Kaufman et al. describe a competition in which
+  patient identifiers predicted breast cancer, because patients from different sources were numbered in different ranges
+  <Cite id="kaufman2012" />.
 
 The test for each feature: would this value be known, with this meaning, at the moment the prediction is needed?
 

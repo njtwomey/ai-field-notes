@@ -11,10 +11,11 @@ updated: 2026-09-27
 ---
 
 <Definition>
-A time-series classification benchmark is a fixed collection of labelled datasets, each with a train and test split,
-on which classifiers are compared by accuracy. The standard collection for univariate series is the UCR time-series
-archive, which holds 128 datasets since its 2018 expansion from 85 <Cite id="dau2019" />. Results over many datasets
-are summarised by each classifier's average rank and tested with rank-based statistics.
+A <NoteLink to="time-series-classification">time-series classification</NoteLink> benchmark is a fixed collection of
+labelled datasets, each with a train and test split, on which classifiers are compared by accuracy. The standard
+collection for univariate series is the UCR time-series archive, which holds 128 datasets since its 2018 expansion from
+85 <Cite id="dau2019" />. Results over many datasets are summarised by each classifier's average rank and tested with
+rank-based statistics.
 </Definition>
 
 ## Intuition
@@ -29,8 +30,8 @@ papers comparable, and a shared baseline makes it clear whether a new method add
 The UCR archive was started by Keogh's group at the University of California, Riverside, and is maintained with
 collaborators including Bagnall's group at the University of East Anglia <Cite id="dau2019" />. Each dataset holds
 univariate series from one domain: sensor readings, image outlines turned into series, spectrograms, motion capture,
-electrocardiograms and simulated data. Each has a fixed train and test split, so that published accuracies can be
-compared directly.
+<Gloss name="ecg">electrocardiograms</Gloss> and simulated data. Each has a fixed train and test split, so that
+published accuracies can be compared directly.
 
 For every dataset the archive reports the error of three baselines: 1-NN with Euclidean distance, 1-NN with
 unconstrained <Gloss name="dtw">dynamic time warping</Gloss>, and 1-NN with dynamic time warping in a window learned on

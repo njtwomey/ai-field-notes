@@ -16,12 +16,13 @@ updated: 2026-10-12
 that do not conform to expected nominal behavior, $P(X \mid Y = \text{nominal})$. Because anomalous events are
 inherently rare, polymorphic, and often unobserved during training, these benchmarks formalize unsupervised,
 semi-supervised (one-class classification), and weakly supervised out-of-distribution detection across tabular records,
-industrial imaging, and time series <Cite id="chandola2009, bergmann2019" />.
+industrial imaging, and <NoteLink to="time-series">time series</NoteLink> <Cite id="chandola2009, bergmann2019" />.
 </Definition>
 
-Unlike standard balanced classification benchmarks where classes share comparable support, anomaly detection benchmarks
-evaluate algorithms under severe class imbalance (often $< 1\%$ anomaly contamination) and open-world novelty, where
-test anomalies exhibit structural faults never encountered during training.
+Unlike standard balanced classification benchmarks where classes share comparable support, anomaly
+detection benchmarks evaluate algorithms under severe
+<NoteLink to="class-imbalance">class imbalance</NoteLink> (often $< 1\%$ anomaly contamination) and open-world novelty,
+where test anomalies exhibit structural faults never encountered during training.
 
 ---
 
@@ -34,14 +35,15 @@ Anomaly detection benchmarks formalize distinct operational regimes and evaluati
    contamination rate $\gamma = P(Y = \text{anomaly}) \in [0, 0.1]$. Models must estimate density or reconstruct
    patterns without positive labels.
 2. **Semi-Supervised / One-Class Classification (OCC)**: The training partition consists strictly of nominal (clean)
-   samples ($Y = 0$). Test sets introduce unseen physical defects, structural anomalies, or out-of-distribution
-   instances ($Y = 1$).
+   samples ($Y = 0$). <NoteLink to="test-sets">Test sets</NoteLink> introduce unseen physical defects, structural
+   anomalies, or <Gloss name="ood">out-of-distribution</Gloss> instances ($Y = 1$).
 3. **Pixel-Level vs Sample-Level Detection**: In vision benchmarks (e.g. MVTec AD, VisA), models must not only output an
    image-level anomaly score $s(X) \in \mathbb{R}$, but also produce pixel-accurate segmentation masks localizing
    scratches, contaminations, or missing subcomponents <Cite id="bergmann2019, zou2022visa" />.
-4. **Primary Evaluation Metrics**: Because threshold selection depends on operational false-positive tolerance,
-   benchmarks evaluate threshold-free rankings using **ROC-AUC** (Area Under the Receiver Operating Characteristic),
-   **PR-AUC** (Precision-Recall AUC), and **PRO** (Per-Region Overlap for pixel localization).
+4. **Primary Evaluation Metrics**: Because threshold selection depends on operational
+   <Gloss name="fp">false-positive</Gloss> tolerance, benchmarks evaluate threshold-free rankings using **ROC-AUC**
+   (Area Under the <Gloss name="roc">Receiver Operating Characteristic</Gloss>), **PR-AUC** (Precision-Recall AUC), and
+   **PRO** (Per-Region Overlap for pixel localization).
 
 ---
 
@@ -51,10 +53,10 @@ Anomaly detection benchmarks formalize distinct operational regimes and evaluati
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **MVTec AD** | 5,354 high-res images (15 categories) | One-class training (clean); 73 defect types in test | Scratches, dents, cracks, holes, stains | Image-AUC, Pixel-AUC, PRO-AUC | Bergmann et al. <Cite id="bergmann2019" /> |
 | **VisA (Visual Anomaly)** | 10,821 images (12 categories) | Complex multi-part objects and structures | Misplacement, missing parts, surface scratches | Image-AUC, Pixel-AUC, PRO-AUC | Zou et al. <Cite id="zou2022visa" /> |
-| **ADBench** | 57 tabular datasets (classical + CV/NLP) | Contamination sweeps ($\gamma \in [0.01, 0.2]$) | Point, contextual, and cluster anomalies | ROC-AUC, PR-AUC | Han et al. <Cite id="han2022adbench" /> |
+| **ADBench** | 57 tabular datasets (classical + CV/<Gloss name="nlp" />) | Contamination sweeps ($\gamma \in [0.01, 0.2]$) | Point, contextual, and cluster anomalies | ROC-AUC, PR-AUC | Han et al. <Cite id="han2022adbench" /> |
 | **ODDS (Outlier Detection DataSets)** | 30+ tabular datasets (Arrhythmia, Thyroid, etc.) | Real-world imbalanced ratios ($0.1\% \text{--} 30\%$) | Multi-domain tabular sensor and clinical outliers | ROC-AUC, Precision@K | Rayana (2016) |
 | **KDD Cup 99 / NSL-KDD** | 4.9M connection vectors | Network intrusion attempts (DoS, R2L, U2R, Probe) | Malicious connection signatures vs normal traffic | F1-Score, Detection Rate | Stolfo et al. (2000) |
-| **Credit Card Fraud** | 284,807 transactions (PCA features) | 492 fraud cases ($0.172\%$ minority class) | Fraudulent financial transactions | PR-AUC, Average Precision | Dal Pozzolo et al. (2015) |
+| **Credit Card Fraud** | 284,807 transactions (<Gloss name="pca" /> features) | 492 fraud cases ($0.172\%$ minority class) | Fraudulent financial transactions | PR-AUC, <Gloss name="ap">Average Precision</Gloss> | Dal Pozzolo et al. (2015) |
 
 ---
 
@@ -89,13 +91,13 @@ with multiple components:
 
 Curated by Han et al. <Cite id="han2022adbench" />, ADBench establishes a standardized evaluation across 57 tabular
 datasets:
-- **Data Collections**: Aggregates classical tabular datasets (from medicine, finance, and physics), NLP tabular
-  embeddings, and vision tabular embeddings.
+- **Data Collections**: Aggregates classical tabular datasets (from medicine,
+  finance, and physics), NLP tabular embeddings, and vision tabular embeddings.
 - **Controlled Noise Sweeps**: Systematically injects varying anomaly contamination levels
   $\gamma \in \{1\%, 5\%, 10\%, 20\%\}$, irrelevant noise features, and semantic concept shifts.
-- **Benchmarked Families**: Evaluates 14 algorithmic paradigms, revealing that ensemble tree methods (Isolation Forest,
-  XGBOD) and deep reconstruction models exhibit starkly different trade-offs depending on feature dimensionality and
-  contamination rate.
+- **Benchmarked Families**: Evaluates 14 algorithmic paradigms, revealing that ensemble tree methods
+  (<NoteLink to="isolation-forest">Isolation Forest</NoteLink>, XGBOD) and deep reconstruction models exhibit starkly
+  different trade-offs depending on feature dimensionality and contamination rate.
 
 ### Credit Card Fraud Detection: Real-World Transaction Imbalance
 
@@ -125,11 +127,11 @@ The ULB Machine Learning Group benchmark provides 284,807 real European credit c
 
 1. **Synthetic Tabular Inversion**: Many historical tabular outlier benchmarks (including partitions in ODDS) were
    synthesized by downsampling a minority class from a standard classification task (e.g. downsampling class 9 in
-   MNIST). Downsampled semantic classes do not exhibit the localized density support or feature distributions typical of
-   real operational anomalies <Cite id="han2022adbench" />.
-2. **Deceptive ROC-AUC Scores**: In extreme imbalance ($< 0.1\%$ anomalies), a high false-positive rate can still yield
-   an ROC-AUC above $0.95$ because the false positive rate denominator includes millions of true negatives. PR-AUC and
-   precision at top-$k$ recall must be reported.
+   <Gloss name="mnist" />). Downsampled semantic classes do not exhibit the localized density support or feature
+   distributions typical of real operational anomalies <Cite id="han2022adbench" />.
+2. **Deceptive ROC-AUC Scores**: In extreme imbalance ($< 0.1\%$ anomalies), a high <Gloss name="fpr">false-positive
+   rate</Gloss> can still yield an ROC-AUC above $0.95$ because the false positive rate denominator includes millions of
+   <Gloss name="tn">true negatives</Gloss>. PR-AUC and precision at top-$k$ recall must be reported.
 3. **Alignment and Camera Rigidity in Visual Benchmarks**: MVTec AD images are captured in controlled, perfectly
    registered industrial settings with fixed camera angles and lighting. Algorithms relying on rigid spatial coordinates
    often fail in real production lines where parts undergo rotation and translation.

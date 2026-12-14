@@ -115,11 +115,11 @@ nothing to compute on the new task, and parallelises perfectly.
 The two methods above transfer configurations. The surrogate model of Bayesian optimisation can transfer the shape of
 the loss surface instead.
 
-- **Multi-task Gaussian processes.** Swersky, Snoek and Adams model the losses of all tasks with one
-  <NoteLink to="gaussian-process">Gaussian process</NoteLink> over pairs $(\lambdavec, t)$, whose covariance is a
-  product of a covariance between configurations and a learned covariance between tasks <Cite id="swersky2013mtbo" />.
-  Evaluations on a correlated earlier task then lower the <NoteLink to="uncertainty-quantification">predictive
-  uncertainty</NoteLink> on the new one.
+- **<NoteLink to="multi-output-gaussian-processes">Multi-task Gaussian processes</NoteLink>.** Swersky, Snoek and Adams
+  model the losses of all tasks with one <NoteLink to="gaussian-process">Gaussian process</NoteLink> over pairs
+  $(\lambdavec, t)$, whose covariance is a product of a covariance between configurations and a learned covariance
+  between tasks <Cite id="swersky2013mtbo" />. Evaluations on a correlated earlier task then lower the
+  <NoteLink to="uncertainty-quantification">predictive uncertainty</NoteLink> on the new one.
 - **Ensembles of per-task surrogates.** Fit one surrogate to each earlier task and one to the new task's evaluations so
   far, and predict with a weighted sum. Feurer et al. count, for each surrogate, the pairs of the new task's observed
   configurations that it orders wrongly, its ranking loss. Each surrogate's weight is the probability that it has the

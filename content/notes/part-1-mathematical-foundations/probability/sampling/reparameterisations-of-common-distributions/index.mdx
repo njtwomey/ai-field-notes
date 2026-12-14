@@ -111,8 +111,8 @@ $$
 - **Straight-through estimator.** Use the hard one-hot sample in the forward pass and the gradient of the relaxed
   sample in the backward pass. The estimator is biased but often works in practice.
 - **Score function.** The <NoteLink to="score-function-estimator">score-function estimator</NoteLink> is unbiased for
-  any distribution, discrete or not, at the cost of higher variance; control variates reduce it
-  <Cite id="mohamed2020" />.
+  any distribution, discrete or not, at the cost of higher variance; <NoteLink to="monte-carlo-integration">control
+  variates</NoteLink> reduce it <Cite id="mohamed2020" />.
 
 Mixtures are discrete in their component label. A mixture sample can be made pathwise in the component parameters by
 summing over components analytically, or in all parameters by implicit differentiation of the mixture cdf, which is

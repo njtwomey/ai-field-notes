@@ -17,8 +17,9 @@ updated: 2026-09-27
 with a non-Gaussian response for fixed <NoteLink to="additive-model-smoothing-parameter-selection">smoothing
 parameters</NoteLink>. From the current linear predictor $\etavec =
 \Xmat\betavec$ it forms a working response $\zvec$ and working weights $\Wmat$, then sets the next $\betavec$ to the
-penalised weighted least-squares fit $(\Xmat^\top\Wmat\Xmat + \Smat_\lambda)^{-1}\Xmat^\top\Wmat\zvec$. It repeats until
-the penalised deviance stops changing <Cite id="wood2017" />.
+penalised <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit
+$(\Xmat^\top\Wmat\Xmat + \Smat_\lambda)^{-1}\Xmat^\top\Wmat\zvec$. It repeats until the penalised deviance stops
+changing <Cite id="wood2017" />.
 </Definition>
 
 ## Problem

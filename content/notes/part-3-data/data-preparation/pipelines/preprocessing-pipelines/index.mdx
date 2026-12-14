@@ -56,8 +56,8 @@ information bleeds into training features.
 
 ## Fitting on training folds
 
-The central law of machine learning validation states that validation and test sets must remain unobserved until
-evaluation:
+The central law of machine learning validation states that validation and <NoteLink to="test-sets">test sets</NoteLink>
+must remain unobserved until evaluation:
 
 $$
 \theta_{\text{prep}} = \operatorname{fit}(D_{\text{train}})
@@ -94,9 +94,9 @@ scores = cross_val_score(pipeline, X, y, cv=5)
 
 ## Per-column composition
 
-Real-world tabular datasets are heterogeneous, containing numerical, categorical, high-cardinality, and text columns in
-the same record. Per-column composition routes subsets of columns through dedicated transformation sub-pipelines before
-joining them into a unified feature matrix.
+Real-world tabular datasets are heterogeneous, containing
+numerical, categorical, high-cardinality, and text columns in the same record. Per-column composition routes subsets of
+columns through dedicated transformation sub-pipelines before joining them into a unified feature matrix.
 
 Using `ColumnTransformer`, pipelines specify independent branches:
 
@@ -145,8 +145,9 @@ modifying any of these stored parameters.
 
 ## Saving and serving the pipeline
 
-In production, models must not be deployed as isolated weight files alongside separate feature engineering scripts.
-Instead, the entire pipeline must be serialized as a single immutable artifact:
+In production, models must not be deployed as isolated weight files alongside separate
+<NoteLink to="feature-engineering">feature engineering</NoteLink> scripts. Instead, the entire pipeline must be
+serialized as a single immutable artifact:
 
 1. **Atomic serialization:** Export the fitted pipeline object using `joblib`, `cloudpickle`, or `skops`. Serializing
    the composite object guarantees that the model cannot run without its exact corresponding preprocessing parameters.
@@ -160,13 +161,13 @@ Instead, the entire pipeline must be serialized as a single immutable artifact:
 
 1. **Fitting before splitting:** The single most common data science bug. Fitting scalers, imputers, or encoders on the
    full dataset before `train_test_split()` leaks test distribution moments into the training features, inflating
-   evaluation metrics.
+   <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>.
 2. **Handling unseen categorical levels:** If a user registers from a new country or browser at inference time, an
    unconfigured encoder throws an exception or shifts column alignments. Always specify `handle_unknown='ignore'` (in
    `OneHotEncoder`) or configure explicit fallback smoothing bins.
 3. **Column name and order drift:** When passing pandas DataFrames, changes in column ordering or column dropping
    between training and inference can misalign feature assignments in downstream numpy arrays. Use named column
    selectors or explicit schema validators (e.g., Pydantic or Pandera).
-4. **Transforming targets inside feature pipelines:** Target transforms (e.g. log transforms $\log(y)$ or Box-Cox) must
-   not be placed inside feature pipelines, as target variables do not exist at inference time. Use dedicated wrapper
-   meta-estimators like `TransformedTargetRegressor`.
+4. **Transforming targets inside feature pipelines:** Target transforms (e.g. <NoteLink to="power-transforms">log
+   transforms</NoteLink> $\log(y)$ or Box-Cox) must not be placed inside feature pipelines, as target variables do not
+   exist at inference time. Use dedicated wrapper meta-estimators like `TransformedTargetRegressor`.

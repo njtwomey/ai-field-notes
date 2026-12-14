@@ -40,9 +40,9 @@ targeted cases a random sample would rarely contain.
 
 **Reuse turns a test set into a training signal.** Each look at test performance that changes the next model leaks a
 little information from the holdout into the model. Over many rounds the reported score drifts above the true one.
-<NoteLink to="test-set-reuse" /> describes adaptive overfitting, the reusable holdout and its Thresholdout mechanism
-<Cite id="dwork2015" />, and the practices that limit it: a separate validation set for tuning, submission budgets and
-fresh replications.
+<NoteLink to="test-set-reuse" /> describes adaptive overfitting, the <NoteLink to="reusable-holdout">reusable
+holdout</NoteLink> and its Thresholdout mechanism <Cite id="dwork2015" />, and the practices that limit it: a separate
+validation set for tuning, submission budgets and fresh replications.
 
 **In-distribution scores do not predict shifted ones.** A random holdout shares the training distribution, so it cannot
 show how a model behaves when sensors, sites, periods or populations change.

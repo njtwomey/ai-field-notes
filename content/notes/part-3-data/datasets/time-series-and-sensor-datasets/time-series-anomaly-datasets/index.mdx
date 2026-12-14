@@ -19,9 +19,10 @@ anomaly detectors on point spikes, structural regime changes, contextual frequen
 breakdowns <Cite id="wu2021, dau2019" />.
 </Definition>
 
-Detecting anomalies in time series requires reasoning over temporal context: a scalar measurement of $80^\circ\text{C}$
-may be perfectly normal during peak afternoon load but catastrophic at midnight. Benchmarks evaluate whether models can
-learn normal temporal dynamics and identify unexpected deviations under extreme class imbalance <Cite id="wu2021" />.
+Detecting anomalies in <NoteLink to="time-series">time series</NoteLink> requires reasoning over temporal context: a
+scalar measurement of $80^\circ\text{C}$ may be perfectly normal during peak afternoon load but catastrophic at
+midnight. Benchmarks evaluate whether models can learn normal temporal dynamics and identify unexpected deviations under
+extreme <NoteLink to="class-imbalance">class imbalance</NoteLink> <Cite id="wu2021" />.
 
 ---
 
@@ -30,13 +31,13 @@ learn normal temporal dynamics and identify unexpected deviations under extreme 
 Time-series anomaly benchmarks evaluate distinct failure modes:
 1. **Point Anomalies**: Isolated single-timestep spikes or dropouts that exceed local noise thresholds.
 2. **Contextual & Seasonal Anomalies**: Values that fall within global min-max ranges but violate expected periodic
-   cycles (e.g. high CPU load during scheduled maintenance vs off-peak hours).
+   cycles (e.g. high <Gloss name="cpu" /> load during scheduled maintenance vs off-peak hours).
 3. **Subsequence Pattern Anomalies**: Extended segments exhibiting abnormal frequencies, phase shifts, or shapelet motif
    breakdowns (e.g. flatlines or arrhythmia).
-4. **Evaluation Metrics & Point-Adjusted Pitfalls**: Traditional point-adjusted metrics (where predicting a single true
-   positive timestep marks the entire anomaly window as correctly detected) artificially inflate F1-scores to $> 0.95$
-   on trivial baselines, driving adoption of Range-AUC, Affiliation-F1, and VUS (Volume Under the Surface)
-   <Cite id="wu2021" />.
+4. **Evaluation Metrics & Point-Adjusted Pitfalls**: Traditional point-adjusted metrics (where predicting a single
+   <Gloss name="tp">true positive</Gloss> timestep marks the entire anomaly window as correctly detected) artificially
+   inflate F1-scores to $> 0.95$ on trivial baselines, driving adoption of Range-AUC, Affiliation-F1, and VUS (Volume
+   Under the Surface) <Cite id="wu2021" />.
 
 ---
 
@@ -62,9 +63,9 @@ Constructed by Renjie Wu and Eamonn Keogh <Cite id="wu2021" /> at UC Riverside:
 - **Critique of Existing Suites**: Wu and Keogh demonstrated that popular benchmarks (NAB, Yahoo S5, SMD) suffered from
   severe fatal flaws: trivial anomalies solvable by 1-line thresholding rules, mislabeled ground truth, and unrealistic
   synthetic artifacts that created an "illusion of progress" in the literature.
-- **The UCR Fix**: Curated 250 diverse datasets derived from human electrocardiograms, NASA space telemetry, insect
-  flight logs, and robotics where each dataset contains exactly one genuine anomaly window carefully verified by domain
-  experts.
+- **The UCR Fix**: Curated 250 diverse datasets derived from human <Gloss name="ecg">electrocardiograms</Gloss>, NASA
+  space telemetry, insect flight logs, and robotics where each dataset contains exactly one genuine anomaly window
+  carefully verified by domain experts.
 - **Protocol Rule**: Prohibited manual parameter tuning on the test split, requiring fully unsupervised or
   self-supervised score generation.
 

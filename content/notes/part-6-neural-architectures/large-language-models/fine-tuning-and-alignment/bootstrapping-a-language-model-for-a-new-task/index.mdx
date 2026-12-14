@@ -189,8 +189,8 @@ $$
 $$
 
 An H100 is rated at 1,979 teraFLOP/s in bfloat16 with structured sparsity, so about 990 teraFLOP/s for dense matrices
-<Cite id="nvidia2022h100" />. A fine-tuning run reaches a fraction of that peak, its model FLOP utilisation
-<Cite id="chowdhery2022" />. At an assumed 30%, about 300 teraFLOP/s, the run takes $3.6 \times 10^{17} / 3 \times
+<Cite id="nvidia2022h100" />. A fine-tuning run reaches a fraction of that peak, its <Gloss name="mfu">model FLOP
+utilisation</Gloss> <Cite id="chowdhery2022" />. At an assumed 30%, about 300 teraFLOP/s, the run takes $3.6 \times 10^{17} / 3 \times
 10^{14} = 1{,}200$ s, about 20 minutes. Padding to the longest sequence in a micro-batch wastes part of this; packing
 sequences together recovers it.
 
@@ -207,9 +207,9 @@ misaligned. The model's first sampled outputs must already resemble the prompt b
 
 Read the per-field accuracies and the <NoteLink to="confusion-matrix">confusion matrix</NoteLink> of `category`. Then
 read 100 development errors and sort each into one of three bins: the model is wrong, the label is wrong, or the ticket
-is ambiguous. A large share of wrong labels means the next gain comes from relabelling, not from training. A large
-share of ambiguous tickets means the label definitions need rewriting. The inter-annotator kappa of step 1 shows how
-much of the remaining error is disagreement between people.
+is ambiguous. A large share of wrong labels means the next gain comes from relabelling, not from training. A large share
+of ambiguous tickets means the <NoteLink to="label-definition">label definitions</NoteLink> need rewriting. The
+inter-annotator kappa of step 1 shows how much of the remaining error is disagreement between people.
 
 Fine-tuning on one task can lower performance on others. An unmerged adapter confines any such loss to the traffic
 routed through it: unloading the adapter restores the original instruct model. A merged model has no such switch, so

@@ -122,8 +122,9 @@ negligible kernel entries to make the problem sparse <Cite id="schmitzer2019" />
 
 ## Cost
 
-- **Per iteration.** Two products with an $n \times m$ matrix, $O(nm)$ operations. They are dense linear algebra and
-  run well on GPUs. Many problems of the same size are solved in parallel as a batch.
+- **Per iteration.** Two products with an $n \times m$ matrix, $O(nm)$ operations. They are dense
+  <NoteLink to="linear-algebra">linear algebra</NoteLink> and run well on GPUs. Many problems of the same size are
+  solved in parallel as a batch.
 - **Structured kernels.** On a regular grid with the squared Euclidean cost, $\Kmat$ is a Gaussian blur, applied by
   separable convolution without forming the matrix <Cite id="peyre2019" />.
 - **Number of iterations.** The iterations contract at a linear rate in Hilbert's projective metric

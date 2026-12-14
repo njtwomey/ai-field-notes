@@ -15,24 +15,24 @@ import { TextAugmentationExplorer } from './TextAugmentationExplorer'
 
 <Definition>
 **Text augmentation** synthesises label-preserving training variations of text sequences to regularise supervised
-models, expand low-resource datasets, and improve out-of-distribution robustness. Unlike continuous
-<NoteLink to="image-augmentation">image augmentations</NoteLink>, text consists of discrete categorical tokens where
-perturbations risk corrupting grammatical syntax or reversing semantic meaning <Cite id="wei2019" />.
+models, expand low-resource datasets, and improve <Gloss name="ood">out-of-distribution</Gloss> robustness. Unlike
+continuous <NoteLink to="image-augmentation">image augmentations</NoteLink>, text consists of discrete categorical
+tokens where perturbations risk corrupting grammatical syntax or reversing semantic meaning <Cite id="wei2019" />.
 </Definition>
 
-In computer vision, affine transforms and color jitter perturb continuous pixel values without disrupting object class
-semantics. In <Gloss name="nlp">natural language processing</Gloss>, words form discrete symbolic structures where
-altering a single token (such as inserting "not" or flipping a sentiment adjective) can invert the target label
-entirely. Effective text augmentation preserves the underlying classification label or intent while introducing
-syntactic and lexical diversity.
+In <NoteLink to="computer-vision">computer vision</NoteLink>, affine transforms and color jitter perturb continuous
+pixel values without disrupting object class semantics. In <Gloss name="nlp">natural language processing</Gloss>, words
+form discrete symbolic structures where altering a single token (such as inserting "not" or flipping a sentiment
+adjective) can invert the target label entirely. Effective text augmentation preserves the underlying classification
+label or intent while introducing syntactic and lexical diversity.
 
 <TextAugmentationExplorer />
 
 ## Rule-based edits
 
 Rule-based techniques perturb surface strings without requiring auxiliary neural models. The **Easy Data Augmentation
-(EDA)** framework <Cite id="wei2019" /> defines four stochastic operations parametrised by mutation rate
-$\alpha \in (0, 1)$:
+(EDA)** framework <Cite id="wei2019" /> defines four stochastic
+operations parametrised by mutation rate $\alpha \in (0, 1)$:
 
 1. **Synonym Replacement (SR):** Randomly selects $n = \lfloor \alpha \cdot L \rfloor$ non-stop words from a sentence of
    length $L$ and replaces each with a synonym drawn from WordNet.
@@ -104,6 +104,7 @@ Synthesised text must be filtered to discard ungrammatical outputs or semantic l
 - **Negation inversion:** Blind synonym replacement or deletion can alter or eliminate negation particles ("not bad"
   degraded to "bad"), completely reversing sentiment labels.
 - **Excessive mutation rate:** Setting EDA mutation rate $\alpha > 0.3$ destroys syntactic dependencies, producing word
-  salad that degrades model representation learning.
-- **Distribution shift and shortcut learning:** Augmenting solely through a single translation model introduces systemic
-  translationese artifacts that downstream classifiers learn as spurious predictive shortcuts.
+  salad that degrades model <NoteLink to="representation-learning">representation learning</NoteLink>.
+- **Distribution shift and <NoteLink to="subpopulation-shift-and-shortcuts">shortcut learning</NoteLink>:** Augmenting
+  solely through a single translation model introduces systemic translationese artifacts that downstream classifiers
+  learn as spurious predictive shortcuts.

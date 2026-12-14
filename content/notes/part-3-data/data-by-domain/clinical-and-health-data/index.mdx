@@ -18,8 +18,8 @@ import { ClinicalHealthDataVisualizer } from './ClinicalHealthDataVisualizer'
 delivery—including Electronic Health Records (EHR), clinical trial registries, laboratory tests, prescription orders,
 medical imaging (DICOM), and high-frequency physiological telemetry <Cite id="johnson2016mimic" />. Rather than being
 designed for scientific experimentation, clinical datasets are artifacts of billing codes, clinical workflows, and
-administrative encounters, requiring careful management of irregular sampling, phenotyping uncertainty, and
-epidemiological biases <Cite id="rajkomar2018" />.
+administrative encounters, requiring careful management of <NoteLink to="time-series-sampling-and-alignment">irregular
+sampling</NoteLink>, phenotyping uncertainty, and epidemiological biases <Cite id="rajkomar2018" />.
 </Definition>
 
 Machine learning models applied to clinical data promise early diagnosis, personalized treatment planning, and hospital
@@ -48,20 +48,22 @@ through standardized medical terminologies:
   administration into unified concept unique identifiers (CUIs).
 - **Unstructured text:** Nursing progress notes, radiology reports, and physician discharge summaries contain dense
   clinical context, negated findings (e.g., "patient denies chest pain"), and family medical history requiring
-  specialized clinical natural language processing.
+  specialized clinical <Gloss name="nlp">natural language processing</Gloss>.
 
 ## Irregular visits and measurements
 
-Unlike standard time-series data sampled at fixed intervals, clinical data arrives at highly irregular, asynchronous
-timestamps driven by patient healthcare-seeking behavior and clinical urgency:
+Unlike standard <NoteLink to="time-series-and-sequence-data">time-series data</NoteLink> sampled at fixed intervals,
+clinical data arrives at highly irregular, asynchronous timestamps driven by patient healthcare-seeking behavior and
+clinical urgency:
 
 ### The informative observation process
 
 In health informatics, the sampling process itself is not independent of patient health status:
 
-- **Non-random missingness:** In clinical testing, data is rarely Missing Completely at Random (MCAR). Clinicians do not
-  order arterial blood gas, cardiac troponin, or head CT scans randomly; tests are ordered precisely when a clinician
-  suspects deterioration.
+- **Non-random missingness:** In clinical testing, data is rarely <NoteLink to="missingness-mechanisms">Missing
+  Completely at Random</NoteLink> (MCAR). Clinicians do not order
+  arterial blood gas, cardiac troponin, or head CT scans randomly; tests are ordered precisely when a clinician suspects
+  deterioration.
 - **Presence as a feature:** The mere fact that a specific laboratory test was ordered—and the frequency with which it
   was repeated over the past 24 hours—is frequently a stronger statistical predictor of acute inpatient mortality or ICU
   transfer than the actual numerical test result <Cite id="rajkomar2018" />.
@@ -129,8 +131,8 @@ Healthcare data is governed by stringent legal protections:
 - **De-identification mechanisms:**
   - **HIPAA Safe Harbor:** Mandates the removal of 18 specific identifiers—including patient names, geographic divisions
     smaller than a state, all dates directly related to an individual (except year), telephone numbers, and ages over 89.
-  - **Expert determination:** Statistical methodologies demonstrating that the risk of re-identification via linkage
-    attacks is vanishingly small.
+  - **Expert determination:** Statistical methodologies demonstrating that the risk of re-identification via
+    <NoteLink to="personal-data-and-identifiability">linkage attacks</NoteLink> is vanishingly small.
 - **Open critical care benchmarks:** Benchmark databases—most prominently the Medical Information Mart for Intensive
   Care (MIMIC-III and MIMIC-IV <Cite id="johnson2016mimic" />) developed by MIT and Beth Israel Deaconess Medical
   Center—provide freely accessible, de-identified clinical telemetry, nursing notes, and vital signs for reproducible
@@ -142,9 +144,9 @@ Healthcare data is governed by stringent legal protections:
   sodium) forward by months, ignoring physiological half-lives and temporal decay.
 - **Immortal time lookahead contamination:** Defining patient exposures using information that post-dates the index date
   $t_0$, inadvertently injecting future survival knowledge into baseline predictors.
-- **Hospital site and device shortcuts:** Allowing computer vision or telemetry models to latch onto hospital-specific
-  artifacts—such as radiographic marker typography, ICU bed monitor manufacturer protocols, or radiologist signature
-  styles—as predictive shortcuts for patient acuity.
+- **Hospital site and device shortcuts:** Allowing <NoteLink to="computer-vision">computer vision</NoteLink> or
+  telemetry models to latch onto hospital-specific artifacts—such as radiographic marker typography, ICU bed monitor
+  manufacturer protocols, or radiologist signature styles—as predictive shortcuts for patient acuity.
 - **Ignoring differential access barriers:** Training diagnostic risk scores on populations with disparities in
   insurance coverage, where lower diagnostic rates reflect socioeconomic access barriers rather than true physiological
   health.

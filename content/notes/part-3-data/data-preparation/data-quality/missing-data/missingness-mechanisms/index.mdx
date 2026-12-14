@@ -17,8 +17,9 @@ import { MissingnessMechanismsExplorer } from './MissingnessMechanismsExplorer'
 Let $\Ymat \in \mathbb{R}^{N \times D}$ denote a complete dataset, partitioned into observed entries
 $\Ymat_{\text{obs}}$ and unobserved entries $\Ymat_{\text{mis}}$. Let $\Rmat \in \{0, 1\}^{N \times D}$ denote the
 binary response indicator matrix where $R_{ij} = 1$ if $Y_{ij}$ is observed and $R_{ij} = 0$ if $Y_{ij}$ is missing. The
-**missingness mechanism** is the conditional probability distribution of the missingness indicators given the complete
-data and nuisance parameter vector $\psivec$:
+**missingness mechanism** is the <NoteLink to="conditional-probability">conditional probability</NoteLink> distribution
+of the missingness indicators given the complete data and nuisance
+parameter vector $\psivec$:
 
 $$
 p(\Rmat \mid \Ymat, \psivec) = p(\Rmat \mid \Ymat_{\text{obs}}, \Ymat_{\text{mis}}, \psivec).
@@ -31,8 +32,8 @@ depends on $\Ymat_{\text{mis}}$, only on $\Ymat_{\text{obs}}$, or neither <Cite 
 ## The three missingness regimes
 
 Understanding which regime generates incomplete data dictates whether statistical estimators and machine learning models
-are consistent, whether dropped rows induce selection bias, and whether imputation models require explicit modeling of
-the missingness process.
+are consistent, whether dropped rows induce selection bias, and whether
+imputation models require explicit modeling of the missingness process.
 
 ### Missing completely at random (MCAR)
 
@@ -45,8 +46,8 @@ $$
 
 Under MCAR, the missingness pattern acts as an exogenous Bernoulli trial across records or features. The observed cases
 $\Ymat_{\text{obs}}$ represent a uniform, unweighted random subsample of the underlying population. Consequently:
-- Sample means, variances, covariances, and ordinary least squares (OLS) regression coefficients computed on complete
-  cases remain asymptotically unbiased.
+- Sample means, variances, covariances, and <Gloss name="ols">ordinary least squares (OLS)</Gloss> regression
+  coefficients computed on complete cases remain asymptotically unbiased.
 - The penalty of missingness under MCAR is exclusively a loss of sample size and statistical power, not systematic
   estimation bias.
 
@@ -65,15 +66,17 @@ likely to disclose their annual salary ($Y$), but conditional on age $X$, the no
 on actual income $Y$, the data generation process is MAR.
 
 Under MAR:
-- Complete-case analysis (listwise deletion) is generally **biased**, because rows retained in the training set exhibit
-  distorted covariate distributions.
+- <NoteLink to="deletion-methods">Complete-case analysis</NoteLink> (listwise deletion) is generally **biased**, because
+  rows retained in the training set exhibit distorted covariate distributions.
 - Marginal statistics (such as the unadjusted sample mean of $Y$) are shifted. However, conditional models $p(Y \mid X)$
-  and properly specified multiple imputation or full-information maximum likelihood (FIML) methods remain consistent.
+  and properly specified <NoteLink to="multiple-imputation">multiple imputation</NoteLink> or full-information maximum
+  likelihood (FIML) methods remain consistent.
 
 ### Missing not at random (MNAR)
 
-Data are **missing not at random** (also termed *non-ignorable missingness*) whenever the probability of missingness
-depends directly on the unobserved values themselves, even after conditioning on all available observed variables:
+Data are **missing not at random** (also termed *<NoteLink to="mnar-and-sensitivity-analysis">non-ignorable
+missingness</NoteLink>*) whenever the probability of missingness depends directly on the unobserved values themselves,
+even after conditioning on all available observed variables:
 
 $$
 p(\Rmat \mid \Ymat, \psivec) \text{ depends on } \Ymat_{\text{mis}}.
@@ -122,21 +125,22 @@ the null hypothesis $H_0: \text{data are MCAR}$ against the alternative $H_1: \t
 
 ### Little's multivariate MCAR test
 
-Little (1988) introduced a global likelihood ratio test comparing observed subgroup means across distinct missingness
-patterns <Cite id="little1988" />. Suppose the $N$ observations partition into $J$ distinct missingness patterns, where
-pattern $j$ contains $n_j$ records and observes a subset of variables $D_j \subseteq \{1, \dots, D\}$. 
+Little (1988) introduced a global <NoteLink to="neyman-pearson-lemma">likelihood ratio test</NoteLink> comparing
+observed subgroup means across distinct missingness patterns <Cite id="little1988" />. Suppose the $N$ observations
+partition into $J$ distinct missingness patterns, where pattern $j$ contains $n_j$ records and observes a subset of
+variables $D_j \subseteq \{1, \dots, D\}$. 
 
 Assuming complete data follow a multivariate Gaussian distribution $\mathcal{N}(\muvec, \Sigmamat)$, Little's test
-statistic evaluates the squared Mahalanobis distances between each pattern's sample mean vector
-$\bar{\yvec}_{\text{obs}, j}$ and the maximum likelihood population mean estimate restricted to pattern $j$'s observed
-variables $\hat{\muvec}_{\text{obs}, j}$:
+statistic evaluates the squared <NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink> between each
+pattern's sample mean vector $\bar{\yvec}_{\text{obs}, j}$ and the maximum likelihood population mean estimate
+restricted to pattern $j$'s observed variables $\hat{\muvec}_{\text{obs}, j}$:
 
 $$
 d^2 = \sum_{j=1}^J n_j \left(\bar{\yvec}_{\text{obs}, j} - \hat{\muvec}_{\text{obs}, j}\right)^\top \hat{\Sigmamat}_{\text{obs}, j}^{-1} \left(\bar{\yvec}_{\text{obs}, j} - \hat{\muvec}_{\text{obs}, j}\right).
 $$
 
-Under the null hypothesis of multivariate normality and MCAR, $d^2$ asymptotically follows a central chi-squared
-distribution:
+Under the null hypothesis of multivariate normality and MCAR, $d^2$ asymptotically follows a central
+<NoteLink to="chi-squared-distribution">chi-squared distribution</NoteLink>:
 
 $$
 d^2 \sim \chi^2(\text{df}), \quad \text{df} = \sum_{j=1}^J D_j - D.
@@ -165,13 +169,13 @@ Consequently:
 | Missingness Mechanism | Impact on Complete Cases (Listwise Deletion) | Valid Remediation Strategies |
 | :--- | :--- | :--- |
 | **MCAR** | Loss of sample size and efficiency; parameter estimates remain unbiased. | Complete case deletion (if data volume is large); mean / median imputation; multiple imputation. |
-| **MAR** | Substantial selection bias; covariate distributions are distorted. | Multiple Imputation by Chained Equations (MICE); Full-Information Maximum Likelihood (FIML); Inverse Probability Weighting (IPW). |
+| **MAR** | Substantial selection bias; covariate distributions are distorted. | Multiple Imputation by Chained Equations (MICE); Full-Information Maximum Likelihood (FIML); <NoteLink to="reweighting-biased-samples">Inverse Probability Weighting</NoteLink> (IPW). |
 | **MNAR** | Severe structural bias and truncation; conditional relationships are distorted. | Heckman selection models; pattern-mixture models; tipping-point sensitivity analysis. |
 
-In tree-based algorithms (such as XGBoost, LightGBM, and CatBoost), default handling routes missing entries down the
-branch that maximizes split gain. If missingness carries non-ignorable signal (MNAR), this native routing can extract
-predictive power from the missingness pattern itself. However, if the missingness mechanism shifts between training and
-production environments, the model's split decisions can degrade abruptly.
+In tree-based algorithms (such as <Gloss name="xgboost" />, LightGBM, and CatBoost), default handling routes missing
+entries down the branch that maximizes split gain. If missingness carries non-ignorable signal (MNAR), this native
+routing can extract predictive power from the missingness pattern itself. However, if the missingness mechanism shifts
+between training and production environments, the model's split decisions can degrade abruptly.
 
 ## Pitfalls
 

@@ -36,10 +36,10 @@ properties carry all the weight in control.
 - **<NoteLink to="derivative">Derivatives</NoteLink> become multiplication by $s$.**
   <NoteLink to="integration-by-parts">Integration by parts</NoteLink> gives
   $\int_0^\infty \dot{f}(t)e^{-st}\,dt = \brack{f(t)e^{-st}}_0^\infty + s\int_0^\infty f(t)e^{-st}\,dt = sF(s) - f(0)$.
-- **Convolution becomes multiplication.** The transform of $\int_0^t g(t - \tau)u(\tau)\,d\tau$ is $G(s)U(s)$, by the
-  same <NoteLink to="change-of-variables">change of variables</NoteLink> that proves the
-  <NoteLink to="convolution-theorem">convolution theorem</NoteLink> for the <NoteLink to="fourier-transform">Fourier
-  transform</NoteLink>.
+- **<NoteLink to="convolution">Convolution</NoteLink> becomes multiplication.** The transform of
+  $\int_0^t g(t - \tau)u(\tau)\,d\tau$ is $G(s)U(s)$, by the same <NoteLink to="change-of-variables">change of
+  variables</NoteLink> that proves the <NoteLink to="convolution-theorem">convolution theorem</NoteLink> for the
+  <NoteLink to="fourier-transform">Fourier transform</NoteLink>.
 
 A linear differential equation therefore becomes an algebraic equation in $s$. The transform plays the role for
 continuous-time systems that the <NoteLink to="z-transform">z-transform</NoteLink> plays for discrete-time systems.

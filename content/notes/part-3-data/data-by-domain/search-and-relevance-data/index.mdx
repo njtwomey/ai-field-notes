@@ -35,8 +35,8 @@ for a given query to identify every relevant document. To construct reusable ben
 Text REtrieval Conference, TREC), information retrieval relies on the *pooling methodology*
 <Cite id="voorhees2005trec" />:
 
-1. **System Diversity:** A diverse set of participating retrieval systems (e.g., BM25, neural dense retrievers, query
-   expansion models) run the same test queries against the corpus.
+1. **System Diversity:** A diverse set of participating retrieval systems (e.g., <Gloss name="bm25" />, neural dense
+   retrievers, query expansion models) run the same test queries against the corpus.
 2. **Depth-$K$ Cutoff:** The top $K$ documents (typically $K \in [50, 100]$) from each system are selected and merged
    into a single candidate pool.
 3. **Deduplication and Blind Annotation:** The pooled candidates are deduplicated and presented in random order to human
@@ -46,8 +46,8 @@ Text REtrieval Conference, TREC), information retrieval relies on the *pooling m
 While pooling enables sound comparative benchmarking between the systems that contributed to the pool, it introduces
 *pooling bias* against novel retrieval architectures evaluated years later: if a newly proposed neural retriever
 surfaces highly relevant documents that none of the baseline systems ranked in the top $K$, those genuine matches are
-scored as false positives ($r = 0$), artificially deflating the new model's measured Mean Average Precision (MAP) or
-NDCG.
+scored as <Gloss name="fp">false positives</Gloss> ($r = 0$), artificially deflating the new model's measured
+<Gloss name="mean-average-precision">Mean Average Precision (MAP)</Gloss> or <Gloss name="ndcg" />.
 
 ## Graded relevance
 
@@ -63,9 +63,9 @@ engines adopt 5-point graded relevance scales:
 | **1** | Fair | Tangentially related or off-topic with minor keyword overlap. | Marginally useful context; does not directly answer intent. |
 | **0** | Bad / Off-topic | Completely irrelevant, 404 error, spam, or hostile content. | Actively harms user experience. |
 
-To reward models for placing high-grade documents at the very top of the ranking slate, evaluation metrics apply
-non-linear exponential gains and logarithmic rank discounts via Discounted Cumulative Gain (DCG) and Normalized DCG
-(NDCG):
+To reward models for placing high-grade documents at the very top of the ranking
+slate, <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> apply non-linear exponential gains and
+logarithmic rank discounts via <Gloss name="dcg">Discounted Cumulative Gain (DCG)</Gloss> and Normalized DCG (NDCG):
 
 $$
 \mathrm{DCG}@K = \sum_{i=1}^K \frac{2^{r_i} - 1}{\log_2(i + 1)}, \quad \mathrm{NDCG}@K = \frac{\mathrm{DCG}@K}{\mathrm{IDCG}@K}
@@ -77,9 +77,10 @@ order of relevance grades.
 ## Click models
 
 Because human grading costs millions of dollars and struggles to cover the long tail of idiosyncratic queries, search
-engines extract supervision from user clicks. However, clicks are noisy surrogates for relevance. *Click models* treat
-user behavior as a generative graphical model that decomposes observations into latent examination and satisfaction
-variables <Cite id="craswell2008cascade, chapelle2009dbn, chuklin2015clickmodels" />:
+engines extract supervision from user clicks. However, clicks are noisy surrogates for relevance.
+*<NoteLink to="click-models">Click models</NoteLink>* treat user behavior as a generative graphical model that
+decomposes observations into latent examination and satisfaction variables
+<Cite id="craswell2008cascade, chapelle2009dbn, chuklin2015clickmodels" />:
 
 1. **The Cascade Model:** Assumes users scan SERP snippets strictly from top to bottom ($k = 1 \dots K$). The user
    examines rank $k$, clicks with probability equal to the perceived attractiveness $\alpha_k$, and if satisfied,
@@ -89,10 +90,10 @@ $$
 P(E_1 = 1) = 1, \quad P(E_{k+1} = 1 \mid E_k = 1, C_k) = \begin{cases} 0 & \text{if } C_k = 1 \text{ (satisfied)} \\ 1 & \text{if } C_k = 0 \end{cases}
 $$
 
-2. **The Dynamic Bayesian Network (DBN):** Separates perceived attractiveness $\alpha_k$ (probability of click given
-   examination) from intrinsic satisfaction $s_k$ (probability of satisfaction given click)
-   <Cite id="chapelle2009dbn" />. If a user clicks but finds the document unhelpful, they continue scanning downward
-   with persistence probability $\gamma$:
+2. **The Dynamic <NoteLink to="bayesian-network">Bayesian Network</NoteLink> (DBN):**
+   Separates perceived attractiveness $\alpha_k$ (probability of click given examination) from intrinsic satisfaction
+   $s_k$ (probability of satisfaction given click) <Cite id="chapelle2009dbn" />. If a user clicks but finds the
+   document unhelpful, they continue scanning downward with persistence probability $\gamma$:
 
 $$
 P(E_{k+1} = 1 \mid C_k = 1, S_k = 0) = \gamma, \quad P(E_{k+1} = 1 \mid C_k = 0) = \gamma
@@ -113,18 +114,19 @@ This phenomenon stems from two distinct drivers:
   shown manipulated search results where rank 1 and rank 3 are secretly swapped, rank 1 still attracts significantly
   more clicks despite holding inferior content.
 
-Modern Learning-to-Rank (LTR) pipelines debias click data through intervention experiments:
+Modern <Gloss name="ltr">Learning-to-Rank (LTR)</Gloss> pipelines debias click data through intervention experiments:
 - **Interleaved Evaluation:** Team-draft interleaving presents searchers with an interleaved slate merging results from
   Model A and Model B to compare clicks under equalized exposure.
-- **Inverse Propensity Scoring (IPS):** Reweighting each click by the inverse examination propensity
-  $w_k = 1 / P(E_k = 1)$, which can be calibrated through randomized swap experiments or joint dual learning to rank.
+- **<Gloss name="ips">Inverse Propensity Scoring (IPS)</Gloss>:** Reweighting each click by the inverse examination
+  propensity $w_k = 1 / P(E_k = 1)$, which can be calibrated through randomized swap experiments or joint dual learning
+  to rank.
 
 ## Pitfalls
 
 - **Snippet-Relevance Disconnect (Clickbait):** Users click search results based on the metadata snippet (title, URL,
   highlighted summary), not the full document text. A sensationalist, misleading snippet can generate a high click rate
-  ($\alpha_k \gg 0$) followed by immediate bounce (zero dwell time, $s_k = 0$), misleading naive click-based loss
-  functions into rewarding low-quality content.
+  ($\alpha_k \gg 0$) followed by immediate bounce (zero dwell time, $s_k = 0$), misleading naive click-based
+  <NoteLink to="loss-functions">loss functions</NoteLink> into rewarding low-quality content.
 - **Query Ambiguity and Intent Collapse:** A single string query like `jaguar` encompasses distinct search intents
   (luxury car, animal, operating system, NFL football team). Labeling a document as "irrelevant" without conditioning on
   user search session history or geographic location corrupts relevance baselines.

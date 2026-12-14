@@ -19,10 +19,13 @@ where the study concludes or units are lost to follow-up before the event is obs
 <Cite id="cox1972, kalbfleisch2002" />.
 </Definition>
 
-Standard regression losses (MSE, MAE) fail on survival data because treating censored observation times as exact failure
+Standard <NoteLink to="regression-losses">regression losses</NoteLink> (<Gloss name="mse" />, MAE) fail on
+<NoteLink to="time-to-event-data">survival data</NoteLink> because treating censored observation times as exact failure
 events introduces systematic downward bias, while dropping censored observations discards informative lower bounds
-($T_i^* > C_i$). Survival benchmarks evaluate semiparametric Cox models, random survival forests, and deep neural
-survival architectures under partial likelihood and ranking losses <Cite id="katzman2018" />.
+($T_i^* > C_i$). Survival benchmarks evaluate semiparametric <NoteLink to="cox-proportional-hazards">Cox
+models</NoteLink>, <NoteLink to="random-survival-forests">random survival forests</NoteLink>, and deep neural survival
+architectures under partial likelihood and <NoteLink to="ranking-losses">ranking losses</NoteLink>
+<Cite id="katzman2018" />.
 
 ---
 
@@ -36,7 +39,7 @@ Survival benchmarks evaluate models along three core axes:
    $$
 2. **Time-Dependent Calibration & Brier Score**: Evaluates whether predicted survival curves
    $\hat{S}(t \mid x) = P(T > t \mid x)$ accurately estimate true survival probabilities across time horizons $t$,
-   re-weighted via Inverse Probability of Censoring Weighting (IPCW).
+   re-weighted via <Gloss name="ipcw">Inverse Probability of Censoring Weighting (IPCW)</Gloss>.
 3. **High-Dimensional Omics Integration**: Combining clinical baseline covariates (age, grade, stage) with
    high-dimensional microarrays or RNA-seq expression profiles ($P \gg N$) without overfitting <Cite id="curtis2012" />.
 
@@ -96,7 +99,7 @@ Frequently paired to evaluate survival domain generalization:
 - **Large Clinical Cohort & ICU Physiology**:
   - SUPPORT (9k patients, continuous laboratory vitals)
 - **Multi-Center Trial Cross-Validation**:
-  - *Rotterdam (Train)*: GBSG2 (Independent OOD Test)
+  - *Rotterdam (Train)*: GBSG2 (Independent <Gloss name="ood" /> Test)
 - **High-Censoring Population Epidemiology**:
   - FLCHAIN (> 70% right-censoring rate)
 - **Fast Algorithmic Prototyping**:
@@ -110,9 +113,9 @@ Frequently paired to evaluate survival domain generalization:
    distribution $C$ is independent of the failure time $T^*$ given covariates ($T^* \perp C \mid X$). If sickest
    patients drop out of a clinical study early, censoring is informative, biasing the Kaplan-Meier and Cox estimators
    <Cite id="kalbfleisch2002" />.
-2. **Competing Risks**: In elderly or multi-morbidity cohorts (such as FLCHAIN), patients may die of cardiovascular
-   events before developing the target hematologic outcome. Treating competing causes of death as simple right-censoring
-   violates survival assumptions and inflates cumulative incidence.
+2. **<NoteLink to="competing-risks">Competing Risks</NoteLink>**: In elderly or multi-morbidity cohorts (such as
+   FLCHAIN), patients may die of cardiovascular events before developing the target hematologic outcome. Treating
+   competing causes of death as simple right-censoring violates survival assumptions and inflates cumulative incidence.
 3. **Small Sample Overfitting in Genomic Profiling**: Datasets with tens of thousands of gene expression features but
    fewer than 2,000 patients suffer severe risk of discovering spurious genomic correlations unless strong
    regularization or pathway priors are applied.

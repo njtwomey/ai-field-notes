@@ -61,8 +61,9 @@ A canary is an <NoteLink to="a-b-test">A/B test</NoteLink> with a different purp
 an <NoteLink to="overall-evaluation-criterion">overall evaluation criterion</NoteLink> with enough power to detect small
 improvements, usually at a 50/50 split over one or more weeks <Cite id="kohavi2020" />. A canary aims to detect breakage
 quickly while exposing as few users as possible, and looks at guardrail metrics that a bad release moves a lot: error
-rates, latency, crash rates, empty results, and the model's prediction distribution. Model releases often do both in
-sequence: shadow, then canary at 1–5%, then a full A/B test of the quality metrics, then a ramp to 100%.
+rates, latency, crash rates, empty results, and the model's prediction distribution.
+<NoteLink to="deployment-and-monitoring">Model releases</NoteLink> often do both in sequence: shadow, then canary at
+1–5%, then a full A/B test of the quality metrics, then a ramp to 100%.
 
 ### How large a canary must be
 

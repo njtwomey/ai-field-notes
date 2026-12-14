@@ -37,8 +37,8 @@ to an aspect ratio, normalises each channel with the statistics the model was tr
 to process whole.
 
 **Augment to build invariances.** <NoteLink to="image-augmentation" /> trains on transformed copies: flips, crops,
-rotations, colour jitter, erasing, mixup and CutMix, and policies learned or sampled at random. Boxes, masks and
-keypoints are transformed with the image.
+rotations, colour jitter, erasing, <NoteLink to="mixup-and-cutmix">mixup and CutMix</NoteLink>, and policies learned or
+sampled at random. Boxes, masks and keypoints are transformed with the image.
 
 **Annotations have formats and conventions.** <NoteLink to="image-annotation-formats" /> covers class labels, bounding
 boxes, polygons, masks and keypoints, and the <Gloss name="coco" /> <Cite id="lin2014" />, Pascal VOC and YOLO formats,
@@ -63,8 +63,8 @@ and bias in <NoteLink to="dataset-bias" />.
 
 ## Prerequisites and next steps
 
-<NoteLink to="feature-scaling" /> explains channel normalisation. Classical image processing, such as
-<NoteLink to="image-filtering" />, is in Part VII.
+<NoteLink to="feature-scaling" /> explains channel normalisation. <NoteLink to="image-processing">Classical image
+processing</NoteLink>, such as <NoteLink to="image-filtering" />, is in Part VII.
 
 Video adds time to images and has its own chapter, <NoteLink to="video-data" />. Images paired with captions are covered
 in <NoteLink to="multimodal-and-paired-data" />. Satellite images are covered in <NoteLink to="geospatial-data" />.

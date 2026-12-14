@@ -169,9 +169,9 @@ with the oracle least-squares risk as a reference */}
 ## Beyond linear regression
 
 - **Ridge and kernels.** Tsigler and Bartlett removed the independence assumption, gave sharp bounds on the bias, and
-  covered ridge regression and kernel regression. They found conditions under which the optimal ridge penalty is
-  negative: the tail already over-regularises the head, and a negative penalty undoes some of it
-  <Cite id="tsigler2023" />.
+  covered ridge regression and <NoteLink to="kernel-regression">kernel regression</NoteLink>. They found conditions
+  under which the optimal ridge penalty is negative: the tail already over-regularises the head, and a negative penalty
+  undoes some of it <Cite id="tsigler2023" />.
 - **Harmless interpolation.** Muthukumar, Vodrahalli, Subramanian and Sahai showed that the error of fitting pure noise
   decays to zero with the number of features, and named two failure modes: signal "bleeding" into many alias features,
   and noise overfitted by sparse feature selectors <Cite id="muthukumar2020" />.

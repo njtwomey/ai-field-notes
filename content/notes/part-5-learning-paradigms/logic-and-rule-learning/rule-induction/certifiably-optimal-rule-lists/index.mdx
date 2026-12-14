@@ -36,11 +36,11 @@ sampling, but a chain gives no guarantee that it has seen the best list. For a m
 high-stakes decisions, the guarantee matters: a reviewer can then ask whether a shorter or more accurate list exists,
 and receive the answer "not among these antecedents" <Cite id="rudin2019" />.
 
-Exhaustive search is hopeless in general. With $M$ antecedents there are $\sum_{K=0}^{M} M!/(M - K)!$ ordered lists,
-about $e \cdot M!$; for $M = 8$ that is 109,601 lists and for $M = 26$ more than $10^{26}$. CORELS keeps the objective
-of BRL's point estimate in a simpler form, error plus a penalty, and replaces sampling by an exact search that can
-prove most of the space irrelevant. It is the same pre-mined, rule-list model as BRL; only the search and the
-objective change.
+Exhaustive search is hopeless in general. With $M$ antecedents there
+are $\sum_{K=0}^{M} M!/(M - K)!$ ordered lists, about $e \cdot M!$; for $M = 8$ that is 109,601 lists and for $M = 26$
+more than $10^{26}$. CORELS keeps the objective of BRL's point estimate in a simpler form, error plus a penalty, and
+replaces sampling by an exact search that can prove most of the space irrelevant. It is the same pre-mined, rule-list
+model as BRL; only the search and the objective change.
 
 ## Mechanism
 

@@ -22,10 +22,10 @@ votes), or uncontrolled web search scraping <Cite id="wei2021learning, xiao2015l
 </Definition>
 
 Overparameterized deep neural networks possess sufficient capacity to memorize arbitrary random label assignments.
-Standard empirical risk minimization (ERM) on noisy training sets initially fits clean, generalizable patterns before
-memorizing corrupted samples, degrading test set generalization <Cite id="han2018, patrini2017" />. Noisy-label
-benchmarks provide controlled environments and verified clean test sets to measure algorithmic resilience against label
-corruptions.
+Standard empirical risk minimization (<Gloss name="erm" />) on noisy training sets initially fits clean, generalizable
+patterns before memorizing corrupted samples, degrading test set generalization <Cite id="han2018, patrini2017" />.
+Noisy-label benchmarks provide controlled environments and verified clean <NoteLink to="test-sets">test sets</NoteLink>
+to measure algorithmic resilience against label corruptions.
 
 <NoisyLabelDatasetsVisualizer client:load />
 
@@ -46,9 +46,9 @@ mathematical regimes:
 2. **Instance-Dependent Noise (IDN)**: The error probability $P(\tilde{Y} = j \mid X = x, Y^* = i)$ varies per
    individual sample $x$. Ambiguous, low-contrast, or boundary examples suffer significantly higher annotation error
    rates than prototypical exemplars <Cite id="wei2021learning" />.
-3. **Open-Set Label Noise**: The training set contains out-of-distribution instances whose true categories do not belong
-   to the target label space $\{1, \dots, K\}$ at all, commonly arising in web-crawled datasets like WebVision
-   <Cite id="li2017webvision" />.
+3. **Open-Set Label Noise**: The training set contains <Gloss name="ood">out-of-distribution</Gloss> instances whose
+   true categories do not belong to the target label space $\{1, \dots, K\}$ at all, commonly arising in web-crawled
+   datasets like WebVision <Cite id="li2017webvision" />.
 
 ---
 
@@ -56,10 +56,10 @@ mathematical regimes:
 
 | Benchmark | Domain / Scale | Noise Type | Noise Rate | Ground-Truth Validation | Canonical Reference |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **CIFAR-10N** | 60,000 images ($32 \times 32$) | Real human crowdsourced (MTurk) | $9.1\% \text{--} 17.2\%$ | Original clean CIFAR-10 test set | Wei et al. <Cite id="wei2021learning" /> |
+| **CIFAR-10N** | 60,000 images ($32 \times 32$) | Real human crowdsourced (MTurk) | $9.1\% \text{--} 17.2\%$ | Original clean <Gloss name="cifar-10" /> test set | Wei et al. <Cite id="wei2021learning" /> |
 | **CIFAR-100N** | 60,000 images ($32 \times 32$) | Real human crowdsourced (MTurk) | $27.3\% \text{--} 40.2\%$ | Original clean CIFAR-100 test set | Wei et al. <Cite id="wei2021learning" /> |
 | **Clothing1M** | 1,000,000 online clothing images | Web crawler keyword extraction | $\sim 38.5\%$ | 14k clean val, 10k clean test | Xiao et al. <Cite id="xiao2015learning" /> |
-| **WebVision** | 2.44M images (1,000 ImageNet classes) | Google & Flickr query scraping | $\sim 20\% \text{--} 30\%$ | ImageNet-1k & WebVision test | Li et al. <Cite id="li2017webvision" /> |
+| **WebVision** | 2.44M images (1,000 <Gloss name="imagenet" /> classes) | Google & Flickr query scraping | $\sim 20\% \text{--} 30\%$ | ImageNet-1k & WebVision test | Li et al. <Cite id="li2017webvision" /> |
 | **Animal-10N** | 55,000 images (5 animal pairs) | Real search engine query noise | $\sim 8.0\%$ | Clean test split (5,000 images) | Song et al. (2019) |
 | **Synthetic CIFAR / MNIST** | 60k images with simulated $\Tmat$ | Algorithmic symmetric / asymmetric flips | Controlled ($10\%\text{--}80\%$) | Synthetic ground truth | Patrini et al. <Cite id="patrini2017" /> |
 
@@ -71,8 +71,8 @@ mathematical regimes:
 
 Developed by Wei et al. <Cite id="wei2021learning" />, CIFAR-10N and CIFAR-100N address the discrepancy between
 synthetic label flipping and real human crowdsourcing:
-- **Annotation Pipeline**: 3 to 5 independent Amazon Mechanical Turk workers annotated every training image from
-  CIFAR-10 and CIFAR-100.
+- **<NoteLink to="labelling-and-annotation">Annotation Pipeline</NoteLink>**: 3 to 5 independent Amazon Mechanical Turk
+  workers annotated every training image from CIFAR-10 and CIFAR-100.
 - **Multiple Noise Splits**:
   - *Clean*: The consensus or original label.
   - *Random 1, 2, 3*: Individual noisy submissions from random workers ($\approx 17.2\%$ noise on CIFAR-10).
@@ -101,8 +101,9 @@ directly from web searches without human curation:
 - **Corpus**: 2.44 million images scraped from Google Images and Flickr using the 1,000 synset names from ImageNet-1k.
 - **Dual Noise Dynamics**: Contains both label noise (inaccurate category tags) and background open-set outliers (images
   unrelated to any of the 1,000 synsets).
-- **Cross-Domain Evaluation**: Evaluated both on its own human-verified validation set and on the standard ImageNet
-  ILSVRC2012 validation set.
+- **Cross-Domain Evaluation**: Evaluated both on its own human-verified
+  <NoteLink to="train-validation-and-test-splits">validation set</NoteLink> and on the standard ImageNet ILSVRC2012
+  validation set.
 
 ---
 
@@ -126,8 +127,8 @@ directly from web searches without human curation:
    high-contrast airplane labeled as dog). Modern robust algorithms easily identify these via prediction entropy,
    failing to generalize to subtle human errors <Cite id="wei2021learning" />.
 2. **Hidden Test Set Contamination**: If validation or test sets are derived from the same noisy scraping pipeline,
-   evaluation metrics reward models that overfit to common label errors rather than true concepts
-   <Cite id="northcutt2021" />.
+   <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> reward models
+   that overfit to common label errors rather than true concepts <Cite id="northcutt2021" />.
 3. **Reliance on Clean Subsets**: Many semi-supervised noisy label techniques rely on small verified clean partitions
    (e.g. Clothing1M's 50k clean set). When applied in domains where zero clean verification is available, performance
    deteriorates.

@@ -133,10 +133,10 @@ the two kinds of response have separate terms, the chosen response receives its 
 does not give it.
 
 KTO matched or exceeded DPO at scales from 1 to 30 billion parameters, and matched it with up to 90% fewer desirable
-examples <Cite id="ethayarajh2024" />. TRL's guidance is to set the weights so that $\lambda_D n_D/(\lambda_U n_U)$ lies
-between 1 and 4/3, with $n_D$ desirable and $n_U$ undesirable examples, to use at least 4 examples per device step so
-that $z_0$ can be estimated, and for $\beta = 0.1$ to keep the <Gloss name="learning-rate">learning rate</Gloss> at or
-below $10^{-6}$ <Cite id="hf2026trlkto" />.
+examples <Cite id="ethayarajh2024" />. <NoteLink to="adapting-pretrained-language-models">TRL</NoteLink>'s guidance is
+to set the weights so that $\lambda_D n_D/(\lambda_U n_U)$ lies between 1 and 4/3, with $n_D$ desirable and $n_U$
+undesirable examples, to use at least 4 examples per device step so that $z_0$ can be estimated, and for $\beta = 0.1$
+to keep the <Gloss name="learning-rate">learning rate</Gloss> at or below $10^{-6}$ <Cite id="hf2026trlkto" />.
 
 ### Without a reference model: SimPO, ORPO and CPO
 

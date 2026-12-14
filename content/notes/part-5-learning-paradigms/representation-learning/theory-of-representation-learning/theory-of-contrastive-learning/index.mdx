@@ -190,10 +190,11 @@ loss is $-(1^2 + 0.92^2) = -1.846$, which a direct evaluation of the two expecta
 
 ## Multi-view redundancy
 
-Tosh et al. take a third route <Cite id="tosh2021" />. They assume two views of each input and **multi-view
-redundancy**: either view alone predicts the label nearly as well as both together. Under that assumption, linear
-functions of a representation learnt by contrastive learning predict the label nearly as well as the best predictor
-from the views. The assumption fits paired data such as an image and its caption better than it fits two crops.
+Tosh et al. take a third route <Cite id="tosh2021" />. They assume two views of each input and
+**<NoteLink to="multi-view-representation-learning">multi-view redundancy</NoteLink>**: either view alone predicts the
+label nearly as well as both together. Under that assumption, linear functions of a representation learnt by contrastive
+learning predict the label nearly as well as the best predictor from the views. The assumption fits paired data such as
+an image and its caption better than it fits two crops.
 
 ## Inductive bias decides the outcome
 

@@ -58,7 +58,7 @@ The variance-preserving form writes $\xvec_t = \alpha_t\xvec_0 + \sigma_t\epsilo
 and a noise prediction $\hat\epsilonvec_{\thetavec}(\xvec, t)$. Its ODE is semi-linear: a term linear in $\xvec$ plus a
 nonlinear term carrying the network. Let $\lambda_t = \log(\alpha_t/\sigma_t)$, half the log
 <Gloss name="snr">signal-to-noise ratio</Gloss>, which decreases as $t$ grows.
-Variation of constants solves the linear part exactly
+<NoteLink to="state-space-representation">Variation of constants</NoteLink> solves the linear part exactly
 <Cite id="lu2022dpmsolver" />:
 
 $$

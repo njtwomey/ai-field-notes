@@ -19,8 +19,9 @@ space $\mathbb{R}^3$. It is represented through five primary structural paradigm
 $\mathbf{P} \in \mathbb{R}^{N \times (3 + C)}$, boundary **polygonal meshes** $\mathcal{M} = (V, F, E)$, regular
 occupancy **voxel tensors** $\mathbf{V} \in \{0, 1\}^{D \times H \times W}$, range **depth maps**
 $D(u, v) \in \mathbb{R}_+$, or continuous coordinate **neural implicit functions**
-$f_\theta: (\mathbf{x}, \mathbf{d}) \mapsto (\sigma, \mathbf{c})$, each imposing distinct inductive biases, permutation
-groups, and Euclidean $E(3)$ / $SE(3)$ symmetry requirements <Cite id="qi2017pointnet, mildenhall2020" />.
+$f_\theta: (\mathbf{x}, \mathbf{d}) \mapsto (\sigma, \mathbf{c})$, each imposing distinct
+<NoteLink to="inductive-bias">inductive biases</NoteLink>, permutation groups, and Euclidean $E(3)$ / $SE(3)$ symmetry
+requirements <Cite id="qi2017pointnet, mildenhall2020" />.
 </Definition>
 
 Unlike regular 2D pixel lattices where spatial adjacency is implicitly defined by row-column indices, 3D representations
@@ -77,7 +78,8 @@ planar faces $\mathcal{M} = (V, F, E)$:
 - **Vertices**: $V = [\mathbf{v}_1, \dots, \mathbf{v}_{|V|}]^\top \in \mathbb{R}^{|V| \times 3}$.
 - **Faces**: $F = \{f_1, \dots, f_{|F|}\}$, where each triangular face $f_k = (i, j, k)$ indexes three vertices in
   counter-clockwise winding order to define the outward surface normal.
-- **Topology**: Half-edge data structures store incident edges, vertex valences, and boundary loops.
+- **Topology**: Half-edge data structures store incident edges, vertex valences,
+  and boundary loops.
 
 ### The Laplace-Beltrami Operator
 
@@ -89,7 +91,7 @@ $$
 
 where $A_i$ is the barycentric dual area around vertex $i$, and $\alpha_{ij}, \beta_{ij}$ are the two angles opposite
 edge $(i, j)$. Mesh convolutions leverage this operator for surface smoothing, geodesic distance estimation, and
-geometric deep learning.
+<NoteLink to="geometric-deep-learning">geometric deep learning</NoteLink>.
 
 ---
 
@@ -105,9 +107,9 @@ A voxel grid quantizes 3D space into a regular volumetric grid of resolution $R 
 ### The Cubic Memory Bottleneck
 
 Dense 3D convolutions require $O(R^3)$ memory and operations. A $512^3$ single-precision tensor requires $512\text{ MB}$
-per sample, restricting batch sizes on GPU hardware. Consequently, modern volumetric pipelines use **Sparse Submanifold
-Convolutions** (e.g. Minkowski Engine) that store and evaluate operations only on active, non-empty surface voxels via
-spatial hash tables.
+per sample, restricting batch sizes on <Gloss name="gpu" /> hardware. Consequently, modern volumetric pipelines use
+**Sparse Submanifold Convolutions** (e.g. Minkowski Engine) that store and evaluate operations only on active, non-empty
+surface voxels via spatial hash tables.
 
 ---
 
@@ -188,8 +190,8 @@ Before training 3D networks, raw geometry must be centered and scaled into a can
 1. **Non-Manifold Mesh Singularities**: Meshes downloaded from 3D model repositories often contain non-manifold
    geometry: edges shared by more than two faces, inverted face normal windings, and zero-area sliver triangles that
    crash mesh differential operators.
-2. **Cubic Memory Blowout in Dense Voxels**: Attempting to scale dense 3D CNNs to high resolutions without sparse
-   convolutional libraries leads to GPU out-of-memory errors on small batch sizes.
+2. **Cubic Memory Blowout in Dense Voxels**: Attempting to scale dense 3D <Gloss name="cnn" plural /> to high
+   resolutions without sparse convolutional libraries leads to GPU out-of-memory errors on small batch sizes.
 3. **Range Occlusion Holes in Depth Maps**: Specular surfaces (mirrors, glass), dark absorbent materials, and steep
    incidence angles yield no return signal in LiDAR and time-of-flight depth cameras, leaving unmeasured zero/NaN holes
    that must be handled explicitly.

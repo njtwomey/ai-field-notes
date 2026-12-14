@@ -118,9 +118,9 @@ restarts guard against poor local optima.
 ## Assumptions
 
 - **Labels are independent given the true class and the worker.** Workers who copy each other, or items that confuse
-  everyone, violate this; the difficulty of an item is modelled in
-  <NoteLink to="difficulty-versus-ability">difficulty versus ability</NoteLink> and in GLAD, described in
-  <NoteLink to="learning-from-crowds">learning from crowds</NoteLink>.
+  everyone, violate this; the difficulty of an item is modelled in <NoteLink to="difficulty-versus-ability">difficulty
+  versus ability</NoteLink> and in <Gloss name="glad" />, described in <NoteLink to="learning-from-crowds">learning from
+  crowds</NoteLink>.
 - **A few worker types.** The community model helps when workers really cluster. With one community it cannot represent
   a crowd of mixed reliability; with too many it reverts towards BCC.
 - **Stationary workers.** A worker's confusion matrix does not change as they learn the task or tire.

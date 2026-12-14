@@ -14,22 +14,24 @@ updated: 2026-10-12
 import { UnitOfObservationVisualizer } from './UnitOfObservationVisualizer'
 
 <Definition>
-The unit of observation defines the atomic real-world entity, event, or measurement represented by a single row in a
-dataset. The grain specifies the exact level of detail and uniqueness criteria of that row—formally defined by the
-minimal set of primary key attributes required to uniquely identify an observation.
+The unit of observation defines the atomic real-world entity, event, or
+measurement represented by a single row in a dataset. The grain specifies the exact level of detail and uniqueness
+criteria of that row—formally defined by the minimal set of primary key attributes required to uniquely identify an
+observation.
 </Definition>
 
 In machine learning pipelines, datasets are frequently constructed by joining normalized tables from transactional
 databases, event streaming buses, and enterprise data warehouses. Failure to rigorously define the unit of observation
-and grain causes subtle data corruptions: fan-out row duplication in one-to-many joins, label leakage across time
-boundaries, and severe inflation of statistical sample sizes <Cite id="kish1965, cameron2013" />.
+and grain causes subtle data corruptions: fan-out row duplication in one-to-many joins,
+<NoteLink to="data-leakage">label leakage</NoteLink> across time boundaries, and severe inflation of statistical sample
+sizes <Cite id="kish1965, cameron2013" />.
 
 <UnitOfObservationVisualizer />
 
 ## What one row is
 
-Before engineering features or selecting loss functions, a machine learning practitioner must answer a deceptive
-question: *What does one row represent?*
+Before engineering features or selecting <NoteLink to="loss-functions">loss functions</NoteLink>, a machine learning
+practitioner must answer a deceptive question: *What does one row represent?*
 
 Consider an e-commerce platform. A single dataset could be structured at multiple competing grains:
 1. **Transaction Grain:** One row per completed checkout order (`order_id`).
@@ -65,15 +67,16 @@ Joining tables across heterogeneous grains without explicit pre-aggregation crea
 introduce severe mathematical artifacts:
 
 1. **Cartesian Fan-Out:** Joining a parent table (`customers`, 10,000 rows) to a child table (`transactions`, 50,000
-   rows) on `customer_id` duplicates parent attributes across every transaction row. If a linear regression or gradient
-   boosted tree models customer income using the resulting table, the income of a frequent shopper who bought 50 items
-   is counted 50 times in the loss function, while the income of a one-time shopper is counted once.
+   rows) on `customer_id` duplicates parent attributes across every transaction row. If a
+   <NoteLink to="linear-regression">linear regression</NoteLink> or gradient boosted tree models customer income using
+   the resulting table, the income of a frequent shopper who bought 50 items is counted 50 times in the loss function,
+   while the income of a one-time shopper is counted once.
 2. **Inconsistent Aggregate Nulls:** In outer joins between different grains, childless parent entities accumulate null
    values across all child columns. If imputation treats these nulls as missing values rather than structurally absent
    zero-count states (e.g., zero transactions), models fail to capture meaningful non-engagement signals.
 
-The foundational design rule for tabular datasets is: **One table, exactly one grain.** All attributes must describe the
-entity identified by the grain's primary key.
+The foundational design rule for tabular datasets is: **One table,
+exactly one grain.** All attributes must describe the entity identified by the grain's primary key.
 
 ## Aggregating and disaggregating
 
@@ -87,11 +90,11 @@ coarse to fine grain):
 - **Disaggregation (Allocation):** Distributing order-level shipping discounts across individual product line items
   requires proportional allocation rules. Naive equal division introduces rounding errors and synthetic accounting
   noise.
-- **Ecological Fallacy:** Inferring individual-level relationships from aggregated group-level data is a major
-  statistical trap <Cite id="robinson1950" />. Robinson demonstrated that the correlation between immigrant status and
-  literacy was strongly positive ($+0.53$) when computed across aggregated US states, but slightly negative ($-0.11$)
-  when computed across individual people. High-level aggregates reflect contextual and geographical sorting, not
-  individual causal mechanisms.
+- **<NoteLink to="areal-aggregation">Ecological Fallacy</NoteLink>:** Inferring individual-level relationships from
+  aggregated group-level data is a major statistical trap <Cite id="robinson1950" />. Robinson demonstrated that the
+  correlation between immigrant status and literacy was strongly positive ($+0.53$) when computed across aggregated US
+  states, but slightly negative ($-0.11$) when computed across individual people. High-level aggregates reflect
+  contextual and geographical sorting, not individual causal mechanisms.
 
 ## Effective sample size under dependence
 
@@ -112,8 +115,8 @@ $$
 \mathrm{Deff} = 1 + (m - 1)\rho
 $$
 
-The *effective sample size* ($N_{\text{eff}}$) available for statistical inference is drastically lower than the nominal
-row count $N$:
+The *<Gloss name="ess">effective sample size</Gloss>* ($N_{\text{eff}}$) available for statistical inference is
+drastically lower than the nominal row count $N$:
 
 $$
 N_{\text{eff}} = \frac{N}{\mathrm{Deff}} = \frac{N}{1 + (m - 1)\rho}
@@ -122,18 +125,21 @@ $$
 For example, a dataset containing $N = 10{,}000$ rows collected from $1{,}000$ patients ($m = 10$ rows per patient) with
 modest within-patient correlation $\rho = 0.20$ has $\mathrm{Deff} = 1 + 9(0.20) = 2.8$. Its effective sample size is
 only $N_{\text{eff}} = 10{,}000 / 2.8 \approx 3{,}571$. Treating the dataset as 10,000 independent samples severely
-inflates test statistics, produces artificially narrow confidence intervals, and causes severe cross-validation leakage
-if rows are split randomly rather than grouped by entity.
+inflates test statistics, produces artificially narrow <NoteLink to="confidence-intervals">confidence
+intervals</NoteLink>, and causes severe cross-validation leakage if rows are split randomly rather than grouped by
+entity.
 
 ## Pitfalls
 
-- **Random Splitting on Clustered Rows:** Splitting a line-item or session dataset into train and validation sets using
-  uniform random sampling (`train_test_split`) leaks the same users and entities across both splits. Validation metrics
-  report unrealistically high performance that collapses when deployed on unseen entities. Cross-validation must
-  strictly group by the entity key (`GroupKFold`).
-- **Grain Ambiguity in Feature Stores:** A feature defined as `user_total_spend` stored in an entity-level table must
-  define a precise temporal reference point. If computed as "all-time spend to date", it causes catastrophic look-ahead
-  bias when joined with historical event rows from two years ago.
+- **Random Splitting on Clustered Rows:** Splitting a line-item or session dataset into train and
+  <NoteLink to="train-validation-and-test-splits">validation sets</NoteLink> using uniform random sampling
+  (`train_test_split`) leaks the same users and entities across both splits. Validation metrics report unrealistically
+  high performance that collapses when deployed on unseen entities. Cross-validation must strictly group by the entity
+  key (`GroupKFold`).
+- **Grain Ambiguity in <NoteLink to="feature-stores">Feature Stores</NoteLink>:** A feature defined as
+  `user_total_spend` stored in an entity-level table must define a precise temporal reference point. If computed as
+  "all-time spend to date", it causes catastrophic <NoteLink to="look-ahead-bias">look-ahead bias</NoteLink> when joined
+  with historical event rows from two years ago.
 - **Silent Multiplicity Inflation:** A buggy SQL join that joins on `date` instead of `user_id` and `date` silently
   creates duplicate rows. Because loss functions sum over all rows, unintentional duplication silently weights specific
   subsets of the training distribution.

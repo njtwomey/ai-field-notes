@@ -18,15 +18,15 @@ import { KnowledgeGraphDataVisualizer } from './KnowledgeGraphDataVisualizer'
 subject-predicate-object triples $(h, r, t) \in \mathcal{V} \times \mathcal{R} \times \mathcal{V}$. Because knowledge
 graphs operate under the Open-World Assumption—where unobserved triples represent unknown rather than false
 assertions—models require negative sampling during training and filtered ranking metrics during evaluation to prevent
-benchmark leakage and false-negative penalties.
+<NoteLink to="known-dataset-defects">benchmark leakage</NoteLink> and <Gloss name="fn">false-negative</Gloss> penalties.
 </Definition>
 
 Real-world knowledge bases (such as Wikidata, Freebase, WordNet, and Gene Ontology) capture human knowledge across
 millions of entities and thousands of predicate relation types. However, knowledge graphs present fundamental
 statistical challenges that do not arise in standard homogeneous networks: relations exhibit severe cardinality
-asymmetries (1-to-1, 1-to-N, N-to-1, N-to-M), reciprocal inverse relations easily induce test set data leakage, and
-training objectives must manufacture synthetic negative triples from unannotated open-world universes
-<Cite id="bordes2013transe, dettmers2018conve" />.
+asymmetries (1-to-1, 1-to-N, N-to-1, N-to-M), reciprocal inverse relations easily induce test set
+<NoteLink to="data-leakage">data leakage</NoteLink>, and training objectives must manufacture synthetic negative triples
+from unannotated open-world universes <Cite id="bordes2013transe, dettmers2018conve" />.
 
 <KnowledgeGraphDataVisualizer client:load />
 
@@ -41,8 +41,8 @@ $$
 Where $h \in \mathcal{V}$ is the head (subject) entity, $r \in \mathcal{R}$ is the directed relation type, and
 $t \in \mathcal{V}$ is the tail (object) entity (e.g., `(Alan Turing, born_in, London)`).
 
-Knowledge Graph Embedding (KGE) models map discrete entities and relations into continuous vector spaces
-$\mathbf{h}, \mathbf{t} \in \mathbb{R}^d$ and $\mathbf{r} \in \mathbb{R}^k$, defining a scoring function
+<Gloss name="kge">Knowledge Graph Embedding (KGE)</Gloss> models map discrete entities and relations into continuous
+vector spaces $\mathbf{h}, \mathbf{t} \in \mathbb{R}^d$ and $\mathbf{r} \in \mathbb{R}^k$, defining a scoring function
 $f(h, r, t) \in \mathbb{R}$ that assigns high scores to true facts:
 
 1. **Translational Models (TransE)**: Models relations as spatial translation vectors in Euclidean space
@@ -66,8 +66,8 @@ $f(h, r, t) \in \mathbb{R}$ that assigns high scores to true facts:
 
 ## Inverse-relation leakage
 
-A pervasive failure mode in historical knowledge graph benchmarks (such as FB15k and WN18) was **inverse-relation test
-set leakage** <Cite id="dettmers2018conve" />.
+A pervasive failure mode in historical knowledge <NoteLink to="graph-benchmark-datasets">graph benchmarks</NoteLink>
+(such as FB15k and WN18) was **inverse-relation test set leakage** <Cite id="dettmers2018conve" />.
 
 Many relations naturally possess semantic inverses:
 - `hypernym` $\leftrightarrow$ `hyponym`
@@ -97,7 +97,8 @@ creation of cleaned benchmarks:
 ## Negative triples
 
 Knowledge graphs only document observed positive facts ($\mathcal{D}^+$). Training discriminative or margin-based
-ranking losses requires negative samples ($\mathcal{D}^-$) representing implausible or untrue statements:
+<NoteLink to="ranking-losses">ranking losses</NoteLink> requires negative samples ($\mathcal{D}^-$) representing
+implausible or untrue statements:
 
 $$
 \mathcal{L} = \sum_{(h, r, t) \in \mathcal{D}^+} \sum_{(h', r, t') \in \mathcal{D}^-} \max\left( 0, \, \gamma - f(h, r, t) + f(h', r, t') \right)
@@ -136,8 +137,8 @@ biographical or scientific relationships), link prediction evaluation must accou
 
 - **Raw vs. Filtered Evaluation Metrics**: When predicting the tail entity for $(h, r, ?)$, the model scores all
   candidate entities in $\mathcal{V}$, ranking them in descending score order.
-  - *Raw MRR*: Directly measures the rank of the ground-truth tail $t$. If the model ranks valid alternative answers
-    (e.g., other children of the subject) above $t$, raw evaluation severely penalizes the model.
+  - *Raw <Gloss name="mrr" />*: Directly measures the rank of the ground-truth tail $t$. If the model ranks valid
+    alternative answers (e.g., other children of the subject) above $t$, raw evaluation severely penalizes the model.
   - *Filtered MRR*: Before calculating rank, all other known true triples
     $(h, r, t') \in \mathcal{D}_{\text{train}} \cup \mathcal{D}_{\text{val}} \cup \mathcal{D}_{\text{test}}$ appearing
     above target $t$ are removed from the candidate pool:

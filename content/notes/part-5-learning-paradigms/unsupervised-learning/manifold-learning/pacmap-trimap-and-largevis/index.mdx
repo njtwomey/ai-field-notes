@@ -17,9 +17,10 @@ A **neighbour embedding** places points $\yvec_1, \dots, \yvec_n \in \reals^2$ b
 term over pairs that are neighbours in a $k$-nearest-neighbour graph of the data and a repulsive term over other pairs.
 <NoteLink to="t-distributed-stochastic-neighbour-embedding">t-SNE</NoteLink> and
 <NoteLink to="uniform-manifold-approximation-and-projection">UMAP</NoteLink> are the best known. **LargeVis** maximises
-the likelihood of graph edges with sampled negative pairs <Cite id="tang2016" />. **TriMap** asks each sampled triplet
-$(i, j, k)$ to keep $j$ closer to $i$ than $k$ <Cite id="amid2019" />. **PaCMAP** attracts neighbours and sampled
-mid-range pairs and repels random pairs, with weights that change over three phases <Cite id="wang2021b" />.
+the likelihood of graph edges with sampled <NoteLink to="contrastive-learning">negative pairs</NoteLink>
+<Cite id="tang2016" />. **TriMap** asks each sampled triplet $(i, j, k)$ to keep $j$ closer to $i$ than $k$
+<Cite id="amid2019" />. **PaCMAP** attracts neighbours and sampled mid-range pairs and repels random pairs, with weights
+that change over three phases <Cite id="wang2021b" />.
 </Definition>
 
 ## The shared recipe
@@ -79,7 +80,8 @@ $$
 \frac{\tilde d_{ik}}{10000 + \tilde d_{ik}} + w_{FP}\sum_{\text{further}}\frac{1}{1 + \tilde d_{il}}.
 $$
 
-- **Neighbour pairs.** Each point's 10 nearest neighbours, by a distance scaled by the local density.
+- **Neighbour pairs.** Each point's 10 <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, by a distance
+  scaled by the local density.
 - **Mid-near pairs.** For each point, sample 6 other points and keep the second nearest. These pairs are close, but
   not neighbours, and they carry the arrangement of groups.
 - **Further pairs.** Random pairs, repelled.
@@ -123,10 +125,10 @@ of each point's 15 nearest neighbours that remain neighbours in the embedding fe
 $\rho = 4$ and 0.06 at $\rho = 30$.
 
 **Why UMAP sits at $\rho \approx 4$.** In the full gradient, each attractive force on a point is matched by about $n/k$
-repulsive ones, one for every non-neighbour. UMAP's negative sampling draws a fixed number $m$ of repulsive partners per
-attractive edge, usually 5. The effective repulsion is therefore scaled down by about $km/n$, which falls as $n$ grows
-<Cite id="bohm2022" />. UMAP does not minimise the cross-entropy it states; Damrich and Hamprecht derived the loss that
-its sampling actually optimises <Cite id="damrich2021" />.
+repulsive ones, one for every non-neighbour. UMAP's negative sampling draws a
+fixed number $m$ of repulsive partners per attractive edge, usually 5. The effective repulsion is therefore scaled down
+by about $km/n$, which falls as $n$ grows <Cite id="bohm2022" />. UMAP does not minimise the cross-entropy it states;
+Damrich and Hamprecht derived the loss that its sampling actually optimises <Cite id="damrich2021" />.
 
 ## Local and global structure
 

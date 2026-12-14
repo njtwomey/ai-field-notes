@@ -126,13 +126,14 @@ sinusoid of that frequency, with amplitude $\sqrt{a^2 + b^2}$; the proof uses th
 ## Where sine and cosine appear in machine learning
 
 - **Periodic signals.** A <NoteLink to="fourier-series">Fourier series</NoteLink> writes a periodic signal as a sum of
-  sinusoids whose frequencies are whole multiples of a base frequency. Seasonality in a time series is modelled the
-  same way, with a few sine and cosine terms of the seasonal period.
+  sinusoids whose frequencies are whole multiples of a base frequency. Seasonality in a <NoteLink to="time-series">time
+  series</NoteLink> is modelled the same way, with a few sine and cosine terms of the seasonal period.
 - **Cyclic features.** An hour of the day $h$ is encoded as $(\cos(2\pi h/24), \sin(2\pi h/24))$, a point on the unit
   circle. Hours 23 and 0 are then neighbours, as they are in time.
 - **Positions in a sequence.** The <NoteLink to="sinusoidal-positional-encoding">sinusoidal positional
-  encoding</NoteLink> of the original transformer gives position $p$ the coordinates $\sin(p\,\omega_k)$ and
-  $\cos(p\,\omega_k)$ for a geometric range of frequencies $\omega_k$ <Cite id="vaswani2017" />.
+  encoding</NoteLink> of <NoteLink to="transformer">the original transformer</NoteLink> gives position $p$ the
+  coordinates $\sin(p\,\omega_k)$ and $\cos(p\,\omega_k)$ for a geometric range of frequencies $\omega_k$
+  <Cite id="vaswani2017" />.
 - **Kernels.** <NoteLink to="random-fourier-features">Random Fourier features</NoteLink> approximate a shift-invariant
   kernel with cosines of <NoteLink to="random-projections">random projections</NoteLink> of the input.
 

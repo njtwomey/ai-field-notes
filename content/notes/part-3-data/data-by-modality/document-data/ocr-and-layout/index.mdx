@@ -20,9 +20,9 @@ sequences with 2D spatial coordinates, enabling models to parse semi-structured 
 spatial alignment determines semantic meaning.
 </Definition>
 
-Standard language models operate strictly on 1D sequences of tokens, assuming left-to-right grammatical order. In
-visually rich documents (VRDs)—such as purchase orders, tax forms, insurance claims, and hospital admissions
-records—meaning is not conveyed by grammar alone, but by 2D spatial arrangement
+Standard <Gloss name="language-model">language models</Gloss> operate strictly on 1D sequences of tokens, assuming
+left-to-right grammatical order. In visually rich documents (VRDs)—such as purchase orders, tax forms, insurance claims,
+and hospital admissions records—meaning is not conveyed by grammar alone, but by 2D spatial arrangement
 <Cite id="xu2020layoutlm, jaume2019funsd" />. For example, the meaning of a numerical value "$1,450.00" depends entirely
 on whether it aligns horizontally with "Total Due" or "Tax Deductible". Fusing Optical Character Recognition (OCR) with
 2D layout coordinates is the foundation of Document Artificial Intelligence (Document AI).
@@ -59,10 +59,11 @@ $\operatorname{WER} \approx 22.6\%$.
 Beyond basic word error rates, OCR errors induce **subword tokenization explosion**:
 1. **Visual Glyph Confusions**: OCR models frequently confuse optically similar glyphs under scan blur or low DPI: `'O'`
    vs. `'0'`, `'l'` vs. `'1'` vs. `'I'`, `'rn'` vs. `'m'`, and `'vv'` vs. `'w'`.
-2. **Subword Fragmentation**: When an OCR engine transcribes `"invoice"` as `"invo1ce"`, standard Byte-Pair Encoding
-   (BPE) or WordPiece tokenizers fail to recognize the dictionary word. Instead of mapping to a single common token
-   (`["invoice"]`), the misspelled string is fragmented into rare subwords (`["in", "##vo", "##1", "##ce"]`), increasing
-   sequence length and degrading dense embedding representations.
+2. **Subword Fragmentation**: When an OCR engine transcribes `"invoice"` as `"invo1ce"`, standard
+   <Gloss name="bpe">Byte-Pair Encoding (BPE)</Gloss> or <Gloss name="wordpiece" /> tokenizers fail to recognize the
+   dictionary word. Instead of mapping to a single common token (`["invoice"]`), the misspelled string is fragmented
+   into rare subwords (`["in", "##vo", "##1", "##ce"]`), increasing sequence length and degrading dense embedding
+   representations.
 
 ## Layout tokens
 
@@ -87,21 +88,22 @@ $$
 x_{1,i}^* = \operatorname{round}\left( \frac{x_{1,i}}{W} \times 1000 \right), \quad y_{1,i}^* = \operatorname{round}\left( \frac{y_{1,i}}{H} \times 1000 \right)
 $$
 
-The input representation $\mathbf{h}_i$ for token $i$ is constructed by summing multiple embedding layers:
+The input representation $\mathbf{h}_i$ for token $i$ is constructed by summing multiple
+<NoteLink to="category-embeddings">embedding layers</NoteLink>:
 
 $$
 \mathbf{h}_i = \mathbf{e}_{\text{tok}}(w_i) + \mathbf{e}_{\text{pos}}^{1\text{D}}(i) + \mathbf{e}_x(x_{0,i}^*) + \mathbf{e}_y(y_{0,i}^*) + \mathbf{e}_x(x_{1,i}^*) + \mathbf{e}_y(y_{1,i}^*) + \mathbf{e}_{\text{vis}}(\mathbf{v}_i)
 $$
 
 Where $\mathbf{e}_x$ and $\mathbf{e}_y$ are learned 2D coordinate embedding tables (size $1000 \times d$), and
-$\mathbf{v}_i$ represents a visual patch feature extracted from a convolutional backbone or vision transformer
-<Cite id="huang2022layoutlmv3" />. The 2D embeddings allow self-attention heads to compute spatial distance penalties
-directly, capturing horizontal and vertical alignment across wide white-space margins.
+$\mathbf{v}_i$ represents a visual patch feature extracted from a convolutional backbone or <Gloss name="vit">vision
+transformer</Gloss> <Cite id="huang2022layoutlmv3" />. The 2D embeddings allow self-attention heads to compute spatial
+distance penalties directly, capturing horizontal and vertical alignment across wide white-space margins.
 
 ## Forms and key-value pairs
 
-Form understanding benchmarks (such as FUNSD and CORD) frame document parsing as two coupled prediction tasks
-<Cite id="jaume2019funsd" />:
+Form understanding benchmarks (such as FUNSD and CORD) frame <NoteLink to="document-parsing">document parsing</NoteLink>
+as two coupled prediction tasks <Cite id="jaume2019funsd" />:
 
 1. **Semantic Entity Extraction (Sequence Labeling)**: Each token or bounding box is classified into semantic roles:
    - `Header`: Section headings and form categories (e.g., `"Billing Information"`).
@@ -123,7 +125,8 @@ its right or below), real-world layouts violate simple proximity:
 
 1. **Skew and Rotation Distortion**: Documents photographed via mobile devices or fed crookedly into flatbed scanners
    carry rotational skew $\theta \in [-15^\circ, +15^\circ]$. Applying axis-aligned bounding box extractors without
-   prior Hough transform deskewing yields overlapping, distorted bounding boxes that corrupt 2D coordinate embeddings.
+   prior <NoteLink to="hough-transform">Hough transform</NoteLink> deskewing yields overlapping, distorted bounding
+   boxes that corrupt 2D coordinate embeddings.
 2. **Multi-Page Coordinate Flattening**: When processing multi-page contracts, naive normalization maps each page's
    coordinates independently into $[0, 1000]$. A token at the top of Page 2 receives identical coordinates to a token at
    the top of Page 1. Models require explicit page index embeddings $\mathbf{e}_{\text{page}}(p_i)$ to prevent

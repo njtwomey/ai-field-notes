@@ -14,9 +14,9 @@ updated: 2026-09-27
 <Definition>
 A metric evaluated on a finite test set of $n$ cases is a random quantity: a different test set drawn from the same
 population would give a different value. A <NoteLink to="confidence-intervals">confidence interval</NoteLink> for the
-metric is a range that contains the population value of the metric with a stated probability over repeated test sets.
-Accuracy-type metrics are proportions and have closed-form intervals; other metrics are handled by the
-<NoteLink to="bootstrap">bootstrap</NoteLink> <Cite id="efron1979" />.
+metric is a range that contains the population value of the metric with a stated probability over repeated
+<NoteLink to="test-sets">test sets</NoteLink>. Accuracy-type metrics are proportions and have closed-form intervals;
+other metrics are handled by the <NoteLink to="bootstrap">bootstrap</NoteLink> <Cite id="efron1979" />.
 </Definition>
 
 ## Proportions
@@ -70,7 +70,8 @@ To estimate an accuracy near 0.9 to within $\pm 0.01$ at 95% confidence, $n \app
 Two classifiers evaluated on the same test set are correlated: they tend to get the same easy cases right. Comparing
 their separate intervals ignores this and is too conservative. Paired methods use it:
 
-- **Accuracy:** McNemar's test uses only the cases where the classifiers disagree.
+- **Accuracy:** <NoteLink to="mcnemars-test">McNemar's test</NoteLink> uses only the cases where the classifiers
+  disagree.
 - **Any metric:** bootstrap the difference, resampling cases once and computing both classifiers' metrics on each
   resample.
 - **AUROC:** DeLong's method estimates the covariance of two correlated AUROCs without resampling

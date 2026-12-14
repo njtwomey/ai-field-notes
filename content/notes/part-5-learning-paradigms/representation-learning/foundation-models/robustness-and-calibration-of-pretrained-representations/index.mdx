@@ -147,7 +147,8 @@ better. Among recent image classifiers, the models without convolutions were amo
 and amount of pretraining did not explain the differences, which points to architecture <Cite id="minderer2021" />.
 Pretrained <Gloss name="bert" /> and <Gloss name="roberta" /> were well calibrated in domain without any correction. Out
 of domain their calibration error was up to 3.5 times lower than that of models without pretraining. Temperature scaling
-reduced the error further in domain, and label smoothing helped out of domain <Cite id="desai2020" />.
+reduced the error further in domain, and <NoteLink to="label-smoothing">label smoothing</NoteLink> helped out of domain
+<Cite id="desai2020" />.
 
 Two cautions apply. Calibration fitted on in-distribution validation data does not survive shift. Ovadia et al. found
 that every method's calibration degraded as the shift grew, and that post-hoc calibration such as

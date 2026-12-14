@@ -76,10 +76,10 @@ the step $\sqrt{2\epsilon/(\nabla J\transpose\Fmat^{-1}\nabla J)}\,\Fmat^{-1}\na
 **Compatible function approximation.** Kakade showed a second reading of the same vector. Fit the advantage
 $A_{\thetavec}(s, a)$ by a linear function of the score,
 $\wvec\transpose\nabla_{\thetavec}\log\pi_{\thetavec}(a \mid s)$, minimising the squared error under the policy's
-state-action distribution. The best weights are $\wvec^\star = \Fmat^{-1}\nabla J$ <Cite id="kakade2001" />. The normal
-equations of the fit have $\Fmat$ as their matrix and, by the policy-gradient theorem, $\nabla J$ (up to the normalising
-factor $1/(1 - \gamma)$) as their right-hand side. **Natural actor-critic** methods use this: they fit a critic with
-these compatible features and step the policy along its weights.
+state-action distribution. The best weights are $\wvec^\star = \Fmat^{-1}\nabla J$ <Cite id="kakade2001" />. The
+<NoteLink to="linear-regression">normal equations</NoteLink> of the fit have $\Fmat$ as their matrix and, by the
+policy-gradient theorem, $\nabla J$ (up to the normalising factor $1/(1 - \gamma)$) as their right-hand side. **Natural
+actor-critic** methods use this: they fit a critic with these compatible features and step the policy along its weights.
 
 **Tabular softmax policies.** For a softmax policy with one logit per state and action, the natural gradient step adds
 to each logit a multiple of the action's advantage. The update is

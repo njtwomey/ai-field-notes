@@ -45,8 +45,9 @@ ones on the superdiagonal and $-a_n, \dots, -a_1$ in its last row. This is the *
 characteristic polynomial of the original equation.
 
 Several interacting parts (two masses, a motor driving a load, an electrical and a mechanical subsystem) stack their
-states into one vector. The model then has several inputs and outputs, which a single transfer function cannot
-describe but the matrices $\Amat$, $\Bmat$, $\Cmat$ and $\Dmat$ can.
+states into one vector. The model then has several inputs and outputs, which a single
+transfer function cannot describe but the matrices $\Amat$, $\Bmat$, $\Cmat$ and
+$\Dmat$ can.
 
 The state is not unique. For any invertible $n \times n$ matrix $\Tmat$, the new state $\zvec = \Tmat^{-1}\xvec$
 satisfies $\dot{\zvec} = \Tmat^{-1}\Amat\Tmat\zvec + \Tmat^{-1}\Bmat\uvec$ and $\yvec = \Cmat\Tmat\zvec + \Dmat\uvec$.
@@ -91,9 +92,10 @@ $$
 $$
 
 The first term is the **free response**, the motion from the initial state with no input. The second is the **forced
-response**, a convolution of the input with the <NoteLink to="linear-time-invariant-systems">impulse response</NoteLink>
-$e^{\Amat t}\Bmat$. The output is $\yvec(t) = \Cmat\xvec(t) + \Dmat\uvec(t)$. The solution is linear in the pair
-$(\xvec(0), \uvec)$, which is what makes superposition hold.
+response**, a <NoteLink to="convolution">convolution</NoteLink> of the input with the
+<NoteLink to="linear-time-invariant-systems">impulse response</NoteLink> $e^{\Amat t}\Bmat$. The output is
+$\yvec(t) = \Cmat\xvec(t) + \Dmat\uvec(t)$. The solution is linear in the pair $(\xvec(0), \uvec)$, which is what makes
+superposition hold.
 
 ## Modes and stability
 

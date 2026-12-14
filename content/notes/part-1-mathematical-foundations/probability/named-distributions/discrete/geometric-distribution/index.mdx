@@ -80,7 +80,7 @@ $q = P(X > 1)$. Applying the identity repeatedly with $m = 1$ gives $P(X > k) = 
 $P(X = k) = q^{k-1} - q^k = q^{k-1}(1 - q)$, which is $\Geom(1 - q)$.
 </Derivation>
 
-**Maximum likelihood.** For independent observations $x_1, \dots, x_n$ the log-likelihood is
+**<Gloss name="mle">Maximum likelihood</Gloss>.** For independent observations $x_1, \dots, x_n$ the log-likelihood is
 $\ell(p) = n \log p + \paren{\sum_i x_i - n}\log(1 - p)$. Setting $\ell'(p) = n/p - (\sum_i x_i - n)/(1 - p)$ to zero
 gives $\hat p = n / \sum_i x_i = 1/\bar x$, the reciprocal of the mean number of trials.
 

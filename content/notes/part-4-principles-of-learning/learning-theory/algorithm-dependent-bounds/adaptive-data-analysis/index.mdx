@@ -96,8 +96,9 @@ take. If each answer is rounded to one of $r$ values, then the $k$ answers form 
 the queries are a fixed function of the transcript. A union bound over transcripts and queries gives accuracy
 $\sqrt{(k\ln r + \ln(2k/\delta))/(2m)}$ <Cite id="dwork2015holdout" />. The number of queries now enters linearly under
 the square root, which matches the boosting attack. Fewer possible values $r$ per answer shrink the $k\ln r$ term in
-this bound. The Ladder mechanism for competition leaderboards reports a new score only when a submission beats the
-previous best by a margin, so most answers reveal nothing <Cite id="blum2015ladder" />.
+this bound. <NoteLink to="reusable-holdout">The Ladder</NoteLink> mechanism for competition leaderboards reports a new
+score only when a submission beats the previous best by a margin, so most answers reveal nothing
+<Cite id="blum2015ladder" />.
 
 **An experiment.** Dwork and colleagues simulated a common workflow on pure noise. The data had $d = 10{,}000$
 attributes independent of random labels, with $10{,}000$ training and $10{,}000$ holdout examples. The analyst kept

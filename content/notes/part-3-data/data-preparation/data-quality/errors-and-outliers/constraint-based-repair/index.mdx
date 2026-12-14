@@ -99,8 +99,8 @@ $$
 $$
 
 Breaking all hyperedges by modifying the fewest cells corresponds to the **Minimum Weight Vertex Cover** problem on the
-conflict hypergraph, which is NP-hard. Practical solvers formulate the problem as Integer Linear Programming (ILP) or
-weighted Partial Maximum Satisfiability (MaxSAT).
+conflict hypergraph, which is NP-hard. Practical solvers formulate the problem as Integer Linear
+Programming (<Gloss name="ilp" />) or weighted Partial Maximum Satisfiability (MaxSAT).
 
 ### The blind-spot of minimal cardinality
 Minimal cardinality repair is mathematically elegant but statistically blind:
@@ -114,12 +114,15 @@ Minimal cardinality repair is mathematically elegant but statistically blind:
 
 ## Probabilistic repair and HoloClean
 
-Modern data cleaning decouples logical constraint checking from statistical inference. Frameworks such as **HoloClean**
-formulate constraint repair as probabilistic inference over Factor Graphs <Cite id="rekatsinas2017" />.
+Modern data cleaning decouples logical constraint checking from
+statistical inference. Frameworks such as **HoloClean** formulate constraint repair as
+<NoteLink to="probabilistic-inference">probabilistic inference</NoteLink> over <NoteLink to="factor-graph">Factor
+Graphs</NoteLink> <Cite id="rekatsinas2017" />.
 
 ### The factor graph architecture
-For each corrupted or ambiguous cell $V_i = t[A]$, HoloClean defines a random variable over candidate domain values
-$\operatorname{dom}(A)$. The joint distribution is parameterized by log-linear potential factors:
+For each corrupted or ambiguous cell $V_i = t[A]$, HoloClean defines a <NoteLink to="random-variable">random
+variable</NoteLink> over candidate domain values $\operatorname{dom}(A)$. The joint distribution is parameterized by
+log-linear potential factors:
 
 $$
 P(\mathbf{V} = \mathbf{v}) \propto \exp\left( \sum_{k} w_k f_k(\mathbf{v}, I, \Sigma) \right).
@@ -129,12 +132,13 @@ The feature functions $f_k$ combine three distinct sources of evidence:
 1. **Hard constraint potentials:** Severe penalties when a candidate assignment violates a denial constraint or
    functional dependency.
 2. **Quantitative feature priors:** Machine learning models predict $P(t[A] = v \mid t[\text{other}])$ using
-   gradient-boosted trees or deep language model embeddings fitted on clean rows.
-3. **External knowledge bases:** Prior probabilities derived from external master dictionaries (e.g. USPS postal code
-   databases).
+   gradient-boosted trees or deep <Gloss name="language-model">language model</Gloss> embeddings fitted on clean rows.
+3. **External <NoteLink to="knowledge-graph-data">knowledge bases</NoteLink>:** Prior probabilities derived from
+   external master dictionaries (e.g. USPS postal code databases).
 
-Weights $w_k$ are learned via maximum likelihood on clean tuples. Statistical inference (such as Gibbs sampling or
-marginal belief propagation) predicts the most probable repair:
+Weights $w_k$ are learned via maximum likelihood on clean tuples. Statistical inference (such as
+<NoteLink to="gibbs-sampling">Gibbs sampling</NoteLink> or marginal <Gloss name="bp">belief propagation</Gloss>)
+predicts the most probable repair:
 
 $$
 v^* = \arg\max_v P\left(t[A] = v \mid I_{\text{obs}}, \Sigma\right).

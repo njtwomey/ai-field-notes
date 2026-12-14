@@ -15,9 +15,10 @@ updated: 2026-09-27
 <Definition>
 **Graph collaborative filtering** represents interactions as a bipartite graph $\Gcal = (\Vcal, \Ecal)$ whose nodes are
 users and items, $\Vcal = \Ucal \cup \Ical$, with an edge $(u, i) \in \Ecal$ when user $u$ interacted with item $i$. A
-graph neural network computes node embeddings by repeated **message passing**: at layer $k + 1$, each node's embedding
-is a function of its own and its neighbours' embeddings at layer $k$. Scores are <NoteLink to="dot-product">inner
-products</NoteLink> of the final user and item embeddings <Cite id="wang2019ngcf" />.
+<Gloss name="gnn">graph neural network</Gloss> computes <NoteLink to="node-embeddings">node embeddings</NoteLink> by
+repeated **message passing**: at layer $k + 1$, each node's embedding is a function of its own and its neighbours'
+embeddings at layer $k$. Scores are <NoteLink to="dot-product">inner products</NoteLink> of the final user and item
+embeddings <Cite id="wang2019ngcf" />.
 </Definition>
 
 ## Collaborative filtering as paths

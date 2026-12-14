@@ -15,17 +15,18 @@ import { CorpusFunnel } from './CorpusFunnel'
 
 <Definition>
 **Corpus construction** is the end-to-end data engineering pipeline that converts massive, uncurated web dumps, domain
-archives, books, and code into structured, high-quality text datasets for training <Gloss name="language-model">language
-models</Gloss>. The pipeline executes five sequential stages: raw ingestion, heuristic text filtering, statistical
-quality scoring, deduplication, and PII/safety redaction <Cite id="penedo2024" />.
+archives, books, and code into structured, high-quality text
+datasets for training <Gloss name="language-model">language models</Gloss>. The pipeline executes five
+sequential stages: raw ingestion, heuristic text filtering, statistical quality scoring, deduplication, and
+<NoteLink to="personal-data-and-identifiability">PII</NoteLink>/safety redaction <Cite id="penedo2024" />.
 </Definition>
 
 Pretraining a frontier autoregressive language model demands trillions of tokens. Unfiltered web crawls (such as raw
-Common Crawl WARC dumps) consist predominantly of navigational boilerplate, spam,
-<Gloss name="machine-translation">machine translations</Gloss>, search engine optimisation gibberish, adult material,
-and duplicated content. Direct pretraining on raw web dumps degrades sample efficiency and causes models to memorise
-boilerplate. Curating massive corpora requires cascading filters that progressively discard up to 80% to 90% of raw
-tokens while enriching factual, coherent prose <Cite id="soldaini2024" />.
+<NoteLink to="language-model-corpora">Common Crawl</NoteLink> WARC dumps) consist predominantly of navigational
+boilerplate, spam, <Gloss name="machine-translation">machine translations</Gloss>, search engine optimisation gibberish,
+adult material, and duplicated content. Direct pretraining on raw web dumps degrades sample efficiency and causes models
+to memorise boilerplate. Curating massive corpora requires cascading filters that progressively discard up to 80% to 90%
+of raw tokens while enriching factual, coherent prose <Cite id="soldaini2024" />.
 
 <CorpusFunnel />
 
@@ -112,7 +113,8 @@ proportional to their raw crawled size, curricula apply deliberate multipliers:
   disproportionately discards African American Vernacular English (AAVE) and non-standard dialects
   <Cite id="dodge2021" />.
 - **Synthetic <NoteLink to="feedback-loops">feedback loops</NoteLink>:** Scraping web dumps generated post-2023 risks
-  ingesting text synthesized by previous language models, potentially leading to model collapse and degraded lexical
-  diversity.
-- **Benchmark leakage:** Without explicit cross-checking against evaluation benchmarks, corpus crawls ingest benchmark
-  questions and answers, causing severe <NoteLink to="benchmark-contamination">benchmark contamination</NoteLink>.
+  ingesting text synthesized by previous language models, potentially leading to <NoteLink to="synthetic-data">model
+  collapse</NoteLink> and degraded lexical diversity.
+- **<NoteLink to="known-dataset-defects">Benchmark leakage</NoteLink>:** Without explicit cross-checking against
+  evaluation benchmarks, corpus crawls ingest benchmark questions and answers, causing severe
+  <NoteLink to="benchmark-contamination">benchmark contamination</NoteLink>.

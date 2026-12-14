@@ -25,8 +25,8 @@ Meteorological and climatological benchmarks evaluate models across distinct phy
 - **Medium-Range Global Weather Forecasting:** Predicting 1-to-14-day global atmospheric states on spherical grids.
   Variables span geopotential height ($Z500$), temperature ($T850$), wind components ($U, V$), specific humidity ($Q$),
   mean sea-level pressure ($MSLP$), and 2-meter surface temperature ($T2M$). Performance is assessed via
-  latitude-weighted Root Mean Square Error (RMSE) and Anomaly Correlation Coefficient (ACC) against numerical weather
-  prediction (NWP) baselines.
+  latitude-weighted Root Mean Square Error (<Gloss name="rmse" />) and Anomaly Correlation Coefficient (ACC) against
+  <Gloss name="nwp">numerical weather prediction (NWP)</Gloss> baselines.
 - **Atmospheric Reanalysis:** Harmonizing historical observations (weather stations, weather balloons, satellite
   sounders) with physics-based atmospheric models via 4D variational data assimilation (4D-Var) to produce continuous,
   physically consistent historical records.
@@ -34,7 +34,8 @@ Meteorological and climatological benchmarks evaluate models across distinct phy
   carbon cycles, and sea-surface temperatures across decades under diverse Shared Socioeconomic Pathways (SSPs) and
   emissions scenarios.
 - **Hydrological Catchment Modeling:** Modeling terrestrial water balance, soil moisture dynamics, and river discharge
-  from daily precipitation and temperature time series across geographical river basins.
+  from daily precipitation and temperature <NoteLink to="time-series">time series</NoteLink> across geographical river
+  basins.
 
 ---
 
@@ -60,8 +61,8 @@ Service (<Cite id="hersbach2020era5" />):
 - **Grid Geometry:** Native horizontal grid of $0.25^\circ \times 0.25^\circ$ ($\sim 31\text{ km}$ at the equator)
   resolved across 37 pressure levels (from $1000\text{ hPa}$ at surface to $1\text{ hPa}$ in the stratosphere).
 - **Machine Learning Role:** Forms the universal training corpus for the modern wave of machine learning weather
-  forecasting foundation models—including Google DeepMind's GraphCast (<Cite id="lam2023graphcast" />), Huawei's
-  Pangu-Weather, and NVIDIA's FourCastNet.
+  forecasting <NoteLink to="foundation-models">foundation models</NoteLink>—including Google DeepMind's GraphCast
+  (<Cite id="lam2023graphcast" />), Huawei's Pangu-Weather, and NVIDIA's FourCastNet.
 
 ### WeatherBench (WeatherBench 1 & 2)
 
@@ -98,8 +99,9 @@ Introduced by Addor et al. in 2017:
 - **Features:** Pairs daily meteorological forcing variables (precipitation, temperature, solar radiation, vapor
   pressure) with observed daily river runoff and static catchment descriptors (topography, soil permeability, vegetation
   indices, geology).
-- **Hydrological Benchmark:** Demonstrates that deep recurrent models (Entity-Aware LSTM, EA-LSTM) significantly
-  outperform traditional calibrated conceptual hydrological models in predicting un-gauged basin streamflow.
+- **Hydrological Benchmark:** Demonstrates that deep recurrent models (Entity-Aware <Gloss name="lstm" />, EA-LSTM)
+  significantly outperform traditional calibrated conceptual hydrological models in predicting un-gauged basin
+  streamflow.
 
 ---
 
@@ -119,13 +121,15 @@ Introduced by Addor et al. in 2017:
 ## Known problems
 
 1. **Latitude-Weighted Spatial Distortion on Regular Lat-Lon Grids:** Equirectangular lat-lon grids converge at the
-   poles, concentrating an artificially high density of grid cells near the Arctic and Antarctic. Unweighted loss
-   functions over-optimize polar performance at the expense of tropical and mid-latitude accuracy.
+   poles, concentrating an artificially high density of grid cells near the Arctic and Antarctic. Unweighted
+   <NoteLink to="loss-functions">loss functions</NoteLink> over-optimize polar performance at the expense of tropical
+   and mid-latitude accuracy.
 2. **Autoregressive Error Accumulation:** Weather prediction models are rolled out autoregressively step-by-step
    ($t \to t+6\text{h} \to t+12\text{h}$). Small spectral errors compound exponentially across long rollouts, leading to
    unphysical blurred states or numerical instability unless models are trained with multi-step rollout losses.
 3. **Conservation Law Violations:** Pure data-driven deep networks are unconstrained by physical conservation laws
-   (conservation of mass, energy, and moisture). Without physical regularization, models can unphysically create or
-   destroy atmospheric water mass or atmospheric energy over multi-day rollouts.
+   (<NoteLink to="transport-and-continuity-equations">conservation of mass</NoteLink>, energy, and moisture). Without
+   physical regularization, models can unphysically create or destroy atmospheric water mass or atmospheric energy over
+   multi-day rollouts.
 4. **Terabyte-Scale Storage and I/O Bottlenecks:** Full-resolution ERA5 spans petabytes of compressed data. Training
    requires specialized cloud-optimized formats (Zarr, HDF5, NetCDF) and distributed sharding pipelines.

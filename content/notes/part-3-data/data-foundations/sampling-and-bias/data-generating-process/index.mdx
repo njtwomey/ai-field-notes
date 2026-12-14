@@ -15,14 +15,16 @@ import { DataGeneratingProcessVisualizer } from './DataGeneratingProcessVisualiz
 
 <Definition>
 The data-generating process (DGP) is the physical, algorithmic, or social mechanism that produces real-world states and
-dictates how specific units are measured, filtered, and recorded into a dataset. Selection bias occurs when inclusion in
-the observed dataset is conditionally dependent on the features or target outcomes being analyzed, breaking the
-representative link between the sample and the target population.
+dictates how specific units are measured, filtered, and recorded into a dataset.
+Selection bias occurs when inclusion in the observed dataset is
+conditionally dependent on the features or target outcomes being analyzed, breaking the representative link between the
+sample and the target population.
 </Definition>
 
-Machine learning models optimize loss functions over empirical sample matrices $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^N$.
-However, algorithms cannot observe the underlying universe; they observe only the survivors of the data collection
-pipeline <Cite id="pearl2009, heckman1979" />. When the probability of observation depends on the variables under study,
+Machine learning models optimize <NoteLink to="loss-functions">loss functions</NoteLink> over empirical sample matrices
+$\mathcal{D} = \{(x_i, y_i)\}_{i=1}^N$. However, algorithms cannot observe the underlying universe; they observe only
+the survivors of the <NoteLink to="data-collection">data collection</NoteLink> pipeline
+<Cite id="pearl2009, heckman1979" />. When the probability of observation depends on the variables under study,
 correlations learned by the model reflect the selection filter rather than true environmental relationships.
 
 <DataGeneratingProcessVisualizer />
@@ -39,14 +41,15 @@ $$
 P(S = 1 \mid X^*, Y^*)
 $$
 
-3. **The Measurement and Recording Channel ($P(X, Y \mid X^*, Y^*, S=1)$):** The physical sensors, UI forms, or human
-   annotators that map latent states $(X^*, Y^*)$ into recorded columns $(X, Y)$, potentially injecting noise,
-   truncation, or rounding.
+3. **The <NoteLink to="measurement-and-recording">Measurement and Recording</NoteLink> Channel
+   ($P(X, Y \mid X^*, Y^*, S=1)$):** The physical sensors, UI forms, or human annotators that map latent states
+   $(X^*, Y^*)$ into recorded columns $(X, Y)$, potentially injecting noise, truncation, or rounding.
 
 A dataset is an unbiased draw from the target distribution if and only if inclusion is conditionally independent of
-features and targets: $S \perp (X^*, Y^*)$ (Missing Completely at Random), or conditionally independent given fully
-observed covariates: $S \perp Y^* \mid X^*$ (Missing at Random). When inclusion depends directly on the outcome $Y^*$
-without conditioning ($S \not\perp Y^*$), selection bias is severe.
+features and targets: $S \perp (X^*, Y^*)$ (<NoteLink to="missingness-mechanisms">Missing Completely at
+Random</NoteLink>), or conditionally independent given fully observed covariates: $S \perp Y^* \mid X^*$ (Missing at
+Random). When inclusion depends directly on the outcome $Y^*$ without conditioning ($S \not\perp Y^*$), selection bias
+is severe.
 
 ## Populations, samples and target populations
 
@@ -85,10 +88,11 @@ administrative collection costs but increases estimator variance due to intra-cl
 
 ### Case-control sampling
 
-In domains with extreme class imbalance (e.g., rare diseases or credit defaults occurring at $0.01\%$), case-control
-designs oversample positive cases ($Y=1$) and sample a small matching subset of controls ($Y=0$). Case-control datasets
-allow consistent estimation of relative odds ratios via logistic regression, but distort baseline intercept
-calibrations: predicted probabilities must be recalibrated to reflect the true population base rate.
+In domains with extreme <NoteLink to="class-imbalance">class imbalance</NoteLink> (e.g., rare diseases or credit
+defaults occurring at $0.01\%$), case-control designs oversample positive cases ($Y=1$) and sample a small matching
+subset of controls ($Y=0$). Case-control datasets allow consistent estimation of relative odds ratios via
+<NoteLink to="logistic-regression">logistic regression</NoteLink>, but distort baseline intercept calibrations:
+predicted probabilities must be recalibrated to reflect the true population base rate.
 
 ## Selection bias
 
@@ -110,9 +114,9 @@ meal; online ratings form bimodal J-curves dominated by ecstatic advocates and f
 
 ### Collider bias
 
-In a causal directed acyclic graph (DAG), a variable $S$ is a *collider* along a path between $X$ and $Y$ if both arrows
-point into it: $X \to S \leftarrow Y$ <Cite id="pearl2009" />. While $X$ and $Y$ may be marginally independent in the
-population, **conditioning on a collider induces a spurious correlation between them**.
+In a causal <Gloss name="dag">directed acyclic graph (DAG)</Gloss>, a variable $S$ is a *collider* along a path between
+$X$ and $Y$ if both arrows point into it: $X \to S \leftarrow Y$ <Cite id="pearl2009" />. While $X$ and $Y$ may be
+marginally independent in the population, **conditioning on a collider induces a spurious correlation between them**.
 
 A celebrated manifestation is **Berkson's Fallacy** <Cite id="berkson1946" />: in a hospital-based study of two
 completely independent diseases (e.g., diabetes and cholecystitis), patients are admitted ($S=1$) if they have *either*
@@ -126,8 +130,9 @@ desirable qualities (e.g., coding ability vs social skills).
 
 ## Simpson's paradox
 
-Simpson's paradox occurs when an apparent statistical association between two variables reverses direction when data is
-disaggregated across confounding subpopulations <Cite id="simpson1951, bickel1975" />.
+Simpson's paradox occurs when an apparent <NoteLink to="dependence-measures">statistical association</NoteLink> between
+two variables reverses direction when data is disaggregated across confounding subpopulations
+<Cite id="simpson1951, bickel1975" />.
 
 In the landmark UC Berkeley graduate admissions study <Cite id="bickel1975" />, aggregate admissions data indicated that
 male applicants had a significantly higher overall admission rate ($44\%$) than female applicants ($35\%$). However,
@@ -144,10 +149,10 @@ Failing to condition on the confounder $Z$ leads to completely inverted predicti
 
 ## Consequences for learning
 
-1. **Covariate Shift vs Selection on the Residual:** If selection depends strictly on features ($S \perp Y \mid X$), the
-   relationship $P(Y \mid X)$ is invariant, and supervised models can still converge to the true conditional mean given
-   sufficient model capacity. If selection depends on unobserved residuals ($S \not\perp \epsilon$), the observed
-   conditional expectation is biased:
+1. **<NoteLink to="dataset-shift">Covariate Shift</NoteLink> vs Selection on the Residual:** If selection depends
+   strictly on features ($S \perp Y \mid X$), the relationship $P(Y \mid X)$ is invariant, and supervised models can
+   still converge to the true conditional mean given sufficient model capacity. If selection depends on unobserved
+   residuals ($S \not\perp \epsilon$), the observed conditional expectation is biased:
 
 $$
 \mathbb{E}[Y \mid X, S=1] = X \beta + \mathbb{E}[\epsilon \mid X, S=1] \neq X \beta
@@ -163,9 +168,10 @@ $$
 - **Evaluating Deployed Models on Historical Approvals:** Evaluating a credit scoring model solely on loans that human
   underwriters previously approved measures default rates on a pre-screened population. The model will perform poorly on
   the full distribution of unfiltered applicants.
-- **Treating Missingness as Random (MCAR Fallacy):** Assuming missing survey answers or missing medical tests occur
-  uniformly at random. Doctors order cardiac troponin tests precisely when patients exhibit severe chest pain; the
-  presence of the measurement is itself a strong prognostic signal.
+- **Treating Missingness as Random (<NoteLink to="missing-data-and-imputation">MCAR</NoteLink> Fallacy):** Assuming
+  missing survey answers or missing medical tests occur uniformly at random. Doctors order cardiac troponin tests
+  precisely when patients exhibit severe chest pain; the presence of the measurement is itself a strong prognostic
+  signal.
 - **Conditioning on Post-Treatment Variables:** Including variables in feature sets that were caused by the treatment or
   the outcome creates synthetic collider paths and blocks legitimate causal transmission channels.
 - **Naive AB Test Splitting on Pre-Filtered Audiences:** Running experiments only on active, retained users blinds teams

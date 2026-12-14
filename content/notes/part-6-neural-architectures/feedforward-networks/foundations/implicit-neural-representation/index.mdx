@@ -62,8 +62,8 @@ perceptron on $\gammavec(\xvec)$. The inner product $\gammavec(\xvec)^\top\gamma
 $\xvec - \xvec'$, and it is the <NoteLink to="random-fourier-features">random Fourier feature</NoteLink> approximation
 of a Gaussian kernel whose width shrinks as $\sigma$ grows. The network's tangent kernel inherits this stationary
 kernel, so $\sigma$ sets the bandwidth of frequencies the network learns at similar rates <Cite id="tancik2020" />. The
-NeRF **positional encoding** is the deterministic variant with frequencies
-$2^0, 2^1, \dots, 2^{L-1}$ times $\pi$ on each coordinate <Cite id="mildenhall2020" />.
+<Gloss name="nerf" /> **<NoteLink to="positional-encoding">positional encoding</NoteLink>** is the deterministic variant
+with frequencies $2^0, 2^1, \dots, 2^{L-1}$ times $\pi$ on each coordinate <Cite id="mildenhall2020" />.
 
 **SIREN.** A sinusoidal representation network replaces every ReLU by a sine: a hidden layer computes
 $\hvec_\ell = \sin(\omega_0(\Wmat_\ell\hvec_{\ell-1} + \bvec_\ell))$ with a frequency factor $\omega_0$, set to 30 in

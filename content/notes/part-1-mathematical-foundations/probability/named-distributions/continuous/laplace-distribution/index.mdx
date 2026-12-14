@@ -64,9 +64,10 @@ lighter than the power-law tails of the <NoteLink to="student-t-distribution">St
 moments exist.
 
 **Absolute-error log-density.** $\log p(x) = -\abs{x - \mu}/b + \text{const}$. For independent data $x_1, \dots, x_n$,
-the maximum-likelihood estimate of $\mu$ minimises $\sum_i \abs{x_i - \mu}$. Away from the data points, the derivative
-of this sum is the number of points below $\mu$ minus the number above. It changes sign where half the points lie on
-each side, so the minimiser is the sample median. The Gaussian's squared error gives the sample mean instead.
+the <Gloss name="mle">maximum-likelihood</Gloss> estimate of $\mu$ minimises $\sum_i \abs{x_i - \mu}$. Away from the
+data points, the derivative of this sum is the number of points below $\mu$ minus the number above. It changes sign
+where half the points lie on each side, so the minimiser is the sample median. The Gaussian's squared error gives the
+sample mean instead.
 
 ## Relations to other distributions
 
@@ -99,8 +100,8 @@ same.
 - **The lasso.** <Gloss name="map-estimate">Maximum a posteriori</Gloss> estimation with independent $\Laplace(0, b)$
   priors on regression weights and a Gaussian likelihood is L1-penalised least squares, the lasso
   <Cite id="tibshirani1996" />. The cusp of the prior at 0 is why the lasso sets some weights exactly to zero.
-- **Robust regression.** A Laplace likelihood gives least absolute deviations, which resist outliers better than least
-  squares <Cite id="murphy2012" />.
+- **Robust regression.** A Laplace likelihood gives <Gloss name="lad">least absolute deviations</Gloss>, which resist
+  outliers better than least squares <Cite id="murphy2012" />.
 - **<Gloss name="differential-privacy">Differential privacy</Gloss>.** The Laplace mechanism adds
   $\Laplace(0, \Delta/\varepsilon)$ noise to a query with sensitivity $\Delta$ to achieve $\varepsilon$-differential
   privacy <Cite id="dwork2006" />.

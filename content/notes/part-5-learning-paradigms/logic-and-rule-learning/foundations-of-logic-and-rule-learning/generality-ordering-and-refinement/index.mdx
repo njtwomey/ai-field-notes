@@ -163,8 +163,9 @@ The figure lets you relabel all eight instances and watch both searches move thr
 
 - **Greedy myopia.** A greedy top-down search commits to one refinement per step and never revisits it. When the
   conditions of a good rule are informative only together, every single refinement scores alike. On the four instances
-  of $a$ and $b$ labelled by $a \ne b$, each of $a$, $\bar a$, $b$ and $\bar b$ covers one positive and one negative,
-  so $p - n$ gives no direction. Beam search, lookahead and bottom-up seeding reduce the problem.
+  of $a$ and $b$ labelled by $a \ne b$, each of $a$, $\bar a$, $b$ and $\bar b$ covers one positive and one negative, so
+  $p - n$ gives no direction. <NoteLink to="beam-search">Beam search</NoteLink>, lookahead and bottom-up seeding reduce
+  the problem.
 - **Generating the same rule many times.** A non-optimal operator reaches $a b$ from $a$ and from $b$. Without
   duplicate detection or an optimal operator, the search evaluates each rule once per path.
 - **Syntactic and semantic order differ.** Two syntactically different hypotheses can cover exactly the same examples,

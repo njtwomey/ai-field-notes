@@ -77,8 +77,8 @@ linear class <Cite id="ng2002" />.
 **Rate of convergence.** The generative model approaches its asymptote much faster. Naive Bayes estimates each of its
 $2d$ parameters from its own feature's counts. By <NoteLink to="hoeffdings-inequality">Hoeffding's
 inequality</NoteLink>, one frequency is within $\epsilon$ of its limit with probability at least
-$1 - 2e^{-2n\epsilon^2}$ from $n$ samples. For all $2d$ to be accurate at once, a union bound needs
-$2 \cdot 2d\, e^{-2n\epsilon^2} \le \delta$, that is
+$1 - 2e^{-2n\epsilon^2}$ from $n$ samples. For all $2d$ to be accurate at once, a <NoteLink to="union-bound">union
+bound</NoteLink> needs $2 \cdot 2d\, e^{-2n\epsilon^2} \le \delta$, that is
 
 $$
 n \ge \frac{1}{2\epsilon^2}\log\frac{4d}{\delta},
@@ -118,8 +118,9 @@ to split the weight of the duplicated feature among its copies. The curves cross
   and can use unlabelled $\xvec$ through $p(\xvec) = \sum_k p(\xvec, y = k)$, for example with
   <Gloss name="em-algorithm">expectation maximisation</Gloss>. A discriminative model has no model of $\xvec$ to do
   either <Cite id="bishop2006" />.
-- **Feature engineering.** A discriminative model can use arbitrary, overlapping features of $\xvec$ without
-  modelling their dependence. This freedom is the main reason for conditional random fields over hidden Markov models.
+- **<NoteLink to="feature-engineering">Feature engineering</NoteLink>.** A discriminative model can use arbitrary,
+  overlapping features of $\xvec$ without modelling their dependence. This freedom is the main reason for conditional
+  random fields over hidden Markov models.
 - **Outliers and density.** A generative model assigns a density to every $\xvec$, so it can flag inputs unlike any
   training data; a discriminative model is confident far from the data whenever the boundary says so.
 - **Class priors.** A generative model separates $p(y)$ from $p(\xvec \mid y)$, so a shift in class frequencies is
@@ -131,5 +132,5 @@ to split the weight of the duplicated feature among its copies. The curves cross
 - **The comparison concerns a pair.** A flexible generative model, such as a
   <NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink> per class, is not compared with logistic regression
   by these results; its hypothesis class differs.
-- **Regularisation shifts the crossing.** A strongly penalised logistic regression behaves more like a generative
-  model with a strong prior, and moves the crossing point.
+- **Regularisation shifts the crossing.** A strongly <NoteLink to="regularised-generalised-linear-models">penalised
+  logistic regression</NoteLink> behaves more like a generative model with a strong prior, and moves the crossing point.

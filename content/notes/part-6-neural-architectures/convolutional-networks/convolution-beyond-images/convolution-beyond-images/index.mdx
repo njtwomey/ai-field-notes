@@ -12,27 +12,28 @@ updated: 2026-10-17
 ---
 
 <Definition>
-Convolution beyond images applies the convolutional layer to data on a regular grid with one axis, such as audio,
-sensor recordings and text, or with three axes, such as video. The layer keeps its two assumptions, locality and weight
-sharing, and changes the number of axes its kernel spans. Sequence models add causality, so that an output never reads
-the future, and dilation, so that the receptive field grows exponentially with depth.
+Convolution beyond images applies the convolutional layer to data on a regular grid with one axis, such as audio, sensor
+recordings and text, or with three axes, such as video. The layer keeps its two assumptions, locality and weight
+sharing, and changes the number of axes its kernel spans. <NoteLink to="sequence-models">Sequence models</NoteLink> add
+causality, so that an output never reads the future, and dilation, so that the receptive field grows exponentially with
+depth.
 </Definition>
 
 ## What it is for
 
-A <NoteLink to="convolutional-layer">convolutional layer</NoteLink> needs only a grid on which nearby points are
-related and the same pattern can occur anywhere. A waveform, an <Gloss name="ecg" />, an accelerometer trace and the
-word vectors of a sentence are one-dimensional grids. A video clip is a three-dimensional grid of frames, rows and
-columns. Convolutional networks on these grids classify heart rhythms and human activities, encode raw speech for
-recognition, generate audio sample by sample, forecast series and recognise actions in video
-<Cite id="kiranyaz2019" />.
+A <NoteLink to="convolutional-layer">convolutional layer</NoteLink> needs only a grid on which nearby points are related
+and the same pattern can occur anywhere. A waveform, an <Gloss name="ecg" />, an accelerometer trace and the word
+vectors of a sentence are one-dimensional grids. A video clip is a three-dimensional grid of frames, rows and columns.
+<NoteLink to="convolutional-networks">Convolutional networks</NoteLink> on these grids classify heart rhythms and human
+activities, encode raw speech for recognition, generate audio sample by sample, forecast series and recognise actions in
+video <Cite id="kiranyaz2019" />.
 
 ## Main ideas
 
 **A one-dimensional layer is a learned filter bank.** Each kernel slides along time, spans every input channel and
 responds where the signal looks like it, so a layer of $C'$ kernels is $C'$ learned finite impulse response filters. Its
-parameter count does not depend on the length of the sequence. Trained kernels resemble the matched filters of the
-events they detect, adjusted to reject look-alikes.
+parameter count does not depend on the length of the sequence. Trained kernels resemble the
+<NoteLink to="matched-filter">matched filters</NoteLink> of the events they detect, adjusted to reject look-alikes.
 <NoteLink to="one-dimensional-convolutional-networks">One-dimensional convolutional networks</NoteLink> develops the
 layer, its receptive field and its uses in time-series classification, speech and text.
 

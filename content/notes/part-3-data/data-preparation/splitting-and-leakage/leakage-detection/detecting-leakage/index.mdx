@@ -122,7 +122,7 @@ case.
 **Adversarial validation** trains a classifier to tell training rows from test rows, using the features alone
 <Cite id="pan2020adversarial" />. If the two sets come from the same distribution, no classifier can separate them and
 the cross-validated AUC is near 0.5; an AUC well above 0.5 means the sets differ, and the features the classifier
-relies on show where. This is a classifier two-sample test <Cite id="lopezpaz2017c2st" />.
+relies on show where. This is a <Gloss name="c2st">classifier two-sample test</Gloss> <Cite id="lopezpaz2017c2st" />.
 
 A difference found this way is not necessarily a leak. It detects any difference between the sets: a row identifier
 that increases with time, a feature populated differently in the test period, or a genuine
@@ -139,8 +139,9 @@ explain.
 ## Cost
 
 The timing check is manual and scales with the number of features: minutes per feature with the people who know how it
-is recorded. Duplicate search by hashing is linear in the number of rows; near-duplicate search with
-<Gloss name="lsh">locality sensitive hashing</Gloss> or approximate nearest neighbours is close to linear. The
+is recorded. Duplicate search by hashing is linear in the number of rows;
+<NoteLink to="near-duplicate-detection">near-duplicate search</NoteLink> with <Gloss name="lsh">locality sensitive
+hashing</Gloss> or approximate nearest neighbours is close to linear. The
 shuffled-label control, ablations and adversarial validation each cost one or a few extra runs of the pipeline.
 
 ## Trade-offs

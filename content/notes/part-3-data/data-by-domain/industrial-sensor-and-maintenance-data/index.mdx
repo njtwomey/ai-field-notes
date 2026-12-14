@@ -16,9 +16,9 @@ import { IndustrialMaintenanceVisualizer } from './IndustrialMaintenanceVisualiz
 <Definition>
 **Industrial sensor and maintenance data** pairs continuous physical telemetry streams—including vibration spectra,
 thermal sensors, hydraulic pressures, and rotational speeds captured by SCADA and IoT historians—with discrete
-maintenance event logs from Computerized Maintenance Management Systems (CMMS) <Cite id="jardine2006" />. In Prognostic
-Health Management (PHM), this data trains models to predict an asset's **Remaining Useful Life (RUL)** before
-irreversible physical failure occurs <Cite id="saxena2008cmapss" />.
+maintenance <NoteLink to="event-sequences">event logs</NoteLink> from Computerized Maintenance Management Systems (CMMS)
+<Cite id="jardine2006" />. In Prognostic Health Management (PHM), this data trains models to predict an asset's
+**Remaining Useful Life (RUL)** before irreversible physical failure occurs <Cite id="saxena2008cmapss" />.
 </Definition>
 
 Unlike software event streams, industrial sensor data originates from mechanical equipment governed by materials
@@ -84,8 +84,9 @@ sensors. Instead, failure annotations are extracted from unstructured technician
     preventative swaps as failure events introduces severe right-censoring bias, training models on artificial
     operational schedules rather than physical wear limits <Cite id="jardine2006" />.
 - **Technician text phenotyping:** CMMS records contain brief, non-standardized technician notes (e.g., "re-torqued
-  flange", "vibration alarm cleared", "replaced worn seal"). Extracting clean labels requires natural language
-  processing to differentiate between routine inspections, sensor swaps, and genuine component breakdowns.
+  flange", "vibration alarm cleared", "replaced worn seal"). Extracting clean labels requires <Gloss name="nlp">natural
+  language processing</Gloss> to differentiate between routine inspections, sensor swaps, and genuine component
+  breakdowns.
 
 ## Sensor replacement and recalibration
 
@@ -93,7 +94,8 @@ Industrial sensors (such as thermocouples, strain gauges, and piezoelectric acce
 environments subject to thermal cycling, vibration, and chemical corrosion:
 
 - **Sensor drift vs. asset wear:** Over months of continuous operation, sensor transducers suffer from calibration drift
-  (gradual baseline voltage shifts). Data pipelines must distinguish between slow sensor drift and true mechanical wear.
+  (gradual baseline voltage shifts). Data pipelines must distinguish
+  between slow sensor drift and true mechanical wear.
 - **Recalibration step jumps:** When an uncalibrated or failing sensor is replaced during routine maintenance, the
   incoming signal displays an instantaneous step-function jump:
   $$
@@ -101,9 +103,9 @@ environments subject to thermal cycling, vibration, and chemical corrosion:
   $$
   A model that operates on absolute signal levels interprets the recalibration offset as an acute mechanical breakdown,
   generating spurious critical alerts.
-- **Differential feature engineering:** Robust maintenance pipelines compute differential metrics—such as rate-of-change
-  $\frac{dx}{dt}$, vibration spectral kurtosis, frequency-band energy ratios, or deviations from fleet peer
-  medians—rather than relying on raw absolute scalar values.
+- **Differential <NoteLink to="feature-engineering">feature engineering</NoteLink>:** Robust maintenance pipelines
+  compute differential metrics—such as rate-of-change $\frac{dx}{dt}$, vibration spectral kurtosis, frequency-band
+  energy ratios, or deviations from fleet peer medians—rather than relying on raw absolute scalar values.
 
 ## Pitfalls
 

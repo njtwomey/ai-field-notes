@@ -15,9 +15,10 @@ import { HardExampleMiningVisualizer } from './HardExampleMiningVisualizer'
 
 <Definition>
 **Hard-example mining** is an optimization and data-curation strategy that prioritizes training on instances where the
-current model incurs the largest loss or produces boundary ambiguities. In classification and object detection, it
-prunes uninformative background candidates via **online hard example mining (OHEM)**; in metric learning and information
-retrieval, it extracts **hard negatives** that lie within a margin distance of positive anchors.
+current model incurs the largest loss or produces boundary ambiguities. In classification and
+<NoteLink to="object-detection">object detection</NoteLink>, it prunes uninformative background candidates via **online
+hard example mining (OHEM)**; in <NoteLink to="metric-learning">metric learning</NoteLink> and information retrieval, it
+extracts **hard negatives** that lie within a margin distance of positive anchors.
 </Definition>
 
 In complex perception and retrieval tasks, training examples are overwhelmingly trivial. In object detection, thousands
@@ -31,12 +32,13 @@ ambiguous decision boundaries, accelerating convergence and boosting discriminat
 
 ## Online hard example mining
 
-Early machine learning systems relied on offline bootstrapping (such as multi-stage support vector machine training),
-where a model was periodically frozen, evaluated across a vast corpus to cache false positives, and resumed with an
-updated hard cache. Offline mining suffered from severe operational latency and stale cache artifacts.
+Early <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink> relied on offline bootstrapping
+(such as multi-stage <Gloss name="svm">support vector machine</Gloss> training), where a model was periodically frozen,
+evaluated across a vast corpus to cache <Gloss name="fp">false positives</Gloss>, and resumed with an updated hard
+cache. Offline mining suffered from severe operational latency and stale cache artifacts.
 
 Abhinav Shrivastava, Abhinav Gupta, and Ross Girshick introduced **Online Hard Example Mining (OHEM)** to unify mining
-and continuous gradient descent <Cite id="shrivastava2016ohem" />.
+and continuous <NoteLink to="gradient-descent">gradient descent</NoteLink> <Cite id="shrivastava2016ohem" />.
 
 | Stage | Execution Scope | Computational & Memory Characteristics |
 | :--- | :--- | :--- |
@@ -55,8 +57,9 @@ By decoupling the forward pass (which is computationally cheap across candidate 
 
 ## Hard negatives
 
-In representation learning, contrastive objectives (such as InfoNCE) and metric learning objectives (such as Siamese
-networks and triplet loss) depend fundamentally on the quality of negative samples <Cite id="schroff2015" />.
+In <NoteLink to="representation-learning">representation learning</NoteLink>, contrastive objectives (such as
+<Gloss name="infonce" />) and metric learning objectives (such as Siamese networks and triplet loss) depend
+fundamentally on the quality of negative samples <Cite id="schroff2015" />.
 
 For an anchor embedding $\mathbf{a} = f(\mathbf{x}_a)$, a positive counterpart $\mathbf{p} = f(\mathbf{x}_p)$, and a
 negative sample $\mathbf{n} = f(\mathbf{x}_n)$, the standard triplet margin loss is defined as:
@@ -84,8 +87,8 @@ expansion.
 ### Mining in dense retrieval
 
 In modern dense retrieval systems, negative mining operates in distinct tiers:
-1. **In-batch negatives**: Other documents within the same GPU batch serve as negatives for a given query. While
-   computationally free, random in-batch negatives are overwhelmingly easy.
+1. **In-batch negatives**: Other documents within the same <Gloss name="gpu" /> batch serve as negatives for a given
+   query. While computationally free, random in-batch negatives are overwhelmingly easy.
 2. **BM25 / lexical hard negatives**: Documents that share substantial lexical overlap (keywords) with the query but
    lack semantic relevance.
 3. **Model-mined hard negatives**: Documents retrieved at top ranks by an earlier dense checkpoint. Training on these
@@ -104,9 +107,9 @@ $$
 \mathbf{n}^* = \arg\max_{\mathbf{d} \in \mathcal{D}_{\text{unlabelled}}} \cos(f(\mathbf{q}), f(\mathbf{d}))
 $$
 
-The candidates retrieved with extreme similarity (e.g., $\cos > 0.88$) are frequently **unannotated true
-positives**—documents that are fully relevant to the query but lacked an explicit click or human label in the training
-log.
+The candidates retrieved with extreme similarity (e.g., $\cos > 0.88$) are frequently **unannotated
+<Gloss name="tp">true positives</Gloss>**—documents that are fully relevant to the query but lacked an explicit click or
+human label in the training log.
 
 For a query such as $\mathbf{q} = \text{"Symptoms of acute bronchitis"}$, candidate retrieval reveals two sharply
 divergent scenarios:

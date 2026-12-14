@@ -52,7 +52,8 @@ $$
 $$
 
 $Z_k$ is the evidence for the contents of gate $k$, given everything outside it. The selector's posterior is its prior
-times these evidences, so posterior model probabilities come out of ordinary message passing.
+times these evidences, so <NoteLink to="bayesian-model-averaging">posterior model probabilities</NoteLink> come out of
+ordinary message passing.
 
 **To a variable outside.** The factor seen by $x$, after summing out $c$ against its incoming message
 $\mu_c(k) = \pr(c = k)$, is the mixture
@@ -95,8 +96,8 @@ $$
 With equal prior probabilities, $\pr(e = \text{true} \mid \text{data}) = Z_{\text{true}} / (Z_{\text{true}} +
 Z_{\text{false}}) = 2772 / 3672 = 0.755$. Infer.NET prints the same number, 0.7549, from the same gated model
 <Cite id="infernetclinical" />. The ratio $Z_{\text{true}} / Z_{\text{false}} = 3.08$ is the Bayes factor, and the
-model comparison is exactly that of <NoteLink to="bayes-factors-and-model-comparison">Bayes factors</NoteLink>, done by
-message passing inside one model.
+<NoteLink to="model-selection">model comparison</NoteLink> is exactly that of
+<NoteLink to="bayes-factors-and-model-comparison">Bayes factors</NoteLink>, done by message passing inside one model.
 
 <TrialEvidence />
 

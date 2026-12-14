@@ -16,20 +16,23 @@ import { ContentFilteringVisualizer } from './ContentFilteringVisualizer'
 <Definition>
 **Content filtering** is the algorithmic, heuristic, and rule-based removal of text or media items deemed toxic,
 sexually explicit, hateful, or harmful from pre-training and fine-tuning datasets. While designed to suppress hate
-speech and illicit material, content filters systematically suffer from demographic and domain-specific false positives,
-inadvertently purging minority sociolects, LGBTQ+ health resources, and marginalized perspectives from training corpora.
+speech and illicit material, content filters systematically suffer from demographic and domain-specific
+<Gloss name="fp">false positives</Gloss>, inadvertently purging minority sociolects, LGBTQ+ health resources, and
+marginalized perspectives from training corpora.
 </Definition>
 
-In web-scale corpus construction, raw internet crawls contain extensive quantities of harassment, hate speech,
-pornography, and abusive text. Filtering out hazardous content is essential for ethical deployment and downstream
-safety. However, automated filtering mechanisms are not neutral: they act as demographic gatekeepers, reshaping what
-knowledge and linguistic styles language models internalize.
+In web-scale <NoteLink to="corpus-construction">corpus construction</NoteLink>, raw internet crawls contain extensive
+quantities of harassment, hate speech, pornography, and abusive text. Filtering out hazardous content is essential for
+ethical deployment and downstream safety. However, automated filtering mechanisms are not neutral: they act as
+demographic gatekeepers, reshaping what knowledge and linguistic styles <Gloss name="language-model">language
+models</Gloss> internalize.
 
 <ContentFilteringVisualizer />
 
 ## Toxicity and safety filters
 
-Modern data curation pipelines employ two primary classes of automated filters to sanitize pre-training corpora:
+Modern data curation pipelines employ two primary classes of automated
+filters to sanitize pre-training corpora:
 
 1. **Keyword blocklists and regular expressions:**
    - Static string matchers scan documents against lists of forbidden terms, slurs, obscene phrases, and anatomical
@@ -44,8 +47,9 @@ Modern data curation pipelines employ two primary classes of automated filters t
      P(\text{toxic} \mid d) > \tau
      $$
    - Documents exceeding decision threshold $\tau$ are dropped from the training mixture.
-   - Modern frontier models frequently use smaller language models (such as Llama-Guard or fine-tuned RoBERTa variants)
-     to classify text across standardized taxonomies of harm (e.g., self-harm, cyberattacks, hate speech).
+   - Modern frontier models frequently use smaller language models (such as Llama-Guard or fine-tuned
+     <Gloss name="roberta" /> variants) to classify text across standardized taxonomies of harm (e.g., self-harm,
+     cyberattacks, hate speech).
 
 ## False positives by dialect and topic
 
@@ -90,12 +94,13 @@ inflicted by heuristic blocklist filtering:
 
 - **Confusing dataset filtering with model safety:** Discarding toxic web text from pre-training data reduces toxic
   degeneration <Cite id="gehman2020" />, but does not guarantee that models cannot generate harmful completions when
-  adversarially prompted; safety alignment must be reinforced via post-training (RLHF, DPO) and inference guardrails.
+  adversarially prompted; safety alignment must be reinforced via post-training (<Gloss name="rlhf" />,
+  <Gloss name="dpo" />) and inference guardrails.
 - **Over-reliance on unigram blocklists:** Deploying static regex wordlists without syntax parsing guarantees
-  catastrophic false positive rates on benign medical, legal, and educational resources.
-- **Assuming crowdsourced annotations are objective:** Toxicity classifiers trained on crowdsourced labels inherit the
-  racial and cultural preconceptions of annotators, who routinely rate minority dialects as more aggressive or
-  low-quality.
+  catastrophic <Gloss name="fpr">false positive rates</Gloss> on benign medical, legal, and educational resources.
+- **Assuming crowdsourced annotations are objective:** Toxicity classifiers trained on
+  <NoteLink to="annotator-aggregation">crowdsourced labels</NoteLink> inherit the racial and cultural preconceptions of
+  annotators, who routinely rate minority dialects as more aggressive or low-quality.
 - **Loss of downstream comprehension:** Aggressively purging minority sociolects from pre-training data starves language
   models of the syntactic diversity needed to understand, translate, or assist speakers of non-standard dialects,
   cementing digital exclusion.

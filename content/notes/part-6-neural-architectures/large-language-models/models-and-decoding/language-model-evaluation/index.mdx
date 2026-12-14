@@ -17,8 +17,9 @@ import { PassAtK } from './PassAtK'
 Evaluating a <Gloss name="language-model">language model</Gloss> means measuring how well it predicts or performs on
 text it was not trained on. **Intrinsic** evaluation scores the model's probabilities on held-out text, as perplexity or
 bits per byte. **Extrinsic** evaluation scores the model's outputs on tasks, through benchmarks with a fixed set of
-items, a prompt format and a scoring rule <Cite id="jurafsky2025" />. **Pairwise** evaluation shows two models'
-responses to the same prompt to a human or a judge model and fits a rating to the votes <Cite id="chiang2024" />.
+items, a <NoteLink to="prompting">prompt format</NoteLink> and a scoring rule <Cite id="jurafsky2025" />. **Pairwise**
+evaluation shows two models' responses to the same prompt to a human or a judge model and fits a rating to the votes
+<Cite id="chiang2024" />.
 </Definition>
 
 ## Intrinsic evaluation

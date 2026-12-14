@@ -70,7 +70,8 @@ coordinates onto a directed road graph $G = (V, E)$, where edges represent road 
 
 ### The Newson-Krumm HMM Formulation
 
-Newson and Krumm <Cite id="newson2009" /> cast map matching as inference in a Hidden Markov Model (HMM):
+Newson and Krumm <Cite id="newson2009" /> cast map matching as inference in a <Gloss name="hmm">Hidden Markov Model
+(HMM)</Gloss>:
 - **Observations $\mathbf{z}_i$**: The noisy recorded GPS coordinates $p_i$.
 - **Hidden States $s_{i, j}$**: Candidate road positions lying on road segment $r_j$ closest to $p_i$.
 
@@ -159,7 +160,8 @@ Trajectories collected across fleets feature heterogeneous sampling intervals:
    southbound lanes.
 2. **Re-identification and Privacy Vulnerabilities**: Trajectories are highly unique. Empirical studies show that just
    four coarse spatio-temporal points $(\mathbf{x}_i, t_i)$ are sufficient to uniquely re-identify over $95\%$ of
-   individuals in anonymized mobility datasets, requiring differential privacy or spatial cloaking.
+   individuals in anonymized mobility datasets, requiring <Gloss name="differential-privacy">differential
+   privacy</Gloss> or spatial cloaking.
 3. **Ghost Velocity Spikes from Sleep Modes**: When smartphones wake from low-power background sleep modes, GPS
    receivers report coarse cell-tower coordinates before acquiring satellite locks, creating artificial
    $500\text{ km/h}$ teleportation spikes that contaminate trip duration statistics.

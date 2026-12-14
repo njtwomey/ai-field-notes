@@ -131,4 +131,4 @@ Latency is the time to read the prompt. Several questions about one text can sha
 - **Calibration is not given.** The softmax produces numbers in $[0, 1]$ that sum to 1. Whether they match how often
   each answer is right depends on training and on a fitted temperature; see
   <NoteLink to="calibrating-decision-models" />. Pretrained language models' option probabilities are often well
-  calibrated before instruction tuning and less so after <Cite id="kadavath2022" />.
+  calibrated before <Gloss name="sft">instruction tuning</Gloss> and less so after <Cite id="kadavath2022" />.

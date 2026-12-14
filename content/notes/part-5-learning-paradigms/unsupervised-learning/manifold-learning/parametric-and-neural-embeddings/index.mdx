@@ -125,7 +125,7 @@ space.
   non-parametric method. One too large overfits the training layout.
 - **Batch effects.** Parametric t-SNE computes affinities within batches, so the perplexity refers to a batch, not to
   the whole data set.
-- **Distribution shift.** $f_{\thetavec}$ is reliable only near the training data. Inputs far from it are mapped
-  somewhere, with no warning.
+- **<NoteLink to="dataset-shift">Distribution shift</NoteLink>.** $f_{\thetavec}$ is reliable only near the training
+  data. Inputs far from it are mapped somewhere, with no warning.
 - **Spectral alternatives.** For spectral methods, the <NoteLink to="dimensionality-reduction">Nyström
   extension</NoteLink> maps new points without a network <Cite id="bengio2003b" />.

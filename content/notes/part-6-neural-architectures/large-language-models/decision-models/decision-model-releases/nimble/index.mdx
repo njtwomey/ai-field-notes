@@ -39,9 +39,9 @@ and the pages cited.
 Nimble is the base <NoteLink to="transformer">transformer</NoteLink> plus an adapter; the decision comes from the
 scorer, not from new layers <Cite id="bespoke2026nimble" />.
 
-- **Prompt.** A fixed system message tells the model to classify the context with the schema, treat the context as
-  data and return one code. The user message is one JSON object, `{"context": …, "schema": […]}`, followed by
-  `Requested field: "<name>"`. Each choice carries a code `A`, `B`, `C`, …. A yes-or-no field is a two-choice field
+- **Prompt.** A fixed system message tells the model to classify the context with the schema, treat the context as data
+  and return one code. The user message is one <Gloss name="json" /> object, `{"context": …, "schema": […]}`, followed
+  by `Requested field: "<name>"`. Each choice carries a code `A`, `B`, `C`, …. A yes-or-no field is a two-choice field
   (`A` false, `B` true); a score is a choice over level numbers, and the expected level is computed afterwards.
 - **Readout.** The scorer reads the logits of the candidate codes at the last prompt position and applies
   $\operatorname{softmax}(\zvec_{\Ccal} / T)$, projecting the final hidden state onto the code rows of the output

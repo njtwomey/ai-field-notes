@@ -75,8 +75,8 @@ $$
 
 The **complexity** of clause $k$ is $c_k = 1 + \abs{k}$, one plus its number of features, and $C$ is the budget. The
 Hamming loss is linear in $w$, which the 0-1 error is not, and it is an upper bound on the 0-1 error. The two agree when
-no negative row is covered by two selected clauses. A CNF formula is learned with the same program after negating the
-labels and the features, by De Morgan's laws.
+no negative row is covered by two selected clauses. A CNF formula is learned with the same program
+after negating the labels and the features, by De Morgan's laws.
 
 ### Column generation
 
@@ -143,9 +143,9 @@ because the Hamming loss is an integer.
 
 The pricing integer program grows with the number of rows times the number of features. For data sets with more than a
 few thousand rows or a few hundred binary features, Dash et al. stop the pricing solver at a time limit, continue with a
-greedy beam search over clauses of up to five features, and for the largest data price on random samples of rows and
-features <Cite id="dash2018brcg" />. The optimality certificate is then lost, but every clause still lowers the correct
-objective.
+greedy <NoteLink to="beam-search">beam search</NoteLink> over clauses of up to five features, and for the largest data
+price on random samples of rows and features <Cite id="dash2018brcg" />. The optimality certificate is then lost, but
+every clause still lowers the correct objective.
 
 ## Worked example
 

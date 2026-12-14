@@ -28,12 +28,13 @@ It is unbiased, it converges to $\mu$ as $N \to \infty$, and when $\sigma^2 = \v
 
 ## Problem
 
-Probabilistic inference is full of integrals: posterior means, predictive densities,
-<NoteLink to="law-of-total-probability">marginal likelihoods</NoteLink> and expected losses. Each is an expectation
-$\int f(\xvec)\, p(\xvec)\, d\xvec$. Any integral $\int g(\xvec)\, d\xvec$ over a bounded region can be written this way
-too, with $p$ uniform on the region and $f = g \cdot \text{volume}$. Deterministic quadrature on a grid with $m$ points
-per axis needs $m^d$ evaluations in $d$ dimensions, which is infeasible for $d$ beyond a handful. Monte Carlo
-integration replaces the grid with random points. Its accuracy depends on the variance of $f$, not on the dimension.
+<NoteLink to="probabilistic-inference">Probabilistic inference</NoteLink> is full of integrals: posterior means,
+predictive densities, <NoteLink to="law-of-total-probability">marginal likelihoods</NoteLink> and expected losses. Each
+is an expectation $\int f(\xvec)\, p(\xvec)\, d\xvec$. Any integral $\int g(\xvec)\, d\xvec$ over a bounded region can
+be written this way too, with $p$ uniform on the region and $f = g \cdot \text{volume}$. Deterministic quadrature on a
+grid with $m$ points per axis needs $m^d$ evaluations in $d$ dimensions, which is infeasible for $d$ beyond a handful.
+Monte Carlo integration replaces the grid with random points. Its accuracy depends on the variance of $f$, not on the
+dimension.
 
 ## Mechanism
 

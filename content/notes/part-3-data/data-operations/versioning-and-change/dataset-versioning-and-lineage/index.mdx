@@ -14,9 +14,10 @@ updated: 2026-10-11
 import { DatasetVersioningVisualizer } from './DatasetVersioningVisualizer'
 
 <Definition>
-**Dataset versioning** is the management of immutable states and evolutionary snapshots of data collections over time,
-associating specific dataset releases with cryptographic digests or transaction commit identifiers. **Data lineage** (or
-provenance) is the directed acyclic graph (DAG) that records the end-to-end chain of custody, dependencies, and
+**Dataset versioning** is the management of immutable states and evolutionary snapshots of
+data collections over time, associating specific dataset releases with
+cryptographic digests or transaction commit identifiers. **Data lineage** (or provenance) is the
+<Gloss name="dag">directed acyclic graph (DAG)</Gloss> that records the end-to-end chain of custody, dependencies, and
 transformations linking raw ingestion streams to curated training datasets, model weights $\theta$, and deployed serving
 endpoints <Cite id="polyzotis2018, zaharia2018" />.
 </Definition>
@@ -36,7 +37,8 @@ memory.
 
 ### Content-addressable storage (CAS)
 
-Data versioning tools (such as DVC, Git LFS, and Pachyderm) decouple metadata tracking from bulk binary storage:
+<NoteLink to="versioning-and-change">Data versioning</NoteLink> tools (such as DVC, Git LFS, and Pachyderm) decouple
+metadata tracking from bulk binary storage:
 
 1. **Content hashing:** The versioning system computes a cryptographic digest (typically a SHA-256 hash or Merkle tree)
    over all files within the dataset.
@@ -63,9 +65,9 @@ on top of cloud object storage:
 | **Commit 1** | Partition compaction / update | Add `part-003.parquet`, Remove `part-001.parquet` | `{part-002.parquet, part-003.parquet}` | `AS OF 1` reads `{part-002, part-003}` |
 | **Commit 2** | Incremental batch append | Add `part-004.parquet` | `{part-002.parquet, part-003.parquet, part-004.parquet}` | `AS OF 2` reads `{part-002, part-003, part-004}` |
 
-- **Append-only log architecture:** Every table mutation (insert, update, delete, or merge) appends a new JSON/Avro
-  commit record to the transaction log. Data files are never modified in place; updates write new Parquet files and flag
-  obsolete files in the transaction metadata.
+- **Append-only log architecture:** Every table mutation (insert, update, delete, or merge) appends a new
+  <Gloss name="json" />/Avro commit record to the transaction log. Data files are never modified in place; updates write
+  new Parquet files and flag obsolete files in the transaction metadata.
 - **Time-travel queries:** Engineers can query past states of the dataset using **as-of** syntax:
   ```sql
   SELECT * FROM customer_features TIMESTAMP AS OF '2026-05-01 00:00:00 UTC';
@@ -84,7 +86,7 @@ transformation to raw source logs <Cite id="zaharia2018" />:
 | Lineage Stage | Asset Artifact & Location | Execution Mechanism & Provenance Hook | Cryptographic / Version Identifier |
 | :--- | :--- | :--- | :--- |
 | **1. Raw Telemetry** | Raw Ingestion Logs (`s3://raw-telemetry/`) | Streaming Kafka connectors / batch ingestion | S3 Bucket ETag / Object prefix |
-| **2. Curated Store** | Curated Feature Store | Spark ETL job commit hash `3f4a1` | Delta Lake / Iceberg Table Version `84` |
+| **2. Curated Store** | Curated <NoteLink to="feature-stores">Feature Store</NoteLink> | Spark ETL job commit hash `3f4a1` | Delta Lake / Iceberg Table Version `84` |
 | **3. Training Dataset** | Training Dataset Snapshot Artifact | Training pipeline orchestrator commit `e7b92` | SHA-256 Merkle Root / Content Hash |
 | **4. Model Training** | Serialized Model Weights & Checkpoints | Training execution script (PyTorch `v2.4`, seed `42`) | MLflow / W&B Run ID `99a14` |
 | **5. Production Serving** | Containerized Inference Microservice | Model registry promotion pipeline | OCI Docker Image Digest / Endpoint Serving `v3` |

@@ -102,9 +102,9 @@ on each precision, and passes the posterior over them to the target task <Cite i
 - **Learning to learn.** Baxter models tasks as draws from an environment and learns the bias from them; the
   hierarchical prior is a Bayesian bias of this kind <Cite id="baxter2000" />.
 - **Gradient-based meta-learning.** A few <NoteLink to="gradient">gradient</NoteLink> steps from a learnt initialisation
-  behave like maximum a posteriori inference under a prior centred at the initialisation, so model-agnostic
-  meta-learning can be read as empirical Bayes in a hierarchical model <Cite id="grant2018" />. See
-  <NoteLink to="meta-learning" />.
+  behave like maximum a posteriori inference under a prior centred at the initialisation, so
+  <Gloss name="maml">model-agnostic meta-learning</Gloss> can be read as empirical Bayes in a hierarchical model
+  <Cite id="grant2018" />. See <NoteLink to="meta-learning" />.
 - **Personalisation.** A community of individuals shares a prior over classifier weights, and a new individual starts
   from the community posterior and is updated online as labels arrive. Diethe, Twomey and Flach use this construction
   for activity recognition across people and combine it with <Gloss name="active-learning">active learning</Gloss>

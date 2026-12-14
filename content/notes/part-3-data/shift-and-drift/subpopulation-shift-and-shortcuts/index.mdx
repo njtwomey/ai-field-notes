@@ -29,7 +29,7 @@ dramatic performance drops that average accuracy metrics conceal.
 
 ## Spurious correlations and ERM
 
-Standard Empirical Risk Minimization (ERM) optimizes average loss across the empirical training set:
+Standard Empirical Risk Minimization (<Gloss name="erm" />) optimizes average loss across the empirical training set:
 
 $$
 \hat{f}_{\text{ERM}} = \arg\min_f \frac{1}{N} \sum_{i=1}^N \ell(f(\mathbf{x}_i), y_i) = \arg\min_f \sum_{g \in \mathcal{G}} P_{\text{train}}(g) \cdot \mathbb{E}_{(\mathbf{x}, y) \sim g}[\ell(f(\mathbf{x}), y)].
@@ -41,9 +41,10 @@ exhibits severe failure modes in the presence of spurious correlations:
 - **Correlation alignment**: Suppose a spurious background attribute $a \in \{\text{land}, \text{water}\}$ strongly
   correlates with bird species $y \in \{\text{landbird}, \text{waterbird}\}$ in the training corpus (e.g., $95\%$ of
   landbirds appear on land, and $95\%$ of waterbirds appear on water).
-- **Simplicity bias**: Deep neural networks and gradient boosters exhibit an inductive bias toward learning simple,
-  low-frequency, or linearly separable features first. Identifying the color of a background patch requires far fewer
-  parameters and training steps than parsing complex avian plumage and beak morphology.
+- **Simplicity bias**: Deep neural networks and gradient boosters exhibit an <NoteLink to="inductive-bias">inductive
+  bias</NoteLink> toward learning simple, low-frequency, or linearly separable features first. Identifying the color of
+  a background patch requires far fewer parameters and training steps than parsing complex avian plumage and beak
+  morphology.
 - **The shortcut solution**: ERM satisfies its objective by adopting the shortcut decision rule $\hat{y} = a$, achieving
   $95\%$ average training accuracy with minimal optimization effort while completely ignoring the causal, invariant
   anatomical features.
@@ -59,8 +60,9 @@ Shortcut learning is pervasive across machine learning applications:
    detect the presence of chest drains, hospital radiological markers, or patient positioning pads rather than pulmonary
    pathology. When deployed in clinical wards with different treatment protocols, diagnostic performance collapsed.
 3. **The Waterbirds benchmark**: Sagawa et al. <Cite id="sagawa2020" /> formalized this failure mode using the
-   Waterbirds benchmark, showing that standard ERM models trained on ImageNet backbones attained $97\%$ average accuracy
-   but collapsed to under $60\%$ accuracy on minority groups (waterbirds on land or landbirds on water).
+   Waterbirds benchmark, showing that standard ERM models trained on <Gloss name="imagenet" /> backbones attained $97\%$
+   average accuracy but collapsed to under $60\%$ accuracy on minority groups (waterbirds on land or landbirds on
+   water).
 
 ## Worst-group error and Group DRO
 

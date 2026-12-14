@@ -97,12 +97,13 @@ squared-error case in 1958, for grouping ordered values into homogeneous classes
 turns a categorical feature into an ordered one at each node, with the order recomputed from the node's rows. The
 search costs $O(K \log K)$ for the sort after one pass to accumulate per-level counts.
 
-Multiclass targets have no such ordering, and exhaustive search is used for few levels.
-<NoteLink to="gradient-boosting">Gradient boosting</NoteLink> applies the idea per tree: LightGBM sorts the levels by
-the ratio of summed gradient to summed Hessian, $\sum g / \sum h$, which is each level's Newton leaf value up to sign
-(see <NoteLink to="second-order-boosting">second-order boosting</NoteLink>), and scans the prefixes of that order
-<Cite id="lightgbmfeatures" />. Without a leaf penalty the second-order gain is a weighted squared error with targets
-$-g_i/h_i$ and weights $h_i$, so the order is exact; with a penalty, or for multiclass objectives, it is a heuristic.
+Multiclass targets have no such ordering, and exhaustive search is
+used for few levels. <NoteLink to="gradient-boosting">Gradient boosting</NoteLink> applies the idea per tree: LightGBM
+sorts the levels by the ratio of summed gradient to summed Hessian, $\sum g / \sum h$, which is each level's Newton leaf
+value up to sign (see <NoteLink to="second-order-boosting">second-order boosting</NoteLink>), and scans the prefixes of
+that order <Cite id="lightgbmfeatures" />. Without a leaf penalty the second-order gain is a weighted squared error with
+targets $-g_i/h_i$ and weights $h_i$, so the order is exact; with a penalty, or for multiclass objectives, it is a
+heuristic.
 
 ### Regularising categorical splits
 

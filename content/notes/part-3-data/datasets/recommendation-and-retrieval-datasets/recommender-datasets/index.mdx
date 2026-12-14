@@ -14,25 +14,29 @@ updated: 2026-10-12
 <Definition>
 **Recommender datasets** are curated collections of user-item interactions—comprising explicit ratings, implicit
 engagement signals (clicks, watch time, purchases), exposure logs, and contextual features—used to train and benchmark
-collaborative filtering, sequential session modeling, and click-through rate (CTR) prediction systems.
+<NoteLink to="collaborative-filtering">collaborative filtering</NoteLink>, sequential session modeling, and
+<Gloss name="click-through-rate">click-through rate (CTR)</Gloss> prediction systems.
 </Definition>
 
 ## What these datasets measure
 
-Recommendation benchmarks evaluate algorithms across diverse interaction modalities and feedback loops:
+Recommendation benchmarks evaluate algorithms across diverse interaction modalities and
+<NoteLink to="feedback-loops">feedback loops</NoteLink>:
 
 - **Explicit Feedback:** Direct numerical ratings (e.g., 1-to-5 stars) reflecting user sentiment. Primary tasks focus on
-  rating prediction, root-mean-square error (RMSE) minimization, and matrix factorization.
+  rating prediction, root-mean-square error (<Gloss name="rmse" />) minimization, and matrix factorization.
 - **Implicit Feedback:** Binary or count-based interaction events (clicks, page views, stream completions, bookmarks)
-  where negative instances are unobserved rather than explicitly disliked. Evaluated using top-$K$ ranking metrics: Hit
-  Rate@$K$, Normalized Discounted Cumulative Gain (NDCG@$K$), and Mean Reciprocal Rank (MRR).
+  where negative instances are unobserved rather than explicitly disliked. Evaluated using top-$K$
+  <NoteLink to="recommendation-metrics">ranking metrics</NoteLink>: Hit Rate@$K$, Normalized
+  <Gloss name="dcg">Discounted Cumulative Gain</Gloss> (<Gloss name="ndcg" />@$K$), and <Gloss name="mrr">Mean
+  Reciprocal Rank (MRR)</Gloss>.
 - **Sequential & Session-Based Dynamics:** Chronologically ordered interaction sequences testing next-item prediction
-  (e.g., SASRec, BERT4Rec) without long-term user profile IDs.
+  (e.g., <Gloss name="sasrec" />, <Gloss name="bert4rec" />) without long-term user profile IDs.
 - **Click-Through Rate (CTR) & Conversion Prediction:** Sparse high-dimensional tabular logs combining user
-  demographics, contextual signals, and ad creative features, evaluated via binary log-loss and Area Under the ROC Curve
-  (AUC).
+  demographics, contextual signals, and ad creative features, evaluated via binary log-loss and <Gloss name="auroc">Area
+  Under the ROC Curve</Gloss> (AUC).
 - **Exposure Bias & Fully Observed Ground Truth:** Benchmarks logging impression logs or complete interaction matrices
-  to evaluate inverse propensity scoring (IPS) and counterfactual debiasing.
+  to evaluate <Gloss name="ips">inverse propensity scoring (IPS)</Gloss> and counterfactual debiasing.
 
 ---
 
@@ -43,8 +47,8 @@ The table below contrasts premier recommendation datasets across interaction typ
 | Benchmark | Domain | Interaction Type | Scale (Users / Items / Events) | Primary Machine Learning Tasks | Access & Format |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **MovieLens (20M/25M/32M)** | Movies | Explicit ratings ($0.5\text{--}5.0$) + tags | 162k users, 62k movies, 25M ratings | Collaborative filtering, matrix factorization, top-$K$ ranking | Open (GroupLens), CSV |
-| **Netflix Prize** | Film streaming | Explicit ratings ($1\text{--}5$) + timestamps | 480k users, 17.7k movies, 100.4M ratings | Rating regression (RMSE reduction), collaborative filtering | Research archive, Text |
-| **Amazon Reviews** | E-commerce products | Multi-category ratings, text reviews, metadata | 233M reviews across 29 categories | Multimodal recommendation, sequential purchase prediction | Open (UCSD / McAuley), JSON lines |
+| **<NoteLink to="netflix-prize">Netflix Prize</NoteLink>** | Film streaming | Explicit ratings ($1\text{--}5$) + timestamps | 480k users, 17.7k movies, 100.4M ratings | Rating regression (RMSE reduction), collaborative filtering | Research archive, Text |
+| **Amazon Reviews** | E-commerce products | Multi-category ratings, text reviews, metadata | 233M reviews across 29 categories | Multimodal recommendation, sequential purchase prediction | Open (UCSD / McAuley), <Gloss name="json" /> lines |
 | **Yelp Open Dataset** | Local businesses & dining | Ratings ($1\text{--}5$), tips, check-ins, social edges | 1.9M users, 150k businesses, 6.9M reviews | Spatial/contextual recommendation, social collaborative filtering | Free with academic license, JSON |
 | **Last.fm (Hetrec / 1B)** | Music listening | Implicit scrobbles (play counts, timestamps) | 120k users, 50k artists, tens of millions of plays | Implicit feedback, tag-aware recommendation, matrix factorization | Open, TSV |
 | **Criteo Display Ads** | Web display advertising | Implicit ad clicks ($y \in \{0, 1\}$) | 45 million impressions over 7 days | CTR prediction, high-dimensional feature interaction (DLRM) | Open (Criteo Labs), TSV |
@@ -60,7 +64,9 @@ Curated by GroupLens Research at the University of Minnesota (<Cite id="harper20
 - **Data Attributes:** Clean user-item-rating-timestamp tuples paired with film title, release year, genre tags, and
   genome tag relevance scores computed from user-applied keywords.
 - **Benchmark Role:** The universal baseline dataset for collaborative filtering algorithms—from classical User-User KNN
-  and Singular Value Decomposition (SVD) to Neural Collaborative Filtering (<Cite id="he2017ncf" />) and Mult-VAE.
+  and <Gloss name="svd">Singular Value Decomposition (SVD)</Gloss> to
+  <NoteLink to="neural-collaborative-filtering">Neural Collaborative Filtering</NoteLink> (<Cite id="he2017ncf" />) and
+  Mult-VAE.
 
 ### Netflix Prize
 
@@ -68,7 +74,8 @@ Released in 2006 to inaugurate the famous 1-million-USD competition:
 - **Historical Significance:** Challenged the machine learning community to beat Netflix's production Cinematch
   algorithm's RMSE ($0.9525$) by $10\%$. Achieved in 2009 by the BellKor's Pragmatic Chaos ensemble ($0.8567$ RMSE).
 - **Key Contributions:** Catalyzed the development of modern latent factor models, temporal dynamics factorization
-  (TimeSVD++), and restricted Boltzmann machines for collaborative filtering.
+  (TimeSVD++), and <Gloss name="restricted-boltzmann-machine">restricted Boltzmann machines</Gloss> for collaborative
+  filtering.
 
 ### Amazon Reviews
 
@@ -91,16 +98,18 @@ Maintained for academic research by Yelp:
 
 Derived from the Last.fm music streaming platform:
 - **Implicit Feedback Focus:** Captures continuous user listening logs ("scrobbles") without explicit negative ratings.
-  Play counts reflect implicit preference strength, requiring models to implement confidence-weighted alternating least
-  squares (iALS) or Bayesian Personalized Ranking (BPR).
+  Play counts reflect implicit preference strength, requiring models to implement confidence-weighted
+  <Gloss name="als">alternating least squares</Gloss> (iALS) or Bayesian Personalized Ranking (<Gloss name="bpr" />).
 
 ### Criteo Display Advertising Dataset
 
 The premier industry benchmark for click-through rate (CTR) prediction:
 - **Feature Composition:** 45 million consecutive display ad impressions comprising 13 continuous integer features
-  (counts, delays) and 26 high-cardinality categorical features hashed into 32-bit integers.
+  (counts, delays) and 26 <NoteLink to="categorical-encoding">high-cardinality categorical features</NoteLink> hashed
+  into 32-bit integers.
 - **Architectural Benchmark:** Standard testbed for deep learning recommender models designed for dense embedding
-  lookups and feature cross interactions: Factorization Machines (FM), DeepFM, DLRM, and AutoInt.
+  lookups and feature cross interactions: Factorization Machines (<Gloss name="fm" />), <Gloss name="deepfm" />, DLRM,
+  and AutoInt.
 
 ### MIND (Microsoft News Dataset)
 
@@ -108,7 +117,7 @@ Released by Microsoft Research in 2020:
 - **Impression Sessions:** Contains user click logs from Microsoft News, preserving the complete impression session: the
   list of displayed candidate news headlines alongside binary user click labels.
 - **Content-Rich Recommender:** News articles feature rich textual titles, abstracts, bodies, and entity linkings,
-  evaluating the fusion of large language models with user browsing histories.
+  evaluating the fusion of <Gloss name="llm">large language models</Gloss> with user browsing histories.
 
 ### KuaiRec
 
@@ -138,15 +147,18 @@ Released in 2022 by Kuaishou:
 
 ## Known problems
 
-1. **Selection Bias and Missing Not at Random (MNAR):** Users do not rate random items; they selectively choose and rate
-   items they expect to enjoy or strongly dislike (<NoteLink to="interaction-logs">interaction logs</NoteLink>). Unrated
-   items in datasets like MovieLens cannot be treated as negative feedback.
-2. **Popularity Bias and Power-Law Item Distributions:** A tiny fraction of blockbuster movies or viral products account
-   for the vast majority of user interactions. Models optimized purely on accuracy gravitate toward recommending
-   ubiquitous popular items, achieving high NDCG while failing to deliver personalized discovery.
-3. **Temporal Leakage in Random Splits:** Evaluating sequential recommenders using uniform random item splits creates
-   severe forward-looking leakage. Evaluation must strictly employ **leave-one-last** or temporal cutoff splitting,
-   training only on events occurring before timestamp $t$.
+1. **Selection Bias and <NoteLink to="missingness-mechanisms">Missing Not at
+   Random</NoteLink> (MNAR):** Users do not rate random items;
+   they selectively choose and rate items they expect to enjoy or strongly dislike
+   (<NoteLink to="interaction-logs">interaction logs</NoteLink>). Unrated items in datasets like MovieLens cannot be
+   treated as negative feedback.
+2. **<NoteLink to="popularity-bias">Popularity Bias</NoteLink> and Power-Law Item Distributions:** A tiny fraction of
+   blockbuster movies or viral products account for the vast majority of user interactions. Models optimized purely on
+   accuracy gravitate toward recommending ubiquitous popular items, achieving high NDCG while failing to deliver
+   personalized discovery.
+3. **<NoteLink to="look-ahead-bias">Temporal Leakage</NoteLink> in Random Splits:** Evaluating sequential recommenders
+   using uniform random item splits creates severe forward-looking leakage. Evaluation must strictly employ
+   **leave-one-last** or temporal cutoff splitting, training only on events occurring before timestamp $t$.
 4. **Position and Exposure Bias in Click Logs:** In ad and news datasets (Criteo, MIND), items placed in top screen
    positions receive disproportionate clicks regardless of relevance, confounding user intent with user interface
    layout.

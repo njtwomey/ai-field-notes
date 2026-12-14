@@ -21,9 +21,10 @@ fraud and security environments feature intelligent, adaptive adversaries who ac
 horizons delayed by weeks or months through chargeback resolution cycles <Cite id="dalpozzolo2015" />.
 </Definition>
 
-Machine learning systems operating in fraud and cybersecurity must function under asymmetric adversarial dynamics: while
-legitimate user behavior remains relatively stable, malicious actors continuously alter their infrastructure,
-transaction velocities, and behavioral signatures in direct response to deployed defensive mechanisms.
+<NoteLink to="machine-learning-engineering">Machine learning systems</NoteLink> operating in fraud and cybersecurity
+must function under asymmetric adversarial dynamics: while legitimate user behavior remains relatively stable, malicious
+actors continuously alter their infrastructure, transaction velocities, and behavioral signatures in direct response to
+deployed defensive mechanisms.
 
 <FraudSecurityDataVisualizer />
 
@@ -39,8 +40,9 @@ slang). In fraud and security, drift is active, strategic, and adversarial:
   - Pacing bot automation with synthetic jitter to bypass keystroke-dynamics classifiers.
 - **Goodhart's Law in production:** Any statistical regularities identified during offline training lose predictive
   efficacy once relied upon for automated enforcement, accelerating feature degradation.
-- **Feedback loops and blind spots:** Fraud systems only inspect or block transactions flagged by current rules;
-  unflagged innovative fraud passes through unscrutinized, starving future training datasets of novel attack vectors.
+- **<NoteLink to="feedback-loops">Feedback loops</NoteLink> and blind spots:** Fraud systems only inspect or block
+  transactions flagged by current rules; unflagged innovative fraud passes through unscrutinized, starving future
+  training datasets of novel attack vectors.
 
 ## Delayed and disputed labels
 
@@ -63,10 +65,10 @@ only upon reviewing their monthly bank statement weeks later. Formal banking dis
 
 - **The label latency trap:** If a training dataset is constructed from transactions occurring over the past 30 days,
   un-disputed fraudulent transactions are incorrectly labeled as legitimate ($Y = 0$), contaminating training sets with
-  false negatives.
+  <Gloss name="fn">false negatives</Gloss>.
 - **Cohort maturation:** Reliable supervised model retraining requires using matured historical cohorts (e.g.,
-  transactions older than 90 days) or employing survival analysis and delayed-feedback loss formulations to model label
-  arrival probability.
+  transactions older than 90 days) or employing <NoteLink to="survival-analysis">survival analysis</NoteLink> and
+  delayed-feedback loss formulations to model label arrival probability.
 
 ### Disputed labels and friendly fraud
 
@@ -74,8 +76,8 @@ Not all disputed transactions represent compromised credentials or malicious thi
 - **First-party fraud ("Friendly fraud"):** Legitimate cardholders make authorized purchases, consume goods, and
   subsequently file fraudulent chargebacks claiming unauthorized activity to obtain refunds.
 - **Family / accidental disputes:** Purchases made by children on gaming platforms without account holder awareness.
-- **Label noise:** Treating all bank chargebacks as malicious fraud injects label noise that penalizes legitimate user
-  behaviors.
+- **<NoteLink to="label-noise">Label noise</NoteLink>:** Treating all bank chargebacks as malicious fraud injects label
+  noise that penalizes legitimate user behaviors.
 
 ## Extreme rarity
 
@@ -88,8 +90,8 @@ In their seminal analysis of machine learning in network security, Robin Sommer 
 identified the **base-rate fallacy** as the primary barrier to automated deployment:
 
 Consider a credit card fraud detector operating on a transaction flow with a base fraud rate of
-$P(\text{fraud}) = 0.001$ ($0.1\%$). Even if the model achieves an outstanding $90\%$ True Positive Rate
-($\text{TPR} = 0.90$) and a $99.5\%$ specificity ($\text{FPR} = 0.005$):
+$P(\text{fraud}) = 0.001$ ($0.1\%$). Even if the model achieves an outstanding $90\%$ <Gloss name="tpr">True Positive
+Rate</Gloss> ($\text{TPR} = 0.90$) and a $99.5\%$ specificity ($\text{FPR} = 0.005$):
 
 $$
 \text{Precision (PPV)} = \frac{\text{TPR} \cdot P(\text{fraud})}{\text{TPR} \cdot P(\text{fraud}) + \text{FPR} \cdot (1 - P(\text{fraud}))}
@@ -99,25 +101,27 @@ $$
 \text{PPV} = \frac{0.90 \times 0.001}{(0.90 \times 0.001) + (0.005 \times 0.999)} = \frac{0.0009}{0.0009 + 0.004995} \approx 15.3\%
 $$
 
-Despite the model's seemingly elite statistical performance, **$84.7\%$ of all flagged transactions are false
-positives**. In production operations, this floods manual review teams with thousands of benign accounts, generating
-investigator fatigue and alienating legitimate customers whose accounts are frozen.
+Despite the model's seemingly elite statistical performance, **$84.7\%$ of all flagged transactions are
+<Gloss name="fp">false positives</Gloss>**. In production operations, this floods manual review teams with thousands of
+benign accounts, generating investigator fatigue and alienating legitimate customers whose accounts are frozen.
 
 ### Evaluation metrics under severe imbalance
 
-Standard machine learning evaluation metrics are misleading in security contexts:
-- **ROC curves are misleading:** Because the number of true negatives is massive, the False Positive Rate
-  $\text{FPR} = \text{FP} / (\text{FP} + \text{TN})$ remains deceptively tiny even when raw false positives outnumber
-  true alerts 10-to-1.
-- **Precision-Recall (PR) curves:** Quantitative practitioners prioritize PR curves and Average Precision (PR-AUC),
-  which evaluate precision directly against recall across operational alert thresholds.
+Standard machine learning <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> are misleading in security
+contexts:
+- **ROC curves are misleading:** Because the number of <Gloss name="tn">true negatives</Gloss> is massive, the
+  <Gloss name="fpr">False Positive Rate</Gloss> $\text{FPR} = \text{FP} / (\text{FP} + \text{TN})$ remains deceptively
+  tiny even when raw false positives outnumber true alerts 10-to-1.
+- **Precision-Recall (<Gloss name="pr" />) curves:** Quantitative practitioners prioritize PR curves and
+  <Gloss name="ap">Average Precision</Gloss> (PR-AUC), which evaluate precision directly against recall across
+  operational alert thresholds.
 - **Asymmetric cost matrices:** The cost of a False Negative (financial fraud loss, chargeback fines) far outweighs the
   friction of a False Positive (SMS authentication challenge, manual queue review).
 
 ## Pitfalls
 
 - **Evaluating security models via ROC-AUC:** Relying on ROC-AUC metrics that mask catastrophic false alarm volumes
-  under extreme class imbalance <Cite id="sommer2010" />.
+  under extreme <NoteLink to="class-imbalance">class imbalance</NoteLink> <Cite id="sommer2010" />.
 - **Training on un-matured transaction cohorts:** Constructing training sets from recent 30-day windows without
   accounting for 60-day chargeback latency, introducing thousands of false negative labels <Cite id="dalpozzolo2015" />.
 - **Ignoring operational investigator capacity:** Setting alert thresholds purely on statistical optimization without

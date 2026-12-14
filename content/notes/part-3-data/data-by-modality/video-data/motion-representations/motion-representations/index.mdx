@@ -19,11 +19,12 @@ dense pixel displacement fields (optical flow), temporal pixel differences, or c
 vectors—provided to video architectures to isolate kinematics from static background scene semantics.
 </Definition>
 
-While 3D convolutional networks and video vision transformers can theoretically learn motion patterns directly from raw
-RGB frame sequences, empirical practice demonstrates that models trained solely on RGB easily latch onto static
-contextual shortcuts (e.g., identifying "tennis" exclusively from green grass textures rather than the swinging racket
-stroke) <Cite id="simonyan2014twostream" />. Supplying explicit motion channels forces representations to encode
-trajectory velocities, directions, and boundary deformations independently of photometric appearance.
+While 3D <NoteLink to="convolutional-networks">convolutional networks</NoteLink> and video <Gloss name="vit">vision
+transformers</Gloss> can theoretically learn motion patterns directly from raw RGB frame sequences, empirical practice
+demonstrates that models trained solely on RGB easily latch onto static contextual shortcuts (e.g., identifying "tennis"
+exclusively from green grass textures rather than the swinging racket stroke) <Cite id="simonyan2014twostream" />.
+Supplying explicit motion channels forces representations to encode trajectory velocities, directions, and boundary
+deformations independently of photometric appearance.
 
 <MotionRepresentationsVisualizer client:load />
 
@@ -39,7 +40,8 @@ $$
 I(x + u, \, y + v, \, t + \Delta t) \approx I(x, y, t)
 $$
 
-Taking the first-order Taylor series expansion yields the **optical flow constraint equation**:
+Taking the first-order <NoteLink to="taylor-series">Taylor series</NoteLink> expansion yields the **optical flow
+constraint equation**:
 
 $$
 I_x u + I_y v + I_t = 0 \quad \iff \quad \nabla I \cdot \mathbf{v} + \frac{\partial I}{\partial t} = 0
@@ -57,8 +59,8 @@ To resolve this under-determination, algorithms impose global or local spatial r
    \min_{u, v} \iint \left( (I_x u + I_y v + I_t)^2 + \alpha^2 \left( \|\nabla u\|_2^2 + \|\nabla v\|_2^2 \right) \right) dx \, dy
    $$
 2. **Deep Recurrent Flow (RAFT)**: Modern architectures construct a 4D all-pairs correlation volume across multi-scale
-   feature pyramids and iteratively refine flow fields using gated recurrent units (GRUs), achieving state-of-the-art
-   sub-pixel precision across fast non-rigid deformations <Cite id="teed2020raft" />.
+   feature pyramids and iteratively refine flow fields using <Gloss name="gru">gated recurrent units (GRUs)</Gloss>,
+   achieving state-of-the-art sub-pixel precision across fast non-rigid deformations <Cite id="teed2020raft" />.
 
 In **Two-Stream Networks**, optical flow is formatted as a multi-channel tensor of $L$ consecutive flow displacement
 pairs $[2L, H, W]$ passed into a dedicated temporal convolutional or transformer stream
@@ -81,7 +83,7 @@ $$
 $$
 
 - **Computational Advantage**: Differencing requires $O(1)$ operations per pixel without iterative numerical solvers or
-  neural network forward passes, executing in under $0.2\,\text{ms}$ per frame on standard CPUs.
+  neural network forward passes, executing in under $0.2\,\text{ms}$ per frame on standard <Gloss name="cpu" plural />.
 - **Fundamental Flaw**: Differencing does not compute a true velocity vector $\mathbf{v} = (u, v)$. Rather, by Taylor
   expansion:
   $$
@@ -94,9 +96,10 @@ $$
 
 ## Motion vectors from the codec
 
-Video codecs (H.264, HEVC) compute block-based motion compensation during compression, partitioning predicted frames
-(P-frames) into macroblocks (e.g., $16 \times 16$ or $8 \times 8$ pixels) and recording integer or sub-pixel
-displacement vectors $\mathbf{v}_{\text{MV}}$ alongside DCT prediction residuals $R(x, y)$ <Cite id="wu2018coviar" />.
+<NoteLink to="digital-video">Video codecs</NoteLink> (H.264, HEVC) compute block-based motion compensation during
+compression, partitioning predicted frames (P-frames) into macroblocks (e.g., $16 \times 16$ or $8 \times 8$ pixels) and
+recording integer or sub-pixel displacement vectors $\mathbf{v}_{\text{MV}}$ alongside <Gloss name="dct" /> prediction
+residuals $R(x, y)$ <Cite id="wu2018coviar" />.
 
 **Compressed-domain action recognition (CoViAR)** bypasses full RGB decompression entirely:
 1. Parse the compressed container bitstream directly to extract motion vectors $\mathbf{v}_{\text{MV}}$ and DCT
@@ -115,7 +118,7 @@ displacement vectors $\mathbf{v}_{\text{MV}}$ alongside DCT prediction residuals
 1. **Confounding by Camera Ego-Motion**: When video is recorded by moving drones, handheld smartphones, or vehicular
    dashcams, camera pan and tilt induce massive global optical flow fields across the entire frame. If uncorrected,
    networks learn to classify camera operator movements rather than human subject actions. Robust pipelines estimate a
-   global background homography matrix $\mathbf{H}_t$ via RANSAC and subtract background flow:
+   global background homography matrix $\mathbf{H}_t$ via <Gloss name="ransac" /> and subtract background flow:
    $$
    \mathbf{v}_{\text{action}} = \mathbf{v}_{\text{measured}} - \mathbf{v}_{\text{homography}}
    $$

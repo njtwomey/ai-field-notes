@@ -182,10 +182,11 @@ summary(b); gam.check(b); plot(b, pages = 1, seWithMean = TRUE)
 ## Cost
 
 A fit costs a few <NoteLink to="penalised-iteratively-reweighted-least-squares">penalised IRLS</NoteLink> iterations of
-$O(np^2)$ each, for $p$ coefficients in total. A grid search multiplies this by the number of grid points, which grows
-exponentially with the number of terms: 7 values for each of 5 terms is 16807 fits. mgcv's Newton optimisation of REML
-typically needs tens of fits, and the number grows slowly with the number of terms <Cite id="wood2011" />. For $n$ in
-the millions, mgcv's `bam` with `discrete = TRUE` discretises the covariates and fits in a fraction of the time.
+$O(np^2)$ each, for $p$ coefficients in total. A <NoteLink to="grid-search">grid search</NoteLink> multiplies this by
+the number of grid points, which grows exponentially with the number of terms: 7 values for each of 5 terms is 16807
+fits. mgcv's Newton optimisation of REML typically needs tens of fits, and the number grows slowly with the number of
+terms <Cite id="wood2011" />. For $n$ in the millions, mgcv's `bam` with `discrete = TRUE` discretises the covariates
+and fits in a fraction of the time.
 
 ## Trade-offs
 

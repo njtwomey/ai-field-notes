@@ -35,9 +35,9 @@ Three techniques are common.
   favour popular items <Cite id="hou2024llmrank" />. See <NoteLink to="prompting">prompting</NoteLink>.
 - **Fine-tuning.** Continue training on the domain's interaction data, so the model learns which items follow which in
   user histories.
-- **Instruction tuning.** Fine-tune on many instructions and desired outputs for recommendation tasks. TALLRec showed
-  that lightweight tuning on a small number of examples aligns an LLM with a recommendation task far better than
-  in-context examples alone <Cite id="bao2023tallrec" />. See <NoteLink
+- **<Gloss name="sft">Instruction tuning</Gloss>.** Fine-tune on many instructions and desired outputs for
+  recommendation tasks. TALLRec showed that lightweight tuning on a small number of examples aligns an LLM with a
+  recommendation task far better than in-context examples alone <Cite id="bao2023tallrec" />. See <NoteLink
   to="instruction-tuning-and-alignment">instruction tuning</NoteLink>.
 
 ## Uses along a spectrum
@@ -82,7 +82,7 @@ evaluated (see <NoteLink to="language-model-as-a-judge">LLM as a judge</NoteLink
 
 ## Pitfalls
 
-- **Benchmark contamination.** Public datasets such as MovieLens may be in the pre-training data. Zero-shot results on
-  them can overstate performance.
+- **<NoteLink to="benchmark-contamination">Benchmark contamination</NoteLink>.** Public datasets such as MovieLens may
+  be in the pre-training data. Zero-shot results on them can overstate performance.
 - **Inherited bias.** Pre-training data over-represent popular items and dominant cultures, and LLM recommenders
   reproduce this.

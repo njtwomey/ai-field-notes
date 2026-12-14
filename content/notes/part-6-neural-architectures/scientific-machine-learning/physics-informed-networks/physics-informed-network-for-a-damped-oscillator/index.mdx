@@ -56,8 +56,9 @@ $$
 
 with $\lambda = 1$. The residual $r_{\thetavec}$ is the equation divided by $\omega_0^2$, so that its three terms are of
 the size of $x$; undivided, the $\omega_0^2 x$ term would be 225 times larger than the data term. The derivatives
-$x_{\thetavec}'$ and $x_{\thetavec}''$ are the network's own, taken by automatic differentiation in $t$. No
-observation is needed at a collocation point.
+$x_{\thetavec}'$ and $x_{\thetavec}''$ are the network's own, taken by
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> in $t$. No observation is needed at a
+collocation point.
 
 Both networks start from the same weights. Each takes 200 steps of <NoteLink to="adam">Adam</NoteLink> with
 <Gloss name="learning-rate">learning rate</Gloss> 0.03, then up to 1000 steps of full-batch <Gloss name="l-bfgs" />.

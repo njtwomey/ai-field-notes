@@ -13,7 +13,7 @@ updated: 2026-09-27
 <Definition>
 For real features $\xvec_1, \dots, \xvec_m$ and generated features $\yvec_1, \dots, \yvec_n$ in $\reals^d$, with kernel
 $k(\xvec, \yvec) = (\xvec^\top\yvec/d + 1)^3$, the kernel inception distance is the unbiased estimate of the squared
-maximum mean discrepancy <Cite id="binkowski2018" />:
+<Gloss name="mmd">maximum mean discrepancy</Gloss> <Cite id="binkowski2018" />:
 
 $$
 \widehat{\text{KID}} = \frac{1}{m(m-1)}\sum_{i \ne j} k(\xvec_i, \xvec_j) + \frac{1}{n(n-1)}\sum_{i \ne j} k(\yvec_i, \yvec_j)
@@ -48,9 +48,9 @@ $\widehat{\text{KID}} = 1 + 27 - 2 \times 9.25 = 9.5$.
 ## Dependence on sample size
 
 FID's estimate shifts with the number of samples, so FID values at different sample sizes are not comparable, and small
-test sets bias it. KID's estimate is correct in expectation at any sample size, so it can be computed on a few thousand
-images and averaged over random subsets, which also gives a <NoteLink to="standard-error">standard error</NoteLink>. The
-price is higher variance per estimate.
+<NoteLink to="test-sets">test sets</NoteLink> bias it. KID's estimate is correct in expectation at any sample size, so
+it can be computed on a few thousand images and averaged over random subsets, which also gives a
+<NoteLink to="standard-error">standard error</NoteLink>. The price is higher variance per estimate.
 
 ## Pitfalls
 

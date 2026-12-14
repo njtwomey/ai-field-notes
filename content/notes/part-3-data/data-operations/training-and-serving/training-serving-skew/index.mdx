@@ -49,15 +49,16 @@ The primary engineering source of training-serving skew is the **dual-pipeline a
   - **String tokenization and hashing:** Discrepancies in punctuation stripping or string hashing algorithms route
     categorical values to completely different integer buckets.
 - **The remedy:** Enforce a **single source of truth** for feature logic—authoring features once in a portable format
-  (such as an ONNX preprocessing graph, an open-source feature store definition, or a shared C++/Rust library compiled
-  with Python bindings).
+  (such as an ONNX preprocessing graph, an open-source <NoteLink to="feature-stores">feature store</NoteLink>
+  definition, or a shared C++/Rust library compiled with Python bindings).
 
 ## Batch versus streaming values
 
 Many production features represent historical aggregations (e.g., a customer's total purchases over the past 30 days, or
 a merchant's chargeback rate):
 
-- **Offline batch completeness:** In the offline training pipeline, aggregate features are computed via SQL queries over
+- **Offline batch completeness:** In the offline training pipeline,
+  <NoteLink to="relational-feature-aggregation">aggregate features</NoteLink> are computed via SQL queries over
   finalized, historical data lakehouse tables where all late-arriving events have long since settled.
 - **Online streaming partiality:** In the online serving pipeline, aggregate features are computed by a streaming engine
   (such as Apache Flink or Kafka Streams). Due to network jitter, out-of-order event delivery, and watermark thresholds,
@@ -98,7 +99,8 @@ outputs:
 1. **Inference logging:** At online serving time, the production service logs the exact input feature vector
    $X_{\text{serving}}$, prediction $\hat{y}$, and unique prediction ID to an immutable event stream.
 2. **Offline reconstruction:** When ground-truth labels arrive, the offline ETL pipeline reconstructs the feature vector
-   $X_{\text{offline}}$ using the identical point-in-time join logic employed during model training.
+   $X_{\text{offline}}$ using the identical <NoteLink to="point-in-time-correctness">point-in-time join</NoteLink> logic
+   employed during model training.
 3. **Automated parity assertions:** The pipeline joins the logged serving features with the reconstructed offline
    features on prediction ID and computes element-wise numerical differences:
    $$
@@ -123,8 +125,9 @@ A PSI exceeding $0.25$ indicates severe distributional shift requiring immediate
 
 - **Post-hoc database querying:** Attempting to audit training-serving skew by re-querying production operational
   databases weeks after inference occurred; because mutable production rows have updated, the historical state is lost.
-- **Testing on offline validation sets alone:** Believing that high cross-validation scores prove a model is ready for
-  deployment; training-serving skew is completely invisible to offline cross-validation suites.
+- **Testing on offline <NoteLink to="train-validation-and-test-splits">validation sets</NoteLink> alone:** Believing
+  that high cross-validation scores prove a model is ready for deployment; training-serving skew is completely invisible
+  to offline cross-validation suites.
 - **Ignoring silent type coercions:** Allowing automatic type casting (such as integer-to-float conversions or date
   formatting differences) across microservices, which subtly alters numerical precision.
 - **Deploying without canary shadow traffic:** Releasing updated feature pipelines directly to all production users

@@ -91,10 +91,11 @@ $\sigma$ sets the scale: a small $\sigma$ finds fine texture and noise, a large 
 
 ### The Canny detector
 
-Canny posed edge detection as an optimisation with three criteria for a step edge in white noise: detect real edges
-and few false ones, place each detected edge close to the true one, and give a single response per edge. He showed
-that the optimal filter under these criteria is closely approximated by the first derivative of a Gaussian
-<Cite id="canny1986" />. The full detector has four steps:
+Canny posed edge detection as an optimisation with three criteria for a step edge in
+<NoteLink to="white-noise-and-random-walk">white noise</NoteLink>: detect real edges and few false ones, place each
+detected edge close to the true one, and give a single response per edge. He showed that the optimal filter under these
+criteria is closely approximated by the first derivative of a Gaussian <Cite id="canny1986" />. The full detector has
+four steps:
 
 1. **Smooth** the image with $G_\sigma$.
 2. **Compute the gradient** $g_x, g_y$ and from it the magnitude $M = \norm{\nabla f}$ and direction $\theta$.

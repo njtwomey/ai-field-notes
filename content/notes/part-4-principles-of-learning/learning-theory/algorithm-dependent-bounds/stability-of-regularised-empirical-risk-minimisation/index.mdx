@@ -185,9 +185,9 @@ $\ell(\wvec, (x, y)) = \frac12(\inner{\wvec}{x} - y)^2$. Regularised ERM with th
    fluctuation term. At $\lambda = 10$ both bounds are small, but the minimiser is confined to
    $\norm{\wvec} \le 0.32$ and cannot fit a target with a larger slope: the cost now sits in the fit, as the oracle
    inequality predicts.
-6. **No dimension.** Nothing in the table depends on $d$. Unregularised least squares has expected optimism
-   $2d\sigma^2/m$ for noise variance $\sigma^2$ (<NoteLink to="generalisation-gap">generalisation gap</NoteLink>), which
-   grows with $d$.
+6. **No dimension.** Nothing in the table depends on $d$. Unregularised least squares has
+   <NoteLink to="optimism-of-the-training-error">expected optimism</NoteLink> $2d\sigma^2/m$ for noise variance
+   $\sigma^2$ (<NoteLink to="generalisation-gap">generalisation gap</NoteLink>), which grows with $d$.
 
 The same argument covers the <NoteLink to="support-vector-machine">support vector machine</NoteLink>. The
 <Gloss name="hinge-loss">hinge loss</Gloss> $\max(0, 1 - y\inner{\wvec}{x})$ is 1-Lipschitz in $\wvec$ when

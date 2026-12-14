@@ -13,15 +13,17 @@ updated: 2026-10-12
 
 <Definition>
 **Natural-language processing benchmarks** are standardized collections of linguistic evaluation suites measuring
-algorithmic competence across canonical NLP tasks—including sequence classification, token-level named entity
-recognition (NER), syntactic parsing, extractive reading comprehension, cross-sentence natural language inference (NLI),
-and bilingual machine translation <Cite id="wang2018glue, rajpurkar2016" />.
+algorithmic competence across canonical <NoteLink to="natural-language-processing-tasks">NLP tasks</NoteLink>—including
+sequence classification, token-level <Gloss name="ner">named entity recognition (NER)</Gloss>, syntactic parsing,
+extractive reading comprehension, cross-sentence <Gloss name="nli">natural language inference (NLI)</Gloss>, and
+bilingual <Gloss name="machine-translation">machine translation</Gloss> <Cite id="wang2018glue, rajpurkar2016" />.
 </Definition>
 
-Before multi-task benchmark suites like GLUE, models were evaluated on isolated datasets (e.g. IMDB for sentiment, CoNLL
-for tagging), leading to architectures overfitted to narrow task conventions. Benchmark suites established standardized
-splits, hidden evaluation servers, and unified aggregate score metrics that drove the transformer revolution from BERT
-and RoBERTa to T5 <Cite id="wang2018glue, wang2019superglue" />.
+Before multi-task benchmark suites like <Gloss name="glue" />, models were evaluated on isolated datasets (e.g. IMDB for
+sentiment, CoNLL for tagging), leading to architectures overfitted to narrow task conventions. Benchmark suites
+established standardized splits, hidden evaluation servers, and unified aggregate score metrics that drove the
+transformer revolution from <Gloss name="bert" /> and <Gloss name="roberta" /> to <Gloss name="t5" />
+<Cite id="wang2018glue, wang2019superglue" />.
 
 ---
 
@@ -31,14 +33,14 @@ Classical NLP benchmarks formalize several distinct linguistic reasoning capabil
 1. **Sequence Classification & Sentiment Analysis**: Predicting coarse or fine-grained polarities and topic categories
    from word sequences (IMDB, SST-2, AG News).
 2. **Token Tagging & Named Entity Recognition (NER)**: Assigning BIO labels (e.g. `B-PER`, `I-ORG`, `O`) to each token
-   under sequence-level evaluation metrics (Span F1) (CoNLL-2003).
+   under sequence-level <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> (Span F1) (CoNLL-2003).
 3. **Extractive Question Answering**: Given a reference context paragraph $C$ and question $Q$, extracting exact answer
-   token spans $[i_{\text{start}}, i_{\text{end}}]$, evaluated via exact match (EM) and token-level F1 (SQuAD)
-   <Cite id="rajpurkar2016" />.
+   token spans $[i_{\text{start}}, i_{\text{end}}]$, evaluated via <Gloss name="exact-match">exact match (EM)</Gloss>
+   and token-level F1 (<Gloss name="squad" />) <Cite id="rajpurkar2016" />.
 4. **Natural Language Inference (NLI)**: Determining whether a premise sentence entails, contradicts, or is neutral
    toward a hypothesis sentence (SNLI, MultiNLI).
 5. **Machine Translation**: Generating target-language sentences from source-language inputs, evaluated by corpus-level
-   BLEU, METEOR, and neural chrF/COMET metrics (WMT).
+   <Gloss name="bleu" />, METEOR, and neural chrF/COMET metrics (WMT).
 
 ---
 
@@ -47,11 +49,11 @@ Classical NLP benchmarks formalize several distinct linguistic reasoning capabil
 | Benchmark Suite / Dataset | Task Type | Scale (Examples) | Input Format | Primary Evaluation Metric | Canonical Reference |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **GLUE Benchmark** | Multi-task NLU suite (9 tasks) | $\approx 1.2\text{M}$ total | Sentence pairs / single sentences | Macro-average GLUE score | Wang et al. <Cite id="wang2018glue" /> |
-| **SuperGLUE** | Harder multi-task NLU (8 tasks) | Variable ($10^3\text{--}10^5$) | Multi-sentence reasoning & QA | Macro-average SuperGLUE score | Wang et al. <Cite id="wang2019superglue" /> |
+| **SuperGLUE** | Harder multi-task NLU (8 tasks) | Variable ($10^3\text{--}10^5$) | Multi-sentence reasoning & <Gloss name="qa" /> | Macro-average SuperGLUE score | Wang et al. <Cite id="wang2019superglue" /> |
 | **SQuAD (1.1 & 2.0)** | Extractive Reading Comprehension | 100k+ questions | Context paragraph + question | Exact Match (EM) & Token F1 | Rajpurkar et al. <Cite id="rajpurkar2016" /> |
 | **SNLI & MultiNLI** | Natural Language Inference (NLI) | 570k / 433k pairs | Premise + Hypothesis | Multi-class Accuracy (3-way) | Bowman et al. (2015) / Williams et al. (2018) |
 | **CoNLL-2003** | Named Entity Recognition (NER) | 1,393 Reuters articles | Tokenized news wire text | Micro-averaged Entity Span F1 | Tjong Kim Sang & De Meulder (2003) |
-| **Penn Treebank (PTB)** | Syntactic Parsing & POS Tagging | 4.5M words | Wall Street Journal articles | Parse Bracket F1 & POS Accuracy | Marcus et al. (1993) |
+| **Penn Treebank (PTB)** | Syntactic Parsing & <Gloss name="pos-tagging" /> Tagging | 4.5M words | Wall Street Journal articles | Parse Bracket F1 & POS Accuracy | Marcus et al. (1993) |
 | **IMDB Movie Reviews** | Binary Sentiment Classification | 50,000 reviews | Unstructured movie reviews | Classification Accuracy | Maas et al. (2011) |
 | **WMT (News Translation)** | Bilingual Machine Translation | Millions of parallel pairs | Source sentence + target reference | BLEU, TER, COMET | Bojar et al. / Koehn et al. |
 
@@ -113,8 +115,9 @@ Developed by Rajpurkar et al. <Cite id="rajpurkar2016" /> at Stanford:
 1. **Statistical Shortcut Learning**: In NLI benchmarks (SNLI), models frequently learned spurious surface heuristics
    (e.g. sentences containing *"not"*, *"never"*, or *"nobody"* were almost always contradictions), performing well
    without modeling logical semantics.
-2. **Benchmark Saturation**: Large pretrained language models rapidy saturated accuracy metrics on GLUE, masking
-   lingering brittle failure modes on out-of-domain edge cases and adversarial perturbations.
+2. **Benchmark Saturation**: Large pretrained <Gloss name="language-model">language models</Gloss> rapidy saturated
+   accuracy metrics on GLUE, masking lingering brittle failure modes on out-of-domain edge cases and adversarial
+   perturbations.
 3. **Overlapping Substrings in Extractive QA**: SQuAD's exact-match span metric penalizes generated synonyms or
    paraphrased answers that are semantically valid but differ in surface wording from annotator spans
    <Cite id="rajpurkar2016" />.

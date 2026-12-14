@@ -44,10 +44,10 @@ graph with no coordinates, and places on a sphere. An encoding that ignores the 
 
 ### Positions in sequences
 
-The sinusoidal encoding of the original transformer gives position $t$ the vector with components $\sin(t/10000^{2i/d})$
-and $\cos(t/10000^{2i/d})$ for $i = 0, \dots, d/2 - 1$: a ladder of wavelengths from $2\pi$ to about $2\pi \times 10000$
-<Cite id="vaswani2017" />. Learned absolute embeddings, relative encodings, attention biases and
-<NoteLink to="rotary-position-embedding">rotary embeddings</NoteLink> are alternatives; the
+The sinusoidal encoding of <NoteLink to="transformer">the original transformer</NoteLink> gives position $t$ the vector
+with components $\sin(t/10000^{2i/d})$ and $\cos(t/10000^{2i/d})$ for $i = 0, \dots, d/2 - 1$: a ladder of wavelengths
+from $2\pi$ to about $2\pi \times 10000$ <Cite id="vaswani2017" />. Learned absolute embeddings, relative encodings,
+attention biases and <NoteLink to="rotary-position-embedding">rotary embeddings</NoteLink> are alternatives; the
 <NoteLink to="positional-encoding">positional encoding</NoteLink> chapter of the transformer notes compares them.
 
 The data side raises two questions. First, the encoding must match how sequences are cut. When several documents are
@@ -75,12 +75,12 @@ $$
 applied elementwise to the $m$ rows of $\Bmat\vvec$. Two choices of $\Bmat$ are common.
 
 - **A ladder of frequencies.** Each coordinate $v$ gets the sines and cosines of $2^0\pi v, 2^1\pi v, \dots,
-  2^{L-1}\pi v$. Neural radiance fields encode each of the three coordinates of a point this way with $L = 10$ before
-  the network that predicts colour and density <Cite id="mildenhall2020" />.
-- **Random frequencies.** The entries of $\Bmat$ are drawn from $\Gauss(0, \sigma^2)$. In the neural tangent kernel view
-  of a wide network trained on $\gamma(\vvec)$, the network then behaves like a kernel method with a stationary kernel
-  whose width is set by $\sigma$: small $\sigma$ gives a smooth fit, large $\sigma$ a detailed one, and too large
-  $\sigma$ overfits <Cite id="tancik2020" />.
+  2^{L-1}\pi v$. <Gloss name="nerf">Neural radiance fields</Gloss> encode each of the three coordinates of a point this
+  way with $L = 10$ before the network that predicts colour and density <Cite id="mildenhall2020" />.
+- **Random frequencies.** The entries of $\Bmat$ are drawn from $\Gauss(0, \sigma^2)$. In the <Gloss name="ntk">neural
+  tangent kernel</Gloss> view of a wide network trained on $\gamma(\vvec)$, the network then behaves like a kernel
+  method with a stationary kernel whose width is set by $\sigma$: small $\sigma$ gives a smooth fit, large $\sigma$ a
+  detailed one, and too large $\sigma$ overfits <Cite id="tancik2020" />.
 
 The random version is the <NoteLink to="random-fourier-features">random Fourier features</NoteLink> construction of
 Rahimi and Recht, which approximates a Gaussian kernel of lengthscale $\ell$ when the frequencies have standard

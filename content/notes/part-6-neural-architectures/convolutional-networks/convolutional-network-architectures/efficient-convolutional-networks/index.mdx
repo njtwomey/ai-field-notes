@@ -48,8 +48,9 @@ import { CompoundScaling } from './CompoundScaling'
 Efficient <NoteLink to="convolutional-networks">convolutional networks</NoteLink> are image classifiers and backbones
 designed to reach a given accuracy with as few multiply-adds, parameters or milliseconds as possible. Their blocks
 factor a full convolution into cheaper parts: depthwise convolutions for spatial filtering and $1 \times 1$ or grouped
-convolutions for channel mixing. MobileNet, ShuffleNet, EfficientNet and RegNet are the main families; they differ in
-the block, in how channels are mixed across groups and in how the network is scaled to a budget.
+convolutions for <NoteLink to="mlp-mixer">channel mixing</NoteLink>. MobileNet, ShuffleNet, EfficientNet and RegNet are
+the main families; they differ in the block, in how channels are mixed across groups and in how the network is scaled to
+a budget.
 </Definition>
 
 ## Intuition

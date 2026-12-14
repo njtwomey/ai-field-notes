@@ -25,12 +25,12 @@ The model itself knows nothing of the request schema; it knows only the prompt f
 
 ## Problem
 
-A chat model's contract is text in, text out, and the client parses the text. A decision model's client sends JSON and
-receives JSON with a probability for every allowed answer, yet the network in the middle is still a
-<NoteLink to="autoregressive-transformer-language-model">causal language model</NoteLink> that maps tokens to next-token
-logits. Something has to decide how a question, its options and the state become tokens, where the answer is read, and
-how numbers become a typed answer. That something is code in the server, and it must match, token for token, the code
-that built the training prompts.
+A chat model's contract is text in, text out, and the client parses the text. A decision model's client sends
+<Gloss name="json" /> and receives JSON with a probability for every allowed answer, yet the network in the middle is
+still a <NoteLink to="autoregressive-transformer-language-model">causal language model</NoteLink> that maps tokens to
+next-token logits. Something has to decide how a question, its options and the state become tokens, where the answer is
+read, and how numbers become a typed answer. That something is code in the server, and it must match, token for token,
+the code that built the training prompts.
 
 ## Mechanism
 

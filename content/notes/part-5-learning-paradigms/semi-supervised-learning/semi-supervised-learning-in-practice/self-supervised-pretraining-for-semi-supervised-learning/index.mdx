@@ -39,11 +39,11 @@ loss together. The unlabelled data shape the network only through the task: ever
 classifier's own predictions. With very few labels those predictions are poor, and the network's features are learned
 from little signal.
 
-Self-supervised learning separates the two jobs. A pretext task, such as making the representations of two augmented
-views of one image agree, trains the encoder on the unlabelled data without any classifier. If the pretext task groups
-inputs the way the classes do, the classes become simple regions in representation space, and a small head on top needs
-few labels to find them. The unlabelled data have done the clustering before the labels arrive. The labels only name
-the clusters.
+<NoteLink to="self-supervised-learning">Self-supervised learning</NoteLink> separates the two jobs. A pretext task, such
+as making the representations of two augmented views of one image agree, trains the encoder on the unlabelled data
+without any classifier. If the pretext task groups inputs the way the classes do, the classes become simple regions in
+representation space, and a small head on top needs few labels to find them. The unlabelled data have done the
+clustering before the labels arrive. The labels only name the clusters.
 
 The third step uses the unlabelled data again, this time for the task. The fine-tuned model is a good classifier; its
 predictions on the unlabelled data are soft labels, and a student trained on them inherits the classifier's knowledge.

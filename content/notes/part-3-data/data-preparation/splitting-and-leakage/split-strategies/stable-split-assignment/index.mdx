@@ -15,9 +15,10 @@ import StableHashingSplitExplorer from './StableHashingSplitExplorer';
 
 <Definition>
 **Stable split assignment** is the data engineering practice of partitioning observations into train, validation, and
-test sets deterministically using a uniform hash function applied to a persistent entity identifier. Unlike
-pseudo-random array shuffling, hash-based splitting guarantees that an entity's assigned partition remains immutable as
-new data is appended and across distributed computing nodes without maintaining central state.
+<NoteLink to="test-sets">test sets</NoteLink> deterministically using a uniform hash function applied to a persistent
+entity identifier. Unlike pseudo-random array shuffling, hash-based splitting guarantees that an entity's assigned
+partition remains immutable as new data is appended and across distributed computing nodes without maintaining central
+state.
 </Definition>
 
 In production machine learning pipelines, datasets are dynamic, growing continuously as new transactions, users, and
@@ -36,12 +37,13 @@ train_df, test_df = train_test_split(df, test_size=0.2, random_state=42)
 
 While reproducible on a static, fixed-size dataset, this approach fails in live production environments:
 
-1. **Partition churn under dataset growth**: When the data pipeline runs next week and $50,000$ newly acquired rows are
-   appended, the total row count shifts from $N$ to $N + 50,000$.
+1. **Partition churn under dataset growth**: When the data pipeline
+   runs next week and $50,000$ newly acquired rows are appended, the total row count shifts from $N$ to $N + 50,000$.
 2. The pseudo-random permutation sequence maps rows to completely new positions. Approximately $20\%$ of existing
    training users will randomly flip into the test set, and $20\%$ of former test users will flip into the training set.
 3. Models trained on the updated dataset are evaluated on test instances that were previously in the training set,
-   causing subtle, insidious data leakage and invalidating regression tests against earlier model versions.
+   causing subtle, insidious <NoteLink to="data-leakage">data leakage</NoteLink> and invalidating regression tests
+   against earlier model versions.
 
 ## Deterministic hashing of entity identifiers
 
@@ -126,4 +128,5 @@ When group stratification is critical:
    (`id % 10`) can interact badly with cyclical business patterns (e.g., batch customer signups). Always pass keys
    through a robust hash function before applying modulo arithmetic.
 3. **Overlapping holdouts across model families**: Reusing the identical salt across different models ensures that the
-   test set remains constant for benchmarking, but risks overfitting the holdout set across long experimentation cycles.
+   test set remains constant for benchmarking, but risks overfitting the
+   <NoteLink to="train-validation-and-test-splits">holdout set</NoteLink> across long experimentation cycles.

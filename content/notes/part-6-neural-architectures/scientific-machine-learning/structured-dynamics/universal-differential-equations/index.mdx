@@ -63,7 +63,7 @@ easier to interpret.
 $\Lcal(\thetavec) = \sum_i \norm{\xvec_{\thetavec}(t_i) - \xvec_i}^2$, where $\xvec_{\thetavec}(t)$ is the numerical
 solution from the observed start. Gradients come from backpropagation through the solver or from adjoint sensitivity
 equations, as for any neural ODE <Cite id="chen2018" />. Stiff systems need implicit solvers that can also be
-differentiated, which is much of the engineering in the SciML
+differentiated, which is much of the engineering in the <NoteLink to="scientific-machine-learning">SciML</NoteLink>
 software that introduced the name <Cite id="rackauckas2020ude" />.
 
 **Training by collocation.** A cheaper alternative fits the vector field directly. The observations are smoothed, for

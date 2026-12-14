@@ -177,8 +177,9 @@ same total parameters. Each moves the lifetime optimum by changing one of the tw
 ## Pitfalls
 
 - **The law belongs to its recipe.** The optimal ratio depends on the data, tokeniser, architecture and learning-rate
-  schedule. MiniCPM, trained with a warmup-stable-decay schedule, reported a compute-optimal ratio much higher than
-  Chinchilla's <Cite id="hu2024minicpm" />. Refit the law for a new recipe rather than reuse 20 tokens per parameter.
+  schedule. MiniCPM, trained with a <Gloss name="wsd">warmup-stable-decay</Gloss> schedule, reported a compute-optimal
+  ratio much higher than Chinchilla's <Cite id="hu2024minicpm" />. Refit the law for a new recipe rather than reuse 20
+  tokens per parameter.
 - **Published constants can be wrong.** The constants printed for Hoffmann et al.'s parametric fit imply about 70 tokens
   per parameter, inconsistent with their other two methods and with Chinchilla itself <Cite id="besiroglu2024" />.
 - **Unique data is finite.** At large budgets $D_{\mathrm{opt}}$ exceeds the supply of good text, and repeated tokens

@@ -13,8 +13,9 @@ updated: 2026-09-27
 import { ShapeletSplit } from './ShapeletSplit'
 
 <Definition>
-Let $T = (t_1, \dots, t_n)$ be a time series and $S = (s_1, \dots, s_m)$ a shorter series with $m < n$. The
-subsequence distance between them is the smallest Euclidean distance between $S$ and any length-$m$ window of $T$:
+Let $T = (t_1, \dots, t_n)$ be a <NoteLink to="time-series">time series</NoteLink> and $S = (s_1, \dots, s_m)$ a shorter
+series with $m < n$. The subsequence distance between them is the smallest Euclidean distance between $S$ and any
+length-$m$ window of $T$:
 
 $$
 d(T, S) = \min_{1 \le i \le n - m + 1} \sqrt{\sum_{k=1}^{m} \paren{t_{i+k-1} - s_k}^2}.
@@ -27,11 +28,11 @@ Shapelets were introduced by Ye and Keogh as the node tests of a <NoteLink to="d
 
 ## The idea
 
-Many classes of time series are distinguished by a local shape rather than by the whole series. An electrocardiogram
-is abnormal because of the form of one beat, not because of its overall level. A gesture is recognised by one
-characteristic stroke, wherever in the recording it occurs. Whole-series distances such as the Euclidean distance or
-<NoteLink to="dynamic-time-warping">dynamic time warping</NoteLink> compare every sample and so dilute a short
-discriminative pattern with irrelevant variation.
+Many classes of time series are distinguished by a local shape rather than by the whole series. An
+<Gloss name="ecg">electrocardiogram</Gloss> is abnormal because of the form of one beat, not because of its overall
+level. A gesture is recognised by one characteristic stroke, wherever in the recording it occurs. Whole-series distances
+such as the Euclidean distance or <NoteLink to="dynamic-time-warping">dynamic time warping</NoteLink> compare every
+sample and so dilute a short discriminative pattern with irrelevant variation.
 
 A shapelet isolates that pattern. The minimum in $d(T, S)$ makes the feature independent of where the pattern occurs
 in $T$: the feature is phase-invariant. The shapelet itself is a piece of real data, so the learned classifier can

@@ -194,8 +194,8 @@ exponential or Matérn kernels these are $\sigma_g$, $\ell_g$, $\sigma_f$, $\ell
 three ($\sigma$, $\ell$, $\tau$) for a single Gaussian process. The count does not grow with the number of replicates,
 because every replicate shares $k_f$. The hyperparameters are set by maximising the log marginal likelihood with its
 analytic <NoteLink to="gradient">gradient</NoteLink>, as for any Gaussian process (see
-<NoteLink to="gaussian-process-hyperparameter-learning">hyperparameter learning</NoteLink>), so no grid search is needed
-<Cite id="twomey2019" />.
+<NoteLink to="gaussian-process-hyperparameter-learning">hyperparameter learning</NoteLink>), so no
+<NoteLink to="grid-search">grid search</NoteLink> is needed <Cite id="twomey2019" />.
 
 Hensman, Lawrence and Rattray describe the model as having "only a few additional parameters over a regular GP" and
 "negligible additional complexity" <Cite id="hensman2013hgp" />. Fitting an ordinary GP to
@@ -261,8 +261,9 @@ the summed log marginal likelihood of the clusters, and re-optimise the hyperpar
 
 ## Relation to multi-output Gaussian processes
 
-A multi-output Gaussian process models $n$ correlated functions jointly. The intrinsic coregionalisation model (ICM)
-takes $\cov[f_i(x), f_j(x')] = B_{ij}\, c(x, x')$, with one correlation function $c$ and a
+A multi-output Gaussian process models $n$ correlated functions jointly. The
+<NoteLink to="multi-output-gaussian-processes">intrinsic coregionalisation model</NoteLink> (ICM) takes
+$\cov[f_i(x), f_j(x')] = B_{ij}\, c(x, x')$, with one correlation function $c$ and a
 <Gloss name="positive-semi-definite">positive semi-definite</Gloss> $n \times n$ coregionalisation matrix $\Bmat$
 <Cite id="bonilla2008" /> <Cite id="alvarez2012" />. The linear model of coregionalisation (LMC) is a sum of such terms,
 $\sum_q B^{(q)}_{ij}\, c_q(x, x')$.
@@ -289,7 +290,7 @@ shared shape.
 The difference is in what is learned. A free-form $\Bmat$ has $n(n+1)/2$ parameters and a separate row for every
 output. The HGP ties $\Bmat$ to two numbers, so the replicates are exchangeable. Its parameter count does not grow with
 $n$, and a new replicate that was not in the training data has a known covariance with the others. This last property
-is what lets an HGP score a new time series against a fitted population, as in
+is what lets an HGP score a new <NoteLink to="time-series">time series</NoteLink> against a fitted population, as in
 <NoteLink to="hierarchical-gaussian-process-anomaly-detection">HGP anomaly detection</NoteLink>.
 
 ## Relation to hierarchical models in statistics

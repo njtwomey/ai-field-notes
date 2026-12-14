@@ -16,10 +16,11 @@ import { SourcesOfVariance } from './SourcesOfVariance'
 <Definition>
 The **variance of a benchmark score** is the spread of the score an algorithm obtains when the whole experiment is
 re-run with fresh random choices: the split of the data into training and <NoteLink to="test-sets">test sets</NoteLink>,
-the random seed of initialisation, the order in which the data are visited, data augmentation, dropout masks and the
-<NoteLink to="hyperparameter-search">hyperparameter search</NoteLink>. A comparison between algorithms is informative
-only when the difference in their scores is large compared with this variance, and the variance can only be measured by
-re-running the experiment with those sources randomised <Cite id="bouthillier2021" />.
+the random seed of initialisation, the order in which the data are visited, <NoteLink to="data-augmentation">data
+augmentation</NoteLink>, dropout masks and the <NoteLink to="hyperparameter-search">hyperparameter search</NoteLink>. A
+comparison between algorithms is informative only when the difference in their scores is large compared with this
+variance, and the variance can only be measured by re-running the experiment with those sources randomised
+<Cite id="bouthillier2021" />.
 </Definition>
 
 ## Intuition

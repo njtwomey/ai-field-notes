@@ -46,8 +46,9 @@ $\frac{1}{2}\norm{\wvec}^2 + \frac{1}{\nu N}\sum_n \xi_n - \rho$ subject to
 $\inner{\wvec}{\phi(\xvec_n)} \ge \rho - \xi_n$ and $\xi_n \ge 0$. At the optimum each slack equals
 $\max(0, \rho - \inner{\wvec}{\phi(\xvec_n)})$, so the two objectives match term for term with
 $\phi(\xvec) = g(\Vmat\xvec)$, $\rho = r$, and one new term, $\frac{1}{2}\norm{\Vmat}_F^2$, which is
-<Gloss name="weight-decay">weight decay</Gloss> on the feature map. The kernel SVM works in the dual because $\phi$ is
-implicit. OC-NN has an explicit $\phi$ and works in the primal.
+<Gloss name="weight-decay">weight decay</Gloss> on the feature map. The
+<NoteLink to="kernel-support-vector-machine">kernel SVM</NoteLink> works in the dual because $\phi$ is implicit. OC-NN
+has an explicit $\phi$ and works in the primal.
 
 In the experiments of Chalapathy and colleagues, the input to OC-NN is the code of a pretrained autoencoder, and a
 single hidden layer with a linear activation worked best <Cite id="chalapathy2018" />.

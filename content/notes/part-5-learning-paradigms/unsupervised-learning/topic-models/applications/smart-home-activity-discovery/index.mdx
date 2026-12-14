@@ -50,9 +50,10 @@ parallel stream of words, so that topics also learn when activities happen.
 
 ## Documents from segmentation
 
-Sensor data have no natural documents. Fixed sliding windows are the usual choice for supervised learning, but
-consecutive windows share almost all their events, and a topic model would treat them as independent documents. Instead,
-the stream is cut at changes of location, because each room is associated with a small set of activities.
+Sensor data have no natural documents. Fixed sliding windows are the usual choice for
+<NoteLink to="supervised-learning">supervised learning</NoteLink>, but consecutive windows share almost all their
+events, and a topic model would treat them as independent documents. Instead, the stream is cut at changes of location,
+because each room is associated with a small set of activities.
 
 Moving between rooms is not always a change of activity. A person cooking steps into the hall and back. The
 segmentation therefore imposes a minimum duration $t_{\text{th}}$:

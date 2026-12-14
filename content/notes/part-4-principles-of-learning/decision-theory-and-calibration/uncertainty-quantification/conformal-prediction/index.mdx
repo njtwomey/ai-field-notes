@@ -78,9 +78,10 @@ from one calibration set to another.
 **Absolute residual.** For a regressor $\hat f$, $s(\xvec, y) = \abs{y - \hat f(\xvec)}$ gives the interval
 $\hat f(\xvec) \pm \hat q$, with the same width everywhere <Cite id="lei2018" />.
 
-**Conformalized quantile regression.** Fit lower and upper quantile regressors $\hat t_{\text{lo}}$ and
-$\hat t_{\text{hi}}$, and score $s = \max\paren{\hat t_{\text{lo}}(\xvec) - y,\ y - \hat t_{\text{hi}}(\xvec)}$. The
-interval $[\hat t_{\text{lo}}(\xvec) - \hat q,\ \hat t_{\text{hi}}(\xvec) + \hat q]$ adapts its width to the input
+**Conformalized <NoteLink to="quantile-regression">quantile regression</NoteLink>.** Fit lower and upper quantile
+regressors $\hat t_{\text{lo}}$ and $\hat t_{\text{hi}}$, and score
+$s = \max\paren{\hat t_{\text{lo}}(\xvec) - y,\ y - \hat t_{\text{hi}}(\xvec)}$. The interval
+$[\hat t_{\text{lo}}(\xvec) - \hat q,\ \hat t_{\text{hi}}(\xvec) + \hat q]$ adapts its width to the input
 <Cite id="romano2019" />.
 
 <ConformalRegressionExplorer />
@@ -122,7 +123,8 @@ least $0.2$: classes 1 and 2. A confident input with probabilities $(0.95, 0.03,
 ## Pitfalls
 
 - **Exchangeability fails under shift.** If the test distribution differs from the calibration distribution, coverage is
-  no longer guaranteed. Time series, where later cases differ systematically, violate it too.
+  no longer guaranteed. <NoteLink to="time-series">Time series</NoteLink>, where later cases differ systematically,
+  violate it too.
 - **Reusing the calibration set.** Tuning the model or the score on the calibration cases breaks the exchangeability of
   their scores with the test score.
 - **Coverage is not usefulness.** A trivially large set covers. Compare methods by set size at equal coverage.

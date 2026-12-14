@@ -82,11 +82,12 @@ Miao, Grefenstette and Blunsom turned NVDM into a topic model by inserting the s
 decoder <Cite id="miao2017gsm" />. The **Gaussian softmax** construction draws $\xvec_d \sim \Gauss(\muvec_d,
 \diag\sigmavec_d^2)$ and sets $\thetavec_d = \operatorname{softmax}(\Wmat\xvec_d)$, a vector of $K$ topic proportions.
 Each word is then drawn from the mixture $\thetavec_d^\top\Bmat$, with the topic–word matrix
-$\Bmat \in \reals^{K \times V}$ built from topic and word vectors, $\Bmat = \operatorname{softmax}(\Tmat\Umat^\top)$ row
-by row. The same paper derives a **stick-breaking** construction, in which a Gaussian draw passed through a sigmoid
-gives break proportions, and a **recurrent stick-breaking** construction whose recurrent network can generate an
-unbounded number of break proportions, so that the number of topics need not be fixed in advance. These constructions
-keep the Gaussian reparameterisation of NVDM and gain interpretable topic proportions.
+$\Bmat \in \reals^{K \times V}$ built from topic and <NoteLink to="word-embeddings">word vectors</NoteLink>,
+$\Bmat = \operatorname{softmax}(\Tmat\Umat^\top)$ row by row. The same paper derives a **stick-breaking** construction,
+in which a Gaussian draw passed through a sigmoid gives break proportions, and a **recurrent stick-breaking**
+construction whose recurrent network can generate an unbounded number of break proportions, so that the number of topics
+need not be fixed in advance. These constructions keep the Gaussian reparameterisation of NVDM and gain interpretable
+topic proportions.
 
 <NoteLink to="prodlda">ProdLDA</NoteLink> takes the same step but chooses the Gaussian's prior so that
 $\operatorname{softmax}(\hvec_d)$ approximates a Dirichlet.

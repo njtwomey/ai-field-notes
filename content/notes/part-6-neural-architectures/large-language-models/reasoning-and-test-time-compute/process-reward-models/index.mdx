@@ -109,7 +109,7 @@ a model trained on steps.
 - **Reranking.** Best-of-N with a PRM's trace score picks among complete samples. On MATH problems with 1,860 samples,
   it solved 78.2% of problems, against 72.4% for an outcome reward model and 69.6% for majority voting
   <Cite id="lightman2023" />. See <NoteLink to="best-of-n-and-majority-voting">best-of-N and majority voting</NoteLink>.
-- **Search.** Beam search and tree search extend the prefixes with the
+- **Search.** <NoteLink to="beam-search">Beam search</NoteLink> and tree search extend the prefixes with the
   highest step scores. Snell et al. found PRM-guided beam search beating best-of-N on harder problems at the same budget
   and losing on easy ones, where the search exploited the PRM's errors <Cite id="snell2024testtime" />.
 - **Dense rewards in training.** A step reward assigns credit inside the trace. Math-Shepherd's step-by-step

@@ -15,10 +15,10 @@ import { ResampleGaps } from './ResampleGaps'
 import { SyncByCrossCorrelation } from './SyncByCrossCorrelation'
 
 <Definition>
-A raw time series is a list of timestamped values $(t_i, y_i)$, $i = 1, \dots, n$, with $t_1 < t_2 < \dots < t_n$.
-Preparing it for a model means three things: making the timestamps mean the same thing everywhere, **resampling** the
-values onto a chosen grid by aggregating or interpolating them, and **aligning** series recorded by different devices
-onto one timeline.
+A raw <NoteLink to="time-series">time series</NoteLink> is a list of timestamped values $(t_i, y_i)$, $i = 1, \dots, n$,
+with $t_1 < t_2 < \dots < t_n$. Preparing it for a model means three things: making the timestamps mean the same thing
+everywhere, **resampling** the values onto a chosen grid by aggregating or interpolating them, and **aligning** series
+recorded by different devices onto one timeline.
 </Definition>
 
 ## Intuition
@@ -49,8 +49,9 @@ A timestamp needs a reference and a meaning before it can be compared with anoth
 ## Regular and irregular sampling
 
 A series is **regularly sampled** when $t_i = t_0 + i\Delta$ for a fixed sampling interval $\Delta$, so that the
-sampling rate is $f_s = 1/\Delta$. Signal processing assumes this; the
-<NoteLink to="sampling-theorem">sampling theorem</NoteLink> then says which frequencies the samples can represent.
+sampling rate is $f_s = 1/\Delta$. <NoteLink to="signal-processing">Signal
+processing</NoteLink> assumes this; the <NoteLink to="sampling-theorem">sampling theorem</NoteLink> then says which
+frequencies the samples can represent.
 
 A series is **irregularly sampled** when the gaps $t_{i+1} - t_i$ vary. Irregularity has different sources, and each
 calls for different handling <Cite id="shukla2020" />.
@@ -187,8 +188,9 @@ long enough that the error is a small fraction of each; see <NoteLink to="time-s
   without any error being raised.
 - **Silent gaps.** A filled gap looks like data. Without an indicator, a model learns from invented values as if they
   were measured.
-- **Interpolating across the split.** Interpolation that uses samples after a training–test boundary leaks test data
-  into training, and filling across a gap after the boundary leaks the future into a forecast.
+- **Interpolating across the split.** Interpolation that uses samples after a training–test boundary leaks
+  <NoteLink to="test-sets">test data</NoteLink> into training, and filling across a gap after the boundary leaks the
+  future into a forecast.
 - **Time-zone and daylight-saving errors.** Merging series kept in different time zones, or in local time, shifts them
   by whole hours; the shift is easy to miss when signals are daily.
 - **Drift over long recordings.** An offset estimated at the start of a week-long recording can be seconds wrong at the

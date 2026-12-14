@@ -104,8 +104,9 @@ estimates it by Monte Carlo <Cite id="cohen2019" />:
 
 1. Draw $n_0$ noisy copies of $\xvec$ and take the most frequent label of $f$ as the guess $\hat c_A$.
 2. Draw $n$ fresh copies and count the $k$ with $f = \hat c_A$.
-3. Compute a one-sided $(1 - \alpha)$ lower confidence bound $\underline{p_A}$ for the binomial proportion with the
-   Clopper–Pearson interval <Cite id="clopper1934" />, and set $p_B = 1 - \underline{p_A}$.
+3. Compute a one-sided $(1 - \alpha)$ lower confidence bound
+   $\underline{p_A}$ for the binomial proportion with the Clopper–Pearson interval <Cite id="clopper1934" />, and set
+   $p_B = 1 - \underline{p_A}$.
 4. If $\underline{p_A} > 1/2$, return $\hat c_A$ with radius $\sigma\Phi^{-1}(\underline{p_A})$; otherwise abstain.
 
 With probability at least $1 - \alpha$ over the sampling, a returned radius is correct. Using fresh samples in step 2

@@ -253,7 +253,7 @@ and compares it with the 2017 block line by line.
 - **Warm-up with post-norm.** Post-norm blocks can diverge early in training at the paper's learning rate
   unless the rate is warmed up <Cite id="xiong2020" />.
 - **Quadratic cost in length.** Doubling the context quadruples attention time and memory.
-- **Label smoothing and perplexity.** A smoothed model's perplexity is not comparable with an unsmoothed one's.
-  Smoothing makes perplexity worse by construction while improving BLEU.
+- **<NoteLink to="label-smoothing">Label smoothing</NoteLink> and perplexity.** A smoothed model's perplexity is not
+  comparable with an unsmoothed one's. Smoothing makes perplexity worse by construction while improving BLEU.
 - **Reported parameter counts.** The 65 M and 213 M figures match a count that includes the shared embedding once.
   Counting the source embedding, target embedding and output projection separately would add two more copies.

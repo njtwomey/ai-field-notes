@@ -67,8 +67,8 @@ from GPT-2.
 - **<Gloss name="mla">Multi-head latent attention (MLA)</Gloss>.** Each token's hidden state is projected down to a
   512-dimension latent vector $\cvec_t$. The keys and values of all 128 heads are reconstructed from $\cvec_t$ by
   up-projections. A separate 64-dimension key carries the <Gloss name="rope">rotary position embedding</Gloss>
-  <Cite id="su2021" />, shared across heads. Queries are compressed too, to 1,536 dimensions, which saves activation
-  memory in training.
+  <Cite id="su2021" />, shared across heads. Queries are compressed too, to 1,536 dimensions, which saves
+  <NoteLink to="memory-footprint-of-training">activation memory</NoteLink> in training.
 - **Mixture of experts (MoE).** In 58 of the 61 blocks, the feed-forward layer is a
   <NoteLink to="mixture-of-experts">mixture of experts</NoteLink> <Cite id="shazeer2017" />: one shared expert that
   every token uses, and 256 routed experts of which a router picks 8 per token. Each token is sent to experts on at most

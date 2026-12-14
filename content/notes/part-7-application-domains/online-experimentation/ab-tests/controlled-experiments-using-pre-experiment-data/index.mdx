@@ -54,10 +54,10 @@ with $\rho = \sigma_{XY}/(\sigma_X\sigma_Y)$. The arms are independent, so the v
 $\sigma_Y^2(1 - \rho^2)(1/n_T + 1/n_C)$, against $\sigma_Y^2(1/n_T + 1/n_C)$ for the raw difference. $\theta^*$ is the
 slope of the least-squares regression of $Y$ on $X$.
 
-**Estimating $\theta$.** $\theta$ is estimated from both arms pooled <Cite id="deng2013" />. The estimation error adds
-a term of relative order $1/n$ to the variance and a bias of the same order, both negligible at the sample sizes of
-online experiments. Separate slopes per arm, with $X$ centred at its overall mean, are also valid; that is the
-interacted regression below.
+**Estimating $\theta$.** $\theta$ is estimated from both arms pooled <Cite id="deng2013" />. The estimation error adds a
+term of relative order $1/n$ to the variance and a bias of the same order, both negligible at the sample sizes of
+<NoteLink to="online-experimentation">online experiments</NoteLink>. Separate slopes per arm, with $X$ centred at its
+overall mean, are also valid; that is the interacted regression below.
 
 **Relation to regression.** $\hat\Delta_{\text{cv}}$ is, up to how $\theta$ is estimated, the coefficient on the
 treatment indicator in the least-squares regression of $Y$ on the indicator and $X$. Regression adjustment with

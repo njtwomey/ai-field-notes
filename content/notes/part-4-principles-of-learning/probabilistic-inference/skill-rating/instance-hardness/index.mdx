@@ -58,9 +58,9 @@ many learners, the same examples tend to be misclassified again and again. Some 
 belong to a small class. Some carry a wrong label. Instance hardness turns this observation into a number per example.
 It depends on the example and on the population of learners, and not on any one model.
 
-A hardness measure identifies why an example is hard. An example whose five nearest neighbours all
-have another label is hard because it sits inside the other class. An example in a rare class is hard because learners
-trade its errors for fewer errors on the common class. Each measure isolates one such cause.
+A hardness measure identifies why an example is hard. An example whose five <NoteLink to="nearest-neighbours">nearest
+neighbours</NoteLink> all have another label is hard because it sits inside the other class. An example in a rare class
+is hard because learners trade its errors for fewer errors on the common class. Each measure isolates one such cause.
 
 ## From one classifier to a population
 
@@ -168,8 +168,9 @@ new dataset, the older sense of <NoteLink to="meta-learning">meta-learning</Note
 
 ## Assumptions
 
-- **A representative population.** Instance hardness is defined relative to $\Lcal$. A population of linear models calls
-  the inside of a curved class boundary hard; a population that includes nearest neighbours does not.
+- **A representative population.** Instance hardness is defined relative to $\Lcal$. A population of
+  <NoteLink to="linear-models">linear models</NoteLink> calls the inside of a curved class boundary hard; a population
+  that includes nearest neighbours does not.
 - **Out-of-sample predictions.** Each $p(y \mid \xvec, h_j)$ must come from a classifier that did not train on $\xvec$,
   for example by cross-validation. A classifier that memorised the example makes every example look easy.
 - **Labels are the ground truth.** Hardness is measured against the given label. A wrong label makes an easy example

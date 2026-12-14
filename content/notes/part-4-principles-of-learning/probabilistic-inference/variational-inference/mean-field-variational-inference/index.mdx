@@ -129,8 +129,9 @@ $\KL(q \,\|\, p) = -\tfrac{1}{2}\log(1 - \rho^2) = 0.51$.
   See <NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> for the forward and reverse directions.
 - **Mode seeking.** For a multimodal posterior, $q$ tends to lock onto one mode, chosen by the initialisation.
 - **Means can be right.** For a Gaussian target, mean-field means are exact at convergence, as in the example.
-- **Scale.** Each update involves one group of variables. With stochastic optimisation over data subsets, the method
-  scales to very large models, such as topic models over millions of documents <Cite id="blei2017" />.
+- **Scale.** Each update involves one group of variables. With <NoteLink to="stochastic-optimisation">stochastic
+  optimisation</NoteLink> over data subsets, the method scales to very large models, such as
+  <NoteLink to="topic-models">topic models</NoteLink> over millions of documents <Cite id="blei2017" />.
 
 ## Relation to EM
 

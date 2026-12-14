@@ -14,7 +14,8 @@ updated: 2026-10-12
 <Definition>
 **Remote-sensing and geospatial datasets** are georeferenced collections of satellite, aerial, and synthetic aperture
 radar (SAR) imagery—paired with categorical land-cover classes, vector GIS polygons (building footprints, road
-networks), or oriented bounding boxes—used to train computer vision models for planetary-scale Earth observation.
+networks), or oriented bounding boxes—used to train <NoteLink to="computer-vision">computer vision</NoteLink> models for
+planetary-scale Earth observation.
 </Definition>
 
 ## What these datasets measure
@@ -32,8 +33,9 @@ conventional photographic computer vision:
 - **Sub-Meter Structural Extraction:** Very high resolution (VHR) aerial and commercial satellite imagery
   ($0.3\text{--}0.5\text{ m}$ Ground Sample Distance [GSD]) evaluating polygon instance segmentation of complex building
   footprints and topological graph extraction of road centerlines.
-- **Overhead Object Detection:** Detecting small, arbitrary-oriented target objects (vehicles, shipping containers,
-  marine vessels, aircraft) viewed from nadir and off-nadir angles across vast spatial extents.
+- **Overhead <NoteLink to="object-detection">Object Detection</NoteLink>:** Detecting small, arbitrary-oriented target
+  objects (vehicles, shipping containers, marine vessels, aircraft) viewed from nadir and off-nadir angles across vast
+  spatial extents.
 - **Temporal & Seasonal Dynamics:** Multi-temporal repeat passes over identical geospatial coordinates, testing
   robustness against seasonal illumination shifts, cloud cover, and rapid land development.
 
@@ -49,7 +51,7 @@ The table below contrasts standard remote-sensing and Earth observation benchmar
 | **BigEarthNet** | Sentinel-2 (and Sentinel-1 SAR) | 12 bands ($10\text{--}60\text{ m}$) | 590,326 non-overlapping tiles across 10 European nations | Multi-label CORINE Land Cover (CLC) categories (19 or 43 classes) | Open (TU Berlin), GeoTIFF |
 | **SpaceNet (1–8)** | WorldView-2 / WorldView-3 ($0.3\text{--}0.5\text{ m}$) | 3-band RGB / 8-band multispectral | Dozens of global cities across 5 continents | Vector building footprint polygons, road routing graphs, flood mapping | Open (AWS Open Data / SpaceNet LLC) |
 | **xView** | WorldView-3 ($0.3\text{ m}$ GSD) | 3-band RGB pan-sharpened | 1,400 $\text{km}^2$ coverage, 1 million object instances | Oriented bounding boxes across 60 fine-grained object categories | Open with registration (DIU), GeoTIFF |
-| **fMoW (Functional Map of the World)** | Multi-sensor high-res satellite ($0.3\text{--}2.0\text{ m}$) | 3-band RGB + 8-band multispectral | $1\text{M}+$ temporal image crops across $200+$ countries | 63 functional facility/land use classes paired with temporal sequences | Open (IARPA), GeoTIFF / JSON |
+| **fMoW (Functional Map of the World)** | Multi-sensor high-res satellite ($0.3\text{--}2.0\text{ m}$) | 3-band RGB + 8-band multispectral | $1\text{M}+$ temporal image crops across $200+$ countries | 63 functional facility/land use classes paired with temporal sequences | Open (IARPA), GeoTIFF / <Gloss name="json" /> |
 
 ---
 
@@ -95,8 +97,8 @@ Created by the Defense Innovation Unit (DIU) and the National Geospatial-Intelli
   across complex scenes: cargo trucks, passenger vehicles, construction cranes, maritime vessels, railway cars, and
   shipping containers.
 - **Scale and Rarity:** Features an extreme long-tail class distribution and small target sizes (often fewer than
-  $20 \times 20$ pixels), testing multi-scale feature pyramid networks (FPNs) and vision transformers on small-object
-  detection.
+  $20 \times 20$ pixels), testing multi-scale <Gloss name="fpn">feature pyramid networks (FPNs)</Gloss> and
+  <Gloss name="vit">vision transformers</Gloss> on small-object detection.
 
 ### Functional Map of the World (fMoW)
 
@@ -106,7 +108,8 @@ Released by IARPA in 2018:
 - **Functional Ground Truth:** 63 functional categories categorizing not just physical structure (e.g., "building"), but
   societal function (e.g., hospital, water treatment plant, oil refinery, police station, primary school).
 - **Metadata Richness:** Every image includes sun azimuth, sun elevation, satellite view angle, and precise UTC capture
-  timestamps, fostering research into multi-temporal representation learning and seasonal domain adaptation.
+  timestamps, fostering research into multi-temporal <NoteLink to="representation-learning">representation
+  learning</NoteLink> and seasonal <NoteLink to="domain-adaptation">domain adaptation</NoteLink>.
 
 ---
 
@@ -126,7 +129,8 @@ Released by IARPA in 2018:
 
 ## Known problems
 
-1. **Spatial Autocorrelation and Geographic Data Leakage:** Satellite scenes exhibit strong spatial autocorrelation
+1. **<NoteLink to="spatial-features">Spatial Autocorrelation</NoteLink> and <NoteLink to="geospatial-data">Geographic
+   Data</NoteLink> Leakage:** Satellite scenes exhibit strong spatial autocorrelation
    (<NoteLink to="remote-sensing-imagery">remote sensing</NoteLink>): tiles cut from neighboring coordinates share
    identical soil compositions, road patterns, and atmospheric weather. Splitting datasets using uniform random tile
    sampling causes extreme test-set leakage. Rigorous benchmarks require strict geographic tiling or spatial blocking
@@ -136,6 +140,6 @@ Released by IARPA in 2018:
 3. **Resolution Mismatch Across Spectral Bands:** In multispectral platforms like Sentinel-2, RGB and NIR channels are
    captured at $10\text{ m}$ per pixel, red-edge and SWIR at $20\text{ m}$, and atmospheric bands at $60\text{ m}$.
    Models must employ channel-specific spatial upsampling or multi-resolution feature encoders.
-4. **Extreme Small-Object Scale:** Unlike ImageNet where objects dominate the central image frame, overhead objects in
-   xView and SpaceNet occupy tiny pixel fractions ($< 0.01\%$ of the scene), rendering standard computer vision anchors
-   ineffective without dedicated small-object heads.
+4. **Extreme Small-Object Scale:** Unlike <Gloss name="imagenet" /> where objects dominate the central image frame,
+   overhead objects in xView and SpaceNet occupy tiny pixel fractions ($< 0.01\%$ of the scene), rendering standard
+   computer vision anchors ineffective without dedicated small-object heads.

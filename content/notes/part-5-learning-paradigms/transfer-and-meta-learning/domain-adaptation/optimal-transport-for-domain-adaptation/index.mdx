@@ -30,10 +30,11 @@ and trains a classifier on the pairs $(\hat\xvec^s_i, y_i)$ <Cite id="courty2017
 A classifier trained on a source domain loses accuracy on a target domain whose input distribution differs, for example
 images from another camera or sensor data from another subject. Target labels are unavailable. The methods of
 <NoteLink to="feature-alignment-methods">feature alignment</NoteLink> match statistics of the two domains, such as
-kernel mean embeddings or covariances, and <NoteLink to="domain-adversarial-training">domain-adversarial
-training</NoteLink> learns features a domain classifier cannot separate. Neither says which source sample corresponds to
-which target sample. When the shift is a translation or a change of scale, optimal transport with a squared-distance
-cost recovers that correspondence directly.
+<NoteLink to="maximum-mean-discrepancy">kernel mean embeddings</NoteLink> or covariances, and
+<NoteLink to="domain-adversarial-training">domain-adversarial training</NoteLink> learns features a
+<NoteLink to="density-ratio-by-classification">domain classifier</NoteLink> cannot separate. Neither says which source
+sample corresponds to which target sample. When the shift is a translation or a change of scale, optimal transport with
+a squared-distance cost recovers that correspondence directly.
 
 ## Mechanism
 
@@ -91,15 +92,18 @@ the same idea to minibatches with a deep feature extractor <Cite id="damodaran20
   <Cite id="cuturi2013" />. Class regularisation multiplies this by the number of majorisation steps.
 - **Memory.** The cost matrix has $nm$ entries, which limits full-batch methods to moderate sample sizes.
   Minibatch variants such as DeepJDOT trade exactness of the plan for scale.
-- **Software.** POT implements the regularised mappings and their out-of-sample extensions <Cite id="flamary2021" />.
+- **Software.** POT implements the regularised mappings and
+  their <NoteLink to="transductive-and-inductive-learning">out-of-sample extensions</NoteLink>
+  <Cite id="flamary2021" />.
 
 ## Trade-offs
 
 - **Assumes a transport-like shift.** The method works when the target is a deformation of the source that moves
   nearby points to nearby points. If classes swap places, the cheapest plan matches the wrong classes.
 - **Label proportions.** Balanced transport requires the plan to move all source mass onto all target mass. If class
-  proportions differ between domains (label shift), mass of an over-represented source class is forced onto another
-  class. <NoteLink to="unbalanced-and-partial-transport">Unbalanced and partial transport</NoteLink> relax this.
+  proportions differ between domains (<NoteLink to="label-shift-and-target-shift">label shift</NoteLink>), mass of an
+  over-represented source class is forced onto another class. <NoteLink to="unbalanced-and-partial-transport">Unbalanced
+  and partial transport</NoteLink> relax this.
 - **Compared with moment matching.** Matching covariances or kernel mean embeddings is cheaper and scales to
   minibatches of deep features. Transport uses the whole distribution and a per-sample correspondence.
 

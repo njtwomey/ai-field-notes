@@ -21,10 +21,10 @@ irregular gravitational shape with a reference ellipsoid of semi-major axis $a$ 
 two-dimensional planar Cartesian coordinates <Cite id="snyder1987" />.
 </Definition>
 
-In spatial machine learning and spatial data engineering, treating latitude and longitude as unprojected Euclidean
-$(x, y)$ coordinates introduces catastrophic geometric distortion: a degree of longitude shrinks towards zero at the
-poles, violating uniform distance assumptions in convolution kernels, nearest-neighbor graphs, and clustering algorithms
-<Cite id="vincenty1975" />.
+In spatial machine learning and <NoteLink to="geospatial-data">spatial data</NoteLink> engineering, treating latitude
+and longitude as unprojected Euclidean $(x, y)$ coordinates introduces catastrophic geometric distortion: a degree of
+longitude shrinks towards zero at the poles, violating uniform distance assumptions in convolution kernels,
+nearest-neighbor graphs, and clustering algorithms <Cite id="vincenty1975" />.
 
 <CrsVisualizer client:load />
 
@@ -87,8 +87,9 @@ k = \sec \phi = \frac{1}{\cos \phi} \implies \text{Area Inflation Factor } k^2 =
 $$
 
 At $\phi = 60^\circ$ (e.g. Scandinavia, Canada), surface areas are exaggerated by $k^2 = 4\times$; at $\phi = 75^\circ$
-(Greenland), areas are inflated by $k^2 \approx 15\times$. Training convolutional networks on raw Web Mercator satellite
-tiles without reprojecting introduces severe latitude-dependent spatial scale bias.
+(Greenland), areas are inflated by $k^2 \approx 15\times$. Training <NoteLink to="convolutional-networks">convolutional
+networks</NoteLink> on raw Web Mercator satellite tiles without reprojecting introduces severe latitude-dependent
+spatial scale bias.
 
 ### Universal Transverse Mercator (UTM)
 
@@ -101,7 +102,8 @@ k(x) \approx k_0 \left( 1 + \frac{x^2}{2 R^2} \right)
 $$
 
 Across the entire $6^\circ$ width, scale variation is constrained between $0.9996$ and $1.0004$ ($< 0.04\%$ distortion),
-making UTM the gold standard for regional computer vision, robotics, and cadastral spatial modeling.
+making UTM the gold standard for regional <NoteLink to="computer-vision">computer vision</NoteLink>, robotics, and
+cadastral spatial modeling.
 
 ---
 

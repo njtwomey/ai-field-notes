@@ -14,10 +14,10 @@ updated: 2026-10-12
 import { ProjectionForExplorationVisualizer } from './ProjectionForExplorationVisualizer'
 
 <Definition>
-**Projections for exploration** are dimensionality reduction transformations that map high-dimensional feature vectors
-$\mathbf{x} \in \mathbb{R}^D$ into low-dimensional visual representations $\mathbf{z} \in \mathbb{R}^2$ or
-$\mathbb{R}^3$. They balance global Euclidean variance against local topological neighborhood structures to reveal
-latent clusters, manifold geometries, and anomalies.
+**Projections for exploration** are <NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink>
+transformations that map high-dimensional feature vectors $\mathbf{x} \in \mathbb{R}^D$ into low-dimensional visual
+representations $\mathbf{z} \in \mathbb{R}^2$ or $\mathbb{R}^3$. They balance global Euclidean variance against local
+topological neighborhood structures to reveal latent clusters, manifold geometries, and anomalies.
 </Definition>
 
 Modern machine learning datasets frequently span hundreds or thousands of feature dimensions, from tabular embeddings
@@ -31,11 +31,12 @@ trade-offs leads to severe misdiagnoses <Cite id="vandermaaten2008, wattenberg20
 
 ## Linear projections: PCA and metric MDS
 
-The most transparent dimensionality reduction approaches are linear orthogonal projections.
+The most transparent dimensionality reduction approaches are linear <NoteLink to="orthogonal-projection">orthogonal
+projections</NoteLink>.
 
 ### Principal Component Analysis (PCA)
 
-PCA identifies an orthogonal coordinate system where successive axes maximize explained sample variance
+<Gloss name="pca" /> identifies an orthogonal coordinate system where successive axes maximize explained sample variance
 <Cite id="pearson1901" />:
 
 $$
@@ -48,8 +49,8 @@ $\mathbf{W} \in \mathbb{R}^{D \times 2}$ contains the leading eigenvectors of co
 - **Strengths**: Deterministic, computationally fast ($O(N D^2 + D^3)$), and globally faithful to Euclidean distances.
   If two points are distant in PCA space, they are guaranteed to be distant in original space.
 - **Fundamental limitation**: PCA cannot unfold non-linear manifolds. If high-dimensional data lies along a curved
-  manifold (such as a Swiss roll or concentric hyperspheres), PCA flattens the manifold, collapsing distinct topological
-  structures into overlapping clusters.
+  manifold (such as a <NoteLink to="toy-and-synthetic-datasets">Swiss roll</NoteLink> or concentric hyperspheres), PCA
+  flattens the manifold, collapsing distinct topological structures into overlapping clusters.
 
 | Projection Paradigm | Optimization Objective | Geometric Preservation | Primary Failure Mode |
 | :--- | :--- | :--- | :--- |
@@ -62,8 +63,9 @@ When data resides on complex non-linear sub-manifolds, non-linear neighbor-prese
 
 ### t-SNE and the crowding problem
 
-t-Distributed Stochastic Neighbor Embedding (t-SNE) converts Euclidean distances into conditional probabilities
-<Cite id="vandermaaten2008" />. In the high-dimensional space $\mathbb{R}^D$:
+<NoteLink to="t-distributed-stochastic-neighbour-embedding">t-Distributed Stochastic Neighbor Embedding</NoteLink>
+(t-SNE) converts Euclidean distances into conditional probabilities <Cite id="vandermaaten2008" />. In the
+high-dimensional space $\mathbb{R}^D$:
 
 $$
 p_{j|i} = \frac{\exp(-\|\mathbf{x}_i - \mathbf{x}_j\|^2 / 2\sigma_i^2)}{\sum_{k \neq i} \exp(-\|\mathbf{x}_i - \mathbf{x}_k\|^2 / 2\sigma_i^2)}, \quad p_{ij} = \frac{p_{j|i} + p_{i|j}}{2N}
@@ -71,14 +73,15 @@ $$
 
 Where bandwidth $\sigma_i$ is determined by a user-specified **perplexity** parameter $\mathcal{P} = 2^{H(P_i)}$.
 
-In the low-dimensional map $\mathbb{R}^2$, pairwise similarity uses a heavy-tailed Student-$t$ distribution (Cauchy
-distribution with 1 degree of freedom):
+In the low-dimensional map $\mathbb{R}^2$, pairwise similarity uses a heavy-tailed Student-$t$ distribution
+(<NoteLink to="cauchy-distribution">Cauchy distribution</NoteLink> with 1 degree of freedom):
 
 $$
 q_{ij} = \frac{(1 + \|\mathbf{z}_i - \mathbf{z}_j\|^2)^{-1}}{\sum_{k \neq l} (1 + \|\mathbf{z}_k - \mathbf{z}_l\|^2)^{-1}}
 $$
 
-t-SNE minimizes Kullback-Leibler divergence via gradient descent:
+t-SNE minimizes <Gloss name="kl">Kullback-Leibler divergence</Gloss> via <NoteLink to="gradient-descent">gradient
+descent</NoteLink>:
 
 $$
 \mathcal{L}_{\text{t-SNE}} = \text{KL}(P \parallel Q) = \sum_{i \neq j} p_{ij} \ln \left(\frac{p_{ij}}{q_{ij}}\right)
@@ -91,9 +94,10 @@ forming distinct visual cluster islands <Cite id="vandermaaten2008" />.
 
 ### UMAP: Riemannian geometry and simplicial sets
 
-Uniform Manifold Approximation and Projection (UMAP) models high-dimensional data as a fuzzy simplicial set on a
-Riemannian manifold <Cite id="mcinnes2018" />. By using approximate nearest-neighbor descent ($O(N \log N)$), UMAP
-scales to millions of samples and better preserves semi-global cluster continuity compared to t-SNE.
+Uniform Manifold Approximation and Projection (UMAP) models high-dimensional data as a
+<NoteLink to="uniform-manifold-approximation-and-projection">fuzzy simplicial set</NoteLink> on a Riemannian manifold
+<Cite id="mcinnes2018" />. By using approximate nearest-neighbor descent ($O(N \log N)$), UMAP scales to millions of
+samples and better preserves semi-global cluster continuity compared to t-SNE.
 
 ## What each technique preserves and distorts
 
@@ -102,7 +106,7 @@ Understanding projection trade-offs is critical to prevent false conclusions:
 | Projection Algorithm | Preserved Geometry | Distorted Geometry | Primary Hyperparameters |
 | :--- | :--- | :--- | :--- |
 | **PCA** <Cite id="pearson1901" /> | Global variance, linear metric distances | Non-linear manifold curvature, local cluster sub-structure | Number of components |
-| **t-SNE** <Cite id="vandermaaten2008" /> | Local topological neighborhoods ($k$-nearest neighbors) | Global inter-cluster distances, cluster sizes/densities | Perplexity $\mathcal{P} \in [5, 50]$, learning rate |
+| **t-SNE** <Cite id="vandermaaten2008" /> | Local topological neighborhoods ($k$-nearest neighbors) | Global inter-cluster distances, cluster sizes/densities | Perplexity $\mathcal{P} \in [5, 50]$, <Gloss name="learning-rate">learning rate</Gloss> |
 | **UMAP** <Cite id="mcinnes2018" /> | Local connectivity, semi-global topological continuum | Absolute Euclidean scale and density equivalence | `n_neighbors` $\in [15, 50]$, `min_dist` $\in [0.1, 0.5]$ |
 
 ### Common misinterpretations of t-SNE
@@ -137,13 +141,14 @@ must be verified against original high-dimensional coordinates $\mathbb{R}^D$:
    to points in the nearest neighboring cluster, evaluated in $\mathbb{R}^D$. If $s(i) \le 0$, the visual cluster is a
    2D projection artifact.
 2. **Supervised cross-validation probe**: Label points according to their visual 2D cluster assignments
-   ($y_i \in \{1, \dots, K\}$). Train a simple classifier (e.g., Logistic Regression or shallow decision tree) on
-   original $\mathbb{R}^D$ features using 5-fold cross-validation. If holdout cross-validation accuracy matches random
-   chance ($\approx 1/K$), the clusters do not exist in original feature space.
+   ($y_i \in \{1, \dots, K\}$). Train a simple classifier (e.g., <NoteLink to="logistic-regression">Logistic
+   Regression</NoteLink> or shallow <NoteLink to="decision-tree">decision tree</NoteLink>) on original $\mathbb{R}^D$
+   features using 5-fold cross-validation. If holdout cross-validation accuracy matches random chance ($\approx 1/K$),
+   the clusters do not exist in original feature space.
 
 ## Diagnostic checklist
 
-To deploy projections responsibly during exploratory data analysis:
+To deploy projections responsibly during <NoteLink to="exploratory-data-analysis">exploratory data analysis</NoteLink>:
 
 1. **Start with PCA**: Compute PCA first to establish an interpretable linear baseline and measure explained variance
    ratios <Cite id="pearson1901" />.

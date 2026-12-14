@@ -30,8 +30,8 @@ the target risk weights the same pointwise losses differently, by where the targ
 contains the true regression function, the difference does not matter: the unweighted fit converges to the truth
 wherever the source has support, and the truth is right for every input distribution. If the model is **misspecified**,
 the best approximation depends on the input distribution, and the fit that is best for the source is not the best for
-the target <Cite id="shimodaira2000" />. Linear models of curved functions, and any model regularised enough to
-underfit, are in this position.
+the target <Cite id="shimodaira2000" />. <NoteLink to="linear-models">Linear models</NoteLink> of curved functions, and
+any model regularised enough to underfit, are in this position.
 
 ## Mechanism
 
@@ -116,9 +116,10 @@ $$
 \max_{\alphavec \ge \zeros} \frac{1}{n_t} \sum_{j=1}^{n_t} \log \sum_l \alpha_l \psi_l(\xvec'_j) \quad \text{subject to}
 \quad \frac{1}{n_s} \sum_{i=1}^{n_s} \sum_l \alpha_l \psi_l(\xvec_i) = 1 .
 $$
-Because it has an objective on held-out target points, the kernel width can be chosen by likelihood cross-validation,
-which kernel mean matching lacks. Least-squares importance fitting (uLSIF) fits the same model by minimising the squared
-error $\expect_S\brack{(\hat w - w)^2}$, which has a closed-form solution <Cite id="kanamori2009ulsif" />.
+Because it has an objective on held-out target points, the kernel width can be chosen by
+<NoteLink to="bandwidth-selection">likelihood cross-validation</NoteLink>, which kernel mean matching lacks.
+Least-squares importance fitting (<Gloss name="ulsif" />) fits the same model by minimising the squared error
+$\expect_S\brack{(\hat w - w)^2}$, which has a closed-form solution <Cite id="kanamori2009ulsif" />.
 
 ### A domain classifier
 
@@ -130,8 +131,9 @@ w(\xvec) = \frac{p_T(\xvec)}{p_S(\xvec)} = \frac{n_s}{n_t} \cdot \frac{p(d = 1 \
 $$
 For <NoteLink to="logistic-regression" /> the odds are $\exp(\thetavec\transpose \xvec)$, so the weight is an
 exponential in the classifier's score <Cite id="bickel2009" />. The same classifier also measures the divergence between
-the domains (see <NoteLink to="domain-adaptation-theory" />). The figure below uses a logistic domain classifier with
-quadratic features, which can represent the ratio of two Gaussians exactly.
+the domains (see <NoteLink to="domain-adaptation-theory" />). The figure below uses a logistic
+<NoteLink to="density-ratio-by-classification">domain classifier</NoteLink> with quadratic features, which can represent
+the ratio of two Gaussians exactly.
 
 <DomainShiftDemo initial={[0.5, 0.2]} />
 

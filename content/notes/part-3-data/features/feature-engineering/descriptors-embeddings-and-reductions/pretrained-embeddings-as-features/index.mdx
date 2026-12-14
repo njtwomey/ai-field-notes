@@ -29,25 +29,28 @@ $\tilde{\mathbf{x}} = [\mathbf{u}^\top, \mathbf{z}^\top]^\top \in \mathbb{R}^{P 
 
 ## Frozen encoders and representation transfer
 
-In industrial machine learning, tabular datasets frequently include unstructured attributes: product descriptions, user
-reviews, medical clinical notes, or listing photographs. Rather than training complex multimodal architectures
-end-to-end, standard production systems decouple representation extraction from tabular modeling:
+In industrial machine learning, tabular datasets frequently
+include unstructured attributes: product descriptions, user reviews, medical clinical notes, or listing photographs.
+Rather than training complex multimodal architectures end-to-end, standard production systems decouple representation
+extraction from tabular modeling:
 
 1. **Decoupled compute**: Fine-tuning a 300M-parameter transformer end-to-end alongside tabular gradient-boosted trees
-   requires distributed GPU infrastructure and orders of magnitude more compute. Using a frozen encoder allows features
-   to be precomputed once offline and cached in a feature store.
+   requires distributed <Gloss name="gpu" /> infrastructure and orders of magnitude more compute. Using a frozen encoder
+   allows features to be precomputed once offline and cached in a <NoteLink to="feature-stores">feature
+   store</NoteLink>.
 2. **Prevention of catastrophic forgetting**: When fine-tuning on a small tabular dataset ($N < 10{,}000$), deep models
    easily overfit or destroy pretrained semantic representations. Freezing weights preserves broad semantic
    generalization.
-3. **Model lifecycle independence**: The feature engineering pipeline treats the encoder as a deterministic mathematical
-   function, allowing downstream models (LightGBM, XGBoost, CatBoost, or Ridge regression) to be retrained rapidly on
-   updated target labels without rerunning neural backpropagation.
+3. **Model lifecycle independence**: The <NoteLink to="feature-engineering">feature engineering</NoteLink> pipeline
+   treats the encoder as a deterministic mathematical function, allowing downstream models (LightGBM,
+   <Gloss name="xgboost" />, CatBoost, or <NoteLink to="ridge-regression">Ridge regression</NoteLink>) to be retrained
+   rapidly on updated target labels without rerunning neural backpropagation.
 
 ## Multimodal feature columns
 
 ### Text columns
 Raw text strings (e.g., job titles, error logs, product summaries) are passed through bidirectional transformers such as
-BERT <Cite id="devlin2019" /> or Sentence-BERT <Cite id="reimers2019" />:
+<Gloss name="bert" /> <Cite id="devlin2019" /> or Sentence-BERT <Cite id="reimers2019" />:
 
 - **Pooling strategies**: For a sequence of token representations $\mathbf{h}_1, \dots, \mathbf{h}_T \in \mathbb{R}^D$,
   features are extracted either via the classification token $\mathbf{z} = \mathbf{h}_{\text{[CLS]}}$ or through mean
@@ -69,9 +72,9 @@ BERT <Cite id="devlin2019" /> or Sentence-BERT <Cite id="reimers2019" />:
   ($\langle \tilde{\mathbf{z}}_i, \tilde{\mathbf{z}}_j \rangle = \cos \theta_{ij}$).
 
 ### Image and audio columns
-- **Visual encoders**: Images are processed using pretrained Vision Transformers (ViT) or contrastive vision-language
-  backbones such as CLIP <Cite id="radford2021" />. The penultimate projection layer produces dense semantic vectors
-  capturing object types, scene layout, and aesthetic style.
+- **Visual encoders**: Images are processed using pretrained <Gloss name="vit">Vision Transformers (ViT)</Gloss> or
+  contrastive vision-language backbones such as <Gloss name="clip" /> <Cite id="radford2021" />. The penultimate
+  projection layer produces dense semantic vectors capturing object types, scene layout, and aesthetic style.
 - **Audio embeddings**: Raw waveforms or log-mel spectrograms are encoded using contrastive audio representations (CLAP)
   or audio spectrogram transformers, yielding representations invariant to background noise and minor acoustic shifts.
 
@@ -82,9 +85,10 @@ XGBoost or LightGBM:
 
 - **Split search complexity**: Tree construction requires sorting and evaluating histogram split candidates across every
   feature. Adding $768$ dense continuous variables multiplies tree training time by an order of magnitude.
-- **Curse of dimensionality and axis-aligned splits**: Decision trees partition feature space using orthogonal,
-  axis-aligned cuts. Dense embeddings represent semantic concepts across non-aligned linear combinations of dimensions.
-  Greedy axis-aligned splits require deep trees to isolate semantic clusters, increasing risk of leaf-node overfitting.
+- **Curse of dimensionality and axis-aligned splits**: <NoteLink to="decision-tree">Decision trees</NoteLink> partition
+  feature space using orthogonal, axis-aligned cuts. Dense embeddings represent semantic concepts across non-aligned
+  linear combinations of dimensions. Greedy axis-aligned splits require deep trees to isolate semantic clusters,
+  increasing risk of leaf-node overfitting.
 
 To alleviate this, embeddings are compressed into lower-dimensional representations ($d \ll D$, typically
 $d \in [16, 64]$) before downstream ingestion:
@@ -131,11 +135,12 @@ The most hazardous failure mode in production systems using pretrained embedding
 ## Pitfalls and failure modes
 
 1. **Serving latency mismatch**: Tabular tree models evaluate inference in microseconds ($< 1$ ms). In contrast,
-   executing a 12-layer transformer forward pass to extract embeddings takes tens of milliseconds on CPU. Serving
-   embeddings online requires precomputation or dedicated GPU acceleration.
-2. **Domain mismatch and modality collapse**: Foundation models trained on general web text may produce degenerate,
-   clustered embeddings when applied to highly specialized technical domains (e.g., genomic sequences or assembly code),
-   losing critical discriminatory variance.
+   executing a 12-layer <NoteLink to="transformer-layer-by-layer">transformer forward pass</NoteLink> to extract
+   embeddings takes tens of milliseconds on <Gloss name="cpu" />. Serving embeddings online requires precomputation or
+   dedicated GPU acceleration.
+2. **Domain mismatch and modality collapse**: <NoteLink to="foundation-models">Foundation models</NoteLink> trained on
+   general web text may produce degenerate, clustered embeddings when applied to highly specialized technical domains
+   (e.g., genomic sequences or assembly code), losing critical discriminatory variance.
 3. **Missing value handling**: When an unstructured field is null, passing an empty string `""` produces a non-zero
    semantic embedding (the embedding of empty whitespace), which the downstream model may misinterpret as a meaningful
    semantic vector. Explicitly mask or indicate missingness with a dedicated binary flag.

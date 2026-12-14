@@ -31,11 +31,11 @@ it by a staircase. Each step costs a split, and a finer staircase needs more spl
 leaf. A single test $\wvec\transpose\xvec \le t$ with $\wvec$ perpendicular to the line reproduces it exactly.
 
 The price of oblique splits is the search. An axis-aligned split has $d$ features and at most $n - 1$ useful thresholds
-per feature, so exhaustive search is cheap. An oblique split has a continuous direction $\wvec$ to choose as well, and
-the training error of a split is a step function of $\wvec$, with zero gradient almost everywhere. Oblique tree
-algorithms therefore search heuristically: CART's linear-combination splits adjust one coefficient at a time
-<Cite id="breiman1984" />, OC1 combines such coordinate moves with random perturbations to escape local optima
-<Cite id="murthy1994" />, and a simple recipe fits a linear classifier, such as a
+per feature, so exhaustive search is cheap. An oblique split has a
+continuous direction $\wvec$ to choose as well, and the training error of a split is a step function of $\wvec$, with
+zero gradient almost everywhere. Oblique tree algorithms therefore search heuristically: CART's linear-combination
+splits adjust one coefficient at a time <Cite id="breiman1984" />, OC1 combines such coordinate moves with random
+perturbations to escape local optima <Cite id="murthy1994" />, and a simple recipe fits a linear classifier, such as a
 <NoteLink to="logistic-regression">logistic regression</NoteLink>, to the points at a node and splits on its boundary.
 
 Soft trees remove the step function. With a probability of going right that varies smoothly with $\wvec$ and $t$, the

@@ -34,9 +34,10 @@ interpolating solutions it returns, and how the structure of the data lets that 
 ## Main ideas
 
 **Error splits into bias, variance and noise.** For <NoteLink to="regression-losses">squared loss</NoteLink>, the
-expected test error at an input is the noise variance plus the squared distance of the average predictor from the truth
-plus the spread of the predictors around their average. Rigid procedures have high bias, flexible ones high variance
-(<NoteLink to="bias-variance-decomposition">bias–variance decomposition</NoteLink>).
+<NoteLink to="what-cross-validation-estimates">expected test error</NoteLink> at an input is the noise variance plus the
+squared distance of the average predictor from the truth plus the spread of the predictors around their average. Rigid
+procedures have high bias, flexible ones high variance (<NoteLink to="bias-variance-decomposition">bias–variance
+decomposition</NoteLink>).
 
 **Test error can fall again past the interpolation threshold.** As the number of parameters $p$ passes the number of
 examples $n$, the minimum-norm least-squares fit's test error peaks and then decreases, because more parameters allow
@@ -53,10 +54,10 @@ regression</NoteLink> has near-optimal risk when the input covariance has a few 
 many small ones that absorb the noise. Two effective ranks of the covariance decide the question exactly
 (<NoteLink to="benign-overfitting">benign overfitting</NoteLink>).
 
-**Wide networks behave like kernels.** In the infinite-width limit with the NTK scaling, a network's parameter
-gradients act as fixed features, and training on squared loss is kernel regression with the
-<NoteLink to="neural-tangent-kernel">neural tangent kernel</NoteLink>. The limit learns no features, which practical
-networks do, so it explains part of deep learning, not all of it.
+**Wide networks behave like kernels.** In the infinite-width limit with the NTK scaling, a network's parameter gradients
+act as fixed features, and training on squared loss is <NoteLink to="kernel-regression">kernel regression</NoteLink>
+with the <NoteLink to="neural-tangent-kernel">neural tangent kernel</NoteLink>. The limit learns no features, which
+practical networks do, so it explains part of deep learning, not all of it.
 
 **The geometry of the minimum and the limits of bounds.** <NoteLink to="flat-minima-and-sharpness">Flat
 minima</NoteLink> admit broad <NoteLink to="pac-bayes-bounds">PAC-Bayes</NoteLink> posteriors and correlate with

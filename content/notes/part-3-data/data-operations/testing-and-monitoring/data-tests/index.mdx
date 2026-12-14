@@ -21,23 +21,26 @@ execute actively at build and ingest time, failing fast and aborting pipelines b
 machine learning models <Cite id="sculley2015" />.
 </Definition>
 
-In conventional software development, unit tests exercise code logic against expected input-output contracts. In machine
-learning engineering, code may be completely bug-free while the data it consumes violates silent mathematical
-assumptions—such as Cartesian row inflation, train-test contamination, or floating-point rounding drift. Establishing
+In conventional software development, unit tests exercise code logic against expected input-output contracts. In
+<NoteLink to="machine-learning-engineering">machine learning engineering</NoteLink>, code may be completely bug-free
+while the data it consumes violates silent mathematical assumptions—such as Cartesian row inflation,
+<NoteLink to="data-leakage">train-test contamination</NoteLink>, or floating-point rounding drift. Establishing
 automated data test suites is the primary defense against technical debt in machine learning pipelines.
 
 <DataTestsVisualizer />
 
 ## Unit tests for transforms
 
-Feature engineering pipelines apply complex mathematical and string transformations to raw variables. Transform
-functions must be unit-tested against deterministic edge cases:
+<NoteLink to="feature-engineering">Feature engineering</NoteLink> pipelines apply complex mathematical and string
+transformations to raw variables. Transform functions must be unit-tested against deterministic edge cases:
 
 1. **Numerical stability tests:**
-   - **Division by zero:** Verifying that ratio features (e.g., click-through rates or loan-to-value ratios) gracefully
-     yield designated sentinel values or zeros when the denominator is zero.
-   - **Non-finite outputs:** Asserting that logarithms (`log1p`), power transforms, and square roots handle zero,
-     negative inputs, and extreme magnitudes without generating `NaN`, `+Inf`, or `-Inf`.
+   - **Division by zero:** Verifying that ratio features (e.g., <Gloss name="click-through-rate">click-through
+     rates</Gloss> or loan-to-value ratios) gracefully yield designated
+     <NoteLink to="parsing-and-type-inference">sentinel values</NoteLink> or zeros when the denominator is zero.
+   - **Non-finite outputs:** Asserting that logarithms (`log1p`), <NoteLink to="power-transforms">power
+     transforms</NoteLink>, and square roots handle zero, negative inputs, and extreme magnitudes without generating
+     `NaN`, `+Inf`, or `-Inf`.
    - **Out-of-range bounds:** Verifying that scaling transformers (such as MinMax scalers or probability calibrators)
      map extreme outliers to expected clipping boundaries.
 2. **Text and string normalization:**
@@ -122,7 +125,8 @@ records paired with verified, pre-computed feature representations.
 - **Exact floating-point equality checks:** Asserting strict bitwise equality (`a == b`) on floating-point feature
   vectors across diverse hardware architectures; tests should evaluate bounded tolerances using
   `assert_allclose(a, b, atol=1e-5)` to prevent flaky CI failures.
-- **Running split-overlap tests post-hoc:** Executing leakage audits only after an expensive distributed training run
-  has completed, rather than enforcing assertions as blocking pipeline pre-conditions.
+- **Running split-overlap tests post-hoc:** Executing <NoteLink to="detecting-leakage">leakage audits</NoteLink> only
+  after an expensive distributed training run has completed, rather than enforcing assertions as blocking pipeline
+  pre-conditions.
 - **Neglecting to update golden samples deliberately:** Allowing golden sample tests to fail and casually updating the
   golden baseline without investigating the root cause of the numerical discrepancy.

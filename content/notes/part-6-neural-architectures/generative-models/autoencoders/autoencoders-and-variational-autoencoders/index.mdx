@@ -38,8 +38,9 @@ data, so the linear autoencoder recovers <NoteLink to="principal-component-analy
 curved low-dimensional structure.
 
 **Regularisation replaces the bottleneck.** <NoteLink to="regularised-autoencoders" /> learn useful codes even when the
-code is as wide as the input. A denoising autoencoder reconstructs clean inputs from corrupted ones, a sparse
-autoencoder penalises active code units, and a contractive autoencoder penalises the encoder's Jacobian.
+code is as wide as the input. A denoising autoencoder reconstructs clean inputs from corrupted ones, a
+<Gloss name="sae">sparse autoencoder</Gloss> penalises active code units, and a contractive autoencoder penalises the
+encoder's Jacobian.
 
 **A probabilistic code makes a generative model.** The <NoteLink to="variational-autoencoder" /> pairs a decoder
 $p_{\thetavec}(\xvec \mid \zvec)$ and a prior $p(\zvec)$ with an encoder $q_{\phivec}(\zvec \mid \xvec)$. It maximises
@@ -71,5 +72,5 @@ it. The discrete line runs from the <NoteLink to="vector-quantised-variational-a
 The notes assume the <NoteLink to="multilayer-perceptron" />, the <NoteLink to="kullback-leibler-divergence" /> and, for
 the VAE, the <NoteLink to="evidence-lower-bound" /> and the <NoteLink to="reparameterisation-trick" />.
 <NoteLink to="deep-generative-models" /> compares VAEs with flows, <Gloss name="gan" plural />, autoregressive and
-diffusion models. Representation learning without reconstruction, through contrastive and masked objectives, is in
-<NoteLink to="representation-learning" />.
+<NoteLink to="diffusion-models">diffusion models</NoteLink>. Representation learning without reconstruction, through
+contrastive and masked objectives, is in <NoteLink to="representation-learning" />.

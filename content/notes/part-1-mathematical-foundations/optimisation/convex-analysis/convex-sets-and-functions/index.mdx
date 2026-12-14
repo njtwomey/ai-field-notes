@@ -49,7 +49,8 @@ convex.
 Convex sets:
 
 - A **hyperplane** $\set{\xvec : \avec^\top\xvec = b}$ and a **halfspace** $\set{\xvec : \avec^\top\xvec \le b}$.
-- A **norm ball** $\set{\xvec : \norm{\xvec} \le r}$, for any norm. The triangle inequality gives
+- A **norm ball** $\set{\xvec : \norm{\xvec} \le r}$, for any norm. The
+  <NoteLink to="metric-spaces-and-geodesics">triangle inequality</NoteLink> gives
   $\norm{\theta\xvec + (1-\theta)\yvec} \le \theta\norm{\xvec} + (1-\theta)\norm{\yvec} \le r$.
 - A **polyhedron** $\set{\xvec : \Amat\xvec \le \bvec}$, the intersection of finitely many halfspaces.
 - The **probability simplex** $\set{\xvec : \xvec \ge \zeros, \ones^\top\xvec = 1}$.
@@ -132,10 +133,10 @@ f(\yvec) \ge f(\xvec) + \nabla f(\xvec)^\top(\yvec - \xvec) + \tfrac{\mu}{2}\nor
 $$
 
 and, for twice-differentiable $f$, $\nabla^2 f(\xvec) \succeq \mu\Imat$. A strongly convex function has a quadratic
-lower bound around every point. It therefore has exactly one minimiser, and its suboptimality controls the distance
-to it: $f(\xvec) - f(\xvec^*) \ge \tfrac{\mu}{2}\norm{\xvec - \xvec^*}^2$ <Cite id="nesterov2004" />. The ratio of
-the largest to the smallest curvature, $\kappa = L/\mu$, sets the speed of first-order methods (see
-<NoteLink to="convergence-of-gradient-descent">convergence of gradient descent</NoteLink>).
+lower bound around every point. It therefore has exactly one minimiser, and its suboptimality controls the distance to
+it: $f(\xvec) - f(\xvec^*) \ge \tfrac{\mu}{2}\norm{\xvec - \xvec^*}^2$ <Cite id="nesterov2004" />. The ratio of the
+largest to the smallest curvature, $\kappa = L/\mu$, sets the speed of <NoteLink to="first-order-methods">first-order
+methods</NoteLink> (see <NoteLink to="convergence-of-gradient-descent">convergence of gradient descent</NoteLink>).
 
 ## Operations that preserve convexity
 

@@ -64,9 +64,10 @@ d_{\Hcal}(\Dcal, \Dcal') \le \hat{d}_{\Hcal}(U, U') + 4 \sqrt{\frac{d \log(2m) +
 $$
 <Cite id="bendavid2010" />.
 
-**Estimating it with a domain classifier.** Label every source input $0$ and every target input $1$, and train a
-classifier from $\Hcal$ to tell them apart. If $\Hcal$ is symmetric (it contains $1 - h$ whenever it contains $h$), the
-empirical divergence is determined by the best achievable error $\epsilon$ on this balanced problem:
+**Estimating it with a <NoteLink to="density-ratio-by-classification">domain classifier</NoteLink>.** Label every source
+input $0$ and every target input $1$, and train a classifier from $\Hcal$ to tell them apart. If $\Hcal$ is symmetric
+(it contains $1 - h$ whenever it contains $h$), the empirical divergence is determined by the best achievable error
+$\epsilon$ on this balanced problem:
 $$
 \hat{d}_{\Hcal}(U, U') = 2\paren{1 - 2\epsilon}.
 $$
@@ -77,9 +78,10 @@ $\Acal$-distance**; it approximates the divergence from below <Cite id="bendavid
 
 ## The symmetric difference class
 
-The bound needs a divergence for the class of disagreement regions. The **symmetric difference hypothesis class**
-$\Hcal\Delta\Hcal$ contains $g(\xvec) = h(\xvec) \oplus h'(\xvec)$ for all $h, h' \in \Hcal$, where $\oplus$ is
-exclusive or: $g$ is $1$ exactly where $h$ and $h'$ disagree. Its divergence is therefore
+The bound needs a divergence for the class of <NoteLink to="stream-based-active-learning">disagreement
+regions</NoteLink>. The **symmetric difference hypothesis class** $\Hcal\Delta\Hcal$ contains
+$g(\xvec) = h(\xvec) \oplus h'(\xvec)$ for all $h, h' \in \Hcal$, where $\oplus$ is exclusive or: $g$ is $1$ exactly
+where $h$ and $h'$ disagree. Its divergence is therefore
 $$
 d_{\Hcal\Delta\Hcal}(\Dcal_S, \Dcal_T) = 2 \sup_{h, h' \in \Hcal} \abs{R_S(h, h') - R_T(h, h')},
 $$

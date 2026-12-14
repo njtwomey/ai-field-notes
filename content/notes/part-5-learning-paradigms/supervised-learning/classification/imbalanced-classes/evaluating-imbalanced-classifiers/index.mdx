@@ -110,15 +110,16 @@ relative to the always-positive classifier so that the baseline is fixed <Cite i
 
 ### Comparing at the deployment prevalence
 
-A test set is often enriched with positives, or drawn at a different time, so its prevalence $\pi_{\text{test}}$
-differs from the deployment prevalence $\pi_{\text{dep}}$. The prevalence-invariant rates TPR and FPR estimated on the
-test set carry over. Precision does not, but it can be recomputed at $\pi_{\text{dep}}$ from them with the formula
-above. Two classifiers evaluated on test sets with different prevalences should be compared on TPR and FPR, or on
-precision recomputed at one common prevalence, never on raw precision, $F_1$ or average precision.
+A test set is often enriched with positives, or drawn at a different time, so its prevalence $\pi_{\text{test}}$ differs
+from the deployment prevalence $\pi_{\text{dep}}$. The prevalence-invariant rates TPR and FPR estimated on the test set
+carry over. Precision does not, but it can be recomputed at $\pi_{\text{dep}}$ from them with the formula above. Two
+classifiers evaluated on <NoteLink to="test-sets">test sets</NoteLink> with different prevalences should be compared on
+TPR and FPR, or on precision recomputed at one common prevalence, never on raw precision, $F_1$ or average precision.
 
 ### Protocol
 
-- **Stratify** train, validation and test splits by class, so that every fold contains positives.
+- **Stratify** <NoteLink to="train-validation-and-test-splits">train, validation and test splits</NoteLink> by class, so
+  that every fold contains positives.
 - **Count positives, not examples.** The <NoteLink to="standard-error">standard error</NoteLink> of a recall estimate
   from $n_1$ positives is $\sqrt{r(1 - r)/n_1}$. With 50 positives and recall 0.8, it is 0.057. Report
   <NoteLink to="metric-confidence-intervals">confidence intervals</NoteLink>.
@@ -146,8 +147,9 @@ precision 0.154 in a deployment with 1% positives.
 
 ## Assumptions
 
-- Prevalence invariance of TPR and FPR holds under label shift, when $p(\xvec \mid y)$ is the same in the test data and
-  the deployment. If the positives themselves change, no metric transfers.
+- Prevalence invariance of TPR and FPR holds under <NoteLink to="label-shift-and-target-shift">label shift</NoteLink>,
+  when $p(\xvec \mid y)$ is the same in the test data and the deployment. If the positives themselves change, no metric
+  transfers.
 
 ## Pitfalls
 

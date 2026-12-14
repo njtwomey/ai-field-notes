@@ -43,11 +43,11 @@ and **convolutional dictionary learning** also fits the filters, each constraine
 
 ## Intuition
 
-<NoteLink to="dictionary-learning">Dictionary learning</NoteLink> on a long signal cuts it into windows and learns
-atoms for the windows. The windows start wherever the cutting puts them, so one wave of the signal appears at every
-offset within a window. An atom has a fixed offset, so the dictionary spends atoms on the same wave at different
-offsets. On a synthetic electrocardiogram of 15 beats, a dictionary of 24 atoms of 32 samples, trained on windows that
-start every 8 samples and coded with 3 atoms per window, uses about 20 non-zero coefficients per beat.
+<NoteLink to="dictionary-learning">Dictionary learning</NoteLink> on a long signal cuts it into windows and learns atoms
+for the windows. The windows start wherever the cutting puts them, so one wave of the signal appears at every offset
+within a window. An atom has a fixed offset, so the dictionary spends atoms on the same wave at different offsets. On a
+synthetic <Gloss name="ecg">electrocardiogram</Gloss> of 15 beats, a dictionary of 24 atoms of 32 samples, trained on
+windows that start every 8 samples and coded with 3 atoms per window, uses about 20 non-zero coefficients per beat.
 
 Convolutional sparse coding removes the offset from the atom. A filter is placed by an activation, and an activation can
 sit at any sample, so a wave needs one filter however it falls. On the same trace, with a quarter of its beats ectopic,

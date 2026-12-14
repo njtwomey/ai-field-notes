@@ -34,8 +34,8 @@ x_{n+1} = r x_n (1 - x_n), \qquad r \in [0, 4].
 $$
 
 The fixed points satisfy $x^\ast = r x^\ast (1 - x^\ast)$, yielding:
-1. The extinction fixed point $x_0^\ast = 0$, with derivative $f'(0) = r$. It is stable for $0 \le r < 1$ and loses
-   stability at $r = 1$ in a transcritical bifurcation.
+1. The extinction fixed point $x_0^\ast = 0$, with <NoteLink to="derivative">derivative</NoteLink> $f'(0) = r$. It is
+   stable for $0 \le r < 1$ and loses stability at $r = 1$ in a transcritical bifurcation.
 2. The carrying capacity fixed point $x_1^\ast = 1 - \frac{1}{r}$, valid for $r \ge 1$. Its derivative is:
 $$
 f'\paren{1 - \frac{1}{r}} = r\paren{1 - 2\paren{1 - \frac{1}{r}}} = 2 - r.
@@ -108,12 +108,14 @@ $$
 - If $\lambda > 0$: Trajectories diverge exponentially. The map is chaotic, and long-term prediction is impossible
   despite complete deterministic determinism.
 
-For the logistic map at $r = 4$, the change of variables $x_n = \sin^2(\theta_n)$ conjugates the dynamics to the tent
-map, yielding an exact Lyapunov exponent $\lambda = \ln 2 \approx 0.693$.
+For the logistic map at $r = 4$, the change of variables
+$x_n = \sin^2(\theta_n)$ conjugates the dynamics to the tent map, yielding an exact Lyapunov exponent
+$\lambda = \ln 2 \approx 0.693$.
 
 ## Two-dimensional chaotic maps
 
-Coupled difference equations in the plane $\R^2$ exhibit rich geometric structures:
+Coupled <NoteLink to="difference-equations">difference equations</NoteLink> in the plane $\R^2$ exhibit rich geometric
+structures:
 
 <PlaneMaps />
 
@@ -128,7 +130,7 @@ y_{n+1} &= b x_n.
 \end{aligned}
 $$
 
-The Jacobian determinant is constant:
+The <NoteLink to="jacobian">Jacobian determinant</NoteLink> is constant:
 
 $$
 \det \Jmat = \det \begin{pmatrix} -2a x & 1 \\ b & 0 \end{pmatrix} = -b.

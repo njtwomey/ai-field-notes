@@ -15,8 +15,8 @@ import { HilbertSpectrumExplorer } from './HilbertSpectrumExplorer'
 
 <Definition>
 The **Hilbert–Huang transform** (HHT) is <NoteLink to="empirical-mode-decomposition">empirical mode
-decomposition</NoteLink> followed by Hilbert spectral analysis. Each intrinsic mode function (IMF) $c_j(t)$ is turned
-into its <NoteLink to="hilbert-transform">analytic signal</NoteLink>
+decomposition</NoteLink> followed by Hilbert <NoteLink to="spectral-estimation">spectral analysis</NoteLink>. Each
+intrinsic mode function (IMF) $c_j(t)$ is turned into its <NoteLink to="hilbert-transform">analytic signal</NoteLink>
 $z_j(t) = c_j(t) + i\,\mathcal{H}\{c_j\}(t) = a_j(t)\, e^{i\theta_j(t)}$, which gives an instantaneous amplitude
 $a_j(t)$ and an instantaneous frequency $\omega_j(t) = \theta_j'(t)$. The **Hilbert spectrum** $H(\omega, t)$ places the
 amplitude $a_j(t)$ at the point $(t, \omega_j(t))$ for every IMF and every time <Cite id="huang1998" />.
@@ -31,10 +31,10 @@ water wave with sharp crests and flat troughs, repeats with one period but is no
 represents it with harmonics at integer multiples of its frequency. The harmonics are real properties of the Fourier
 expansion, but they do not correspond to separate oscillations in the system.
 
-The <NoteLink to="short-time-fourier-transform">short-time Fourier transform</NoteLink> and wavelet transforms follow
-changes in time, but each of their atoms still has a fixed frequency within its window, so their resolution is bounded
-by the window. The HHT describes a signal as a small number of oscillations whose amplitude and frequency are
-functions of time, estimated at every sample.
+The <NoteLink to="short-time-fourier-transform">short-time Fourier transform</NoteLink> and
+<NoteLink to="wavelets">wavelet transforms</NoteLink> follow changes in time, but each of their atoms still has a fixed
+frequency within its window, so their resolution is bounded by the window. The HHT describes a signal as a small number
+of oscillations whose amplitude and frequency are functions of time, estimated at every sample.
 
 ## Mechanism
 

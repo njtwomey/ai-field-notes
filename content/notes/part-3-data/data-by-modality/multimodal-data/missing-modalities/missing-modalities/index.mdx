@@ -22,7 +22,8 @@ the data are prepared and presented as much as in the model.
 
 A video has no audio track. A patient has blood tests but no scan. A wearable's battery dies halfway through a day. A
 social-media user declines to share their location. Missing modalities arise from sensor limits, cost, privacy and data
-loss, and are the normal state of multimodal data collected outside the laboratory <Cite id="wu2024missing" />.
+loss, and are the normal state of <NoteLink to="multimodal-and-paired-data">multimodal data</NoteLink> collected outside
+the laboratory <Cite id="wu2024missing" />.
 
 A model trained only on complete examples learns to use its inputs jointly. When one input is absent at prediction, the
 model receives something it never saw in training, such as a vector of zeros, and its output can be worse than that of a
@@ -32,10 +33,10 @@ predicts the label easily, a jointly trained model leans on it and under-uses th
 ## Patterns of missingness
 
 Missingness of a whole modality follows the same mechanisms as missing values in a table (see
-<NoteLink to="missing-data-and-imputation">missing data and imputation</NoteLink>). It is missing completely at random
-when a file is lost by accident; at random given other inputs when a camera fails more often at night, which the
-timestamp records; and not at random when a doctor orders a scan because the patient looks ill. In the last case the
-absence of the scan is informative about the label.
+<NoteLink to="missing-data-and-imputation">missing data and imputation</NoteLink>). It is
+<NoteLink to="missingness-mechanisms">missing completely at random</NoteLink> when a file is lost by accident; at random
+given other inputs when a camera fails more often at night, which the timestamp records; and not at random when a doctor
+orders a scan because the patient looks ill. In the last case the absence of the scan is informative about the label.
 
 A dataset's missingness is described by its patterns, the sets of modalities present, and their frequencies. Three
 modalities give up to seven non-empty patterns. Recording, for each example, a presence indicator per modality keeps
@@ -56,9 +57,10 @@ There are four main ways to use incomplete training data.
   modalities present, for example with an autoencoder trained to reconstruct one modality from the others
   <Cite id="tran2017" />. Generated inputs carry the generator's errors, and the model cannot tell them from observed
   ones unless an indicator says so.
-- **Train for the missing case.** SMIL uses Bayesian meta-learning to train with up to 90% of examples missing a
-  modality <Cite id="ma2021smil" />. Missing-aware prompts add a small learned prompt for each missingness pattern to a
-  pretrained multimodal transformer, with under 1% of the full model's parameters <Cite id="lee2023missing" />.
+- **Train for the missing case.** SMIL uses <NoteLink to="bayesian-meta-learning">Bayesian meta-learning</NoteLink> to
+  train with up to 90% of examples missing a modality <Cite id="ma2021smil" />. Missing-aware prompts add a small
+  learned prompt for each missingness pattern to a pretrained multimodal transformer, with under 1% of the full model's
+  parameters <Cite id="lee2023missing" />.
 
 ## Missing modalities at prediction time
 

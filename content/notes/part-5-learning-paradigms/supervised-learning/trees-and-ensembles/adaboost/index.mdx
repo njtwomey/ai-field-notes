@@ -155,9 +155,9 @@ $2\sqrt{0.21} = 0.917$.
 
 ## Pitfalls
 
-- **Label noise and outliers.** The exponential loss penalises a point with margin $yf = -5$ by $e^5 \approx 148$. A
-  mislabelled point gains weight every round it stays wrong and eventually dominates the fit.
-  <NoteLink to="gradient-boosting">Gradient boosting</NoteLink> with the binomial deviance, whose penalty grows
+- **<NoteLink to="label-noise">Label noise</NoteLink> and outliers.** The exponential loss penalises a point with margin
+  $yf = -5$ by $e^5 \approx 148$. A mislabelled point gains weight every round it stays wrong and eventually dominates
+  the fit. <NoteLink to="gradient-boosting">Gradient boosting</NoteLink> with the binomial deviance, whose penalty grows
   linearly, is more robust <Cite id="friedman2000" />.
 - **Test error and $M$.** Test error often keeps falling after training error reaches zero, but AdaBoost can overfit
   noisy data. Choose $M$ on held-out data.

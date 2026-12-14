@@ -130,4 +130,4 @@ $m = 3$ sensors at $s = 0, 0.5, 1$ and $p = 2$.
 - **Changed sensors.** A trained branch network cannot read inputs sampled at other points; changing the grid of the
   input requires interpolation or retraining.
 - **Unscaled coordinates.** A trunk network trains poorly when $y$ is far from $[-1, 1]$; queries are mapped there
-  affinely, as for any coordinate network.
+  affinely, as for any <NoteLink to="implicit-neural-representation">coordinate network</NoteLink>.

@@ -52,8 +52,8 @@ Successive elimination samples all surviving arms equally and drops an arm as so
 
 **Correctness.** Call the run *good* if every sample mean stays within $r_s$ of its true mean, for every arm and every
 round. By <NoteLink to="hoeffdings-inequality">Hoeffding's inequality</NoteLink>, arm $i$ at round $s$ violates this
-with probability at most $2e^{-2sr_s^2} = 2\delta/(4Ks^2) = \delta/(2Ks^2)$ <Cite id="hoeffding1963" />. A union bound
-over the $K$ arms and all rounds gives
+with probability at most $2e^{-2sr_s^2} = 2\delta/(4Ks^2) = \delta/(2Ks^2)$ <Cite id="hoeffding1963" />. A
+<NoteLink to="union-bound">union bound</NoteLink> over the $K$ arms and all rounds gives
 
 $$
 \prob(\text{not good}) \le \sum_{s=1}^{\infty}\sum_{i=1}^{K}\frac{\delta}{2Ks^2} = \frac{\delta}{2}\cdot\frac{\pi^2}{6}

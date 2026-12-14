@@ -16,10 +16,11 @@ import { ScoreSmoothing } from './ScoreSmoothing'
 
 <Definition>
 A two-stage <Gloss name="svm" />/CRF classifier splits sequence labelling into two learning problems
-<Cite id="hoefel2008" />. First, multiclass support vector machines are trained to label each position $\xvec_n$ on its
-own, producing a vector of scores $\gvec(\xvec_n)$. Second, a linear-chain conditional random field is trained with
-feature functions that depend on the input only through those scores. The SVMs supply accurate local evidence; the CRF
-combines it with the dependencies between neighbouring labels.
+<Cite id="hoefel2008" />. First, <NoteLink to="multiclass-support-vector-machines">multiclass support vector
+machines</NoteLink> are trained to label each position $\xvec_n$ on its own, producing a vector of scores
+$\gvec(\xvec_n)$. Second, a linear-chain conditional random field is trained with feature functions that depend on the
+input only through those scores. The SVMs supply accurate local evidence; the CRF combines it with the dependencies
+between neighbouring labels.
 </Definition>
 
 ## Problem

@@ -81,9 +81,10 @@ known <Cite id="vonluxburg2007" />.
   the units of the inputs. Long edges get small weights, so the graph energy barely charges for cutting them. A
   $\sigma$ much larger than the distances makes all weights close to 1, the binary case; a $\sigma$ much smaller than
   the nearest-neighbour distances makes all weights close to 0 and the propagation numerically fragile.
-- **Local scaling.** $W_{ij} = \exp(-\norm{\xvec_i - \xvec_j}^2/(\sigma_i\sigma_j))$, with $\sigma_i$ the distance from
-  $\xvec_i$ to its $m$-th nearest neighbour ($m = 7$ in the original proposal), adapts the bandwidth to the local
-  density <Cite id="zelnikmanor2004selftuning" />.
+- **<NoteLink to="spectral-clustering">Local scaling</NoteLink>.**
+  $W_{ij} = \exp(-\norm{\xvec_i - \xvec_j}^2/(\sigma_i\sigma_j))$, with $\sigma_i$ the distance from $\xvec_i$ to its
+  $m$-th nearest neighbour ($m = 7$ in the original proposal), adapts the bandwidth to the local density
+  <Cite id="zelnikmanor2004selftuning" />.
 
 ### Sparsification and scale
 

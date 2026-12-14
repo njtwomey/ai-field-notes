@@ -47,7 +47,7 @@ $\xvec$ with its top $k$ features removed, for example set to a baseline value.
   from a blurred image and inserts pixels in order of importance; a high insertion area is good.
 - **AOPCR.** An AOPC value depends on the model and the data. Subtracting the AOPC of random orderings gives a score
   that is zero for an uninformative ranking and negative for a ranking worse than random. For <Gloss name="mil">multiple
-  instance learning</Gloss> and time series, Early et al. define
+  instance learning</Gloss> and <NoteLink to="time-series">time series</NoteLink>, Early et al. define
   $\mathrm{AOPCR} = \frac{1}{3}\sum_{r=1}^{3}\big(\mathrm{AOPC}(\text{ranking}) - \mathrm{AOPC}(\text{random ranking } r)\big)$
   <Cite id="early2022" /> <Cite id="early2024" />.
 
@@ -86,9 +86,9 @@ An explanation that describes the model must change when the model changes. Adeb
 - **Data randomisation.** Train the same architecture on randomly permuted labels, which forces it to memorise, and
   compare its explanations with those of the model trained on true labels.
 
-Plain gradients and Grad-CAM changed substantially under both tests. Guided backpropagation and guided Grad-CAM produced
-nearly the same maps for the trained and the randomised network: they behave like edge detectors of the input rather
-than descriptions of the model <Cite id="adebayo2018" />.
+Plain gradients and <Gloss name="grad-cam" /> changed substantially under both tests. Guided backpropagation and guided
+Grad-CAM produced nearly the same maps for the trained and the randomised network: they behave like edge detectors of
+the input rather than descriptions of the model <Cite id="adebayo2018" />.
 
 A related check is **input invariance**: adding a constant to every input, and compensating in the first layer's bias,
 leaves the model's function unchanged, yet changes gradient × input and integrated gradients with a zero baseline
@@ -97,11 +97,11 @@ its completeness is relative to the baseline <Cite id="sundararajan2017" />.
 
 ## Ground-truth benchmarks
 
-On synthetic data the discriminative features are known, so an explanation can be scored against them as a ranking
-problem. The <NoteLink to="millet">MILLET</NoteLink> evaluation of time-series classifiers injects class signatures at
-known positions in a synthetic data set, WebTraffic, and scores each ranking of time points by the
-<Gloss name="ndcg">normalised discounted cumulative gain</Gloss> of its first $n$ positions, where $n$ is the number of
-discriminatory time points <Cite id="early2024" />:
+On <NoteLink to="synthetic-data">synthetic data</NoteLink> the discriminative features are known, so an explanation can
+be scored against them as a ranking problem. The <NoteLink to="millet">MILLET</NoteLink> evaluation of time-series
+classifiers injects class signatures at known positions in a synthetic data set, WebTraffic, and scores each ranking of
+time points by the <Gloss name="ndcg">normalised discounted cumulative gain</Gloss> of its first $n$ positions, where
+$n$ is the number of discriminatory time points <Cite id="early2024" />:
 
 $$
 \mathrm{NDCG@}n = \frac{1}{\mathrm{IDCG}}\sum_{j=1}^{n}\frac{\mathrm{rel}(o_j)}{\log_2(j + 1)}, \qquad \mathrm{IDCG} = \sum_{j=1}^{n}\frac{1}{\log_2(j + 1)},

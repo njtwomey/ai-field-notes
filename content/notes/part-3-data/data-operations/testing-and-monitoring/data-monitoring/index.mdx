@@ -15,10 +15,10 @@ import { DataMonitoringAlertVisualizer } from './DataMonitoringAlertVisualizer'
 
 <Definition>
 **Data monitoring** is the automated surveillance of feature inputs $X_t$, prediction outputs $\hat{Y}_t$, schema
-invariants, and delayed ground-truth feedback $Y_t$ across a production model's operational lifecycle. Because machine
-learning systems degrade silently without generating standard software runtime errors, continuous statistical telemetry
-is required to detect data corruption, upstream pipeline breaks, and distribution shifts before they incur business harm
-<Cite id="sculley2015, breck2017" />.
+invariants, and delayed ground-truth feedback $Y_t$ across a production model's operational lifecycle. Because
+<NoteLink to="machine-learning-engineering">machine learning systems</NoteLink> degrade silently without generating
+standard software runtime errors, continuous statistical telemetry is required to detect data corruption, upstream
+pipeline breaks, and distribution shifts before they incur business harm <Cite id="sculley2015, breck2017" />.
 </Definition>
 
 In traditional software, infrastructure failures typically manifest as uncaught exceptions, HTTP 500 error codes, or
@@ -56,7 +56,8 @@ failures:
 | **ETL Join Degradation** | Nightly data warehouse outer join drops foreign key matches | Large multi-feature null blocks imputed with defaults | Automated quality gate rejecting feature tables prior to batch scoring |
 
 - **Upstream failure modes:** Feature null spikes routinely stem from unannounced schema changes in upstream databases,
-  tracking-blocker browser extensions, mobile application SDK bugs, or broken foreign key joins in feature stores.
+  tracking-blocker browser extensions, mobile application SDK bugs, or broken foreign key joins in
+  <NoteLink to="feature-stores">feature stores</NoteLink>.
 - **The silent imputation hazard:** Machine learning pipelines typically implement automated imputation (such as
   replacing missing numerical entries with training set means or zeros). While this prevents code exceptions, it
   silently converts pipeline failures into artificial feature values, pulling model predictions toward arbitrary default
@@ -78,7 +79,8 @@ evaluated in real time, **prediction distributions** serve as an immediate proxy
   hourly windows.
 - **Statistical drift distances:** Comparing the distribution of inference scores against the baseline training
   calibration curve using divergence metrics:
-  - **Population Stability Index (PSI):** Quantifies bucketed probability shift:
+  - **<NoteLink to="drift-detection">Population Stability Index</NoteLink> (PSI):** Quantifies bucketed probability
+    shift:
     $$
     \text{PSI} = \sum_{k=1}^K (P_k - Q_k) \ln\left(\frac{P_k}{Q_k}\right)
     $$

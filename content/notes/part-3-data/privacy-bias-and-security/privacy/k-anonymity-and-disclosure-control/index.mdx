@@ -79,13 +79,14 @@ $$
 D\big[ P(S \mid E), \, Q(S) \big] \le t,
 $$
 
-typically measured via the Earth Mover's Distance (Wasserstein metric).
+typically measured via the <NoteLink to="earth-movers-distance">Earth Mover's Distance</NoteLink> (Wasserstein metric).
 
 ## Loss of utility in high dimensions
 
-In machine learning workflows, tabular datasets frequently contain dozens or hundreds of features (e.g. click logs,
-customer demographics, genomic markers). Charu Aggarwal <Cite id="aggarwal2005" /> mathematically proved that
-$k$-anonymity suffers catastrophically from the **curse of dimensionality**:
+In machine learning workflows, tabular datasets frequently contain
+dozens or hundreds of features (e.g. click logs, customer demographics, genomic markers). Charu Aggarwal
+<Cite id="aggarwal2005" /> mathematically proved that $k$-anonymity suffers catastrophically from the
+**<NoteLink to="curse-of-dimensionality-for-neighbours">curse of dimensionality</NoteLink>**:
 
 1. **Exponential volume expansion**: As dimension $D$ grows, the volume of attribute space scales as $\mathcal{O}(B^D)$.
    Data points become exponentially isolated in empty space.
@@ -93,8 +94,8 @@ $k$-anonymity suffers catastrophically from the **curse of dimensionality**:
    class, generalisation hierarchies are forced to coarsen almost all dimensions up to their global root nodes (e.g.
    collapsing age to $[0, 100]$, postal code to `*****`, and education to `Any`).
 3. **Utility destruction**: The resulting generalized dataset retains almost zero granular variance or correlation
-   structure, rendering downstream machine learning models (gradient-boosted trees, linear models, neural networks)
-   ineffective.
+   structure, rendering downstream machine learning models (gradient-boosted trees, <NoteLink to="linear-models">linear
+   models</NoteLink>, neural networks) ineffective.
 
 The interactive visualizer below illustrates the fundamental Pareto trade-off between privacy threshold $k$, sensitive
 diversity $l$, and downstream machine learning utility:

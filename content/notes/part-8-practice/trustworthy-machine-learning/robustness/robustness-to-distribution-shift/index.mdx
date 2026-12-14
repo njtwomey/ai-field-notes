@@ -15,9 +15,10 @@ updated: 2026-09-27
 Let a model be trained on a source distribution $P_S(\xvec, y)$ and used on a target distribution $P_T(\xvec, y)$. For a
 classifier $h$, write the error on a distribution $P$ as $\varepsilon_P(h) = \Pr_{(\xvec, y) \sim P}(h(\xvec) \ne y)$.
 **Robustness to distribution shift** is a small gap $\varepsilon_{P_T}(h) - \varepsilon_{P_S}(h)$ for the target
-distributions the model will meet. **Domain adaptation** has unlabelled samples from $P_T$ at training time.
-**<NoteLink to="domain-generalisation">Domain generalisation</NoteLink>** has labelled samples from several source
-domains and none from the target. **Group robustness** asks for low error on every one of a set of known subpopulations.
+distributions the model will meet. **<NoteLink to="domain-adaptation">Domain adaptation</NoteLink>** has unlabelled
+samples from $P_T$ at training time. **<NoteLink to="domain-generalisation">Domain generalisation</NoteLink>** has
+labelled samples from several source domains and none from the target. **Group robustness** asks for low error on every
+one of a set of known subpopulations.
 </Definition>
 
 ## Intuition
@@ -33,10 +34,10 @@ The kinds of shift, covariate, label and concept shift, are defined in
 
 ## Evidence
 
-- **Reproduced test sets.** Recht et al. rebuilt the <Gloss name="cifar-10" /> and <Gloss name="imagenet" /> test sets
-  by following the original data collection. Accuracy dropped by 3% to 15% on CIFAR-10 and 11% to 14% on ImageNet,
-  although the new images came from the same sources <Cite id="recht2019" />. Accuracy gains on the original test sets
-  translated into larger gains on the new ones.
+- **Reproduced <NoteLink to="test-sets">test sets</NoteLink>.** Recht et al. rebuilt the <Gloss name="cifar-10" /> and
+  <Gloss name="imagenet" /> test sets by following the original data collection. Accuracy dropped by 3% to 15% on
+  CIFAR-10 and 11% to 14% on ImageNet, although the new images came from the same sources <Cite id="recht2019" />.
+  Accuracy gains on the original test sets translated into larger gains on the new ones.
 - **Corruptions.** ImageNet-C applies 15 common corruptions, such as noise, blur, weather and JPEG compression, at five
   severities. Hendrycks and Dietterich found negligible changes in relative corruption robustness from AlexNet to
   <Gloss name="resnet" /> classifiers <Cite id="hendrycks2019" />.

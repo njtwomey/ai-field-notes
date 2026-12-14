@@ -66,9 +66,9 @@ which. Common rules are these.
 Dropping mixed windows makes training cleaner and the test optimistic, because a deployed model meets mixed windows at
 every change of activity. Mixed windows should stay in the test set and be scored with the same rule as in deployment.
 
-A model that predicts a label for every sample, rather than per window, avoids the choice altogether. Sequence models
-and fully convolutional networks do this; see
-<NoteLink to="sequence-labelling">sequence labelling</NoteLink>.
+A model that predicts a label for every sample, rather than per window, avoids the choice altogether.
+<NoteLink to="sequence-models">Sequence models</NoteLink> and <Gloss name="fcn">fully convolutional networks</Gloss> do
+this; see <NoteLink to="sequence-labelling">sequence labelling</NoteLink>.
 
 ## Event-based and adaptive segmentation
 
@@ -93,7 +93,7 @@ decides how many sessions there are, and with it every per-session statistic; se
 
 Overlapping windows are not independent examples. Two neighbouring windows with $s < L$ share samples, and windows a
 few strides apart share the same subject, the same session and the same slowly varying conditions. A random split of
-windows into training and test sets puts near-copies of test windows into training.
+windows into training and <NoteLink to="test-sets">test sets</NoteLink> puts near-copies of test windows into training.
 
 Dehghani et al. compared overlapping and non-overlapping windows for activity recognition under two evaluations
 <Cite id="dehghani2019" />. With windows from every subject in both training and test folds, overlap appeared to help.
@@ -120,8 +120,8 @@ when it must work in the future; see <NoteLink to="train-validation-and-test-spl
 - **Normalising across windows before splitting.** Statistics computed over the whole recording carry test information
   into training; see <NoteLink to="series-normalisation">normalising time series</NoteLink>.
 - **Window length tuned on the test set.** $L$ and $s$ are hyperparameters and must be chosen on validation data.
-- **Unequal sampling rates.** A window of $L$ samples is a different duration on devices with different rates. Define
-  windows in seconds and resample first; see
+- **Unequal sampling rates.** A window of $L$ samples is a different duration on
+  devices with different rates. Define windows in seconds and resample first; see
   <NoteLink to="time-series-sampling-and-alignment">sampling and alignment</NoteLink>.
 - **Edges.** The last $T - (J-1)s - L$ samples fall in no window; padding them in instead adds windows of invented
   values.

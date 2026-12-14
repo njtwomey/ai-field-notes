@@ -17,7 +17,7 @@ import ImportanceComparisonExplorer from './ImportanceComparisonExplorer';
 A **feature importance measure** is a quantitative metric scoring the relative contribution or predictive reliance of
 each input feature within a trained machine learning model. Rather than selecting a hard binary subset, importance
 metrics provide continuous rankings that guide post-hoc variable screening, interpretability diagnostics, and
-dimensionality reduction.
+<NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink>.
 </Definition>
 
 Different importance measures operationalize "importance" through fundamentally distinct mechanisms: accumulated
@@ -50,8 +50,9 @@ $\Delta i(\tau) = i(\tau) - p_L i(\tau_L) - p_R i(\tau_R)$ is the reduction in i
 
 ## Permutation feature importance (MDA)
 
-Mean Decrease in Accuracy (MDA), or Permutation Feature Importance <Cite id="breiman2001" />, shifts evaluation from
-in-sample split artifacts to out-of-sample predictive degradation on validation or out-of-bag (OOB) data.
+Mean Decrease in Accuracy (<Gloss name="mda" />), or Permutation Feature Importance <Cite id="breiman2001" />, shifts
+evaluation from in-sample split artifacts to out-of-sample predictive degradation on validation or out-of-bag (OOB)
+data.
 
 ### The permutation protocol
 
@@ -106,7 +107,8 @@ into dropping both variables simultaneously and destroying predictive capacity.
 ## Conditional permutation importance
 
 To resolve the off-manifold artifacts of standard marginal permutation without incurring the collinear masking of
-drop-column refitting, Carolin Strobl et al. <Cite id="strobl2008" /> introduced **conditional permutation importance**.
+drop-column refitting, Carolin Strobl et al. <Cite id="strobl2008" /> introduced
+**<NoteLink to="random-forest-importance-and-out-of-bag-estimates">conditional permutation importance</NoteLink>**.
 
 Instead of shuffling $X_j$ uniformly across the entire dataset, conditional permutation partitions the sample space into
 homogeneous conditioning strata $\mathcal{B}_k$ based on the values of correlated peer features

@@ -23,8 +23,8 @@ similarity with training molecules <Cite id="wu2018moleculenet" />.
 
 In drug discovery, screening libraries are synthesized around medicinal chemistry series (congeneric series) that share
 identical core ring architectures with minor peripheral side-chain variations. Standard random splits place close
-structural analogues in both train and test partitions, yielding deceptive evaluation metrics that reward memorization
-over physical generalization <Cite id="wu2018moleculenet" />.
+structural analogues in both train and test partitions, yielding deceptive <NoteLink to="evaluation-metrics">evaluation
+metrics</NoteLink> that reward memorization over physical generalization <Cite id="wu2018moleculenet" />.
 
 <ScaffoldAndSimilaritySplitsVisualizer client:load />
 
@@ -44,7 +44,8 @@ uniform random splitting creates severe **analogue leakage** <Cite id="wu2018mol
 
 ## Bemis-Murcko Scaffold Splits
 
-Bemis and Murcko <Cite id="bemis1996" /> proposed decomposing molecular graphs into structural primitives:
+Bemis and Murcko <Cite id="bemis1996" /> proposed decomposing <NoteLink to="molecular-representations">molecular
+graphs</NoteLink> into structural primitives:
 
 $$
 \mathcal{M} = \text{Rings} \cup \text{Linkers} \cup \text{SideChains}
@@ -75,8 +76,8 @@ To construct train ($80\%$), validation ($10\%$), and test ($10\%$) splits:
 5. Allocate remaining clusters to validation and test partitions.
 
 Sorting in descending order ensures that common core chemotypes are well-represented in the training set, while
-validation and test sets evaluate generalization across rarer, structurally distinct chemotypes
-<Cite id="wu2018moleculenet" />.
+validation and <NoteLink to="test-sets">test sets</NoteLink> evaluate generalization across rarer, structurally distinct
+chemotypes <Cite id="wu2018moleculenet" />.
 
 ---
 
@@ -89,7 +90,8 @@ on pairwise distance in continuous or hashed chemical fingerprint space <Cite id
 
 Using Extended-Connectivity Fingerprints (ECFP4) and Tanimoto distance
 $d_T(\mathbf{a}, \mathbf{b}) = 1 - T(\mathbf{a}, \mathbf{b})$:
-1. Compute pairwise distance matrix $\mathbf{D} \in [0, 1]^{N \times N}$.
+1. Compute <NoteLink to="pairwise-distances-and-cosine-similarity">pairwise distance matrix</NoteLink>
+   $\mathbf{D} \in [0, 1]^{N \times N}$.
 2. For a chosen distance threshold $r_{\text{cutoff}}$ (typically $r_{\text{cutoff}} \in [0.3, 0.5]$), compute the
    neighborhood size for each molecule:
    $$
@@ -117,8 +119,8 @@ strictly bounding maximum training-test chemical similarity.
    validation ($10\%$) or test ($10\%$) partitions without severely violating the desired split ratios.
 2. **Out of Applicability Domain (Overly Pessimistic Test Sets)**: Holding out drastically different scaffolds can
    result in test sets where test molecules lie completely outside the training applicability domain (e.g. zero overlap
-   in essential pharmacophores), causing test loss to reflect impossible out-of-distribution extrapolation rather than
-   useful generalization.
+   in essential pharmacophores), causing test loss to reflect impossible <Gloss name="ood">out-of-distribution</Gloss>
+   extrapolation rather than useful generalization.
 3. **Acyclic Molecule Degeneracy**: Acyclic aliphatic molecules (such as linear alkanes, polyethylene glycols, or fatty
    acids) contain zero ring systems. Under Bemis-Murcko decomposition, their scaffold is the empty graph $\emptyset$.
    All acyclic compounds collapse into a single monolithic cluster unless handled by separate open-chain decomposition

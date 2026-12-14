@@ -67,12 +67,13 @@ $$
 $$
 
 The edge network $\phi_e$ returns a message
-$\mvec_{ij} \in \reals^{d_m}$. The coordinate network $\phi_x$ maps a message to one number, the weight of the relative
-vector $\xvec_i - \xvec_j$; a positive weight pushes $i$ away from $j$ and a negative one pulls it closer. The node
-network $\phi_h$ is the update of an ordinary message passing layer. All three are small <Gloss name="mlp" />s with
-<Gloss name="silu" /> activations, shared by all nodes and edges. The constant $C$ averages the coordinate update;
-Satorras et al. use $C = 1/(N - 1)$ on fully connected graphs <Cite id="satorras2021egnn" />. The only change from an
-ordinary message passing layer is the squared distance in $\phi_e$ and the line that moves $\xvec_i$.
+$\mvec_{ij} \in \reals^{d_m}$. The coordinate network $\phi_x$
+maps a message to one number, the weight of the relative vector $\xvec_i - \xvec_j$; a positive weight pushes $i$ away
+from $j$ and a negative one pulls it closer. The node network $\phi_h$ is the update of an ordinary message passing
+layer. All three are small <Gloss name="mlp" />s with <Gloss name="silu" /> activations, shared by all nodes and edges.
+The constant $C$ averages the coordinate update; Satorras et al. use $C = 1/(N - 1)$ on fully connected graphs
+<Cite id="satorras2021egnn" />. The only change from an ordinary message passing layer is the squared distance in
+$\phi_e$ and the line that moves $\xvec_i$.
 
 A network stacks $L$ such layers. Its outputs are the final features, for invariant predictions such as an energy
 after a sum over nodes, and the final positions, whose displacement $\xvec_i^{L} - \xvec_i^{0}$ is a vector per

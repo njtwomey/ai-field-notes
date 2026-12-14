@@ -16,16 +16,18 @@ import { DataLoadingShufflingVisualizer } from './DataLoadingShufflingVisualizer
 <Definition>
 A **data loader** is the software abstraction that streams, transforms, and batches training data from persistent
 storage into accelerator memory. It governs **stochastic shuffling**—the mechanism ensuring training examples
-approximate independent and identically distributed (i.i.d.) draws across optimization steps—and orchestrates throughput
-optimizations such as asynchronous prefetching, length bucketing, and host memory pinning to prevent accelerator
+approximate <Gloss name="iid">independent and identically distributed (i.i.d.)</Gloss> draws across optimization
+steps—and orchestrates throughput optimizations such as asynchronous prefetching,
+<NoteLink to="sequence-length-and-chunking">length bucketing</NoteLink>, and host memory pinning to prevent accelerator
 starvation <Cite id="mohan2021" />.
 </Definition>
 
-Stochastic gradient descent (SGD) relies fundamentally on random sample presentation to produce unbiased gradient
-estimates. However, at web scale, generating a mathematically uniform random shuffle across billions of items
-distributed in cloud object storage is computationally intractable without careful hierarchical approximations.
-Concurrently, data loaders must collate variable-length inputs without squandering matrix multiplication FLOPs on
-uninformative padding.
+<Gloss name="sgd">Stochastic gradient descent (SGD)</Gloss> relies fundamentally on random sample presentation to
+produce unbiased gradient estimates. However, at web scale, generating a mathematically uniform random shuffle across
+billions of items distributed in cloud object storage is computationally intractable without careful hierarchical
+approximations. Concurrently, data loaders must collate variable-length inputs without squandering
+<NoteLink to="matrix-multiplication">matrix multiplication</NoteLink> <Gloss name="flop" plural /> on uninformative
+padding.
 
 <DataLoadingShufflingVisualizer />
 
@@ -73,8 +75,9 @@ hierarchical shuffling**:
 
 ### Distributed synchronization and seeds
 
-In Distributed Data Parallel (DDP) training across $R$ accelerator ranks (e.g., using PyTorch's `DistributedSampler`),
-shard assignments and random number generator (RNG) seeds must be strictly synchronized:
+In <NoteLink to="data-parallelism">Distributed Data Parallel</NoteLink> (DDP) training across $R$ accelerator ranks
+(e.g., using PyTorch's `DistributedSampler`), shard assignments and random number generator (RNG) seeds must be strictly
+synchronized:
 
 - **Epoch seed advancement:** The sampler seed must advance deterministically at each epoch boundary:
    $$
@@ -86,13 +89,13 @@ shard assignments and random number generator (RNG) seeds must be strictly synch
    $$
    \text{ShardIndex} \equiv \text{Rank} \pmod R
    $$
-   Failing to partition ranks causes multiple GPUs to compute gradients on identical mini-batches during the same
-   training step, squandering distributed compute capacity.
+   Failing to partition ranks causes multiple <Gloss name="gpu" plural /> to compute gradients on identical mini-batches
+   during the same training step, squandering distributed compute capacity.
 
 ## Length bucketing
 
-In sequence modeling (natural language processing, speech recognition, and genomics), sequence lengths vary across
-multiple orders of magnitude (e.g., natural text ranging from 10 tokens to 2,048 tokens). 
+In sequence modeling (<Gloss name="nlp">natural language processing</Gloss>, speech recognition, and genomics), sequence
+lengths vary across multiple orders of magnitude (e.g., natural text ranging from 10 tokens to 2,048 tokens). 
 
 ### The padding penalty
 
@@ -123,14 +126,15 @@ throughput.
 
 ## Loader throughput
 
-Achieving high ingestion throughput requires overlapping CPU preprocessing with GPU execution <Cite id="mohan2021" />:
+Achieving high ingestion throughput requires overlapping <Gloss name="cpu" /> preprocessing with GPU execution
+<Cite id="mohan2021" />:
 
 | Pipeline Domain | Hardware Execution Unit | Parallelized Task | Concurrency & Overlap Mechanism |
 | :--- | :--- | :--- | :--- |
 | **CPU Worker Processes** | Host Multi-Core CPU | Decompress archives, decode tensors, apply augmentations | Multiprocessing pool (`num_workers`) bypassing Python GIL |
 | **Pinned Host Memory** | Page-Locked Host RAM | Stage assembled batch tensors in non-swappable memory | `pin_memory=True` enables direct physical DMA addressing |
 | **PCIe Transfer Stream** | PCIe Bus Controller | Stream pinned tensors to accelerator memory | Non-blocking transfers (`tensor.to(non_blocking=True)`) |
-| **Accelerator Execution** | GPU / TPU Compute Cores | Execute forward and backward propagation kernels | Overlaps execution of Step $t$ with transfer of Step $t+1$ and decoding of Step $t+2$ |
+| **Accelerator Execution** | GPU / <Gloss name="tpu" /> Compute Cores | Execute forward and backward propagation kernels | Overlaps execution of Step $t$ with transfer of Step $t+1$ and decoding of Step $t+2$ |
 
 - **Multiprocessing workers (`num_workers`):** Because Python's Global Interpreter Lock (GIL) serializes CPU execution,
   data decoding must execute in separate background processes. Setting `num_workers` to roughly 2 to 4 workers per

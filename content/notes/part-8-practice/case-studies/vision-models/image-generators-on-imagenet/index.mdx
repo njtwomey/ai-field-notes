@@ -88,9 +88,10 @@ model and 46 for the classifier. LDM-4-G's 271 V100-days were spent on a single 
 
 ## What is distinctive
 
-**BigGAN-deep** samples in one network evaluation, hundreds of times fewer than the diffusion models, and shares the
-highest precision, 0.87, with LDM-4-G. Its recall of 0.28 is the lowest of the four: it covers little of the real
-distribution. This is the signature of mode dropping, the GAN failure in which the generator ignores parts of the data.
+**BigGAN-deep** samples in one network evaluation, hundreds of times fewer than the
+<NoteLink to="diffusion-models">diffusion models</NoteLink>, and shares the highest precision, 0.87, with LDM-4-G. Its
+recall of 0.28 is the lowest of the four: it covers little of the real distribution. This is the signature of mode
+dropping, the GAN failure in which the generator ignores parts of the data.
 
 With classifier guidance, **ADM** beat BigGAN-deep's FID on ImageNet, the benchmark on which GANs had led
 <Cite id="dhariwal2021" />. Without guidance its FID is 10.94, with recall 0.63. Classifier guidance lowers FID to 4.59

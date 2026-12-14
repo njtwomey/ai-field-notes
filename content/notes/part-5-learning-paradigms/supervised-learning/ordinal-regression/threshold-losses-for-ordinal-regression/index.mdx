@@ -77,8 +77,9 @@ $$
 The immediate-threshold loss replaces only the two terms that decide whether $\hat y = y$, so it bounds the 0–1 error
 $\indicator[\hat y \ne y]$ instead. Beyond the neighbouring thresholds it keeps one slope however far the score strays.
 The all-threshold loss steepens by one slope unit at each threshold crossed. Rennie and Srebro found the all-threshold
-loss gave lower absolute error than the immediate-threshold loss and than multiclass reductions on movie-rating
-prediction <Cite id="rennie2005" />.
+loss gave lower absolute error than the immediate-threshold loss and than
+<NoteLink to="multiclass-classification">multiclass reductions</NoteLink> on movie-rating prediction
+<Cite id="rennie2005" />.
 
 The hinge satisfies $h(z) \ge \indicator[z \le 0]$ exactly. The logistic surrogate $h(z) = \log(1 + e^{-z})$ equals
 $\log 2 \approx 0.69$ at $z = 0$, so the logistic all-threshold loss bounds $\log 2 \cdot \abs{\hat y - y}$.

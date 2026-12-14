@@ -106,9 +106,9 @@ The single most influential factor governing training data extraction risk is **
 - **Web crawl duplication**: Raw web scrapes contain immense duplication: open-source software license boilerplate,
   Terms of Service notices, corporate contact footers, and error logs repeat tens of thousands of times.
 - **The deduplication remedy**: Katherine Lee et al. <Cite id="lee2022dedup" /> demonstrated that applying exact
-  substring deduplication (suffix arrays) and near-duplicate clustering (MinHash LSH) caps sequence multiplicity to
-  $C = 1$. Deduplication reduces verbatim training data extraction by **over $80\%$** while simultaneously reducing
-  pretraining compute and improving downstream validation perplexity.
+  substring deduplication (suffix arrays) and near-duplicate clustering (MinHash <Gloss name="lsh" />) caps sequence
+  multiplicity to $C = 1$. Deduplication reduces verbatim training data extraction by **over $80\%$** while
+  simultaneously reducing pretraining compute and improving downstream validation perplexity.
 
 The interactive visualizer below demonstrates the super-linear extraction risk curve and illustrates how deduplication
 suppresses memorization:
@@ -119,8 +119,10 @@ suppresses memorization:
 
 1. **Parameter scaling amplifies memorization**: Larger parameter architectures (e.g. 70B+ parameters) memorize
    substantially more training data than smaller architectures (7B) given the same training token budget.
-2. **RLHF alignment does not erase memory**: Safety fine-tuning (RLHF, DPO) trains models to refuse to answer extraction
-   prompts, but the underlying memorized strings remain embedded in the model weights. Adversaries easily bypass
-   alignment using adversarial suffixes, prompt injection, or direct logit probing.
-3. **Synthetic data memorization leakage**: Using LLMs to generate synthetic datasets can inadvertently leak memorized
-   real-world personal data into the synthetic corpus, transferring extraction vulnerabilities into downstream models.
+2. **RLHF alignment does not erase memory**: Safety fine-tuning (RLHF, <Gloss name="dpo" />) trains models to refuse to
+   answer extraction prompts, but the underlying memorized strings remain embedded in the model weights. Adversaries
+   easily bypass alignment using adversarial suffixes, prompt injection, or direct logit probing.
+3. **Synthetic data memorization leakage**: Using <Gloss name="llm" plural /> to generate
+   synthetic datasets can inadvertently leak memorized real-world
+   <NoteLink to="personal-data-and-identifiability">personal data</NoteLink> into the synthetic corpus, transferring
+   extraction vulnerabilities into downstream models.

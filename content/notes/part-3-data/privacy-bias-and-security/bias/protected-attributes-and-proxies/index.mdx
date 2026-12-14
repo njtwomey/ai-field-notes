@@ -22,10 +22,10 @@ explicitly omitted from training.
 </Definition>
 
 Excluding protected attributes from training datasets is often mandated by law or adopted as an intuitive anti-bias
-heuristic. However, in high-dimensional datasets, mutual information between ostensibly benign inputs and sensitive
-attributes allows machine learning models to recover protected class membership. Paradoxically, measuring or preventing
-algorithmic bias requires access to the very protected attributes that privacy laws and corporate policies restrict
-organizations from collecting.
+heuristic. However, in high-dimensional datasets, <NoteLink to="mutual-information">mutual information</NoteLink>
+between ostensibly benign inputs and sensitive attributes allows machine learning models to recover protected class
+membership. Paradoxically, measuring or preventing algorithmic bias requires access to the very protected attributes
+that privacy laws and corporate policies restrict organizations from collecting.
 
 <ProxyAttributesVisualizer />
 
@@ -44,9 +44,9 @@ directly on an explicit demographic flag—it fails to guarantee demographic par
 
 - **Statistical dependency:** In real-world data, the remaining features $X$ are rarely statistically independent of
   $A$; that is, $P(X \mid A = 0) \neq P(X \mid A = 1)$.
-- **Reconstruction capacity:** High-capacity non-linear models (such as gradient-boosted decision trees and neural
-  networks) can learn complex non-linear combinations of correlated features to reconstruct $A$ with high fidelity
-  ($R^2 \approx 1$).
+- **Reconstruction capacity:** High-capacity non-linear models (such as gradient-boosted
+  <NoteLink to="decision-tree">decision trees</NoteLink> and neural networks) can learn complex non-linear combinations
+  of correlated features to reconstruct $A$ with high fidelity ($R^2 \approx 1$).
 - **Disparate impact:** If the ground-truth target variable $Y$ or its proxy features correlate with historical
   disadvantages, the blind model $\hat{Y} = f(X \setminus \{A\})$ will reproduce the identical discriminatory outcome
   distribution as an unconstrained model trained with explicit knowledge of $A$.
@@ -65,7 +65,8 @@ Proxy discrimination arises when non-sensitive features carry redundant encoding
 3. **Compound proxy reconstruction:** Even if no single feature exhibits strong correlation with $A$
    ($\rho(X_j, A) < 0.2$), a linear or non-linear combination across hundreds of weak signals enables near-perfect
    reconstruction of $A$. In high dimensions, orthogonality to $A$ across all basis vectors is virtually impossible
-   without deliberate decorrelation or adversarial representation learning.
+   without deliberate decorrelation or adversarial <NoteLink to="representation-learning">representation
+   learning</NoteLink>.
 4. **Legal disparate impact:** Under US legal doctrine (such as Title VII of the Civil Rights Act and the Equal Credit
    Opportunity Act), the absence of discriminatory intent or explicit protected features does not protect an
    organization from liability. The US Equal Employment Opportunity Commission (EEOC) **four-fifths rule** defines an
@@ -89,13 +90,13 @@ sensitive attribute $A$:
   $$
   P(\hat{Y} = 1 \mid A = 0) = P(\hat{Y} = 1 \mid A = 1)
   $$
-- **Equalized odds <Cite id="hardt2016" />:** Requires equal true positive rates (TPR) and false positive rates (FPR)
-  across groups:
+- **Equalized odds <Cite id="hardt2016" />:** Requires equal <Gloss name="tpr">true positive rates (TPR)</Gloss> and
+  <Gloss name="fpr">false positive rates (FPR)</Gloss> across groups:
   $$
   P(\hat{Y} = 1 \mid Y = y, A = 0) = P(\hat{Y} = 1 \mid Y = y, A = 1) \quad \forall y \in \{0, 1\}
   $$
-- **Predictive parity <Cite id="chouldechova2017" />:** Requires equal positive predictive value (precision) across
-  groups:
+- **Predictive parity <Cite id="chouldechova2017" />:** Requires equal
+  <NoteLink to="precision-recall-and-f-score">positive predictive value</NoteLink> (precision) across groups:
   $$
   P(Y = 1 \mid \hat{Y} = 1, A = 0) = P(Y = 1 \mid \hat{Y} = 1, A = 1)
   $$
@@ -106,8 +107,8 @@ Without access to $A$, none of these metrics can be computed, monitored, or miti
 
 Data protection regimes often prohibit or penalize the collection of sensitive attributes:
 - **GDPR Article 9:** Classifies biometric data, ethnic origin, political opinions, and health status as "special
-  categories of personal data," forbidding processing unless strict, narrowly defined exceptions (such as explicit
-  consent or substantial public interest) are satisfied.
+  categories of <NoteLink to="personal-data-and-identifiability">personal data</NoteLink>," forbidding processing unless
+  strict, narrowly defined exceptions (such as explicit consent or substantial public interest) are satisfied.
 - **Fair housing and credit laws:** The Equal Credit Opportunity Act (ECOA) historically barred lenders from inquiring
   about applicants' race, color, religion, national origin, or sex, creating a legal hurdle to auditing the algorithms
   used to evaluate those same applicants.
@@ -122,13 +123,15 @@ measurement techniques:
 - **Secure Multi-Party Computation (SMPC):** Allows a third-party auditor holding protected attributes and a model owner
   holding predictions $\hat{Y}$ to jointly compute group disparity metrics without either party exposing raw inputs to
   the other.
-- **Differential privacy and randomized response:** Collects noisy demographic declarations directly from users,
-  bounding individual privacy risk while providing asymptotically unbiased group-level auditing statistics.
+- **<Gloss name="differential-privacy">Differential privacy</Gloss> and randomized response:** Collects noisy
+  demographic declarations directly from users, bounding individual privacy risk while providing asymptotically unbiased
+  group-level auditing statistics.
 
 ## Pitfalls
 
-- **Equating omission with compliance:** Believing that dropping sensitive columns from feature stores insulates a model
-  from regulatory scrutiny or discriminatory behavior.
+- **Equating omission with compliance:** Believing that dropping sensitive columns from
+  <NoteLink to="feature-stores">feature stores</NoteLink> insulates a model from regulatory scrutiny or discriminatory
+  behavior.
 - **Naive feature pruning:** Removing individual correlated features without evaluating multivariate combinations;
   remaining non-linear interactions still reconstruct the sensitive target.
 - **Audit imputation bias:** Using noisy demographic proxies (such as BISG) to compute audit metrics without accounting

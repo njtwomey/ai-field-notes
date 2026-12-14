@@ -39,7 +39,7 @@ evaluations since that loss last improved. An improvement resets the counter to 
 counter reaches the patience $P$, training stops and the saved copy is returned. A minimum improvement $\delta$ can be
 required, so that a fall smaller than $\delta$ counts as no improvement.
 
-The patience exists because validation curves are noisy. A rule that stopped
+The patience exists because <NoteLink to="validation-curves">validation curves</NoteLink> are noisy. A rule that stopped
 at the first rise ($P = 1$) would stop at the first fluctuation. A large $P$ waits through fluctuations and plateaus, at
 the price of $P \cdot k$ epochs of training after the best point. Once training has passed the lowest validation loss of
 the run, a larger $P$ changes only how long training continues, not which model is returned.

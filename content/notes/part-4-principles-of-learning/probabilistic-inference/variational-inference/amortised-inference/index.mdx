@@ -116,7 +116,7 @@ capacity determines how small the gap can be.
   data to measure the amortisation gap.
 - **Joint training can bias the model.** When the generative model and the encoder are trained together, the model can
   adapt to the encoder's limitations, for example by making its posteriors easy to approximate. In a variational
-  autoencoder this contributes to posterior collapse.
+  autoencoder this contributes to <NoteLink to="posterior-collapse">posterior collapse</NoteLink>.
 - **Simulation-based training depends on the prior.** Neural posterior estimation trained on simulations from the prior
   is accurate where the prior puts mass. Observed data in the tails of the prior predictive get poorly trained
   posteriors.

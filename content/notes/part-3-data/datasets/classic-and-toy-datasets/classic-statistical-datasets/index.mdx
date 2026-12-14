@@ -21,8 +21,9 @@ the mean, bimodal mixture distributions, severe leverage outliers, and non-stati
 </Definition>
 
 Before modern deep learning on multi-terabyte web crawls, methodological breakthroughs in discriminant analysis,
-exploratory data analysis (EDA), and time-series forecasting were established and battle-tested on small, curated
-tabular measurements containing between 11 and 2,000 instances <Cite id="anscombe1973" />.
+<NoteLink to="exploratory-data-analysis">exploratory data analysis</NoteLink> (EDA), and time-series forecasting were
+established and battle-tested on small, curated tabular measurements containing between 11 and 2,000 instances
+<Cite id="anscombe1973" />.
 
 <ClassicStatisticalDatasetsVisualizer client:load />
 
@@ -42,16 +43,16 @@ Classic datasets prioritize interpretability and pedagogical clarity over scale:
 
 | Dataset | Sample Size ($N$) | Dimensions ($P$) | Primary Task | Key Statistical Lesson |
 | :--- | :--- | :--- | :--- | :--- |
-| **Fisher's Iris** <Cite id="fisher1936" /> | 150 | 4 | Multiclass Classification | Linear separability (Setosa) vs overlapping manifolds (Versicolor/Virginica). |
-| **Anscombe's Quartet** <Cite id="anscombe1973" /> | 44 ($4 \times 11$) | 2 | Linear Regression / EDA | Identical numerical summaries ($\bar{x}, \bar{y}, s^2, r$) mask vastly different functional forms. |
-| **Old Faithful Geyser** | 272 | 2 | Bivariate Density / GMM | Bimodal mixture distribution separating long vs short eruption cycles. |
+| **Fisher's Iris** <Cite id="fisher1936" /> | 150 | 4 | <NoteLink to="multiclass-classification">Multiclass Classification</NoteLink> | Linear separability (Setosa) vs overlapping manifolds (Versicolor/Virginica). |
+| **Anscombe's Quartet** <Cite id="anscombe1973" /> | 44 ($4 \times 11$) | 2 | <NoteLink to="linear-regression">Linear Regression</NoteLink> / EDA | Identical numerical summaries ($\bar{x}, \bar{y}, s^2, r$) mask vastly different functional forms. |
+| **Old Faithful Geyser** | 272 | 2 | Bivariate Density / <Gloss name="gmm" /> | Bimodal mixture distribution separating long vs short eruption cycles. |
 | **Galton's Heights** | 928 children | 2 | Bivariate Regression | Empirical demonstration of regression to the mean across generations. |
 | **Titanic Survival** | 2,224 | 8 | Binary Classification | Demographic interactions (sex, age, class) governing survival probabilities. |
 | **Airline Passengers** | 144 | 1 | Time Series Forecasting | Multiplicative seasonal decomposition: expanding variance with linear upward trend. |
 | **Mauna Loa CO₂** | $> 800$ months | 1 | Trend / Spline Regression | Continuous upward quadratic anthropogenic trend superimposed on seasonal cycles. |
 | **Sunspot Numbers** | $> 3{,}200$ months | 1 | Non-linear Time Series | Asymmetric, non-sinusoidal ~11-year solar cycles with variable amplitude. |
 | **Canadian Lynx** | 114 years | 1 | Population Dynamics | Periodic predator-prey oscillations ($~9.6$ years) exhibiting limit cycle dynamics. |
-| **British Coal Mining** | 191 events | 1 | Poisson Changepoint | Inhomogeneous Poisson point process with abrupt rate parameter shift (~1887). |
+| **British Coal Mining** | 191 events | 1 | Poisson Changepoint | Inhomogeneous <NoteLink to="poisson-process">Poisson point process</NoteLink> with abrupt rate parameter shift (~1887). |
 
 ---
 
@@ -59,13 +60,13 @@ Classic datasets prioritize interpretability and pedagogical clarity over scale:
 
 ### Fisher's Iris (1936)
 
-Collected by Edgar Anderson and published by R. A. Fisher <Cite id="fisher1936" /> to introduce Linear Discriminant
-Analysis (LDA), Iris contains 150 botanical measurements (50 specimens each of *Iris setosa*, *Iris versicolor*, and
-*Iris virginica*):
+Collected by Edgar Anderson and published by R. A. Fisher <Cite id="fisher1936" /> to introduce
+<Gloss name="linear-discriminant-analysis">Linear Discriminant Analysis (LDA)</Gloss>, Iris contains 150 botanical
+measurements (50 specimens each of *Iris setosa*, *Iris versicolor*, and *Iris virginica*):
 - Four continuous features: sepal length, sepal width, petal length, petal width (in cm).
 - *Setosa* is linearly separable from the other two species with $100\%$ margin using petal dimensions alone.
-- *Versicolor* and *Virginica* have overlapping convex hulls, serving as the benchmark for nonlinear support vector
-  machines and decision trees.
+- *Versicolor* and *Virginica* have overlapping convex hulls, serving as the benchmark for nonlinear
+  <Gloss name="svm">support vector machines</Gloss> and <NoteLink to="decision-tree">decision trees</NoteLink>.
 
 ### Anscombe's Quartet (1973)
 
@@ -112,8 +113,8 @@ Contains demographic and ticket records for passengers aboard the RMS Titanic:
   (`Parch`), fare, and port of embarkation.
 - Highlights stark socio-demographic survival disparities: female survival was $74.2\%$ versus $18.9\%$ for males; 1st
   class survival was $62.0\%$ versus $24.2\%$ for 3rd class.
-- Standard benchmark for handling missing tabular data (age is missing for $20\%$ of records) and categorical feature
-  encoding.
+- Standard benchmark for handling missing <NoteLink to="tabular-data">tabular data</NoteLink> (age is missing for $20\%$
+  of records) and categorical <NoteLink to="encoding-features-and-targets">feature encoding</NoteLink>.
 
 ### Airline Passengers (Box-Jenkins Series G)
 
@@ -121,7 +122,7 @@ Monthly totals of international airline passengers from January 1949 to December
 Box and Jenkins:
 - Exhibits an upward linear/exponential secular trend combined with a 12-month annual seasonal cycle.
 - **Multiplicative Seasonality**: The seasonal oscillation amplitude grows proportionally with the series mean,
-  requiring logarithmic transformation $\log(Y_t)$ before linear ARIMA fitting.
+  requiring logarithmic transformation $\log(Y_t)$ before linear <Gloss name="arima" /> fitting.
 
 ---
 
@@ -130,6 +131,7 @@ Box and Jenkins:
 1. **Saturated Metric Ceilings**: Datasets like Iris and Wine are computationally solved; modern classifiers achieve
    $98\text{--}100\%$ accuracy, making them useless for comparing modern algorithms.
 2. **Extreme Overfitting Risks from Tiny Samples**: Evaluating cross-validation performance on $N=150$ samples yields
-   large standard errors ($\pm 3\text{--}5\%$), where changing a random seed changes which model appears superior.
+   large <NoteLink to="standard-error">standard errors</NoteLink> ($\pm 3\text{--}5\%$), where changing a random seed
+   changes which model appears superior.
 3. **Historical Data Provenance Issues**: Datasets collected in early 20th-century contexts reflect historical social
    circumstances that must not be generalized to modern operational machine learning deployments.

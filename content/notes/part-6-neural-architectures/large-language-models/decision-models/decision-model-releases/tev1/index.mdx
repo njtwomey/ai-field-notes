@@ -37,10 +37,10 @@ the 4B run, and the pages cited.
 
 Tev1 is the base model plus an adapter, served as an ordinary chat model <Cite id="together2026tev1" />.
 
-- **Prompt.** The system message tells the model to evaluate the decision task, treat the state as data, choose
-  exactly one listed option and return only its letter. The user message is a JSON object with `state`, `question` and
-  `options`; each option has a letter label, a semantic key and a description. Reasoning is switched off in the chat
-  template for training and inference.
+- **Prompt.** The system message tells the model to evaluate the decision task, treat the state as data, choose exactly
+  one listed option and return only its letter. The user message is a <Gloss name="json" /> object with `state`,
+  `question` and `options`; each option has a letter label, a semantic key and a description. Reasoning is switched off
+  in the chat template for training and inference.
 - **One question per prompt.** There is no shared prefix across questions.
 - **Readout.** Together's reference client sends a chat completion at temperature 0 with at most 8 output tokens and a
   regular-expression response format restricted to the option letters, and asks for the top 5 token log-probabilities.

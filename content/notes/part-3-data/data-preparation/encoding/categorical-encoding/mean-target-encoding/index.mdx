@@ -20,7 +20,8 @@ overfitting on rare levels.
 
 High-cardinality categorical features (such as user IDs, merchant codes, device fingerprints, or postal zip codes)
 frequently contain thousands of distinct levels. Expanding them into one-hot binary columns creates wide, sparse feature
-spaces that exhaust memory and cause decision trees to perform deep, fragmenting splits.
+spaces that exhaust memory and cause <NoteLink to="decision-tree">decision trees</NoteLink> to perform deep, fragmenting
+splits.
 
 Mean target encoding maps arbitrary cardinality into a **single informative 1-dimensional continuous feature** that
 orders levels monotonically by their expected response.
@@ -102,8 +103,8 @@ feature representation.
 
 ## Out-of-fold (OOF) encoding
 
-To eliminate in-sample target leakage during model training, production pipelines apply **Out-of-Fold (OOF) target
-encoding** (analogous to $K$-fold cross-validation):
+To eliminate in-sample <NoteLink to="data-leakage">target leakage</NoteLink> during model training, production pipelines
+apply **Out-of-Fold (OOF) target encoding** (analogous to $K$-fold cross-validation):
 
 1. Partition the training set $D_{\text{train}}$ into $K$ disjoint folds $\{F_1, \dots, F_K\}$ (typically $K = 5$).
 2. For each fold $k$:
@@ -145,9 +146,9 @@ $$
 where $n_{c, 1}$ is the number of positive events (defaults) in category $c$ and $N_1$ is total defaults across all
 categories.
 
-- **Linearity in logistic regression:** In logistic regression, substituting $\operatorname{WoE}(c)$ for category $c$
-  produces an exact linear relationship with the log-odds of the target:
-  $\ln\frac{p}{1-p} = \beta_0 + 1.0 \cdot \operatorname{WoE}(c)$.
+- **Linearity in <NoteLink to="logistic-regression">logistic regression</NoteLink>:** In logistic regression,
+  substituting $\operatorname{WoE}(c)$ for category $c$ produces an exact linear relationship with the log-odds of the
+  target: $\ln\frac{p}{1-p} = \beta_0 + 1.0 \cdot \operatorname{WoE}(c)$.
 - **Information Value (IV):** Paired with Information Value to quantify the predictive separation power of the
   categorical feature:
   $$

@@ -68,8 +68,9 @@ These hurdles make full RL a long-term goal for most organisations rather than a
 a <NoteLink
 to="policy-gradient-theorem">policy gradient</NoteLink> on logs from earlier recommenders. Each logged trajectory is
 re-weighted by the importance ratio $\pi_\theta(a \mid s)/\beta(a \mid s)$ between the new policy and a learned model
-$\beta$ of the logging policy. Because the system shows $K$ items at once, they replace $\pi_\theta(a \mid s)$ in the
-objective by the probability that $a$ appears in a top-$K$ sample, $\alpha_\theta(a \mid s) = 1 - (1 - \pi_\theta(a \mid
+$\beta$ of the <NoteLink to="logging-policies-and-propensities">logging policy</NoteLink>. Because the system shows $K$
+items at once, they replace $\pi_\theta(a \mid s)$ in the objective by the probability that $a$ appears in a top-$K$
+sample, $\alpha_\theta(a \mid s) = 1 - (1 - \pi_\theta(a \mid
 s))^K$, which multiplies the <NoteLink to="gradient">gradient</NoteLink> by $K(1 - \pi_\theta(a \mid s))^{K-1}$. The
 factor shrinks for items the policy already favours and pushes probability to items not yet in its top $K$
 <Cite id="chen2019topk" />.

@@ -20,11 +20,12 @@ observation window $[t_{\text{pred}} + \delta, t_{\text{pred}} + \delta + \Delta
 monitored, the required maturation horizon, and explicit cohort exclusion rules.
 </Definition>
 
-In real-world machine learning systems, labels do not exist as natural properties of data points; they are manufactured
-mathematical constructs. How an engineering team defines an outcome—such as what constitutes a "churned user", a
-"defaulted loan", or a "successful ad conversion"—fundamentally alters the target base rate, class imbalance, feedback
-delay, and downstream business utility. A flawed label definition guarantees that models optimize for the wrong
-operational objective <Cite id="chapelle2014, kaplan1958" />.
+In real-world <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, labels do not exist as
+natural properties of data points; they are manufactured mathematical constructs. How an engineering team defines an
+outcome—such as what constitutes a "churned user", a "defaulted loan", or a "successful ad conversion"—fundamentally
+alters the target base rate, <NoteLink to="class-imbalance">class imbalance</NoteLink>, feedback delay, and downstream
+business utility. A flawed label definition guarantees that models optimize for the wrong operational objective
+<Cite id="chapelle2014, kaplan1958" />.
 
 <LabelDefinitionVisualizer />
 
@@ -45,8 +46,8 @@ in the operational workflow when the machine learning system will be invoked in 
    $$
    \mathbf{x}_i = \mathbf{x}(t_{\le t_{\text{pred}, i}})
    $$
-   Accessing any database field updated even milliseconds after $t_{\text{pred}}$ introduces catastrophic target
-   leakage.
+   Accessing any database field updated even milliseconds after $t_{\text{pred}}$ introduces catastrophic
+   <NoteLink to="data-leakage">target leakage</NoteLink>.
 2. **Buffer windows**: In systems where interventions require execution latency (such as fraud prevention rules
    requiring human queue reviews or marketing campaigns requiring email scheduling), a buffer $\delta > 0$ is inserted
    before the outcome window begins to ensure predictions can be acted upon before the outcome materializes.
@@ -94,7 +95,7 @@ landscape geometry:
 | **30-Day Delinquent** | $12.5\%$ | $\approx 7 : 1$ | Dense gradient signal, but high cure rate (many borrowers self-cure without loss) |
 | **60-Day Delinquent** | $5.2\%$ | $\approx 18 : 1$ | Moderate signal; serves as early warning indicator for collections outreach |
 | **90-Day Default** | $1.8\%$ | $\approx 55 : 1$ | Direct alignment with regulatory default definition; requires cost-sensitive weighting |
-| **Final Charge-Off** | $0.4\%$ | $\approx 250 : 1$ | Extreme label rarity; severe gradient instability without rebalancing or focal loss |
+| **Final Charge-Off** | $0.4\%$ | $\approx 250 : 1$ | Extreme label rarity; severe gradient instability without rebalancing or <NoteLink to="focal-loss">focal loss</NoteLink> |
 
 - **Milder definitions** ($30$-day delinquency) yield higher positive base rates, providing dense supervisory signal for
   model convergence. However, many users who are 30 days delinquent cure their payments organically without loss.

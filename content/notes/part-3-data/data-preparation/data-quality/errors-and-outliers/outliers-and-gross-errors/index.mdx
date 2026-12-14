@@ -35,7 +35,7 @@ A central failure mode in automated data cleaning is conflating anomalous geomet
 | :--- | :--- | :--- | :--- |
 | **Gross Error** | `Age = -1` or `Age = 999` | Sentinel encoding or keyboard error | Discard, set to null, or correct via business rules |
 | **Gross Error** | Price in cents recorded as dollars | Unit conversion failure ($100\times$ shift) | Rescale by known constant factor |
-| **Genuine Extreme** | Billionaire's net worth in wealth census | Pareto / power-law distributed wealth | Retain; use log transforms or robust estimators |
+| **Genuine Extreme** | Billionaire's net worth in wealth census | Pareto / power-law distributed wealth | Retain; use <NoteLink to="power-transforms">log transforms</NoteLink> or robust estimators |
 | **Genuine Extreme** | Network intrusion burst / credit fraud | Rare anomalous behavior of primary interest | Retain; serves as positive training signal |
 
 Purging genuine extremes from training data creates artificial truncation: the model learns an overly narrow
@@ -74,10 +74,12 @@ Values outside the inner fences are designated candidate outliers; values beyond
 extreme outliers.
 
 ### Median Absolute Deviation (MAD)
-Standard sample mean $\bar{x}$ and sample standard deviation $s$ have a breakdown point of $\epsilon^* = 0$: a single
-corrupted point $x \to \infty$ can inflate $\bar{x}$ and $s$ arbitrarily.
+Standard sample mean $\bar{x}$ and sample <NoteLink to="variance-and-covariance">standard deviation</NoteLink> $s$ have
+a breakdown point of $\epsilon^* = 0$: a single corrupted point $x \to \infty$ can inflate $\bar{x}$ and $s$
+arbitrarily.
 
-The **Median Absolute Deviation** provides a robust measure of scale with a $50\%$ breakdown point:
+The **<NoteLink to="z-score-and-robust-outlier-detection">Median Absolute Deviation</NoteLink>** provides a robust
+measure of scale with a $50\%$ breakdown point:
 
 $$
 \text{MAD} = \operatorname{median}\left(\left|x_i - \operatorname{median}(\xvec)\right|\right).
@@ -98,20 +100,22 @@ In multivariate spaces $\mathbb{R}^D$, an observation can appear completely norm
 marginal while being an extreme multivariate outlier (e.g., a person with `Height = 195 cm` and `Weight = 40 kg`).
 
 ### Mahalanobis distance and robust covariance
-The Mahalanobis distance accounts for feature covariance $\Sigmamat$:
+The <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> accounts for feature covariance $\Sigmamat$:
 
 $$
 D_M(\xvec_i) = \sqrt{(\xvec_i - \muvec)^\top \Sigmamat^{-1} (\xvec_i - \muvec)}.
 $$
 
 Because sample covariance $\hat{\Sigmamat}$ is vulnerable to extreme points, robust multivariate detection computes
-distance using the **Minimum Covariance Determinant** (MCD) estimator (Rousseeuw 1984) <Cite id="rousseeuw1984" />,
-which finds the subset of $h < N$ observations whose sample covariance matrix has the minimal determinant.
+distance using the **<NoteLink to="robust-covariance-estimation">Minimum Covariance Determinant</NoteLink>** (MCD)
+estimator (Rousseeuw 1984) <Cite id="rousseeuw1984" />, which finds the subset of $h < N$ observations whose sample
+covariance matrix has the minimal determinant.
 
 ### Leverage versus residual outliers in regression
-In linear models, outliers partition into two distinct geometrical types:
-- **High leverage points:** Observations whose predictor values $\xvec_i$ are extreme in feature space, quantified by
-  diagonal entries of the hat matrix $h_{ii} = \xvec_i^\top (\Xmat^\top \Xmat)^{-1} \xvec_i$.
+In <NoteLink to="linear-models">linear models</NoteLink>, outliers partition into two distinct geometrical types:
+- **<NoteLink to="leverage-and-influence">High leverage points</NoteLink>:** Observations whose predictor values
+  $\xvec_i$ are extreme in feature space, quantified by diagonal entries of the hat matrix
+  $h_{ii} = \xvec_i^\top (\Xmat^\top \Xmat)^{-1} \xvec_i$.
 - **High residual points:** Observations whose outcome $y_i$ deviates strongly from the model prediction $\hat{y}_i$.
 
 A high leverage point with a large residual exerts massive influence on parameter estimation, capable of rotating the
@@ -154,16 +158,16 @@ Rather than altering the underlying data, the estimator itself is made resistant
   \rho_\delta(e) = \begin{cases} \frac{1}{2} e^2 & \text{if } |e| \le \delta, \\ \delta (|e| - \frac{1}{2} \delta) & \text{if } |e| > \delta. \end{cases}
   $$
 
-- **Tree ensembles:** Decision trees split on rank orderings rather than absolute metric distances, making split
-  locations naturally invariant to monotonic shifts of extreme values.
+- **Tree ensembles:** <NoteLink to="decision-tree">Decision trees</NoteLink> split on rank orderings rather than
+  absolute metric distances, making split locations naturally invariant to monotonic shifts of extreme values.
 
 ## Pitfalls
 
 - **Data peeling (iterative masking):** Applying a 3-sigma rule iteratively without recalculating robust scale causes
   clean points to be progressively peeled away as the sample variance artificially collapses.
 - **Deleting outliers to artificially boost model metrics:** Pruning extreme residuals from training and evaluation sets
-  inflates $R^2$ and deflates test RMSE, creating an illusion of high predictive precision while blinding the model to
-  real-world edge cases.
+  inflates $R^2$ and deflates test <Gloss name="rmse" />, creating an illusion of high predictive precision while
+  blinding the model to real-world edge cases.
 - **Applying symmetric clipping to asymmetric distributions:** Applying symmetric clipping (e.g. $\pm 3\sigma$) to
   log-normal or Pareto distributions (such as transaction amounts or income) truncates the genuine right tail while
   leaving the left tail untouched, introducing severe estimation bias.

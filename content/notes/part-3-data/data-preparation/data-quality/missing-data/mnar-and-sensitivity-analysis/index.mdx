@@ -14,8 +14,9 @@ updated: 2026-10-11
 import { MNARSensitivityExplorer } from './MNARSensitivityExplorer'
 
 <Definition>
-When missingness is **missing not at random** (MNAR), the probability of missingness depends directly on the unobserved
-values themselves:
+When missingness is **<NoteLink to="missingness-mechanisms">missing not at random</NoteLink>**
+(<NoteLink to="missing-data-and-imputation">MNAR</NoteLink>), the probability of missingness depends directly on the
+unobserved values themselves:
 
 $$
 p(\Rmat \mid \Ymat, \psivec) = p(\Rmat \mid \Ymat_{\text{obs}}, \Ymat_{\text{mis}}, \psivec) \neq p(\Rmat \mid \Ymat_{\text{obs}}, \psivec).
@@ -29,8 +30,9 @@ decision boundaries shift as departures from MAR intensify.
 
 ## The two factorizations of joint incomplete data
 
-To model data subject to missingness, statistical models express the joint distribution of data $\Ymat$ and missingness
-indicators $\Rmat$ using one of two mathematically complementary factorizations:
+To model data subject to missingness, statistical models express the joint distribution of data $\Ymat$ and
+missingness indicators $\Rmat$ using one of two mathematically
+complementary factorizations:
 
 1. **Selection models:** Decompose the joint distribution into the substantive data process and the conditional response
    mechanism:
@@ -48,13 +50,13 @@ indicators $\Rmat$ using one of two mathematically complementary factorizations:
 
 ## Selection models and Heckman's correction
 
-Selection models directly represent the physical intuition of data collection: a complete target variable $Y$ exists in
-nature, but an imperfect observation gate filters whether it is recorded.
+Selection models directly represent the physical intuition of <NoteLink to="data-collection">data collection</NoteLink>:
+a complete target variable $Y$ exists in nature, but an imperfect observation gate filters whether it is recorded.
 
 ### Heckman's two-step selection model
-In econometrics, Heckman (1979) formulated selection bias as an omitted variable specification error
-<Cite id="heckman1979" />. Let $Y_i$ denote a continuous outcome (such as wage) and $Z_i^*$ denote a latent propensity
-to participate:
+In econometrics, Heckman (1979) formulated selection bias as an omitted
+variable specification error <Cite id="heckman1979" />. Let $Y_i$ denote a continuous outcome (such as wage) and $Z_i^*$
+denote a latent propensity to participate:
 
 $$
 \begin{aligned}
@@ -82,7 +84,7 @@ distribution).
 Heckman's two-step procedure:
 1. Estimate $\hat{\gammavec}$ via a probit regression of $R_i$ on $\wvec_i$, computing
    $\hat{\lambda}_i = \lambda(\wvec_i^\top \hat{\gammavec})$.
-2. Fit OLS regression of $Y_i$ on $\xvec_i$ and the generated regressor $\hat{\lambda}_i$:
+2. Fit <Gloss name="ols" /> regression of $Y_i$ on $\xvec_i$ and the generated regressor $\hat{\lambda}_i$:
    
    $$
    Y_i = \xvec_i^\top \betavec + \beta_\lambda \hat{\lambda}_i + \nu_i.
@@ -96,7 +98,7 @@ Selection models rely heavily on bivariate normality. If the error distribution 
 skewness), the Heckman estimator becomes severely biased. Moreover, without an **exclusion restriction**—a valid
 instrument variable that belongs in the selection equation $\wvec_i$ but is excluded from the outcome equation
 $\xvec_i$—the inverse Mills ratio $\lambda(\wvec_i^\top \hat{\gammavec})$ is nearly linear across much of its support,
-causing severe collinearity and exploding standard errors.
+causing severe collinearity and exploding <NoteLink to="standard-error">standard errors</NoteLink>.
 
 ## Pattern-mixture models
 
@@ -111,8 +113,8 @@ To identify the overall marginal mean $\mathbb{E}[Y] = P(R=1)\mathbb{E}[Y \mid R
 analyst must supply an explicit identifying restriction. Common restrictions include:
 - **Complete-case missing value (CCMV) restriction:** Assumes non-respondents share the conditional distribution of
   respondents ($p(Y \mid X, R=0) = p(Y \mid X, R=1)$). This reduces directly to an MAR assumption.
-- **Neighboring case missing value (NCMV) restriction:** In longitudinal data, dropouts at time $t$ are assumed to match
-  subjects who dropped out at adjacent time steps.
+- **Neighboring case missing value (NCMV) restriction:** In <NoteLink to="panel-data">longitudinal data</NoteLink>,
+  dropouts at time $t$ are assumed to match subjects who dropped out at adjacent time steps.
 
 ## Delta ($\delta$) adjustment and tipping-point analysis
 
@@ -121,8 +123,8 @@ from the National Research Council (2010) for clinical trials—favors **tipping
 $\delta$-adjustment** <Cite id="vanbuuren2011" /> <Cite id="little2019" />.
 
 ### The $\delta$-adjustment formulation
-1. Impute missing values under a credible baseline MAR model (such as MICE with predictive mean matching) to obtain
-   baseline completed values $\tilde{Y}_{i, \text{mis}}^{\text{MAR}}$.
+1. Impute missing values under a credible baseline MAR model (such as <NoteLink to="multiple-imputation">MICE</NoteLink>
+   with predictive mean matching) to obtain baseline completed values $\tilde{Y}_{i, \text{mis}}^{\text{MAR}}$.
 2. Apply a systematic shift parameter $\delta$ to all unobserved entries:
    
    $$
@@ -145,8 +147,8 @@ $$
 ### The tipping point ($\delta^*$)
 The **tipping point** $\delta^*$ is the threshold value of $\delta$ at which the scientific or operational conclusion
 overturns:
-- **Inferential tipping point:** The value of $\delta$ where the $95\%$ confidence interval encompasses zero, causing
-  the finding to lose statistical significance ($p \ge 0.05$).
+- **Inferential tipping point:** The value of $\delta$ where the $95\%$ <NoteLink to="confidence-intervals">confidence
+  interval</NoteLink> encompasses zero, causing the finding to lose statistical significance ($p \ge 0.05$).
 - **Point-estimate tipping point:** The value of $\delta$ where the point estimate itself crosses zero
   ($\hat{\Delta}(\delta) = 0$).
 
@@ -170,11 +172,12 @@ Rigorous reporting of incomplete data analysis follows a multi-tiered protocol:
 
 ## Pitfalls
 
-- **Assuming machine learning models "solve" MNAR:** Tree ensembles (such as XGBoost with native NaN splits) learn to
-  route missingness based on observed correlations. If missingness is driven by unobserved values, tree algorithms
-  reproduce the truncation bias of the training sample without correcting the underlying selection effect.
+- **Assuming machine learning models "solve" MNAR:** Tree ensembles (such as <Gloss name="xgboost" /> with native NaN
+  splits) learn to route missingness based on observed correlations. If missingness is driven by unobserved values, tree
+  algorithms reproduce the truncation bias of the training sample without correcting the underlying selection effect.
 - **Applying Heckman corrections without exclusion restrictions:** Including the exact same feature vector $\xvec_i$ in
-  both the probit selection equation and the outcome equation relies entirely on the non-linearity of the normal CDF
-  tail. This produces severe multicollinearity, unstable parameter estimates, and massively inflated standard errors.
+  both the probit selection equation and the outcome equation relies entirely on the non-linearity of the normal
+  <Gloss name="cdf" /> tail. This produces severe multicollinearity, unstable parameter estimates, and massively
+  inflated standard errors.
 - **Treating sensitivity analysis as a formal hypothesis test:** Sensitivity analysis does not test whether data are
   MNAR; it assesses how robust a decision is to the assumption that data are MAR.

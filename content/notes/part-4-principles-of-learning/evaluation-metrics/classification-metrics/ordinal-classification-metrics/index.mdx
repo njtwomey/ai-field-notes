@@ -149,8 +149,8 @@ Accuracy does not tell the two apart. Every ordinal metric prefers A.
 ## Pitfalls
 
 - **Integer coding is an assumption.** MAE and weighted kappa treat the steps between classes as equal. If the classes
-  are unevenly spaced in meaning, a cost matrix that states the real cost of each error replaces the equal steps of the
-  integer coding.
+  are unevenly spaced in meaning, a <NoteLink to="cost-sensitive-learning">cost matrix</NoteLink> that states the real
+  cost of each error replaces the equal steps of the integer coding.
 - **Kappa depends on the marginals.** The same confusion pattern gives different kappas under different class
   distributions, because the chance term changes.
 - **Report more than one metric.** MAE says how far errors land, macro-MAE whether rare classes are served, kappa how

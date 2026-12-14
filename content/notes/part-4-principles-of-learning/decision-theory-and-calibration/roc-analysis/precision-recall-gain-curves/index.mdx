@@ -94,13 +94,13 @@ whatever the class ratio <Cite id="flach2015" />.
 - **Linear interpolation.** Randomising between two classifiers gives a point on the straight line between them in PRG
   space, although the mixing weight along the line is not the randomisation probability: it is reweighted by the two
   classifiers' <Gloss name="tp">true-positive</Gloss> counts <Cite id="flach2015" />.
-- **Convex Pareto front.** Because interpolation is linear, the non-dominated points form a convex hull, as in ROC
-  space. Every point on it is $F_\beta$-optimal for some $\beta$: the one whose isometric slope $-\beta^2$ is tangent
-  there.
-- **A meaningful area.** Flach and Kull show that if operating points are chosen so that a particular reweighted
-  difference between recall and precision is uniformly distributed, the expected $\text{FG}_1$ is a linear function of
-  the area under the PRG curve, $\text{AUPRG}$. When the curve starts at precision gain 1, the expected $\text{FG}_1$ is
-  $\text{AUPRG}/2 + 1/4$ <Cite id="flach2015" />.
+- **Convex <NoteLink to="multi-objective-bayesian-optimisation">Pareto front</NoteLink>.** Because interpolation is
+  linear, the non-dominated points form a convex hull, as in ROC space. Every point on it is $F_\beta$-optimal for some
+  $\beta$: the one whose isometric slope $-\beta^2$ is tangent there.
+- **A meaningful area.** Flach and Kull show that if <NoteLink to="operating-points-and-equal-error-rate">operating
+  points</NoteLink> are chosen so that a particular reweighted difference between recall and precision is uniformly
+  distributed, the expected $\text{FG}_1$ is a linear function of the area under the PRG curve, $\text{AUPRG}$. When the
+  curve starts at precision gain 1, the expected $\text{FG}_1$ is $\text{AUPRG}/2 + 1/4$ <Cite id="flach2015" />.
 - **Calibration for $F$-scores.** The segments of the PRG convex hull can be turned into scores that give, for each
   case, the value of $\beta$ for which it lies on the $F_\beta$ decision boundary. That removes the need to tune a
   separate threshold for each $\beta$.
@@ -121,8 +121,8 @@ removes 89% of the gap between the baseline and perfect precision, on the harmon
 
 ## Pitfalls
 
-- **Gains depend on $\pi$.** Two PRG curves are comparable only on test sets with the same class ratio, or after
-  recomputing precision for a common $\pi$.
+- **Gains depend on $\pi$.** Two PRG curves are comparable only on <NoteLink to="test-sets">test sets</NoteLink> with
+  the same class ratio, or after recomputing precision for a common $\pi$.
 - **Negative gains are cut off.** Operating points with precision or recall below $\pi$ fall outside the plot. Those
   with precision below $\pi$ are worse than always predicting positive for every $F_\beta$. Those with recall below
   $\pi$ are worse for every $F_\beta$ with $\beta \ge 1$.

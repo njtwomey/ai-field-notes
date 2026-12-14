@@ -273,7 +273,7 @@ draws of this seed are small: their own precision is 35.
 
 - **Predictive uncertainty.** The predictive band comes from the same computation as the fit. It supports
   <Gloss name="active-learning">active learning</Gloss> (query where $\phivec_*^\top\Smat_N\phivec_*$ is largest) and
-  Bayesian optimisation.
+  <NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink>.
 - **<Gloss name="gp">Gaussian processes</Gloss>.** Writing the predictive in terms of <NoteLink to="dot-product">inner
   products</NoteLink> $\phivec(x)^\top\Smat_0\phivec(x')$ and replacing them by a kernel gives Gaussian process
   regression, the same model with infinitely many basis functions.

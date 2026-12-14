@@ -41,13 +41,14 @@ updated: 2026-09-30
 import { LogQCorrectionDemo } from './LogQCorrectionDemo'
 
 <Definition>
-**Sampled softmax** approximates the softmax cross-entropy over $M$ classes by comparing the target class with
-$m \ll M$ negatives drawn from a proposal distribution $q$ over the classes. Each sampled negative $j$ enters the
-softmax with the corrected logit $s_j - \log(m q_j)$, the **<Gloss name="logq-correction">logQ correction</Gloss>**,
-which turns the sampled sum into an <NoteLink to="importance-sampling">importance-sampling</NoteLink> estimate of the
-full normaliser <Cite id="bengio2008importance" />. **Negative sampling** replaces the softmax with independent binary
-classifications: the target against each sampled negative, with no correction <Cite id="mikolov2013b" />. Both apply
-wherever the output space is large: the vocabulary of a language model, the catalogue of a recommender.
+**Sampled softmax** approximates the softmax cross-entropy over $M$ classes by comparing the target class with $m \ll M$
+negatives drawn from a proposal distribution $q$ over the classes. Each
+sampled negative $j$ enters the softmax with the corrected logit $s_j - \log(m q_j)$, the
+**<Gloss name="logq-correction">logQ correction</Gloss>**, which turns the sampled sum into an
+<NoteLink to="importance-sampling">importance-sampling</NoteLink> estimate of the full normaliser
+<Cite id="bengio2008importance" />. **Negative sampling** replaces the softmax with independent binary classifications:
+the target against each sampled negative, with no correction <Cite id="mikolov2013b" />. Both apply wherever the output
+space is large: the vocabulary of a <Gloss name="language-model">language model</Gloss>, the catalogue of a recommender.
 </Definition>
 
 ## Problem
@@ -83,10 +84,11 @@ $M d$ multiply-adds per example, forward and backward. Vocabularies hold $10^4$ 
 catalogues hold $10^6$ to $10^9$ items. With $M = 10^8$ and $d = 128$, one example costs about $1.3 \times 10^{10}$
 multiply-adds before any item-tower computation. The problem arose first in <NoteLink to="neural-language-model">neural
 language models</NoteLink>, whose vocabularies of $10^5$ words made the output softmax the most expensive layer
-<Cite id="bengio2008importance" />, and in neural machine translation, where Jean et al. used sampled softmax to train
-with a very large target vocabulary <Cite id="jean2015sampledsoftmax" />. YouTube's candidate generator framed
-recommendation this way, as extreme multiclass classification over millions of videos, and trained it with sampled
-negatives <Cite id="covington2016youtube" />.
+<Cite id="bengio2008importance" />, and in <NoteLink to="machine-translation">neural machine translation</NoteLink>,
+where Jean et al. used sampled softmax to train with a very large target vocabulary
+<Cite id="jean2015sampledsoftmax" />. YouTube's candidate generator framed recommendation this way, as extreme
+<NoteLink to="multiclass-classification">multiclass classification</NoteLink> over millions of videos, and trained it
+with sampled negatives <Cite id="covington2016youtube" />.
 
 ## Mechanism
 

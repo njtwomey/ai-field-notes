@@ -13,9 +13,10 @@ updated: 2026-09-27
 ---
 
 <Definition>
-Let $\xvec_1, \dots, \xvec_n \in \reals^D$ lie near a $d$-dimensional manifold, and let $N_i$ be the $k$ nearest
-neighbours of $\xvec_i$, including $\xvec_i$. **Local tangent space alignment** (LTSA) computes local coordinates
-$\Thetamat_i \in \reals^{d \times k}$ for each $N_i$ by <Gloss name="pca" /> and finds global coordinates $\Ymat \in \reals^{d \times
+Let $\xvec_1, \dots, \xvec_n \in \reals^D$ lie near a $d$-dimensional manifold, and let $N_i$ be the $k$
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> of $\xvec_i$, including $\xvec_i$. **Local tangent space
+alignment** (LTSA) computes local coordinates $\Thetamat_i \in \reals^{d \times k}$ for each $N_i$ by
+<Gloss name="pca" /> and finds global coordinates $\Ymat \in \reals^{d \times
 n}$ that minimise $\sum_i \min_{\cvec_i, \Lmat_i}\norm{\Ymat_i - \cvec_i\ones^\top - \Lmat_i\Thetamat_i}_F^2$, where
 $\Ymat_i$ holds the columns of $\Ymat$ in $N_i$ <Cite id="zhang2004b" />. **Hessian eigenmaps** (Hessian LLE) find
 coordinates whose Hessians along the manifold are as small as possible, by estimating each neighbourhood's Hessian from

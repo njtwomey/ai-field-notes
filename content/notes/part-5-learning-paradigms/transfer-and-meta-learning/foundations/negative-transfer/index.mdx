@@ -100,15 +100,15 @@ which bridges unrelated domains through intermediate ones; and mitigation inside
 <Cite id="zhang2023negative" />. Three common strategies are the following.
 
 - **Select or weight sources.** Estimate how related each source, or each source example, is to the target, and
-  down-weight the unrelated ones. Wang et al. weight each labelled source example by an estimate of the joint density
-  ratio $p_T(\xvec, y) / p_S(\xvec, y)$, obtained from a discriminator that sees both the features and the label. They
-  added this *discriminator gate* to domain-adversarial training and reported that it reduced negative transfer across
-  four benchmarks <Cite id="wang2019negative" />.
+  down-weight the unrelated ones. Wang et al. weight each labelled source example by an estimate of the joint
+  <NoteLink to="density-ratio-estimation">density ratio</NoteLink> $p_T(\xvec, y) / p_S(\xvec, y)$, obtained from a
+  discriminator that sees both the features and the label. They added this *discriminator gate* to domain-adversarial
+  training and reported that it reduced negative transfer across four benchmarks <Cite id="wang2019negative" />.
 - **Learn how much to borrow.** Hierarchical Bayesian models estimate the between-domain variance from the data and
   shrink less when the domains differ. See <NoteLink to="hierarchical-bayesian-transfer" />.
 - **Keep a target-only fallback.** Online methods that mix a source model with a target learner, such as
-  <NoteLink to="online-transfer-learning" />, have mistake bounds relative to the better of the two, so their loss from
-  a useless source is bounded.
+  <NoteLink to="online-transfer-learning" />, have <NoteLink to="weighted-majority">mistake bounds</NoteLink> relative
+  to the better of the two, so their loss from a useless source is bounded.
 
 ## Pitfalls
 

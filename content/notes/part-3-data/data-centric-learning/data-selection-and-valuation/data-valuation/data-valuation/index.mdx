@@ -46,8 +46,9 @@ $$
 While conceptually straightforward, LOO suffers from two crippling engineering deficiencies:
 
 1. **Computational impossibility**: Computing exact LOO scores across a corpus of $N$ instances requires retraining $N$
-   separate models from scratch. For deep neural networks where a single training run requires hours or days on GPU
-   clusters, computing $\Delta_{\text{LOO}}$ for $N = 10^5\text{--}10^8$ instances is completely intractable.
+   separate models from scratch. For deep neural networks where a single training run requires hours or days on
+   <Gloss name="gpu" /> clusters, computing $\Delta_{\text{LOO}}$ for $N = 10^5\text{--}10^8$ instances is completely
+   intractable.
 2. **The redundancy blind spot**: In real-world datasets, information is frequently duplicated. If a training set
    contains two identical copies of an essential training example ($z_A$ and $z_B$), removing $z_A$ leaves $z_B$ in the
    training set, so the model learns identical weights:
@@ -85,7 +86,7 @@ When two identical copies of an essential sample exist, Data Shapley splits the 
 | :--- | :--- | :--- | :--- |
 | **High-Value Anchors** | $\phi_i \gg 0$ | Rare class exemplars, subtle decision boundary prototypes, clean signals | Protect from deduplication; prioritize for human verification |
 | **Redundant Core** | $\phi_i \approx 0$ | Standard, easily classified examples with high overlap | Prune or subsample safely without degrading test accuracy |
-| **Toxic Tail** | $\phi_i \ll 0$ | Severe label noise, corrupted inputs, adversarial artifacts | Intercept and quarantine; inspect for label flipping or pipeline errors |
+| **Toxic Tail** | $\phi_i \ll 0$ | Severe <NoteLink to="label-noise">label noise</NoteLink>, corrupted inputs, adversarial artifacts | Intercept and quarantine; inspect for label flipping or pipeline errors |
 
 ### Truncated Monte Carlo Shapley (TMC-Shapley)
 
@@ -140,8 +141,8 @@ $$
 
 Computing $H^{-1}$ directly for a network with $P$ parameters requires inverting a $P \times P$ matrix
 ($\mathcal{O}(P^3)$). Koh and Liang bypass this using the **Linear Time Stochastic Second-Order Algorithm (LiSSA)**,
-which computes Inverse Hessian-Vector Products (iHVP) $H^{-1} \mathbf{v}$ via stochastic Taylor series sampling in
-$\mathcal{O}(N P)$ time.
+which computes Inverse Hessian-Vector Products (iHVP) $H^{-1} \mathbf{v}$ via stochastic
+<NoteLink to="taylor-series">Taylor series</NoteLink> sampling in $\mathcal{O}(N P)$ time.
 
 ## Uses of data values
 
@@ -151,8 +152,8 @@ $\mathcal{O}(N P)$ time.
 2. **Data marketplaces and fair revenue sharing**: When commercial models are trained on federated or user-contributed
    datasets (e.g. medical imaging consortia), Shapley efficiency guarantees an mathematically unique, ungameable revenue
    dividend proportional to each institution's true contribution.
-3. **Debugging model predictions and hallucinations**: When an LLM or classifier outputs a catastrophic mistake on a
-   test query $z_{\text{test}}$, querying the top harmful training examples
+3. **Debugging model predictions and hallucinations**: When an <Gloss name="llm" /> or classifier outputs a catastrophic
+   mistake on a test query $z_{\text{test}}$, querying the top harmful training examples
    ($\arg\max_i \mathcal{I}_{\text{loss}}(z_i, z_{\text{test}})$) identifies the exact training documents responsible
    for the blunder.
 
@@ -164,8 +165,9 @@ $\mathcal{O}(N P)$ time.
 2. **Stochastic permutation variance in Shapley estimation**: Estimating Data Shapley via Monte Carlo sampling produces
    noisy valuations for boundary samples unless averaged over thousands of permutations.
 3. **Path-dependent SGD violations**: Influence functions assume optimization reaches a stationary point of a convex
-   surrogate. In deep models trained with SGD, learning rate annealing, and dropout, parameter trajectories depend
-   heavily on batch order, introducing discrepancies between predicted influence and actual LOO retraining.
+   surrogate. In deep models trained with SGD, <Gloss name="learning-rate">learning rate</Gloss> annealing, and dropout,
+   parameter trajectories depend heavily on batch order, introducing discrepancies between predicted influence and
+   actual LOO retraining.
 4. **Adversarial data valuation gaming**: In commercial data sharing, participants who understand the valuation
    algorithm can craft synthetic points with inflated gradient norms to capture excessive Shapley payout without
    providing genuine semantic value.

@@ -15,11 +15,12 @@ import { TransformedTargetFit } from './TransformedTargetFit'
 
 <Definition>
 A **target encoding**, in the sense of this note, is the representation of the quantity a model is trained to predict:
-the vector or number its output is compared with by the loss, and the map from the model's output back to a
-prediction of the original quantity. It covers class indices and one-hot vectors, smoothed labels, ordinal,
-hierarchical and multi-label codes, transformed numeric targets, and structured targets such as bounding boxes, masks
-and keypoint heatmaps. It is distinct from **target encoding** of an input feature, which replaces a category by a
-statistic of the target and is covered in <NoteLink to="categorical-encoding">categorical encoding</NoteLink>.
+the vector or number its output is compared with by the loss, and the map from the model's output back to a prediction
+of the original quantity. It covers class indices and one-hot vectors, smoothed labels, ordinal, hierarchical and
+multi-label codes, transformed numeric targets, and structured targets such as bounding boxes, masks and
+<NoteLink to="structured-target-encodings">keypoint heatmaps</NoteLink>. It is distinct from **target encoding** of an
+input feature, which replaces a category by a statistic of the target and is covered in
+<NoteLink to="categorical-encoding">categorical encoding</NoteLink>.
 </Definition>
 
 ## Problem

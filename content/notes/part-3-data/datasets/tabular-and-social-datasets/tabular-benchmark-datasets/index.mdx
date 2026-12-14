@@ -12,15 +12,18 @@ updated: 2026-10-12
 ---
 
 <Definition>
-**Tabular benchmark datasets** are standardized collections of structured data matrices where rows represent independent
-observations and columns represent heterogeneous features (continuous measurements, discrete counts, categorical
-indicators, and missing values). They serve as the definitive evaluation ground for comparing tree-based ensembles (such
-as XGBoost, LightGBM, and CatBoost) against deep learning architectures for tabular data <Cite id="grinsztajn2022" />.
+**Tabular benchmark datasets** are standardized collections of <NoteLink to="tabular-and-relational-data">structured
+data</NoteLink> matrices where rows represent independent observations and columns represent heterogeneous features
+(continuous measurements, discrete counts, categorical indicators, and missing values). They serve as the definitive
+evaluation ground for comparing tree-based ensembles (such as <Gloss name="xgboost" />, LightGBM, and CatBoost) against
+<NoteLink to="neural-architectures">deep learning architectures</NoteLink> for <NoteLink to="tabular-data">tabular
+data</NoteLink> <Cite id="grinsztajn2022" />.
 </Definition>
 
 Unlike vision or audio where data lies on smooth low-dimensional manifolds with spatial or temporal translation
-equivariance, tabular datasets feature coordinate-dependent features with arbitrary ordering, extreme marginal skews,
-multimodal distributions, and categorical encodings with variable cardinality.
+equivariance, tabular datasets feature coordinate-dependent
+features with arbitrary ordering, extreme marginal skews, multimodal distributions, and
+<NoteLink to="categorical-encoding">categorical encodings</NoteLink> with variable cardinality.
 
 ---
 
@@ -32,10 +35,12 @@ Tabular benchmarks evaluate algorithmic performance across several fundamental c
 2. **Inductive Biases (Trees vs Neural Networks)**: Evaluating whether neural networks can overcome rotational
    invariance to model axis-aligned decision boundaries, which tree-based recursive splits exploit natively
    <Cite id="grinsztajn2022" />.
-3. **Missingness and High Cardinality**: Robustness to informative missing values (Missing Not At Random) and
-   categorical levels with long-tailed frequency distributions.
+3. **Missingness and High Cardinality**: Robustness to informative missing values
+   (<NoteLink to="missingness-mechanisms">Missing Not At Random</NoteLink>) and categorical levels with long-tailed
+   frequency distributions.
 4. **Primary Evaluation Metrics**: Classification tasks report **ROC-AUC**, **log-loss**, and **balanced accuracy**;
-   regression benchmarks evaluate **RMSE**, **MAE**, and coefficient of determination ($R^2$).
+   regression benchmarks evaluate **<Gloss name="rmse" />**, **MAE**, and
+   <NoteLink to="r-squared-and-explained-variance">coefficient of determination</NoteLink> ($R^2$).
 
 ---
 
@@ -50,7 +55,7 @@ Tabular benchmarks evaluate algorithmic performance across several fundamental c
 | **HIGGS** | Binary Classif. | 11,000,000 | 28 | Monte Carlo simulation distinguishing Higgs boson decay signatures from background noise | Baldi et al. (2014) |
 | **California Housing** | Regression | 20,640 | 8 | Median house value prediction from 1990 census block groups | Pace & Barry (1997) |
 | **Ames Housing** | Regression | 2,930 | 79 | Real estate sale price prediction with 79 continuous, discrete, and categorical features | De Cock (2011) |
-| **Kaggle Santander Customer** | Binary Classif. | 200,000 | 200 | Anonymized numerical features with severe class imbalance ($10\%$ positive) | Kaggle (2019) |
+| **Kaggle Santander Customer** | Binary Classif. | 200,000 | 200 | Anonymized numerical features with severe <NoteLink to="class-imbalance">class imbalance</NoteLink> ($10\%$ positive) | Kaggle (2019) |
 
 ---
 
@@ -59,8 +64,9 @@ Tabular benchmarks evaluate algorithmic performance across several fundamental c
 ### Grinsztajn Benchmark Suite (2022)
 
 Grinsztajn, Oyallon, and Varoquaux <Cite id="grinsztajn2022" /> constructed a rigorous tabular benchmark specifically
-designed to test the comparative advantages of tree-based ensembles (XGBoost, CatBoost, Random Forests) versus modern
-tabular deep architectures (ResNet, FT-Transformer, SAINT):
+designed to test the comparative advantages of tree-based ensembles (XGBoost, CatBoost,
+<NoteLink to="random-forest">Random Forests</NoteLink>) versus modern tabular deep architectures
+(<Gloss name="resnet" />, FT-Transformer, SAINT):
 - **Curated Partitions**: 45 distinct datasets divided into numerical-only datasets and mixed categorical/numerical
   datasets across classification and regression.
 - **Strict Protocol**: Medium-sized regimes ($N \le 50{,}000$) where tree models historically dominate; tuning protocols
@@ -71,8 +77,8 @@ tabular deep architectures (ResNet, FT-Transformer, SAINT):
 
 ### OpenML-CC18 Curated Benchmark
 
-The OpenML Curated Classification benchmark 2018 (OpenML-CC18) addresses historical benchmark leakage and small-sample
-instability:
+The OpenML Curated Classification benchmark 2018 (OpenML-CC18) addresses historical
+<NoteLink to="known-dataset-defects">benchmark leakage</NoteLink> and small-sample instability:
 - **Stringent Inclusion Criteria**: Excludes datasets with fewer than 500 instances or more than 100,000 instances;
   excludes datasets with target leaks, near-deterministic rules, or extreme class imbalance ($> 99\%$).
 - **Standardized Splits**: 10-fold cross-validation with fixed seed splits directly downloadable via programmatic APIs,
@@ -91,8 +97,8 @@ Extracted from the 1994 US Census Bureau database by Ron Kohavi <Cite id="kohavi
 Produced by Baldi et al. (2014) from high-energy physics simulations:
 - **Scale**: 11 million instances, 28 continuous physical features (kinematic properties of exotic particles).
 - **Benchmark Significance**: One of the earliest tabular problems demonstrating that deep multi-layer perceptrons could
-  match and slightly outperform gradient boosted decision trees when sample size ($N > 10^7$) is massive and features
-  are homogeneous physical measurements.
+  match and slightly outperform gradient boosted <NoteLink to="decision-tree">decision trees</NoteLink> when sample size
+  ($N > 10^7$) is massive and features are homogeneous physical measurements.
 
 ---
 

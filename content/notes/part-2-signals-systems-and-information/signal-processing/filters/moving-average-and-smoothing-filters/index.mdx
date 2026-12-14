@@ -81,7 +81,8 @@ white-noise variance gain $\sum h_k^2$ is $1/15 = 0.067$ for the moving average 
   comparable to the feature width and raise the degree to preserve sharper shapes.
 - **Edges.** Near the ends there are not enough samples; SciPy's `savgol_filter` fits the polynomial to the edge
   window by default, rather than padding with zeros.
-- **Exponential smoothing is different.** The exponential moving average is a one-pole infinite
+- **<NoteLink to="exponential-smoothing">Exponential smoothing</NoteLink> is different.** The
+  <Gloss name="ema">exponential moving average</Gloss> is a one-pole infinite
   <NoteLink to="linear-time-invariant-systems">impulse response</NoteLink> (IIR) filter, with a smoother frequency
   response but an infinitely long, asymmetric memory; see <NoteLink to="infinite-impulse-response-filters">IIR
   filters</NoteLink>.

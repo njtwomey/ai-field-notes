@@ -27,7 +27,8 @@ problems:
   traverse a trajectory from origin to destination, conditioned on departure timestamp, route topology, and historical
   network congestion.
 - **Destination & Next-Location Prediction:** Predicting the termination coordinates or next semantic point of interest
-  (POI) given an incomplete prefix trajectory, testing sequence models on human routine and spatial Markovian dynamics.
+  (POI) given an incomplete prefix trajectory, testing <NoteLink to="sequence-models">sequence models</NoteLink> on
+  human routine and spatial Markovian dynamics.
 - **Urban Demand & Origin-Destination (OD) Flow Forecasting:** Aggregating discrete trip events into spatial grid
   matrices or road network graphs to predict pick-up and drop-off traffic demand over consecutive temporal windows
   ($15\text{--}60\text{ min}$).
@@ -48,7 +49,7 @@ The table below contrasts premier public mobility and trajectory benchmarks:
 | **NYC Taxi Trip Records (TLC)** | Commercial taxi & rideshare fleets | New York City, USA | Over 1.5 billion trips (2009–present) | Trip-level aggregates (pickup/dropoff zones + times) | Spatiotemporal demand forecasting, trip fare modeling, urban flow | Open (NYC OpenData), Parquet / CSV |
 | **Porto Taxi Trajectories** | Urban taxi fleet | Porto, Portugal | 442 taxis, 1.7 million trajectories (2013–2014) | Fixed 15-second interval GPS breadcrumbs | Destination prediction, travel time estimation (ETA), route completion | Open (Kaggle / ECML PKDD), CSV |
 | **T-Drive** | Commercial taxi fleet | Beijing, China | 10,357 taxis over 1 week (August 2008) | Irregular interval (average 177 seconds, 623 meters) | Sparse map-matching, road network speed inference, route choice | Open (Microsoft Research), Text |
-| **AIS Maritime Trajectories** | Commercial ships & cargo vessels | Global shipping lanes / US coastal waters | Millions of vessel voyages | Dynamic AIS radio pings ($2\text{--}10\text{ seconds}$) | Vessel trajectory anomaly detection, collision avoidance, port ETA | Open (MarineCadastre / USCG), CSV |
+| **AIS Maritime Trajectories** | Commercial ships & cargo vessels | Global shipping lanes / US coastal waters | Millions of vessel voyages | Dynamic AIS radio pings ($2\text{--}10\text{ seconds}$) | Vessel trajectory <NoteLink to="anomaly-detection">anomaly detection</NoteLink>, collision avoidance, port ETA | Open (MarineCadastre / USCG), CSV |
 
 ---
 
@@ -73,8 +74,8 @@ Maintained by the New York City Taxi and Limousine Commission (TLC):
 - **Attribute Fields:** Records pick-up and drop-off timestamps, pick-up and drop-off locations (originally GPS
   coordinates, transitioned to 263 discrete NYC Taxi Zones in 2016 for privacy preservation), passenger counts, trip
   distances, itemized fares, tip amounts, and payment types.
-- **Standard Demand Forecasting Testbed:** Widely used in spatiotemporal graph neural networks (STGCN, DCRNN, ASTGCN) to
-  benchmark spatial grid and graph-based traffic demand forecasting.
+- **Standard Demand Forecasting Testbed:** Widely used in spatiotemporal <Gloss name="gnn">graph neural networks</Gloss>
+  (STGCN, DCRNN, ASTGCN) to benchmark spatial grid and graph-based traffic demand forecasting.
 
 ### Porto Taxi Trajectories
 
@@ -87,7 +88,7 @@ Constructed for the ECML/PKDD 2015 Discovery Challenge:
   - *Destination Prediction:* Predicting the final destination coordinates $(\text{lat}, \text{lon})$ of an ongoing trip
     given an initial prefix snippet.
   - *Travel Time Estimation:* Predicting total remaining travel duration from prefix observations. Winning solutions
-    pioneered bidirectional recurrent neural networks and spatial embedding memories.
+    pioneered bidirectional <Gloss name="rnn">recurrent neural networks</Gloss> and spatial embedding memories.
 
 ### T-Drive
 
@@ -95,8 +96,8 @@ Collected by Microsoft Research in Beijing:
 - **Sparse Taxi Tracking:** 10,357 taxis tracked over one week in Beijing, generating 15 million GPS points covering 9
   million kilometers.
 - **Sparse Sampling Challenge:** Demonstrates the algorithmic challenge of sparse trajectory data where sampling
-  intervals average 3 minutes; algorithms must employ hidden Markov models (HMMs) or shortest-path routing over the road
-  network graph to infer missing road segments.
+  intervals average 3 minutes; algorithms must employ <Gloss name="hmm">hidden Markov models (HMMs)</Gloss> or
+  shortest-path routing over the road network graph to infer missing road segments.
 
 ---
 

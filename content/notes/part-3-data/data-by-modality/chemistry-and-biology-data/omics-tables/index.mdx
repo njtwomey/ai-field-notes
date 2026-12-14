@@ -22,9 +22,10 @@ dispersion, zero inflation, and systematic technical confounders across experime
 <Cite id="love2014, johnson2007" />.
 </Definition>
 
-Standard machine learning models (gradient boosted trees, neural networks, support vector machines) assume that input
-features are homoskedastic, independent, and measured without systematic technical batch shifts. Direct application of
-supervised learning to raw omics matrices invariably models technical artifacts (such as sequencing lane or reagent lot)
+Standard machine learning models (<NoteLink to="gradient-boosting">gradient boosted trees</NoteLink>, neural networks,
+<Gloss name="svm">support vector machines</Gloss>) assume that input features are homoskedastic, independent, and
+measured without systematic technical batch shifts. Direct application of <NoteLink to="supervised-learning">supervised
+learning</NoteLink> to raw omics matrices invariably models technical artifacts (such as sequencing lane or reagent lot)
 rather than true underlying biology <Cite id="johnson2007" />.
 
 <OmicsTablesVisualizer client:load />
@@ -63,24 +64,25 @@ The normalised count is $\tilde{Y}_{gj} = Y_{gj} / s_j$.
 
 ### Variance Stabilising Transformation (VST)
 
-Gene expression counts follow a **Negative Binomial distribution** $\operatorname{NB}(\mu_{gj}, \alpha_g)$ with mean
-$\mu_{gj} = s_j q_{gj}$ and quadratic variance:
+Gene expression counts follow a **<NoteLink to="negative-binomial-distribution">Negative Binomial
+distribution</NoteLink>** $\operatorname{NB}(\mu_{gj}, \alpha_g)$ with mean $\mu_{gj} = s_j q_{gj}$ and quadratic
+variance:
 
 $$
 \operatorname{Var}(Y_{gj}) = \mu_{gj} + \alpha_g \mu_{gj}^2
 $$
 
 where $\alpha_g \ge 0$ is the gene-specific dispersion parameter. Because variance depends strongly on mean expression,
-high-count genes dominate Euclidean distances in clustering and PCA. The **variance-stabilising transformation**
-$g(\mu)$ satisfies $\left(\frac{dg}{d\mu}\right)^2 \operatorname{Var}(Y) \approx \text{const}$, yielding
-<Cite id="love2014" />:
+high-count genes dominate Euclidean distances in clustering and <Gloss name="pca" />. The **variance-stabilising
+transformation** $g(\mu)$ satisfies $\left(\frac{dg}{d\mu}\right)^2 \operatorname{Var}(Y) \approx \text{const}$,
+yielding <Cite id="love2014" />:
 
 $$
 g(\mu) = \int \frac{1}{\sqrt{\mu + \alpha \mu^2}} \, d\mu = \frac{2}{\sqrt{\alpha}} \operatorname{arsinh}\left(\sqrt{\alpha \mu}\right)
 $$
 
 The transformed values $g(\tilde{Y}_{gj})$ exhibit approximately constant variance across dynamic ranges, allowing
-standard Euclidean distance metrics and linear models to perform reliably.
+standard Euclidean distance metrics and <NoteLink to="linear-models">linear models</NoteLink> to perform reliably.
 
 ---
 
@@ -124,16 +126,17 @@ where $\hat{\gamma}_{gi}^*$ and $\hat{\delta}_{gi}^*$ are empirical Bayes poster
 
 ## The $p \gg n$ Regime and Feature Selection
 
-When $G \gg S$, ordinary least squares regression has infinite non-unique interpolating solutions, and standard maximum
-likelihood estimators overfit catastrophically.
+When $G \gg S$, <Gloss name="ols">ordinary least squares</Gloss> regression has infinite non-unique interpolating
+solutions, and standard maximum likelihood estimators overfit catastrophically.
 
 ### Multiple Hypothesis Testing and False Discovery Rate (FDR)
 
 Testing whether each of $G = 20{,}000$ genes is differentially expressed under null hypothesis $H_{0, g}: \beta_g = 0$
-at standard significance level $\alpha = 0.05$ produces $20{,}000 \times 0.05 = 1{,}000$ false positives purely by
-chance.
+at standard <NoteLink to="significance-level">significance level</NoteLink> $\alpha = 0.05$ produces
+$20{,}000 \times 0.05 = 1{,}000$ <Gloss name="fp">false positives</Gloss> purely by chance.
 - **Bonferroni Correction (FWER)**: Enforces $P \le \alpha / G = 2.5 \times 10^{-6}$. While controlling the family-wise
-  error rate strictly, it causes massive false negatives, discarding genuine low-magnitude biological signals.
+  error rate strictly, it causes massive <Gloss name="fn">false negatives</Gloss>, discarding genuine low-magnitude
+  biological signals.
 - **Benjamini-Hochberg Procedure (FDR)** <Cite id="benjamini1995" />: Sorts observed $p$-values
   $P_{(1)} \le P_{(2)} \le \dots \le P_{(G)}$ and identifies the largest rank $k^*$ satisfying:
   $$
@@ -145,7 +148,7 @@ chance.
 ### Regularised Feature Selection
 
 To train predictive classifiers (e.g., patient drug responders vs non-responders) in $p \gg n$, standard pipelines
-employ the **Elastic Net**:
+employ the **<NoteLink to="elastic-net">Elastic Net</NoteLink>**:
 
 $$
 \min_{\boldsymbol{\beta}} \frac{1}{2S} \|\mathbf{y} - \mathbf{X}\boldsymbol{\beta}\|_2^2 + \lambda \left( \rho \|\boldsymbol{\beta}\|_1 + \frac{1 - \rho}{2} \|\boldsymbol{\beta}\|_2^2 \right), \quad \rho \in (0, 1)
@@ -158,14 +161,15 @@ preserves correlated gene clusters participating in shared biological pathways.
 
 ## Pitfalls
 
-1. **Information Leakage via Global Batch Correction**: Running ComBat or VST across the entire dataset before
-   cross-validation partitions leaks validation labels into the training distribution. All batch parameters and
-   normalisation transformations must be fit strictly on training folds.
+1. **Information Leakage via Global Batch Correction**: Running ComBat or
+   <NoteLink to="variance-stabilising-transforms">VST</NoteLink> across the entire dataset before cross-validation
+   partitions leaks validation labels into the training distribution. All batch parameters and normalisation
+   transformations must be fit strictly on training folds.
 2. **Confounded Experimental Design**: If all disease cases are processed in Batch 1 and all healthy controls in Batch
    2, biological variation and batch variation are collinear
    ($\operatorname{rank}(\mathbf{X}^\top \mathbf{B}) < \operatorname{rank}(\mathbf{X})$). No statistical algorithm can
    disentangle the true phenotype from technical artifacts.
 3. **Zero Inflation and Dropout in scRNA-seq**: In single-cell RNA sequencing, over $80\%$ of entries in $\mathbf{Y}$
    are exact zeros due to limited mRNA capture efficiency (technical dropout) combined with true biological silencing.
-   Applying bulk RNA-seq normalisation directly without zero-inflated negative binomial (ZINB) or hurdle modeling
-   distorts expression statistics.
+   Applying bulk RNA-seq normalisation directly without <NoteLink to="zero-inflated-and-hurdle-models">zero-inflated
+   negative binomial</NoteLink> (ZINB) or hurdle modeling distorts expression statistics.

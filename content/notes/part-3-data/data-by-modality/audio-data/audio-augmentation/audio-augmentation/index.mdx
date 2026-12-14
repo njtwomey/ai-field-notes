@@ -66,7 +66,7 @@ $$
 
 Sound produced in an enclosed space propagates along direct line-of-sight paths and reflects off surrounding walls,
 ceilings, and floors. This phenomenon—**reverberation**—smears acoustic energy forward in time, blurring phoneme
-boundaries and degrading ASR accuracy.
+boundaries and degrading <Gloss name="asr" /> accuracy.
 
 Reverberation is modeled mathematically as the discrete convolution of clean anechoic audio $x[n]$ with a **Room Impulse
 Response (RIR)** $h[n]$:
@@ -119,12 +119,13 @@ degradations:
   frame smearing.
 - **Random equalization (Frequency masking):** Applying multi-band parametric equalizers that randomly boost or
   attenuate arbitrary frequency octaves by $\pm 6\text{ dB}$, preventing models from overfitting to specific microphone
-  frequency response curves.
+  <NoteLink to="frequency-response">frequency response</NoteLink> curves.
 
 ## Spectrogram masking
 
-Rather than performing computationally intensive time-domain convolutions and resamplings on the CPU, **SpecAugment**
-applies data augmentation directly to log-mel spectrogram tensors on the GPU <Cite id="park2019" />:
+Rather than performing computationally intensive time-domain convolutions and resamplings on the <Gloss name="cpu" />,
+**SpecAugment** applies data augmentation directly to log-mel spectrogram tensors on the <Gloss name="gpu" />
+<Cite id="park2019" />:
 
 SpecAugment applies two core operations directly during training forward passes:
 1. **Frequency masking:** $f$ consecutive mel frequency channels $[f_0, f_0 + f)$ are set to zero (or the channel mean),
@@ -145,5 +146,6 @@ infer missing phonemes from surrounding linguistic context, operating analogousl
 - **Unnormalized RIR convolution gain:** Convolving audio with an unnormalized room impulse response can amplify signal
   power by $>10\text{ dB}$, causing severe digital clipping and distortion in floating-point representations. RIRs must
   be energy-normalized ($\sum h[n]^2 = 1$) prior to convolution.
-- **Augmentation leakage into validation sets:** Applying stochastic noise mixing or spectrogram masking to validation
-  and test partitions corrupts evaluation consistency. Augmentation must remain strictly isolated within training loops.
+- **Augmentation leakage into <NoteLink to="train-validation-and-test-splits">validation sets</NoteLink>:** Applying
+  stochastic noise mixing or spectrogram masking to validation and test partitions corrupts evaluation consistency.
+  Augmentation must remain strictly isolated within training loops.

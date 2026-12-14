@@ -106,8 +106,8 @@ multiply-add per feature per prediction. The constants must be stored with the m
 
 ## Trade-offs
 
-- **Standardisation** keeps outliers as outliers and does not bound the range. It is the default for linear models,
-  kernels and neural networks.
+- **Standardisation** keeps outliers as outliers and does not bound the range. It is the default for
+  <NoteLink to="linear-models">linear models</NoteLink>, kernels and neural networks.
 - **Min–max scaling** bounds the training values but is set by the two most extreme values, so one outlier compresses
   every other value. Test values can fall outside $[0, 1]$.
 - **Robust scaling** by the median and interquartile range resists outliers. For heavy-tailed features a log or

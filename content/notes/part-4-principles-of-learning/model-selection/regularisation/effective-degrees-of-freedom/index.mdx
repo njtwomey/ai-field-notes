@@ -107,7 +107,7 @@ C_p = \frac1n\sum_i (y_i - \hat y_i)^2 + \frac{2\hat\sigma^2}{n}\operatorname{df
 $$
 
 For Gaussian noise with known variance this is equivalent to <NoteLink to="information-criteria">AIC</NoteLink>.
-Generalised cross-validation uses $\trace\Smat$ in the same role
+<Gloss name="gcv">Generalised cross-validation</Gloss> uses $\trace\Smat$ in the same role
 (see <NoteLink to="additive-model-smoothing-parameter-selection">GAM smoothing parameter selection</NoteLink>).
 
 ## Worked example
@@ -134,6 +134,6 @@ error $0.70$ and $\operatorname{df} = 12$ has $C_p = 0.70 + 0.48 = 1.18$ and is 
 
 - **Selection adds degrees of freedom.** Choosing the best 5 of 100 features and then fitting least squares uses more
   than 5 degrees of freedom, because the choice was made using $\yvec$. Counting only the final coefficients makes
-  $C_p$ and AIC too optimistic.
+  $C_p$ and <Gloss name="aic" /> too optimistic.
 - **$\sigma^2$ must come from elsewhere.** Estimating $\sigma^2$ from the same flexible fit understates it. Use a
   low-bias model or replicate measurements.

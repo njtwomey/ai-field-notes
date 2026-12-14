@@ -89,8 +89,8 @@ estimate exactly.
 
 ## Pitfalls
 
-- **High dimensions.** Like kernel tests, the energy test loses power against a fixed mean shift as irrelevant
-  dimensions are added <Cite id="ramdas2015" />.
+- **High dimensions.** Like kernel tests, the energy test loses power against a fixed mean
+  shift as irrelevant dimensions are added <Cite id="ramdas2015" />.
 - **Quadratic cost.** The estimate needs every pairwise distance, $O((n + m)^2 d)$ work and memory for the matrix.
 - **Not the Wasserstein distance.** Both are built from distances, but the <NoteLink to="wasserstein-distances" />
   measures the cost of moving one distribution onto the other, while the energy distance averages pairwise

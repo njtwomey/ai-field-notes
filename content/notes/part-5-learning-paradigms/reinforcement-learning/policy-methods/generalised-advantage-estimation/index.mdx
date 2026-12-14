@@ -47,7 +47,7 @@ the critic is always wrong.
 
 Between them lie the $k$-step estimates, which use $k$ rewards and then the critic. GAE averages all of them with
 weights that decay geometrically in $k$, controlled by one number $\lambda$. It is the
-<NoteLink to="eligibility-traces">λ-return</NoteLink> of TD($\lambda$), applied to advantages
+<NoteLink to="eligibility-traces">λ-return</NoteLink> of <Gloss name="td-learning" />($\lambda$), applied to advantages
 instead of values <Cite id="sutton2018" />.
 
 ## Details

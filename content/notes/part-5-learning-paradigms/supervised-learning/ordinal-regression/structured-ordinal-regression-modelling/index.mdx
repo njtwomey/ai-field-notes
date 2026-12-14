@@ -201,10 +201,11 @@ Twomey et al. compare StORM with the <Gloss name="pom">ordered logit</Gloss>, ne
 logistic regression, all linear in their parameters, on synthetic manifolds (linear, sine, circle, spiral), ordinal
 versions of UCI regression datasets, larger benchmark datasets and two Alzheimer's disease datasets
 <Cite id="twomey2019ordinal" />. StORM has the best average rank on <Gloss name="macro-mae">macro-averaged mean absolute
-error</Gloss> and 0–1 loss in most comparisons. Its advantage is statistically significant on the synthetic data, the
-larger datasets and the five-class UCI tasks. On the ten-class UCI tasks and the healthcare data the ordered logit is
-not significantly worse. On the synthetic manifolds, the ordered logit cannot follow curved class boundaries, because
-its single score gives parallel bands. Nyström features for a radial basis kernel let the linear StORM follow a spiral.
+error</Gloss> and 0–1 loss in most comparisons. Its advantage is statistically significant on the
+<NoteLink to="synthetic-data">synthetic data</NoteLink>, the larger datasets and the five-class UCI tasks. On the
+ten-class UCI tasks and the healthcare data the ordered logit is not significantly worse. On the synthetic manifolds,
+the ordered logit cannot follow curved class boundaries, because its single score gives parallel bands. Nyström features
+for a radial basis kernel let the linear StORM follow a spiral.
 
 ## Assumptions
 

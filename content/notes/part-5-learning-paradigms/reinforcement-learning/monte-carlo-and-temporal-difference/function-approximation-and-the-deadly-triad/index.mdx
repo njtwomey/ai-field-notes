@@ -220,7 +220,7 @@ Q-iteration</NoteLink> replaces the incremental update by repeated regression on
 - **The fixed point is not the best fit.** On-policy convergence guarantees the TD solution, not the minimum of
   $\overline{\mathrm{VE}}$. With poor features and $\gamma$ near 1 the gap is large.
 - **Importance ratios do not fix divergence.** Baird's counterexample diverges with exact
-  importance weighting; the problem is the state distribution, not the action
-  probabilities.
+  importance weighting; the problem is the state
+  distribution, not the action probabilities.
 - **Shared weights spread errors.** One state with a large TD error moves the values of every state that shares its
   features.

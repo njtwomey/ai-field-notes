@@ -61,8 +61,8 @@ entirely on one side of $S$.
 
 ## Trees and cycles
 
-Many exact inference algorithms need a tree. A factor graph can be a tree when the corresponding undirected graph is
-not.
+Many <NoteLink to="exact-inference">exact inference</NoteLink> algorithms need a tree. A factor graph can be a tree when
+the corresponding undirected graph is not.
 
 **Example.** Take the collider $a \to c \leftarrow b$ with an extra child $d$ of $c$. Its moral graph joins $a$ and
 $b$, which creates the cycle $a - b - c - a$. Its factor graph has four factor nodes, $p(a)$, $p(b)$,

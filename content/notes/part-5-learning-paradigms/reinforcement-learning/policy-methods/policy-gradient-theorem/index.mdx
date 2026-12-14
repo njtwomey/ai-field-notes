@@ -37,9 +37,10 @@ impossible to compute. The theorem says it is not needed: the gradient only invo
 log-probabilities, weighted by how good each action turned out to be. Actions with high $q_\pi$ have their probability
 pushed up; actions with low $q_\pi$ are pushed down.
 
-Policy methods optimise the policy directly, instead of deriving it from a value function. They handle continuous
-actions, learn stochastic policies when those are optimal (for example when the state is partially observed), and
-change the policy smoothly, whereas a greedy policy can flip under a small change in $Q$.
+<NoteLink to="policy-methods">Policy methods</NoteLink> optimise the policy directly, instead of deriving it from a
+value function. They handle continuous actions, learn stochastic policies when those are optimal (for example when the
+state is partially observed), and change the policy smoothly, whereas a greedy policy can flip under a small change in
+$Q$.
 
 ## Derivation
 

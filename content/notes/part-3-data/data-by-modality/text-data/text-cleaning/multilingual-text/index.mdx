@@ -37,9 +37,10 @@ Natural human languages are expressed across dozens of distinct orthographic sys
   represents a morpheme or meaning rather than an individual phoneme.
 
 In web crawls, mixed scripts create homoglyphs and script confusables: visually identical characters that possess
-different Unicode code points (such as Latin `a` `U+0061` versus Cyrillic `а` `U+0430`). Optical character recognition
-models and adversarial spam injections frequently introduce confusable glyphs, which break
-<NoteLink to="tokenisation">subword tokenisation</NoteLink> unless normalised via Unicode security skeletons (UTS #39).
+different Unicode code points (such as Latin `a` `U+0061` versus Cyrillic `а` `U+0430`).
+<NoteLink to="ocr-and-layout">Optical character recognition</NoteLink> models and adversarial spam injections frequently
+introduce confusable glyphs, which break <NoteLink to="tokenisation">subword tokenisation</NoteLink> unless normalised
+via Unicode security skeletons (UTS #39).
 
 ## Word segmentation and scriptio continua
 
@@ -123,6 +124,6 @@ process fewer words per context window in high-fertility languages, and inferenc
 - **Bidirectional (BiDi) text corruption:** Arabic and Hebrew render right-to-left, but embedded numbers, Latin
   acronyms, and URLs render left-to-right. Concatenating strings or stripping Unicode directionality markers (`U+200E`
   LRM, `U+200F` RLM) scrambles word order and destroys syntactic validity.
-- **Document-level language filtering:** Filtering Common Crawl dumps by a strict language probability threshold (for
-  example, $P(\text{lang}) \ge 0.8$) discards code-switched dialogues, multilingual dictionaries, and parallel corpora,
-  underrepresenting linguistically diverse communities.
+- **Document-level language filtering:** Filtering <NoteLink to="language-model-corpora">Common Crawl</NoteLink> dumps
+  by a strict language probability threshold (for example, $P(\text{lang}) \ge 0.8$) discards code-switched dialogues,
+  multilingual dictionaries, and parallel corpora, underrepresenting linguistically diverse communities.

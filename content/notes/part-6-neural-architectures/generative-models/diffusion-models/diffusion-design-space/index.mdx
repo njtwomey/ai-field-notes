@@ -177,10 +177,10 @@ Later work kept the separation and moved the defaults.
 - **Resolution shifts the schedule.** At higher resolution neighbouring pixels are more redundant, so the same per-pixel
   noise destroys less of the image. Hoogeboom et al. and Chen shift the log-SNR of the schedule down as resolution
   grows, so that the noisy end really erases the image <Cite id="hoogeboom2023simple" /> <Cite id="chen2023noise" />.
-- **Zero terminal SNR.** Common schedules end with a small residual signal at $t = 1$, while sampling starts from pure
-  noise. Lin et al. traced Stable Diffusion's inability to generate very bright or very dark images to this mismatch,
-  and fixed it by rescaling the schedule to reach zero signal, predicting $\vvec$ and starting the sampler at the last
-  step <Cite id="lin2024schedules" />.
+- **Zero terminal <Gloss name="snr" />.** Common schedules end with a small residual signal at $t = 1$, while sampling
+  starts from pure noise. Lin et al. traced Stable Diffusion's inability to generate very bright or very dark images to
+  this mismatch, and fixed it by rescaling the schedule to reach zero signal, predicting $\vvec$ and starting the
+  sampler at the last step <Cite id="lin2024schedules" />.
 - **Flow-matching schedules.** Large text-to-image models from 2024 train a velocity on the straight path
   $\xvec_t = (1 - t)\xvec_0 + t\epsilonvec$ (<NoteLink to="flow-matching">flow matching</NoteLink>,
   <NoteLink to="rectified-flow">rectified flow</NoteLink>) and draw $t$ from a logit-normal density that concentrates

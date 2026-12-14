@@ -14,9 +14,10 @@ import { PipelineExplorer } from '../_shared/PipelineExplorer'
 
 <Definition>
 A text representation is a function from strings to vectors that a model can compare or learn from. Classical
-representations are built by a fixed pipeline: normalisation, tokenisation, filtering, morphological reduction,
-feature extraction and weighting, each step a hand-chosen rule. Distributed representations replace the last stages
-with vectors learned from co-occurrence or prediction <Cite id="manning2008" /> <Cite id="jurafsky2025" />.
+representations are built by a fixed pipeline: normalisation, tokenisation, filtering, morphological reduction, feature
+extraction and weighting, each step a hand-chosen rule. <NoteLink to="distributed-representations">Distributed
+representations</NoteLink> replace the last stages with vectors learned from co-occurrence or prediction
+<Cite id="manning2008" /> <Cite id="jurafsky2025" />.
 </Definition>
 
 ## Components
@@ -30,12 +31,11 @@ In pipeline order:
 2. **Filtering and reduction.** <NoteLink to="stop-words">Stop words</NoteLink> are removed or down-weighted.
    <NoteLink to="stemming">Stemming</NoteLink> strips suffixes by rule;
    <NoteLink to="lemmatisation">lemmatisation</NoteLink> maps inflected forms to dictionary words.
-3. **Features.** Each word is an index, a <NoteLink to="one-hot-encoding-of-words">one-hot vector</NoteLink>. A
-   document is a <NoteLink to="bag-of-words">bag of words</NoteLink>, optionally extended with
-   <NoteLink to="word-n-grams">word n-grams</NoteLink> for local order, or built from
-   <NoteLink to="character-n-grams-and-shingles">character n-grams and shingles</NoteLink> for robustness and
-   near-duplicate detection. <NoteLink to="feature-hashing-for-text">Feature hashing</NoteLink> fixes the dimension
-   without a vocabulary.
+3. **Features.** Each word is an index, a <NoteLink to="one-hot-encoding-of-words">one-hot vector</NoteLink>. A document
+   is a <NoteLink to="bag-of-words">bag of words</NoteLink>, optionally extended with <NoteLink to="word-n-grams">word
+   n-grams</NoteLink> for local order, or built from <NoteLink to="character-n-grams-and-shingles">character n-grams and
+   shingles</NoteLink> for robustness and <NoteLink to="near-duplicate-detection">near-duplicate detection</NoteLink>.
+   <NoteLink to="feature-hashing-for-text">Feature hashing</NoteLink> fixes the dimension without a vocabulary.
 4. **Weighting.** <NoteLink to="term-frequency-inverse-document-frequency">TF-IDF</NoteLink> and its
    <NoteLink to="term-weighting-variants">variants</NoteLink> reweight counts by rarity and length.
 5. **Dense vectors.** <NoteLink to="co-occurrence-matrices-and-pointwise-mutual-information">Co-occurrence matrices and
@@ -89,9 +89,9 @@ $V$ is the vocabulary size, $L$ the document length and $d$ a chosen dense dimen
 | Paragraph vector (doc2vec) | $d$ | dense | content, some local order | needs optimisation per new text |
 | Contextual token and sentence embeddings | $d$ per token or per text | dense | meaning in context | interpretability; cost |
 
-The rows run roughly from symbolic to learned. Sparse representations are interpretable, cheap, exact about wording
-and blind to synonymy. Dense representations capture similarity of meaning, cost more to compute, and are hard to
-inspect. Retrieval and classification systems often combine one of each.
+The rows run roughly from symbolic to learned. Sparse representations are
+interpretable, cheap, exact about wording and blind to synonymy. Dense representations capture similarity of meaning,
+cost more to compute, and are hard to inspect. Retrieval and classification systems often combine one of each.
 
 ### Lineage
 
@@ -125,9 +125,9 @@ inspect. Retrieval and classification systems often combine one of each.
 
 ### Where the representations are used
 
-- **Classification.** Linear models on TF-IDF n-grams remain strong baselines for
-  <NoteLink to="text-classification">text classification</NoteLink>; <NoteLink to="naive-bayes">naive Bayes</NoteLink>
-  uses raw counts.
+- **Classification.** <NoteLink to="linear-models">Linear models</NoteLink> on TF-IDF n-grams remain strong baselines
+  for <NoteLink to="text-classification">text classification</NoteLink>; <NoteLink to="naive-bayes">naive
+  Bayes</NoteLink> uses raw counts.
 - **Topic modelling.** <NoteLink to="latent-semantic-analysis">LSA</NoteLink>,
   <NoteLink to="probabilistic-latent-semantic-analysis">pLSA</NoteLink> and
   <NoteLink to="latent-dirichlet-allocation">LDA</NoteLink> factorise the document–term matrix.

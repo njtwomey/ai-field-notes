@@ -26,8 +26,8 @@ Bach et al. deployed <NoteLink to="weak-supervision">weak supervision</NoteLink>
 <Cite id="bach2019" />. Snorkel DryBell kept Snorkel's three stages and changed three things.
 
 1. **Flexible ingestion of organisational knowledge.** Labelling functions were written from templates over existing
-   resources: source heuristics, content heuristics, internal models (topic models, named-entity recognisers) and
-   knowledge graphs.
+   resources: source heuristics, content heuristics, internal models (<NoteLink to="topic-models">topic
+   models</NoteLink>, named-entity recognisers) and knowledge graphs.
 2. **Cross-feature production serving.** Many useful signals are **non-servable**: too slow, too expensive or
    unavailable when a prediction is needed, such as aggregate statistics, crawler results or large internal models.
    DryBell uses them only as labelling functions, to label training data for an end model defined over cheap
@@ -63,7 +63,8 @@ unlabelled set <Cite id="varma2018" />. Each iteration runs three components.
   noise is still within what the label model can handle. Generation stops when it is not.
 
 Snuba generated heuristics in under five minutes that performed up to 9.74 F1 points better than the best known
-user-defined heuristics developed over many days, and outperformed semi-supervised learning by up to 14.35 F1 points
+user-defined heuristics developed over many days, and outperformed
+<NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink> by up to 14.35 F1 points
 <Cite id="varma2018" />.
 
 ## Transformation functions: learning augmentation (TANDA)

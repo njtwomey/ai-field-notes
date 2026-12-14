@@ -131,7 +131,7 @@ $$
 \max_\pi\ \expect_{s \sim \Dcal}\expect_{a \sim \pi(\cdot \mid s)}\brack{\min_{j = 1, \dots, K}Q_j(s, a)} \quad\text{s.t.}\quad \expect_{s \sim \Dcal}\brack{\operatorname{MMD}\paren{\Dcal(s), \pi(\cdot \mid s)}} \le \varepsilon
 $$
 
-by dual gradient descent on a <NoteLink to="lagrange-multipliers">Lagrange
+by dual <NoteLink to="gradient-descent">gradient descent</NoteLink> on a <NoteLink to="lagrange-multipliers">Lagrange
 multiplier</NoteLink>. Here $\Dcal(s)$ is the set of logged actions in $s$, the minimum runs over an ensemble of $K$
 critics, and $\varepsilon = 0.05$ in the paper. With few samples, the sampled MMD to a distribution behaves much like
 the MMD to a uniform distribution over its support, which is why it acts as a support constraint.
@@ -218,7 +218,7 @@ the same kind of log, with variance that grows with how far the policy departs f
 Offline RL methods are compared on fixed benchmark datasets such as D4RL, which logs data of several qualities (random,
 medium, expert and mixtures) for the same locomotion and navigation tasks <Cite id="fu2020d4rl" />. TD3+BC, CQL and IQL
 are the usual baselines. The data's quality decides how much a method can gain: with expert data, behavioural cloning is
-hard to beat, and the value-based methods gain most on mixed or suboptimal
+hard to beat, and the <NoteLink to="value-based-methods">value-based methods</NoteLink> gain most on mixed or suboptimal
 data, where they can recombine the good parts of different trajectories.
 
 ## Pitfalls

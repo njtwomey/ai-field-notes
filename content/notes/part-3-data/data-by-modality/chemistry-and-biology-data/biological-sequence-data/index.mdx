@@ -18,7 +18,8 @@ import { BiologicalSequenceDataVisualizer } from './BiologicalSequenceDataVisual
 RNA) and polypeptides (proteins)—formalised as ordered strings $s = (s_1, s_2, \dots, s_L) \in \Sigma^*$ over structured
 biological alphabets $\Sigma$. They are represented for machine learning via one-hot character encodings, continuous
 $k$-mer frequency maps $\boldsymbol{\phi}_k(s) \in \mathbb{R}^{|\Sigma|^k}$, alignment substitution profiles, or
-evolutionary scale neural embeddings trained via self-supervised masked language modelling <Cite id="rives2021" />.
+evolutionary scale neural embeddings trained via self-supervised <Gloss name="mlm">masked language modelling</Gloss>
+<Cite id="rives2021" />.
 </Definition>
 
 Unlike synthetic human language, biological sequences arise from billions of years of shared evolutionary descent.
@@ -138,8 +139,8 @@ by indexing short seed words (length 3 for proteins, 11 for DNA) and extending h
 ## Learned Embeddings (Protein Language Models)
 
 Scaling self-supervised masked language modelling to hundreds of millions of evolutionary sequences has yielded
-foundation models for biology, most notably ESM (Evolutionary Scale Modeling) <Cite id="rives2021" /> and AlphaFold
-<Cite id="jumper2021" />.
+<NoteLink to="foundation-models">foundation models</NoteLink> for biology, most notably ESM (Evolutionary Scale
+Modeling) <Cite id="rives2021" /> and AlphaFold <Cite id="jumper2021" />.
 
 $$
 \mathbf{s} \in \Sigma^L \xrightarrow{\text{Transformer Encoder}} \mathbf{H} \in \mathbb{R}^{L \times d} \longrightarrow \begin{cases}
@@ -165,8 +166,9 @@ ESM-2 learns internal representations where:
 
 ## Splits by Sequence Identity
 
-Splitting biological sequence data randomly between train and test sets leads to massive data leakage due to
-evolutionary shared ancestry <Cite id="altschul1990" />.
+Splitting biological sequence data randomly between train and <NoteLink to="test-sets">test sets</NoteLink> leads to
+massive <NoteLink to="data-leakage">data leakage</NoteLink> due to evolutionary shared ancestry
+<Cite id="altschul1990" />.
 
 ### Percent Sequence Identity (PID)
 

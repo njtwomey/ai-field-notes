@@ -84,9 +84,10 @@ the predicted distribution, inverse sigmoids ($a, b < 1$) widen it, $c$ shifts i
 
 **Parameters that vary with the prediction.** The three parameters $(a, b, c)$ are modelled as functions of the
 predicted distribution by a multi-output <NoteLink to="gaussian-process">Gaussian process</NoteLink>. For Gaussian
-predictions, the kernel compares two predictions $(\mu_1, \sigma_1)$ and $(\mu_2, \sigma_2)$ through a kernel mean
-embedding, which reduces to an <Gloss name="rbf-kernel" /> on the means when both variances are zero. The GP is fitted
-by <NoteLink to="stochastic-variational-inference">stochastic variational inference</NoteLink> with inducing points,
+predictions, the kernel compares two predictions $(\mu_1, \sigma_1)$ and $(\mu_2, \sigma_2)$ through a
+<NoteLink to="maximum-mean-discrepancy">kernel mean embedding</NoteLink>, which reduces to an
+<Gloss name="rbf-kernel" /> on the means when both variances are zero. The GP is fitted by
+<NoteLink to="stochastic-variational-inference">stochastic variational inference</NoteLink> with inducing points,
 maximising the likelihood of the calibration targets under the calibrated densities.
 
 Each prediction thus receives its own calibration map, learned from calibration cases with similar predictions. On GP

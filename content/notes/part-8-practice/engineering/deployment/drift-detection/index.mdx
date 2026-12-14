@@ -24,8 +24,9 @@ import { DriftTests } from './DriftTests'
 <Definition>
 Drift detection tests whether recent data differ in distribution from a reference sample. A **reference window**
 $x_1, \dots, x_n$, typically the training or validation data, is compared with a **current window** $y_1, \dots, y_m$ of
-recent inputs, or of the model's outputs on them, using a two-sample test of $H_0: p_{\text{ref}} = p_{\text{cur}}$. An
-alarm is raised when the <NoteLink to="null-and-alternative-hypotheses">test statistic</NoteLink> exceeds a threshold.
+recent inputs, or of the model's outputs on them, using a <NoteLink to="two-sample-testing">two-sample test</NoteLink>
+of $H_0: p_{\text{ref}} = p_{\text{cur}}$. An alarm is raised when the
+<NoteLink to="null-and-alternative-hypotheses">test statistic</NoteLink> exceeds a threshold.
 </Definition>
 
 ## Problem
@@ -46,9 +47,10 @@ change in $p(y \mid x)$ alone.
   label shift, a change in the class proportions changes the distribution of predictions, so a shift in predictions
   signals it <Cite id="lipton2018" />.
 
-Rabanser et al. compared these options on image data with synthetic shifts. Two-sample tests on the softmax outputs of
-a pretrained classifier worked best across a wide range of shifts, and univariate tests on each dimension combined with
-a Bonferroni correction performed about as well as multivariate tests <Cite id="rabanser2019" />.
+Rabanser et al. compared these options on <NoteLink to="image-data">image data</NoteLink> with synthetic shifts.
+Two-sample tests on the softmax outputs of a pretrained classifier worked best across a wide range of shifts, and
+univariate tests on each dimension combined with a Bonferroni correction performed about as well as multivariate tests
+<Cite id="rabanser2019" />.
 
 ### Kolmogorov–Smirnov test
 
@@ -133,9 +135,9 @@ its lag.
 
 The size of the current window trades detection delay against sensitivity. For a unit-variance normal feature whose
 mean shifts by $\delta$, the population cdfs differ by at most
-$\Phi(\delta/2) - \Phi(-\delta/2) \approx \delta/\sqrt{2\pi}$
-at $x = \delta/2$, where $\Phi$ is the standard normal cdf. The KS test at $\alpha = 0.05$ with $n = m$ has a
-critical value of $1.358\sqrt{2/n}$, and the population gap reaches it when
+$\Phi(\delta/2) - \Phi(-\delta/2) \approx \delta/\sqrt{2\pi}$ at $x = \delta/2$, where $\Phi$ is the standard normal
+cdf. The <Gloss name="ks-test" /> at $\alpha = 0.05$ with $n = m$ has a critical value of $1.358\sqrt{2/n}$, and the
+population gap reaches it when
 
 $$
 \delta \approx 1.358 \sqrt{2\pi} \sqrt{2/n} \approx \frac{4.8}{\sqrt n}.

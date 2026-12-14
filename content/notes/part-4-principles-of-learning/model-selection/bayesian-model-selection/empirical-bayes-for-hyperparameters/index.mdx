@@ -187,10 +187,11 @@ fit, beside the true test error of each penalty.
   <Cite id="lotfi2022marginal" />. The remedies are those for any overfitted fit: fewer hyperparameters, a hyperprior
   that penalises extreme values, or a held-out check. Cawley and Talbot add such a hyperprior to a leave-one-out
   criterion and integrate its scale out analytically <Cite id="cawley2007" />.
-- **Boundary estimates.** $\hat\tau^2 = 0$ in the normal means problem, or a noise variance driven towards zero in a
-  regression, is a common maximum, not a rare one. A boundary estimate claims complete pooling or a noiseless fit with
-  false certainty. Check whether the optimum sits on a boundary, and prefer a hyperprior that excludes it, such as a
-  half-Cauchy on $\tau$ (see <NoteLink to="prior-choice">prior choice</NoteLink>).
+- **Boundary estimates.** $\hat\tau^2 = 0$ in the <NoteLink to="sparse-bayesian-priors">normal means problem</NoteLink>,
+  or a noise variance driven towards zero in a regression, is a common maximum, not a rare one. A boundary estimate
+  claims complete pooling or a noiseless fit with false certainty. Check whether the optimum sits on a boundary, and
+  prefer a hyperprior that excludes it, such as a half-Cauchy on $\tau$ (see <NoteLink to="prior-choice">prior
+  choice</NoteLink>).
 - **Local maxima.** The evidence of a Gaussian process is not concave in its length-scales and noise. A short
   length-scale with little noise and a long one with much noise can both be maxima. Restart from several initial values.
 - **Reusing the data for assessment.** The hyperparameters were chosen on all the data, so the evidence at the maximum

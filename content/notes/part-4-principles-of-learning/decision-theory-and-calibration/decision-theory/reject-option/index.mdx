@@ -61,9 +61,9 @@ less.
 ## The error-reject trade-off
 
 Write $t = 1 - d$ for the acceptance threshold on $\max_k p_k$. Each $t$ gives a reject rate $\rho(t)$, the probability
-that $\max_k p_k < t$, and an error rate $E(t)$, the probability of accepting a case and misclassifying it. Lowering $d$
-raises $t$, rejects more cases and removes errors. Chow showed that this curve has two properties
-<Cite id="chow1970" />.
+that $\max_k p_k < t$, and an <NoteLink to="accuracy-and-balanced-accuracy">error rate</NoteLink> $E(t)$, the
+probability of accepting a case and misclassifying it. Lowering $d$ raises $t$, rejects more cases and removes errors.
+Chow showed that this curve has two properties <Cite id="chow1970" />.
 
 **The slope is $-d$.** Raising $t$ slightly moves into the reject region the accepted cases whose largest posterior is
 just below the new threshold. Each such case has $\max_k p_k \approx t$, so it would have been misclassified with
@@ -109,6 +109,6 @@ rule rejects 67.5% of cases for an error rate of 0.7%.
   <NoteLink to="aleatoric-and-epistemic-uncertainty">aleatoric and epistemic uncertainty</NoteLink>).
 - **Reporting accuracy on accepted cases alone.** Any classifier looks accurate if it rejects enough. Report the error
   rate together with the reject rate, or the whole error-reject curve.
-- **Learning with rejection is a different problem.** Training a model to abstain directly, with a surrogate loss for
-  the reject option, can do better than thresholding a posterior when the posterior is poorly estimated
-  <Cite id="bartlett2008" />.
+- **Learning with rejection is a different problem.** Training a model to abstain directly, with a
+  <NoteLink to="surrogate-losses">surrogate loss</NoteLink> for the reject option, can do better than thresholding a
+  posterior when the posterior is poorly estimated <Cite id="bartlett2008" />.

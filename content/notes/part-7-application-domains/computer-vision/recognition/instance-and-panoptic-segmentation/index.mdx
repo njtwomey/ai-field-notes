@@ -96,8 +96,8 @@ The first panoptic systems ran separate semantic and instance models and merged 
 2. Fill the remaining pixels with the stuff classes of the semantic prediction. Drop stuff regions below an area
    threshold.
 
-Panoptic FPN shares one feature pyramid backbone between a Mask R-CNN branch for things and a light semantic branch
-for stuff, so one network with one backbone produces both outputs <Cite id="kirillov2019fpn" />.
+Panoptic <Gloss name="fpn" /> shares one feature pyramid backbone between a Mask R-CNN branch for things and a light
+semantic branch for stuff, so one network with one backbone produces both outputs <Cite id="kirillov2019fpn" />.
 
 ### Mask classification: one architecture for every task
 

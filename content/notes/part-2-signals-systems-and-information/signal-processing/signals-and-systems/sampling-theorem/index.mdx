@@ -78,9 +78,9 @@ above 22.05 kHz before the converter.
 
 - **No real signal is band-limited.** A signal of finite duration has a spectrum that extends to infinity. An
   anti-aliasing filter before the sampler removes content above $f_s/2$ so that the theorem applies to what remains.
-- **Ideal reconstruction is non-causal.** The sinc extends forever in both directions and decays only as $1/t$.
-  Real converters use a zero-order hold followed by a finite analogue filter, or oversample so that a gentle filter
-  suffices.
+- **Ideal reconstruction is non-causal.** The sinc extends forever in both directions and decays only as $1/t$. Real
+  converters use a <NoteLink to="state-space-representation">zero-order hold</NoteLink> followed by a finite analogue
+  filter, or oversample so that a gentle filter suffices.
 - **The sinc sum converges slowly.** Truncating the sum to a window of samples leaves errors near the edges; the
   figure sums 40 samples beyond each end of the plot for this reason.
 

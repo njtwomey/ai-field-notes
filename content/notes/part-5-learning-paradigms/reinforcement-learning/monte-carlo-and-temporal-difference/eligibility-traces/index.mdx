@@ -120,7 +120,7 @@ forward-view updates of the episode so far with the latest weights <Cite id="van
 **Control.** Sarsa($\lambda$) keeps traces over state-action pairs. **Watkins's Q($\lambda$)** cuts all traces to zero
 after an exploratory action, since the greedy target policy would not have taken it <Cite id="watkins1989" />.
 Retrace($\lambda$) generalises the cut: each trace decays by $\gamma\lambda\min(1, \pi(a \mid s)/b(a \mid s))$, which
-keeps off-policy learning safe without cutting on every exploratory action
+keeps <NoteLink to="off-policy-learning">off-policy learning</NoteLink> safe without cutting on every exploratory action
 <Cite id="munos2016" />.
 
 <TraceWalk />

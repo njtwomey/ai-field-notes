@@ -27,10 +27,10 @@ the posterior vote and the interactive figure were added by this site.
 
 <Definition>
 Consider linear classifiers $f_\wvec(\xvec) = \sgn(\wvec\transpose\xvec)$ with a posterior $\pr(\wvec \mid \Dcal)$ after
-seeing labelled data $\Dcal$. The Bayes-optimal classifier predicts by the posterior vote
-$\sgn\paren{\expect_{\wvec \mid \Dcal}[f_\wvec(\xvec)]}$, which is in general not linear. The **Bayes point** is the
-single weight vector $\wvec_{\text{bp}}$ whose classifier agrees best with that vote on future inputs. Herbrich,
-Graepel and Campbell approximate it by the centre of mass of the version space <Cite id="herbrich2001" />.
+seeing labelled data $\Dcal$. The Bayes-optimal classifier predicts by the
+posterior vote $\sgn\paren{\expect_{\wvec \mid \Dcal}[f_\wvec(\xvec)]}$, which is in general not linear. The **Bayes
+point** is the single weight vector $\wvec_{\text{bp}}$ whose classifier agrees best with that vote on future inputs.
+Herbrich, Graepel and Campbell approximate it by the centre of mass of the version space <Cite id="herbrich2001" />.
 </Definition>
 
 ## Problem
@@ -44,10 +44,11 @@ the Bayesian prediction and the cost of a single linear classifier.
 
 ### Version space
 
-For separable data and no label noise, the likelihood is 1 for every $\wvec$ that classifies all points correctly and 0
-otherwise. Only the direction of $\wvec$ matters, so the classifiers live on the unit sphere. The consistent ones form
-the **version space**, the intersection of the half-spaces $\{\wvec : y_n\,\wvec\transpose\xvec_n > 0\}$ with the
-sphere. Under a uniform prior on directions, the posterior is uniform on the version space.
+For separable data and no <NoteLink to="label-noise">label noise</NoteLink>, the likelihood is 1 for every $\wvec$ that
+classifies all points correctly and 0 otherwise. Only the direction of $\wvec$ matters, so the classifiers live on the
+unit sphere. The consistent ones form the **version space**, the intersection of the half-spaces
+$\{\wvec : y_n\,\wvec\transpose\xvec_n > 0\}$ with the sphere. Under a uniform prior on directions, the posterior is
+uniform on the version space.
 
 - The **maximum-margin** classifier maximises $\min_n y_n\,\wvec\transpose\xvec_n$ over unit vectors. When every input
   has the same length, as with a Gaussian kernel, it is the centre of the largest ball that fits inside the version

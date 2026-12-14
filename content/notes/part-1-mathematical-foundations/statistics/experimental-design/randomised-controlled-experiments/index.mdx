@@ -168,12 +168,13 @@ outcome removes most of that spread.
 
 ## Pitfalls
 
-- **Analysing at the wrong level.** When whole clusters are randomised, the unit of analysis must match; see
-  <NoteLink to="randomisation-and-analysis-units">randomisation and analysis units</NoteLink>.
-- **Checking balance with significance tests.** Randomisation guarantees balance in expectation, not in every sample. An
-  imbalance on a prognostic covariate is better handled by adjusting for it (as in
-  <NoteLink to="controlled-experiments-using-pre-experiment-data">CUPED (controlled experiments using pre-experiment
-  data)</NoteLink>) or by blocking in the design.
+- **Analysing at the wrong level.** When whole clusters are randomised, the <NoteLink to="data-setups">unit of
+  analysis</NoteLink> must match; see <NoteLink to="randomisation-and-analysis-units">randomisation and analysis
+  units</NoteLink>.
+- **Checking balance with <NoteLink to="statistical-tests">significance tests</NoteLink>.** Randomisation guarantees
+  balance in expectation, not in every sample. An imbalance on a prognostic covariate is better handled by adjusting for
+  it (as in <NoteLink to="controlled-experiments-using-pre-experiment-data">CUPED (controlled experiments using
+  pre-experiment data)</NoteLink>) or by blocking in the design.
 - **Subgroup fishing.** Randomisation protects the pre-specified comparison. Effects found by searching many subgroups
   need a <NoteLink to="multiple-testing">multiple-testing</NoteLink> correction.
 - **Generalising beyond the experimental units.** The estimate is the effect for the units in the experiment. Applying

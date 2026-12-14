@@ -14,10 +14,11 @@ updated: 2026-10-11
 import { ScoreFiltering } from './ScoreFiltering'
 
 <Definition>
-Curating paired data selects a training set from a large pool of collected pairs, such as images with their alt-text or
-videos with their subtitles. Curation removes pairs whose two halves do not describe each other, rebalances how often
-each concept appears, removes duplicates and copies of evaluation data, and may rewrite weak captions. For contrastive
-pretraining, a well-curated subset of a pool trains better models than the whole pool at the same compute.
+Curating <NoteLink to="cross-modal-pairing">paired data</NoteLink> selects a training set from a large pool of collected
+pairs, such as images with their alt-text or videos with their subtitles. Curation removes pairs whose two halves do not
+describe each other, rebalances how often each concept appears, removes duplicates and copies of evaluation data, and
+may rewrite weak captions. For contrastive pretraining, a well-curated subset of a pool trains better models than the
+whole pool at the same compute.
 </Definition>
 
 ## Intuition
@@ -25,7 +26,7 @@ pretraining, a well-curated subset of a pool trains better models than the whole
 Image–text pairs collected from the web are cheap and plentiful, and most of them are poor. An alt-text may be a file
 name, a navigation label, a product code or a sentence about something else on the page. Some images appear thousands of
 times; some concepts ("photo", "logo") dominate while most appear rarely; some images are unsafe; some are copies of the
-test sets a model will be judged on.
+<NoteLink to="test-sets">test sets</NoteLink> a model will be judged on.
 
 A model trained on such a pool learns from every pair equally, so curation decides what the model learns. The DataComp
 benchmark fixed the model, training recipe and compute and let only the training subset vary. Random subsets of its pool
@@ -36,7 +37,8 @@ right data were thrown away.
 ## A curation pipeline
 
 Curation is a sequence of filters, from cheap rules to model-based scores. The DataComp pool of about 16.8 billion
-downloaded pairs from Common Crawl shows the typical stages <Cite id="gadre2023" />:
+downloaded pairs from <NoteLink to="language-model-corpora">Common Crawl</NoteLink> shows the typical stages
+<Cite id="gadre2023" />:
 
 1. **Safety.** Captions flagged by a toxicity classifier and images flagged by an explicit-content classifier were
    removed: about 19% of pairs, leaving about 13.6 billion.
@@ -111,8 +113,8 @@ Filtering discards a pair whose caption is weak even when its image is useful. R
 the text. LaCLIP asks a <Gloss name="language-model">language model</Gloss> to rewrite each caption while keeping its
 key concepts and, during training, pairs each image at random with its original caption or a rewrite. Zero-shot ImageNet
 accuracy rose by 8.2 points when training on CC12M and by 2.4 points on LAION-400M <Cite id="fan2023laclip" />.
-Recap-DataComp-1B replaced the captions of 1.3 billion DataComp images with descriptions written by a vision-language
-model built on LLaMA-3-8B <Cite id="li2024recap" />.
+Recap-DataComp-1B replaced the captions of 1.3 billion DataComp images with descriptions written by a
+<Gloss name="vlm">vision-language model</Gloss> built on LLaMA-3-8B <Cite id="li2024recap" />.
 
 A captioning model writes what it sees in its own style and vocabulary. Its errors and hallucinations enter the training
 data, and its uniform style removes the variety of human captions; mixing original and rewritten captions keeps both.

@@ -58,8 +58,9 @@ moves cameras and points until every bundle passes through its image points.
 ### Triangulation
 
 Given cameras $\Pmat_1, \Pmat_2$ and a match $\xvec_1 \leftrightarrow \xvec_2$, find $\Xmat$. Each view gives
-$\xvec_i \sim \Pmat_i\Xmat$. As for the homography, write this as $\xvec_i \times \Pmat_i\Xmat = \zeros$. With
-$\pvec_k^{\top}$ the rows of $\Pmat_i$ and $\xvec_i = (u_i, v_i, 1)$, two independent rows of the cross product give
+$\xvec_i \sim \Pmat_i\Xmat$. As for the <NoteLink to="homography">homography</NoteLink>, write this as
+$\xvec_i \times \Pmat_i\Xmat = \zeros$. With $\pvec_k^{\top}$ the rows of $\Pmat_i$ and $\xvec_i = (u_i, v_i, 1)$, two
+independent rows of the cross product give
 
 $$
 u_i\, \pvec_3^\top\Xmat - \pvec_1^\top\Xmat = 0, \qquad v_i\, \pvec_3^\top\Xmat - \pvec_2^\top\Xmat = 0.

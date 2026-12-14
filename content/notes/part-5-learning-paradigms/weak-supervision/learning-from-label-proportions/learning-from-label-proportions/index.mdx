@@ -28,8 +28,8 @@ published per district, not per voter. Disease counts are published per area. A 
 say "today I slept 8 hours and watched TV for 2 hours" but will not label every minute of sensor data
 <Cite id="poyiadzi2018" />.
 
-LLP spans a range: $n$ bags of size one is ordinary supervised learning, and one bag holding
-everything reveals only the class prior.
+LLP spans a range: $n$ bags of size one is ordinary <NoteLink to="supervised-learning">supervised learning</NoteLink>,
+and one bag holding everything reveals only the class prior.
 
 ## The bag likelihood
 
@@ -123,8 +123,8 @@ performance falls as bags grow and their proportions converge to the prior.
 - **Mean-operator methods.** Estimate the class-conditional means from the bag means, then fit a model that needs only
   those means. The mean map uses the independence assumption above; the Laplacian mean map relaxes it by smoothing
   across similar bags <Cite id="patrini2014" />. See <NoteLink to="mean-map-and-invcal" />.
-- **Bag-level regression.** Inverse calibration fits a support vector regression from each bag's mean decision value
-  to the logit of its proportion. See <NoteLink to="mean-map-and-invcal" />.
+- **Bag-level regression.** Inverse calibration fits a <Gloss name="svr">support vector regression</Gloss> from each
+  bag's mean decision value to the logit of its proportion. See <NoteLink to="mean-map-and-invcal" />.
 - **Latent-label max-margin methods.** ∝<Gloss name="svm" /> <Cite id="yu2013" /> treats the instance labels
   $y_i \in \set{-1, +1}$ as variables and solves
 
@@ -139,8 +139,9 @@ performance falls as bags grow and their proportions converge to the prior.
   <Cite id="ardehaly2017" />.
 - **Sampling methods.** Kück and de Freitas sample instance labels consistent with the proportions by
   <Gloss name="mcmc" /> within a generative model <Cite id="kuck2005" />.
-- **Graph methods.** Propagate each bag's proportion as a soft label over a similarity graph, then enforce each bag's
-  total. See <NoteLink to="label-propagation-for-label-proportions" />.
+- **Graph methods.** Propagate each bag's proportion as a soft label over a
+  <NoteLink to="spectral-clustering">similarity graph</NoteLink>, then enforce each bag's total. See
+  <NoteLink to="label-propagation-for-label-proportions" />.
 
 ## Pitfalls
 

@@ -45,9 +45,10 @@ forward pass. The cost that still bites is memory rather than arithmetic: the lo
 $B \times V$ tensor, and the backward pass needs it. At $B = 8192$ and $V = 128{,}000$ that is $10^9$ numbers, 4.2 GB in
 single precision, for one tensor.
 
-Nothing here is needed to pick a winner. Greedy decoding, beam search within a step and any ranking of the classes
-depend on the logits only through their order, and $Z(\hvec)$ is one number for all of them. The normaliser is needed
-when a probability's *value* is used: a training loss, a perplexity, a rescoring feature, a sampling temperature.
+Nothing here is needed to pick a winner. Greedy decoding, <NoteLink to="beam-search">beam search</NoteLink> within a
+step and any ranking of the classes depend on the logits only through their order, and $Z(\hvec)$ is one number for all
+of them. The normaliser is needed when a probability's *value* is used: a training loss, a perplexity, a rescoring
+feature, a <Gloss name="temperature">sampling temperature</Gloss>.
 
 ## The three families
 

@@ -20,8 +20,9 @@ originating chronologically after the forecast origin $t_0$ are utilized to engi
 performance <Cite id="lopezdeprado2018" />.
 </Definition>
 
-In supervised machine learning with independent and identically distributed ($\text{i.i.d.}$) tabular data, standard
-preprocessing practices—such as computing global feature scaling parameters or performing cross-validation folds—are
+In supervised machine learning with <Gloss name="iid">independent and identically distributed</Gloss> ($\text{i.i.d.}$)
+<NoteLink to="tabular-data">tabular data</NoteLink>, standard preprocessing practices—such as computing global
+<NoteLink to="feature-scaling">feature scaling</NoteLink> parameters or performing cross-validation folds—are
 well-understood. In temporal and sequential data, however, the fundamental constraint is the physical arrow of time. At
 forecast origin $t_0$, any information from $t > t_0$ is physically unobserved.
 
@@ -34,7 +35,7 @@ live production deployment, leading to catastrophic performance collapse upon la
 ## Full-series statistics
 
 A frequent source of look-ahead bias is computing normalization or preprocessing parameters across the full historical
-time series rather than strictly causal expanding windows:
+<NoteLink to="time-series">time series</NoteLink> rather than strictly causal expanding windows:
 
 ### Global feature scaling
 
@@ -58,8 +59,9 @@ inflates the upper threshold, altering the scaling of normal observations at $t=
 ### Global target encoding
 
 Computing the conditional label mean for categorical entities (such as merchant category IDs or user cohorts) across the
-entire dataset incorporates post-event outcomes into historical feature representations. In time series setups, target
-encoding must be calculated as an expanding point-in-time historical average.
+entire dataset incorporates post-event outcomes into historical feature representations. In time series setups,
+<NoteLink to="categorical-encoding">target encoding</NoteLink> must be calculated as an expanding point-in-time
+historical average.
 
 ## Centred windows
 
@@ -68,7 +70,8 @@ When filtering, smoothing, or engineering technical indicators, practitioners fr
 
 ### Trailing (Causal) window
 
-A trailing window computes rolling statistics exclusively over the historical interval $[t - W + 1, t]$:
+A trailing window computes <NoteLink to="time-series-feature-extraction">rolling statistics</NoteLink> exclusively over
+the historical interval $[t - W + 1, t]$:
 
 $$
 \begin{aligned}
@@ -137,14 +140,16 @@ $\mathcal{U}(t_0)$ comprises exactly those entities active and observable at $t_
 ## Pitfalls
 
 - **Neglecting purging and embargoing in cross-validation:** In financial and economic forecasting where labels span
-  multi-step forward horizons ($y_t = x_{t+H} - x_t$), adjacent observations overlap. Standard K-fold cross-validation
-  mixes overlapping label horizons across splits. **Purging** removes training samples whose forward label spans overlap
-  the test evaluation window, while **embargoing** adds a buffer period following the test set to account for
-  auto-regressive memory <Cite id="lopezdeprado2018" />.
+  multi-step forward horizons ($y_t = x_{t+H} - x_t$), adjacent observations overlap. Standard
+  <NoteLink to="k-fold-cross-validation">K-fold cross-validation</NoteLink> mixes overlapping label horizons across
+  splits. **Purging** removes training samples whose forward label spans overlap the test evaluation window, while
+  **embargoing** adds a buffer period following the test set to account for auto-regressive memory
+  <Cite id="lopezdeprado2018" />.
 - **Publication lag neglect:** Recording quarterly financial statements as effective on the quarter-end calendar date
   (e.g., December 31) when the SEC 10-K filing was not made public until mid-February.
-- **Global feature selection:** Executing recursive feature elimination, mutual information screening, or tree-based
-  feature selection across the combined historical dataset prior to temporal splitting leaks target dependencies from
-  future evaluation periods into model architecture.
+- **Global <NoteLink to="feature-selection">feature selection</NoteLink>:** Executing recursive feature elimination,
+  <NoteLink to="mutual-information">mutual information</NoteLink> screening, or
+  <NoteLink to="embedded-feature-selection">tree-based feature selection</NoteLink> across the combined historical
+  dataset prior to temporal splitting leaks target dependencies from future evaluation periods into model architecture.
 - **Leakage via backward-filled exogenous series:** Forward-filling missing gaps in exogenous variables is causal;
   backward-filling propagates future values backward into decision intervals.

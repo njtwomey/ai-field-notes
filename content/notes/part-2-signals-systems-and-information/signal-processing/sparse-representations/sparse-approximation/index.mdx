@@ -56,9 +56,9 @@ $$
 
 where the second equality holds because the $\bvec_j$ are orthonormal (Parseval's identity). The error is smallest when
 the dropped coefficients are the smallest, so the best $s$-term approximation keeps the $s$ coefficients of largest
-magnitude. This operation is **hard thresholding**, $H_s(\cvec)$. The relative error after $s$ terms,
-$\sqrt{\sum_{j \notin S} c_j^2} \big/ \norm{\yvec}$, measures how compressible the signal is in that basis
-<Cite id="mallat2009" />.
+magnitude. This operation is **hard thresholding**, $H_s(\cvec)$. The
+relative error after $s$ terms, $\sqrt{\sum_{j \notin S} c_j^2} \big/ \norm{\yvec}$, measures how compressible the
+signal is in that basis <Cite id="mallat2009" />.
 
 <BasisSparsity />
 
@@ -150,8 +150,8 @@ form, a linear program; <Gloss name="bpdn" /> trades the fit against the $\ell_1
 representation $\xvec'$ has the smaller $\ell_1$ norm.
 
 **Thresholding** methods alternate a gradient step on $\frac{1}{2}\norm{\yvec - \Dmat\xvec}^2$ with a projection onto
-sparse vectors. Soft thresholding gives the <Gloss name="ista" /> for the lasso; hard thresholding
-to $s$ entries gives <Gloss name="iht" />.
+sparse vectors. <NoteLink to="lasso">Soft thresholding</NoteLink> gives the <Gloss name="ista" /> for the lasso; hard
+thresholding to $s$ entries gives <Gloss name="iht" />.
 
 **The dictionary** is fixed in all of these. A fixed dictionary comes from analysis: cosines for smooth signals,
 wavelets for piecewise-smooth ones, a union for mixtures. Dictionary learning fits the atoms to a set of training
@@ -187,9 +187,9 @@ below the true number of atoms settles on a wrong support.
   $\norm{\xvec}_0$, or bounds $\norm{\xvec}_0 \le s$ and minimises the error. Greedy pursuits handle both by their
   stopping rule.
 - **Analysis sparsity.** The synthesis model above builds $\yvec$ from few atoms. The analysis model asks that
-  $\Omegamat\yvec$ be sparse for an analysis operator $\Omegamat$, such as finite differences for
-  piecewise-constant signals. The two models coincide for an orthonormal basis and differ for overcomplete ones
-  <Cite id="elad2010" />.
+  $\Omegamat\yvec$ be sparse for an analysis operator $\Omegamat$, such as <Gloss name="finite-difference">finite
+  differences</Gloss> for piecewise-constant signals. The two models coincide for an orthonormal basis and differ for
+  overcomplete ones <Cite id="elad2010" />.
 - **Structured sparsity.** Group sparsity selects predefined groups of atoms together, and tree sparsity follows the
   parent-child structure of wavelet coefficients.
 - **Many signals.** Coding the columns of a matrix $\Ymat$ independently gives a code matrix $\Xmat$ with

@@ -50,10 +50,10 @@ Several relatives differ in how they build interactions.
   interaction explicit <Cite id="lian2018xdeepfm" />.
 - **DLRM.** Facebook's deep learning recommendation model looks up an embedding for each sparse feature, passes dense
   features through a bottom network to a vector of the same size, takes the dot products of all pairs of these vectors,
-  and feeds them with the dense vector to a top network. The paper also addresses training at scale: embedding tables
-  too large for one device are split across devices (<NoteLink to="model-parallelism">model parallelism</NoteLink>)
-  while the networks are replicated (<NoteLink to="data-parallelism">data parallelism</NoteLink>)
-  <Cite id="naumov2019dlrm" />.
+  and feeds them with the dense vector to a top network. The paper also addresses
+  <NoteLink to="training-at-scale">training at scale</NoteLink>: embedding tables too large for one device are split
+  across devices (<NoteLink to="model-parallelism">model parallelism</NoteLink>) while the networks are replicated
+  (<NoteLink to="data-parallelism">data parallelism</NoteLink>) <Cite id="naumov2019dlrm" />.
 
 All four share one design: embeddings for sparse features, an explicit interaction component, and a network. They are
 **ranking** models. Their power comes from combining user, item and context features before scoring, which is exactly

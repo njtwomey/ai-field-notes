@@ -36,7 +36,7 @@ The counts are the raw form. Four transformations are common, and each suits dif
 
 | Variant | Coordinate $t$ | Use |
 | --- | --- | --- |
-| Count | $\mathrm{tf}_{t,d}$ | multinomial <NoteLink to="naive-bayes">naive Bayes</NoteLink>, topic models |
+| Count | $\mathrm{tf}_{t,d}$ | multinomial <NoteLink to="naive-bayes">naive Bayes</NoteLink>, <NoteLink to="topic-models">topic models</NoteLink> |
 | Binary | $\indicator[\mathrm{tf}_{t,d} > 0]$ | Bernoulli naive Bayes, set similarity, short texts |
 | Frequency | $\mathrm{tf}_{t,d} / L_d$, with $L_d$ the document length | comparing documents of different lengths |
 | Unit length | $\xvec_d / \norm{\xvec_d}$ | <NoteLink to="dot-product">cosine similarity</NoteLink>, linear classifiers |

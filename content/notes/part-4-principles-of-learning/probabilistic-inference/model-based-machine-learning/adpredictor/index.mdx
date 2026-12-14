@@ -180,7 +180,8 @@ role.
 
 - **Calibration by construction.** Before any recalibration, a <NoteLink to="naive-bayes">naive Bayes</NoteLink>
   baseline was off by orders of magnitude at small CTRs, while AdPredictor's predictions lay close to the diagonal of a
-  calibration plot <Cite id="graepel2010adpredictor" />.
+  <NoteLink to="reliability-diagrams-and-consistency-bars">calibration plot</NoteLink>
+  <Cite id="graepel2010adpredictor" />.
 - **Factorised posterior.** Correlations between weights are dropped after every update. Two features that always appear
   together share the credit arbitrarily, and the order of the data matters. Several expectation propagation passes
   remove the order dependence but need the messages to be stored.

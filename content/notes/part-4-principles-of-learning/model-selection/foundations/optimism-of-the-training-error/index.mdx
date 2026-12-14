@@ -210,10 +210,10 @@ $M = 100$, 500 training sets give $\operatorname{df} = 7.77 \pm 0.11$ and an opt
 
 ## Pitfalls
 
-- **Counting parameters after a search.** Selection, stepwise regression, <NoteLink to="early-stopping">early
-  stopping</NoteLink> and tuning all use $\yvec$ to decide the model. Their optimism exceeds $2p\sigma^2/n$ for the $p$
-  coefficients finally fitted, as the worked example shows. The covariance definition counts the search; a parameter
-  count does not.
+- **Counting parameters after a search.** Selection, <NoteLink to="best-subset-and-stepwise-selection">stepwise
+  regression</NoteLink>, <NoteLink to="early-stopping">early stopping</NoteLink> and tuning all use $\yvec$ to decide
+  the model. Their optimism exceeds $2p\sigma^2/n$ for the $p$ coefficients finally fitted, as the worked example shows.
+  The covariance definition counts the search; a parameter count does not.
 - **Estimating $\sigma^2$ from the same flexible fit.** A model that overfits has a small residual variance, which
   shrinks the correction exactly when it is needed. Estimate $\sigma^2$ from a low-bias model with few degrees of
   freedom relative to $n$, or from replicates.

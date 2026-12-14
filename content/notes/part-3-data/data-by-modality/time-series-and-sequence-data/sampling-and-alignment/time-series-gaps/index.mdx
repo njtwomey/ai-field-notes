@@ -42,9 +42,10 @@ $$
 x_t^* = x_{\tau} \quad \text{where } \tau = \max \{s \le t : x_s \text{ is observed}\}
 $$
 
-- **Inductive bias:** Forward fill assumes that the underlying physical or economic state remains constant until a new
-  observation is registered. This step-function behavior aligns naturally with discrete, event-driven variables—such as
-  active pricing policies, software configuration flags, central bank interest rates, or user account tiers.
+- **<NoteLink to="inductive-bias">Inductive bias</NoteLink>:** Forward fill assumes that the underlying physical or
+  economic state remains constant until a new observation is registered. This step-function behavior aligns naturally
+  with discrete, event-driven variables—such as active pricing policies, software configuration flags, central bank
+  interest rates, or user account tiers.
 - **Limitations:** When applied to continuous, mean-reverting, or volatile signals (such as blood glucose levels, stock
   market returns, or seismic vibrations), forward fill produces artificial flatlines. It artificially depresses sample
   variance, eliminates high-frequency spectral power, and inflates autocorrelation estimates.
@@ -91,7 +92,8 @@ Carrying the last observation forward indefinitely is dangerous. If a heart-rate
 carrying forward the last known pulse rate of 72 bpm falsely presents a stable patient, masking potential cardiac
 arrest.
 
-Production data pipelines resolve this by enforcing a **maximum staleness threshold** $\tau_{\max}$:
+Production data pipelines resolve this by enforcing a **maximum
+staleness threshold** $\tau_{\max}$:
 
 $$
 \text{Elapsed Staleness } \delta_t = t - \tau
@@ -102,14 +104,15 @@ $$
 $$
 
 When staleness exceeds $\tau_{\max}$:
-- Tabular GBDT models receive an explicit `NaN` or a sentinel value alongside a staleness feature.
+- Tabular GBDT models receive an explicit `NaN` or a <NoteLink to="encoding-missingness">sentinel value</NoteLink>
+  alongside a staleness feature.
 - Production systems route the signal to fallback heuristic controllers or trigger hardware telemetry alarms.
 
 ## Marking gaps
 
-In many domains, **missingness is informative** rather than missing completely at random (MCAR)
-<Cite id="little2019" />. A patient who does not receive arterial blood gas tests is likely breathing comfortably; a
-financial asset that is not traded for hours is suffering an illiquidity crisis.
+In many domains, **missingness is informative** rather than <NoteLink to="missingness-mechanisms">missing completely at
+random</NoteLink> (MCAR) <Cite id="little2019" />. A patient who does not receive arterial blood gas tests is likely
+breathing comfortably; a financial asset that is not traded for hours is suffering an illiquidity crisis.
 
 To allow models to exploit the informational value of gaps, feature pipelines explicitly mark missingness:
 
@@ -131,9 +134,9 @@ $$
 
 ### Continuous neural decay (GRU-D)
 
-Che et al. formalized learned continuous decay for multivariate time series with missing values in **GRU-D**
-<Cite id="che2018" />. Instead of carrying values forward rigidly, the network computes a continuous exponential decay
-vector $\boldsymbol{\gamma}_t \in (0, 1)^D$:
+Che et al. formalized learned continuous decay for <NoteLink to="multivariate-time-series">multivariate time
+series</NoteLink> with missing values in **GRU-D** <Cite id="che2018" />. Instead of carrying values forward rigidly,
+the network computes a continuous exponential decay vector $\boldsymbol{\gamma}_t \in (0, 1)^D$:
 
 $$
 \boldsymbol{\gamma}_t = \exp\left( -\max\left(\mathbf{0}, \mathbf{W}_\gamma \boldsymbol{\delta}_t + \mathbf{b}_\gamma\right) \right)
@@ -154,9 +157,9 @@ baselines over prolonged outages.
 - **Applying global interpolation across split boundaries:** Executing `df.interpolate()` or spline smoothing on the
   entire time series prior to partitioning into train, validation, and test splits leaks future test observations into
   training folds.
-- **Confounding irregular sampling with missingness:** Assuming that all gaps represent failures. Event-driven IoT
-  architectures transmit data only when sensor deltas exceed deadband thresholds; assuming constant missingness
-  misinterprets intentional bandwidth optimization.
+- **Confounding <NoteLink to="time-series-sampling-and-alignment">irregular sampling</NoteLink> with missingness:**
+  Assuming that all gaps represent failures. Event-driven IoT architectures transmit data only when sensor deltas exceed
+  deadband thresholds; assuming constant missingness misinterprets intentional bandwidth optimization.
 - **Silent flatlining in safety-critical loops:** Forward-filling sensor values indefinitely without staleness
   expiration masks sensor hardware disconnections, leading to silent failures in autonomous control loops.
 - **Discontinuous step jumps at gap boundaries:** When a long gap ends with an observation far removed from the

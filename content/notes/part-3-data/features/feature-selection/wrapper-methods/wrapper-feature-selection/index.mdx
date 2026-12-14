@@ -14,16 +14,18 @@ updated: 2026-10-11
 import WrapperSelectionExplorer from './WrapperSelectionExplorer';
 
 <Definition>
-A **wrapper method** is a feature selection paradigm that treats the downstream learning algorithm as a black-box
-scoring oracle, searching through the combinatorial space of feature subsets and evaluating candidate sets by their
-cross-validated generalization error <Cite id="kohavi1997" />. By directly aligning feature subset choices with the
-inductive bias and non-linear interactions of the specific predictive model, wrappers can identify synergistic feature
-sets that independent statistical filters overlook.
+A **wrapper method** is a <NoteLink to="feature-selection">feature selection</NoteLink> paradigm that treats the
+downstream learning algorithm as a black-box scoring oracle, searching through the combinatorial space of feature
+subsets and evaluating candidate sets by their cross-validated generalization error <Cite id="kohavi1997" />. By
+directly aligning feature subset choices with the <NoteLink to="inductive-bias">inductive bias</NoteLink> and non-linear
+interactions of the specific predictive model, wrappers can identify synergistic feature sets that independent
+statistical filters overlook.
 </Definition>
 
 Unlike filter methods, which score features independently of the final classifier, wrapper methods tailor the selected
-subset to the exact model family (e.g., support vector machines, gradient boosted trees, or neural networks). The
-learning machine wraps around the search algorithm, providing the objective function that guides state transitions.
+subset to the exact model family (e.g., <Gloss name="svm">support vector machines</Gloss>,
+<NoteLink to="gradient-boosting">gradient boosted trees</NoteLink>, or neural networks). The learning machine wraps
+around the search algorithm, providing the objective function that guides state transitions.
 
 <WrapperSelectionExplorer />
 
@@ -100,9 +102,9 @@ Unlike SFS, backward elimination preserves complex multi-feature interactions: b
 initial model, synergistic pairs ($X_A, X_B$) exhibit their joint predictive power and are protected from early removal.
 
 However, SBS has two major limitations:
-- **Intractable when $p > n$**: In high-dimensional regimes (e.g., genomics or text classification where features
-  outnumber observations), standard models cannot be fit on the full set without extreme regularization or matrix
-  singularity.
+- **Intractable when $p > n$**: In high-dimensional regimes (e.g., genomics or <NoteLink to="text-classification">text
+  classification</NoteLink> where features outnumber observations), standard models cannot be fit on the full set
+  without extreme regularization or matrix singularity.
 - **Heavy initial computation**: The earliest elimination steps fit models containing nearly all $p$ features, which is
   computationally expensive for large datasets.
 
@@ -122,7 +124,8 @@ $$
 ### The RFE algorithm
 
 1. Train the model on current active feature set $S$.
-2. Compute ranking criteria $c_j = w_j^2$ (or normalized impurity drop / SHAP magnitude) for all $j \in S$.
+2. Compute ranking criteria $c_j = w_j^2$ (or normalized impurity drop / <Gloss name="shap" /> magnitude) for all
+   $j \in S$.
 3. Eliminate the feature $X^*$ with minimal criterion value: $X^* = \arg\min_{j \in S} c_j$ (or prune the lowest
    $\alpha$ fraction of features simultaneously for geometric speedup).
 4. Repeat on remaining subset until the target subset dimension is reached.

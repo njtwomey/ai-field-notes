@@ -43,7 +43,7 @@ $f(\xvec)$.
 | sparse linear model, <NoteLink to="lasso">lasso</NoteLink> | intrinsic | global | nothing extra | coefficients |
 | <NoteLink to="generalised-additive-model">GAM</NoteLink>, <NoteLink to="explainable-boosting-machines">EBM</NoteLink> | intrinsic | global and local | nothing extra | one shape function per feature |
 | <NoteLink to="decision-tree">decision tree</NoteLink>, rule list | intrinsic | global and local | nothing extra | the path or rule that fired |
-| MIL pooling for time series (<NoteLink to="millet">MILLET</NoteLink>) | intrinsic | local | a pooling layer | a score per time point |
+| MIL pooling for <NoteLink to="time-series">time series</NoteLink> (<NoteLink to="millet">MILLET</NoteLink>) | intrinsic | local | a pooling layer | a score per time point |
 | permutation importance | post-hoc | global | queries of $f$ | drop in accuracy per feature |
 | partial dependence, ICE | post-hoc | global | queries of $f$ | average or per-example effect curve |
 | saliency, integrated gradients | post-hoc | local | <NoteLink to="gradient">gradients</NoteLink> of $f$ | a score per input feature |

@@ -19,12 +19,13 @@ instances, while the overwhelming majority of "tail" classes have very few examp
 
 In real-world visual datasets (e.g., iNaturalist, LVIS, ImageNet-LT), natural frequency distributions exhibit extreme
 skew. Unlike synthetic or curated benchmarks where classes are artificially balanced, long-tailed distributions exhibit
-imbalance ratios $\rho = N_{\max} / N_{\min}$ ranging from $100$ to $10{,}000$.
+<NoteLink to="class-imbalance">imbalance ratios</NoteLink> $\rho = N_{\max} / N_{\min}$ ranging from $100$ to
+$10{,}000$.
 
-Under standard Empirical Risk Minimization (ERM) with cross-entropy loss, deep neural networks achieve high aggregate
-accuracy by excelling on head classes while suffering near-zero recall on tail classes. Furthermore, the norms of the
-classifier head weight vectors $\|W_y\|$ scale with class frequency, systematically biasing decision boundaries in favor
-of dominant classes.
+Under standard Empirical Risk Minimization (<Gloss name="erm" />) with cross-entropy loss, deep neural networks achieve
+high aggregate accuracy by excelling on head classes while suffering near-zero recall on tail classes. Furthermore, the
+norms of the classifier head weight vectors $\|W_y\|$ scale with class frequency, systematically biasing decision
+boundaries in favor of dominant classes.
 
 import { LongTailDistributionExplorer } from './LongTailDistributionExplorer';
 
@@ -47,8 +48,8 @@ Few subsets.
 
 ## Class-balanced sampling
 
-To counteract frequency disparity during stochastic gradient descent (SGD), mini-batches can be sampled according to
-adjusted probability distributions over classes:
+To counteract frequency disparity during <Gloss name="sgd">stochastic gradient descent (SGD)</Gloss>, mini-batches can
+be sampled according to adjusted probability distributions over classes:
 
 1. **Instance-balanced sampling:** Standard sampling where each example $(x_i, y_i)$ is sampled uniformly at random with
    probability $p_i = 1 / N$. Class probability is proportional to size: $p(y) = N_y / N$.
@@ -99,8 +100,8 @@ f^*_y(x) = \log P(y \mid x) - \tau \log \pi_y
 $$
 
 Logit adjustment can be applied in two ways:
-- **Post-hoc logit adjustment (Inference):** Predict $\hat{y} = \arg\max_y \left( f_y(x) - \tau \log \pi_y \right)$ on a
-  standard pre-trained model.
+- **<NoteLink to="threshold-moving">Post-hoc logit adjustment</NoteLink> (Inference):** Predict
+  $\hat{y} = \arg\max_y \left( f_y(x) - \tau \log \pi_y \right)$ on a standard pre-trained model.
 - **Logit-adjusted loss (Training):** Enforce large margins during training by incorporating the prior shift directly
   into softmax cross-entropy:
   $$
@@ -116,7 +117,7 @@ regions from encroachment.
 A foundational insight by Bingyi Kang et al. <Cite id="kang2020" /> resolved an apparent contradiction in long-tailed
 deep learning:
 - Joint end-to-end training with class-balanced sampling or heavy loss reweighting improves tail accuracy but degrades
-  head accuracy and harms overall representation learning.
+  head accuracy and harms overall <NoteLink to="representation-learning">representation learning</NoteLink>.
 - Joint training with instance-balanced sampling yields the highest-quality, most transferable feature representations
   $z = \Phi(x)$, but leaves the linear classification head $(W, b)$ severely biased toward head classes.
 
@@ -158,7 +159,7 @@ rescue rare classes or merely shift errors between body and tail.
    backbone to memorize background features or noise patterns of the few tail examples, collapsing general visual
    representations.
 2. **Over-suppressing head accuracy:** Pushing $\tau > 1.5$ in logit adjustment or $\tau$-normalization penalizes head
-   classes excessively, leading to false-positive tail hallucinations on common inputs.
-3. **Evaluating on skewed validation sets:** Validation sets must either be uniformly class-balanced (e.g. 50 examples
-   per class regardless of training size) or evaluated with macro-averaged metrics so that rare categories carry equal
-   diagnostic weight.
+   classes excessively, leading to <Gloss name="fp">false-positive</Gloss> tail hallucinations on common inputs.
+3. **Evaluating on skewed <NoteLink to="train-validation-and-test-splits">validation sets</NoteLink>:** Validation sets
+   must either be uniformly class-balanced (e.g. 50 examples per class regardless of training size) or evaluated with
+   macro-averaged metrics so that rare categories carry equal diagnostic weight.

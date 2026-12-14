@@ -21,11 +21,11 @@ speed.
 
 ## When to use it
 
-Labelled time-series datasets are often small: a few hundred recordings of patients, a few subjects in an
-activity-recognition study, the hundreds of series in many benchmark classification datasets. Deep networks trained on
-so few examples overfit. Augmentation helps most when the training set is small and when the variation it simulates is
-real: different people move at different speeds and strengths, sensors sit at different angles, recordings carry
-different noise.
+Labelled <NoteLink to="time-series-and-sensor-datasets">time-series datasets</NoteLink> are often small: a few hundred
+recordings of patients, a few subjects in an activity-recognition study, the hundreds of series in many benchmark
+classification datasets. Deep networks trained on so few examples overfit. Augmentation helps most when the training set
+is small and when the variation it simulates is real: different people move at different speeds and strengths, sensors
+sit at different angles, recordings carry different noise.
 
 Augmentation is mostly used for classification. For forecasting, a transform must keep the relation between the input
 window and the target, so it is applied to the window and its target together, and transforms that change the dynamics
@@ -99,8 +99,9 @@ Surveys group the methods into these families: transformations, mixing, decompos
 
 - **Augmenting before splitting.** Copies of a test series in the training set leak it; augment the training part
   only.
-- **Augmenting validation or test data.** Scores then describe the augmented distribution, not the real one; test-time
-  augmentation, where predictions are averaged over copies, is a separate and deliberate choice.
+- **Augmenting validation or <NoteLink to="test-sets">test data</NoteLink>.** Scores then describe the augmented
+  distribution, not the real one; test-time augmentation, where predictions are averaged over copies, is a separate and
+  deliberate choice.
 - **Transforms that change the label.** A rotation applied to data whose orientation defines the class, or a time warp
   applied to a heart rhythm whose rate defines it, teaches the model the wrong invariance.
 - **Overlapping windows.** Augmenting windows that overlap multiplies near-duplicates; see

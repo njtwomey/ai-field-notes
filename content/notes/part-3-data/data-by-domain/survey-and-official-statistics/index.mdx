@@ -22,10 +22,11 @@ adjustments.
 </Definition>
 
 Machine learning models trained on survey microdata (such as the American Community Survey, Current Population Survey,
-or National Health and Nutrition Examination Survey) cannot treat dataset rows as independent and identically
-distributed (IID) draws <Cite id="horvitz1952, rubin1987" />. Every individual record represents a varying number of
-non-sampled population members, and ignoring survey weights, cluster correlations, or statistical disclosure
-perturbances leads to severely biased parameter estimates and artificially narrow confidence intervals.
+or National Health and Nutrition Examination Survey) cannot treat dataset rows as <Gloss name="iid">independent and
+identically distributed</Gloss> (IID) draws <Cite id="horvitz1952, rubin1987" />. Every individual record represents a
+varying number of non-sampled population members, and ignoring <NoteLink to="sample-weights">survey weights</NoteLink>,
+cluster correlations, or statistical disclosure perturbances leads to severely biased parameter estimates and
+artificially narrow <NoteLink to="confidence-intervals">confidence intervals</NoteLink>.
 
 <SurveyOfficialStatsVisualizer />
 
@@ -52,12 +53,13 @@ $$
 $$
 
 3. **Calibration and Raking (Post-Stratification):** Even with rigorous sampling, realised sample totals often diverge
-   from known demographic benchmarks due to random sampling fluctuation. Agencies apply iterative proportional fitting
-   (raking) or generalized regression estimation (GREG) to adjust weights such that weighted sample totals match exact
-   census control totals along known marginals (age brackets, sex, geographic divisions).
+   from known demographic benchmarks due to random sampling fluctuation. Agencies apply
+   iterative proportional fitting (raking) or generalized
+   regression estimation (GREG) to adjust weights such that weighted sample totals match exact census control totals
+   along known marginals (age brackets, sex, geographic divisions).
 
-When fitting machine learning loss functions $\mathcal{L}(\theta)$, models must optimize the survey-weighted empirical
-risk:
+When fitting machine learning <NoteLink to="loss-functions">loss functions</NoteLink> $\mathcal{L}(\theta)$, models must
+optimize the survey-weighted empirical risk:
 
 $$
 \hat{\theta} = \arg\min_\theta \sum_{i \in S} w_i \, \ell\left(f_\theta(x_i), y_i\right)
@@ -69,19 +71,22 @@ No survey achieves $100\%$ participation. Survey data faces two distinct non-res
 <Cite id="rubin1987, little1988" />:
 
 - **Unit Non-Response:** An entire sampled household or person cannot be contacted or refuses participation entirely.
-  Agencies model the response propensity $\hat{p}_i = P(R_i = 1 \mid X_i)$ using logistic regression conditioned on
-  auxiliary sampling frame covariates, multiplying base weights by $1 / \hat{p}_i$ within response-homogeneity classes.
+  Agencies model the response propensity $\hat{p}_i = P(R_i = 1 \mid X_i)$ using
+  <NoteLink to="logistic-regression">logistic regression</NoteLink> conditioned on auxiliary sampling frame covariates,
+  multiplying base weights by $1 / \hat{p}_i$ within response-homogeneity classes.
 - **Item Non-Response:** A participating respondent completes most of the questionnaire but skips sensitive questions,
   such as annual household income, wealth assets, or medical history.
 
-Treating missing items with naive complete-case deletion discards substantial sample volume and injects severe selection
-bias if data is Missing At Random (MAR) or Missing Not At Random (MNAR) <Cite id="little1988" />. Official statistical
-releases employ sophisticated imputation procedures:
-- **Hot-Deck Imputation:** Replacing a missing value with the response from a randomly selected "donor" record that
-  matches the recipient across fine demographic strata.
-- **Multiple Imputation by Chained Equations (MICE):** Generating $M$ distinct completed datasets where missing values
-  are drawn from predictive posterior distributions, allowing downstream analysts to pool point estimates and calculate
-  valid imputation variance via Rubin's combination rules <Cite id="rubin1987, vanbuuren2011" />.
+Treating missing items with naive complete-case deletion discards substantial sample volume and injects severe
+selection bias if data is <NoteLink to="missingness-mechanisms">Missing At
+Random</NoteLink> (MAR) or Missing Not At Random (MNAR)
+<Cite id="little1988" />. Official statistical releases employ sophisticated imputation procedures:
+- **<NoteLink to="single-imputation">Hot-Deck Imputation</NoteLink>:** Replacing a missing value with the response from
+  a randomly selected "donor" record that matches the recipient across fine demographic strata.
+- **<NoteLink to="multiple-imputation">Multiple Imputation</NoteLink> by Chained Equations (MICE):** Generating $M$
+  distinct completed datasets where missing values are drawn from predictive posterior distributions, allowing
+  downstream analysts to pool point estimates and calculate valid imputation variance via Rubin's combination rules
+  <Cite id="rubin1987, vanbuuren2011" />.
 
 ## Mode effects
 
@@ -106,24 +111,28 @@ to avoid confounding survey administration transitions with real secular trends.
 ## Disclosure control
 
 To fulfill statutory confidentiality mandates (such as Title 13 in the United States or GDPR in Europe), agencies apply
-Statistical Disclosure Control (SDC) before distributing Public Use Microdata Samples (PUMS):
+Statistical <NoteLink to="k-anonymity-and-disclosure-control">Disclosure Control</NoteLink> (SDC) before distributing
+Public Use Microdata Samples (PUMS):
 
 - **Top-Coding and Bottom-Coding:** Extreme continuous values are truncated. For example, all annual incomes exceeding
   250,000 USD are replaced with a fixed constant or the state-level mean of the top percentile. Naive regression models
   that treat top-coded entries as literal numerical quantities suffer severe right-tail distortion.
 - **Geographic Aggregation Thresholds:** Geographic identifiers are suppressed for jurisdictions with populations below
   strict thresholds (typically 100,000 residents, defining Public Use Microdata Areas, or PUMAs).
-- **Differential Privacy (Formal Privacy):** Modern releases (such as the 2020 US Decennial Census) inject calibrated
-  discrete Laplace or Gaussian noise into tabular query counts via centralized algorithmic mechanisms (such as the
-  TopDown algorithm) to mathematically bound re-identification risk against database reconstruction attacks.
+- **<Gloss name="differential-privacy">Differential Privacy</Gloss> (Formal Privacy):** Modern releases (such as the
+  2020 US Decennial Census) inject calibrated discrete Laplace or Gaussian noise into tabular query counts via
+  centralized algorithmic mechanisms (such as the TopDown algorithm) to mathematically bound re-identification risk
+  against database reconstruction attacks.
 
 ## Pitfalls
 
-- **Ignoring Complex Clustering in Standard Errors:** Sample designs cluster respondents within primary sampling units
-  (PSUs, such as census tracts or city blocks). Observations within the same PSU are correlated due to shared local
-  environments. Computing naive OLS or standard library logistic regression standard errors assumes IID sampling,
-  severely understating standard errors and generating false-positive $p$-values. Analysts must utilize survey design
-  objects with Taylor series linearization or replicate weights (Balanced Repeated Replication / Jackknife).
+- **Ignoring Complex Clustering in <NoteLink to="standard-error">Standard Errors</NoteLink>:** Sample designs cluster
+  respondents within primary sampling units (PSUs, such as census tracts or city blocks). Observations within the same
+  PSU are correlated due to shared local environments. Computing naive <Gloss name="ols" /> or standard library logistic
+  regression standard errors assumes IID sampling, severely understating standard errors and generating
+  <Gloss name="fp">false-positive</Gloss> $p$-values. Analysts must utilize survey design objects with
+  <NoteLink to="taylor-series">Taylor series</NoteLink> linearization or replicate weights (Balanced Repeated
+  Replication / Jackknife).
 - **Misinterpreting Imputation Flags:** Public use files provide allocation flags (e.g., `INCOME_ALLOC = 1`) marking
   whether a value was directly reported or imputed by the agency. Training machine learning models on imputed targets
   trains the model to emulate the agency's imputation model rather than genuine empirical phenomena.

@@ -163,7 +163,8 @@ calibrated first, or its threshold tuned on held-out data. See the notes on
 
 ## Relation to ROC analysis
 
-With costs fixed, each point on a classifier's ROC curve, $(\text{FPR}, \text{TPR})$, has expected cost
+With costs fixed, each point on a classifier's <NoteLink to="receiver-operating-characteristic-curve-and-area">ROC
+curve</NoteLink>, $(\text{FPR}, \text{TPR})$, has expected cost
 
 $$
 (1 - \pi)\paren{\text{FPR}\, c_{10} + (1 - \text{FPR})\, c_{00}} + \pi\paren{\text{TPR}\, c_{11} + (1 - \text{TPR})\, c_{01}},
@@ -176,8 +177,9 @@ $$
 $$
 
 These <NoteLink to="receiver-operating-characteristic-convex-hull">iso-cost lines</NoteLink> are parallel, and the
-optimal operating point is where the lowest one touches the ROC curve. Costs and the base rate enter only through this
-one slope, which is the geometric form of the equivalence between changing costs and changing base rates.
+optimal <NoteLink to="operating-points-and-equal-error-rate">operating point</NoteLink> is where the lowest one touches
+the ROC curve. Costs and the base rate enter only through this one slope, which is the geometric form of the equivalence
+between changing costs and changing base rates.
 
 ## Worked example
 

@@ -138,8 +138,8 @@ The cap $C$ limits the step on a single noisy example, as in the PA-I variant of
 <Cite id="crammer2006" />.
 </Derivation>
 
-The mistake bound compares the algorithm with any fixed pair of classifiers $(g^{(1)}, g^{(2)})$
-<Cite id="zhao2010otl" />. If $k_1 \le R_1$ and $k_2 \le R_2$ on every round and $\tau = \min\set{C, 4\gamma_1\gamma_2 / (R_1 \gamma_2 + R_2
+The <NoteLink to="weighted-majority">mistake bound</NoteLink> compares the algorithm with any fixed pair of classifiers
+$(g^{(1)}, g^{(2)})$ <Cite id="zhao2010otl" />. If $k_1 \le R_1$ and $k_2 \le R_2$ on every round and $\tau = \min\set{C, 4\gamma_1\gamma_2 / (R_1 \gamma_2 + R_2
 \gamma_1)}$, then
 $$
 M \le \frac{1}{\tau}\paren{\gamma_1 \norm{h - g^{(1)}}^2 + \gamma_2 \norm{g^{(2)}}^2 + 2C \sum_{t=1}^{T} \ell_t(g^{(1)},

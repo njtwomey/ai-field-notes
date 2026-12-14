@@ -20,8 +20,8 @@ navigation units <Cite id="chang2015shapenet, geiger2012, caesar2020nuscenes" />
 
 Unlike 2D images which suffer from projective perspective distortion and depth ambiguity, 3D and driving benchmarks
 measure metric spatial geometry directly. They formalize 3D object bounding box estimation $(x, y, z, w, l, h, \theta)$,
-point cloud semantic segmentation, multi-object tracking, and future trajectory forecasting in real-world coordinate
-frames <Cite id="sun2020waymo" />.
+point cloud <NoteLink to="semantic-segmentation">semantic segmentation</NoteLink>, multi-object tracking, and future
+trajectory forecasting in real-world coordinate frames <Cite id="sun2020waymo" />.
 
 ---
 
@@ -31,13 +31,14 @@ frames <Cite id="sun2020waymo" />.
 1. **Synthetic CAD Mesh & Point Cloud Classification**: Reasoning over unordered point sets
    $\mathcal{P} \subset \mathbb{R}^3$ for object classification and part segmentation invariant to $SE(3)$ rigid
    transformations (ModelNet, ShapeNet) <Cite id="chang2015shapenet" />.
-2. **Indoor RGB-D Scene Reconstruction**: Semantic voxelization and 3D bounding box detection inside cluttered indoor
-   rooms from handheld depth cameras (ScanNet).
+2. **Indoor RGB-D Scene Reconstruction**: Semantic voxelization and 3D <NoteLink to="object-detection">bounding box
+   detection</NoteLink> inside cluttered indoor rooms from handheld depth cameras (ScanNet).
 3. **Automotive 3D Object Detection**: Predicting 3D oriented bounding boxes for vehicles, pedestrians, and cyclists
    from LiDAR sweeps and panoramic camera rigs, evaluated by **3D Average Precision (3D AP)** and **nuScenes Detection
    Score (NDS)** <Cite id="caesar2020nuscenes" />.
-4. **Multi-Sensor Fusion**: Evaluating late and early fusion architectures (e.g. BEVFormer, PointPillars) combining
-   sparse metric LiDAR point clouds with dense semantic camera RGB pixels.
+4. **Multi-Sensor Fusion**: Evaluating late and <NoteLink to="multimodal-data-layouts">early fusion</NoteLink>
+   architectures (e.g. BEVFormer, PointPillars) combining sparse metric LiDAR
+   <NoteLink to="three-dimensional-data">point clouds</NoteLink> with dense semantic camera RGB pixels.
 
 ---
 
@@ -70,9 +71,10 @@ Introduced by Geiger, Lenz, and Urtasun <Cite id="geiger2012" />:
 Developed by Motional (Caesar et al. <Cite id="caesar2020nuscenes" />):
 - **Sensor Rig**: 6 synchronized cameras providing complete $360^\circ$ panoramic coverage, 1 roof-mounted 32-beam
   LiDAR, 5 automotive radars, and IMU/GPS.
-- **nuScenes Detection Score (NDS)**: Replaced isolated AP with a composite metric combining mean Average Precision
-  (mAP) with Average Translation Error (ATE), Average Scale Error (ASE), Average Orientation Error (AOE), Average
-  Velocity Error (AVE), and Average Attribute Error (AAE):
+- **nuScenes Detection Score (NDS)**: Replaced isolated AP with a composite metric combining
+  <Gloss name="mean-average-precision">mean Average Precision</Gloss> (mAP) with Average Translation Error (ATE),
+  Average Scale Error (ASE), Average Orientation Error (AOE), Average Velocity Error (AVE), and Average Attribute Error
+  (AAE):
   $$
   \text{NDS} = \frac{1}{10} \left[ 5 \cdot \text{mAP} + \sum_{\text{TP} \in \mathcal{E}} (1 - \min(1, \text{TP})) \right]
   $$
@@ -91,8 +93,8 @@ Released by Waymo (Sun et al. <Cite id="sun2020waymo" />):
 
 Constructed by Chang et al. <Cite id="chang2015shapenet" />:
 - **3D Manifold**: Over 51,300 clean 3D CAD models organized across 55 common object categories with WordNet mappings.
-- **Pioneering 3D Deep Learning**: The standard corpus on which PointNet, PointNet++, DeepSDF, and NeRF 3D novel view
-  synthesis were formulated.
+- **Pioneering 3D Deep Learning**: The standard corpus on which PointNet, PointNet++, DeepSDF, and <Gloss name="nerf" />
+  3D novel view synthesis were formulated.
 
 ---
 

@@ -14,25 +14,27 @@ updated: 2026-10-12
 import { ModalityTokenisationVisualizer } from './ModalityTokenisationVisualizer'
 
 <Definition>
-**Modality tokenisation** is the algorithmic transformation of continuous or non-symbolic signals (2D pixel grids,
-continuous audio waveforms, multidimensional time-series streams) into standardized sequences of discrete integer tokens
-$\mathbf{z} \in \{1, \dots, K\}^N$ or continuous vector embeddings $\mathbf{Z} \in \mathbb{R}^{N \times d}$. This
-enables transformer sequence backbones to process heterogeneous perception streams within a unified autoregressive or
-bidirectional attention mechanism <Cite id="dosovitskiy2021, oord2017" />.
+**Modality tokenisation** is the algorithmic transformation of continuous or non-symbolic signals (2D
+<NoteLink to="digital-images">pixel grids</NoteLink>, continuous audio waveforms, multidimensional time-series streams)
+into standardized sequences of discrete integer tokens $\mathbf{z} \in \{1, \dots, K\}^N$ or continuous vector
+embeddings $\mathbf{Z} \in \mathbb{R}^{N \times d}$. This enables transformer sequence backbones to process
+heterogeneous perception streams within a unified autoregressive or bidirectional attention mechanism
+<Cite id="dosovitskiy2021, oord2017" />.
 </Definition>
 
-While natural language text naturally factorizes into discrete linguistic subwords via Byte-Pair Encoding (BPE),
-continuous signals (vision, speech, physiological sensors) exhibit high temporal/spatial redundancy, dense signal rates,
-and no natural whitespace boundaries <Cite id="defossez2022encodec" />. Tokenisation strategies trade off
-spatial/temporal resolution against the quadratic computational scaling $O(N^2)$ of multi-head self-attention
-<Cite id="nie2023" />.
+While natural language text naturally factorizes into discrete linguistic subwords via <Gloss name="bpe">Byte-Pair
+Encoding (BPE)</Gloss>, continuous signals (vision, speech, physiological sensors) exhibit high temporal/spatial
+redundancy, dense signal rates, and no natural whitespace boundaries <Cite id="defossez2022encodec" />. Tokenisation
+strategies trade off spatial/temporal resolution against the quadratic computational scaling $O(N^2)$ of multi-head
+self-attention <Cite id="nie2023" />.
 
 <ModalityTokenisationVisualizer client:load />
 
 ## Image Patch Tokenisation (ViT)
 
-The Vision Transformer (ViT) <Cite id="dosovitskiy2021" /> processes images without recurrent or convolutional inductive
-biases by flattening images into a sequence of non-overlapping 2D patches:
+The <Gloss name="vit">Vision Transformer (ViT)</Gloss> <Cite id="dosovitskiy2021" /> processes images without recurrent
+or convolutional <NoteLink to="inductive-bias">inductive biases</NoteLink> by flattening images into a sequence of
+non-overlapping 2D patches:
 1. An input image $\mathbf{X} \in \mathbb{R}^{H \times W \times C}$ is partitioned into a grid of non-overlapping
    patches of size $P \times P$:
    $$
@@ -48,15 +50,15 @@ biases by flattening images into a sequence of non-overlapping 2D patches:
 
 Patch size $P$ governs the resolution-compute Pareto frontier: reducing patch size from $16 \times 16$ to $8 \times 8$
 on a $224 \times 224$ image increases token count four-fold from $N = 196$ to $N = 784$, inflating pairwise attention
-FLOPs sixteen-fold ($O(N^2)$) <Cite id="dosovitskiy2021" />.
+<Gloss name="flop" plural /> sixteen-fold ($O(N^2)$) <Cite id="dosovitskiy2021" />.
 
 ---
 
 ## Vector-Quantised Codebooks (VQ-VAE and VQ-GAN)
 
-To treat images and continuous signals as discrete categorical sequences analogous to text tokens, Vector Quantised
-Variational Autoencoders (VQ-VAE) <Cite id="oord2017" /> and VQ-GAN <Cite id="esser2021" /> quantize continuous latent
-feature maps against a learned discrete codebook:
+To treat images and continuous signals as discrete categorical sequences analogous to text tokens,
+<Gloss name="vq-vae">Vector Quantised Variational Autoencoders (VQ-VAE)</Gloss> <Cite id="oord2017" /> and VQ-GAN
+<Cite id="esser2021" /> quantize continuous latent feature maps against a learned discrete codebook:
 
 $$
 \mathcal{C} = \{\mathbf{e}_1, \mathbf{e}_2, \dots, \mathbf{e}_K\} \subset \mathbb{R}^d
@@ -133,7 +135,7 @@ individual token) produces prohibitively long sequences that drown semantic tren
 
 ### Subseries Patching (PatchTST)
 
-PatchTST <Cite id="nie2023" /> groups consecutive time steps into overlapping subseries patches:
+<Gloss name="patchtst" /> <Cite id="nie2023" /> groups consecutive time steps into overlapping subseries patches:
 - Given a lookback horizon of length $L$, patches of length $P$ with stride $S$ are extracted:
   $$
   N = \left\lfloor \frac{L - P}{S} \right\rfloor + 1 \text{ tokens}
@@ -166,5 +168,5 @@ categorical integer tokens using:
    capacity. Codebook renewal mechanisms (reinitializing inactive vectors to randomly sampled encoder outputs) are
    necessary.
 3. **Information Bottlenecks in Small Patch Sizes**: Setting patch size too large (e.g. $P = 32$) blurs high-frequency
-   spatial edges and thin textual characters in document understanding, causing downstream OCR and vision-language
-   models to hallucinate.
+   spatial edges and thin textual characters in document understanding, causing downstream OCR and
+   <Gloss name="vlm">vision-language models</Gloss> to hallucinate.

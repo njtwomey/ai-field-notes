@@ -47,7 +47,7 @@ $\text{POS}$ rewrites the common metrics <Cite id="flach2003" />:
 | accuracy | $\dfrac{\text{TP} + \text{TN}}{\text{POS} + \text{NEG}}$ | $\dfrac{\text{tpr} + c\,(1 - \text{fpr})}{1 + c}$ |
 | precision | $\dfrac{\text{TP}}{\text{TP} + \text{FP}}$ | $\dfrac{\text{tpr}}{\text{tpr} + c\,\text{fpr}}$ |
 | $F_1$ | $\dfrac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}$ | $\dfrac{2\,\text{tpr}}{\text{tpr} + c\,\text{fpr} + 1}$ |
-| weighted relative accuracy | $\dfrac{\text{TP}}{N} - \dfrac{\text{POS}}{N}\dfrac{\text{TP} + \text{FP}}{N}$ | $\dfrac{c}{(1 + c)^2}\,(\text{tpr} - \text{fpr})$ |
+| <Gloss name="wracc">weighted relative accuracy</Gloss> | $\dfrac{\text{TP}}{N} - \dfrac{\text{POS}}{N}\dfrac{\text{TP} + \text{FP}}{N}$ | $\dfrac{c}{(1 + c)^2}\,(\text{tpr} - \text{fpr})$ |
 
 For $F_1$, the denominator $2\text{TP} + \text{FP} + \text{FN}$ equals $\text{TP} + \text{FP} + \text{POS}$, which
 divides by $\text{POS}$ to $\text{tpr} + c\,\text{fpr} + 1$. For weighted relative accuracy, with
@@ -119,5 +119,5 @@ ROC space has not moved. Only the slice of 3D ROC space, and with it the isometr
 
 - **A metric's skew is part of its definition.** Precision and $F_1$ computed on a test set carry that test set's class
   ratio. Comparing them across datasets with different ratios compares different metrics.
-- **Isometric shape, not value, decides model selection.** Two metrics with the same isometrics in the deployment slice
-  rank classifiers identically, whatever their numeric scales.
+- **Isometric shape, not value, decides <NoteLink to="model-selection">model selection</NoteLink>.** Two metrics with
+  the same isometrics in the deployment slice rank classifiers identically, whatever their numeric scales.

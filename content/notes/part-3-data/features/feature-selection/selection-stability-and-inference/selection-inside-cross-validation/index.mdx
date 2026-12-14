@@ -14,16 +14,16 @@ updated: 2026-10-11
 import SelectionBiasCvVisualizer from './SelectionBiasCvVisualizer';
 
 <Definition>
-**Selection inside cross-validation** (or nested feature selection) is the methodological principle requiring that all
-feature ranking, subset screening, and thresholding operations be executed strictly within the training folds of a
-cross-validation loop. Performing feature selection across the full dataset prior to partitioning leaks validation
-target labels into the feature set, producing severe **selection bias** that invalidates cross-validation error
-estimates <Cite id="ambroise2002" />.
+**Selection inside cross-validation** (or nested <NoteLink to="feature-selection">feature selection</NoteLink>) is the
+methodological principle requiring that all feature ranking, subset screening, and thresholding operations be executed
+strictly within the training folds of a cross-validation loop. Performing feature selection across the full dataset
+prior to partitioning leaks validation target labels into the feature set, producing severe **selection bias** that
+invalidates cross-validation error estimates <Cite id="ambroise2002" />.
 </Definition>
 
 A cross-validation protocol is only valid if every step of the learning pipeline—including centering, imputation,
 encoding, and feature selection—is trained exclusively on the training partition and evaluated out-of-sample on the
-hold-out validation partition.
+<NoteLink to="hold-out-validation">hold-out validation</NoteLink> partition.
 
 <SelectionBiasCvVisualizer />
 
@@ -56,8 +56,8 @@ Let $X_{ij} \sim \mathcal{N}(0, 1)$ be independent standard Gaussian variables a
 fair coin tosses, generated completely independently for $n = 60$ samples and $p = 5,000$ features. The true theoretical
 Bayes error is exactly $50\%$ (random guessing).
 
-However, from extreme value theory, the maximum empirical correlation between $5,000$ independent noise variables and a
-random label vector over $n = 60$ observations is substantial:
+However, from <Gloss name="evt">extreme value theory</Gloss>, the maximum empirical correlation between $5,000$
+independent noise variables and a random label vector over $n = 60$ observations is substantial:
 
 $$
 \mathbb{E}\left[ \max_{1 \le j \le p} |r(X_j, Y)| \right] \approx \sqrt{\frac{2 \log p}{n}} = \sqrt{\frac{2 \ln 5000}{60}} \approx 0.53
@@ -113,7 +113,8 @@ If the feature selection process itself requires tuning—such as choosing the o
 penalty $\lambda$, or the correlation threshold $\alpha$—a single cross-validation loop is insufficient.
 
 Tuning hyperparameters on the same cross-validation loop used to evaluate performance re-introduces optimization bias
-<Cite id="varma2006" />. A **nested cross-validation** architecture resolves this:
+<Cite id="varma2006" />. A **<NoteLink to="nested-cross-validation">nested cross-validation</NoteLink>** architecture
+resolves this:
 
 - **Outer cross-validation loop**: Splits data into outer train and outer test folds to evaluate unbiased final
   performance.

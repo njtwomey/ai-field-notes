@@ -22,11 +22,12 @@ $\expect_p[f(\xvec)]$, by averaging. Both rest on transformations of random vari
 
 Generative models produce output by sampling: a <Gloss name="language-model">language model</Gloss> samples the next
 token from a <NoteLink to="categorical-distribution">categorical distribution</NoteLink>, and a variational autoencoder
-decodes a sampled latent vector. <Gloss name="sgd">Stochastic gradient descent</Gloss>, dropout and data augmentation
-all draw random numbers at every step. Integrals over many dimensions, such as posterior expectations, expected rewards
-and marginal likelihoods, are estimated by Monte Carlo averages.
-Training a model whose loss is itself an expectation over samples needs the <NoteLink to="gradient">gradient</NoteLink>
-of that expectation, which the score-function and reparameterisation estimators supply <Cite id="mohamed2020" />.
+decodes a sampled latent vector. <Gloss name="sgd">Stochastic gradient descent</Gloss>, dropout and
+<NoteLink to="data-augmentation">data augmentation</NoteLink> all draw random numbers at every step. Integrals over many
+dimensions, such as posterior expectations, expected rewards and marginal likelihoods, are estimated by Monte Carlo
+averages. Training a model whose loss is itself an expectation over samples needs the
+<NoteLink to="gradient">gradient</NoteLink> of that expectation, which the score-function and reparameterisation
+estimators supply <Cite id="mohamed2020" />.
 
 ## Main ideas
 

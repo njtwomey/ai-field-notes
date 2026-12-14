@@ -167,9 +167,10 @@ counts: a Poisson or negative binomial model avoids transforming them at all <Ci
 
 ## Back-transforming predictions
 
-A model fitted to a transformed target $z = g(y)$ predicts on the transformed scale. Mapping a prediction back with
-$g^{-1}$ does not give the mean of $y$, because $g^{-1}$ is non-linear. For the logarithm with normal errors of variance
-$\sigma^2$ on the log scale, $\log y \mid \xvec \sim \Gauss(\mu(\xvec), \sigma^2)$, so
+A model fitted to a <NoteLink to="encoding-targets">transformed target</NoteLink> $z = g(y)$ predicts on the transformed
+scale. Mapping a prediction back with $g^{-1}$ does not give the mean of $y$, because $g^{-1}$ is non-linear. For the
+logarithm with normal errors of variance $\sigma^2$ on the log scale,
+$\log y \mid \xvec \sim \Gauss(\mu(\xvec), \sigma^2)$, so
 
 $$
 \expect[y \mid \xvec] = e^{\mu(\xvec) + \sigma^2/2}, \qquad \operatorname{median}(y \mid \xvec) = e^{\mu(\xvec)}.

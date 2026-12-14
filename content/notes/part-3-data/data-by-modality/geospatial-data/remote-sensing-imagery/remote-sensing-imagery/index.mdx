@@ -22,10 +22,10 @@ atmospheric aerosol scattering, computing biophysical band ratios (such as NDVI 
 constructing cloud-free temporal composites.
 </Definition>
 
-Unlike standard 3-channel RGB computer vision, remote sensing operates on non-standard channel dimensions
-($C \in [4, 13]$ for multispectral systems like Sentinel-2 and Landsat 8/9, up to $C > 200$ for hyperspectral sensors),
-heterogeneous Ground Sampling Distances (GSD) across bands, 12-bit to 16-bit radiometric precision, and heavy
-atmospheric path radiance <Cite id="drusch2012" />.
+Unlike standard 3-channel RGB <NoteLink to="computer-vision">computer vision</NoteLink>, remote sensing operates on
+non-standard channel dimensions ($C \in [4, 13]$ for multispectral systems like Sentinel-2 and Landsat 8/9, up to
+$C > 200$ for hyperspectral sensors), heterogeneous Ground Sampling Distances (GSD) across bands, 12-bit to 16-bit
+radiometric precision, and heavy atmospheric path radiance <Cite id="drusch2012" />.
 
 <RemoteSensingImageryVisualizer client:load />
 
@@ -104,8 +104,8 @@ Clouds and their projected ground shadows obscure optical imagery, creating extr
 and deep negative outliers in shadow regions.
 - **Cirrus Detection**: The $1.38\ \mu\text{m}$ band (B10) captures solar radiation reflected by high-altitude
   ice-crystal cirrus clouds before reaching tropospheric water vapor.
-- **Cloud Masking Algorithms**: Machine learning segmenters (such as `s2cloudless` or deep U-Net architectures) output
-  per-pixel cloud probabilities.
+- **Cloud Masking Algorithms**: Machine learning segmenters (such as `s2cloudless` or deep <Gloss name="u-net" />
+  architectures) output per-pixel cloud probabilities.
 - **Shadow Projection**: Cloud shadows are computed geometrically by projecting cloud mask contours along the solar
   azimuth and zenith vectors onto the digital elevation model (DEM). Cloud and shadow pixels are masked with `NaN` /
   `nodata` flags before feature extraction.
@@ -174,8 +174,9 @@ image stacks across temporal windows (e.g. monthly or seasonal intervals):
    top-of-atmosphere data overfits to atmospheric haze, sun elevation, and seasonal atmospheric turbidity rather than
    true ground reflectance.
 2. **Ignoring Multi-Resolution Resampling Alignment**: Upsampling Sentinel-2 $20\text{ m}$ SWIR bands to match
-   $10\text{ m}$ RGB/NIR bands using naive nearest-neighbor interpolation introduces blocky pixel grid artifacts.
-   Bilinear or bicubic spline resampling matching the optical point spread function (PSF) is required.
+   $10\text{ m}$ RGB/NIR bands using naive nearest-neighbor interpolation introduces blocky
+   <NoteLink to="digital-images">pixel grid</NoteLink> artifacts. Bilinear or bicubic spline resampling matching the
+   optical point spread function (PSF) is required.
 3. **Seasonal Phenology Domain Shift**: Models trained exclusively on summer leaf-on imagery fail completely when
    evaluated on autumnal leaf-off or winter snow-covered test imagery, mistaking seasonal dormancy for land-use
    deforestation.

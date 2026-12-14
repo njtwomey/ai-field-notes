@@ -28,10 +28,10 @@ inference.
 ## Problem
 
 <NoteLink to="batch-normalisation">Batch normalisation</NoteLink> standardises each feature using statistics of the
-mini-batch. That makes each example's output depend on the other examples, requires running averages for inference,
-and fails with small batches. It also fits recurrent networks poorly: the statistics would have to be kept separately
-for every time step, and sequences in a batch have different lengths. Layer normalisation keeps the benefit of a
-controlled scale and removes the dependence on the batch <Cite id="ba2016" />.
+mini-batch. That makes each example's output depend on the other examples, requires running averages for inference, and
+fails with small batches. It also fits <NoteLink to="recurrent-networks">recurrent networks</NoteLink> poorly: the
+statistics would have to be kept separately for every time step, and sequences in a batch have different lengths. Layer
+normalisation keeps the benefit of a controlled scale and removes the dependence on the batch <Cite id="ba2016" />.
 
 ## Mechanism
 
@@ -109,10 +109,11 @@ formula gives $\partial\ell/\partial\xvec = (0.277, -0.011, -0.017, -0.034)$, wh
 
 ## Placement in residual networks
 
-A residual block can normalise after the addition or inside the branch.
+A <NoteLink to="residual-network">residual block</NoteLink> can normalise after the addition or inside the branch.
 
-- **Post-LN**, as in the original transformer: $\xvec_{\ell+1} = \operatorname{LN}(\xvec_\ell + F(\xvec_\ell))$. Every
-  block's output passes through a normalisation, so there is no pure identity path from the output back to the input.
+- **<NoteLink to="pre-norm-and-post-norm">Post-LN</NoteLink>**, as in the original transformer:
+  $\xvec_{\ell+1} = \operatorname{LN}(\xvec_\ell + F(\xvec_\ell))$. Every block's output passes through a normalisation,
+  so there is no pure identity path from the output back to the input.
 - **Pre-LN**: $\xvec_{\ell+1} = \xvec_\ell + F(\operatorname{LN}(\xvec_\ell))$. The residual stream is a sum of branch
   outputs, and the identity path is exact.
 
@@ -128,9 +129,9 @@ memory-bound rather than compute-bound, so its cost in practice is dominated by 
 
 ## Trade-offs
 
-- **Convolutional networks.** Normalising all channels and positions of an image together removes differences between
-  channels that the network may need. Batch normalisation remains the usual choice in convolutional networks trained
-  with large batches.
+- **<NoteLink to="convolutional-networks">Convolutional networks</NoteLink>.** Normalising all channels and positions of
+  an image together removes differences between channels that the network may need. Batch normalisation remains the
+  usual choice in convolutional networks trained with large batches.
 - **Pre-LN output scale.** In a pre-LN stack nothing normalises the residual stream itself, which grows with depth. A
   final normalisation layer before the output head is needed.
 - **Mixed precision.** The mean square $\frac1d\sum x_k^2$ can overflow in 16-bit arithmetic for large activations.

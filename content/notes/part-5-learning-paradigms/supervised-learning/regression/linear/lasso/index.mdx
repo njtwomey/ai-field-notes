@@ -136,7 +136,7 @@ posterior mean under the same prior is never exactly zero: the sparsity belongs 
   <NoteLink to="elastic-net">elastic net</NoteLink> adds a ridge term to share weight within such groups.
 - **At most n features.** When $d > n$, the lasso selects at most $n$ features before it saturates.
 - **Biased coefficients.** Every active coefficient is shrunk by $\alpha$, so large effects are underestimated.
-  Refitting OLS on the selected features (the relaxed lasso) removes the shrinkage but not the selection's
-  uncertainty.
+  Refitting OLS on the selected features (the <NoteLink to="adaptive-lasso-and-sparse-recovery">relaxed
+  lasso</NoteLink>) removes the shrinkage but not the selection's uncertainty.
 - **Selection is not inference.** A feature that the lasso zeroes is not shown to have no effect, and
   <NoteLink to="p-value">p-values</NoteLink> from a model refitted after selection are too small.

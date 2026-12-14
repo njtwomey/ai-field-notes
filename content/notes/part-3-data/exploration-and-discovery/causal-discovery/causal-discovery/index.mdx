@@ -14,23 +14,25 @@ updated: 2026-10-12
 import { CausalDiscoveryVisualizer } from './CausalDiscoveryVisualizer'
 
 <Definition>
-**Causal discovery** (or causal structure learning) is the algorithmic recovery of the directed acyclic graph (DAG)
-$\mathcal{G} = (\mathbf{V}, \mathbf{E})$ governing a joint observational distribution $P(\mathbf{V})$. It identifies
-direct causal arrows, confounding paths, and unshielded colliders from observational data under explicit structural
-axioms regarding faithfulness, Markov properties, and error distributions.
+**Causal discovery** (or causal structure learning) is the algorithmic recovery of the <Gloss name="dag">directed
+acyclic graph (DAG)</Gloss> $\mathcal{G} = (\mathbf{V}, \mathbf{E})$ governing a joint observational distribution
+$P(\mathbf{V})$. It identifies direct causal arrows, confounding paths, and unshielded colliders from observational data
+under explicit structural axioms regarding faithfulness, Markov properties, and error distributions.
 </Definition>
 
 Standard predictive models learn correlations $P(Y \mid X)$ that collapse when deployed under external interventions,
-policy changes, or distribution shifts. While randomized controlled trials (RCTs) represent the gold standard for causal
-inference, experiments are frequently unethical, cost-prohibitive, or physically impossible. Causal discovery algorithms
-systematically exploit conditional independencies, penalised graph scores, and non-Gaussian noise asymmetries to
-estimate underlying causal architectures directly from observational measurements <Cite id="pearl2009, spirtes2000" />.
+policy changes, or distribution shifts. While randomized controlled trials (<Gloss name="rct" plural />) represent the
+gold standard for causal inference, experiments are frequently unethical, cost-prohibitive, or physically impossible.
+Causal discovery algorithms systematically exploit conditional independencies, penalised graph scores, and non-Gaussian
+noise asymmetries to estimate underlying causal architectures directly from observational measurements
+<Cite id="pearl2009, spirtes2000" />.
 
 <CausalDiscoveryVisualizer />
 
 ## Causal graphs and foundational axioms
 
-A causal Bayesian network represents $D$ random variables $\mathbf{V} = \{V_1, \dots, V_D\}$ as nodes in a DAG
+A causal <NoteLink to="bayesian-network">Bayesian network</NoteLink> represents $D$
+<NoteLink to="random-variable">random variables</NoteLink> $\mathbf{V} = \{V_1, \dots, V_D\}$ as nodes in a DAG
 $\mathcal{G}$. The joint distribution factorizes according to the **Causal Markov Condition**:
 
 $$
@@ -95,12 +97,13 @@ causes, marked with bidirected arrows ($\leftrightarrow$).
 
 ## Score-based methods and continuous optimization
 
-Score-based methods frame causal discovery as a model selection optimization problem over candidate DAGs.
+Score-based methods frame causal discovery as a <NoteLink to="model-selection">model selection</NoteLink> optimization
+problem over candidate DAGs.
 
 ### Greedy Equivalence Search (GES)
 
-GES evaluates candidate Markov equivalence classes using a penalized likelihood criterion, such as the Bayesian
-Information Criterion (BIC) <Cite id="chickering2002" />:
+GES evaluates candidate Markov equivalence classes using a penalized likelihood criterion, such as the
+<Gloss name="bic">Bayesian Information Criterion (BIC)</Gloss> <Cite id="chickering2002" />:
 
 $$
 \text{BIC}(\mathcal{G}) = -2 \ln L(\hat{\boldsymbol{\theta}}; \mathcal{G}) + k \ln N
@@ -156,8 +159,8 @@ Where error terms $\varepsilon_i$ are continuous, mutually independent noise var
 
 When fitting $Y = \beta X + \varepsilon_Y$, the estimated residual $\hat{\varepsilon}_Y$ is statistically independent of
 $X$. However, in the reversed model $X = \tilde{\beta} Y + \tilde{\varepsilon}_X$, the residual $\tilde{\varepsilon}_X$
-is *dependent* on $Y$. LiNGAM uses Independent Component Analysis (FastICA) to extract the unique causal permutation
-matrix <Cite id="shimizu2006" />.
+is *dependent* on $Y$. LiNGAM uses <Gloss name="ica">Independent Component Analysis</Gloss> (FastICA) to extract the
+unique causal permutation matrix <Cite id="shimizu2006" />.
 
 ## Time series and temporal ordering
 
@@ -173,10 +176,11 @@ $$
 P(Y_t \mid Y_{<t}, X_{<t}) \neq P(Y_t \mid Y_{<t})
 $$
 
-Evaluated via vector autoregression (VAR) F-tests, Granger causality establishes predictive precedence. However, if an
-unobserved latent cause $Z$ drives both $X$ (with a 1-day lag) and $Y$ (with a 2-day lag), Granger causality falsely
-concludes that $X \to Y$. Genuine causal claims in time series require combining temporal lags with constraint-based
-independence testing.
+Evaluated via vector autoregression (VAR) F-tests, <NoteLink to="granger-causality">Granger causality</NoteLink>
+establishes predictive precedence. However, if an unobserved latent cause $Z$ drives both $X$ (with a 1-day lag) and $Y$
+(with a 2-day lag), Granger causality falsely concludes that $X \to Y$. Genuine causal claims in
+<NoteLink to="time-series">time series</NoteLink> require combining temporal lags with constraint-based independence
+testing.
 
 ## Diagnostic checklist
 

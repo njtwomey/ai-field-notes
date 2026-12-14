@@ -154,10 +154,10 @@ al. kept the passage encoder and its index fixed and fine-tuned the query encode
 <Cite id="lewis2020" />. Re-encoding the collection after every update would be too expensive.
 
 RAG-token's per-token marginal is a proper next-token distribution, so standard <Gloss name="beam-search">beam
-search</Gloss> applies. RAG-sequence's likelihood does not factor over tokens. Lewis et al. ran beam search under each
-passage separately, pooled the hypotheses, and scored each by the marginal $p_{\text{seq}}$. Scoring a hypothesis under
-passages whose beams did not produce it needs extra forward passes; a
-faster approximation sets those terms to zero <Cite id="lewis2020" />.
+search</Gloss> applies. RAG-sequence's likelihood does not factor over tokens. Lewis et al. ran
+<NoteLink to="beam-search">beam search</NoteLink> under each passage separately, pooled the hypotheses, and scored each
+by the marginal $p_{\text{seq}}$. Scoring a hypothesis under passages whose beams did not produce it needs extra forward
+passes; a faster approximation sets those terms to zero <Cite id="lewis2020" />.
 
 <Derivation title="What gradient the retriever receives">
 For RAG-sequence, write $p(y \mid x) = \sum_z p_\eta(z \mid x)\, p_\theta(y \mid x, z)$. Differentiating the log with

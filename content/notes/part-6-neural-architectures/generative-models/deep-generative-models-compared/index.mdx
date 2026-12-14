@@ -18,12 +18,13 @@ The data distribution $p$ on $\reals^2$ is an equal mixture of eight Gaussians,
 $p(\xvec) = \frac{1}{8}\sum_{k=1}^{8} \Gauss(\xvec; \muvec_k, \sigma^2\Imat)$, with centres
 $\muvec_k = 2\,(\cos(2\pi k/8), \sin(2\pi k/8))$ on a circle of radius 2 and standard deviation $\sigma = 0.15$. Six
 models are trained on 512 draws from $p$: a <Gloss name="vae" />, a normalising flow, a <Gloss name="gan" />, an
-<Gloss name="energy-based-model" />, a <Gloss name="diffusion-model">diffusion model</Gloss> and a flow-matching model.
-Each model $q$ is scored on 512 further draws from $p$ by three numbers: its held-out negative log-likelihood (NLL) in
-nats per point, where the model can give one; its precision, the share of its samples that land where $p$ is high; and
-its coverage, the number of the eight modes that receive their share of those samples. Before any training, compute the
-three scores by hand for three reference models: $p$ itself, a blurred copy of $p$ with $\sigma$ doubled to 0.3, and a
-copy with the exact shape of $p$ that puts 99% of its mass on four of the eight modes.
+<Gloss name="energy-based-model" />, a <Gloss name="diffusion-model">diffusion model</Gloss> and a
+<NoteLink to="flow-matching">flow-matching</NoteLink> model. Each model $q$ is scored on 512 further draws from $p$ by
+three numbers: its held-out negative log-likelihood (NLL) in nats per point, where the model can give one; its
+precision, the share of its samples that land where $p$ is high; and its coverage, the number of the eight modes that
+receive their share of those samples. Before any training, compute the three scores by hand for three reference models:
+$p$ itself, a blurred copy of $p$ with $\sigma$ doubled to 0.3, and a copy with the exact shape of $p$ that puts 99% of
+its mass on four of the eight modes.
 </Definition>
 
 ## Setup

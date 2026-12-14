@@ -132,5 +132,5 @@ compressor; this is why <Gloss name="language-model">language-model</Gloss> qual
   Arithmetic coding removes this overhead by coding the whole message as one number.
 - **Known distribution.** The theorem assumes $p$ is known. Real compressors estimate it, and pay the KL divergence
   between the estimate and the truth.
-- **Lossless only.** Lossy compression trades bits for distortion; its limit is the rate–distortion function, not
-  the entropy.
+- **Lossless only.** <NoteLink to="rate-distortion-theory">Lossy compression</NoteLink> trades bits for distortion; its
+  limit is the rate–distortion function, not the entropy.

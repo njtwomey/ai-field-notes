@@ -22,8 +22,9 @@ $$
 $$
 
 A **data contract** is an explicit, versioned API-like agreement between data producers (application backends, event
-services, transactional databases) and data consumers (machine learning systems, analytics pipelines). The contract
-formalizes structural schemas, semantic invariants, statistical SLAs, and change-management protocols.
+services, transactional databases) and data consumers (<NoteLink to="machine-learning-engineering">machine learning
+systems</NoteLink>, analytics pipelines). The contract formalizes structural schemas, semantic invariants, statistical
+SLAs, and change-management protocols.
 </Definition>
 
 ## Schemas, types, and structural expectations
@@ -34,9 +35,9 @@ The foundational tier of data validation asserts structural integrity:
 - **Strict physical typing:** Ensuring that incoming types conform to serialized specifications (e.g., confirming an
   identifier is ingested as `Utf8` rather than coerced to `int64`, and timestamps are stored with explicit UTC timezone
   metadata).
-- **Schema evolution rules:** Enforcing backward compatibility. New optional columns may be appended with default null
-  representations, but existing columns cannot be deleted, renamed, or have their types narrowed without a semantic
-  version bump.
+- **<NoteLink to="schema-evolution">Schema evolution</NoteLink> rules:** Enforcing backward compatibility. New optional
+  columns may be appended with default null representations, but existing columns cannot be deleted, renamed, or have
+  their types narrowed without a semantic version bump.
 
 ## Atomic data expectations and assertions
 
@@ -58,7 +59,8 @@ atomic properties across individual cells and columns <Cite id="polyzotis2018" /
    x_{ij} \in \mathcal{C}_j = \{c_1, c_2, \dots, c_m\}.
    $$
 
-   Unseen levels trigger quarantine or route to fallback categories.
+   <NoteLink to="high-cardinality-and-unseen-levels">Unseen levels</NoteLink> trigger quarantine or route to fallback
+   categories.
 4. **Primary key uniqueness:** Asserting that entity identifiers exhibit zero duplication:
    
    $$
@@ -99,14 +101,14 @@ baseline.
 
 ### Non-parametric two-sample tests
 - **Continuous features:** The two-sample Kolmogorov-Smirnov (KS) test evaluates the maximum vertical discrepancy
-  between empirical cumulative distribution functions:
+  between empirical <Gloss name="cdf">cumulative distribution functions</Gloss>:
   
   $$
   D = \sup_x \left|F_{\text{curr}}(x) - F_{\text{train}}(x)\right|.
   $$
 
-- **Categorical features:** Chi-square goodness-of-fit or total variation distance measures frequency shifts across
-  discrete categories.
+- **Categorical features:** Chi-square goodness-of-fit or <NoteLink to="f-divergences-and-jensen-shannon">total
+  variation distance</NoteLink> measures frequency shifts across discrete categories.
 
 <DataValidationExplorer />
 
@@ -120,7 +122,8 @@ Common sources of silent skew include:
   Snowflake/BigQuery warehouse versus features retrieved via low-latency key-value lookups in an online Redis feature
   store. Subtle differences in rounding, timezone handling, or join logic produce diverging feature vectors.
 - **Upstream application updates:** Software engineers modifying an e-commerce checkout form change the format of postal
-  codes or rename a JSON payload key, causing the serving pipeline to ingest nulls without throwing an HTTP error.
+  codes or rename a <Gloss name="json" /> payload key, causing the serving pipeline to ingest nulls without throwing an
+  HTTP error.
 - **Silent pipeline failures:** Upstream batch jobs failing silently, resulting in stale features or zero-filled default
   inputs.
 

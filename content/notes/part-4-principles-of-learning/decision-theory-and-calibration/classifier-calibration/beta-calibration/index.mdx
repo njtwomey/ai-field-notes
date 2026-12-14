@@ -17,8 +17,8 @@ import { CalibrationSampleFits } from './CalibrationSampleFits'
 import { ScoresToPosterior } from './ScoresToPosterior'
 
 <Definition>
-For a binary classifier whose score $s \in (0, 1)$ is meant to estimate $P(y = 1 \mid \xvec)$, the **beta calibration
-map** is
+For a binary classifier whose score $s \in (0, 1)$ is meant to estimate $P(y = 1 \mid \xvec)$, the **beta
+calibration map** is
 
 $$
 \mu(s; a, b, c) = \sigma\paren{a \ln s - b \ln(1 - s) + c},
@@ -41,13 +41,13 @@ the ends towards $1/2$ and has the shape of an inverse sigmoid, steep near 0 and
 classifier that scores one class too extremely and the other too timidly needs a **skewed** map, whose two ends bend
 differently <Cite id="silvafilho2023" />.
 
-Logistic calibration fits $\sigma(\gamma s + \delta)$, with slope $\gamma$ and intercept $\delta$, to a probability
-score. It is <NoteLink to="platt-scaling">Platt scaling</NoteLink> applied to a score that is already in $[0, 1]$. On
-$[0, 1]$ its log-odds $\gamma s + \delta$ stay between $\delta$ and $\gamma + \delta$, so the map never reaches 0 or 1
-and traces one piece of a single sigmoid: nearly straight, convex, concave or S-shaped, never an inverse sigmoid. The
-identity map is not a member, because it would need the log-odds $\ln \frac{s}{1 - s}$, which is not an affine function
-of $s$. Logistic calibration of an already calibrated classifier therefore makes it less calibrated
-<Cite id="kull2017" />.
+Logistic calibration fits $\sigma(\gamma s + \delta)$, with slope $\gamma$ and intercept $\delta$, to a
+probability score. It is <NoteLink to="platt-scaling">Platt
+scaling</NoteLink> applied to a score that is already in $[0, 1]$. On $[0, 1]$ its log-odds $\gamma s + \delta$ stay
+between $\delta$ and $\gamma + \delta$, so the map never reaches 0 or 1 and traces one piece of a single sigmoid: nearly
+straight, convex, concave or S-shaped, never an inverse sigmoid. The identity map is not a member, because it would need
+the log-odds $\ln \frac{s}{1 - s}$, which is not an affine function of $s$. Logistic calibration of an already
+calibrated classifier therefore makes it less calibrated <Cite id="kull2017" />.
 
 The logistic family is exact when the scores of each class are Gaussian with a shared variance. That assumption cannot
 hold for numbers confined to $[0, 1]$. <NoteLink to="naive-bayes">Naive Bayes</NoteLink> and <Gloss name="adaboost" />

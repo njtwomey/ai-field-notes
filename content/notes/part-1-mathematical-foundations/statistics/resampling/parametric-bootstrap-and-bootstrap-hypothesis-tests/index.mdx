@@ -12,11 +12,12 @@ updated: 2026-09-27
 ---
 
 <Definition>
-The **parametric bootstrap** fits a model $F_{\hat\theta}$ to the data, draws $B$ synthetic data sets of size $n$ from
-$F_{\hat\theta}$, and recomputes the statistic on each. A **bootstrap hypothesis test** draws the synthetic data sets
-from an estimate of the data distribution that satisfies the <NoteLink to="null-and-alternative-hypotheses">null
-hypothesis</NoteLink>, computes the test statistic $T^{*b}$ on each, and reports
-$\hat p = (1 + \#\set{b : T^{*b} \ge T})/(1 + B)$, where $T$ is the observed statistic <Cite id="efron1993" />.
+The **parametric bootstrap** fits a model $F_{\hat\theta}$ to the data, draws $B$
+synthetic data sets of size $n$ from $F_{\hat\theta}$, and recomputes the
+statistic on each. A **bootstrap hypothesis test** draws the synthetic data sets from an estimate of the data
+distribution that satisfies the <NoteLink to="null-and-alternative-hypotheses">null hypothesis</NoteLink>, computes the
+test statistic $T^{*b}$ on each, and reports $\hat p = (1 + \#\set{b : T^{*b} \ge T})/(1 + B)$, where $T$ is the
+observed statistic <Cite id="efron1993" />.
 </Definition>
 
 ## Problem

@@ -47,9 +47,9 @@ The table below contrasts landmark open repositories in structural biology and g
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Protein Data Bank (PDB)** | Experimental 3D Macromolecular Structures | $215{,}000+$ structures (proteins, RNA, complexes) | Atomic coordinates $(x,y,z)$, B-factors, occupancy | 3D structure prediction, molecular docking, pocket detection | Open (wwPDB), mmCIF / PDB |
 | **CASP Benchmark** | Blind De Novo Structure Prediction Targets | $\sim 100$ unreleased protein targets every 2 years | Primary amino acid sequence $\to$ 3D coordinates | De novo structure prediction, template-free modeling, multimer assembly | Open Competition (CASP), PDB format |
-| **UniProt (Swiss-Prot / TrEMBL)** | Protein Sequences & Functional Annotations | 570,000 reviewed (Swiss-Prot), $250\text{M}+$ unreviewed (TrEMBL) | FASTA sequences + GO terms + catalytic sites | Protein language modeling (ESM, ProtBERT), zero-shot fitness prediction | Open (EMBL-EBI / SIB / PIR), FASTA / XML |
+| **UniProt (Swiss-Prot / TrEMBL)** | <NoteLink to="biological-sequence-data">Protein Sequences</NoteLink> & Functional Annotations | 570,000 reviewed (Swiss-Prot), $250\text{M}+$ unreviewed (TrEMBL) | FASTA sequences + GO terms + catalytic sites | Protein language modeling (ESM, ProtBERT), zero-shot fitness prediction | Open (EMBL-EBI / SIB / PIR), FASTA / XML |
 | **1000 Genomes Project** | Population Human Whole-Genome Variation | 2,504 individuals across 26 global populations | VCF format (88 million SNPs, 3.6 million indels) | Population genetics, haplotype phasing, variant imputation | Open (IGSR / Ensembl), VCF / BAM |
-| **TCGA (The Cancer Genome Atlas)** | Multi-Omics Tumor Profiling | 11,000 patients across 33 primary cancer types | WES, RNA-seq, copy number, methylation, clinical outcomes | Somatic mutation discovery, cancer subtype discovery, survival analysis | Open / Controlled (GDC Portal), BAM / TSV |
+| **TCGA (The Cancer Genome Atlas)** | Multi-Omics Tumor Profiling | 11,000 patients across 33 primary cancer types | WES, RNA-seq, copy number, methylation, clinical outcomes | Somatic mutation discovery, cancer subtype discovery, <NoteLink to="survival-analysis">survival analysis</NoteLink> | Open / Controlled (GDC Portal), BAM / TSV |
 | **Single-Cell Atlases (HCA / Tabula)** | Single-Cell RNA Sequencing (scRNA-seq) | Millions of single cells across hundreds of tissues | Sparse count matrices ($cells \times genes$) | Cell-type clustering, trajectory inference, batch correction | Open (CellxGene / GEO), AnnData / H5AD |
 
 ---
@@ -64,7 +64,8 @@ Established in 1971 and maintained by the Worldwide Protein Data Bank (<Cite id=
   and experimental reflection data.
 - **Role in Machine Learning:** PDB forms the foundational training set for revolutionary structural deep learning
   frameworks—including AlphaFold (<Cite id="jumper2021" />), RoseTTAFold, and ESMFold—which learn physical folding
-  geometry from geometric invariant point clouds and invariant coordinate frames.
+  geometry from geometric invariant <NoteLink to="three-dimensional-data">point clouds</NoteLink> and invariant
+  coordinate frames.
 
 ### CASP (Critical Assessment of Structure Prediction)
 
@@ -85,8 +86,9 @@ Maintained by EMBL-EBI, the Swiss Institute of Bioinformatics (SIB), and the Pro
   with literature-verified functional annotations, catalytic enzyme mechanisms, and subcellular localization tags.
 - **UniProtKB/TrEMBL:** Automatically translated from EMBL/GenBank nucleotide sequences, encompassing hundreds of
   millions of uncurated primary protein sequences.
-- **Foundation Models:** UniProt serves as the pre-training corpus for biological foundation models (ESM-2, ProtTrans),
-  which model evolutionary co-conservation and masked residue prediction analogous to large language models.
+- **<NoteLink to="foundation-models">Foundation Models</NoteLink>:** UniProt serves as the pre-training corpus for
+  biological foundation models (ESM-2, ProtTrans), which model evolutionary co-conservation and masked residue
+  prediction analogous to <Gloss name="llm">large language models</Gloss>.
 
 ### 1000 Genomes Project
 
@@ -105,7 +107,7 @@ Joint initiative by the National Cancer Institute (NCI) and the National Human G
   cancer types (including breast, glioblastoma, lung, and melanoma).
 - **Multi-Omics Profiling:** Provides whole-exome sequencing (WES), mRNA expression arrays (RNA-seq), microRNA
   expression, DNA methylation arrays, copy number alteration profiles (Affymetrix SNP 6.0), and linked clinical
-  progression-free and overall survival data.
+  progression-free and overall <NoteLink to="time-to-event-data">survival data</NoteLink>.
 - **Machine Learning Applications:** Drives cancer subtyping, biomarker discovery, and deep survival modeling
   (<NoteLink to="survival-datasets">survival datasets</NoteLink>).
 
@@ -140,15 +142,16 @@ Consortium initiatives mapping cellular resolution across organs:
 
 1. **Homology Leakage and Evolutionary Redundancy:** Biological sequences share deep evolutionary ancestry. Random
    splitting of protein sequences or structures produces extreme performance inflation because near-identical homologs
-   ($> 90\%$ sequence identity) appear in both train and test sets. Rigorous benchmarks require sequence-identity
-   clustering (e.g., MMseqs2 or CD-HIT) to enforce strict maximum homology thresholds ($< 30\%$ sequence identity)
-   across splits.
+   ($> 90\%$ sequence identity) appear in both train and <NoteLink to="test-sets">test sets</NoteLink>. Rigorous
+   benchmarks require sequence-identity clustering (e.g., MMseqs2 or CD-HIT) to enforce strict maximum homology
+   thresholds ($< 30\%$ sequence identity) across splits.
 2. **Experimental Resolution and Conformation Dynamics:** Structures in the PDB represent static crystal snapshots,
    frequently influenced by crystal packing artifacts, cryo-conditions, or missing flexible loops. In reality, proteins
    are dynamic ensembles with multiple functional conformers.
-3. **Severe Technical Batch Effects in Single-Cell Data:** Single-cell RNA sequencing datasets suffer from substantial
-   non-biological batch variation introduced by differing sequencing depths, dissociation protocols, reagent lots, and
-   machine platforms.
-4. **Extreme Class Imbalance in Pathogenic Variants:** Of the billions of possible human genetic mutations, only an
-   infinitesimal fraction are confirmed pathogenic variants. Models trained without careful calibrated loss functions
-   suffer from severe false positive rates.
+3. **Severe Technical <NoteLink to="omics-tables">Batch Effects</NoteLink> in Single-Cell Data:** Single-cell RNA
+   sequencing datasets suffer from substantial non-biological batch variation introduced by differing sequencing depths,
+   dissociation protocols, reagent lots, and machine platforms.
+4. **Extreme <NoteLink to="class-imbalance">Class Imbalance</NoteLink> in Pathogenic Variants:** Of the billions of
+   possible human genetic mutations, only an infinitesimal fraction are confirmed pathogenic variants. Models trained
+   without careful calibrated <NoteLink to="loss-functions">loss functions</NoteLink> suffer from severe
+   <Gloss name="fpr">false positive rates</Gloss>.

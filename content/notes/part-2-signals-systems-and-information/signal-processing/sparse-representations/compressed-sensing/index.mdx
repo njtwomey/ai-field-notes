@@ -47,9 +47,10 @@ $\xvec = \Psimat\cvec$ with $\cvec$ sparse, is handled the same way with $\Amat\
 ## Intuition
 
 A system of $m$ equations in $n > m$ unknowns has infinitely many solutions: any vector of the null space of $\Amat$ can
-be added to one of them. Linear algebra alone cannot pick the right one. Sparsity can. The set of $s$-sparse vectors is
-a union of $\binom{n}{s}$ coordinate subspaces of dimension $s$, much smaller than $\reals^n$, and a generic null space
-of dimension $n - m$ misses all of them when $m$ is large enough compared with $s$.
+be added to one of them. <NoteLink to="linear-algebra">Linear algebra</NoteLink> alone cannot pick the right one.
+Sparsity can. The set of $s$-sparse vectors is a union of $\binom{n}{s}$ coordinate subspaces of dimension $s$, much
+smaller than $\reals^n$, and a generic null space of dimension $n - m$ misses all of them when $m$ is large enough
+compared with $s$.
 
 The count of what is unknown sets the scale. An $s$-sparse vector is fixed by $s$ values and by which $s$ of the $n$
 positions hold them. The values cost $s$ numbers. The positions are one choice among $\binom{n}{s}$, about
@@ -160,8 +161,8 @@ $$
 \prob\big(\abs{\norm{\Amat\xvec}_2^2 - 1} > t\big) \le 2\exp\big(-c\, m\, t^2\big), \qquad 0 < t < 1,
 $$
 
-for an absolute constant $c$. One vector is easy. The property must hold for all $s$-sparse vectors at once, and a union
-bound over a finite net of them gives the scaling.
+for an absolute constant $c$. One vector is easy. The property must hold for all $s$-sparse vectors at once, and a
+<NoteLink to="union-bound">union bound</NoteLink> over a finite net of them gives the scaling.
 
 <Derivation title="From one vector to all s-sparse vectors">
 

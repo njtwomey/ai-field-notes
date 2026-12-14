@@ -38,25 +38,25 @@ is a regulariser that any loss can take.
 $\frac{1}{2}\sum_{ij}W_{ij}(f_i - f_j)^2 = \fvec^\top\Lmat\fvec$, with $\Wmat$ the edge weights and
 $\Lmat = \Dmat - \Wmat$ the graph Laplacian. <NoteLink to="label-propagation">Label propagation</NoteLink> minimises it
 with the labelled scores fixed, which makes every unlabelled score the weighted average of its neighbours: the harmonic
-solution, also the absorption probability of a random walk and the voltage of a resistor network
-<Cite id="zhu2003" />.
+solution, also the absorption probability of a <NoteLink to="random-walk">random walk</NoteLink> and the voltage of a
+resistor network <Cite id="zhu2003" />.
 
 **Clamped against spread.** <NoteLink to="label-spreading">Label spreading</NoteLink> replaces the fixed labels with a
 penalty for leaving them and normalises each edge by the degrees at both ends. Its closed form
 $(1 - \alpha)(\I - \alpha\Smat)^{-1}\Ymat$ is a geometric sum over walks, and with $\alpha$ near 1 a mislabelled point
 can be overruled by its neighbours <Cite id="zhou2004lgc" />.
 
-**The graph matters more than the rule.** The neighbourhood rule ($k$ nearest neighbours, mutual neighbours, an
-$\varepsilon$-ball, b-matching) and the edge weights decide which edges join the classes. A few strong edges across a
-gap carry labels across it under any propagation rule <Cite id="zhu2005survey" />. This is the subject of
-<NoteLink to="graph-construction-for-semi-supervised-learning">graph construction for semi-supervised
-learning</NoteLink>.
+**The graph matters more than the rule.** The neighbourhood rule ($k$ <NoteLink to="nearest-neighbours">nearest
+neighbours</NoteLink>, mutual neighbours, an $\varepsilon$-ball, b-matching) and the edge weights decide which edges
+join the classes. A few strong edges across a gap carry labels across it under any propagation rule
+<Cite id="zhu2005survey" />. This is the subject of <NoteLink to="graph-construction-for-semi-supervised-learning">graph
+construction for semi-supervised learning</NoteLink>.
 
-**From nodes to functions.** Label propagation and label spreading are transductive: they score the graph's nodes
-only. <NoteLink to="manifold-regularisation">Manifold regularisation</NoteLink> adds the energy of a kernel function's
-values to a supervised kernel objective. A representer theorem over the labelled and unlabelled points gives Laplacian
-regularised least squares and the Laplacian support vector machine, which predict any new input
-<Cite id="belkin2006manifold" />.
+**From nodes to functions.** Label propagation and label spreading are transductive: they score the graph's nodes only.
+<NoteLink to="manifold-regularisation">Manifold regularisation</NoteLink> adds the energy of a kernel function's values
+to a supervised kernel objective. A <NoteLink to="representer-theorem">representer theorem</NoteLink> over the labelled
+and unlabelled points gives Laplacian regularised least squares and the Laplacian support vector machine, which predict
+any new input <Cite id="belkin2006manifold" />.
 
 **Features and edges together.** When the graph is given, as in a citation network, and every node carries features,
 <NoteLink to="semi-supervised-node-classification">semi-supervised node classification</NoteLink> trains a
@@ -80,10 +80,11 @@ informative <Cite id="kipf2017" />. Propagation methods remain strong baselines 
 
 ## Prerequisites and next steps
 
-The chapter assumes <NoteLink to="k-nearest-neighbours">nearest neighbours</NoteLink>, basic linear algebra and the
+The chapter assumes <NoteLink to="k-nearest-neighbours">nearest neighbours</NoteLink>, basic
+<NoteLink to="linear-algebra">linear algebra</NoteLink> and the
 <NoteLink to="semi-supervised-assumptions">semi-supervised assumptions</NoteLink>. The graph Laplacian links it to
-<NoteLink to="spectral-clustering">spectral clustering</NoteLink> and
-<NoteLink to="laplacian-eigenmaps">Laplacian eigenmaps</NoteLink>, which use the same matrix without labels. The
+<NoteLink to="spectral-clustering">spectral clustering</NoteLink> and <NoteLink to="laplacian-eigenmaps">Laplacian
+eigenmaps</NoteLink>, which use the same matrix without labels. The
 <NoteLink to="transductive-support-vector-machine">transductive support vector machine</NoteLink> pursues the same
-low-density boundary through a margin rather than a graph. Graph neural networks, in Part VI, generalise the
-propagation step to learnt message passing; see <NoteLink to="graph-neural-networks">graph neural networks</NoteLink>.
+low-density boundary through a margin rather than a graph. Graph neural networks, in Part VI, generalise the propagation
+step to learnt message passing; see <NoteLink to="graph-neural-networks">graph neural networks</NoteLink>.

@@ -109,8 +109,8 @@ cross-validation trains each model on four fifths of the rows.
 **Two learners on one problem.** In the figure's default setting, 150 training rows, $k$-nearest neighbours and an RBF
 <Gloss name="svm">support vector machine</Gloss> are each given a pool of 30 random configurations.
 
-1. **At one trial.** A random configuration of $k$-NN has expected test
-   error 0.322; a random SVM configuration 0.387. Most of the SVM's space underfits or overfits, and its
+1. **At one trial.** A random configuration of $k$-NN has <NoteLink to="what-cross-validation-estimates">expected test
+   error</NoteLink> 0.322; a random SVM configuration 0.387. Most of the SVM's space underfits or overfits, and its
    median configuration has error 0.45.
 2. **The crossing.** By three trials the two are level, at 0.28. From then on the SVM pulls ahead: 0.240 against 0.270
    at five trials, 0.183 against 0.273 at thirty.

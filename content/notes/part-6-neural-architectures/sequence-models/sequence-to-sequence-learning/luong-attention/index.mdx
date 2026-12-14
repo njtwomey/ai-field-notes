@@ -20,7 +20,7 @@ one of three functions: the dot product $\hvec_t^\top \bar\hvec_s$, the bilinear
 $\hvec_t^\top \Wmat_a \bar\hvec_s$, or the one-layer network $\vvec_a^\top \tanh(\Wmat_a [\hvec_t; \bar\hvec_s])$
 <Cite id="luong2015" />. A softmax over source positions turns the scores into weights, and the context vector is the
 weighted average of the encoder states. Global attention scores every source position;
-local attention scores only a window of $2D + 1$ positions
+<NoteLink to="sliding-window-and-sparse-attention">local attention</NoteLink> scores only a window of $2D + 1$ positions
 around a predicted position $p_t$.
 </Definition>
 
@@ -184,6 +184,6 @@ not on the form alone.
   attention is shrunk towards zero when $p_t$ falls between positions or near the edge of the source.
 - **Window boundaries.** A window that crosses the start or end of the sentence is truncated, and a wrong $p_t$ hides
   the relevant word entirely; global attention cannot make that error.
-- **Weights are not alignments.** Attention weights measured against human word
-  alignments give alignment error rates comparable to a statistical aligner but are not the same thing; a
+- **Weights are not alignments.** Attention weights measured against human <NoteLink to="machine-translation">word
+  alignments</NoteLink> give alignment error rates comparable to a statistical aligner but are not the same thing; a
   weight shows where the decoder read, not why it produced its output.

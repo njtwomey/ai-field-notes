@@ -113,8 +113,8 @@ $$
 The <NoteLink to="mutual-information">mutual information</NoteLink> term $\operatorname{I}(\xvec; \zvec)$ asks the
 embedding to keep information about the input. Deep SVDD and Deep SAD serve it only indirectly, through pretraining the
 network as the encoder of an autoencoder <Cite id="ruff2020" />. The entropy term encodes the modelling assumption:
-normal data come from one concentrated distribution, anomalies from a broad mixture of everything else. No cluster
-assumption is placed on the anomalies.
+normal data come from one concentrated distribution, anomalies from a broad mixture of everything else. No
+<NoteLink to="semi-supervised-assumptions">cluster assumption</NoteLink> is placed on the anomalies.
 
 <DeepSadFigure />
 
@@ -151,5 +151,5 @@ fights the unlabelled term, and the two terms settle on a compromise that raises
   outweigh the unlabelled term in the objective. On image benchmarks Ruff and colleagues found performance fairly stable
   for $\eta$ between $10^{-2}$ and $10^{2}$ <Cite id="ruff2020" />.
 - **Auxiliary anomalies are not true anomalies.** Using a large corpus of unrelated data as the labelled anomalies,
-  called outlier exposure <Cite id="hendrycks2019b" />, works when the corpus resembles future anomalies. For subtle
-  defects of a normal object it may teach little.
+  called <NoteLink to="out-of-distribution-detection">outlier exposure</NoteLink> <Cite id="hendrycks2019b" />, works
+  when the corpus resembles future anomalies. For subtle defects of a normal object it may teach little.

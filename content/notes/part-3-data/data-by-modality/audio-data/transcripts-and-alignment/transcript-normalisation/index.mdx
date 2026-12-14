@@ -88,14 +88,14 @@ Conversational speech is dense with speech disfluencies:
 - **Word repetitions:** `"the the question"`
 - **False starts:** `"I was— I wanted to ask"`
 
-In many speech datasets (such as Switchboard or CallHome), human transcribers annotate every vocal hesitation. However,
-modern end-to-end ASR models trained on mixed web audio often learn to omit filler words, outputting clean grammatical
-prose.
+In many <NoteLink to="speech-datasets">speech datasets</NoteLink> (such as Switchboard or CallHome), human transcribers
+annotate every vocal hesitation. However, modern end-to-end ASR models trained on mixed web audio often learn to omit
+filler words, outputting clean grammatical prose.
 
-If the reference transcript contains `"um I think uh yes"` and the model predicts `"I think yes"`, naive WER penalizes
-the model with two deletion errors. Standardized evaluation normalizers—such as the Whisper text normalizer
-<Cite id="radford2023" />—explicitly strip common disfluencies from both reference and hypothesis before scoring to
-measure true lexical accuracy.
+If the reference transcript contains `"um I think uh yes"` and the model predicts `"I think yes"`, naive
+<Gloss name="wer" /> penalizes the model with two deletion errors. Standardized evaluation normalizers—such as the
+Whisper text normalizer <Cite id="radford2023" />—explicitly strip common disfluencies from both reference and
+hypothesis before scoring to measure true lexical accuracy.
 
 ## Effect on word error rate
 
@@ -128,7 +128,7 @@ speech recognition.
 - **Evaluating multilingual speech with English normalization rules:** Applying English-specific contraction and number
   expansion scripts to languages with complex morphological inflection (such as German compound nouns, Arabic clitics,
   or French elisions like `"l'homme"`) breaks valid words and corrupts character boundaries.
-- **Discarding punctuation needed for downstream tasks:** If an ASR system feeds a downstream Large Language Model for
-  summarization or machine translation, completely stripping punctuation in the production serving pipeline degrades LLM
-  comprehension. In production, models should output truecased, punctuated text, with normalization applied strictly
-  inside offline evaluation benchmarks.
+- **Discarding punctuation needed for downstream tasks:** If an ASR system feeds a downstream <Gloss name="llm">Large
+  Language Model</Gloss> for summarization or <Gloss name="machine-translation">machine translation</Gloss>, completely
+  stripping punctuation in the production serving pipeline degrades LLM comprehension. In production, models should
+  output truecased, punctuated text, with normalization applied strictly inside offline evaluation benchmarks.

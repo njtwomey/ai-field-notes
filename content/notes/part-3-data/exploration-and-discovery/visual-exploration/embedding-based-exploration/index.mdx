@@ -20,21 +20,24 @@ using pre-trained foundation encoders. It enables semantic nearest-neighbor quer
 geometric outlier detection without manual annotation.
 </Definition>
 
-Unlike structured tabular datasets—where column headers, types, and summary statistics provide immediate
-visibility—unstructured datasets arrive as high-dimensional pixel matrices, raw character sequences, or digitized audio
-signals. Individual raw features (such as an RGB pixel value or a character byte) carry negligible semantic meaning in
-isolation. Pre-trained deep foundation encoders compress perceptual inputs into continuous latent vector spaces where
-geometric proximity reflects semantic similarity <Cite id="radford2021, reimers2019" />.
+Unlike structured tabular datasets—where column headers, types,
+and summary statistics provide immediate visibility—unstructured datasets arrive as high-dimensional pixel matrices, raw
+character sequences, or digitized <NoteLink to="digital-audio">audio signals</NoteLink>. Individual raw features (such
+as an RGB pixel value or a character byte) carry negligible semantic meaning in isolation. Pre-trained deep foundation
+encoders compress perceptual inputs into continuous latent vector spaces where geometric proximity reflects semantic
+similarity <Cite id="radford2021, reimers2019" />.
 
 <EmbeddingBasedExplorationVisualizer />
 
 ## Embedding unstructured data on the hypersphere
 
-Unstructured exploration begins by passing raw artifacts through frozen foundation models:
-- **Vision and multimodal**: CLIP <Cite id="radford2021" /> or DINOv2 vision transformers producing image vectors
-  $\mathbf{z} \in \mathbb{R}^{768}$.
-- **Text**: Sentence-BERT <Cite id="reimers2019" /> or text embedding models mapping variable-length sentences into
-  fixed-dimension vectors $\mathbf{z} \in \mathbb{R}^{384}$ or $\mathbb{R}^{1536}$.
+Unstructured exploration begins by passing raw artifacts through frozen <NoteLink to="foundation-models">foundation
+models</NoteLink>:
+- **Vision and multimodal**: <Gloss name="clip" /> <Cite id="radford2021" /> or DINOv2 <Gloss name="vit">vision
+  transformers</Gloss> producing image vectors $\mathbf{z} \in \mathbb{R}^{768}$.
+- **Text**: Sentence-BERT <Cite id="reimers2019" /> or <NoteLink to="text-embedding-models">text embedding
+  models</NoteLink> mapping variable-length sentences into fixed-dimension vectors $\mathbf{z} \in \mathbb{R}^{384}$ or
+  $\mathbb{R}^{1536}$.
 - **Audio**: Audio spectrogram transformers encoding temporal sound snippets into latent acoustic spaces.
 
 ### Normalization and metric geometry
@@ -68,8 +71,8 @@ With data embedded into metric vectors, exploration shifts from passive reading 
 
 ### Vector indexing architectures
 
-To query millions of unstructured instances interactively, datasets are indexed using Approximate Nearest Neighbor (ANN)
-structures:
+To query millions of unstructured instances interactively, datasets are indexed using Approximate Nearest Neighbor
+(<Gloss name="ann-search" />) structures:
 - **Hierarchical Navigable Small World (HNSW)** <Cite id="malkov2018" />: Graph-based multi-layer indexing providing
   logarithmic search time $O(\log N)$ with high recall.
 - **Inverted File with Product Quantization (IVF-PQ)** <Cite id="jegou2011" />: Compresses vectors into compact byte

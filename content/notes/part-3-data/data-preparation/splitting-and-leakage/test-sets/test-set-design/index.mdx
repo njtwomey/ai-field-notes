@@ -31,9 +31,10 @@ accuracy.
 ## Test set size and statistical confidence intervals
 
 A test set is an empirical sample from a data-generating distribution. Any metric evaluated on a finite test set of
-$N_{\text{test}}$ observations is a random variable subject to sampling variance.
+$N_{\text{test}}$ observations is a <NoteLink to="random-variable">random variable</NoteLink> subject to sampling
+variance.
 
-For a binary classification error rate $\hat{p}$, the standard error is:
+For a binary classification error rate $\hat{p}$, the <NoteLink to="standard-error">standard error</NoteLink> is:
 
 $$
 \text{SE}(\hat{p}) = \sqrt{\frac{\hat{p}(1 - \hat{p})}{N_{\text{test}}}}
@@ -57,7 +58,8 @@ $$
 ## Subgroup slice coverage and stratified oversampling
 
 Global aggregate metrics (such as overall accuracy or macro F1) can be profoundly deceptive, obscuring severe
-performance degradation on critical sub-populations—a manifestation of **Simpson's paradox**.
+performance degradation on critical sub-populations—a manifestation of **<NoteLink to="simpsons-paradox">Simpson's
+paradox</NoteLink>**.
 
 Consider a production credit scoring or speech recognition model evaluated on $N = 1,000$ test cases:
 1. If an accent or protected demographic subpopulation accounts for $2\%$ of users, the test set contains only $20$
@@ -77,8 +79,9 @@ Consider a production credit scoring or speech recognition model evaluated on $N
 
 ## Label quality: The measurable accuracy ceiling
 
-In training datasets, label noise can often be mitigated through loss clipping, label smoothing, or dataset scale. In
-test sets, however, label errors directly corrupt measurement.
+In training datasets, <NoteLink to="label-noise">label noise</NoteLink> can often be mitigated through loss clipping,
+<NoteLink to="label-smoothing">label smoothing</NoteLink>, or dataset scale. In test sets, however, label errors
+directly corrupt measurement.
 
 If test labels contain an error rate $\epsilon_{\text{test}}$, the observed accuracy of a hypothetical "ground-truth
 perfect" model ($100\%$ true accuracy) is capped at:
@@ -106,7 +109,8 @@ software engineering unit testing to model evaluation:
 1. **Minimum Functionality Tests (MFT)**: Simple, targeted test suites that isolate atomic capabilities (e.g., verifying
    that adding negation—"The product was not great"—inverts sentiment prediction).
 2. **Invariance Tests (INV)**: Perturbations that should produce zero change in model output (e.g., swapping character
-   names from "John" to "Ahmed" in a text classification task, or altering non-informative image background pixels).
+   names from "John" to "Ahmed" in a <NoteLink to="text-classification">text classification</NoteLink> task, or altering
+   non-informative image background pixels).
 3. **Directional Expectation Tests (DIR)**: Perturbations where the output must move in a monotonic direction (e.g.,
    appending extreme praise to an existing review must never decrease the positive sentiment probability).
 

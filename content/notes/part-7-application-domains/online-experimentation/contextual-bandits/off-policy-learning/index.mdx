@@ -28,10 +28,11 @@ value $V(\pi) = \expect_x[\sum_a\pi(a \mid x)\mu(x, a)]$. It is also called batc
 
 ## Intuition
 
-Supervised learning is told the right label for each example. A log of bandit feedback says only how good the chosen
-action was, for actions chosen by someone else's policy. Off-policy evaluation turns such a log into an estimate of any
-policy's value. Off-policy learning optimises that estimate. The idea is simple, and the difficulties come from the
-optimisation: searching over many policies finds the ones whose estimates are most flattered by noise.
+<NoteLink to="supervised-learning">Supervised learning</NoteLink> is told the right label for each example. A log of
+bandit feedback says only how good the chosen action was, for actions chosen by someone else's policy. Off-policy
+evaluation turns such a log into an estimate of any policy's value. Off-policy learning optimises that estimate. The
+idea is simple, and the difficulties come from the optimisation: searching over many policies finds the ones whose
+estimates are most flattered by noise.
 
 ## The IPS objective
 

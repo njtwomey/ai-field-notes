@@ -62,7 +62,8 @@ $\nabla g_1(\xvec^*), \dots, \nabla g_p(\xvec^*)$ linearly independent.
 velocity $\vvec = \xvec'(0)$. Each $g_j(\xvec(t))$ is identically zero, so its derivative is zero:
 $\nabla g_j(\xvec^*)^\top\vvec = 0$. Conversely, by the implicit function theorem (which needs the linear
 <NoteLink to="independence">independence</NoteLink> of the $\nabla g_j$), every $\vvec$ with $\nabla g_j^\top\vvec = 0$
-for all $j$ is the velocity of such a curve. The tangent space of $\Mcal$ at $\xvec^*$ is therefore
+for all $j$ is the velocity of such a curve. The <NoteLink to="riemannian-geometry-and-manifolds">tangent
+space</NoteLink> of $\Mcal$ at $\xvec^*$ is therefore
 $\Tcal = \set{\vvec : \nabla g_j(\xvec^*)^\top\vvec = 0 \text{ for all } j}$.
 
 **Step 2: $\nabla f$ is orthogonal to the tangent space.** Along any such curve, $t = 0$ is a local minimum of
@@ -305,9 +306,10 @@ $$
 \lambda = N, \qquad \hat p_i = \frac{n_i}{N}.
 $$
 
-The maximum-likelihood estimate is the vector of observed frequencies. $\ell$ is concave and the constraint is linear,
-so the stationary point is the global maximum. The multiplier $N$ is a sensitivity: under $\sum_i p_i = c$ the
-solution is $p_i = cn_i/N$ with $\ell^*(c) = \sum_i n_i\log(n_i/N) + N\log c$, whose derivative at $c = 1$ is $N$.
+The <Gloss name="mle">maximum-likelihood</Gloss> estimate is the vector of observed frequencies. $\ell$ is concave and
+the constraint is linear, so the stationary point is the global maximum. The multiplier $N$ is a sensitivity: under
+$\sum_i p_i = c$ the solution is $p_i = cn_i/N$ with $\ell^*(c) = \sum_i n_i\log(n_i/N) + N\log c$, whose derivative at
+$c = 1$ is $N$.
 
 The derivation ignores the constraints $p_i \ge 0$. They are inactive when every $n_i > 0$, because $\ell \to -\infty$
 as any $p_i \to 0$. A category with $n_i = 0$ has $\hat p_i = 0$, a point on the boundary of the simplex where the

@@ -175,9 +175,10 @@ this. Diagonalisation is accurate only when $\Vmat$ is well conditioned.
   <NoteLink to="hessian">Hessian</NoteLink> $\Hmat$, gradient flow $\dot{\wvec} = -\Hmat(\wvec - \wvec^\ast)$ is a
   linear system in $\wvec - \wvec^\ast$. The error decays like $e^{-h_it}$ along each eigenvector of $\Hmat$, with $h_i$
   its eigenvalue. The smallest eigenvalue sets the time to converge, which is why ill-conditioned losses train slowly.
-- **State-space sequence models.** <NoteLink to="structured-state-space-models">S4</NoteLink> and its successors
-  discretise $\dot{\hvec} = \Amat\hvec + \Bmat u$ with $\bar{\Amat} = e^{\Amat\Delta}$. Eigenvalues with negative real
-  part make the recurrence forget at controlled rates.
+- **State-space <NoteLink to="sequence-models">sequence models</NoteLink>.**
+  <NoteLink to="structured-state-space-models">S4</NoteLink> and its successors discretise
+  $\dot{\hvec} = \Amat\hvec + \Bmat u$ with $\bar{\Amat} = e^{\Amat\Delta}$. Eigenvalues with negative real part make
+  the recurrence forget at controlled rates.
 - **Control and filtering.** The <NoteLink to="state-space-representation">state-space representation</NoteLink> adds an
   input, $\dot{\xvec} = \Amat\xvec + \Bmat\uvec$, and the continuous-time <NoteLink to="kalman-filter">Kalman
   filter</NoteLink> propagates means with $e^{\Amat t}$.

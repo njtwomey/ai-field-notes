@@ -89,10 +89,10 @@ points on average and sped up pipeline executions by up to 1.8×.
 ## Correlations
 
 Users often write dependent LFs: variations of one regular expression, LFs over raw tokens and over their lemmas,
-distant supervision from overlapping knowledge bases. Ignoring dependence can reverse the estimated accuracies. In
-Snorkel's example, 5 perfectly correlated LFs of accuracy 50% and 5 independent LFs of accuracy 99% lead the independent
-model to estimate 100% and 50% respectively <Cite id="ratner2017" />: the copies agree with each other perfectly, so
-they look perfect.
+<NoteLink to="distant-supervision">distant supervision</NoteLink> from overlapping knowledge bases. Ignoring dependence
+can reverse the estimated accuracies. In Snorkel's example, 5 perfectly correlated LFs of accuracy 50% and 5 independent
+LFs of accuracy 99% lead the independent model to estimate 100% and 50% respectively <Cite id="ratner2017" />: the
+copies agree with each other perfectly, so they look perfect.
 
 Fitting every pairwise correlation is slow: roughly 45 minutes for 100 LFs and 10,000 points. Snorkel instead selects
 correlations with the pseudolikelihood method of Bach et al. <Cite id="bach2017" />, which took 15 seconds on the same
@@ -104,14 +104,14 @@ problem. A threshold $\epsilon$ controls how many correlations are kept. The opt
 - **User study.** Subject-matter experts built models 2.8× faster and improved predictive performance by 45.5% on
   average compared with seven hours of hand labelling <Cite id="ratner2017" />.
 - **Deployments and benchmarks.** In collaborations with the U.S. Department of Veterans Affairs and the U.S. Food and
-  Drug Administration, and on four open-source text and image data sets, Snorkel improved predictive performance by
-  132% on average over prior heuristic approaches and came within 3.60% on average of models trained on large
-  hand-curated training sets <Cite id="ratner2017" />.
+  Drug Administration, and on four open-source text and <NoteLink to="image-data">image data</NoteLink> sets, Snorkel
+  improved predictive performance by 132% on average over prior heuristic approaches and came within 3.60% on average of
+  models trained on large hand-curated training sets <Cite id="ratner2017" />.
 
 ## Legacy
 
 Snorkel's three-stage design, labelling functions then a label model then an end model, became the reference pipeline
-for programmatic weak supervision. Later work replaced the Gibbs-sampling label model with matrix-completion and
-closed-form estimators, deployed the pipeline at industrial scale, generated labelling functions automatically, and
-standardised evaluation. See <NoteLink to="label-model-estimation" />, <NoteLink to="weak-supervision-in-production" />
-and <NoteLink to="weak-supervision-benchmarks" />.
+for <NoteLink to="programmatic-weak-supervision">programmatic weak supervision</NoteLink>. Later work replaced the
+Gibbs-sampling label model with matrix-completion and closed-form estimators, deployed the pipeline at industrial scale,
+generated labelling functions automatically, and standardised evaluation. See <NoteLink to="label-model-estimation" />,
+<NoteLink to="weak-supervision-in-production" /> and <NoteLink to="weak-supervision-benchmarks" />.

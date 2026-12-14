@@ -25,13 +25,15 @@ Machine learning practitioners routinely train models indiscriminately across ex
 scrapes, and historical recommendation records <Cite id="pearl2009, bottou2013" />. However, the statistical guarantees
 that govern predictive inference diverge fundamentally from those governing causal intervention. While passive
 prediction tolerates observational correlation, deciding how an autonomous agent should act requires understanding the
-data-generating mechanism through randomized trials or counterfactual off-policy evaluation <Cite id="dudik2011" />.
+data-generating mechanism through randomized trials or counterfactual <Gloss name="ope">off-policy evaluation</Gloss>
+<Cite id="dudik2011" />.
 
 <ObservationalLoggedDataVisualizer />
 
 ## Randomised data
 
-Randomized Controlled Trials (RCTs) and online A/B experiments are the gold standard for causal discovery:
+Randomized Controlled Trials (<Gloss name="rct" plural />) and online A/B experiments are the gold standard for
+causal discovery:
 
 - **Random Assignment:** A treatment indicator $A \in \{0, 1\}$ is assigned via physical or algorithmic randomization
   (e.g., hash modulo on `user_id`):
@@ -48,7 +50,8 @@ $$
 \tau = \mathbb{E}[Y(1) - Y(0)] = \mathbb{E}[Y \mid A=1] - \mathbb{E}[Y \mid A=0]
 $$
 
-Randomization guarantees internal validity, eliminating selection bias, collider stratification, and confounding.
+Randomization guarantees internal validity, eliminating selection bias,
+collider stratification, and confounding.
 
 ## Found data
 
@@ -74,25 +77,26 @@ Estimating causal effects from found data requires strict, untestable structural
 
 ## Logged decisions and bandit feedback
 
-Logged data represents a distinct hybrid regime central to modern search engines, ad platforms, and recommender systems
-<Cite id="bottou2013, dudik2011" />:
+Logged data represents a distinct hybrid regime central to modern search engines, ad platforms, and
+<NoteLink to="recommender-systems">recommender systems</NoteLink> <Cite id="bottou2013, dudik2011" />:
 - An automated logging policy $\pi_0$ observed context $x$, selected an action $a \sim \pi_0(a \mid x)$, and recorded an
   outcome $y$.
 - Unlike completely found data, the probability distribution that produced the action—the **propensity score**
   $p_i = \pi_0(a_i \mid x_i)$—is explicitly known or can be retrieved from logging telemetry.
-- Unlike full feedback in supervised learning, the system receives **partial (bandit) feedback**: it observes the reward
-  for the action that was executed, but receives zero signal regarding what *would* have happened under alternative
-  candidate actions.
+- Unlike full feedback in <NoteLink to="supervised-learning">supervised learning</NoteLink>, the system receives
+  **partial (bandit) feedback**: it observes the reward for the action that was executed, but receives zero signal
+  regarding what *would* have happened under alternative candidate actions.
 
 To evaluate a new candidate policy $\pi$ without deploying it live, platforms use **Off-Policy Evaluation (OPE)**:
-- **Inverse Propensity Scoring (IPS):**
+- **<Gloss name="ips">Inverse Propensity Scoring (IPS)</Gloss>:**
 
 $$
 \hat{V}_{\text{IPS}}(\pi) = \frac{1}{N} \sum_{i=1}^N \frac{\pi(a_i \mid x_i)}{\pi_0(a_i \mid x_i)} y_i
 $$
 
-- **Doubly Robust (DR) Estimator:** Combines a parametric direct model $\hat{q}(x, a)$ with propensity weighting to
-  achieve variance reduction while preserving asymptotic unbiasedness <Cite id="dudik2011" />:
+- **Doubly Robust (<Gloss name="doubly-robust" />) Estimator:** Combines a parametric direct model $\hat{q}(x, a)$ with
+  propensity weighting to achieve variance reduction while preserving
+  asymptotic unbiasedness <Cite id="dudik2011" />:
 
 $$
 \hat{V}_{\text{DR}}(\pi) = \frac{1}{N} \sum_{i=1}^N \left( \hat{q}(x_i, \pi(x_i)) + \frac{\mathbb{I}(a_i = \pi(x_i))}{\pi_0(a_i \mid x_i)} \left(y_i - \hat{q}(x_i, a_i)\right) \right)
@@ -135,8 +139,8 @@ harm.
 - **Extreme Propensity Variance:** When the logging policy rarely selects a specific action
   ($\pi_0(a \mid x) = 0.0001$), the IPS weight $1 / \pi_0 \to 10{,}000$, causing massive estimator variance that
   destabilizes policy gradient updates.
-- **Feedback Loops from Self-Fulfilling Logs:** Training a fraud model on historical fraud flags: transactions that were
-  blocked produce no downstream chargeback labels. The model is retrained solely on approved transactions, blinding it
-  to emerging fraud attack vectors.
+- **<NoteLink to="feedback-loops">Feedback Loops</NoteLink> from Self-Fulfilling Logs:** Training a fraud model on
+  historical fraud flags: transactions that were blocked produce no downstream chargeback labels. The model is retrained
+  solely on approved transactions, blinding it to emerging fraud attack vectors.
 - **Conflating Association with Causation in Feature Selection:** Removing features because they have zero linear
   correlation with the label, ignoring that their true causal effect is masked by an opposing confounder.

@@ -20,11 +20,13 @@ power-law term frequencies, repetitive n-gram redundancies, semantic topic mixtu
 sources.
 </Definition>
 
-Before pre-training or fine-tuning language models, constructing retrieval-augmented generation (RAG) vector stores, or
-fitting NLP classifiers, practitioners must audit the macroscopic statistical properties of their text corpus. Raw web
-crawls and enterprise document dumps contain structural pathologies: massive context window truncation loss, web
-boilerplate repetition, skewed token frequencies, and low-resource language contamination that silently degrades
-downstream generative quality and retrieval accuracy <Cite id="raffel2020, brown2020" />.
+Before pre-training or fine-tuning <Gloss name="language-model">language models</Gloss>, constructing
+<Gloss name="rag">retrieval-augmented generation (RAG)</Gloss> vector stores, or fitting <Gloss name="nlp" />
+classifiers, practitioners must audit the macroscopic statistical properties of their text corpus. Raw web crawls and
+enterprise document dumps contain structural pathologies: massive <NoteLink to="sequence-length-and-chunking">context
+window truncation</NoteLink> loss, web boilerplate repetition, skewed token frequencies, and low-resource language
+contamination that silently degrades downstream generative quality and retrieval accuracy
+<Cite id="raffel2020, brown2020" />.
 
 <CorpusStatisticsVisualizer />
 
@@ -44,17 +46,18 @@ In transformer models, the maximum input context length $L_{\max}$ represents a 
 
 ### Subword tokenizer fertility
 
-Sequence length depends heavily on the subword tokenizer (e.g. Byte-Pair Encoding <Cite id="sennrich2016" /> or
-WordPiece). **Fertility** is defined as the average number of subword tokens produced per source whitespace word:
+Sequence length depends heavily on the subword tokenizer (e.g. <Gloss name="bpe">Byte-Pair Encoding</Gloss>
+<Cite id="sennrich2016" /> or <Gloss name="wordpiece" />). **Fertility** is defined as the average number of subword
+tokens produced per source whitespace word:
 
 $$
 \text{Fertility} = \frac{|\text{tokens}|}{|\text{words}|}
 $$
 
 While English typically achieves a compact fertility ratio of $1.2$ to $1.4$ tokens per word, languages with
-agglutinative morphology or non-Latin scripts (such as Hindi, Arabic, or Korean) frequently experience fertilities
-exceeding $3.5$ tokens per word in English-centric vocabularies. Corpus profiling measures fertility across languages to
-identify tokenization inefficiency and inflated inference costs.
+agglutinative morphology or <NoteLink to="multilingual-text">non-Latin scripts</NoteLink> (such as Hindi, Arabic, or
+Korean) frequently experience fertilities exceeding $3.5$ tokens per word in English-centric vocabularies. Corpus
+profiling measures fertility across languages to identify tokenization inefficiency and inflated inference costs.
 
 ## Vocabulary growth and Zipfian scaling laws
 
@@ -96,8 +99,9 @@ that guarantee finite vocabulary size while preserving open-vocabulary coverage 
 
 ## Frequent n-grams, repetition, and boilerplate
 
-Text crawled from the public web (such as Common Crawl) is heavily polluted with duplicate boilerplate: cookie banners,
-navigation sidebars, copyright notices, terms-of-service footers, and SEO link farms <Cite id="raffel2020" />.
+Text crawled from the public web (such as <NoteLink to="language-model-corpora">Common Crawl</NoteLink>) is heavily
+polluted with duplicate boilerplate: cookie banners, navigation sidebars, copyright notices, terms-of-service footers,
+and SEO link farms <Cite id="raffel2020" />.
 
 ### Higher-order n-gram redundancy
 
@@ -132,8 +136,9 @@ A robust corpus must maintain diverse conceptual coverage across its target doma
 | **Curated Books** | $5\%$ | Long-horizon narrative coherence | OCR repair and boilerplate stripping |
 | **Dialogue & QA** | $5\%$ | Conversational interaction and instruction | Safety filters and toxic turn suppression |
 
-Using unsupervised topic models like Latent Dirichlet Allocation (LDA) <Cite id="blei2003" /> or semantic embedding
-clustering, profiling tracks the Dirichlet topic proportions
+Using unsupervised <NoteLink to="topic-models">topic models</NoteLink> like
+<Gloss name="latent-dirichlet-allocation">Latent Dirichlet Allocation (LDA)</Gloss> <Cite id="blei2003" /> or semantic
+embedding clustering, profiling tracks the Dirichlet topic proportions
 $\boldsymbol{\theta}_d \sim \text{Dir}(\boldsymbol{\alpha})$ across documents. This verifies whether the corpus is
 dominated by specific narrow categories (e.g., $70\%$ commercial product advertisements) rather than balanced technical,
 conversational, and factual prose <Cite id="brown2020" />.

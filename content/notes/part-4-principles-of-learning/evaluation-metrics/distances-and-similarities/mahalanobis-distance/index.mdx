@@ -15,9 +15,9 @@ updated: 2026-10-04
 import { MahalanobisExplorer } from './MahalanobisExplorer'
 
 <Definition>
-For a random vector $\xvec \in \reals^d$ with mean $\muvec \in \reals^d$ and symmetric positive-definite covariance
-matrix $\Sigmamat \in \reals^{d \times d}$, the **Mahalanobis distance** between a point $\xvec$ and the mean $\muvec$
-is <Cite id="mahalanobis1936" />:
+For a random vector $\xvec \in \reals^d$ with mean $\muvec \in \reals^d$ and symmetric positive-definite
+<NoteLink to="variance-and-covariance">covariance matrix</NoteLink> $\Sigmamat \in \reals^{d \times d}$, the
+**Mahalanobis distance** between a point $\xvec$ and the mean $\muvec$ is <Cite id="mahalanobis1936" />:
 
 $$
 D_M(\xvec, \muvec) = \sqrt{(\xvec - \muvec)^\top \Sigmamat^{-1} (\xvec - \muvec)}.
@@ -46,8 +46,8 @@ failure modes:
    deviate from the center along the direction of natural correlation are expected fluctuations, whereas deviations
    orthogonal to that direction represent severe anomalies.
 
-Euclidean distance measures absolute spatial separation; Mahalanobis distance measures separation **in units of standard
-deviation** along the principal axes of variation.
+Euclidean distance measures absolute spatial separation; Mahalanobis distance
+measures separation **in units of standard deviation** along the principal axes of variation.
 
 ## Equivalence to statistical whitening
 
@@ -78,7 +78,7 @@ $$
 \cov(\zvec) = \Sigmamat^{-1/2} \Sigmamat \Sigmamat^{-1/2} = \Imat_d.
 $$
 
-Substituting $\zvec$ into the Euclidean norm reveals the fundamental identity:
+Substituting $\zvec$ into the <NoteLink to="vector-norms">Euclidean norm</NoteLink> reveals the fundamental identity:
 
 $$
 \norm{\zvec}_2^2 = \zvec^\top \zvec = (\xvec - \muvec)^\top \Sigmamat^{-1/2} \Sigmamat^{-1/2} (\xvec - \muvec) = (\xvec - \muvec)^\top \Sigmamat^{-1} (\xvec - \muvec) = D_M(\xvec, \muvec)^2.
@@ -110,16 +110,19 @@ $$
 D_M^2(\xvec, \muvec) = \sum_{k=1}^d z_k^2 \sim \chi^2(d).
 $$
 
-This distribution provides exact, principled statistical thresholds for anomaly detection:
+This distribution provides exact, principled statistical thresholds for <NoteLink to="anomaly-detection">anomaly
+detection</NoteLink>:
 - In $d = 2$, $D_M^2 \le 5.99$ encompasses $95\%$ of probability mass ($\chi^2_{0.95}(2) \approx 5.99$, or
   $D_M \approx 2.45$).
-- Any observation with $D_M^2 > \chi^2_{1 - \alpha}(d)$ can be rejected as an outlier at significance level $\alpha$.
+- Any observation with $D_M^2 > \chi^2_{1 - \alpha}(d)$ can be rejected as an outlier at
+  <NoteLink to="significance-level">significance level</NoteLink> $\alpha$.
 
 ## Metric learning and generalized Mahalanobis distances
 
 In supervised classification, Euclidean distance between raw feature vectors often groups different classes together.
-**Distance metric learning** replaces the empirical inverse covariance $\Sigmamat^{-1}$ with a parameterised positive
-semi-definite matrix $\Mmat \succeq 0$:
+**<NoteLink to="metric-learning">Distance metric learning</NoteLink>** replaces the empirical inverse covariance
+$\Sigmamat^{-1}$ with a parameterised <Gloss name="positive-semi-definite">positive semi-definite</Gloss> matrix
+$\Mmat \succeq 0$:
 
 $$
 d_\Mmat(\xvec, \yvec) = \sqrt{(\xvec - \yvec)^\top \Mmat (\xvec - \yvec)}.
@@ -133,6 +136,7 @@ $$
 
 Methods like **Large Margin Nearest Neighbor (LMNN)** <Cite id="weinberger2009" /> optimize $\Mmat$ via semidefinite
 programming so that $k$-nearest neighbours always belong to the same class while points from differing classes are
-separated by a large margin. Modern deep metric learning (e.g. triplet loss and contrastive representation learning) can
-be viewed as learning a nonlinear neural feature map $\phi_\theta(\xvec)$ such that the Euclidean distance
+separated by a large margin. Modern deep metric learning (e.g. <NoteLink to="triplet-and-margin-losses">triplet
+loss</NoteLink> and contrastive <NoteLink to="representation-learning">representation learning</NoteLink>) can be viewed
+as learning a nonlinear neural feature map $\phi_\theta(\xvec)$ such that the Euclidean distance
 $\norm{\phi_\theta(\xvec) - \phi_\theta(\yvec)}_2$ acts as an optimal generalized metric.

@@ -14,9 +14,10 @@ updated: 2026-10-11
 import { SingleImputationVisualizer } from './SingleImputationVisualizer'
 
 <Definition>
-Given an incomplete dataset $\Ymat \in \mathbb{R}^{N \times D}$ with missingness indicators
-$\Rmat \in \{0, 1\}^{N \times D}$, **single imputation** replaces each missing entry $Y_{ij}$ (where $R_{ij} = 0$) with
-a single synthetic substitute value $\hat{Y}_{ij}$, yielding a completed matrix $\tilde{\Ymat}$:
+Given an incomplete dataset $\Ymat \in \mathbb{R}^{N \times D}$ with missingness
+indicators $\Rmat \in \{0, 1\}^{N \times D}$, **single imputation** replaces each missing entry $Y_{ij}$
+(where $R_{ij} = 0$) with a single synthetic substitute value $\hat{Y}_{ij}$, yielding a completed matrix
+$\tilde{\Ymat}$:
 
 $$
 \tilde{Y}_{ij} = \begin{cases} Y_{ij} & \text{if } R_{ij} = 1, \\ \hat{Y}_{ij} & \text{if } R_{ij} = 0. \end{cases}
@@ -55,7 +56,7 @@ mean imputation deflates the estimated feature variance by approximately $30\%$.
 ### 2. Correlation attenuation
 When calculating the covariance between the imputed feature $\tilde{Y}$ and another fully observed variable $X$, the
 imputed rows contribute zero co-movement ($(\tilde{Y}_i - \bar{Y})(X_i - \bar{X}) = 0$). Consequently, both covariance
-and Pearson correlation are diluted towards zero:
+and <NoteLink to="pearson-correlation">Pearson correlation</NoteLink> are diluted towards zero:
 
 $$
 \widehat{\text{Cov}}(X, \tilde{Y}) \approx (1 - p_{\text{mis}}) \widehat{\text{Cov}}(X, Y_{\text{obs}}), \qquad r_{X\tilde{Y}} \approx \sqrt{1 - p_{\text{mis}}}\, r_{XY}.
@@ -76,10 +77,10 @@ $$
 \hat{Y}_{i, \text{mis}} = f(\xvec_{i, \text{obs}}; \hat{\betavec}).
 $$
 
-While this corrects the mean shift under MAR, it creates an opposite pathology to mean imputation: **it overestimates
-correlations**. Every imputed value falls precisely on the regression hyperplane with zero residual error ($e_i = 0$).
-The residual variance $\sigma_\epsilon^2$ is artificially compressed, and the observed correlation between predictors
-and the target is artificially inflated toward unity.
+While this corrects the mean shift under MAR, it creates an opposite pathology to
+mean imputation: **it overestimates correlations**. Every imputed value falls precisely on the regression hyperplane
+with zero residual error ($e_i = 0$). The residual variance $\sigma_\epsilon^2$ is artificially compressed, and the
+observed correlation between predictors and the target is artificially inflated toward unity.
 
 ### Stochastic regression imputation
 Stochastic regression imputation restores natural dispersion by drawing an explicit residual from the estimated error
@@ -89,8 +90,8 @@ $$
 \hat{Y}_{i, \text{mis}} = f(\xvec_{i, \text{obs}}; \hat{\betavec}) + \epsilon_i^*, \qquad \epsilon_i^* \sim \mathcal{N}\left(0, \hat{\sigma}_\epsilon^2\right).
 $$
 
-By injecting Gaussian noise with variance matching the model's residual mean squared error, stochastic regression
-preserves both the conditional mean and the bivariate covariance structure under MAR.
+By injecting Gaussian noise with variance matching the model's residual <Gloss name="mse">mean squared error</Gloss>,
+stochastic regression preserves both the conditional mean and the bivariate covariance structure under MAR.
 
 <SingleImputationVisualizer />
 
@@ -122,14 +123,15 @@ large-scale production scoring unless accelerated by approximate nearest neighbo
 
 ## Missing indicator augmentation
 
-In supervised learning pipelines, single imputation is frequently paired with binary missingness indicator variables
-(also known as the missingness pattern method):
+In <NoteLink to="supervised-learning">supervised learning</NoteLink> pipelines, single imputation is frequently paired
+with binary missingness indicator variables (also known as the missingness pattern method):
 
 $$
 M_{ij} = 1 - R_{ij} = \begin{cases} 1 & \text{if } Y_{ij} \text{ was originally missing}, \\ 0 & \text{if } Y_{ij} \text{ was observed}. \end{cases}
 $$
 
-The downstream model receives the augmented feature vector $[\tilde{Y}_{ij}, M_{ij}]$. In linear models:
+The downstream model receives the augmented feature vector $[\tilde{Y}_{ij}, M_{ij}]$. In
+<NoteLink to="linear-models">linear models</NoteLink>:
 
 $$
 \hat{y} = \beta_0 + \beta_Y \tilde{Y} + \beta_M M.
@@ -149,22 +151,23 @@ measured. Standard statistical procedures applied to $\tilde{\Ymat}$:
 1. Treat the sample size as $N$, artificially inflating the nominal degrees of freedom.
 2. Ignore the fact that the imputed entries $\hat{Y}_{ij}$ are guesses subject to estimation uncertainty.
 
-As a result, standard error formulas underestimate the true standard errors:
+As a result, <NoteLink to="standard-error">standard error</NoteLink> formulas underestimate the true standard errors:
 
 $$
 \widehat{\text{SE}}(\hat{\theta})_{\text{single}} < \text{SE}_{\text{true}}(\hat{\theta}).
 $$
 
-Confidence intervals constructed from single-imputed datasets suffer from severe under-coverage (a nominal $95\%$
-confidence interval may cover the true parameter only $70\%$ to $80\%$ of the time), and hypothesis tests exhibit
-inflated Type I error rates <Cite id="rubin1987" /> <Cite id="little2019" />. Resolving this inferential defect requires
-multiple imputation.
+<NoteLink to="confidence-intervals">Confidence intervals</NoteLink> constructed from single-imputed datasets suffer from
+severe under-coverage (a nominal $95\%$ confidence interval may cover the true parameter only $70\%$ to $80\%$ of the
+time), and hypothesis tests exhibit inflated Type I error rates <Cite id="rubin1987" /> <Cite id="little2019" />.
+Resolving this inferential defect requires <NoteLink to="multiple-imputation">multiple imputation</NoteLink>.
 
 ## Pitfalls
 
-- **Data leakage across training and test splits:** Computing the imputation mean $\bar{Y}^{\text{obs}}$ over the
-  combined dataset before train/test splitting leaks test set information into training features. The imputer must be
-  fit strictly on the training partition and transformed onto validation and test partitions.
+- **<NoteLink to="data-leakage">Data leakage</NoteLink> across training and test splits:** Computing the imputation mean
+  $\bar{Y}^{\text{obs}}$ over the combined dataset before train/test splitting leaks test set information into training
+  features. The imputer must be fit strictly on the training partition and transformed onto validation and test
+  partitions.
 - **Mean imputation on multi-modal or zero-inflated variables:** Imputing the sample mean into zero-inflated features
   (such as insurance claim amounts or count variables) injects impossible, fractional values into regions where true
   probability density is zero.

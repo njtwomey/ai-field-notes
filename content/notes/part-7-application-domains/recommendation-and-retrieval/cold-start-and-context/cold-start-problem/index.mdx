@@ -23,9 +23,10 @@ has no data to learn from <Cite id="schein2002coldstart" />.
 
 ## Why collaborative filtering cannot avoid it
 
-<NoteLink to="matrix-factorisation-for-recommendation">Matrix factorisation</NoteLink> learns a vector per user ID
-and per item ID from observed pairs, and nothing else. The reliance on ID embeddings is intrinsic to the paradigm and
-the source of both its strength, since it needs no feature engineering, and this weakness.
+<NoteLink to="matrix-factorisation-for-recommendation">Matrix factorisation</NoteLink> learns a vector per user ID and
+per item ID from observed pairs, and nothing else. The reliance on ID embeddings is intrinsic to the paradigm and the
+source of both its strength, since it needs no <NoteLink to="feature-engineering">feature engineering</NoteLink>, and
+this weakness.
 
 - **User cold start.** A new user has no row in the matrix and no vector. The system can show only non-personalised
   lists, such as the most popular items, until the user has interacted enough to "warm up".

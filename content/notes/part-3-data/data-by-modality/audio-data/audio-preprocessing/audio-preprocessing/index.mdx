@@ -14,21 +14,22 @@ updated: 2026-10-12
 import { AudioPreprocessingVisualizer } from './AudioPreprocessingVisualizer'
 
 <Definition>
-**Audio preprocessing** is the sequential digital signal processing pipeline applied to raw acoustic recordings to
-standardize sampling rates, channel topologies, perceived loudness levels, spectral tilt, and temporal utterance
-boundaries <Cite id="rabiner2007" />. Proper preprocessing ensures that downstream neural architectures learn
+**Audio preprocessing** is the sequential <NoteLink to="signal-processing">digital signal processing</NoteLink> pipeline
+applied to raw acoustic recordings to standardize <NoteLink to="digital-audio">sampling rates</NoteLink>, channel
+topologies, perceived loudness levels, spectral tilt, and temporal utterance boundaries <Cite id="rabiner2007" />.
+Proper preprocessing ensures that downstream <NoteLink to="neural-architectures">neural architectures</NoteLink> learn
 generalizable phonetic and acoustic representations rather than overfitting to recording hardware idiosyncrasies,
 ambient microphone gain variations, or trailing background silence.
 </Definition>
 
-In production machine learning systems, raw audio arrives with extreme heterogeneity: studio podcasts recorded with
-broadcast condensers, phone calls sampled at 8 kHz with heavy lossy compression, and smartphone voice memos with
-variable speaker distances and background noise.
+In production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, raw audio arrives with
+extreme heterogeneity: studio podcasts recorded with broadcast condensers, phone calls sampled at 8 kHz with heavy lossy
+compression, and smartphone voice memos with variable speaker distances and background noise.
 
 Feeding raw waveforms directly to neural models without preprocessing forces networks to waste representational capacity
 compensating for volume discrepancies and spectral tilt. A standard preprocessing workflow encompasses loudness
 normalization, pre-emphasis filtering, silence trimming, voice activity detection (VAD), segmentation, and
-time-frequency transformation into log-mel spectrograms.
+time-frequency transformation into <NoteLink to="mel-spectrogram">log-mel spectrograms</NoteLink>.
 
 <AudioPreprocessingVisualizer />
 
@@ -79,8 +80,8 @@ approximately $-6\text{ dB / octave}$ <Cite id="rabiner2007" />. Consequently, l
 ($F_1 \approx 300\text{--}800\text{ Hz}$) contain vastly higher spectral energy than higher formants
 ($F_2, F_3 \approx 2\text{--}4\text{ kHz}$) and unvoiced fricatives ($>5\text{ kHz}$).
 
-To equalize dynamic range across the frequency spectrum, speech pipelines apply a first-order high-pass FIR
-**pre-emphasis filter**:
+To equalize dynamic range across the frequency spectrum, speech pipelines apply a first-order high-pass
+<Gloss name="fir" /> **pre-emphasis filter**:
 
 $$
 y[n] = x[n] - \alpha x[n-1]
@@ -95,7 +96,7 @@ $$
 $$
 
 Pre-emphasis provides $+15\text{ to }+20\text{ dB}$ of high-frequency gain, boosting formant clarity and preventing
-numerical underflow in high-frequency Short-Time Fourier Transform bins.
+numerical underflow in high-frequency <Gloss name="stft">Short-Time Fourier Transform</Gloss> bins.
 
 ## Silence trimming
 
@@ -103,7 +104,8 @@ Audio recordings frequently contain seconds of dead air before speech begins and
 trailing silence inflates training compute and wastes attention spans in Transformer architectures.
 
 Silence trimming algorithms:
-1. Compute short-time energy $E[m] = \sum_{n} x[n]^2 w[n - m]$ across overlapping windows ($20\text{--}30\text{ ms}$).
+1. Compute short-time energy $E[m] = \sum_{n} x[n]^2 w[n - m]$ across <NoteLink to="time-series-windowing">overlapping
+   windows</NoteLink> ($20\text{--}30\text{ ms}$).
 2. Identify the first and last frames that exceed an energy threshold relative to the file peak (e.g.,
    $40\text{--}60\text{ dB}$ below peak).
 3. **Safety padding:** Retain a buffer of $100\text{--}200\text{ ms}$ before the onset and after the offset to avoid
@@ -119,11 +121,12 @@ noise. **Voice Activity Detection (VAD)** segments continuous audio into discret
   zero-crossing rates.
 - **Statistical VAD (Sohn model):** Evaluates Gaussian likelihood ratios in the frequency domain between speech-present
   and speech-absent hypotheses.
-- **Neural VAD (e.g., Silero VAD):** Compact recurrent or convolutional neural networks operating on short audio chunks,
-  outputting frame-level speech probabilities $P(\text{speech} \mid \mathbf{x}_t)$.
+- **Neural VAD (e.g., Silero VAD):** Compact recurrent or <Gloss name="cnn">convolutional neural networks</Gloss>
+  operating on short audio chunks, outputting frame-level speech probabilities $P(\text{speech} \mid \mathbf{x}_t)$.
 
 Setting the VAD decision threshold requires balancing false alarms against speech clipping: an aggressive threshold
-discards soft speech and word boundaries, directly elevating Word Error Rate (WER) in downstream ASR.
+discards soft speech and word boundaries, directly elevating <Gloss name="wer">Word Error Rate (WER)</Gloss> in
+downstream <Gloss name="asr" />.
 
 ## Segmentation
 

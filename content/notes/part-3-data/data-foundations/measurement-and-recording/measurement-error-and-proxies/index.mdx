@@ -21,10 +21,11 @@ measured, or tracked within practical operational windows.
 </Definition>
 
 Machine learning models assume that feature matrices and label vectors represent the ground truth of the system under
-study <Cite id="carroll2006" />. In practice, real-world data collection processes introduce both random white noise and
-systematic calibration drifts into input features, while business constraints force models to optimize imperfect proxy
-targets. Failing to account for measurement error leads to severe attenuation bias, false feature dismissal, and
-discriminatory feedback loops <Cite id="obermeyer2019" />.
+study <Cite id="carroll2006" />. In practice, real-world <NoteLink to="data-collection">data collection</NoteLink>
+processes introduce both random white noise and systematic calibration drifts into input features, while business
+constraints force models to optimize imperfect proxy targets. Failing to account for measurement error leads to severe
+attenuation bias, false feature dismissal, and discriminatory <NoteLink to="feedback-loops">feedback loops</NoteLink>
+<Cite id="obermeyer2019" />.
 
 <MeasurementErrorVisualizer />
 
@@ -44,8 +45,8 @@ $$
 \sigma_W^2 = \sigma_{X^*}^2 + \sigma_U^2
 $$
 
-Because $U$ is uncorrelated with the latent quantity $X^*$, the observed feature has a lower signal-to-noise ratio than
-the true variable.
+Because $U$ is uncorrelated with the latent quantity $X^*$, the observed feature has a lower
+<Gloss name="snr">signal-to-noise ratio</Gloss> than the true variable.
 
 A contrasting structure is **Berkson measurement error**, where the true value fluctuates around a fixed assigned value:
 
@@ -53,9 +54,10 @@ $$
 X^* = W + U, \quad U \perp W
 $$
 
-Berkson error occurs in experimental designs (e.g., target medication dosage delivered to a patient, or uniform ambient
-air pollution assigned to all households within a geographic zip code). Unlike classical error, Berkson error does not
-cause attenuation bias in linear models; it merely increases residual variance.
+Berkson error occurs in <NoteLink to="experimental-design">experimental designs</NoteLink> (e.g., target medication
+dosage delivered to a patient, or uniform ambient air pollution assigned to all households within a geographic zip
+code). Unlike classical error, Berkson error does not cause attenuation bias in <NoteLink to="linear-models">linear
+models</NoteLink>; it merely increases residual variance.
 
 ## Attenuation
 
@@ -65,8 +67,8 @@ $$
 Y = \beta X^* + \epsilon
 $$
 
-the ordinary least squares (OLS) estimator regressing $Y$ on $W$ converges not to the true structural coefficient
-$\beta$, but to an *attenuated* coefficient $\hat{\beta}$ shrunk toward zero:
+the <Gloss name="ols">ordinary least squares (OLS)</Gloss> estimator regressing $Y$ on $W$ converges not to the true
+structural coefficient $\beta$, but to an *attenuated* coefficient $\hat{\beta}$ shrunk toward zero:
 
 $$
 \hat{\beta} = \frac{\operatorname{Cov}(W, Y)}{\operatorname{Var}(W)} = \beta \cdot \frac{\sigma_{X^*}^2}{\sigma_{X^*}^2 + \sigma_U^2} = \beta \cdot \lambda
@@ -75,7 +77,7 @@ $$
 where $\lambda \in (0, 1]$ is the **reliability ratio** (or attenuation factor).
 - When sensor noise is negligible ($\sigma_U^2 \approx 0$), $\lambda \approx 1.0$, and the true effect is recovered.
 - When sensor noise equals the feature variance ($\sigma_U^2 = \sigma_{X^*}^2$), $\lambda = 0.50$, cutting the learned
-  feature importance in half.
+  <NoteLink to="feature-importance-measures">feature importance</NoteLink> in half.
 
 In multivariate settings, measurement error in one feature can induce **spurious inflation (masquerading)** in clean
 features: if Feature A is noisy and Feature B is correlated with A but measured cleanly, the model will shift
@@ -135,9 +137,9 @@ Substituting a proxy target $Y_{\text{proxy}}$ for true target $Y^*$ creates cat
 - **Ignoring Errors-in-Variables in Deep Neural Networks:** Assuming that deep neural networks "automatically overcome"
   measurement error. While non-linear networks can fit complex boundaries, input noise flattens predictive decision
   surfaces and inflates generalization variance.
-- **Label Noise Asymmetry:** Assuming label noise is independent of features. Human annotators make significantly more
-  errors on ambiguous or borderline samples; treating label noise as uniform across classes biases decision thresholds
-  toward high-certainty clusters.
+- **<NoteLink to="label-noise">Label Noise</NoteLink> Asymmetry:** Assuming label noise is independent of features.
+  Human annotators make significantly more errors on ambiguous or borderline samples; treating label noise as uniform
+  across classes biases decision thresholds toward high-certainty clusters.
 - **Proxy Laundering:** Justifying an algorithmic decision on the grounds of "objective empirical data" while ignoring
   that the proxy label reflects historical institutional enforcement biases (such as predictive policing models trained
   on arrest records rather than crime occurrences).

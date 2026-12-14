@@ -14,11 +14,11 @@ updated: 2026-10-11
 import { ForecastExamples } from './ForecastExamples'
 
 <Definition>
-A **forecasting setup** turns series $y_{i,1}, \dots, y_{i,T}$, $i = 1, \dots, N$, into a supervised learning problem.
-At a **forecast origin** $t$, the input is the **look-back window** $y_{i,t-L+1}, \dots, y_{i,t}$ of length $L$, with
-any covariates, and the target is the next $H$ values $y_{i,t+1}, \dots, y_{i,t+H}$, where $H$ is the **horizon**. The
-setup also fixes how the $H$ values are predicted, whether one model serves all $N$ series, and which covariates are
-available at the origin.
+A **forecasting setup** turns series $y_{i,1}, \dots, y_{i,T}$, $i = 1, \dots, N$, into a
+<NoteLink to="supervised-learning">supervised learning</NoteLink> problem. At a **forecast origin** $t$, the input is
+the **look-back window** $y_{i,t-L+1}, \dots, y_{i,t}$ of length $L$, with any covariates, and the target is the next
+$H$ values $y_{i,t+1}, \dots, y_{i,t+H}$, where $H$ is the **horizon**. The setup also fixes how the $H$ values are
+predicted, whether one model serves all $N$ series, and which covariates are available at the origin.
 </Definition>
 
 ## Intuition
@@ -64,10 +64,10 @@ A **local** model is fitted to each series separately: $N$ series, $N$ models. A
 fitted to all series at once, so every series contributes training examples to every other.
 
 Global models are not more restrictive than local ones. For any set of series, a global model exists that produces the
-same forecasts as a set of local models, with no assumption that the series are similar
-<Cite id="monteromanso2021" />. The complexity a local method needs grows with the number of series, while a global
-model's stays fixed, so with many series a global model can afford much more capacity, such as a long memory. Global
-linear models matched local methods' accuracy with two orders of magnitude fewer parameters in the same study.
+same forecasts as a set of local models, with no assumption that the series are similar <Cite id="monteromanso2021" />.
+The complexity a local method needs grows with the number of series, while a global model's stays fixed, so with many
+series a global model can afford much more capacity, such as a long memory. Global <NoteLink to="linear-models">linear
+models</NoteLink> matched local methods' accuracy with two orders of magnitude fewer parameters in the same study.
 
 A global model needs the series on a common scale; see
 <NoteLink to="series-normalisation">normalising time series</NoteLink>. It can also take an identifier or static

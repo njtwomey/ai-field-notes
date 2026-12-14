@@ -54,8 +54,8 @@ of $k$ neighbours. It fails in three ways:
 
 - **Separated clusters.** If the minority class has two clusters and $k$ is larger than the smaller cluster, some
   segments cross the space between them, which may belong to the majority.
-- **Label noise.** A mislabelled minority point inside the majority region generates synthetic points around itself
-  and along segments reaching back to the real minority region.
+- **<NoteLink to="label-noise">Label noise</NoteLink>.** A mislabelled minority point inside the majority region
+  generates synthetic points around itself and along segments reaching back to the real minority region.
 - **Overlap.** Where the classes overlap, synthetic points land among majority points and push the learnt boundary
   into majority territory.
 
@@ -83,7 +83,8 @@ classifiers and biased $k$-nearest-neighbour classifiers towards the minority cl
 ### Borderline-SMOTE
 
 Borderline-SMOTE generates only from minority examples near the class boundary <Cite id="han2005" />. For each minority
-example it counts $m'$, the number of majority examples among its $m$ nearest neighbours in the whole training set.
+example it counts $m'$, the number of majority examples among its $m$ <NoteLink to="nearest-neighbours">nearest
+neighbours</NoteLink> in the whole training set.
 
 - $m' = m$: every neighbour is majority. The example is treated as **noise** and does not generate.
 - $m/2 \le m' < m$: the example is in **danger**, close to the boundary. It generates, using SMOTE's rule.
@@ -121,8 +122,8 @@ they would generate 7, 4 and 1 synthetic examples.
 ## Cost
 
 Finding the $k$ nearest minority neighbours of $n_1$ minority examples costs $O(n_1^2 d)$ by brute force in $d$
-dimensions, less with a spatial index. Borderline-SMOTE and ADASYN search the whole training set, $O(n_1 n d)$. The
-learner then trains on the enlarged set.
+dimensions, less with a <NoteLink to="space-partitioning-trees">spatial index</NoteLink>. Borderline-SMOTE and ADASYN
+search the whole training set, $O(n_1 n d)$. The learner then trains on the enlarged set.
 
 ## Trade-offs
 
@@ -136,8 +137,8 @@ learner then trains on the enlarged set.
   improve gradient-boosted trees over training on the original data and tuning the threshold <Cite id="elor2022" />. The
   evidence is collected in <NoteLink to="does-smote-help">does SMOTE help?</NoteLink>.
 - **Resample inside cross-validation.** Synthetic points built from a validation example leak it into training.
-- **Interpolation needs a meaningful distance.** SMOTE needs scaled continuous features. For categorical, text or image
-  data, interpolation between examples rarely produces a valid example; class-aware
-  <NoteLink to="data-augmentation">data augmentation</NoteLink> is the analogue there.
+- **Interpolation needs a meaningful distance.** SMOTE needs scaled continuous features. For categorical, text or
+  <NoteLink to="image-data">image data</NoteLink>, interpolation between examples rarely produces a valid example;
+  class-aware <NoteLink to="data-augmentation">data augmentation</NoteLink> is the analogue there.
 - **Cleaning.** Several combinations follow SMOTE with a cleaning step that removes examples whose neighbours are
   mostly of the other class, to undo the damage in overlap regions <Cite id="he2009" />.

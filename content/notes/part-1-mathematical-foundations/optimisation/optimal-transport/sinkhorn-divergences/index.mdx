@@ -73,8 +73,9 @@ with $X, X' \sim \alpha$ and $Y, Y' \sim \beta$ all independent. Writing $k = -c
 $\tfrac12\paren{\expect k(X, X') + \expect k(Y, Y') - 2\expect k(X, Y)}$, half the squared MMD with kernel $-c$
 <Cite id="feydy2019" />. Two cases:
 
-- **$c(x, y) = \norm{x - y}$.** The limit is half the **energy distance**, a proper metric between distributions. The
-  kernel $-\norm{x - y}$ is conditionally positive definite, which is what an MMD needs.
+- **$c(x, y) = \norm{x - y}$.** The limit is half the **<NoteLink to="energy-distance">energy distance</NoteLink>**, a
+  proper metric between distributions. The kernel $-\norm{x - y}$ is conditionally positive definite, which is what an
+  MMD needs.
 - **$c(x, y) = \norm{x - y}^2$.** Expanding, $\expect\norm{X - Y}^2 - \tfrac12\expect\norm{X - X'}^2 -
   \tfrac12\expect\norm{Y - Y'}^2 = \norm{\mvec_\alpha - \mvec_\beta}^2$: the covariance terms cancel. The limit sees
   only the means.

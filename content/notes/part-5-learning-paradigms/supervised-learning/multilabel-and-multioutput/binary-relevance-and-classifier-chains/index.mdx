@@ -81,8 +81,9 @@ labels.
 distribution, whatever the order. The greedy pass does not find the joint mode, though: it takes the most probable $y_1$
 first and never revisits it. The probabilistic classifier chain evaluates the product for every label vector and returns
 the vector with the largest product, which is the Bayes decision for the subset 0–1 loss
-<Cite id="dembczynski2010bayes" />. Exhaustive search costs $2^L$ products, so it is used for small $L$;
-<NoteLink to="beam-search">beam search</NoteLink> over the chain is the usual approximation.
+<Cite id="dembczynski2010bayes" />. Exhaustive search costs $2^L$
+products, so it is used for small $L$; <NoteLink to="beam-search">beam search</NoteLink> over the chain is the usual
+approximation.
 
 **Order dependence.** Each factor $P(y_j \mid \xvec, y_{<j})$ is fitted by a model of limited capacity, such as
 <NoteLink to="logistic-regression">logistic regression</NoteLink>. Some factors are easy for that model in one order and

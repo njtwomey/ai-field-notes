@@ -131,7 +131,7 @@ sixty do not, and the three members disagree by as much as they err.
 - **Data near the policy.** The model is accurate where the replay buffer has data. As the actor improves, it visits new
   states, and the model has to be refitted on them; Dreamer interleaves acting and training for this reason.
 - **Learnable rewards.** The reward predictor has to capture the reward from the latent state.
-  Sparse rewards that the model rarely sees are hard to imagine
+  <NoteLink to="reward-design-and-shaping">Sparse rewards</NoteLink> that the model rarely sees are hard to imagine
   correctly.
 
 ## Pitfalls

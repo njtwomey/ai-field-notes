@@ -12,15 +12,16 @@ updated: 2026-10-11
 ---
 
 <Definition>
-**Sequence chunking and length management** is the set of data preparation techniques that adapts variable-length or
-long sequential inputs (text documents, time-series, audio recordings) to finite model context windows $L_{\max}$
-through truncation, sliding-window chunking with stride overlap, and dynamic mini-batch length bucketing to eliminate
-padding waste.
+**Sequence chunking and length management** is the set of <NoteLink to="data-preparation">data preparation</NoteLink>
+techniques that adapts variable-length or long sequential inputs (text documents, time-series, audio recordings) to
+finite model context windows $L_{\max}$ through truncation, sliding-window chunking with stride overlap, and dynamic
+mini-batch length bucketing to eliminate padding waste.
 </Definition>
 
-Sequence architectures (Transformers, 1D CNNs, RNNs) impose strict constraints on maximum sequence length $L_{\max}$
-(e.g. 512 tokens for standard BERT, 2,048 to 8,192 tokens for modern LLMs). Because transformer self-attention scales
-quadratically $\mathcal{O}(L^2)$ with sequence length, feeding arbitrarily long documents into a single forward pass is
+Sequence architectures (Transformers, 1D <Gloss name="cnn" plural />, <Gloss name="rnn" plural />) impose strict
+constraints on maximum sequence length $L_{\max}$ (e.g. 512 tokens for standard <Gloss name="bert" />, 2,048 to 8,192
+tokens for modern <Gloss name="llm" plural />). Because transformer self-attention scales quadratically
+$\mathcal{O}(L^2)$ with sequence length, feeding arbitrarily long documents into a single forward pass is
 computationally prohibitive.
 
 Adapting long sequences requires strategic truncation or chunking pipelines, paired with principled prediction
@@ -98,7 +99,7 @@ $$
 $$
 
 The global answer span is selected as the maximum score across all chunks, resolving overlapping duplicated spans via
-non-maximum suppression.
+<Gloss name="nms">non-maximum suppression</Gloss>.
 
 ## Length bucketing and dynamic batching
 
@@ -110,17 +111,17 @@ $$
 $$
 
 Padding every sequence to the global dataset maximum $L_{\max} = 512$ wastes massive computational capacity: short
-sequences spend $>90\%$ of their attention FLOPs multiplying zeros.
+sequences spend $>90\%$ of their attention <Gloss name="flop" plural /> multiplying zeros.
 
 **Length bucketing (Dynamic Batching)** eliminates this waste:
 1. Sort all sequences in the training set by length $L_i$.
 2. Group sequences of similar length into the same mini-batch.
 3. Pad the mini-batch only to the length of the **longest sequence in that specific batch**, rather than the global
    dataset ceiling.
-4. Shuffle the order of mini-batches so SGD stochasticity is preserved across epochs.
+4. Shuffle the order of mini-batches so <Gloss name="sgd" /> stochasticity is preserved across epochs.
 
-Dynamic length bucketing routinely delivers $2\text{--}4\times$ throughput speedups in NLP and speech training
-pipelines.
+Dynamic length bucketing routinely delivers $2\text{--}4\times$ throughput speedups in <Gloss name="nlp" /> and speech
+training pipelines.
 
 ## Padding tokens and attention masks
 
@@ -145,5 +146,5 @@ influence valid token representations.
    boundaries. Arbitrarily splitting in the middle of a multi-token subword wordpiece corrupts token embeddings.
 2. **Special token budget:** Always allocate room for model control tokens (`[CLS]`, `[SEP]`, `<bos>`, `<eos>`). A model
    with context 512 can only accommodate 510 payload tokens if two delimiter tokens are required.
-3. **Evaluation leakage in length sorting:** While sorting by length accelerates training, never sort validation or test
-   sets if doing so alters sequential temporal or causal evaluation ordering.
+3. **Evaluation leakage in length sorting:** While sorting by length accelerates training, never sort validation or
+   <NoteLink to="test-sets">test sets</NoteLink> if doing so alters sequential temporal or causal evaluation ordering.

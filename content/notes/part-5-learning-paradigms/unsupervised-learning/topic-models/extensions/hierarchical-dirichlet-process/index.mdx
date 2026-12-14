@@ -54,16 +54,17 @@ $\betavec \sim \operatorname{GEM}(\gamma)$.
 
 **The predictive rule.** Draws from $G$ repeat atoms. Integrating $G$ out, the $(n + 1)$-th draw equals an atom already
 drawn $n_k$ times with probability $n_k/(n + \gamma)$ and is a fresh draw from $H$ with probability
-$\gamma/(n + \gamma)$. This is the **Chinese restaurant process**: customer $n + 1$ joins a table in proportion to its
-occupancy or opens a new one in proportion to $\gamma$.
+$\gamma/(n + \gamma)$. This is the **<NoteLink to="bayesian-and-dirichlet-process-mixtures">Chinese restaurant
+process</NoteLink>**: customer $n + 1$ joins a table in proportion to its occupancy or opens a new one in proportion to
+$\gamma$.
 
 <Derivation title="The predictive rule from a finite Dirichlet">
-Approximate the DP by $L$ atoms with weights $\betavec \sim \Dir(\gamma/L, \dots, \gamma/L)$. After $n$ draws with
-counts $n_1, \dots, n_L$, conjugacy gives the posterior $\Dir(\gamma/L + n_1, \dots, \gamma/L + n_L)$, whose mean gives
-the predictive $p(\text{atom } k) = (n_k + \gamma/L)/(n + \gamma)$. As $L \to \infty$, an atom already used has
-probability $n_k/(n + \gamma)$. The unused atoms, of which there are almost $L$, have
-<NoteLink to="law-of-total-probability">total probability</NoteLink>
-$\sum_{\text{unused}}(\gamma/L)/(n + \gamma) \to \gamma/(n + \gamma)$.
+Approximate the DP by $L$ atoms with weights
+$\betavec \sim \Dir(\gamma/L, \dots, \gamma/L)$. After $n$ draws with counts $n_1, \dots, n_L$, conjugacy gives the
+posterior $\Dir(\gamma/L + n_1, \dots, \gamma/L + n_L)$, whose mean gives the predictive
+$p(\text{atom } k) = (n_k + \gamma/L)/(n + \gamma)$. As $L \to \infty$, an atom already used has probability
+$n_k/(n + \gamma)$. The unused atoms, of which there are almost $L$, have <NoteLink to="law-of-total-probability">total
+probability</NoteLink> $\sum_{\text{unused}}(\gamma/L)/(n + \gamma) \to \gamma/(n + \gamma)$.
 </Derivation>
 
 ## Two levels

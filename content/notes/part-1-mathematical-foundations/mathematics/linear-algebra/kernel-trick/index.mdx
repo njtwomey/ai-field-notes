@@ -27,10 +27,10 @@ product by $k$. The algorithm then runs in $\Hcal$ without ever computing $\phi$
 
 ## Problem
 
-Linear models are cheap and well understood but can only draw straight boundaries and fit straight lines. Mapping the
-inputs through nonlinear features $\phi(\xvec)$ and fitting a linear model to $\phi(\xvec)$ gives nonlinear models in
-$\xvec$. Explicit features become expensive fast: all monomials of degree up to $d$ in $n$ variables number
-$\binom{n+d}{d}$, and some useful feature spaces are infinite-dimensional.
+<NoteLink to="linear-models">Linear models</NoteLink> are cheap and well understood but can only draw straight
+boundaries and fit straight lines. Mapping the inputs through nonlinear features $\phi(\xvec)$ and fitting a linear
+model to $\phi(\xvec)$ gives nonlinear models in $\xvec$. Explicit features become expensive fast: all monomials of
+degree up to $d$ in $n$ variables number $\binom{n+d}{d}$, and some useful feature spaces are infinite-dimensional.
 
 Points on two concentric circles in the plane are an example. No line separates them. The features
 $\phi(\xvec) = (x_1^2, x_2^2, \sqrt 2\,x_1x_2)$ map each circle $x_1^2 + x_2^2 = r^2$ into the plane

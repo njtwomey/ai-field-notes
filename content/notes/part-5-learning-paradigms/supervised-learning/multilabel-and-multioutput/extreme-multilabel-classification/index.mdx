@@ -67,7 +67,7 @@ because each classifier sees only the rows routed to its node. A tree is a
 true labels that fall in a branch the beam dropped.
 
 **Embedding methods.** SLEEC learns low-dimensional embeddings of the label vectors that preserve their distances to
-their nearest neighbours, and predicts by finding the training rows whose
+their <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, and predicts by finding the training rows whose
 embeddings are nearest to the input's <Cite id="bhatia2015sleec" />. In deep methods, an encoder maps the input to a
 vector $\hvec$ and each label $l$ has a vector $\wvec_l$; the score is $\wvec_l\transpose\hvec$. Returning the top $k$
 labels is then <NoteLink to="maximum-inner-product-search">maximum inner-product search</NoteLink>, which

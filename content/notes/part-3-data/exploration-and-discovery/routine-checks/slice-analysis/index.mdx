@@ -21,10 +21,11 @@ feature conjunctions.
 </Definition>
 
 Standard machine learning evaluation optimizes and reports global scalar metrics—such as average cross-entropy loss,
-overall accuracy, or mean squared error across the full validation dataset. While mathematically convenient, global
-averages implicitly assume that errors are uniformly distributed across the sample space. In reality, aggregate
-performance routinely conceals devastating catastrophic failure modes concentrated within specific minority subgroups,
-underrepresented demographic slices, or high-value enterprise tiers <Cite id="buolamwini2018" />.
+overall accuracy, or <Gloss name="mse">mean squared error</Gloss> across the full validation dataset. While
+mathematically convenient, global averages implicitly assume that errors are uniformly distributed across the sample
+space. In reality, aggregate performance routinely conceals devastating catastrophic failure modes concentrated within
+specific minority subgroups, underrepresented demographic slices, or high-value enterprise tiers
+<Cite id="buolamwini2018" />.
 
 <SliceAnalysisVisualizer />
 
@@ -51,7 +52,7 @@ whole benchmark <Cite id="buolamwini2018" />.
 
 ### Auditing slice characteristics
 
-For each candidate slice $s \in \mathcal{S}$, data profiling must track:
+For each candidate slice $s \in \mathcal{S}$, <NoteLink to="data-profiling">data profiling</NoteLink> must track:
 1. **Slice representation/support** ($N_s$): The raw count and percentage of total volume.
 2. **Conditional target prevalence**: $\pi_s = P(y = 1 \mid S = s)$. Significant divergence between slice prevalence and
    the global base rate signals severe conditional shifts.
@@ -61,7 +62,8 @@ For each candidate slice $s \in \mathcal{S}$, data profiling must track:
 ## Simpson's paradox in slice evaluation
 
 When analyzing disaggregated slices, aggregate statistics can point in the exact opposite direction of every individual
-stratum. This statistical inversion is known as **Simpson's paradox** <Cite id="bickel1975" />.
+stratum. This statistical inversion is known as **<NoteLink to="simpsons-paradox">Simpson's paradox</NoteLink>**
+<Cite id="bickel1975" />.
 
 ### Mathematical formulation
 
@@ -134,7 +136,7 @@ features (e.g., `Device = Android` $\wedge$ `App_Version < 3.2` $\wedge$ `Countr
    disproportionately high error reveal semantic failure modes that span multiple explicit metadata columns.
 
 > [!WARNING]
-> **Multiple testing and false discoveries**: Evaluating thousands of automated candidate slices inflates the Type I error rate. If an algorithm tests $1,000$ random slices at a significance level of $\alpha = 0.05$, approximately $50$ slices will exhibit statistically significant performance deficits purely by chance. Automated slice miners must apply Benjamini-Hochberg False Discovery Rate (FDR) corrections to rank and filter candidate slices <Cite id="benjamini1995" />.
+> **Multiple testing and false discoveries**: Evaluating thousands of automated candidate slices inflates the Type I error rate. If an algorithm tests $1,000$ random slices at a <NoteLink to="significance-level">significance level</NoteLink> of $\alpha = 0.05$, approximately $50$ slices will exhibit statistically significant performance deficits purely by chance. Automated slice miners must apply Benjamini-Hochberg <Gloss name="fdr">False Discovery Rate (FDR)</Gloss> corrections to rank and filter candidate slices <Cite id="benjamini1995" />.
 
 ## Diagnostic checklist
 
@@ -145,7 +147,8 @@ To implement slice analysis across tabular and multimodal workflows:
 2. **Compute disaggregated slice scorecards**: Calculate recall, precision, Brier score, and calibration curves for
    every designated slice; do not rely on single aggregate numbers <Cite id="chouldechova2017" />.
 3. **Flag support thresholds**: Mark any slice with $N_s < 100$ as a thin slice; apply empirical Bayes shrinkage or
-   compute Wilson score confidence intervals before making operational decisions.
+   compute Wilson score <NoteLink to="confidence-intervals">confidence intervals</NoteLink> before making operational
+   decisions.
 4. **Stratify for Simpson's paradox**: Cross-reference slice metrics against case complexity and confounding variables
    before concluding that a subgroup experiences systemic bias <Cite id="bickel1975" />.
 5. **Run automated residual mining**: Train residual decision trees on top model errors to uncover unexpected

@@ -36,8 +36,8 @@ case among known groups.
 
 **Adversarial examples.** <NoteLink to="adversarial-examples" /> are inputs $\xvec + \deltavec$ with a small
 perturbation, such as $\norm{\deltavec}_\infty \le \epsilon$, that change a prediction. The fast gradient sign method
-takes one step along the sign of the input gradient, and projected gradient
-descent iterates it. Adversarial training minimises the loss at the worst perturbation found by such an
+takes one step along the sign of the input gradient, and <NoteLink to="proximal-gradient-methods">projected gradient
+descent</NoteLink> iterates it. Adversarial training minimises the loss at the worst perturbation found by such an
 attack <Cite id="madry2018" />. Its robustness holds only against the attacks it was tested on.
 
 **Certificates.** A defence that is only tested can be broken by a stronger attack.

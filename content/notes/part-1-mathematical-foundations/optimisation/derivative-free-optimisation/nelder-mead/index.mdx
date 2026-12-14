@@ -76,7 +76,8 @@ function in the figure, from $(-1.2, 1)$, the best vertex reaches $f < 10^{-12}$
 ## Cost
 
 One iteration evaluates $f$ once or twice in the usual case (reflection, possibly expansion or contraction) and $n$
-times after a shrink. Memory is $n + 1$ points. There is no linear algebra beyond vector averages.
+times after a shrink. Memory is $n + 1$ points. There is no <NoteLink to="linear-algebra">linear algebra</NoteLink>
+beyond vector averages.
 
 ## Trade-offs
 
@@ -89,8 +90,8 @@ times after a shrink. Memory is $n + 1$ points. There is no linear algebra beyon
   into a lower-dimensional shape, and progress per evaluation falls.
 - **Robust to kinks and mild noise.** Using only rankings of function values makes it insensitive to monotone
   transformations of $f$ and to small discontinuities.
-- **Alternatives.** For expensive evaluations in a few dimensions, Bayesian optimisation (see
-  <NoteLink to="hyperparameter-search">hyperparameter search</NoteLink>) makes better use of each evaluation. For
-  moderate dimensions and noisy or rugged objectives,
+- **Alternatives.** For expensive evaluations in a few dimensions, <NoteLink to="bayesian-optimisation">Bayesian
+  optimisation</NoteLink> (see <NoteLink to="hyperparameter-search">hyperparameter search</NoteLink>) makes better use
+  of each evaluation. For moderate dimensions and noisy or rugged objectives,
   <NoteLink to="evolution-strategies-and-covariance-matrix-adaptation">covariance matrix adaptation evolution strategy
   (CMA-ES)</NoteLink> is more reliable.

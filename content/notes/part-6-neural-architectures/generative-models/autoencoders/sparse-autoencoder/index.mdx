@@ -224,9 +224,9 @@ practice, where top-$k$ and thresholded variants have replaced the L1 penalty.
 
 ## Pitfalls
 
-- **Dead units.** A unit whose pre-activation is negative for every input gets no gradient and never recovers. Strong
-  penalties, small $k$ and wide codes produce more of them. Common remedies re-initialise dead units on badly
-  reconstructed inputs.
+- **<NoteLink to="activation-functions">Dead units</NoteLink>.** A unit whose pre-activation is negative for every input
+  gets no gradient and never recovers. Strong penalties, small $k$ and wide codes produce more of them. Common remedies
+  re-initialise dead units on badly reconstructed inputs.
 - **Shrinkage.** Under the L1 penalty every active code value is biased low by about $\lambda/2$, so a sparse code that
   looks right still reconstructs the input too small.
 - **The decoder-norm loophole.** An L1 penalty on the code without normalised decoder columns is minimised by shrinking

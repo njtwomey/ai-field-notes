@@ -107,7 +107,8 @@ One multiply-add per parameter per step, the same as the L2 gradient term.
 ## Trade-offs
 
 - **Which parameters to decay.** Biases and the gains of normalisation layers have few degrees of freedom and do not
-  benefit from shrinkage towards zero. Many training recipes exclude them from decay.
+  benefit from shrinkage towards zero. Many <NoteLink to="training-deep-networks">training recipes</NoteLink> exclude
+  them from decay.
 - **Two conventions for the rate.** In the formula above the decay per step is $\eta_t\lambda$, with $\eta_t$ a
   multiplier that is 1 at the schedule's peak. Libraries such as PyTorch multiply $\lambda$ by the learning rate itself,
   so $\lambda$ values do not transfer between conventions without rescaling.

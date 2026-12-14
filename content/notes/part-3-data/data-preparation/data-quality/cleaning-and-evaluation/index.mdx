@@ -14,8 +14,9 @@ updated: 2026-10-11
 import { CleaningEvaluationFlowExplorer } from './CleaningEvaluationFlowExplorer'
 
 <Definition>
-Let $\mathcal{D} = (\Xmat, \yvec)$ denote a dataset, and let $\mathcal{T}_\theta$ denote a parameterized data cleaning
-pipeline (encompassing type coercion, unit standardisation, outlier clipping, and missing value imputation).
+Let $\mathcal{D} = (\Xmat, \yvec)$ denote a dataset, and let $\mathcal{T}_\theta$ denote a parameterized
+data cleaning pipeline (encompassing type coercion, unit
+standardisation, outlier clipping, and missing value imputation).
 
 **Cleaning and evaluation** governs the methodological coupling between data cleaning and model assessment. A
 statistically valid data cleaning pipeline satisfies two fundamental invariants:
@@ -34,7 +35,7 @@ statistically valid data cleaning pipeline satisfies two fundamental invariants:
 ## Cleaning training and test data
 
 A critical methodological boundary separates how data scientists must treat **labels** versus **features** when cleaning
-test sets:
+<NoteLink to="test-sets">test sets</NoteLink>:
 
 ### 1. Cleaning labels
 Auditing, cleaning, and repairing ground-truth target labels $\yvec_{\text{test}}$ in evaluation sets is entirely
@@ -62,18 +63,19 @@ the production serving pipeline <Cite id="polyzotis2018" /> <Cite id="pedregosa2
 | **Online Serving** | Live payload $\mathbf{x}_{\text{query}}$ | **Transform Strictly:** Applies frozen parameters $\hat{\boldsymbol{\theta}}$ without updating state | None (evaluates live input) | Cleaned feature vector evaluated by model weights |
 
 If an imputation pipeline replaces missing numerical values with training medians, or an outlier clipper truncates
-values exceeding the 99th percentile, the exact same frozen rules must transform live incoming JSON payloads before they
-reach the model weights. If the serving tier bypasses these transformations, the model suffers from immediate
-training-serving skew.
+values exceeding the 99th percentile, the exact same frozen rules must transform live incoming <Gloss name="json" />
+payloads before they reach the model weights. If the serving tier bypasses these transformations, the model suffers from
+immediate <NoteLink to="data-validation">training-serving skew</NoteLink>.
 
 ## Judging a cleaning fix by validation error
 
 Data cleaning interventions are not neutral cosmetic enhancements: **they are inductive modeling decisions and
 hyperparameters**.
 
-Whether a cleaning step (such as removing suspected outliers, imputing via random forests, or clustering categorical
-levels) is beneficial cannot be decided by inspecting data cleanliness alone. A cleaning fix must be evaluated
-empirically by its impact on downstream generalization error on a held-out raw validation set:
+Whether a cleaning step (such as removing suspected outliers, imputing via <NoteLink to="random-forest">random
+forests</NoteLink>, or clustering categorical levels) is beneficial cannot be decided by inspecting data cleanliness
+alone. A cleaning fix must be evaluated empirically by its impact on downstream generalization error on a held-out raw
+<NoteLink to="train-validation-and-test-splits">validation set</NoteLink>:
 
 $$
 \Delta \mathcal{L}_{\text{val}} = \mathcal{L}\left(\mathcal{M}\left(\mathcal{T}\left(\mathcal{D}_{\text{train}}\right)\right), \mathcal{D}_{\text{val}}\right) - \mathcal{L}\left(\mathcal{M}\left(\mathcal{D}_{\text{train}}\right), \mathcal{D}_{\text{val}}\right).
@@ -89,16 +91,16 @@ In many empirical settings, seemingly "obvious" cleaning steps degrade downstrea
 - **Over-zealous deduplication:** Deleting duplicate click events eliminates natural behavioral frequency signals that
   downstream tree models rely on to estimate conversion probabilities.
 - **Imputing structured missingness:** Imputing missing values with synthetic predictions can obscure informative
-  missingness patterns that algorithms like XGBoost natively exploit.
+  missingness patterns that algorithms like <Gloss name="xgboost" /> natively exploit.
 
 <CleaningEvaluationFlowExplorer />
 
 ## Pitfalls
 
 - **Global pre-processing before splitting (Cleaning Leakage):** Computing imputation medians, outlier fences, or
-  frequency encodings across the combined dataset before train-test partitioning leaks test-set statistics into training
-  representations. All estimators must be encapsulated inside a strict pipeline object (e.g. `scikit-learn` `Pipeline`)
-  fit strictly on training folds.
+  <NoteLink to="count-and-frequency-encoding">frequency encodings</NoteLink> across the combined dataset before
+  train-test partitioning leaks test-set statistics into training representations. All estimators must be encapsulated
+  inside a strict pipeline object (e.g. `scikit-learn` `Pipeline`) fit strictly on training folds.
 - **Deleting noisy records from the test set:** Dropping difficult or incomplete rows from the test set inflates
   reported test metrics (e.g. boosting nominal accuracy from 80% to 95%) while blinding engineering teams to live
   production failure modes.

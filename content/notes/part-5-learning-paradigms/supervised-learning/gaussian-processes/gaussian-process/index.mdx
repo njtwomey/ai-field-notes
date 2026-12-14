@@ -169,9 +169,10 @@ prediction costs $O(N)$ for the mean and $O(N^2)$ for the variance, through $\vv
 $\var = k(\xvec_*, \xvec_*) - \vvec^\top\vvec$. The same factor gives the log
 <NoteLink to="law-of-total-probability">marginal likelihood</NoteLink>, which is used to set the kernel's
 hyperparameters $\ell$, $\sigma_f$ and $\sigma_n$ (see
-<NoteLink to="gaussian-process-hyperparameter-learning">hyperparameter learning</NoteLink>). The cubic cost limits exact
-inference to tens of thousands of points. <NoteLink to="sparse-gaussian-processes">Sparse Gaussian processes</NoteLink>
-based on inducing points reduce it to $O(NM^2)$ for $M$ inducing points.
+<NoteLink to="gaussian-process-hyperparameter-learning">hyperparameter learning</NoteLink>). The cubic cost limits
+<NoteLink to="exact-inference">exact inference</NoteLink> to tens of thousands of points.
+<NoteLink to="sparse-gaussian-processes">Sparse Gaussian processes</NoteLink> based on inducing points reduce it to
+$O(NM^2)$ for $M$ inducing points.
 
 ## Assumptions
 

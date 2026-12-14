@@ -156,7 +156,7 @@ differ by 1%.
 
 One fit and one trace per candidate $\lambda$. For ridge regression one singular value decomposition of the design,
 $O(np^2)$ for $n \ge p$, gives the residuals and the trace at every $\lambda$ in $O(np)$ each. For smoothing splines and
-P-splines the trace comes from banded linear algebra.
+P-splines the trace comes from banded <NoteLink to="linear-algebra">linear algebra</NoteLink>.
 
 ## Trade-offs
 
@@ -166,10 +166,10 @@ P-splines the trace comes from banded linear algebra.
 - **Against $C_p$ and SURE.** GCV needs no estimate of the noise variance. $C_p$ and
   <NoteLink to="steins-unbiased-risk-estimate">Stein's unbiased risk estimate</NoteLink> are unbiased for the risk when
   $\sigma^2$ is known, and GCV only approximately so.
-- **Against marginal likelihood.** For smoothing parameters of additive models, restricted maximum likelihood is
-  often preferred because its criterion is smoother and less prone to undersmoothing (see
-  <NoteLink to="additive-model-smoothing-parameter-selection">additive-model smoothing-parameter selection</NoteLink>)
-  <Cite id="wood2017" />.
+- **Against <NoteLink to="marginal-likelihood-and-bayesian-occams-razor">marginal likelihood</NoteLink>.** For smoothing
+  parameters of additive models, restricted maximum likelihood is often preferred because its criterion is smoother and
+  less prone to undersmoothing (see <NoteLink to="additive-model-smoothing-parameter-selection">additive-model
+  smoothing-parameter selection</NoteLink>) <Cite id="wood2017" />.
 - **Only for linear smoothers** in this form. Generalised linear and additive models use a version with the deviance in
   place of the residual sum of squares <Cite id="wood2017" />.
 

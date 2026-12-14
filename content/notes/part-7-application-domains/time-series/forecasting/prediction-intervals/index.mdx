@@ -28,9 +28,9 @@ narrower.
 
 ## Analytic intervals for linear models
 
-Many forecasting models, including <Gloss name="arima" /> and linear exponential smoothing, can be written with future
-values as a linear function of future shocks. If the shocks $\varepsilon_t$ are independent with variance $\sigma^2$,
-the $h$-step forecast error has the form
+Many forecasting models, including <Gloss name="arima" /> and linear <NoteLink to="exponential-smoothing">exponential
+smoothing</NoteLink>, can be written with future values as a linear function of future shocks. If the shocks
+$\varepsilon_t$ are independent with variance $\sigma^2$, the $h$-step forecast error has the form
 
 $$
 y_{T+h} - \hat y_{T+h \mid T} = \sum_{j=0}^{h-1} \psi_j\varepsilon_{T+h-j}, \qquad \psi_0 = 1,
@@ -99,10 +99,10 @@ occupy each of the $n + 1$ rank positions, ignoring ties. The new value falls in
 $s_{n+1} \le s_{(k)}$, which happens when its rank among all $n + 1$ scores is at most $k$. That has probability at
 least $k/(n + 1) \ge 1 - \alpha$.
 
-Time series are not exchangeable: errors are autocorrelated, and their scale drifts. The guarantee then holds only
-approximately. Practical versions calibrate separately for each horizon on rolling-origin errors from
-<NoteLink to="time-series-cross-validation">time-series cross-validation</NoteLink>, and use recent errors or
-weighting to track changes in scale.
+<NoteLink to="time-series">Time series</NoteLink> are not exchangeable: errors are autocorrelated, and their scale
+drifts. The guarantee then holds only approximately. Practical versions calibrate separately for each horizon on
+rolling-origin errors from <NoteLink to="time-series-cross-validation">time-series cross-validation</NoteLink>, and use
+recent errors or weighting to track changes in scale.
 
 ## Worked example
 

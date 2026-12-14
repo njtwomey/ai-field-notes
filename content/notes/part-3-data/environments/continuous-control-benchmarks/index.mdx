@@ -14,9 +14,9 @@ updated: 2026-10-11
 import { ContinuousControlVisualizer } from './ContinuousControlVisualizer'
 
 <Definition>
-A **continuous control benchmark** is a simulated physical system formulated as a Markov Decision Process
-$\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma \rangle$ defined over continuous
-vector spaces:
+A **continuous control benchmark** is a simulated physical system formulated as a <Gloss name="mdp">Markov Decision
+Process</Gloss> $\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma \rangle$ defined over
+continuous vector spaces:
 
 $$
 \mathcal{S} \subseteq \mathbb{R}^D, \quad \mathcal{A} = [-1, 1]^M,
@@ -28,14 +28,15 @@ as MuJoCo <Cite id="todorov2012" />. Control actions represent normalized motor 
 
 ## What these environments test
 
-Continuous control tasks represent the primary testbed for deep actor-critic architectures (such as PPO
-<Cite id="schulman2017" />, SAC <Cite id="haarnoja2018" />, and DDPG <Cite id="lillicrap2016" />):
+Continuous control tasks represent the primary testbed for deep actor-critic architectures (such as <Gloss name="ppo" />
+<Cite id="schulman2017" />, <Gloss name="sac" /> <Cite id="haarnoja2018" />, and <Gloss name="ddpg" />
+<Cite id="lillicrap2016" />):
 
 1. **Continuous action spaces**: Discretizing an $M=8$ dimensional action space into $10$ bins per joint yields $10^8$
    discrete combinations, causing a catastrophic combinatorial explosion. Continuous algorithms must optimize
    parameterised probability distributions
    $\pi_\theta(\mathbf{a} \mid \mathbf{s}) = \mathcal{N}(\boldsymbol{\mu}_\theta(\mathbf{s}), \boldsymbol{\Sigma}_\theta(\mathbf{s}))$
-   via policy gradient theorems.
+   via <NoteLink to="policy-gradient-theorem">policy gradient theorems</NoteLink>.
 2. **Contact discontinuities**: Rigid-body collisions, stick-slip friction, and impact forces produce non-smooth,
    non-differentiable dynamics, challenging gradient-based trajectory optimization and model-based RL.
 3. **Multi-objective reward trade-offs**: Locomotion tasks require maximizing forward velocity while penalizing actuator
@@ -71,7 +72,7 @@ Developed by Tassa et al., the DeepMind Control Suite provides a standardized, m
 - Features unit-scaled rewards ($r_t \in [0, 1]$) with smooth bell-shaped reward profiles that eliminate heuristic
   reward clipping.
 - Provides consistent observation formats, allowing benchmarks to run directly from physical states or high-dimensional
-  camera pixel arrays ($64 \times 64$ RGB images) for visual reinforcement learning.
+  camera pixel arrays ($64 \times 64$ RGB images) for visual <Gloss name="rl">reinforcement learning</Gloss>.
 
 ### Robotic manipulation suites
 - **Meta-World**: 50 distinct robotic manipulation tasks using a simulated Sawyer arm (pushing, drawer opening, button
@@ -117,5 +118,5 @@ for _ in range(1000):
    unmodeled joint backlash, motor friction hysteresis, latency jitter, and uncalibrated mass distributions.
    Transferring policies requires extensive domain randomization of physical parameters.
 3. **Observation dimension asymmetry**: Models that excel at state-based continuous control ($D \le 30$) degrade
-   significantly when trained end-to-end from raw pixels, conflating control failure with representation learning
-   bottlenecks.
+   significantly when trained end-to-end from raw pixels, conflating control failure with
+   <NoteLink to="representation-learning">representation learning</NoteLink> bottlenecks.

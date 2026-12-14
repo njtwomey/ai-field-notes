@@ -20,12 +20,12 @@ information that censored units carry <Cite id="kalbfleisch2002" />.
 
 ## What it is for
 
-Time-to-event questions are common in applied machine learning: when a customer will churn, when a component will fail,
-how long a patient will survive a treatment, how long a user stays in a session. Treating these as regression on the
-observed times, or as classification with a fixed horizon, either drops the censored units or mislabels them, and both
-bias the result. Survival models use every unit correctly. The hazard function also connects to point processes and to
-<NoteLink to="change-point-detection">change-point detection</NoteLink>, where it gives the
-probability that the current regime ends at each step.
+Time-to-event questions are common in <NoteLink to="machine-learning-in-practice">applied machine learning</NoteLink>:
+when a customer will churn, when a component will fail, how long a patient will survive a treatment, how long a user
+stays in a session. Treating these as regression on the observed times, or as classification with a fixed horizon,
+either drops the censored units or mislabels them, and both bias the result. Survival models use every unit correctly.
+The hazard function also connects to point processes and to <NoteLink to="change-point-detection">change-point
+detection</NoteLink>, where it gives the probability that the current regime ends at each step.
 
 ## Main ideas
 

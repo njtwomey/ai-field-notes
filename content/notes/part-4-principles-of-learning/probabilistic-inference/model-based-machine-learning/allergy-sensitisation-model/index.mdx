@@ -28,9 +28,10 @@ parameters in the second figure are illustrative, not the study's estimates.
 <Definition>
 Child $n$ has, for each allergen $a$ and age $t \in \{1, 3, 5, 8\}$, a binary sensitisation state $s_{nat}$. The states
 form a <NoteLink to="markov-chain">Markov chain</NoteLink> over ages with probabilities of initial sensitisation, gain
-and retention. Skin-prick and IgE tests observe each state with test-specific error rates. A latent class $z_n$ per
-child selects which chain probabilities apply. Inference returns the posterior over each child's class and states, and
-the class-specific probabilities <Cite id="winn2023asthma" />.
+and retention. Skin-prick and IgE tests observe each state with test-specific
+<NoteLink to="accuracy-and-balanced-accuracy">error rates</NoteLink>. A latent class $z_n$ per child selects which chain
+probabilities apply. Inference returns the posterior over each child's class and states, and the class-specific
+probabilities <Cite id="winn2023asthma" />.
 </Definition>
 
 ## The problem

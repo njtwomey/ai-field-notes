@@ -71,10 +71,10 @@ $$
 F(\vvec) = -\bvec^\top\vvec - \sum_{j=1}^H \log\paren{1 + e^{c_j + \wvec_j^\top\vvec}},
 $$
 
-which costs $O(VH)$ to compute. The marginal is a product of one factor per hidden unit, a **product of experts**: each
-hidden unit raises the probability of the visible vectors that match its weight vector, and a vector is likely only if
-many experts approve of it. $Z$ still sums over $2^V$ visible vectors or $2^H$ hidden vectors and is intractable when
-both layers are large.
+which costs $O(VH)$ to compute. The marginal is a product of one factor per hidden unit, a
+**<NoteLink to="composing-energy-based-models">product of experts</NoteLink>**: each hidden unit raises the probability
+of the visible vectors that match its weight vector, and a vector is likely only if many experts approve of it. $Z$
+still sums over $2^V$ visible vectors or $2^H$ hidden vectors and is intractable when both layers are large.
 
 ## The likelihood gradient
 

@@ -15,16 +15,18 @@ import { BaselineProbesVisualizer } from './BaselineProbesVisualizer'
 
 <Definition>
 A baseline probe is a minimal, transparent statistical model—such as a majority-class classifier, single-variable
-decision stump, or unregularized linear regression—deployed early in exploratory data analysis not to achieve peak
-benchmark accuracy, but to function as an active diagnostic instrument that exposes target leakage, label corruption,
-and trivial shortcuts in the data.
+decision stump, or unregularized <NoteLink to="linear-regression">linear regression</NoteLink>—deployed early in
+<NoteLink to="exploratory-data-analysis">exploratory data analysis</NoteLink> not to achieve peak benchmark accuracy,
+but to function as an active diagnostic instrument that exposes <NoteLink to="data-leakage">target leakage</NoteLink>,
+label corruption, and trivial shortcuts in the data.
 </Definition>
 
 In exploratory data analysis, passive visualizations (histograms, scatter matrices) struggle to detect multivariate
 dependencies and subtle information leakage across hundreds of columns <Cite id="tukey1977" />. Fitting a trivial model
-acts like a sonar probe pinging the dataset: when a 1-variable decision tree achieves $99.8\%$ accuracy, or a linear
-regressor learns on randomly shuffled labels, the failure is not in the algorithm—it reveals fatal structural flaws in
-the data collection pipeline <Cite id="zhang2017" />.
+acts like a sonar probe pinging the dataset: when a 1-variable <NoteLink to="decision-tree">decision tree</NoteLink>
+achieves $99.8\%$ accuracy, or a linear regressor learns on randomly shuffled labels, the failure is not in the
+algorithm—it reveals fatal structural flaws in the <NoteLink to="data-collection">data collection</NoteLink> pipeline
+<Cite id="zhang2017" />.
 
 <BaselineProbesVisualizer />
 
@@ -35,14 +37,14 @@ reference baselines:
 1. **The Dummy Baseline:** Always predicting the majority class (classification) or the empirical target mean
    (regression). This sets the absolute floor of performance: any candidate model failing to beat the majority class
    baseline provides negative utility.
-2. **The Linear / Logistic Baseline:** A simple ridge regression or logistic model. Linear coefficients reveal feature
-   signs and relative scale sensitivities.
+2. **The Linear / Logistic Baseline:** A simple <NoteLink to="ridge-regression">ridge regression</NoteLink> or logistic
+   model. Linear coefficients reveal feature signs and relative scale sensitivities.
 3. **The Shallow Tree Baseline:** A depth-3 decision tree. Tree splits expose non-linear threshold discontinuities and
    dominant interaction pairs.
 
 If the performance difference between a single decision tree and an ensemble of 500 boosted trees is under $0.5\%$, the
-predictive problem is dominated by a few linear features; investing weeks in neural architecture search will yield
-negligible marginal returns.
+predictive problem is dominated by a few linear features; investing weeks in <Gloss name="nas">neural architecture
+search</Gloss> will yield negligible marginal returns.
 
 ## Residual review
 
@@ -56,7 +58,8 @@ $$
 Plotting the residuals $e_i = y_i - \hat{y}_i$ against predicted values $\hat{y}_i$ and individual input features $x_i$
 acts as a sensitive diagnostic:
 - **Heteroskedasticity (Fanning Out):** Residual variance increasing systematically with $\hat{y}$ indicates
-  multiplicative error or log-normal targets requiring log transforms ($y \to \log y$).
+  multiplicative error or log-normal targets requiring <NoteLink to="power-transforms">log transforms</NoteLink>
+  ($y \to \log y$).
 - **Non-Linear Curvature:** A parabolic or sinusoidal U-shape in the residual plot indicates omitted polynomial terms or
   threshold effects that the linear baseline failed to capture.
 - **Isolated Extreme Residuals:** Individual points with colossal residual errors ($|e_i| \gg 4\sigma$) highlight data
@@ -66,8 +69,8 @@ acts as a sensitive diagnostic:
 
 A profound sanity check introduced by Chiyuan Zhang and colleagues is the **shuffled-label permutation test**
 <Cite id="zhang2017" />:
-1. Randomly permute the target vector $y$ across training rows, destroying all true causal and statistical associations
-   between features $X$ and labels $y$.
+1. Randomly permute the target vector $y$ across training rows, destroying all true causal and
+   <NoteLink to="dependence-measures">statistical associations</NoteLink> between features $X$ and labels $y$.
 2. Fit the baseline model on this noise dataset.
 3. Evaluate the fitted model on held-out validation rows (whose labels are also permuted).
 
@@ -96,7 +99,8 @@ Ranking features by their standalone validation performance reveals two critical
    - An `invoice_disputed_flag` populated by customer support after a payment failed.
    - A sequential transaction ID assigned chronologically after fraud was confirmed.
 2. **Zero-Signal Columns:** Features that achieve performance strictly equal to or worse than random guessing across all
-   evaluation metrics. These columns can be pruned immediately, reducing dimensionality and noise.
+   <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>. These columns can be pruned immediately, reducing
+   dimensionality and noise.
 
 ## Pitfalls
 

@@ -36,8 +36,9 @@ Training on an observed class, and scoring one, cost one dot product per node on
 
 A flat softmax over $V$ classes needs its normaliser $Z(\hvec) = \sum_{v \in \Vcal} e^{\uvec_v^\tr\hvec}$, and the
 normaliser needs every class. The gradient of $-\log \pr(w \mid \hvec)$ touches every output vector $\uvec_v$, even
-though one class was observed. For a neural language model over a word vocabulary, $V$ is $10^4$ to $10^6$ and the
-model under the head is shallow, so that sum is the training cost <Cite id="bengio2003" />.
+though one class was observed. For a <NoteLink to="neural-language-model">neural language model</NoteLink> over a word
+vocabulary, $V$ is $10^4$ to $10^6$ and the model under the head is shallow, so that sum is the training cost
+<Cite id="bengio2003" />.
 
 The observation behind the technique is that a normalised distribution over $V$ outcomes can be built from $V - 1$
 normalised distributions over two outcomes. Each of those is one logistic function, and a leaf needs only the ones on
@@ -73,8 +74,8 @@ because $\sigma(z) + \sigma(-z) = 1$. Induction up to the root gives $\sum_{w \i
 Nothing in that argument constrains $\vvec_n$, so the tree defines a proper distribution for any parameters. This is
 what separates structure from the other two families: there is no estimator, no bias and no variance. What changes is
 the set of distributions the model can represent. A flat softmax can represent any distribution over $\Vcal$; a tree
-with fixed structure can too, given enough capacity per node, but the parameters it reaches by gradient descent are
-tied to the tree's shape.
+with fixed structure can too, given enough capacity per node, but the parameters it reaches by
+<NoteLink to="gradient-descent">gradient descent</NoteLink> are tied to the tree's shape.
 
 ### The gradient touches one path
 
@@ -128,9 +129,9 @@ perplexity over the vocabulary, gives the technique's advantage back.
   pretrained vectors, or from a hand-made hierarchy such as WordNet <Cite id="morin2005" />, and not learned with the
   weights. Frequency trees minimise cost; semantically coherent trees fit better. word2vec used Huffman because it
   wanted the embeddings, not the distribution <Cite id="mikolov2013" />.
-- **Hardware dislikes it.** A path is a sequence of small matrix-vector products with data-dependent shapes, which uses
-  a GPU poorly, while a flat head is one large matrix product. That is why the shallow, few-block variants survived and
-  deep trees did not <Cite id="grave2017" />.
+- **Hardware dislikes it.** A path is a sequence of small <NoteLink to="matrix-vector-product">matrix-vector
+  products</NoteLink> with data-dependent shapes, which uses a GPU poorly, while a flat head is one large matrix
+  product. That is why the shallow, few-block variants survived and deep trees did not <Cite id="grave2017" />.
 - **It commits the model.** <NoteLink to="sampled-softmax-and-negative-sampling">Sampling the denominator</NoteLink>
   and <NoteLink to="self-normalisation">self-normalisation</NoteLink> leave a flat softmax in place, so the trained
   weights can be scored exactly afterwards. A tree cannot be unwound into a flat softmax.

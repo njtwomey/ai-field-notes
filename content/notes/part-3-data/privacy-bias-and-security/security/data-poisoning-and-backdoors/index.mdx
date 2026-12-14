@@ -80,9 +80,10 @@ Triggers take diverse forms across modalities:
 
 ## Poisoning web-scale collections
 
-Modern foundation models rely on multi-terabyte web crawls (such as Common Crawl, LAION, and Wikipedia dumps). Nicholas
-Carlini et al. <Cite id="carlini2023poisoning" /> demonstrated that web-scale data ingestion introduces structural
-vulnerabilities that make poisoning economically and operationally practical:
+Modern <NoteLink to="foundation-models">foundation models</NoteLink> rely on multi-terabyte web crawls (such as
+<NoteLink to="language-model-corpora">Common Crawl</NoteLink>, LAION, and Wikipedia dumps). Nicholas Carlini et al.
+<Cite id="carlini2023poisoning" /> demonstrated that web-scale data ingestion introduces structural vulnerabilities that
+make poisoning economically and operationally practical:
 
 1. **Split-view poisoning via expired domains:** Web scrape registries store URL pointers rather than raw image or
    document bytes. When web domains expire, an adversary can purchase them for minimal cost (often under 100 USD), host
@@ -92,27 +93,29 @@ vulnerabilities that make poisoning economically and operationally practical:
    Wikipedia or GitHub. Adversaries can inject malicious edits or trigger-bearing commits moments before the snapshot
    occurs, ensuring ingestion before community moderators revert the vandalized edits.
 3. **Low poisoning threshold:** Carlini et al. proved that controlling as little as $0.001\%$ to $0.01\%$ of web-scale
-   datasets is sufficient to implant persistent backdoors in state-of-the-art vision and language models.
+   datasets is sufficient to implant persistent backdoors in state-of-the-art vision and
+   <Gloss name="language-model">language models</Gloss>.
 
 ## Provenance checks
 
-Defending against data poisoning requires securing the data pipeline through cryptographic provenance, anomaly
-filtering, and robust training:
+Defending against data poisoning requires securing the data pipeline
+through cryptographic provenance, anomaly filtering, and robust training:
 
 1. **Cryptographic provenance & digest verification**: Pin dataset artifacts with SHA-256 checksums and verified
    signatures (e.g., TUF or Sigstore) to prevent in-transit tampering.
-2. **Latent anomaly screening**: Audit representation geometry via spectral signatures and activation clustering (SVD)
-   to flag clustered backdoor triggers.
-3. **Certified robust optimization**: Apply sample-level gradient clipping and calibrated noise (DP-SGD) to
-   mathematically bound individual sample influence during training.
+2. **Latent anomaly screening**: Audit representation geometry via spectral signatures and activation clustering
+   (<Gloss name="svd" />) to flag clustered backdoor triggers.
+3. **Certified robust optimization**: Apply sample-level <NoteLink to="gradient-clipping">gradient clipping</NoteLink>
+   and calibrated noise (<Gloss name="dp-sgd" />) to mathematically bound individual sample influence during training.
 
 - **Cryptographic hashes and immutable manifests:** Pinning dataset snapshots with SHA-256 digests and signed
   cryptographic provenance manifests (such as TUF or Sigstore) prevents man-in-the-middle payload substitutions.
 - **Spectral signatures and representation auditing:** In deep representation space, backdoored samples often cluster
   into distinct sub-clusters due to the dominant trigger representation. Screening intermediate activations via singular
   value decomposition (SVD) isolates poisoned clusters.
-- **Differential privacy (DP-SGD):** Training with sample-level gradient clipping and calibrated Gaussian noise provably
-  bounds the influence of any single training sample on the parameter vector, suppressing backdoor formation.
+- **<Gloss name="differential-privacy">Differential privacy</Gloss> (DP-SGD):** Training with sample-level gradient
+  clipping and calibrated Gaussian noise provably bounds the influence of any single training sample on the parameter
+  vector, suppressing backdoor formation.
 
 ## Pitfalls
 
@@ -121,6 +124,7 @@ filtering, and robust training:
 - **Assuming human inspection detects poisons:** Clean-label attacks <Cite id="shafahi2018" /> leave semantic labels
   intact, while web-scale datasets are too massive for manual audit.
 - **Unverified fine-tuning corpora:** Pre-training a foundation model on clean data does not insulate it from backdoors
-  if downstream instruction-tuning or RLHF preference datasets are compromised.
+  if downstream instruction-tuning or <Gloss name="rlhf" /> <NoteLink to="instruction-and-preference-data">preference
+  datasets</NoteLink> are compromised.
 - **Static hash registries without dynamic monitoring:** Hashing external URLs verifies transport integrity but fails if
   the remote server hosting the file was compromised prior to hash creation.

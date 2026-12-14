@@ -41,12 +41,12 @@ The same structure appears in several models.
 - **<Gloss name="irt">Item response theory</Gloss>.** A test answer combines a student's ability with a question's
   difficulty through a logistic link. Positions or contexts play the role of questions, with propensity as difficulty.
   IRT is a rank-1 matrix factorisation, so propensity models are low-rank factorisations too.
-- **Product of experts.** One expert models the probability of exposure, another the preference given exposure, and
-  they multiply.
+- **<NoteLink to="composing-energy-based-models">Product of experts</NoteLink>.** One expert models the probability of
+  exposure, another the preference given exposure, and they multiply.
 - **Zero-inflated models.** One process decides whether an event can happen, another its value if it can. Propensity is
   the first process.
-- **Survival analysis.** In a cascade of attention, reaching rank $k$ means surviving the ranks above. See
-  <NoteLink to="click-models">click models</NoteLink>.
+- **<NoteLink to="survival-analysis">Survival analysis</NoteLink>.** In a cascade of attention, reaching rank $k$ means
+  surviving the ranks above. See <NoteLink to="click-models">click models</NoteLink>.
 - **<Gloss name="multi-task-learning">Multi-task learning</Gloss>, embeddings and attention.** Shared layers learn
   preference common to several behaviours while task heads learn channel-specific observation; position, device and
   context can enter as learned embeddings; and propensity acts like a soft attention mask that lets more or less
@@ -114,7 +114,7 @@ and shift when a banner or carousel is added. Item exposure drifts as the catalo
 peaks at holidays. Most work estimates static curves. Time-varying estimation is comparatively unexplored and remains an
 open area. Its methods include smoothing weekly estimates, <Gloss name="state-space-model">state-space models</Gloss>
 such as the <NoteLink to="kalman-filter">Kalman filter</NoteLink>, hierarchical Bayesian models with time-varying
-parameters, and sequence models.
+parameters, and <NoteLink to="sequence-models">sequence models</NoteLink>.
 
 ## Pitfalls
 

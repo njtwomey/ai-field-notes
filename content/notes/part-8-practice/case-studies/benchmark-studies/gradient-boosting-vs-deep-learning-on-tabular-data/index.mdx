@@ -56,8 +56,9 @@ binarised and balanced, and <NoteLink to="categorical-encoding">high-cardinality
 dropped. The 45 datasets formed four overlapping benchmarks: 15 classification and 19 regression tasks with numerical
 features only, and 7 classification and 14 regression tasks with categorical features too. The counts sum to 55 because
 a dataset with categorical features could also enter a numerical benchmark with those features removed. Each model was
-tuned by random search, and the result was recorded as a function of the number of search iterations, averaged over 15
-random orderings of the search. This measures how good each model is after a given tuning effort, not only at its best.
+tuned by <NoteLink to="random-search">random search</NoteLink>, and the result was recorded as a function of the number
+of search iterations, averaged over 15 random orderings of the search. This measures how good each model is after a
+given tuning effort, not only at its best.
 
 **Shwartz-Ziv and Armon** asked whether deep models proposed for tabular data work outside the datasets in their own
 papers <Cite id="shwartzziv2022" />. They took TabNet, NODE and DNF-Net, each with the three datasets from its paper, a

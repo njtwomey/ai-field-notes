@@ -20,12 +20,13 @@ associations.
 
 ## What these datasets measure
 
-Knowledge graph benchmarks evaluate multi-relational reasoning and knowledge completion algorithms:
+Knowledge graph benchmarks evaluate multi-relational reasoning and
+knowledge completion algorithms:
 
 - **Link Prediction / Entity Ranking:** Given an incomplete query $(h, r, ?)$ or $(?, r, t)$, ranking all candidate
-  entities $e \in \mathcal{E}$ according to their predicted likelihood. Evaluated using Mean Reciprocal Rank (MRR) and
-  Hits@$K$ (typically Hits@1, Hits@3, and Hits@10) under the **filtered setting** (removing other known valid true
-  triples from the candidate pool during evaluation).
+  entities $e \in \mathcal{E}$ according to their predicted likelihood. Evaluated using <Gloss name="mrr">Mean
+  Reciprocal Rank (MRR)</Gloss> and Hits@$K$ (typically Hits@1, Hits@3, and Hits@10) under the **filtered setting**
+  (removing other known valid true triples from the candidate pool during evaluation).
 - **Relation Prediction:** Given an entity pair $(h, ?, t)$, predicting the semantic relation type connecting them.
 - **Relational Pattern Modeling:** Benchmarking an embedding model's algebraic ability to express core logical patterns:
   - *Symmetry / Antisymmetry:* $r(h, t) \implies r(t, h)$ (e.g., `spouse_of`) vs. $r(h, t) \implies \neg r(t, h)$ (e.g.,
@@ -92,12 +93,13 @@ Derived from the YAGO (Yet Another Great Ontology) project:
 
 ### Wikidata5M
 
-Introduced to scale knowledge graph representation learning from closed entity IDs to open web scale:
+Introduced to scale knowledge graph representation learning from closed entity
+IDs to open web scale:
 - **Web-Scale Magnitude:** Encompasses 4.59 million entities, 822 relation types, and over 20 million relational triples
   extracted from live Wikidata dumps.
 - **Inductive Text Grounding:** Pairs every entity with its corresponding Wikipedia introductory text paragraph,
-  allowing multimodal text-graph models (like SimKGC) to embed newly added entities zero-shot via bi-encoder language
-  models.
+  allowing multimodal text-graph models (like SimKGC) to embed newly added entities zero-shot via bi-encoder
+  <Gloss name="language-model">language models</Gloss>.
 
 ---
 

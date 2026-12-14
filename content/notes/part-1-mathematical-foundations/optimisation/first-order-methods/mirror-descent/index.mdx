@@ -99,7 +99,7 @@ loses it, and the point stays on the simplex. A Euclidean step of the same size,
 - **Zero weights are permanent.** Multiplicative updates never revive a coordinate that reaches exactly zero. Start from
   a point with all coordinates positive.
 - **<NoteLink to="online-learning">Online learning</NoteLink>.** The same update, applied to a sequence of loss vectors,
-  is the Hedge algorithm for prediction with expert advice. Its regret after $K$ rounds is of order $\sqrt{K\log n}$:
-  the rate above multiplied by $K$.
+  is the Hedge algorithm for <NoteLink to="prediction-with-expert-advice">prediction with expert advice</NoteLink>. Its
+  regret after $K$ rounds is of order $\sqrt{K\log n}$: the rate above multiplied by $K$.
 - **Adaptive methods.** AdaGrad is mirror descent with a quadratic mirror map $\tfrac12\xvec^\top\Hmat_k\xvec$ that
   adapts to the observed gradients (see <NoteLink to="adagrad-and-rmsprop">AdaGrad and RMSProp</NoteLink>).

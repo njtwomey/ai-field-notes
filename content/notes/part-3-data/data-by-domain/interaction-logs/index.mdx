@@ -20,16 +20,18 @@ interaction data is observational: it captures actions (clicks, plays, dwell tim
 what candidate items the underlying production system chose to present (impressions, slates, ranks).
 </Definition>
 
-Modern machine learning systems in search and recommendation rely primarily on implicit user telemetry rather than
-explicit ratings. Every second, streaming pipelines ingest billions of telemetry payloads containing client-side
-interaction events. However, learning directly from raw user actions without accounting for the presentation environment
-leads to catastrophic feedback loops and rich-get-richer biases <Cite id="joachims2005clickthrough" />.
+Modern <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink> in search and recommendation rely
+primarily on implicit user telemetry rather than explicit ratings. Every second, streaming pipelines ingest billions of
+telemetry payloads containing client-side interaction events. However, learning directly from raw user actions without
+accounting for the presentation environment leads to catastrophic <NoteLink to="feedback-loops">feedback
+loops</NoteLink> and rich-get-richer biases <Cite id="joachims2005clickthrough" />.
 
 <InteractionLogsVisualizer />
 
 ## Events, impressions and outcomes
 
-Interaction data pipelines track three fundamental entities that form a directed behavioral funnel:
+Interaction data pipelines track three fundamental entities that form
+a directed behavioral funnel:
 
 1. **Impressions (Exposures):** An impression indicates that an item was not merely computed by a backend retrieval
    model, but actually rendered within the visible viewport of the user's client device. In modern web and mobile
@@ -40,8 +42,8 @@ Interaction data pipelines track three fundamental entities that form a directed
 2. **Engagement Events (Interactions):** Discrete user actions executed against an exposed item. These include clicks,
    taps, long-presses, video plays, bookmarks, and additions to shopping carts.
 3. **Downstream Outcomes:** Conversions occurring further down the funnel, such as order completions, subscriptions,
-   content completion, or subsequent returns and cancellations. Outcomes frequently exhibit delayed feedback windows
-   spanning minutes, days, or weeks.
+   content completion, or subsequent returns and cancellations. Outcomes frequently exhibit
+   <NoteLink to="delayed-and-partial-labels">delayed feedback</NoteLink> windows spanning minutes, days, or weeks.
 
 In tabular form, an atomic interaction log entry links context, decision, and response:
 
@@ -66,10 +68,11 @@ A core distinction in interaction data is between explicit and implicit behavior
 | **Distribution** | Bimodal J-curve (extreme satisfaction or extreme outrage) | Long-tailed consumption across items |
 | **Confounding** | Self-selection and voluntary response bias | Heavily confounded by UI layout, rank position, and prominence |
 
-Because implicit feedback provides no definitive negative labels, treating unclicked items as true negatives produces
-severe label noise. A user cannot click an item they never saw. To address this asymmetry, implicit matrix factorization
-and deep retrieval models assign confidence weights $c_{ui} = 1 + \alpha r_{ui}$ to positive actions while penalizing
-unobserved pairs with low baseline confidence <Cite id="hu2008implicit" />.
+Because implicit feedback provides no definitive negative labels, treating unclicked items as <Gloss name="tn">true
+negatives</Gloss> produces severe <NoteLink to="label-noise">label noise</NoteLink>. A user cannot click an item they
+never saw. To address this asymmetry, implicit matrix factorization and deep retrieval models assign confidence weights
+$c_{ui} = 1 + \alpha r_{ui}$ to positive actions while penalizing unobserved pairs with low baseline confidence
+<Cite id="hu2008implicit" />.
 
 ## Exposure and position bias
 
@@ -77,7 +80,8 @@ In any ranked list or visual grid, user visual attention decays exponentially fr
 Eye-tracking experiments demonstrate the *cascade model*: users scan items sequentially from rank 1 downward, stopping
 once an item fulfills their information need <Cite id="joachims2005clickthrough, joachims2017ultr" />.
 
-Consequently, an observed click $C_i = 1$ is the joint product of two distinct Bernoulli random variables:
+Consequently, an observed click $C_i = 1$ is the joint product of two distinct Bernoulli
+<NoteLink to="random-variable">random variables</NoteLink>:
 1. **Examination ($E_i \in \{0, 1\}$):** Did the user actually notice and visually examine the item at position $k$?
 2. **Relevance ($R_i \in \{0, 1\}$):** Conditioned on examination, did the user find the item relevant?
 
@@ -96,7 +100,7 @@ To break the feedback loop and evaluate candidate algorithms offline, modern rec
 *propensity score* under the logging policy $\pi_0$ <Cite id="swaminathan2015, joachims2017ultr" />.
 
 In bandit learning and counterfactual evaluation, the true reward of a candidate ranking policy $\pi$ is estimated using
-Inverse Propensity Scoring (IPS):
+<Gloss name="ips">Inverse Propensity Scoring (IPS)</Gloss>:
 
 $$
 \hat{V}_{\text{IPS}}(\pi) = \frac{1}{N} \sum_{i=1}^N \frac{\pi(a_i \mid x_i)}{\pi_0(a_i \mid x_i)} y_i
@@ -105,12 +109,13 @@ $$
 To make IPS estimation feasible:
 - **Common Support (Positivity):** The logging policy must have non-zero probability of selecting every viable item in
   every context: $\pi_0(a \mid x) > 0$ for all $a$ where $\pi(a \mid x) > 0$. Purely deterministic production rankers
-  make unbiased offline evaluation mathematically impossible. Production systems deliberately introduce small
-  epsilon-greedy or softmax exploration distributions to collect exploratory propensities.
+  make <NoteLink to="unbiased-offline-evaluation">unbiased offline evaluation</NoteLink> mathematically impossible.
+  Production systems deliberately introduce small epsilon-greedy or softmax exploration distributions to collect
+  exploratory propensities.
 - **Position Debiasing via Intervention:** Examination propensities $p_k = P(E=1 \mid k)$ can be estimated by running
   small randomized interventions (such as rank-swap experiments, where pairs of adjacent items are randomly swapped) or
-  via dual learning algorithms that jointly optimize an examination model and a relevance model
-  <Cite id="joachims2017ultr" />.
+  via <NoteLink to="unbiased-learning-to-rank">dual learning algorithms</NoteLink> that jointly optimize an examination
+  model and a relevance model <Cite id="joachims2017ultr" />.
 - **Propensity Clipping:** Small logging probabilities create extreme propensity weights
   $1 / \pi_0(a \mid x) \to \infty$, causing massive estimator variance. Production pipelines enforce clipped IPS:
 
@@ -118,12 +123,14 @@ $$
 w_i = \min\left(\frac{\pi(a_i \mid x_i)}{\pi_0(a_i \mid x_i)}, M\right)
 $$
 
-trading a controlled amount of asymptotic bias for dramatic variance reduction <Cite id="swaminathan2015" />.
+trading a controlled amount of asymptotic bias for dramatic <NoteLink to="variance-reduction">variance
+reduction</NoteLink> <Cite id="swaminathan2015" />.
 
 ## Sessionisation
 
-Raw clickstream telemetry arrives as an unbounded, disorganized stream of JSON beacons. *Sessionisation* is the data
-transformation process that aggregates discrete beacons into semantically coherent behavioral sessions.
+Raw clickstream telemetry arrives as an unbounded, disorganized stream of <Gloss name="json" /> beacons.
+*Sessionisation* is the data transformation process that aggregates discrete beacons into semantically coherent
+behavioral sessions.
 
 1. **Timeout Boundaries:** The classical heuristic assigns events to the same session until an inactivity gap exceeds a
    threshold—typically 30 minutes for general e-commerce and browsing, or 5 to 10 minutes for focused micro-task
@@ -141,8 +148,8 @@ $$
 S = (a_1, a_2, \dots, a_T)
 $$
 
-using self-attention layers (e.g., SASRec, BERT4Rec) to predict next-action transitions while preserving short-term
-context.
+using self-attention layers (e.g., <Gloss name="sasrec" />, <Gloss name="bert4rec" />) to predict next-action
+transitions while preserving short-term context.
 
 ## Pitfalls
 
@@ -155,7 +162,7 @@ context.
   behavioral anomaly scoring, model parameters will overfit bot browsing patterns rather than human intent.
 - **Attribution Window Mismatch:** If conversion attribution is evaluated over a 14-day window, training a model on logs
   that are only 24 hours old artificially labels recent legitimate purchasers as non-converters, injecting systematic
-  label noise into conversion rate estimators.
+  label noise into <Gloss name="cvr">conversion rate</Gloss> estimators.
 - **Feedback Loops and Catalog Starvation:** When a recommender feeds its own output logs back into model retraining
   without exploration or propensity weighting, the top 1% most exposed items accumulate an increasing share of
   impressions, starving the remaining catalog and degrading recommendation diversity.

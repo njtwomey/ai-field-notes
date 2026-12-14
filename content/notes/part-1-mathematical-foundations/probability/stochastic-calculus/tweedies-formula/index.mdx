@@ -178,8 +178,8 @@ stochastic differential equation</NoteLink> consumes the same score <Cite id="so
 ## Pitfalls
 
 - **The mean is not a sample.** $\expect[\xvec \mid \yvec]$ averages over all clean signals consistent with $\yvec$. For
-  images at high noise it is a blurry average, which is why diffusion models take many small steps instead of jumping to
-  $\hat\xvec_0$.
+  images at high noise it is a blurry average, which is why <NoteLink to="diffusion-models">diffusion models</NoteLink>
+  take many small steps instead of jumping to $\hat\xvec_0$.
 - **Noisy slopes.** In empirical Bayes the formula needs the derivative of an estimated log-density. Derivatives of
   density estimates are noisy in the tails, exactly where the largest observations sit; a smooth parametric fit, such as
   a low-degree log-polynomial, is more stable than a histogram.

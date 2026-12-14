@@ -84,8 +84,8 @@ $$
 The unary terms depend on one index each, and the pairwise terms couple every pair of indices. Minimising over
 $(i_1, \dots, i_M)$ is inference in a fully connected discrete <Gloss name="mrf">Markov random field</Gloss> with $K$
 states per variable, which is hard in general. In product quantisation the codebooks live on disjoint coordinates, every
-pairwise term is zero, and the problem separates. Babenko and Lempitsky encode with beam search over this energy
-<Cite id="babenko2014" />.
+pairwise term is zero, and the problem separates. Babenko and Lempitsky encode with <NoteLink to="beam-search">beam
+search</NoteLink> over this energy <Cite id="babenko2014" />.
 
 **LSQ** (local search quantisation) encodes by **iterated conditional modes**: repeatedly re-optimise one index with the
 others fixed, which only needs the unary term and the $M - 1$ pairwise terms for that index, with random

@@ -15,8 +15,8 @@ updated: 2026-10-12
 **Sound and music datasets** are acoustic benchmark collections capturing non-speech environmental soundscapes, everyday
 acoustic events (e.g. footsteps, sirens, breaking glass), and multi-instrumental musical performances. They formalize
 environmental sound classification (ESC), polyphonic sound event detection (SED), music information retrieval (MIR),
-automatic music transcription (AMT), and multi-stem audio source separation
-<Cite id="gemmeke2017, hawthorne2018, rafii2017" />.
+automatic music transcription (AMT), and multi-stem <NoteLink to="audio-source-separation">audio source
+separation</NoteLink> <Cite id="gemmeke2017, hawthorne2018, rafii2017" />.
 </Definition>
 
 Unlike human speech which follows discrete linguistic phonotactics, environmental and musical sounds exhibit continuous
@@ -28,12 +28,13 @@ Transformers) can parse complex acoustic scenes.
 
 ## What These Datasets Measure
 
-Sound and music benchmarks formalize several distinct signal processing and audio machine learning challenges:
+Sound and music benchmarks formalize several distinct <NoteLink to="signal-processing">signal processing</NoteLink> and
+audio machine learning challenges:
 1. **Environmental Sound Classification (ESC)**: Assigning categorical sound event labels to short audio clips,
    evaluated via top-1 accuracy (ESC-50, UrbanSound8K) <Cite id="piczak2015, salamon2014" />.
 2. **Weakly Supervised Sound Event Detection (SED)**: Multi-label classification where clips have overall tags but lack
-   frame-level onset/offset timestamps, evaluated by mean Average Precision (mAP) on hierarchical ontologies (AudioSet)
-   <Cite id="gemmeke2017" />.
+   frame-level onset/offset timestamps, evaluated by <Gloss name="mean-average-precision">mean Average Precision</Gloss>
+   (mAP) on hierarchical ontologies (AudioSet) <Cite id="gemmeke2017" />.
 3. **Automatic Music Transcription (AMT)**: Converting continuous polyphonic music waveforms into discrete symbolic MIDI
    events with precise onset timestamps, pitch values, and note velocities (MAESTRO) <Cite id="hawthorne2018" />.
 4. **Music Source Separation**: Demixing a complex stereophonic master track into isolated instrument stems (*vocals*,
@@ -65,7 +66,8 @@ Constructed by Google Research (Gemmeke et al. <Cite id="gemmeke2017" />):
   of 527 sound classes organized into mutually non-exclusive categories (*human sounds*, *animal sounds*, *musical
   instruments*, *natural sounds*, *sounds of things*).
 - **Weak Labeling**: Each 10-second clip is annotated with tags describing whether an event occurs anywhere within the
-  window, driving weakly supervised multiple-instance learning and large-scale audio foundation models.
+  window, driving weakly supervised <Gloss name="mil">multiple-instance learning</Gloss> and large-scale audio
+  <NoteLink to="foundation-models">foundation models</NoteLink>.
 
 ### ESC-50: Environmental Sound Benchmark (2015)
 
@@ -118,7 +120,8 @@ Created by Rafii et al. <Cite id="rafii2017" /> for the Signal Separation Evalua
    and a single 0.5-second bark. Models trained under global pooling can assign high attention to spurious background
    cues.
 2. **GTZAN Repetition Faults**: GTZAN suffered from documented dataset flaws: identical song fragments appearing in both
-   training and test sets, and distorted audio encodings. Modern MIR benchmarks prefer FSD50K or MAESTRO.
+   training and <NoteLink to="test-sets">test sets</NoteLink>, and distorted audio encodings. Modern MIR benchmarks
+   prefer FSD50K or MAESTRO.
 3. **Phase Incoherence in Source Separation**: Time-frequency masking on spectrograms ignores phase information,
-   requiring complex neural vocoders or complex-valued STFT networks to avoid phase cancellation artifacts upon inverse
-   STFT reconstruction.
+   requiring complex neural vocoders or complex-valued <Gloss name="stft" /> networks to avoid phase cancellation
+   artifacts upon inverse STFT reconstruction.

@@ -111,10 +111,10 @@ manageable.
   rows and the positive rows on their path. The counts $(n, n^+)$ of every conjunction are read from the tree without
   scanning the data again, so any count-based quality is evaluated exhaustively <Cite id="atzmueller2006sdmap" />.
 
-Heuristic searches trade completeness for speed. Beam search keeps the best $w$ descriptions at each depth. CN2-SD runs
-<Gloss name="cn2" />'s beam search with weighted relative accuracy and replaces CN2's covering step by **weighted
-covering**: a row covered by an accepted rule is not removed but has its weight reduced, so later rules are steered
-towards rows not yet described <Cite id="lavrac2004cn2sd" />.
+Heuristic searches trade completeness for speed. <NoteLink to="beam-search">Beam search</NoteLink> keeps the best $w$
+descriptions at each depth. CN2-SD runs <Gloss name="cn2" />'s beam search with weighted relative accuracy and replaces
+CN2's covering step by **weighted covering**: a row covered by an accepted rule is not removed but has its weight
+reduced, so later rules are steered towards rows not yet described <Cite id="lavrac2004cn2sd" />.
 
 <Derivation title="Why the positives alone bound every refinement">
 Fix a subset of the cover with $k$ positives and $m$ negatives, $n' = k + m$. Its quality is
@@ -175,12 +175,12 @@ planted description itself would score higher than anything found.
 
 ## Cost
 
-An exhaustive search evaluates up to $\sum_{j \le D} \binom{S}{j}$ descriptions, each in $O(N/32)$ word operations when
-covers are bit sets. With tens of selectors and $D \le 3$ that is thousands of descriptions, a fraction of a second.
-Optimistic-estimate pruning removes most of the lattice for weighted relative accuracy, and less for small $a$, whose
-bound $(n^+/N)^a(1 - p_0)$ stays large for small covers. SD-Map's prefix tree costs two passes over the data plus the
-size of the tree <Cite id="atzmueller2006sdmap" />. Beam search costs $O(w\, S\, D)$ evaluations and can miss the best
-subgroup.
+An exhaustive search evaluates up to $\sum_{j \le D} \binom{S}{j}$
+descriptions, each in $O(N/32)$ word operations when covers are bit sets. With tens of selectors and $D \le 3$ that is
+thousands of descriptions, a fraction of a second. Optimistic-estimate pruning removes most of the lattice for weighted
+relative accuracy, and less for small $a$, whose bound $(n^+/N)^a(1 - p_0)$ stays large for small covers. SD-Map's
+prefix tree costs two passes over the data plus the size of the tree <Cite id="atzmueller2006sdmap" />. Beam search
+costs $O(w\, S\, D)$ evaluations and can miss the best subgroup.
 
 ## Trade-offs
 

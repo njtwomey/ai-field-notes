@@ -25,9 +25,10 @@ class exceeds that class's average self-confidence, and prunes the examples coun
 Loss correction and robust losses change how the model learns from wrong labels but leave the wrong labels in place (see
 <NoteLink to="learning-with-noisy-labels">learning with noisy labels</NoteLink>). Wrong labels in a test set are worse:
 they corrupt the measurement that selects the model. Northcutt, Athalye and Mueller estimate an average of at least 3.3%
-label errors across the test sets of 10 commonly used computer vision, language and audio data sets, and at least 6% in
-the <Gloss name="imagenet" /> validation set <Cite id="northcutt2021pervasive" />. Finding the specific wrong examples
-lets a person fix them.
+<NoteLink to="label-noise">label errors</NoteLink> across the <NoteLink to="test-sets">test sets</NoteLink> of 10
+commonly used <NoteLink to="computer-vision">computer vision</NoteLink>, language and audio data sets, and at least 6%
+in the <Gloss name="imagenet" /> validation set <Cite id="northcutt2021pervasive" />. Finding the specific wrong
+examples lets a person fix them.
 
 ## Mechanism
 

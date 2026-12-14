@@ -14,9 +14,9 @@ updated: 2026-10-11
 import { ClassicControlVisualizer } from './ClassicControlVisualizer'
 
 <Definition>
-A **classic control environment** is a simulated physical benchmark formulated as a Markov Decision Process (MDP)
-$\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma \rangle$ with a low-dimensional
-continuous state space $\mathcal{S} \subset \mathbb{R}^D$ ($D \le 6$) and transitions
+A **classic control environment** is a simulated physical benchmark formulated as a <Gloss name="mdp">Markov Decision
+Process (MDP)</Gloss> $\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma \rangle$ with a
+low-dimensional continuous state space $\mathcal{S} \subset \mathbb{R}^D$ ($D \le 6$) and transitions
 $\mathcal{P}(\mathbf{s}_{t+1} \mid \mathbf{s}_t, \mathbf{a}_t)$ governed by deterministic, discretized Newtonian
 equations of motion <Cite id="sutton2018" /> <Cite id="brockman2016" />:
 
@@ -25,12 +25,12 @@ $$
 $$
 
 These environments provide standardized testbeds for rapid algorithmic verification, function approximation sanity
-checks, and sample-efficiency analysis without GPU infrastructure.
+checks, and sample-efficiency analysis without <Gloss name="gpu" /> infrastructure.
 </Definition>
 
 ## What these environments test
 
-Classic control tasks isolate specific algorithmic capabilities in reinforcement learning:
+Classic control tasks isolate specific algorithmic capabilities in <Gloss name="rl">reinforcement learning</Gloss>:
 
 1. **Continuous state representation**: Algorithms must generalize over uncountably infinite state vectors using linear
    tile coding, radial basis functions, or neural policy networks.
@@ -39,8 +39,9 @@ Classic control tasks isolate specific algorithmic capabilities in reinforcement
 3. **Underactuation and energy accumulation**: In environments like Mountain Car and Acrobot, the actuator cannot
    overcome gravitational potential energy through brute force; the agent must discover non-greedy strategies that move
    away from the goal to accumulate momentum.
-4. **Rapid turnaround debugging**: Because physics updates require only a few floating-point operations per step,
-   algorithms can execute millions of interactions in seconds on a single CPU core.
+4. **Rapid turnaround debugging**: Because physics updates require only a few <Gloss name="flop">floating-point
+   operations</Gloss> per step, algorithms can execute millions of interactions in seconds on a single
+   <Gloss name="cpu" /> core.
 
 ## Catalogue
 
@@ -120,12 +121,12 @@ for _ in range(500):
 
 ## Known problems and limitations
 
-1. **Trivial solution spaces**: Classical linear-quadratic regulators (LQR), PID loops, or direct policy search with 10
-   random seeds can solve CartPole in milliseconds. Success on classic control provides negligible evidence that an
-   algorithm will scale to high-dimensional problems.
+1. **Trivial solution spaces**: Classical <Gloss name="lqr">linear-quadratic regulators (LQR)</Gloss>,
+   <Gloss name="pid" /> loops, or direct policy search with 10 random seeds can solve CartPole in milliseconds. Success
+   on classic control provides negligible evidence that an algorithm will scale to high-dimensional problems.
 2. **Deterministic integration overfitting**: Standard implementations use first-order semi-implicit Euler integration
    with fixed $\Delta t$. Learned policies often exploit integration inaccuracies or resonance frequencies of the
    numerical integrator rather than learning robust physical control.
 3. **No perception bottleneck**: Because the true state vector $\mathbf{s}$ is directly exposed without sensor noise,
-   partial observability, or visual occlusion, classic control does not test representation learning or state
-   estimation.
+   partial observability, or visual occlusion, classic control does not test
+   <NoteLink to="representation-learning">representation learning</NoteLink> or state estimation.

@@ -15,8 +15,8 @@ updated: 2026-09-27
 import { AbJoinFigure } from './AbJoinFigure'
 
 <Definition>
-Let $A$ and $B$ be time series with $N_A$ and $N_B$ subsequences of length $m$, and $d$ the z-normalised Euclidean
-distance. The AB-join <NoteLink to="matrix-profile">matrix profile</NoteLink> is
+Let $A$ and $B$ be <NoteLink to="time-series">time series</NoteLink> with $N_A$ and $N_B$ subsequences of length $m$,
+and $d$ the z-normalised Euclidean distance. The AB-join <NoteLink to="matrix-profile">matrix profile</NoteLink> is
 $P^{AB}_i = \min_{1 \le j \le N_B} d(A_i, B_j)$ for $i = 1, \dots, N_A$, where $A_i$ and $B_j$ are the subsequences
 starting at $i$ and $j$. Its index $I^{AB}_i$ records the minimising $j$. No exclusion zone applies, because a
 subsequence of $A$ cannot trivially match one of $B$. The self-join, with $B = A$ and an exclusion zone, is the ordinary
@@ -85,7 +85,7 @@ cost is $D$ times that of a one-dimensional profile plus a sort of $D$ values pe
 
 $P^{(k)}$ is non-decreasing in $k$ at each position, because adding a channel adds a distance at least as large as those
 already averaged. So the smallest $k$ always gives the smallest distance, and comparing raw distances across $k$
-cannot choose $k$. mSTAMP instead chooses $k$ with the minimum description length principle
+cannot choose $k$. mSTAMP instead chooses $k$ with the <Gloss name="mdl">minimum description length</Gloss> principle
 <Cite id="yeh2017" />. Each extra channel must pay for itself: it is included only if encoding one motif member
 given the other in that channel saves more bits than describing the channel costs.
 

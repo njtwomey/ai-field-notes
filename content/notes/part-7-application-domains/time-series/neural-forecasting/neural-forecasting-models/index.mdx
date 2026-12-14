@@ -37,11 +37,11 @@ updated: 2026-09-27
 ---
 
 <Definition>
-  A **neural forecasting model** maps the observed history of a time series, together with covariates, to a forecast of
-  its next $H$ values using a neural network. The network's parameters are usually **global**: one set is fitted to a
-  collection of related series, rather than one set per series as in <Gloss name="arima" /> or exponential smoothing.
-  The output is a point forecast, a set of quantiles, or the parameters of a predictive distribution for each future
-  step.
+  A **neural forecasting model** maps the observed history of a <NoteLink to="time-series">time series</NoteLink>,
+  together with covariates, to a forecast of its next $H$ values using a neural network. The network's parameters are
+  usually **global**: one set is fitted to a collection of related series, rather than one set per series as in
+  <Gloss name="arima" /> or exponential smoothing. The output is a point forecast, a set of quantiles, or the parameters
+  of a predictive distribution for each future step.
 </Definition>
 
 ## What the models share
@@ -85,8 +85,9 @@ model from the next.
 - **<NoteLink to="matrix-vector-product">Linear maps</NoteLink>.** A single linear layer from the look-back window to
   the horizon is the baseline that <NoteLink to="dlinear">DLinear</NoteLink> showed to beat several long-horizon
   transformers.
-- **Pretrained foundation models.** Transformers trained once on large, varied corpora of series and applied to new
-  series without retraining. See <NoteLink to="forecasting-foundation-models">forecasting foundation models</NoteLink>.
+- **<NoteLink to="foundation-models">Pretrained foundation models</NoteLink>.** Transformers trained once on large,
+  varied corpora of series and applied to new series without retraining. See
+  <NoteLink to="forecasting-foundation-models">forecasting foundation models</NoteLink>.
 
 ## Lineage
 
@@ -96,7 +97,7 @@ The table lists each model by the year of the publication cited for it.
 | ---- | ------------------------------ | ------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
 | 2017 | MQ-RNN                         | LSTM encoder, MLP decoders            | Quantiles, all horizons    | Direct multi-horizon quantile outputs; forking sequences train on every forecast origin in one pass |
 | 2018 | Deep state space models        | LSTM emitting state space parameters  | Gaussian via <NoteLink to="kalman-filter">Kalman filter</NoteLink> | Per-series linear-Gaussian model with parameters produced by a shared network                       |
-| 2018 | Temporal convolutional network | Dilated causal convolutions, residual | Per-step output            | A generic convolutional sequence model that matched or beat LSTMs on standard sequence tasks        |
+| 2018 | Temporal convolutional network | <NoteLink to="wavenet-and-causal-convolution">Dilated causal convolutions</NoteLink>, residual | Per-step output            | A generic convolutional sequence model that matched or beat LSTMs on standard sequence tasks        |
 | 2019 | Deep factor models             | Global <Gloss name="rnn" /> factors plus local model   | Likelihood                 | Global deep factors mixed per series, plus a classical local random effect for uncertainty          |
 | 2020 | DeepAR                         | LSTM, autoregressive                  | Likelihood, sample paths   | One global recurrent likelihood model for thousands of series, with scale handling                  |
 | 2020 | N-BEATS                        | Residual MLP stacks                   | Point                      | Backcast and forecast branches; polynomial and Fourier bases for an interpretable decomposition     |
@@ -140,6 +141,6 @@ the quantile loss</NoteLink>.
   <Cite id="nie2023" /> <Cite id="challu2023" />.
 - Pretrained foundation models forecast unseen series without training, with accuracy close to supervised models
   fitted to each dataset <Cite id="das2024" /> <Cite id="ansari2024" />.
-- For a single short series, classical local models such as the
-  <NoteLink to="autoregressive-model">autoregressive model</NoteLink> or exponential smoothing remain strong baselines.
+- For a single short series, classical local models such as the <NoteLink to="autoregressive-model">autoregressive
+  model</NoteLink> or <NoteLink to="exponential-smoothing">exponential smoothing</NoteLink> remain strong baselines.
   Every neural model should be compared with them and with a seasonal naive forecast.

@@ -61,11 +61,12 @@ With $P = 0$ this is $n(n+1)/2$, the causal count, and with $P = n$ it is $n^2$.
 
 ### The prefix mask and the encoder–decoder
 
-Over the concatenation [input; target], an encoder–decoder has the same connectivity as a prefix mask with $P$ equal to
-the input length. Input positions attend to all input positions (encoder self-attention). Target positions attend to
-all input positions (cross-attention) and to earlier target positions (causal self-attention). No input position attends
-to a target position. The two differ in parameters: the encoder–decoder uses separate weights for the two parts and
-separate cross-attention projections, while the prefix model uses one stack for both.
+Over the concatenation [input; target], an <Gloss name="seq2seq">encoder–decoder</Gloss> has the same connectivity as a
+prefix mask with $P$ equal to the input length. Input positions attend to all input positions (encoder self-attention).
+Target positions attend to all input positions (cross-attention) and to earlier target positions (causal
+self-attention). No input position attends to a target position. The two differ in parameters: the encoder–decoder uses
+separate weights for the two parts and separate cross-attention projections, while the prefix model uses one stack for
+both.
 
 ### Caching
 

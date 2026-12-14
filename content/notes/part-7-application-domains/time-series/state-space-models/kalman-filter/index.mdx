@@ -98,9 +98,9 @@ $$
 $$
 
 Conditioning a <NoteLink to="multivariate-normal-distribution">joint Gaussian</NoteLink> on one block gives a Gaussian
-whose mean shifts by the cross-covariance times the inverse covariance of the observed block, and whose covariance is
-the <NoteLink to="schur-complement">Schur complement</NoteLink> of the observed block. Applied here, with three named
-quantities:
+whose mean shifts by the cross-covariance times the inverse covariance of the
+observed block, and whose covariance is the <NoteLink to="schur-complement">Schur complement</NoteLink> of the observed
+block. Applied here, with three named quantities:
 
 $$
 \evec_t = \xvec_t - \Cmat\muvec^-, \qquad \Smat_t = \Cmat\Pmat^-\Cmat^\top + \Rmat, \qquad
@@ -289,11 +289,11 @@ precision. The figure above uses the Joseph form.
 - **The Wiener filter.** For a stationary process the steady-state Kalman filter equals the causal
   <NoteLink to="wiener-filter">Wiener filter</NoteLink>. The Kalman filter also handles nonstationary processes,
   time-varying models and the transient from the initial condition.
-- **Optimal control.** The filter's Riccati recursion is the Riccati recursion of the <Gloss name="lqr">linear-quadratic
-  regulator</Gloss> with $\Amat$ replaced by $\Amat^\top$, $\Cmat^\top$ in place of the control matrix, and time
-  reversed. Kalman noted this duality in the original paper <Cite id="kalman1960" />. Combining the two gives
-  <Gloss name="lqg">linear-quadratic-Gaussian control</Gloss>: estimate the state with a Kalman filter, then apply the
-  regulator to the estimate.
+- **<NoteLink to="optimal-control">Optimal control</NoteLink>.** The filter's Riccati recursion is the Riccati recursion
+  of the <Gloss name="lqr">linear-quadratic regulator</Gloss> with $\Amat$ replaced by $\Amat^\top$, $\Cmat^\top$ in
+  place of the control matrix, and time reversed. Kalman noted this duality in the original paper
+  <Cite id="kalman1960" />. Combining the two gives <Gloss name="lqg">linear-quadratic-Gaussian control</Gloss>:
+  estimate the state with a Kalman filter, then apply the regulator to the estimate.
 
 ## Assumptions
 

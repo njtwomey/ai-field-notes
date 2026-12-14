@@ -134,10 +134,10 @@ $\gamma$ and $\alpha$.
 - **Probabilities are biased towards 0.5.** Use the outputs as scores, or recalibrate them on held-out data (see
   <NoteLink to="calibration-under-imbalance">calibration under imbalance</NoteLink>).
 - **Hard examples include mislabelled ones.** Focal loss concentrates training on examples the model gets wrong,
-  which includes label noise.
-- **Compared with sampling hard examples.** Online hard example mining discards easy examples outright; focal loss
-  down-weights them smoothly. Lin et al. report that focal loss outperformed it for their detector
-  <Cite id="lin2017" />.
+  which includes <NoteLink to="label-noise">label noise</NoteLink>.
+- **Compared with sampling hard examples.** Online <NoteLink to="hard-example-mining">hard example mining</NoteLink>
+  discards easy examples outright; focal loss down-weights them smoothly. Lin et al. report that focal loss outperformed
+  it for their detector <Cite id="lin2017" />.
 - **Compared with class weights.** <NoteLink to="class-weights">Class weights</NoteLink> reweight by class and preserve
   the proper scoring rule up to a known prior shift. Focal loss reweights by difficulty and does not. For a moderately
   imbalanced tabular problem, a weighted or unweighted cross-entropy with a moved threshold is the simpler choice.

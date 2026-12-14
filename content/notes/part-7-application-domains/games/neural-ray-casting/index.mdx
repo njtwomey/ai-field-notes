@@ -120,14 +120,14 @@ whenever it names the right line, and its errors are near edges, where it names 
 more lines and more edges, which is where it falls behind the density field.
 
 **Density field and volume rendering.** A network learns the map itself as a density $\sigma(x, y) \ge 0$, and the
-distance is rendered along the ray as in NeRF <Cite id="mildenhall2020" />. The ray is sampled at $K$ points $t_k$,
-eight per unit of length, with spacing $\delta$. The probability of passing a sample is $e^{-\sigma_k \delta}$, so the
-ray stops at sample $k$ with probability $T_k \alpha_k$, where $\alpha_k = 1 - e^{-\sigma_k \delta}$ and
-$T_k = \prod_{j<k} (1 - \alpha_j)$ is the probability of reaching it; the distance is the expected stopping point
-$\sum_k T_k \alpha_k t_k$. The density comes from feature grids at several resolutions, up to 32, 64 or 128 cells
-across the map, read by bilinear interpolation and passed through a small MLP. Occlusion is the renderer's work, so
-edges are sharp; the errors that remain come from the sample spacing and from the interpolation, which round corners
-and blur walls by a fraction of a cell.
+distance is rendered along the ray as in <Gloss name="nerf" /> <Cite id="mildenhall2020" />. The ray is sampled at $K$
+points $t_k$, eight per unit of length, with spacing $\delta$. The probability of passing a sample is
+$e^{-\sigma_k \delta}$, so the ray stops at sample $k$ with probability $T_k \alpha_k$, where
+$\alpha_k = 1 - e^{-\sigma_k \delta}$ and $T_k = \prod_{j<k} (1 - \alpha_j)$ is the probability of reaching it; the
+distance is the expected stopping point $\sum_k T_k \alpha_k t_k$. The density comes from feature grids at several
+resolutions, up to 32, 64 or 128 cells across the map, read by bilinear interpolation and passed through a small MLP.
+Occlusion is the renderer's work, so edges are sharp; the errors that remain come from the sample spacing and from the
+interpolation, which round corners and blur walls by a fraction of a cell.
 
 **Learned map with exact ray casting.** The map is one number per cell, the probability $o_c$ that cell $c$ is wall, and
 there is no network. Which cells a ray enters, and the distance $t_k$ at which it enters each, depend only on the ray,

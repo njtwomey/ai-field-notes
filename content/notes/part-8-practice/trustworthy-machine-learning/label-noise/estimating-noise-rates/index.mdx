@@ -88,10 +88,10 @@ determine $\alpha'$ and $\beta'$. Irreducibility is the distributional version o
 when there is a region where $P$ has mass and $Q$ has almost none, and vice versa.
 
 Estimating $\kappa^\star$ from samples is **mixture proportion estimation**. Ramaswamy, Scott and Tewari estimate it
-with kernel mean embeddings, with convergence rates <Cite id="ramaswamy2016" />. The same problem appears in
-<NoteLink to="positive-unlabelled-learning">positive-unlabelled learning</NoteLink>, where the unlabelled data are a
-mixture of positives and negatives and the class prior is $\kappa^\star$ of the positive distribution in the unlabelled
-one.
+with <NoteLink to="maximum-mean-discrepancy">kernel mean embeddings</NoteLink>, with convergence rates
+<Cite id="ramaswamy2016" />. The same problem appears in <NoteLink to="positive-unlabelled-learning">positive-unlabelled
+learning</NoteLink>, where the unlabelled data are a mixture of positives and negatives and the class prior is
+$\kappa^\star$ of the positive distribution in the unlabelled one.
 
 ### Using the rates: importance reweighting
 
@@ -130,7 +130,8 @@ proportion estimation by kernel embeddings costs a kernel matrix on the samples 
 
 - **The estimates are extremes of an estimate.** The minimum and maximum of a fitted $\hat{\tilde\eta}$ are dominated by
   its worst errors, often at outliers. An overconfident model pushes the floor towards 0 and the ceiling towards 1 and
-  so underestimates the noise. Percentiles trade this bias against missing the true anchors.
+  so underestimates the noise. Percentiles trade this bias against missing the true
+  anchors.
 - **Anchors may not exist.** When the classes overlap everywhere, $\eta$ never reaches 0 or 1, the floor overestimates
   $\rho_-$, and the corrected classifier is biased. Xia et al. start from anchor-based estimates and refine $\Tmat$
   during training, without requiring exact anchors <Cite id="xia2019" />.

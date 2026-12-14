@@ -14,17 +14,20 @@ updated: 2026-10-12
 import { ExplorationHygieneVisualizer } from './ExplorationHygieneVisualizer'
 
 <Definition>
-Exploration hygiene is the operational discipline that governs exploratory data analysis (EDA) to prevent data snooping,
-confirmation bias, and information leakage across model evaluation boundaries. It mandates that exploratory
-visualizations, hypothesis formulation, and preprocessing discoveries are conducted strictly on isolated training
-partitions, keeping validation and test sets vaulted in cold storage until final evaluation.
+Exploration hygiene is the operational discipline that governs <NoteLink to="exploratory-data-analysis">exploratory data
+analysis</NoteLink> (EDA) to prevent data snooping, confirmation bias, and information leakage across model evaluation
+boundaries. It mandates that exploratory visualizations, hypothesis formulation, and preprocessing discoveries are
+conducted strictly on isolated training partitions, keeping validation and <NoteLink to="test-sets">test sets</NoteLink>
+vaulted in cold storage until final evaluation.
 </Definition>
 
-Exploratory data analysis is universally recognized as the foundational first step of machine learning engineering.
-However, unconstrained visual exploration on unpartitioned datasets introduces the most insidious form of data leakage:
-*human-in-the-loop data snooping* <Cite id="gelman2013forking, dwork2015" />. Even when the training algorithm never
-sees test rows during gradient descent, the human engineer who designed the feature crosses, outlier filtering
-thresholds, and imputation rules saw the test set, unconsciously tuning the model pipeline to test-set idiosyncrasies.
+Exploratory data analysis is universally recognized as the foundational first step of
+<NoteLink to="machine-learning-engineering">machine learning engineering</NoteLink>. However, unconstrained
+<NoteLink to="visual-exploration">visual exploration</NoteLink> on unpartitioned datasets introduces the most insidious
+form of data leakage: *human-in-the-loop data snooping* <Cite id="gelman2013forking, dwork2015" />. Even when the
+training algorithm never sees test rows during <NoteLink to="gradient-descent">gradient descent</NoteLink>, the human
+engineer who designed the <NoteLink to="feature-crosses">feature crosses</NoteLink>, outlier filtering thresholds, and
+imputation rules saw the test set, unconsciously tuning the model pipeline to test-set idiosyncrasies.
 
 <ExplorationHygieneVisualizer />
 
@@ -38,10 +41,11 @@ The golden rule of exploration hygiene is straightforward: **Partition first, ex
 2. **Cold Storage for Test Rows:** Test rows must be physically moved into an access-restricted cold-storage bucket or
    encrypted partition. No Jupyter notebooks, interactive dashboards, or visual profilers should have read access to
    test rows during the exploratory phase.
-3. **Exploratory Scope:** All univariate distributions, correlation matrices, dimensionality reduction projections, and
-   missingness audits must be executed strictly on the training partition. If a data quality issue or sensor failure is
-   discovered in training rows, the mitigation pipeline must be fitted on training rows and applied blindly to test rows
-   as an immutable preprocessing transform.
+3. **Exploratory Scope:** All univariate distributions, correlation matrices,
+   <NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink> projections, and missingness audits must
+   be executed strictly on the training partition. If a data quality issue or sensor failure is discovered in training
+   rows, the mitigation pipeline must be fitted on training rows and applied blindly to test rows as an immutable
+   preprocessing transform.
 
 ## Forking paths
 
@@ -79,22 +83,25 @@ pre-registered exploratory protocols:
    aggregations, engineers document the mechanical rationale (e.g., "Combining pressure and temperature to estimate
    fluid density based on the ideal gas law"). Pre-registering hypotheses prevents post-hoc rationalization of random
    noise artifacts.
-3. **The Reusable Holdout:** Cynthia Dwork and colleagues proved that test sets can be repeatedly queried without
-   adaptive overfitting only if queries are mediated through differential privacy mechanisms that add calibrated
+3. **The <NoteLink to="reusable-holdout">Reusable Holdout</NoteLink>:** Cynthia Dwork and colleagues proved that test
+   sets can be repeatedly queried without <NoteLink to="test-set-reuse">adaptive overfitting</NoteLink> only if queries
+   are mediated through <Gloss name="differential-privacy">differential privacy</Gloss> mechanisms that add calibrated
    Laplacian noise to evaluation scores <Cite id="dwork2015" />, bounding the information leaked to the analyst across
    iterative exploratory cycles.
 
 ## Pitfalls
 
-- **Global Imputation Before Splitting:** Running iterative imputation (such as MICE or MissForest) across the entire
-  dataset before creating train and test splits. The imputation model uses target values from test rows to fill missing
-  features in training rows, creating catastrophic bidirectional leakage.
+- **Global Imputation Before Splitting:** Running iterative imputation (such as
+  <NoteLink to="multiple-imputation">MICE</NoteLink> or <NoteLink to="learned-imputation">MissForest</NoteLink>) across
+  the entire dataset before creating train and test splits. The imputation model uses target values from test rows to
+  fill missing features in training rows, creating catastrophic bidirectional leakage.
 - **Global Normalization and Outlier Clipping:** Computing the global mean $\mu$ and standard deviation $\sigma$ (or
   99th percentile outlier thresholds) across the entire table. The scaler learns the scale and variance of the test set,
   creating optimistic test metrics.
-- **Iterative Test-Set Hill-Climbing:** Running a model on the test set, inspecting the specific false-positive test
-  instances in a notebook, creating a customized heuristic feature to fix those specific errors, and re-evaluating. The
-  engineer is directly overfitting the holdout set.
-- **Exploratory Data Leakage in Feature Stores:** Materializing aggregate features (e.g., `user_30day_spend`) into an
-  offline feature store without point-in-time temporal constraints, allowing exploratory dashboards to view future
-  information.
+- **Iterative Test-Set Hill-Climbing:** Running a model on the test set, inspecting the specific
+  <Gloss name="fp">false-positive</Gloss> test instances in a notebook, creating a customized heuristic feature to fix
+  those specific errors, and re-evaluating. The engineer is directly overfitting the
+  <NoteLink to="train-validation-and-test-splits">holdout set</NoteLink>.
+- **Exploratory Data Leakage in <NoteLink to="feature-stores">Feature Stores</NoteLink>:** Materializing
+  <NoteLink to="relational-feature-aggregation">aggregate features</NoteLink> (e.g., `user_30day_spend`) into an offline
+  feature store without point-in-time temporal constraints, allowing exploratory dashboards to view future information.

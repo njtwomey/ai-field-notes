@@ -98,9 +98,9 @@ $d + 1$ blocks and indexing each block in a hash table.
 
 ## Perceptual hashes
 
-In computer vision, cryptographic hashes fail because altering a single pixel flips roughly half the output bits.
-Perceptual image hashes preserve visual similarity across lossy JPEG compression, resizing, brightness adjustments and
-slight color shifts.
+In <NoteLink to="computer-vision">computer vision</NoteLink>, cryptographic hashes fail because altering a single pixel
+flips roughly half the output bits. Perceptual image hashes preserve visual similarity across lossy JPEG compression,
+resizing, brightness adjustments and slight color shifts.
 
 - **Average hash (aHash):** Resizes the image to an $8 \times 8$ grayscale thumbnail, computes the mean luminance, and
   assigns a 1 or 0 to each of the 64 pixels depending on whether it exceeds the mean.
@@ -142,7 +142,8 @@ the training corpus:
   vocabulary to collide. Setting $k$ too large (such as $k=20$) allows a single inserted sentence or changed typo to
   break all spanning shingles.
 - **Boilerplate dominance:** Common headers, navigation bars, cookie banners and legal disclaimers create high shingle
-  overlap between otherwise unrelated web pages. Text cleaning and boilerplate removal must precede deduplication.
+  overlap between otherwise unrelated web pages. <NoteLink to="text-cleaning">Text cleaning</NoteLink> and boilerplate
+  removal must precede deduplication.
 - **Transitivity failures:** Near-duplication is not transitive: document $A$ can be similar to $B$, and $B$ to $C$,
   while $A$ and $C$ fall below the threshold. Greedy connected-component clustering can merge distinct documents into
   oversized equivalence classes.

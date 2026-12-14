@@ -68,8 +68,9 @@ empirical witness function shows where the difference lies.
 - **The width decides the power.** The median heuristic is a robust default <Cite id="garreau2017" /> but can
   miss a difference at a much smaller or larger scale. Learning the kernel, up to a deep network's features, on a
   held-out split recovers power on structured data <Cite id="liu2020deepkernel" />.
-- **High dimensions.** For a fixed mean shift, the power of the Gaussian-kernel test falls as irrelevant dimensions
-  are added <Cite id="ramdas2015" />. Reducing the data to the coordinates that matter helps more than more samples.
+- **High dimensions.** For a fixed mean shift, the power of the Gaussian-kernel
+  test falls as irrelevant dimensions are added <Cite id="ramdas2015" />. Reducing the data to the coordinates that
+  matter helps more than more samples.
 - **Cost.** Each relabelling costs $O((n + m)^2)$ additions, so $B$ relabellings cost $O(B(n + m)^2)$. For very
   large samples the linear-time statistic, with a normal null law, is cheaper <Cite id="gretton2012" />.
 

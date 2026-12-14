@@ -61,7 +61,7 @@ The new estimate is the old one plus the gain times the prediction error. Each s
 batch ridge regression exactly, at every $t$. Starting from $\Pmat_0 = \I/a$ and $\wvec_0 = \zeros$ removes any need to
 store past examples. Recursive least squares is the <NoteLink to="kalman-filter" /> for a static state, and with an
 exponential forgetting factor it is the <NoteLink to="recursive-least-squares-filter">RLS adaptive filter</NoteLink> of
-signal processing.
+<NoteLink to="signal-processing">signal processing</NoteLink>.
 
 **Worked example.** Take $a = 1$, so $\Pmat_0 = \I$. The first example is $\xvec_1 = (1, 0)$, $y_1 = 1$: the gain is
 $\kvec_1 = (1, 0)/2$, the error is $1$, and $\wvec_1 = (0.5, 0)$, with $\Pmat_1 = \diag(0.5, 1)$. The second is

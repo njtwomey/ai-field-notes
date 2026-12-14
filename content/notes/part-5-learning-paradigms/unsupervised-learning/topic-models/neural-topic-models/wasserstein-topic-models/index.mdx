@@ -88,9 +88,9 @@ $$
 
 No density of $Q_\Theta$ is needed, only samples. This is why the encoder can be deterministic.
 
-**The kernel.** A Gaussian kernel on Euclidean distance treats the simplex as flat and is insensitive to differences
-near its faces, where the sparse topic proportions that matter most lie. W-LDA uses the **information diffusion
-kernel**, based on the <NoteLink to="isomap">geodesic distance</NoteLink> after the map
+**The kernel.** A <Gloss name="rbf-kernel">Gaussian kernel</Gloss> on Euclidean distance treats the simplex as flat and
+is insensitive to differences near its faces, where the sparse topic proportions that matter most lie. W-LDA uses the
+**information diffusion kernel**, based on the <NoteLink to="isomap">geodesic distance</NoteLink> after the map
 $\theta_k \mapsto \sqrt{\theta_k}$, which sends the simplex onto a piece of the unit sphere <Cite id="nan2019wlda" />:
 
 $$
@@ -138,7 +138,7 @@ The penalty is large both for a collapsed encoder and for an encoder whose outpu
 - **Deterministic encodings.** W-LDA gives a point estimate of $\thetavec_d$, not a posterior. There is no per-document
   uncertainty.
 - **A decoder of <Gloss name="prodlda" />'s form.** The word distribution is a softmax of a linear function of
-  $\thetavec_d$, so topics combine as a product of experts.
+  $\thetavec_d$, so topics combine as a <NoteLink to="composing-energy-based-models">product of experts</NoteLink>.
 - **Enough samples per minibatch.** The MMD compares distributions from minibatch samples. Small minibatches give noisy
   estimates.
 

@@ -41,11 +41,12 @@ $\mu_D \ne 0$, or a one-sided alternative fixed in advance.
 
 ## Test statistic
 
-**Null distribution.** Pairing turns a two-sample problem into a one-sample problem. The pairs are independent, so the
-differences $D_1, \dots, D_n$ are independent draws from one distribution with mean $\mu_D$ and variance $\sigma_D^2$.
-If that distribution is normal, the <NoteLink to="one-sample-t-test">one-sample t-test</NoteLink> derivation applies to
-the $D_i$ unchanged, and $T = \bar D/(S_D/\sqrt n) \sim t_{n-1}$ under $H_0: \mu_D = 0$. The dependence between $X_i$
-and $Y_i$ never enters, because each pair contributes a single number.
+**Null distribution.** Pairing turns a <NoteLink to="two-sample-testing">two-sample problem</NoteLink> into a one-sample
+problem. The pairs are independent, so the differences $D_1, \dots, D_n$ are independent draws from one distribution
+with mean $\mu_D$ and variance $\sigma_D^2$. If that distribution is normal, the
+<NoteLink to="one-sample-t-test">one-sample t-test</NoteLink> derivation applies to the $D_i$ unchanged, and
+$T = \bar D/(S_D/\sqrt n) \sim t_{n-1}$ under $H_0: \mu_D = 0$. The dependence between $X_i$ and $Y_i$ never enters,
+because each pair contributes a single number.
 
 **Why pairing helps.** Expanding the square in the definition of variance,
 

@@ -129,16 +129,17 @@ Such a $\wvec$ would pick out a combination of states, $\wvec^\top\xvec$, that e
 $\frac{d}{dt}(\wvec^\top\xvec) = \lambda\,\wvec^\top\xvec$ regardless of the input. That combination is an
 uncontrollable mode. The dual test uses right eigenvectors with $\Cmat\vvec = \zeros$ for unobservable modes.
 
-The weaker properties used by optimal control are mode-wise too. The system is **stabilisable** if every
-uncontrollable mode is stable, and **detectable** if every unobservable mode is stable.
+The weaker properties used by <NoteLink to="optimal-control">optimal control</NoteLink> are mode-wise too. The system is
+**stabilisable** if every uncontrollable mode is stable, and **detectable** if every unobservable mode is stable.
 
 ## The Kalman decomposition
 
 A change of state coordinates splits any linear system into four parts: controllable and observable, controllable but
-unobservable, uncontrollable but observable, and neither <Cite id="kalman1963" />. The transfer function
-$\Cmat(s\eye - \Amat)^{-1}\Bmat$ depends only on the first part. The eigenvalues of the other parts are exactly the ones
-that cancel between numerator and denominator. A <Gloss name="state-space-model">state-space model</Gloss> is
-**minimal**, of the smallest possible order for its transfer function, exactly when it is controllable and observable.
+unobservable, uncontrollable but observable, and neither <Cite id="kalman1963" />. The
+transfer function $\Cmat(s\eye - \Amat)^{-1}\Bmat$ depends only on the first part.
+The eigenvalues of the other parts are exactly the ones that cancel between numerator and denominator. A
+<Gloss name="state-space-model">state-space model</Gloss> is **minimal**, of the smallest possible order for its
+transfer function, exactly when it is controllable and observable.
 
 ## Worked example
 

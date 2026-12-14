@@ -18,7 +18,8 @@ and scalars $\alpha$,
 
 1. $\norm{\xvec} = 0$ only if $\xvec = \zeros$,
 2. $\norm{\alpha\xvec} = \abs{\alpha}\,\norm{\xvec}$,
-3. $\norm{\xvec + \yvec} \le \norm{\xvec} + \norm{\yvec}$ (the triangle inequality).
+3. $\norm{\xvec + \yvec} \le \norm{\xvec} + \norm{\yvec}$ (the <NoteLink to="metric-spaces-and-geodesics">triangle
+   inequality</NoteLink>).
 
 For $1 \le p < \infty$ the $\ell_p$ norm is $\norm{\xvec}_p = \paren{\sum_{i=1}^n \abs{x_i}^p}^{1/p}$, and
 $\norm{\xvec}_\infty = \max_i \abs{x_i}$ <Cite id="horn2012" />.
@@ -140,8 +141,8 @@ scale with $\alpha$.
   $\gvec^\top\deltab \le \epsilon\sum_i \abs{g_i} = \epsilon\norm{\gvec}_1$, with equality at
   $\deltab = \epsilon\,\sgn(\gvec)$. That step is the <NoteLink to="adversarial-examples">fast gradient sign
   method</NoteLink> <Cite id="goodfellow2015" />.
-- **Gradient clipping** rescales the <NoteLink to="gradient">gradient</NoteLink> when its $\ell_2$ norm exceeds a
-  threshold.
+- **<NoteLink to="gradient-clipping">Gradient clipping</NoteLink>** rescales the
+  <NoteLink to="gradient">gradient</NoteLink> when its $\ell_2$ norm exceeds a threshold.
 
 ## Pitfalls
 

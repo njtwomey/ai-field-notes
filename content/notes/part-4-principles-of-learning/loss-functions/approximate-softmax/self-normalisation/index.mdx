@@ -26,9 +26,10 @@ updated: 2026-09-30
 <Definition>
 A softmax model $\pr(w \mid \hvec) = e^{s_w} / Z(\hvec)$ is **self-normalising** when training drives $Z(\hvec)$ to one
 on the inputs it will see, so that $s_w$ can be read as $\log \pr(w \mid \hvec)$ without summing over the classes. Two
-objectives do it: adding a penalty $\alpha(\log Z(\hvec))^2$ to the log loss, which asks for it explicitly
-<Cite id="devlin2014" />, and <Gloss name="nce" />, whose optimum is normalised without being told to
-<Cite id="gutmann2010" />. Neither changes the model; both give up the guarantee that the scores are a distribution.
+objectives do it: adding a penalty $\alpha(\log Z(\hvec))^2$ to the <NoteLink to="cross-entropy-and-perplexity">log
+loss</NoteLink>, which asks for it explicitly <Cite id="devlin2014" />, and <Gloss name="nce" />, whose optimum is
+normalised without being told to <Cite id="gutmann2010" />. Neither changes the model; both give up the guarantee that
+the scores are a distribution.
 </Definition>
 
 ## Problem
@@ -75,8 +76,9 @@ $$
 = \sigma\!\left(s_u - \log\left(k\, q(u)\right)\right),
 $$
 
-which is a logistic regression in the *corrected score* $s_u - \log(k q(u))$. The objective is its log likelihood: the
-observed class labelled data, the $k$ noise classes labelled noise.
+which is a <NoteLink to="logistic-regression">logistic regression</NoteLink> in the *corrected score*
+$s_u - \log(k q(u))$. The objective is its log likelihood: the observed class labelled data, the $k$ noise classes
+labelled noise.
 
 The log loss of a binary classifier is a proper loss, so over unconstrained scores it is minimised only where the
 predicted posterior equals the true one. Writing $p_d(u \mid \hvec)$ for the data distribution, the true posterior is
@@ -128,5 +130,5 @@ advance.
 - **It keeps the model.** Unlike <NoteLink to="hierarchical-softmax">a tree</NoteLink>, self-normalisation leaves a
   flat softmax in place, so the same weights can be normalised exactly whenever the full sum is affordable. That makes
   it the safe choice when only some uses are latency-bound.
-- **Nothing is gained for decoding the argmax**, for beam search within a step, or for any ranking of classes: those
-  never needed $Z$.
+- **Nothing is gained for decoding the argmax**, for <NoteLink to="beam-search">beam search</NoteLink> within a step, or
+  for any ranking of classes: those never needed $Z$.

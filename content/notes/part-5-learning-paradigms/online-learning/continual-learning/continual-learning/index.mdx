@@ -99,9 +99,9 @@ of plain fine-tuning in the class-incremental one, while replay kept high accura
 Continual learning and <NoteLink to="online-learning">online learning</NoteLink> both train on a non-stationary
 sequence, but they measure different things.
 
-- Online learning measures cumulative loss on the sequence as it arrives, against a comparator. When the data drift,
-  forgetting the old concept is the goal: <NoteLink to="concept-drift-adaptation" /> is about forgetting at the right
-  rate.
+- Online learning measures cumulative loss on the sequence as it arrives, against a comparator. When the
+  data drift, forgetting the old concept is the goal:
+  <NoteLink to="concept-drift-adaptation" /> is about forgetting at the right rate.
 - Continual learning measures performance on all earlier tasks after training, because they remain relevant. Retention
   is the goal. <NoteLink to="evaluating-continual-learners" /> defines the metrics.
 

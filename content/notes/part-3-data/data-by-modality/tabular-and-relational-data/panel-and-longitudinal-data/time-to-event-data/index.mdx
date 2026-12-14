@@ -17,20 +17,20 @@ import { TimeToEventDataVisualizer } from './TimeToEventDataVisualizer'
 **Time-to-event data** (also known as **survival data** or **duration data**) measure the elapsed time
 $T \in \mathbb{R}^+$ from a well-defined temporal origin $t=0$ until the occurrence of a discrete target event (such as
 clinical mortality, customer churn, hardware failure, or credit default) <Cite id="kaplan1958, cox1972" />. The
-distinguishing characteristic of time-to-event data is **censoring**: for a substantial fraction of observations, the
-follow-up window terminates before the event occurs, yielding only an inequality constraint on the true duration
-($T > C$).
+distinguishing characteristic of time-to-event data is **<NoteLink to="censoring">censoring</NoteLink>**: for a
+substantial fraction of observations, the follow-up window terminates before the event occurs, yielding only an
+inequality constraint on the true duration ($T > C$).
 </Definition>
 
-In classical supervised learning, targets are either real-valued scalar regression quantities $y \in \mathbb{R}$ or
-categorical class labels $y \in \{0, 1\}$. Time-to-event data break both paradigms. Treating duration as an ordinary
-regression target ignores the fact that censored cases have not yet experienced the event; conversely, converting the
-task into a binary classification label over a fixed time horizon discards duration granularity and biases against cases
-lost to follow-up.
+In classical <NoteLink to="supervised-learning">supervised learning</NoteLink>, targets are either real-valued scalar
+regression quantities $y \in \mathbb{R}$ or categorical class labels $y \in \{0, 1\}$. Time-to-event data break both
+paradigms. Treating duration as an ordinary regression target ignores the fact that censored cases have not yet
+experienced the event; conversely, converting the task into a binary classification label over a fixed time horizon
+discards duration granularity and biases against cases lost to follow-up.
 
 Proper tabular curation of time-to-event records requires formatting durations and censoring indicators, managing
 dynamic time-varying covariates via counting-process tables, dynamic risk evaluation via landmarking, and accounting for
-competing risks.
+<NoteLink to="competing-risks">competing risks</NoteLink>.
 
 <TimeToEventDataVisualizer />
 
@@ -74,8 +74,8 @@ estimators become severely biased unless explicitly corrected.
 
 ### Nonparametric survival estimation (Kaplan-Meier)
 
-The empirical survival function $S(t) = P(T > t)$ is estimated nonparametrically via the product-limit estimator
-<Cite id="kaplan1958" />:
+The empirical <NoteLink to="survival-and-hazard-functions">survival function</NoteLink> $S(t) = P(T > t)$ is estimated
+nonparametrically via the product-limit estimator <Cite id="kaplan1958" />:
 
 $$
 \hat{S}(t) = \prod_{t_i \le t} \left(1 - \frac{d_i}{n_i}\right)
@@ -93,9 +93,9 @@ across weekly visits, and a subscriber's platform usage shifts across billing pe
 
 ### Counting-process (Start-Stop) format
 
-To incorporate time-varying covariates into tabular survival models (such as extended Cox proportional hazards models
-<Cite id="cox1972" />), the data must be reshaped from a single row per entity into multiple non-overlapping interval
-rows in **start-stop format**:
+To incorporate time-varying covariates into tabular survival models (such as extended
+<NoteLink to="cox-proportional-hazards">Cox proportional hazards models</NoteLink> <Cite id="cox1972" />), the data must
+be reshaped from a single row per entity into multiple non-overlapping interval rows in **start-stop format**:
 
 $$
 \text{Row}_{i, k} = (i, t_{\text{start}}, t_{\text{stop}}, \delta_{i, k}, \mathbf{z}_i(t_{\text{start}}))
@@ -120,8 +120,8 @@ where:
 ## Landmarking
 
 While counting-process formats support semi-parametric hazard modeling, training modern tree-based ensembles (such as
-XGBoost, LightGBM, or Random Survival Forests) directly on longitudinal event sequences is challenging due to interval
-dependencies and varying sequence lengths.
+<Gloss name="xgboost" />, LightGBM, or <NoteLink to="random-survival-forests">Random Survival Forests</NoteLink>)
+directly on longitudinal event sequences is challenging due to interval dependencies and varying sequence lengths.
 
 **Landmarking** provides a robust tabular framework for dynamic risk prediction <Cite id="vanhouwelingen2007" />:
 
@@ -135,7 +135,8 @@ dependencies and varying sequence lengths.
    $[s, s + \Delta t]$:
    - Event observed in $(s, s + \Delta t] \implies Y = 1$
    - Survives past $s + \Delta t \implies Y = 0$
-   - Censored before $s + \Delta t \implies$ Handled via inverse probability of censoring weighting (IPCW).
+   - Censored before $s + \Delta t \implies$ Handled via <Gloss name="ipcw">inverse probability of censoring weighting
+     (IPCW)</Gloss>.
 
 Landmarking eliminates immortal time bias, avoids future information leakage, and converts complex longitudinal history
 into fixed-width tabular matrices suitable for standard ML pipelines.

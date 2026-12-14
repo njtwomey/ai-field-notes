@@ -87,10 +87,11 @@ present.
 
 ## Where the anomalous examples come from
 
-**Outlier exposure.** For benchmarks where normal data are one class of natural images, the anomalous examples can be
-random images from a large unrelated corpus such as <Gloss name="imagenet" /> <Cite id="liznerski2021" />. This practice
-is called outlier exposure <Cite id="hendrycks2019b" />. The network learns what the normal class is not, from examples
-that were never meant to resemble the test anomalies.
+**<NoteLink to="out-of-distribution-detection">Outlier exposure</NoteLink>.** For benchmarks where normal data are one
+class of natural images, the anomalous examples can be random images from a large unrelated corpus such as
+<Gloss name="imagenet" /> <Cite id="liznerski2021" />. This practice is called outlier exposure
+<Cite id="hendrycks2019b" />. The network learns what the normal class is not, from examples that were never meant to
+resemble the test anomalies.
 
 **Synthetic anomalies.** For defect detection, where anomalies are small flaws on an otherwise normal object, natural
 images are uninformative. FCDD then corrupts normal images with "confetti noise", small coloured blobs pasted at random
@@ -135,9 +136,9 @@ network's stride.
 
 ## Pitfalls
 
-- **Explanations reveal shortcuts.** Liznerski and colleagues found that deep one-class models trained on one class of
-  a public image data set scored images by watermarks in a corner rather than by content, a "Clever Hans" effect. The
-  FCDD heatmap made the shortcut visible <Cite id="liznerski2021" />.
+- **Explanations reveal shortcuts.** Liznerski and colleagues found that deep one-class models trained on one class of a
+  public <NoteLink to="image-data">image data</NoteLink> set scored images by watermarks in a corner rather than by
+  content, a "Clever Hans" effect. The FCDD heatmap made the shortcut visible <Cite id="liznerski2021" />.
 - **Receptive field size.** Too small, and each cell sees too little context to judge a patch. Too large, and the
   heatmap blurs.
 - **Collapse returns without negatives.** With $y_i = 0$ for every image, the objective is Deep SVDD with a learned

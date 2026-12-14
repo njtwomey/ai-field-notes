@@ -21,10 +21,11 @@ via both paradigms, differences in windowing, state retention, and late-data han
 diverge <Cite id="polyzotis2018" />.
 </Definition>
 
-In production machine learning systems, offline training pipelines require processing petabytes of historical logs with
-maximal computational throughput. Concurrently, online inference services require low-latency streaming features that
-reflect events occurring seconds ago. Bridging these paradigms without introducing discrepancy between offline training
-features and online serving features requires understanding event-time semantics.
+In production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, offline training
+pipelines require processing petabytes of historical logs with maximal computational throughput. Concurrently, online
+inference services require low-latency streaming features that reflect events occurring seconds ago. Bridging these
+paradigms without introducing discrepancy between offline training features and online serving features requires
+understanding event-time semantics.
 
 <BatchStreamProcessingVisualizer />
 
@@ -39,8 +40,8 @@ Iceberg):
   execute multi-stage shuffles, broadcast joins, and distributed external merge sorts to achieve maximal compute
   efficiency.
 - **Role in machine learning:** Batch processing is the standard engine for generating historical training snapshots,
-  backfilling feature store values across multi-year histories, and computing heavy non-real-time aggregates (such as
-  global graph embeddings or user similarity matrices).
+  backfilling <NoteLink to="feature-stores">feature store</NoteLink> values across multi-year histories, and computing
+  heavy non-real-time aggregates (such as global graph embeddings or user similarity matrices).
 
 ## Event time and watermarks
 
@@ -97,7 +98,8 @@ A classic architecture pattern in production ML is the **Lambda architecture**, 
 real-time streaming pipeline (speed layer) serving online inference, and an offline batch pipeline (batch layer) running
 nightly to compute definitive ground-truth features.
 
-This dual-path design frequently introduces severe training-serving skew <Cite id="polyzotis2018" />:
+This dual-path design frequently introduces severe training-serving skew
+<Cite id="polyzotis2018" />:
 
 - **Logic divergence:** The feature is authored twice: once in Java/Scala for Apache Flink, and once in SQL/Python for
   Apache Spark or Snowflake. Subtle discrepancies in window boundary inclusion (e.g., $[t_0, t_1)$ vs $[t_0, t_1]$)
@@ -106,8 +108,8 @@ This dual-path design frequently introduces severe training-serving skew <Cite i
   24 hours. The online streaming job, constrained by watermarks and memory bounds, dropped late events. Consequently,
   the model trains on complete feature states offline, but observes under-counted feature states online.
 - **The unified Kappa alternative:** Modern architectures prioritize unified engines (such as Apache Beam or Apache
-  Flink in unified batch/streaming mode). The exact identical transformation DAG and windowing logic is executed across
-  both historical batch backfills and live event streams, guaranteeing mathematical equivalence.
+  Flink in unified batch/streaming mode). The exact identical transformation <Gloss name="dag" /> and windowing logic is
+  executed across both historical batch backfills and live event streams, guaranteeing mathematical equivalence.
 
 ## Pitfalls
 

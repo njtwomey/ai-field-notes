@@ -38,12 +38,12 @@ real-time ranking.
 
 - **<NoteLink to="markov-chain">Markov chains</NoteLink>.** A first-order model predicts the next item from the last one
   alone, $p(i_{t+1} \mid i_t)$. It is simple and strong on sparse data, and blind to anything before the last step.
-- **Recurrent networks.** GRU4Rec runs a <NoteLink to="gated-recurrent-unit">gated recurrent unit</NoteLink> over the
-  session's clicks and predicts the next click from the hidden state. It introduced session-parallel mini-batches and
-  <NoteLink to="ranking-losses">ranking losses</NoteLink> tailored to recommendation, and beat item-to-item baselines by
-  a wide margin on session data <Cite id="hidasi2016gru4rec" />. Recurrent networks struggle with long-range
-  dependencies because of vanishing gradients, and their step-by-step computation does not parallelise over the
-  sequence.
+- **<NoteLink to="recurrent-networks">Recurrent networks</NoteLink>.** GRU4Rec runs a
+  <NoteLink to="gated-recurrent-unit">gated recurrent unit</NoteLink> over the session's clicks and predicts the next
+  click from the hidden state. It introduced session-parallel mini-batches and <NoteLink to="ranking-losses">ranking
+  losses</NoteLink> tailored to recommendation, and beat item-to-item baselines by a wide margin on session data
+  <Cite id="hidasi2016gru4rec" />. Recurrent networks struggle with long-range dependencies because of vanishing
+  gradients, and their step-by-step computation does not parallelise over the sequence.
 - **Self-attention.** A <NoteLink to="transformer">transformer</NoteLink> relates every position to every other in
   one parallel step. <NoteLink to="sasrec">SASRec</NoteLink> applies causal self-attention to next-item prediction
   <Cite id="kang2018sasrec" />; <NoteLink to="bert4rec">BERT4Rec</NoteLink> applies bidirectional self-attention with

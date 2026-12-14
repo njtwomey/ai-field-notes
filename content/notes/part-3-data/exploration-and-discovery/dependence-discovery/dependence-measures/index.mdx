@@ -15,14 +15,15 @@ import { DependenceMeasuresVisualizer } from './DependenceMeasuresVisualizer'
 
 <Definition>
 A **dependence measure** is a statistical functional $D(X, Y) \ge 0$ quantifying the degree of association between
-random variables $X$ and $Y$. Unlike classical linear correlation, an ideal non-parametric dependence measure satisfies
-independence equivalence: $D(X, Y) = 0 \iff X \perp\!\!\!\perp Y$, detecting arbitrary non-linear, non-monotonic, and
-multi-valued manifold relationships.
+<NoteLink to="random-variable">random variables</NoteLink> $X$ and $Y$. Unlike classical linear correlation, an ideal
+non-parametric dependence measure satisfies independence equivalence: $D(X, Y) = 0 \iff X \perp\!\!\!\perp Y$, detecting
+arbitrary non-linear, non-monotonic, and multi-valued manifold relationships.
 </Definition>
 
-In exploratory data analysis and automated feature screening, practitioners routinely calculate pairwise correlation
-matrices. However, classical linear and rank-based metrics are blind to complex physical, biological, and behavioral
-relationships. Relying exclusively on Pearson or Spearman correlations discards deterministic non-linear predictors,
+In <NoteLink to="exploratory-data-analysis">exploratory data analysis</NoteLink> and automated feature screening,
+practitioners routinely calculate pairwise correlation matrices. However, classical linear and rank-based metrics are
+blind to complex physical, biological, and behavioral relationships. Relying exclusively on Pearson or
+<NoteLink to="rank-correlation">Spearman correlations</NoteLink> discards deterministic non-linear predictors,
 misidentifying rich signals as uninformative random noise <Cite id="reshef2011, szekely2007" />.
 
 <DependenceMeasuresVisualizer />
@@ -41,7 +42,7 @@ The most widespread association metrics make restrictive structural assumptions 
    invariant to strictly monotonic transformations ($X \to \ln X$ or $X \to X^3$). However, they share Pearson's
    vulnerability to non-monotonic relationships; on a parabola or circle, Spearman's $\rho \approx 0.00$.
 
-| Geometry | Functional Form | Pearson $r$ | Spearman $\rho$ | Distance Correlation $\text{dCor}$ | Mutual Information $I(X; Y)$ |
+| Geometry | Functional Form | Pearson $r$ | Spearman $\rho$ | Distance Correlation $\text{dCor}$ | <NoteLink to="mutual-information">Mutual Information</NoteLink> $I(X; Y)$ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Parabola** | $Y = X^2, X \in [-1, 1]$ | $0.00$ | $0.00$ | $0.55$ | $0.75$ |
 | **Circle** | $X^2 + Y^2 = 1$ | $0.00$ | $0.00$ | $0.42$ | $0.62$ |
@@ -50,8 +51,8 @@ The most widespread association metrics make restrictive structural assumptions 
 
 ## Mutual Information (MI)
 
-Rooted in information theory, **Mutual Information** measures the reduction in uncertainty of $Y$ given knowledge of
-$X$:
+Rooted in <NoteLink to="information-theory">information theory</NoteLink>, **Mutual Information** measures the reduction
+in uncertainty of $Y$ given knowledge of $X$:
 
 $$
 I(X; Y) = \iint p(x, y) \ln \left( \frac{p(x, y)}{p(x)p(y)} \right) dx \, dy = H(X) + H(Y) - H(X, Y)
@@ -87,7 +88,8 @@ Where $B(N) = N^{0.6}$ bounds grid complexity. MIC satisfies two core desiderata
 ## Distance Correlation (dCor)
 
 Developed by Székely, Rizzo, and Bakirov, **Distance Correlation** provides an elegant, non-parametric metric that
-resolves Pearson's blind spots while avoiding density estimation <Cite id="szekely2007" />.
+resolves Pearson's blind spots while avoiding <NoteLink to="density-estimation">density estimation</NoteLink>
+<Cite id="szekely2007" />.
 
 ### Matrix computation
 
@@ -112,9 +114,10 @@ example, evaluating dependence between a 512-dimensional embedding and a 1D scal
 
 ## Hilbert-Schmidt Independence Criterion (HSIC)
 
-The **Hilbert-Schmidt Independence Criterion** measures independence by mapping random variables into Reproducing Kernel
-Hilbert Spaces (RKHS) $\mathcal{F}$ and $\mathcal{G}$ equipped with characteristic positive-definite kernels (e.g.
-Gaussian RBF $k(\mathbf{x}, \mathbf{x}') = \exp(-\gamma \|\mathbf{x} - \mathbf{x}'\|^2)$) <Cite id="gretton2005" />:
+The **Hilbert-Schmidt Independence Criterion** measures independence by mapping random variables into
+<Gloss name="rkhs">Reproducing Kernel Hilbert Spaces (RKHS)</Gloss> $\mathcal{F}$ and $\mathcal{G}$ equipped with
+characteristic positive-definite kernels (e.g. Gaussian RBF
+$k(\mathbf{x}, \mathbf{x}') = \exp(-\gamma \|\mathbf{x} - \mathbf{x}'\|^2)$) <Cite id="gretton2005" />:
 
 $$
 \text{HSIC}(X, Y) = \frac{1}{(N-1)^2} \text{Tr}(\mathbf{K} \mathbf{H} \mathbf{L} \mathbf{H})
@@ -128,27 +131,30 @@ $\text{HSIC}(X, Y) = 0 \iff X \perp\!\!\!\perp Y$, providing a powerful kerneliz
 ## Screening feature pairs and multiple testing
 
 When screening $D$ candidate features, an analyst evaluates $\binom{D}{2} = \frac{D(D-1)}{2}$ bivariate pairs. For a
-modest dataset of $D = 100$ features, this involves $4,950$ separate statistical tests.
+modest dataset of $D = 100$ features, this involves $4,950$ separate <NoteLink to="statistical-tests">statistical
+tests</NoteLink>.
 
 1. **Feature candidate intake**: Given $D$ features, enumerate all $\binom{D}{2}$ unordered pairs $(X_j, X_k)$.
 2. **Dependence metric evaluation**: Compute non-linear dependence scores ($\text{dCor}$ or KSG mutual information) for
    each pair.
 3. **Permutation null calibration**: Shuffle target values across $B$ bootstrap permutations to compute empirical null
    $p$-values.
-4. **Multiple testing control**: Apply Benjamini-Hochberg False Discovery Rate (FDR) adjustments to select statistically
-   robust associations.
+4. **Multiple testing control**: Apply Benjamini-Hochberg <Gloss name="fdr">False Discovery Rate (FDR)</Gloss>
+   adjustments to select statistically robust associations.
 
 > [!WARNING]
 > **False discovery rate inflation**: Computing thousands of non-parametric dependence scores without adjustment guarantees dozens of spurious associations. Practitioners must construct permutation null distributions (shuffling vector $Y$ relative to $X$ to simulate the null hypothesis $X \perp\!\!\!\perp Y$) and enforce Benjamini-Hochberg False Discovery Rate (FDR) corrections at $\alpha = 0.05$ <Cite id="benjamini1995" />.
 
 ## Diagnostic checklist
 
-To uncover subtle statistical dependencies across tabular and scientific datasets:
+To uncover subtle statistical dependencies across tabular and
+scientific datasets:
 
 1. **Do not stop at Pearson $r$**: Pair linear correlation with non-linear metrics (Distance Correlation or KSG Mutual
    Information) to detect curved, cyclic, and symmetric dependencies <Cite id="szekely2007, kraskov2004" />.
 2. **Deploy Distance Correlation for vector targets**: When evaluating associations between multimodal embeddings and
-   multi-attribute outcomes, use dCor to avoid dimensionality reduction <Cite id="szekely2007" />.
+   multi-attribute outcomes, use dCor to avoid <NoteLink to="dimensionality-reduction">dimensionality
+   reduction</NoteLink> <Cite id="szekely2007" />.
 3. **Use KSG for continuous information flow**: Estimate mutual information with the Kraskov-Stögbauer-Grassberger
    estimator rather than fixed histogram grids <Cite id="kraskov2004" />.
 4. **Benchmark with MIC for equitability**: When comparing heterogeneous relationship types (e.g. power-law vs step

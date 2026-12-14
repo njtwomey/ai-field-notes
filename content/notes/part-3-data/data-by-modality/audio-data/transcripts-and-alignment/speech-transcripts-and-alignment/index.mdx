@@ -21,13 +21,14 @@ to resolve mismatches between written symbols and spoken acoustics, while forced
 timestamps $[t_{\text{start}}, t_{\text{end}}]$ for individual phones, words, and speaker turns.
 </Definition>
 
-In supervised automatic speech recognition (ASR), text-to-speech (TTS), and speech translation, high-quality audio is
-useless without properly aligned textual annotations. A raw audio recording contains continuous acoustic acoustics; a
-raw written transcript contains standard orthography.
+In supervised <Gloss name="asr">automatic speech recognition (ASR)</Gloss>, text-to-speech (TTS), and speech
+translation, high-quality audio is useless without properly aligned textual annotations. A raw audio recording contains
+continuous acoustic acoustics; a raw written transcript contains standard orthography.
 
 Bridging the acoustic-textual gap requires navigating transcription conventions (verbatim vs cleaned prose), verbalizing
-non-standard written tokens via text normalization, employing Viterbi or CTC forced alignment to generate timestamped
-phonetic targets, and evaluating multi-speaker diarization boundaries under standardized evaluation collars.
+non-standard written tokens via text normalization, employing Viterbi or <Gloss name="ctc" /> forced alignment to
+generate timestamped phonetic targets, and evaluating multi-speaker diarization boundaries under standardized evaluation
+collars.
 
 <SpeechTranscriptsAndAlignmentVisualizer />
 
@@ -49,7 +50,7 @@ Verbatim transcription records every acoustic event exactly as uttered:
 
 Non-verbatim transcription cleans spoken utterances into polished, grammatical written prose, removing stutters, filler
 words, and self-corrections. While desirable for reading meeting minutes or court records, non-verbatim transcripts
-introduce severe label noise into speech models.
+introduce severe <NoteLink to="label-noise">label noise</NoteLink> into speech models.
 
 ### Punctuation and capitalization
 
@@ -64,8 +65,8 @@ introduce severe label noise into speech models.
 Written language uses compact symbolic tokens termed **Non-Standard Words (NSWs)**—including numbers, dates, currency
 signs, abbreviations, and chemical formulas—that do not have a 1:1 letter-to-sound mapping:
 
-- **Text Normalization (TN / Verbalization):** Converts written NSWs into fully articulated spoken words for ASR
-  training and TTS synthesis:
+- **Text Normalization (TN / Verbalization):** Converts written NSWs into fully articulated spoken
+  words for ASR training and TTS synthesis:
   - `$50.25` $\to$ `"fifty dollars and twenty-five cents"`
   - `May 3, 2026` $\to$ `"may third twenty twenty-six"`
   - `Dr. Smith lives on Main St.` $\to$ `"doctor smith lives on main street"`
@@ -85,17 +86,18 @@ determine the exact start and end timestamps of each word and phonetic unit <Cit
 
 1. **Grapheme-to-Phoneme (G2P):** A pronunciation lexicon (such as CMUDict) expands orthographic words into phoneme
    state sequences (e.g., `"speech"` $\to$ `/s/ /p/ /iː/ /tʃ/`).
-2. **Hidden Markov Model (HMM) lattice:** Each phoneme is modeled as a 3-state HMM (beginning, middle, end states).
+2. **<Gloss name="hmm">Hidden Markov Model (HMM)</Gloss> lattice:** Each phoneme is modeled as a 3-state HMM (beginning,
+   middle, end states).
 3. **Viterbi trellis search:** An acoustic model computes state likelihoods $P(\mathbf{x}_t \mid s_j)$ across acoustic
-   frames $t$. The Viterbi algorithm searches for the optimal global state alignment constrained strictly to the
-   sequential word order of the transcript.
+   frames $t$. The <Gloss name="viterbi">Viterbi algorithm</Gloss> searches for the optimal global state alignment
+   constrained strictly to the sequential word order of the transcript.
 
 ### Connectionist Temporal Classification (CTC) alignment
 
-Modern neural architectures utilize pretrained CTC models (such as Wav2Vec 2.0 or Conformer) <Cite id="graves2006" />.
-The network outputs frame-level token emission probabilities $P(\pi_t \mid \mathbf{X})$. A constrained forward-backward
-search matches the reference label sequence against the emission matrix, identifying frame timestamps where token
-probabilities peak.
+Modern <NoteLink to="neural-architectures">neural architectures</NoteLink> utilize pretrained CTC models (such as
+<Gloss name="wav2vec" /> or Conformer) <Cite id="graves2006" />. The network outputs frame-level token emission
+probabilities $P(\pi_t \mid \mathbf{X})$. A constrained forward-backward search matches the reference label sequence
+against the emission matrix, identifying frame timestamps where token probabilities peak.
 
 ### Applications of forced alignment
 

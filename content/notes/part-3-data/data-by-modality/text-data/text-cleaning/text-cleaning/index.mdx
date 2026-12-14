@@ -72,12 +72,13 @@ Web pages and digital documents mix informational prose with structural code:
 
 ## Language identification
 
-Pretraining corpora and multilingual models require reliable document-level language labeling:
+<NoteLink to="language-model-corpora">Pretraining corpora</NoteLink> and multilingual models require reliable
+document-level language labeling:
 
 - **Character $n$-gram profiles:** Fast text classifiers (such as fastText <Cite id="joulin2017" /> or CLD3) extract
   character $n$-grams (typically $n \in [1, 5]$). Because each language exhibits distinctive character $n$-gram
-  distributions, shallow linear models predict language categories across hundreds of languages in microseconds per
-  document.
+  distributions, shallow <NoteLink to="linear-models">linear models</NoteLink> predict language categories across
+  hundreds of languages in microseconds per document.
 - **Confidence thresholding:** Web pages frequently contain mixed languages (such as English code snippets on Chinese
   technical forums). Setting a strict confidence threshold (such as $P(\text{lang}) \ge 0.65$) discards ambiguous,
   poorly translated, or multi-script fragments <Cite id="wenzek2020" />.
@@ -91,6 +92,6 @@ Pretraining corpora and multilingual models require reliable document-level lang
 - **Language identifier bias against short text:** Character $n$-gram language detectors require at least 50 to 100
   characters to achieve reliable accuracy. Short titles and queries frequently misclassify into unrelated low-resource
   languages.
-- **Accidental stripping of code and markup in code corpora:** Naively stripping tags like `<script>` or
-  `<div class="...">` destroys syntactically valid HTML, JSX, and web development examples in source code pretraining
-  datasets.
+- **Accidental stripping of code and markup in <NoteLink to="code-data">code corpora</NoteLink>:** Naively stripping
+  tags like `<script>` or `<div class="...">` destroys syntactically valid HTML, JSX, and web development examples in
+  source code pretraining datasets.

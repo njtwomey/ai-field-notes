@@ -85,7 +85,7 @@ so $L(\pi, \lambda) \ge J_r(\pi)$ and $g(\lambda)$ bounds the constrained optimu
 tight: $\min_{\lambda \ge 0}g(\lambda)$ equals the constrained optimum. The duality gap is also zero over
 parameterised policies rich enough to represent the occupancy measures, even though $J_r$ and $J_c$ are not concave in
 the parameters <Cite id="paternain2019" />. Inside the maximum, $L$ is an ordinary MDP objective with reward
-$r - \lambda c$, so any unconstrained RL algorithm can compute $g(\lambda)$.
+$r - \lambda c$, so any unconstrained <Gloss name="rl" /> algorithm can compute $g(\lambda)$.
 
 ## Lagrangian and trust-region methods
 
@@ -131,7 +131,7 @@ approximation errors kept CPO from satisfying the constraints, while the Lagrang
 **Shielding.** A shield is a monitor between the agent and the environment that replaces any action its safety
 specification forbids, using a model of which actions lead to unsafe states <Cite id="alshiekh2018" />. A correct shield
 keeps the agent safe during learning as well as after it. It needs that model, which Lagrangian and
-trust-region methods do without.
+<NoteLink to="trust-region-methods">trust-region methods</NoteLink> do without.
 
 <PrimalDualGrid />
 

@@ -58,7 +58,8 @@ $$
 - $\gamma = 1$ recovers the unweighted expanding window.
 - Smaller values of $\gamma$ (or larger half-life parameters $\tau_{1/2} = \frac{\ln 2}{\lambda}$) discount historical
   data smoothly.
-- **Effective sample size**: Under sample weighting, the statistical degrees of freedom correspond to:
+- **<Gloss name="ess">Effective sample size</Gloss>**: Under sample weighting, the statistical degrees of freedom
+  correspond to:
 
   $$
   N_{\text{eff}} = \frac{\left( \sum_{t=1}^T w_t \right)^2}{\sum_{t=1}^T w_t^2}.
@@ -91,8 +92,9 @@ While gradual drift allows smooth adaptation via sliding windows or recency weig
 macroeconomic disruptions, regulatory policy shifts, or API schema alterations) render pre-shift data actively harmful
 <Cite id="gama2014" />:
 
-1. **Change-point detection**: Statistical process control algorithms—such as the **Page-Hinkley test** or Cumulative
-   Sum (**CUSUM**)—monitor the cumulative sum of model residuals $e_t = |y_t - \hat{y}_t|$:
+1. **<NoteLink to="change-point-detection">Change-point detection</NoteLink>**: Statistical process control
+   algorithms—such as the **Page-Hinkley test** or Cumulative Sum (**<Gloss name="cusum" />**)—monitor the cumulative
+   sum of model residuals $e_t = |y_t - \hat{y}_t|$:
 
    $$
    m_t = \sum_{i=1}^t (e_i - \bar{e} - \delta), \quad M_t = \min_{1 \le i \le t} m_i.
@@ -115,10 +117,11 @@ Production systems deploy two complementary retraining architectures:
   weekly). Simpler to operationalize, but risks running stale models during sudden shifts or wasting compute retraining
   when data distributions are stationary.
 - **Event-driven drift-triggered retraining**: The retraining pipeline executes only when distribution monitoring (such
-  as PSI or MMD) or residual tracking (Page-Hinkley) exceeds pre-set alert thresholds.
-- **The delayed feedback bottleneck**: In click-through rate (CTR) prediction, ground truth labels arrive within seconds
-  or minutes, permitting hourly retraining. In credit default risk or insurance fraud, true labels arrive months or
-  years after the initial prediction, preventing immediate retraining on recent production queries.
+  as PSI or <Gloss name="mmd" />) or residual tracking (Page-Hinkley) exceeds pre-set alert thresholds.
+- **The delayed feedback bottleneck**: In <Gloss name="click-through-rate">click-through rate (CTR)</Gloss> prediction,
+  ground truth labels arrive within seconds or minutes, permitting hourly retraining. In credit default risk or
+  insurance fraud, true labels arrive months or years after the initial prediction, preventing immediate retraining on
+  recent production queries.
 
 ## Pitfalls and practical considerations
 
@@ -130,5 +133,5 @@ Production systems deploy two complementary retraining architectures:
    Friday), the model will treat holiday volume as baseline reality for subsequent ordinary weeks unless explicit
    seasonal indicators are engineered.
 3. **Training compute escalation**: Retraining large ensemble models frequently across massive rolling windows incurs
-   substantial GPU/CPU infrastructure expenses and carbon footprints. Balance retraining frequency against marginal
-   accuracy gains using offline freshness ablation curves.
+   substantial <Gloss name="gpu" />/<Gloss name="cpu" /> infrastructure expenses and carbon footprints. Balance
+   retraining frequency against marginal accuracy gains using offline freshness ablation curves.

@@ -51,13 +51,14 @@ $$
 A class rich enough to interpolate the $n$ points, such as polynomials of degree $n - 1$ in one input with distinct
 $x_i$, reaches a training error of zero.
 
-**Test error is U-shaped.** For squared error, the expected test error at an input splits into the noise variance
-$\sigma^2$, the squared bias and the variance of the fit (see <NoteLink to="bias-variance-decomposition">bias–variance
-decomposition</NoteLink>). Added flexibility lowers the bias, quickly at first while the class gains the shape of the
-signal, then slowly once the signal is captured. Added flexibility raises the variance throughout: for least squares on
-a fixed design each extra coefficient adds $\sigma^2/n$ to the variance averaged over the training inputs. The sum
-falls, flattens and rises. The bottom of the U is the best flexibility for this family at this sample size. The left arm
-is underfitting and the right arm is overfitting <Cite id="hastie2009" />.
+**Test error is U-shaped.** For squared error, the <NoteLink to="what-cross-validation-estimates">expected test
+error</NoteLink> at an input splits into the noise variance $\sigma^2$, the squared bias and the variance of the fit
+(see <NoteLink to="bias-variance-decomposition">bias–variance decomposition</NoteLink>). Added flexibility lowers the
+bias, quickly at first while the class gains the shape of the signal, then slowly once the signal is captured. Added
+flexibility raises the variance throughout: for least squares on a fixed design each extra coefficient adds $\sigma^2/n$
+to the variance averaged over the training inputs. The sum falls, flattens and rises. The bottom of the U is the best
+flexibility for this family at this sample size. The left arm is underfitting and the right arm is overfitting
+<Cite id="hastie2009" />.
 
 **Training error cannot choose the flexibility.** Training error is minimised by the most flexible member of the family,
 so selecting by training error always overfits. The gap between the two errors is the

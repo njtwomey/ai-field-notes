@@ -86,11 +86,11 @@ $$
 Q_{i+1, j+1} = \sum_{k=0}^{m-1} x_{i+1+k} x_{j+1+k} = Q_{ij} - x_i x_j + x_{i+m} x_{j+m} .
 $$
 
-STOMP (Scalable Time series Ordered-search Matrix Profile) computes the first row $Q_{1j}$ with one
-<Gloss name="fft" />. It then derives each row from the one before with the update above, in $O(N)$ per row. Each entry
-costs $O(1)$, so the total is $O(N^2)$ time and $O(n)$ memory, independent of $m$ <Cite id="zhu2016" />. The update for
-each column of a row is independent of the others, which maps well to <Gloss name="gpu" plural />. Matrix Profile II
-used GPUs to compute the profile of a series of 100 million points.
+STOMP (Scalable Time series Ordered-search Matrix Profile) computes the first row
+$Q_{1j}$ with one <Gloss name="fft" />. It then derives each row from the one before with the update above, in $O(N)$
+per row. Each entry costs $O(1)$, so the total is $O(N^2)$ time and $O(n)$ memory, independent of $m$
+<Cite id="zhu2016" />. The update for each column of a row is independent of the others, which maps well to
+<Gloss name="gpu" plural />. Matrix Profile II used GPUs to compute the profile of a series of 100 million points.
 
 STOMP processes rows in order, so its partial result is exact for a prefix of the series and says nothing about the
 rest. It is not an anytime algorithm.

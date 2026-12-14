@@ -32,9 +32,9 @@ Raftery use the opposite orientation, with positive rewards; propriety then mean
 ## Propriety as an incentive and as a training loss
 
 A forecaster who believes the outcome has distribution $\pvec$ and is judged by $S$ reports whatever minimises their
-expected score. Under a proper rule that report is $\pvec$ itself, so honesty is optimal. Under a strictly proper rule
-it is the only optimal report. Propriety makes a scoring rule an incentive to report beliefs as they are
-<Cite id="savage1971" />.
+expected score. Under a proper rule that report is $\pvec$ itself, so honesty is
+optimal. Under a strictly proper rule it is the only optimal report. Propriety makes a scoring rule an incentive to
+report beliefs as they are <Cite id="savage1971" />.
 
 The same property makes a scoring rule a sound training loss. Minimising the expected score
 $\expect_{\xvec, y}\brack{S(\qvec(\xvec), y)}$ over all functions $\qvec(\xvec)$ splits into minimising
@@ -153,8 +153,9 @@ scoring rules</NoteLink> derives that representation.
 - **Proper is not the same as informative.** Reporting the base rate for every case is honest if that is all one knows,
   and scores well on calibration while carrying no information about individual cases. The
   <NoteLink to="scoring-rule-decompositions">decompositions</NoteLink> of a proper score separate the two.
-- **Accuracy is proper but not strictly proper.** The error rate is $2\ell_{1/2}$, so every report on the same side
-  of $1/2$ as the true probability has the same expected error.
+- **Accuracy is proper but not strictly proper.** The <NoteLink to="accuracy-and-balanced-accuracy">error
+  rate</NoteLink> is $2\ell_{1/2}$, so every report on the same side of $1/2$ as the true probability has the same
+  expected error.
 - **<Gloss name="ece" /> and <Gloss name="auroc" /> are not scoring rules.** Each is computed over a whole sample, not
   per case. Neither is optimised only by the true probabilities: a forecast of the base rate for every case has zero
   ECE, and any order-preserving transform of the scores has the same AUROC.

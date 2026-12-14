@@ -20,12 +20,13 @@ tractable subgraphs or localized neighborhood stencils from web-scale networks w
 exceeds hardware memory limits.
 </Definition>
 
-Standard machine learning assumes independent and identically distributed ($i.i.d.$) samples: a dataset is cleanly
-sliced into training, validation, and test subsets. In graph learning, this assumption breaks completely—nodes are
-inextricably tied together by edges, and edges connect multiple nodes simultaneously
+Standard machine learning assumes <Gloss name="iid">independent and identically distributed</Gloss> ($i.i.d.$) samples:
+a dataset is cleanly sliced into training, validation, and test subsets. In graph learning, this assumption breaks
+completely—nodes are inextricably tied together by edges, and edges connect multiple nodes simultaneously
 <Cite id="hamilton2017graphsage" />. A naive random split leaks structural messages across evaluation boundaries.
-Furthermore, because a single node's receptive field expands exponentially with GNN layer depth, scaling to billion-edge
-graphs requires specialized mini-batch sampling engines <Cite id="chiang2019clustergcn, zeng2020graphsaint" />.
+Furthermore, because a single node's receptive field expands exponentially with <Gloss name="gnn" /> layer depth,
+scaling to billion-edge graphs requires specialized mini-batch sampling engines
+<Cite id="chiang2019clustergcn, zeng2020graphsaint" />.
 
 <GraphSplitsAndSamplingVisualizer client:load />
 
@@ -41,8 +42,8 @@ regimes <Cite id="hamilton2017graphsage" />:
      $\mathcal{Y}_{\text{train}} \sqcup \mathcal{Y}_{\text{val}} \sqcup \mathcal{Y}_{\text{test}}$.
    - *Mechanics*: During training, message passing executes across **all** edges—including edges connecting training
      nodes to test nodes. The network exploits test nodes as unlabeled structural conduits.
-   - *Limitation*: Transductive models (e.g., standard GCNs) cannot make predictions on newly arrived nodes without
-     re-training the entire graph.
+   - *Limitation*: Transductive models (e.g., standard <Gloss name="gcn" plural />) cannot make predictions on newly
+     arrived nodes without re-training the entire graph.
 2. **Inductive Splits**:
    - Test nodes $\mathcal{V}_{\text{test}}$ and their incident edges are completely excluded from the training graph:
      $$
@@ -50,14 +51,14 @@ regimes <Cite id="hamilton2017graphsage" />:
      $$
    - Alternatively, training and evaluation occur on entirely distinct, disjoint physical graphs (e.g., training on 100
      protein interaction graphs and evaluating on 20 unseen proteins).
-   - *Mechanics*: Models like **GraphSAGE** learn parameterized neighbor aggregation functions
+   - *Mechanics*: Models like **<Gloss name="graphsage" />** learn parameterized neighbor aggregation functions
      $\operatorname{AGGREGATE}_k(\{\mathbf{h}_u : u \in \mathcal{N}(v)\})$ that apply inductively to any unseen
      topological neighborhood <Cite id="hamilton2017graphsage" />.
 
 ## Splitting edges for link prediction
 
 In link prediction (predicting whether an edge exists between node $u$ and node $v$), partitioning requires separating
-the graph into two distinct edge sets to prevent label leakage:
+the graph into two distinct edge sets to prevent <NoteLink to="data-leakage">label leakage</NoteLink>:
 
 $$
 \mathcal{E} = \mathcal{E}_{\text{train}} \sqcup \mathcal{E}_{\text{val}} \sqcup \mathcal{E}_{\text{test}}
@@ -114,8 +115,8 @@ sampling engines:
   $$
 - **Cluster-GCN (Subgraph Partitioning)**: Uses METIS graph partitioning to cluster $\mathcal{V}$ into $K$ dense,
   cohesive subgraphs $\mathcal{V}_1, \dots, \mathcal{V}_K$. Each mini-batch processes a single cluster
-  $\mathcal{G}[\mathcal{V}_k]$, executing exact full-batch convolutions entirely within GPU memory without exponential
-  expansion <Cite id="chiang2019clustergcn" />.
+  $\mathcal{G}[\mathcal{V}_k]$, executing exact full-batch convolutions entirely within <Gloss name="gpu" /> memory
+  without exponential expansion <Cite id="chiang2019clustergcn" />.
 - **GraphSAINT (Random Walk / Edge Sampling)**: Samples subgraphs $\mathcal{G}_s$ via random walks and computes GNN
   convolutions over the sampled induced subgraph <Cite id="zeng2020graphsaint" />. GraphSAINT introduces normalization
   coefficients to correct for non-uniform node and edge sampling probabilities, ensuring unbiased loss gradient
@@ -128,8 +129,9 @@ sampling engines:
    the model simply detects the test edge in its 1-hop neighbor list. Always evaluate link prediction using strictly
    disjoint message-passing and supervision graphs.
 2. **Neighborhood Sampling Variance**: In small-budget GraphSAGE sampling ($S \le 5$), high variance between sampled
-   neighbor sets across training epochs injects substantial gradient noise. In critical applications, importance
-   sampling or historical embedding caches (FastGCN, LADIES) are required.
+   neighbor sets across training epochs injects substantial gradient noise. In critical applications,
+   <NoteLink to="importance-sampling">importance sampling</NoteLink> or historical embedding caches (FastGCN, LADIES)
+   are required.
 3. **Partition Boundary Bias in Cluster-GCN**: Discarding inter-cluster edges between partitioned METIS clusters removes
    all cross-community links during training. Cluster-GCN mitigates this by randomly combining multiple smaller clusters
    into each training batch.

@@ -43,9 +43,9 @@ variance per group of input weights <Cite id="mackay1994" />, and Neal developed
 
 ## Why irrelevant features are switched off
 
-The mechanism is exact for linear models. Take $N$ targets $\yvec$, an $N \times M$ design matrix $\Phimat$ with
-columns $\phivec_1, \dots, \phivec_M$, noise variance $\sigma^2$ and the ARD prior. The targets are a sum of
-independent Gaussian terms, $\yvec = \sum_m w_m\phivec_m + \varepsilonvec$, so
+The mechanism is exact for <NoteLink to="linear-models">linear models</NoteLink>. Take $N$ targets $\yvec$, an
+$N \times M$ design matrix $\Phimat$ with columns $\phivec_1, \dots, \phivec_M$, noise variance $\sigma^2$ and the ARD
+prior. The targets are a sum of independent Gaussian terms, $\yvec = \sum_m w_m\phivec_m + \varepsilonvec$, so
 
 $$
 \yvec \sim \Gauss(\zeros, \Cmat), \qquad \Cmat = \sigma^2\eye + \sum_{m=1}^{M}\alpha_m^{-1}\phivec_m\phivec_m^\top.

@@ -85,8 +85,8 @@ $$
 O\paren{n\, k^{w + 1}}.
 $$
 
-The smallest induced width over all orders is the **treewidth** of the graph. Exact inference is exponential in the
-treewidth and linear in the number of variables.
+The smallest induced width over all orders is the **treewidth** of the graph. <NoteLink to="exact-inference">Exact
+inference</NoteLink> is exponential in the treewidth and linear in the number of variables.
 
 **The induced width depends on the order.** Take a star: a centre $c$ joined to $m$ leaves, each edge with a pairwise
 factor. Eliminating a leaf first creates a factor over $c$ alone, at cost $k^2$. Eliminating all leaves costs
@@ -129,8 +129,9 @@ moment of elimination.
   would repeat most of the work $n$ times. <NoteLink to="belief-propagation">Belief propagation</NoteLink> on a tree
   and the <NoteLink to="junction-tree-algorithm">junction tree algorithm</NoteLink> on a general graph cache the
   intermediate factors as messages and obtain every marginal for about twice the cost of one.
-- **Exponential in the width.** When the treewidth is large, as in grids and densely connected networks, no order
-  helps. Approximate methods such as <NoteLink to="loopy-belief-propagation">loopy belief propagation</NoteLink>,
+- **Exponential in the width.** When the treewidth is large, as in grids and
+  densely connected networks, no order helps. Approximate methods
+  such as <NoteLink to="loopy-belief-propagation">loopy belief propagation</NoteLink>,
   <NoteLink to="markov-chain-monte-carlo">Markov chain Monte Carlo</NoteLink> and
   <NoteLink to="variational-inference">variational inference</NoteLink> are then needed.
 - **Pruning.** Variables that are neither queried, observed nor ancestors of either can be removed from a Bayesian

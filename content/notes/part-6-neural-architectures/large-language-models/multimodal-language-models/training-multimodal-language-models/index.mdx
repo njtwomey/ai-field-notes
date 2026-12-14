@@ -38,7 +38,7 @@ Training a multimodal <Gloss name="language-model">language model</Gloss> joins 
 pretrained language model through a new connector, and teaches the result to answer requests about images. The usual
 recipe has two stages. Stage 1 trains only the connector on image-caption pairs, so that visual tokens land where the
 language model can read them. Stage 2 trains the connector and the language model together on image conversations and
-visual question answering, with the next-token loss on the responses only. Images larger than
+visual <Gloss name="qa">question answering</Gloss>, with the next-token loss on the responses only. Images larger than
 the encoder's input are cut into tiles that are encoded separately, plus one downscaled view of the whole image.
 </Definition>
 
@@ -49,8 +49,9 @@ the language model: its weights are random, and the language model has never see
 once from that state sends large, uninformative gradients into a language model that took trillions of tokens to train,
 and can damage what it knows. Image-caption pairs are plentiful but teach only description; users ask questions, want
 reasoning about the image and expect a conversational answer. An encoder trained at $336 \times 336$ pixels cannot read
-the small text of a document page scaled down to that size. The training recipe addresses all three: a warm-up stage for
-the connector, instruction data for the behaviour, and tiling for resolution.
+the small text of a document page scaled down to that size. The <NoteLink to="training-deep-networks">training
+recipe</NoteLink> addresses all three: a warm-up stage for the connector, instruction data for the behaviour, and tiling
+for resolution.
 
 ## Mechanism
 

@@ -109,8 +109,8 @@ instances. It is linear in the bag size, like mean pooling.
   which class the instance supports, or whether it argues for or against the prediction. In a multi-class problem the
   same weights serve every class. <NoteLink to="millet">MILLET</NoteLink> adds instance-level class predictions for
   this reason.
-- **Instances are treated as independent.** The softmax ignores order and neighbourhood. For time series, images and
-  text this discards structure, unless the embeddings already carry it (from convolutions or
-  <NoteLink to="positional-encoding">positional encodings</NoteLink>).
+- **Instances are treated as independent.** The softmax ignores order and neighbourhood. For
+  <NoteLink to="time-series">time series</NoteLink>, images and text this discards structure, unless the embeddings
+  already carry it (from convolutions or <NoteLink to="positional-encoding">positional encodings</NoteLink>).
 - **Softmax over long bags.** Normalising across thousands of instances makes each weight tiny and the sum dominated
   by a few. Implementations for long sequences sometimes replace the softmax with an element-wise sigmoid.

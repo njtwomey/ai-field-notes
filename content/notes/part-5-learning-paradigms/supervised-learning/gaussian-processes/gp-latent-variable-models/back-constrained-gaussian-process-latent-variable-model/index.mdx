@@ -112,6 +112,6 @@ started from several places because the objective is multimodal.
 
 - **Too smooth a map.** A small $\gamma$ forces far-apart observations together, which is the failure the GP-LVM avoids.
   With $\gamma$ too large the map interpolates any latent configuration, and the constraint has no effect.
-- **A lower likelihood is not a worse model.** The back-constrained fit trades likelihood for neighbourhood
-  preservation. Compare embeddings with a criterion that matches the purpose, such as neighbour preservation or a
-  downstream task.
+- **A lower likelihood is not a worse model.** The back-constrained fit trades likelihood for
+  <NoteLink to="evaluating-embeddings">neighbourhood preservation</NoteLink>. Compare embeddings with a criterion that
+  matches the purpose, such as neighbour preservation or a downstream task.

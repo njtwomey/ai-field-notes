@@ -50,14 +50,15 @@ Rigid, standardized identifiers follow predictable syntaxes:
 ### 2. Contextual Named Entity Recognition (NER)
 Unstructured person names, organization affiliations, and physical locations lack fixed syntactic structure and require
 context-aware sequence taggers <Cite id="lample2016" />:
-- Deep transformer token classifiers (e.g. fine-tuned RoBERTa, DeBERTa, or Microsoft Presidio engines) predict BIO
-  sequence tags ($B\text{-PER}, I\text{-PER}, B\text{-LOC}, B\text{-ORG}$).
+- Deep transformer token classifiers (e.g. fine-tuned <Gloss name="roberta" />, DeBERTa, or Microsoft Presidio engines)
+  predict BIO sequence tags ($B\text{-PER}, I\text{-PER}, B\text{-LOC}, B\text{-ORG}$).
 - Disambiguates polysemous words based on grammatical syntax (e.g., distinguishing "May" as a calendar month from
   "Theresa May" as a person, or "Apple" as a fruit from an organization).
 
 ### 3. Contextual LLM verifiers
-High-ambiguity spans are passed to lightweight language models to arbitrate subtle contextual references (e.g.
-determining whether an alphanumeric token is a random password, a git commit hash, or an internal patient identifier).
+High-ambiguity spans are passed to lightweight <Gloss name="language-model">language models</Gloss> to arbitrate subtle
+contextual references (e.g. determining whether an alphanumeric token is a random password, a git commit hash, or an
+internal patient identifier).
 
 ## Recall limits and the long tail of leakage
 
@@ -68,16 +69,17 @@ $$
 $$
 
 In controlled academic evaluations, state-of-the-art ensembles achieve $95\%\text{--}98\%$ recall. However, when applied
-to web-scale pretraining corpora (e.g. Common Crawl, RedPajama, or FineWeb spanning trillions of tokens), the arithmetic
-of scale exposes dangerous leakage:
+to web-scale <NoteLink to="language-model-corpora">pretraining corpora</NoteLink> (e.g. Common Crawl, RedPajama, or
+FineWeb spanning trillions of tokens), the arithmetic of scale exposes dangerous leakage:
 
 - In a corpus of $100$ million documents containing $50$ million PII occurrences, a $98\%$ recall rate leaves
   **$1{,}000{,}000$ sensitive records completely unmasked**.
-- As Carlini et al. <Cite id="carlini2021extracting" /> demonstrated, large language models disproportionately memorize
-  outlier and high-perplexity strings, frequently memorizing the exact unredacted personal telephone numbers and emails
-  that slipped through the pipeline.
-- **The long-tail distribution**: Leakage concentrates in the long tail: uncommon international surnames, non-Latin
-  scripts, deliberate typos, and creative obfuscations (`j_o_h_n [dot] d_o_e`).
+- As Carlini et al. <Cite id="carlini2021extracting" /> demonstrated, <Gloss name="llm">large language models</Gloss>
+  disproportionately memorize outlier and high-perplexity strings, frequently memorizing the exact unredacted personal
+  telephone numbers and emails that slipped through the pipeline.
+- **The long-tail distribution**: Leakage concentrates in the long tail: uncommon international surnames,
+  <NoteLink to="multilingual-text">non-Latin scripts</NoteLink>, deliberate typos, and creative obfuscations
+  (`j_o_h_n [dot] d_o_e`).
 
 ## Redaction versus surrogate replacement
 
@@ -112,11 +114,13 @@ residual unmasked PII entities:
 
 ## Pitfalls and limitations
 
-1. **Over-redaction of public domain knowledge**: Naive NER models routinely redact historical figures ("George
-   Washington"), authors, public APIs, and scientific references, degrading the factual capability of the trained model.
+1. **Over-redaction of public domain knowledge**: Naive <Gloss name="ner" /> models routinely redact historical figures
+   ("George Washington"), authors, public APIs, and scientific references, degrading the factual capability of the
+   trained model.
 2. **Contextual re-identification (the mosaic effect)**: Redacting a person's name while leaving highly specific
    biographical context ("The French general who crowned himself Emperor at Notre-Dame in 1804") allows language models
    to immediately reconstruct the redacted entity via parametric association.
 3. **Redaction is not privacy certification**: Automated redaction is an empirical heuristic that substantially lowers
-   privacy risk, but it does not provide formal mathematical guarantees against membership inference or extraction
-   attacks.
+   privacy risk, but it does not provide formal mathematical guarantees against
+   <NoteLink to="membership-inference">membership inference</NoteLink> or
+   <NoteLink to="training-data-extraction">extraction attacks</NoteLink>.

@@ -109,8 +109,8 @@ norm, attained by the witness.
 
 - **The biased estimator is never zero.** It is positive even when $P = Q$, so it cannot be compared with zero
   directly; a test needs a null law (<NoteLink to="kernel-two-sample-test" />).
-- **Scale and units.** A Gaussian kernel uses one width for every coordinate. Standardise features first, or a
-  coordinate measured in large units dominates the distance.
+- **Scale and units.** A <Gloss name="rbf-kernel">Gaussian kernel</Gloss> uses one width for every coordinate.
+  Standardise features first, or a coordinate measured in large units dominates the distance.
 - **Quadratic cost.** For large samples, the linear-time estimator evaluates the kernel terms only on disjoint
   pairs of points, in $O(n + m)$ time, at a cost in power <Cite id="gretton2012" />.
 

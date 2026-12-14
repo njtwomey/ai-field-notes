@@ -63,9 +63,10 @@ $$
 $$
 
 which shrinks like $1/\sqrt{d}$. By <NoteLink to="markov-and-chebyshev-inequalities">Chebyshev's inequality</NoteLink>,
-$\Pr\big(\abs{S/(d\mu) - 1} > \epsilon\big) \le \nu/(d\mu^2\epsilon^2)$. For $n$ data points, a union bound shows that
-all $n$ squared distances lie within a factor $1 \pm \epsilon$ of $d\mu$ with probability at least
-$1 - n\nu/(d\mu^2\epsilon^2)$, which tends to 1 as $d$ grows with $n$ fixed. Then
+$\Pr\big(\abs{S/(d\mu) - 1} > \epsilon\big) \le \nu/(d\mu^2\epsilon^2)$. For $n$ data points, a
+<NoteLink to="union-bound">union bound</NoteLink> shows that all $n$ squared distances lie within a factor
+$1 \pm \epsilon$ of $d\mu$ with probability at least $1 - n\nu/(d\mu^2\epsilon^2)$, which tends to 1 as $d$ grows with
+$n$ fixed. Then
 
 $$
 \frac{D_{\max}}{D_{\min}} \le \sqrt{\frac{1 + \epsilon}{1 - \epsilon}} \quad\text{with high probability}, \qquad\text{so}\qquad

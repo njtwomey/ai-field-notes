@@ -14,16 +14,17 @@ updated: 2026-10-11
 import { ShiftDriftTaxonomyExplorer } from './ShiftDriftTaxonomyExplorer'
 
 <Definition>
-**Dataset shift** occurs when the joint data distribution at test or deployment time $P_{\text{test}}(\mathbf{x}, y)$
-differs from the training distribution $P_{\text{train}}(\mathbf{x}, y)$ <Cite id="quinonero2009" />:
+**<NoteLink to="dataset-shift">Dataset shift</NoteLink>** occurs when the joint data distribution at test or deployment
+time $P_{\text{test}}(\mathbf{x}, y)$ differs from the training distribution $P_{\text{train}}(\mathbf{x}, y)$
+<Cite id="quinonero2009" />:
 
 $$
 P_{\text{train}}(\mathbf{x}, y) \neq P_{\text{test}}(\mathbf{x}, y).
 $$
 
-Because standard empirical risk minimization (ERM) assumes observations are independent and identically distributed
-($\text{i.i.d.}$), violations of this equality systematically degrade generalization, invalidate cross-validation
-bounds, and introduce predictive bias.
+Because standard empirical risk minimization (<Gloss name="erm" />) assumes observations are
+<Gloss name="iid">independent and identically distributed</Gloss> ($\text{i.i.d.}$), violations of this equality
+systematically degrade generalization, invalidate cross-validation bounds, and introduce predictive bias.
 </Definition>
 
 ## Covariate, label and concept shift
@@ -72,8 +73,8 @@ $$
 
 - *Example*: During an epidemic, the prevalence of an infection $P(y=1)$ surges from $0.5\%$ to $25\%$, but the
   physiological symptoms and CT scans conditioned on having the infection $P(\mathbf{x} \mid y=1)$ remain identical.
-- *ML consequence*: Uncalibrated models produce severe false-positive or false-negative biases because their prior
-  expectations reflect pre-epidemic prevalence.
+- *ML consequence*: Uncalibrated models produce severe <Gloss name="fp">false-positive</Gloss> or
+  <Gloss name="fn">false-negative</Gloss> biases because their prior expectations reflect pre-epidemic prevalence.
 
 ## What can be corrected without new labels
 
@@ -106,8 +107,9 @@ density.
 
 ### Label shift correction via BBSE
 Under label shift, Lipton et al. <Cite id="lipton2018" /> demonstrated that the shift in label priors
-$w(y) = \frac{P_{\text{test}}(y)}{P_{\text{train}}(y)}$ can be recovered using a black-box predictor's confusion matrix
-$\mathbf{C} \in \mathbb{R}^{C \times C}$ and unlabeled test predictions:
+$w(y) = \frac{P_{\text{test}}(y)}{P_{\text{train}}(y)}$ can be recovered using a black-box predictor's
+<NoteLink to="confusion-matrix">confusion matrix</NoteLink> $\mathbf{C} \in \mathbb{R}^{C \times C}$ and unlabeled test
+predictions:
 
 $$
 \mathbf{w} = \mathbf{C}^{-1} \hat{\boldsymbol{\mu}}_{\text{test}},
@@ -126,12 +128,13 @@ The interactive visualizer below illustrates the behavior and detectability of a
 
 ## Detecting shift in data
 
-Production monitoring relies on statistical tests to identify shifts before downstream model accuracy collapses:
+Production monitoring relies on <NoteLink to="statistical-tests">statistical tests</NoteLink> to identify shifts before
+downstream model accuracy collapses:
 
 1. **Univariate tests**:
-   - **Kolmogorov-Smirnov (KS) test**: Compares the empirical cumulative distribution functions $F_{\text{train}}(x)$
-     and $F_{\text{prod}}(x)$, flagging continuous features where the maximum supremum deviation
-     $\sup_x |F_{\text{train}}(x) - F_{\text{prod}}(x)|$ exceeds a critical significance threshold.
+   - **Kolmogorov-Smirnov (KS) test**: Compares the empirical <Gloss name="cdf">cumulative distribution
+     functions</Gloss> $F_{\text{train}}(x)$ and $F_{\text{prod}}(x)$, flagging continuous features where the maximum
+     supremum deviation $\sup_x |F_{\text{train}}(x) - F_{\text{prod}}(x)|$ exceeds a critical significance threshold.
    - **Population Stability Index (PSI)**: Discretizes feature distributions into $B$ bins and computes symmetrical
      relative entropy:
 
@@ -143,16 +146,17 @@ Production monitoring relies on statistical tests to identify shifts before down
      requiring investigation.
 
 2. **Multivariate two-sample tests**:
-   - **Maximum Mean Discrepancy (MMD)** <Cite id="gretton2012" />: Maps empirical distributions into a reproducing
-     kernel Hilbert space (RKHS) $\mathcal{H}_k$:
+   - **Maximum Mean Discrepancy (MMD)** <Cite id="gretton2012" />: Maps empirical distributions into a
+     <Gloss name="rkhs">reproducing kernel Hilbert space (RKHS)</Gloss> $\mathcal{H}_k$:
 
      $$
      \text{MMD}^2(\mathcal{D}_{\text{train}}, \mathcal{D}_{\text{test}}) = \frac{1}{N^2} \sum_{i,j} k(\mathbf{x}_i, \mathbf{x}_j) - \frac{2}{NM} \sum_{i,j} k(\mathbf{x}_i, \mathbf{z}_j) + \frac{1}{M^2} \sum_{i,j} k(\mathbf{z}_i, \mathbf{z}_j).
      $$
 
-   - **Adversarial validation**: Trains a classifier to distinguish training rows from production rows. An area under
-     the ROC curve ($\text{AUC}$) substantially above $0.5$ confirms multivariate covariate shift and identifies which
-     features contribute most to the discrepancy.
+   - **<NoteLink to="adversarial-validation">Adversarial validation</NoteLink>**: Trains a classifier to distinguish
+     training rows from production rows. An <Gloss name="auroc">area under the ROC curve</Gloss> ($\text{AUC}$)
+     substantially above $0.5$ confirms multivariate covariate shift and identifies which features contribute most to
+     the discrepancy.
 
 ## Shift over time
 
@@ -163,8 +167,8 @@ Temporal drift manifests across several dynamics in production:
 - **Gradual drift**: Slow, continuous evolution of underlying distributions (e.g., monetary inflation, macro-economic
   demographic trends, linguistic drift in social media slang).
 - **Recurring / Seasonal drift**: Cyclic shifts driven by diurnal schedules, weekly business rhythms, or annual holiday
-  spikes. Rather than retraining on every recurrence, cyclical features (e.g., Fourier harmonics or periodic splines)
-  should be explicitly incorporated into the feature representation.
+  spikes. Rather than retraining on every recurrence, <NoteLink to="cyclical-encoding">cyclical features</NoteLink>
+  (e.g., Fourier harmonics or periodic splines) should be explicitly incorporated into the feature representation.
 
 ## Where the methods live
 

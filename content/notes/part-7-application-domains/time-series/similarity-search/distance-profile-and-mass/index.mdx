@@ -15,11 +15,11 @@ updated: 2026-09-27
 import { DistanceProfileExplorer } from './DistanceProfileExplorer'
 
 <Definition>
-Let $x_1, \dots, x_n$ be a time series and $Q = (q_0, \dots, q_{m-1})$ a query of length $m \le n$. Write
-$T_i = (x_i, \dots, x_{i+m-1})$ for the subsequence starting at $i$. The distance profile of $Q$ is the vector
-$D_i = d(Q, T_i)$ for $i = 1, \dots, n - m + 1$, where $d$ is the Euclidean distance after z-normalising both arguments
-to mean 0 and <NoteLink to="variance-and-covariance">standard deviation</NoteLink> 1. MASS (Mueen's Algorithm for
-Similarity Search) computes the whole vector in $O(n \log n)$ time with the fast Fourier transform
+Let $x_1, \dots, x_n$ be a <NoteLink to="time-series">time series</NoteLink> and $Q = (q_0, \dots, q_{m-1})$ a query of
+length $m \le n$. Write $T_i = (x_i, \dots, x_{i+m-1})$ for the subsequence starting at $i$. The distance profile of $Q$
+is the vector $D_i = d(Q, T_i)$ for $i = 1, \dots, n - m + 1$, where $d$ is the Euclidean distance after z-normalising
+both arguments to mean 0 and <NoteLink to="variance-and-covariance">standard deviation</NoteLink> 1. MASS (Mueen's
+Algorithm for Similarity Search) computes the whole vector in $O(n \log n)$ time with the fast Fourier transform
 <Cite id="mueen-mass" />.
 </Definition>
 
@@ -121,6 +121,7 @@ $D_{11} = \sqrt{8 \cdot 0.017} = 0.372$.
   small positive distance, or with a negative value under the square root that must be clamped to 0.
 - **Near-constant subsequences.** When $\sigma_i$ is close to 0, the division amplifies noise. Implementations flag
   such windows or assign them a fixed distance.
-- **Short queries.** For small $m$, the $O(nm)$ direct method has a smaller constant and can be faster than three FFTs.
+- **Short queries.** For small $m$, the $O(nm)$ direct method has a
+  smaller constant and can be faster than three FFTs.
 - **One query at a time.** MASS answers one query. The full matrix profile needs all $n - m + 1$ rows, and the diagonal
   update of STOMP computes them more cheaply than $n$ calls to MASS.

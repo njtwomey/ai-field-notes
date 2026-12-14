@@ -17,21 +17,23 @@ import { TargetExplorationVisualizer } from './TargetExplorationVisualizer'
 **Target exploration** is the disciplined, pre-modeling audit of the response variable $y \in \mathcal{Y}$. It evaluates
 label balance, distributional geometry (such as skewness and zero-inflation), temporal stationarity, disaggregated slice
 rates, and bivariate associations with individual features to establish realistic performance bounds and intercept
-target leakage before model fitting.
+<NoteLink to="data-leakage">target leakage</NoteLink> before model fitting.
 </Definition>
 
 Before tuning architectures, constructing feature sets, or running automated pipelines, an engineer must rigorously
-inspect the target variable. Machine learning loss functions optimize mathematical objectives under strict structural
-assumptions about the distribution of $y$. When the target exhibits uninspected pathological properties—such as severe
-class imbalance, extreme right-tailed skewness, point-mass zero-inflation, calendar non-stationarity, or post-outcome
-leakage—models fail silently or produce deceptively optimistic validation scores that collapse in deployment
+inspect the target variable. Machine learning <NoteLink to="loss-functions">loss functions</NoteLink> optimize
+mathematical objectives under strict structural assumptions about the distribution of $y$. When the target exhibits
+uninspected pathological properties—such as severe <NoteLink to="class-imbalance">class imbalance</NoteLink>, extreme
+right-tailed skewness, point-mass zero-inflation, calendar non-stationarity, or post-outcome leakage—models fail
+silently or produce deceptively optimistic validation scores that collapse in deployment
 <Cite id="provost2001, kaufman2012" />.
 
 <TargetExplorationVisualizer />
 
 ## Balance and distributional geometry
 
-The global distribution of $y$ dictates both the choice of loss function and the baseline evaluation metrics.
+The global distribution of $y$ dictates both the choice of loss function and the baseline
+<NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>.
 
 ### Discrete labels and class imbalance
 
@@ -58,14 +60,16 @@ exploration verifies:
 
 ### Continuous targets: skewness and zero-inflation
 
-For regression targets $y \in \mathbb{R}$, unconstrained mean squared error ($\text{MSE}$) assumes Gaussian,
-homoscedastic residuals. Real-world physical, financial, and operational targets violate this assumption routinely:
+For regression targets $y \in \mathbb{R}$, unconstrained <Gloss name="mse">mean squared error</Gloss> ($\text{MSE}$)
+assumes Gaussian, homoscedastic residuals. Real-world physical, financial, and operational targets violate this
+assumption routinely:
 
 - **Heavy right tails**: Quantified by sample skewness $\gamma_1 = \frac{\mathbb{E}[(y - \mu)^3]}{\sigma^3}$ and excess
   kurtosis $\gamma_2 = \frac{\mathbb{E}[(y - \mu)^4]}{\sigma^4} - 3$. When $\gamma_1 > 2$, MSE is dominated by the top
   $0.1\%$ of observations, causing gradients to explode during backpropagation or tree splits to isolate single extreme
   outliers.
-- **Power transformations**: Power transforms normalize asymmetric target densities:
+- **Power transformations**: <NoteLink to="power-transforms">Power transforms</NoteLink> normalize asymmetric target
+  densities:
   - **Box-Cox transformation** <Cite id="box1964" /> (strictly positive $y > 0$):
     $$
     y^{(\lambda)} = \begin{cases} \frac{y^\lambda - 1}{\lambda} & \text{if } \lambda \neq 0 \\ \ln y & \text{if } \lambda = 0 \end{cases}
@@ -96,12 +100,13 @@ $$
 
 ## Rate over time and temporal stability
 
-Logged targets frequently violate the exchangeability / i.i.d. assumption across time. Target exploration plots the
-rolling mean $\bar{y}_t = \frac{1}{|W_t|} \sum_{i \in W_t} y_i$ across chronological buckets $t \in [1, T]$ to identify
-non-stationarities:
+Logged targets frequently violate the exchangeability / <Gloss name="iid" /> assumption across time. Target exploration
+plots the rolling mean $\bar{y}_t = \frac{1}{|W_t|} \sum_{i \in W_t} y_i$ across chronological buckets $t \in [1, T]$ to
+identify non-stationarities:
 
-1. **Prior probability shift**: If the overall conversion rate drops from $4.5\%$ in Q1 to $1.8\%$ in Q3, a model
-   trained on pooled data will output poorly calibrated probabilities.
+1. **<NoteLink to="prior-shift-correction">Prior probability shift</NoteLink>**: If the overall
+   <Gloss name="cvr">conversion rate</Gloss> drops from $4.5\%$ in Q1 to $1.8\%$ in Q3, a model trained on pooled data
+   will output poorly calibrated probabilities.
 2. **Seasonality and cyclic patterns**: Day-of-week dips (e.g. B2B software usage on weekends) and diurnal peaks require
    explicit cyclical feature representations or seasonal de-trending ($y_t = T_t + S_t + I_t$).
 3. **Abrupt policy regime shifts**: Sharp discontinuities in rolling rates indicate upstream systemic changes—such as an
@@ -166,18 +171,19 @@ Univariate AUC Spectrum:
               Signal      Signal       Review Feature   (Post-Event)
 ```
 
-In noisy real-world prediction tasks (such as credit default, customer churn, click-through rate, or medical
-diagnostics), an individual feature rarely achieves $\text{AUC} > 0.85$ on its own. When a single column exhibits an
-$\text{AUC} > 0.95$ or $\text{IV} > 0.50$, it almost invariably records information generated *after* or *concurrent
-with* the target event (for example, `ticket_resolution_timestamp`, `refund_status_code`, or `account_closure_reason`)
-<Cite id="kaufman2012" />.
+In noisy real-world prediction tasks (such as credit default, customer churn,
+<Gloss name="click-through-rate">click-through rate</Gloss>, or medical diagnostics), an individual feature rarely
+achieves $\text{AUC} > 0.85$ on its own. When a single column exhibits an $\text{AUC} > 0.95$ or $\text{IV} > 0.50$, it
+almost invariably records information generated *after* or *concurrent with* the target event (for example,
+`ticket_resolution_timestamp`, `refund_status_code`, or `account_closure_reason`) <Cite id="kaufman2012" />.
 
 ## Diagnostic checklist
 
 To execute thorough target exploration before model training, follow this systematic sequence:
 
-1. **Verify target integrity**: Confirm that $y$ contains zero `NaN`, null, or unmapped sentinel values (such as `-999`
-   or `999999` mistakenly recorded as numeric quantities).
+1. **Verify target integrity**: Confirm that $y$ contains zero `NaN`, null, or unmapped
+   <NoteLink to="parsing-and-type-inference">sentinel values</NoteLink> (such as `-999` or `999999` mistakenly recorded
+   as numeric quantities).
 2. **Quantify base rates and entropy**: Compute class counts, imbalance ratio $\rho$, and entropy $H(Y)$. Ensure every
    evaluation fold retains adequate positive examples.
 3. **Inspect regression geometry**: Evaluate skewness $\gamma_1$ and kurtosis $\gamma_2$. If $y \ge 0$ with severe skew,
@@ -187,5 +193,6 @@ To execute thorough target exploration before model training, follow this system
    shifts, day-of-week oscillations, and backfill truncation at the trailing edge.
 5. **Stratify across key sub-cohorts**: Group by primary categorical dimensions and flag slices with extreme target
    scarcity ($N_{s,+} < 10$).
-6. **Screen univariate predictors**: Calculate single-feature AUC or mutual information. Flag any feature with
-   $\text{AUC} > 0.88$ for immediate data-pipeline audit to prevent silent leakage into production.
+6. **Screen univariate predictors**: Calculate single-feature AUC or <NoteLink to="mutual-information">mutual
+   information</NoteLink>. Flag any feature with $\text{AUC} > 0.88$ for immediate data-pipeline audit to prevent silent
+   leakage into production.

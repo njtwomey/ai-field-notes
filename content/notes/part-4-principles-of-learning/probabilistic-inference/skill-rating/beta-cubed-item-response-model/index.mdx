@@ -159,9 +159,9 @@ gives the labelled class of instance $j$, $p_{ij} = \sum_k \indicator(y_j = k)\,
 - **Ability as a metric.** Solving the mean curve for ability gives the ability that one mean response implies,
   $\operatorname{logit}\theta_i = \operatorname{logit}\delta_j + \operatorname{logit}(\bar p_{ij})/a_j$. Each instance
   pulls the ability towards its own implied value, with strength set by its parameters. A low response on a hard, weakly
-  discriminating instance lowers the ability little, whereas it enters log loss and the Brier score with full weight.
-  Ability therefore ranks classifiers differently from accuracy, log loss and the Brier score
-  <Cite id="chen2019beta3" />.
+  discriminating instance lowers the ability little, whereas it enters log loss and the
+  <NoteLink to="log-loss-and-brier-score">Brier score</NoteLink> with full weight. Ability therefore ranks classifiers
+  differently from accuracy, log loss and the Brier score <Cite id="chen2019beta3" />.
 - **Robustness to noisy test labels.** The inferred abilities of the classifiers stayed nearly constant as the fraction
   of flipped test labels rose towards one half <Cite id="chen2019beta3" />. The flipped instances are explained by
   negative discriminations, not by lower abilities.

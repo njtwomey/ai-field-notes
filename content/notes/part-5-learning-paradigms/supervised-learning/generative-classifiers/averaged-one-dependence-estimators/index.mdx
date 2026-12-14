@@ -91,8 +91,8 @@ tables $\hat p(x_j \mid c, x_s)$ rest on few examples. If no feature value reach
 Bayes. Normalising the sum over classes gives class probabilities.
 
 Choosing one model from many lets a learner fit the training sample more closely, which raises variance. AODE avoids
-model selection entirely. Its training is a single pass that counts every triple $(c, x_s, x_j)$, and it can be
-updated incrementally as data arrive <Cite id="webb2005" />.
+<NoteLink to="model-selection">model selection</NoteLink> entirely. Its training is a single pass that counts every
+triple $(c, x_s, x_j)$, and it can be updated incrementally as data arrive <Cite id="webb2005" />.
 
 ## Comparison
 
@@ -107,7 +107,7 @@ the number of values per feature. Costs are as given by Webb, Boughton and Wang 
 | KDB | up to $k$ | greedy by $\hat I(x_j; c)$, then $\hat I(x_j; x_i \mid c)$ | $O(d^2 N K v^2)$ for the structure | $O(Kdk)$ | On six data sets, $k \ge 1$ matched or beat $k = 0$ on most; Chess rose from 86.2% to about 95% <Cite id="sahami1996" /> |
 | SuperParent | 1 | greedy search on classification accuracy | $O(NKd^3)$ | $O(Kd)$ | More accurate than unsmoothed TAN on ten data sets <Cite id="keogh1999" /> |
 | AODE | 1, all SPODEs averaged | none | $O(Nd^2)$ | $O(Kd^2)$ | Lower error than naive Bayes on 22 of 37 data sets, higher on 8; comparable to SP-TAN <Cite id="webb2005" /> |
-| full Bayesian network | any | heuristic search on a score such as MDL | search-dependent | inference-dependent | Against naive Bayes on 25 data sets: significantly better on 6, significantly worse on 6 <Cite id="friedman1997" /> |
+| full Bayesian network | any | heuristic search on a score such as <Gloss name="mdl" /> | search-dependent | inference-dependent | Against naive Bayes on 25 data sets: significantly better on 6, significantly worse on 6 <Cite id="friedman1997" /> |
 
 AODE stores tables of size $O(K(dv)^2)$, one entry per class and pair of feature values. TAN and SP-TAN need the same
 tables while training but keep only $O(Kdv^2)$ once the structure is fixed <Cite id="webb2005" />. AODE therefore

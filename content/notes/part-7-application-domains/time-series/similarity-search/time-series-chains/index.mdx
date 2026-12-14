@@ -16,8 +16,9 @@ import { ChainFigure } from './ChainFigure'
 
 <Definition>
 Let $T_i$ be the length-$m$ subsequences of a series, and let $R_i$ and $L_i$ be the indices of the right and left
-nearest neighbours of $T_i$: the closest subsequences under z-normalised distance that start after, respectively
-before, $T_i$, outside an exclusion zone. A time series chain is a sequence of indices $c_1 < c_2 < \dots < c_K$ with
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> of $T_i$: the closest subsequences under z-normalised
+distance that start after, respectively before, $T_i$, outside an exclusion zone. A <NoteLink to="time-series">time
+series</NoteLink> chain is a sequence of indices $c_1 < c_2 < \dots < c_K$ with
 
 $$
 R_{c_k} = c_{k+1} \quad \text{and} \quad L_{c_{k+1}} = c_k \qquad \text{for } k = 1, \dots, K - 1 .

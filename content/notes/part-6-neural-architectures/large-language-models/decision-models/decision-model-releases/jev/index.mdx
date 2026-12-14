@@ -35,9 +35,9 @@ Jev was released on 15 September 2026. Every fact here comes from TypeSafe's pag
 
 ## Interface
 
-A request to `POST /v1/systemone` carries a **state** (a string, a JSON object or an array) and a set of named questions
-<Cite id="typesafe2026models" />. Each question has a type, instructions and, usually, criteria describing each allowed
-answer.
+A request to `POST /v1/systemone` carries a **state** (a string, a <Gloss name="json" /> object or an array) and a set
+of named questions <Cite id="typesafe2026models" />. Each question has a type, instructions and, usually, criteria
+describing each allowed answer.
 
 | type | asks | returns |
 | --- | --- | --- |
@@ -66,10 +66,11 @@ against 2.71 s and USD 0.006090 as 13 sequential requests <Cite id="typesafe2026
 
 TypeSafe presents <NoteLink to="reinforcement-learning-for-calibrated-decisions" /> as a third kind of post-training,
 targeting decisions whose probabilities match how often they are right <Cite id="typesafe2026primer" />. The reward,
-algorithm and data are unpublished, and searches on 5 October 2026 found no TypeSafe paper. Customisation happens in
-the request, through the state, instructions and criteria, not by fine-tuning <Cite id="typesafe2026models" />.
-Gao and Wang published an open, working RLCD for reasoning models that reproduces the interface; they compare with Jev
-only by behaviour and claim nothing about its training <Cite id="gao2026openjev" />.
+algorithm and data are unpublished, and searches on 5 October 2026 found no TypeSafe paper. Customisation happens in the
+request, through the state, instructions and criteria, not by fine-tuning <Cite id="typesafe2026models" />. Gao and Wang
+published an open, working RLCD for <NoteLink to="reasoning-and-test-time-compute">reasoning models</NoteLink> that
+reproduces the interface; they compare with Jev only by behaviour and claim nothing about its training
+<Cite id="gao2026openjev" />.
 
 ## What is distinctive
 

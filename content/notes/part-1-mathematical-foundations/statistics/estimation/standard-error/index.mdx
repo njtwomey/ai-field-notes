@@ -111,11 +111,11 @@ procedures hold widely.
 ## Pitfalls
 
 - **Dependent observations.** $\sigma/\sqrt n$ assumes <NoteLink to="independence">independence</NoteLink>. With
-  positive autocorrelation, as in time series, or with clustering, as in repeated measures on the same patients, the
-  true standard error is larger. For clusters of size $m$ with intra-cluster correlation $\rho$, the variance of a
-  cluster's mean is $\frac{1}{m^2}\paren{m\sigma^2 + m(m - 1)\rho\sigma^2} = \frac{\sigma^2}{m}\paren{1 + (m - 1)\rho}$,
-  counting the $m$ variances and the $m(m - 1)$ covariances. The variance is therefore multiplied by the design effect
-  $1 + (m - 1)\rho$.
+  positive autocorrelation, as in <NoteLink to="time-series">time series</NoteLink>, or with clustering, as in repeated
+  measures on the same patients, the true standard error is larger. For clusters of size $m$ with intra-cluster
+  correlation $\rho$, the variance of a cluster's mean is
+  $\frac{1}{m^2}\paren{m\sigma^2 + m(m - 1)\rho\sigma^2} = \frac{\sigma^2}{m}\paren{1 + (m - 1)\rho}$, counting the $m$
+  variances and the $m(m - 1)$ covariances. The variance is therefore multiplied by the design effect $1 + (m - 1)\rho$.
 - **Heavy tails.** When the population has infinite variance, as for the <NoteLink to="cauchy-distribution">Cauchy
   distribution</NoteLink>, the sample mean has no standard error and does not settle down as $n$ grows.
 - **Small samples.** With few observations $s$ is a noisy estimate of $\sigma$. For normal data $(n - 1)S^2/\sigma^2$

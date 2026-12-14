@@ -220,8 +220,8 @@ density follows the same $p_t$ as the noisy SDE.
 
 ## Where it is used in machine learning
 
-- **Diffusion models** add noise with a forward SDE and generate by solving the reverse SDE or the probability-flow
-  ODE with a learned score <Cite id="song2021" />; see
+- **<NoteLink to="diffusion-models">Diffusion models</NoteLink>** add noise with a forward SDE and generate by solving
+  the reverse SDE or the probability-flow ODE with a learned score <Cite id="song2021" />; see
   <NoteLink to="score-based-generative-models">score-based generative models</NoteLink> and
   <NoteLink to="denoising-diffusion-probabilistic-models">denoising diffusion probabilistic models</NoteLink>.
 - **Langevin sampling** runs the SDE $dX = \nabla\log p(X)\,dt + \sqrt2\,dW$, whose stationary density is $p$; see
@@ -229,9 +229,9 @@ density follows the same $p_t$ as the noisy SDE.
   <NoteLink to="energy-based-models">energy-based models</NoteLink>.
 - **<Gloss name="sgd">Stochastic gradient descent</Gloss>** with a small learning rate behaves approximately like an
   SDE, with noise set by the mini-batch <NoteLink to="gradient">gradient</NoteLink> covariance.
-- **Filtering and time series.** The Ornstein–Uhlenbeck process is the continuous-time AR(1) model, and
-  continuous-discrete <NoteLink to="kalman-filter">Kalman filters</NoteLink> propagate SDE moments between observations
-  <Cite id="sarkka2019" />.
+- **Filtering and <NoteLink to="time-series">time series</NoteLink>.** The Ornstein–Uhlenbeck process is the
+  continuous-time AR(1) model, and continuous-discrete <NoteLink to="kalman-filter">Kalman filters</NoteLink> propagate
+  SDE moments between observations <Cite id="sarkka2019" />.
 
 ## Assumptions and conventions
 

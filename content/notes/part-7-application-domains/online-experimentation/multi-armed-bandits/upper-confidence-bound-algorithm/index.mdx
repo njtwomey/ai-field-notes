@@ -122,10 +122,10 @@ which contradicts the inequality.
 $2\log t / s_i > \Delta_i^2/4$, that is $s_i < 8\log t / \Delta_i^2$. Once arm $i$ has
 $\ell = \lceil 8\log T / \Delta_i^2\rceil$ pulls, event 3 is impossible for every $t \le T$.
 
-**Step 3: events 1 and 2 are rare.** By Hoeffding's inequality with $\varepsilon = c_{t,s}$, each of events 1 and 2
-has probability at most $e^{-2s \cdot 2\log t / s} = t^{-4}$ for any fixed pull counts. At round $t$ the counts $s$ and
-$s_i$ are unknown, so take a union bound over all $t^2$ pairs of values. The probability that arm $i$ is pulled at
-round $t$ with at least $\ell$ pulls is at most $2t^2 \cdot t^{-4} = 2t^{-2}$.
+**Step 3: events 1 and 2 are rare.** By Hoeffding's inequality with $\varepsilon = c_{t,s}$, each of events 1 and 2 has
+probability at most $e^{-2s \cdot 2\log t / s} = t^{-4}$ for any fixed pull counts. At round $t$ the counts $s$ and
+$s_i$ are unknown, so take a <NoteLink to="union-bound">union bound</NoteLink> over all $t^2$ pairs of values. The
+probability that arm $i$ is pulled at round $t$ with at least $\ell$ pulls is at most $2t^2 \cdot t^{-4} = 2t^{-2}$.
 
 **Step 4: add up.** Arm $i$ is pulled at most $\ell$ times before it has $\ell$ pulls, and afterwards only on rounds
 where event 1 or 2 occurs:

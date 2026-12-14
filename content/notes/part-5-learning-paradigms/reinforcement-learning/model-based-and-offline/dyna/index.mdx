@@ -134,7 +134,9 @@ Q-learning and reaches a short path in a handful of episodes instead of dozens.
 ## Pitfalls
 
 - **A model that stays wrong.** A pair whose modelled outcome is bad is never retried by a greedy planner, so a model
-  built before a change persists. Dyna-Q+ or another exploration bonus is needed in changing environments.
+  built before a change persists. Dyna-Q+ or another
+  <NoteLink to="count-based-exploration-and-intrinsic-motivation">exploration bonus</NoteLink> is needed in changing
+  environments.
 - **Too large a bonus.** A large $\kappa$ makes the agent revisit old pairs instead of exploiting the path it knows,
   which lowers reward in an environment that never changes.
 - **Planning on stale pairs.** Planning draws only from pairs already in the model, so it cannot discover new states;

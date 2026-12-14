@@ -180,7 +180,7 @@ $\xvec(0) = (1, 0)$.
 - **Practice today: the model survives, the training does not.** Maximum-likelihood CNF training is now rare. The same
   model, a velocity field integrated from noise to data, is trained by <NoteLink to="flow-matching">flow
   matching</NoteLink>, which regresses the field onto the velocity of a chosen path and never solves the ODE during
-  training <Cite id="lipman2023" />. Large image generators such as Stable Diffusion 3 are
+  training <Cite id="lipman2023" />. Large image generators such as <Gloss name="ldm">Stable Diffusion</Gloss> 3 are
   continuous flows of this kind, trained with the straight paths of <NoteLink to="rectified-flow">rectified
   flow</NoteLink> <Cite id="esser2024sd3" />. The instantaneous change of variables still gives such a model its exact
   log-likelihood, and the <NoteLink to="probability-flow-ode">probability-flow ODE</NoteLink> of a diffusion model is

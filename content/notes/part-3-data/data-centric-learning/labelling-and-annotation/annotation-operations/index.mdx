@@ -14,8 +14,9 @@ updated: 2026-10-12
 import { AnnotationOperationsVisualizer } from './AnnotationOperationsVisualizer'
 
 <Definition>
-**Annotation operations** (DataOps for human-in-the-loop ML) is the infrastructure, quality assurance methodology, and
-financial management governing large-scale data labeling campaigns. It monitors rater fidelity via embedded gold
+**Annotation operations** (<NoteLink to="data-operations">DataOps</NoteLink> for human-in-the-loop ML) is the
+infrastructure, quality assurance methodology, and financial management governing large-scale
+<NoteLink to="labelling-and-annotation">data labeling</NoteLink> campaigns. It monitors rater fidelity via embedded gold
 verification questions, routes high-uncertainty instances to expert adjudication, audits longitudinal annotator fatigue,
 and optimizes unit economics and throughput.
 </Definition>
@@ -50,9 +51,9 @@ frequency (typically $5\%$ to $10\%$ of all served tasks).
    share identical file paths, task identifiers, text length distributions, and metadata headers as regular tasks. If
    crowd workers detect subtle patterns (e.g., gold items loading slightly faster), workers share answer keys on
    external forums.
-2. **Rolling accuracy gating**: Maintain an exponential moving average of each worker's gold accuracy over the past $50$
-   gold tasks. If a worker's accuracy drops below an operational threshold (e.g., $< 80\%$), the system automatically
-   revokes their access.
+2. **Rolling accuracy gating**: Maintain an <Gloss name="ema">exponential moving average</Gloss> of each worker's gold
+   accuracy over the past $50$ gold tasks. If a worker's accuracy drops below an operational threshold (e.g., $< 80\%$),
+   the system automatically revokes their access.
 3. **Automated quarantine and rework**: When a worker fails quality gates, all annotations submitted by that worker
    during the trailing window are quarantined and automatically re-routed to other workers for re-annotation.
 

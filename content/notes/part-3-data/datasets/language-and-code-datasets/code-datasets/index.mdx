@@ -14,9 +14,9 @@ updated: 2026-10-12
 <Definition>
 **Code datasets** are curated software corpora and benchmark collections encompassing open-source repository source
 trees, version control diff histories, docstring-to-function alignments, and unit-tested competitive programming
-problems. They serve as the pretraining foundation for code LLMs (e.g. Codex, StarCoder, Code Llama) and benchmark
-functional code synthesis, semantic search, type inference, and automated vulnerability repair
-<Cite id="chen2021b, li2023starcoder" />.
+problems. They serve as the pretraining foundation for code <Gloss name="llm" plural /> (e.g. Codex, StarCoder, Code
+Llama) and benchmark functional code synthesis, semantic search, <NoteLink to="parsing-and-type-inference">type
+inference</NoteLink>, and automated vulnerability repair <Cite id="chen2021b, li2023starcoder" />.
 </Definition>
 
 Unlike natural language which tolerates informal phrasing and minor syntactic slips, source code enforces rigid formal
@@ -27,17 +27,17 @@ runtime execution failure, necessitating unit-test execution benchmarks <Cite id
 
 ## What These Datasets Measure
 
-Code corpora and benchmarks evaluate models along distinct dimensions:
+<NoteLink to="code-data">Code corpora</NoteLink> and benchmarks evaluate models along distinct dimensions:
 1. **Functional Program Synthesis**: Generating executable code from function signatures and docstrings, evaluated
-   strictly via functional execution correctness rather than surface text matching (BLEU):
+   strictly via functional execution correctness rather than surface text matching (<Gloss name="bleu" />):
    $$
    \text{Pass@}k = \mathbb{E}\left[ 1 - \frac{\binom{n - c}{k}}{\binom{n}{k}} \right]
    $$
    where $n$ candidates are sampled per problem, and $c$ passes all unit test assertions <Cite id="chen2021b" />.
 2. **Multi-File Context & Dependency Resolution**: Reasoning over repository-level dependency graphs, import
    hierarchies, and class structures.
-3. **Semantic Code Search**: Retrieving relevant code snippets given natural language queries, measured by Mean
-   Reciprocal Rank (MRR) (CodeSearchNet) <Cite id="husain2019codesearchnet" />.
+3. **Semantic Code Search**: Retrieving relevant code snippets given natural language queries, measured by
+   <Gloss name="mrr">Mean Reciprocal Rank (MRR)</Gloss> (CodeSearchNet) <Cite id="husain2019codesearchnet" />.
 4. **Algorithmic Problem Solving**: Generating complete solutions for competitive coding problems with strict memory and
    runtime limits (APPS, Codeforces).
 
@@ -67,8 +67,8 @@ Created by the BigCode Project (Li et al. <Cite id="li2023starcoder" />):
   excluding copyleft (GPL) and non-commercial licenses.
 - **Opt-Out Mechanism**: Established the "Am I in The Stack?" tool allowing developers to verify and request the removal
   of their repositories from pretraining distributions.
-- **Foundation of StarCoder**: Provided the clean data engine for StarCoder, StarCoder2, and Granite Code foundation
-  models.
+- **Foundation of StarCoder**: Provided the clean data engine for StarCoder, StarCoder2, and Granite Code
+  <NoteLink to="foundation-models">foundation models</NoteLink>.
 
 ### HumanEval: Standardizing Functional Execution (2021)
 
@@ -77,9 +77,9 @@ Introduced by Mark Chen et al. <Cite id="chen2021b" /> alongside OpenAI Codex:
   from pre-existing competitive coding sites.
 - **Composition**: Each problem includes a function signature, docstring specification, reference implementation, and an
   average of 7.7 unit tests.
-- **Impact of Pass@k**: Discarded BLEU/ROUGE for code evaluation, demonstrating that n-gram overlap correlates poorly
-  with functional correctness. An unbiased estimator for $\text{Pass@}k$ was established that remains the standard
-  evaluation metric across the AI industry.
+- **Impact of Pass@k**: Discarded BLEU/<Gloss name="rouge" /> for code evaluation, demonstrating that n-gram overlap
+  correlates poorly with functional correctness. An unbiased estimator for $\text{Pass@}k$ was established that remains
+  the standard evaluation metric across the AI industry.
 
 ### MBPP: Mostly Basic Python Problems (2021)
 

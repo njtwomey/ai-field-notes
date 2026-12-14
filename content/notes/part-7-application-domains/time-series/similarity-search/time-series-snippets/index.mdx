@@ -13,11 +13,11 @@ updated: 2026-09-27
 ---
 
 <Definition>
-Let $A$ and $B$ be time series of lengths $n_A$ and $n_B$, and $L$ a subsequence length. Let $P^{AB}$ and $P^{BA}$ be
-their two join <NoteLink to="matrix-profile">matrix profiles</NoteLink> under z-normalised Euclidean distance, and
-$P^{ABBA}$ their concatenation. MPdist is the $k$-th smallest value of $P^{ABBA}$, with
-$k = \lceil \tau (n_A + n_B) \rceil$ for a small fraction $\tau$ (0.05 in the original paper), or the largest value if
-$P^{ABBA}$ has fewer than $k$ entries <Cite id="gharghabi2018" />. Time series snippets are $s$ subsequences of a
+Let $A$ and $B$ be <NoteLink to="time-series">time series</NoteLink> of lengths $n_A$ and $n_B$, and $L$ a subsequence
+length. Let $P^{AB}$ and $P^{BA}$ be their two join <NoteLink to="matrix-profile">matrix profiles</NoteLink> under
+z-normalised Euclidean distance, and $P^{ABBA}$ their concatenation. MPdist is the $k$-th smallest value of $P^{ABBA}$,
+with $k = \lceil \tau (n_A + n_B) \rceil$ for a small fraction $\tau$ (0.05 in the original paper), or the largest value
+if $P^{ABBA}$ has fewer than $k$ entries <Cite id="gharghabi2018" />. Time series snippets are $s$ subsequences of a
 series, chosen greedily so that every part of the series is close under MPdist to at least one of them
 <Cite id="imani2018" />.
 </Definition>

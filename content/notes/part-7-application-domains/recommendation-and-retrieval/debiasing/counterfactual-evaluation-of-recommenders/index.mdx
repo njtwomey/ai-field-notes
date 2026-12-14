@@ -252,13 +252,13 @@ model has a small spread and a biased estimate. Doubly robust stays centred what
 rate, which is what the log reports without reweighting, is far from the new recommender's value: that gap is the
 observational bias.
 
-In a comparison on synthetic data with ten actions, Saito found that IPS overtook the direct method as the log grew,
-that clipping gained little over IPS, and that SNIPS had the smallest error without any tuning
-<Cite id="saito2021tutorial" />. Yan's practical advice follows from this <Cite id="yan2022counterfactual" />. Keep
-conventional offline evaluation, because it is standardised, comparable across papers and available before any
-recommender is deployed. Add counterfactual evaluation with SNIPS when offline metrics disagree with A/B test outcomes.
-The SIGIR 2016 and RecSys 2021 tutorials develop the estimators and their learning counterparts further
-<Cite id="joachims2016tutorial" /> <Cite id="saito2021tutorial" />.
+In a comparison on <NoteLink to="synthetic-data">synthetic data</NoteLink> with ten actions, Saito found that IPS
+overtook the direct method as the log grew, that clipping gained little over IPS, and that SNIPS had the smallest error
+without any tuning <Cite id="saito2021tutorial" />. Yan's practical advice follows from this
+<Cite id="yan2022counterfactual" />. Keep conventional offline evaluation, because it is standardised, comparable across
+papers and available before any recommender is deployed. Add counterfactual evaluation with SNIPS when offline metrics
+disagree with A/B test outcomes. The SIGIR 2016 and RecSys 2021 tutorials develop the estimators and their learning
+counterparts further <Cite id="joachims2016tutorial" /> <Cite id="saito2021tutorial" />.
 
 A recommender usually shows a list, not one item. Treating each slot as a separate impression with its own propensity
 assumes that items on a page do not affect each other's rewards; <NoteLink to="slate-off-policy-evaluation">off-policy
@@ -294,7 +294,7 @@ Six impressions were logged, with reward 1 for a click:
 - **IPS.** The clicked impressions carry weights 1.5, 0.667 and 5, so
   $\hat V_{\text{IPS}} = (1.5 + 0.667 + 5)/6 = 7.167/6 = 1.194$. The estimated click rate exceeds 1, because
   impression 5, a rare recommendation that happened to be clicked, counts five times.
-- **Clipped IPS, $M = 3$.** Impression 5's weight becomes 3, so
+- **<NoteLink to="unbiased-learning-to-rank">Clipped IPS</NoteLink>, $M = 3$.** Impression 5's weight becomes 3, so
   $\hat V_{\text{CIPS}} = (1.5 + 0.667 + 3)/6 = 0.861$.
 - **SNIPS.** The six weights sum to $8.944$, so $\hat V_{\text{SNIPS}} = 7.167/8.944 = 0.801$. The average weight
   $\bar w = 8.944/6 = 1.49$ is far from its expectation of 1, a warning that six impressions are too few. SNIPS needed
@@ -320,9 +320,10 @@ six impressions carry the information of fewer than three.
 - **No unrecorded confounders.** Production chose items using only the recorded context and independent randomness.
 - **No interference.** One impression's reward does not depend on the other items on the page, or on earlier
   recommendations to the same user.
-- **Stationarity.** Users respond to the new recommender as they responded to the same items under production. Novelty
-  effects and feedback loops break this; see <NoteLink to="feedback-loops-in-recommendation">feedback loops in
-  recommendation</NoteLink>.
+- **<NoteLink to="stationarity">Stationarity</NoteLink>.** Users respond to the new recommender as they responded to the
+  same items under production. <NoteLink to="novelty-and-primacy-effects">Novelty effects</NoteLink> and
+  <NoteLink to="feedback-loops">feedback loops</NoteLink> break this; see
+  <NoteLink to="feedback-loops-in-recommendation">feedback loops in recommendation</NoteLink>.
 
 ## Pitfalls
 

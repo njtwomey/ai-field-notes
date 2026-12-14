@@ -15,12 +15,13 @@ updated: 2026-09-27
 import { LeftDiscordFigure } from './LeftDiscordFigure'
 
 <Definition>
-A time series discord of length $m$ is the subsequence $T_i$ whose z-normalised distance to its nearest non-overlapping
-neighbour is largest: $\argmax_i P_i$, where $P$ is the <NoteLink to="matrix-profile">matrix profile</NoteLink>
-<Cite id="yeh2016" />. A left discord uses the <NoteLink to="streaming-and-incremental-matrix-profile">left matrix
-profile</NoteLink> $P^L_i$, the distance to the nearest earlier subsequence, and so asks whether $T_i$ is unlike
-everything before it. MERLIN finds discords of every length in a range <Cite id="nakamura2020" />. DAMP (Discord Aware
-Matrix Profile) finds left discords while computing only a small part of the left matrix profile <Cite id="lu2022" />.
+A <NoteLink to="time-series">time series</NoteLink> discord of length $m$ is the subsequence $T_i$ whose z-normalised
+distance to its nearest non-overlapping neighbour is largest: $\argmax_i P_i$, where $P$ is the
+<NoteLink to="matrix-profile">matrix profile</NoteLink> <Cite id="yeh2016" />. A left discord uses the
+<NoteLink to="streaming-and-incremental-matrix-profile">left matrix profile</NoteLink> $P^L_i$, the distance to the
+nearest earlier subsequence, and so asks whether $T_i$ is unlike everything before it. MERLIN finds discords of every
+length in a range <Cite id="nakamura2020" />. DAMP (Discord Aware Matrix Profile) finds left discords while computing
+only a small part of the left matrix profile <Cite id="lu2022" />.
 </Definition>
 
 ## Intuition
@@ -29,10 +30,11 @@ A discord is an anomaly defined by the data alone. No model of normal behaviour 
 If every other stretch of a series has a close match somewhere and one stretch does not, that stretch is the
 discord. Two parameters remain: the length $m$, and the reference against which "somewhere" is judged.
 
-The reference matters when an anomaly repeats. Two identical abnormal beats in an electrocardiogram are each other's
-nearest neighbour, so both have small matrix profile values, and neither is the discord. This is the twin freak
-problem. The left matrix profile avoids it for the first occurrence: when the first abnormal beat appears, no earlier
-subsequence matches it. The second occurrence matches the first and is, correctly, no longer new.
+The reference matters when an anomaly repeats. Two identical abnormal beats in an
+<Gloss name="ecg">electrocardiogram</Gloss> are each other's nearest neighbour, so both have small matrix profile
+values, and neither is the discord. This is the twin freak problem. The left matrix profile avoids it for the first
+occurrence: when the first abnormal beat appears, no earlier subsequence matches it. The second occurrence matches the
+first and is, correctly, no longer new.
 
 <LeftDiscordFigure />
 

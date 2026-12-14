@@ -17,9 +17,9 @@ import { IntermittentAndCensoredSeriesVisualizer } from './IntermittentAndCensor
 **Intermittent and censored time series** are temporal sequences characterized by high frequencies of zero observations
 punctuated by sporadic non-zero events, or whose observed magnitudes are artificially truncated from above by
 operational capacity constraints (such as warehouse stock-outs or server throttling)
-<Cite id="croston1972, tobin1958" />. Standard forecasting loss functions (such as Mean Squared Error or Mean Absolute
-Percentage Error) fail on these series, outputting uninformative fractional trickles or underestimating unfulfilled
-latent demand.
+<Cite id="croston1972, tobin1958" />. Standard forecasting <NoteLink to="loss-functions">loss functions</NoteLink> (such
+as <Gloss name="mse">Mean Squared Error</Gloss> or <Gloss name="mape">Mean Absolute Percentage Error</Gloss>) fail on
+these series, outputting uninformative fractional trickles or underestimating unfulfilled latent demand.
 </Definition>
 
 In retail inventory management, aircraft spare parts logistics, maintenance engineering, and cloud compute capacity
@@ -54,7 +54,8 @@ applied to zero-heavy time series, these assumptions fail:
 
 Croston decoupled intermittent demand into two separate processes <Cite id="croston1972" />:
 
-1. **Non-zero demand size ($z_t$):** Updated via exponential smoothing strictly when a transaction occurs ($y_t > 0$):
+1. **Non-zero demand size ($z_t$):** Updated via <NoteLink to="exponential-smoothing">exponential smoothing</NoteLink>
+   strictly when a transaction occurs ($y_t > 0$):
    $$
    \hat{z}_t = \alpha y_t + (1 - \alpha) \hat{z}_{t-1}
    $$
@@ -73,8 +74,9 @@ $$
 ### Syntetos-Boylan Approximation (SBA)
 
 Because the expected value of a ratio exceeds the ratio of expected values
-($\mathbb{E}[Z/P] > \mathbb{E}[Z]/\mathbb{E}[P]$ for independent random variables), Croston's estimator suffers from
-systematic positive bias. Syntetos and Boylan introduced the **SBA correction factor** <Cite id="syntetos2005" />:
+($\mathbb{E}[Z/P] > \mathbb{E}[Z]/\mathbb{E}[P]$ for <NoteLink to="independence">independent random
+variables</NoteLink>), Croston's estimator suffers from systematic positive bias. Syntetos and Boylan introduced the
+**SBA correction factor** <Cite id="syntetos2005" />:
 
 $$
 \hat{d}_t^{\text{SBA}} = \left( 1 - \frac{\alpha}{2} \right) \frac{\hat{z}_t}{\hat{p}_t}
@@ -89,7 +91,8 @@ Modern machine learning approaches model zero-heavy series via two-stage hurdle 
 - **Hurdle models:** A binary classification classifier (e.g., LightGBM with binary log-loss) first predicts transaction
   occurrence probability $P(Y_t > 0)$. A separate regressor models conditional magnitude $P(Y_t \mid Y_t > 0)$.
 - **Tweedie loss:** Parameterized by variance power $p \in (1, 2)$, Tweedie objective functions place an explicit
-  probability mass at exact zero while fitting a right-skewed continuous Gamma distribution over positive values.
+  probability mass at exact zero while fitting a right-skewed continuous <NoteLink to="gamma-distribution">Gamma
+  distribution</NoteLink> over positive values.
 
 ## Censoring by stock-outs
 
@@ -133,21 +136,25 @@ To break the stock-out spiral, data engineers flag periods where inventory was c
 ## Promotions and events
 
 Promotional discounts, digital coupon campaigns, and marketing events drastically amplify transaction probability on
-intermittent SKUs. However, promotions interact dangerously with stock-out censoring:
+intermittent SKUs. However, promotions interact dangerously with stock-out
+<NoteLink to="censoring">censoring</NoteLink>:
 
 - **Peak censoring vulnerability:** Promotional uplift accelerates inventory turnover. Consequently, stock-outs are most
   likely to occur precisely during promotional spikes, causing naive sales models to severely underestimate promotional
   elasticity.
-- **Event feature encoding:** Models must incorporate forward-looking promotion calendars (discount depth, feature ad
-  placements, competitor price gaps) alongside historical stock-out flags to estimate the true promotional lift curve.
+- **Event <NoteLink to="encoding-features-and-targets">feature encoding</NoteLink>:** Models must incorporate
+  forward-looking promotion calendars (discount depth, feature ad placements, competitor price gaps) alongside
+  historical stock-out flags to estimate the true promotional lift curve.
 
 ## Pitfalls
 
 - **Evaluating intermittent models using MAPE or sMAPE:** Because zero appears frequently in the denominator, MAPE
-  produces numerical singularities or wildly distorted percentages. Proper evaluation requires Mean Absolute Scaled
-  Error (MASE), Root Mean Squared Scaled Error (RMSSE), or Continuous Ranked Probability Score (CRPS).
+  produces numerical singularities or wildly distorted percentages. Proper evaluation requires <Gloss name="mase">Mean
+  Absolute Scaled Error (MASE)</Gloss>, Root Mean Squared Scaled Error (RMSSE), or <Gloss name="crps">Continuous Ranked
+  Probability Score (CRPS)</Gloss>.
 - **Ignoring on-hand stock indicators:** Training models on raw sales transactions without joining inventory
-  availability tables directly injects stock-out censoring bias into feature engineering.
+  availability tables directly injects stock-out censoring bias into <NoteLink to="feature-engineering">feature
+  engineering</NoteLink>.
 - **Aggregating to monthly buckets to eliminate zeros:** While summing weekly or daily data into monthly totals reduces
   zero frequency, it obscures replenishment lead times and erases peak daily demand spikes needed for sizing logistics
   buffers.

@@ -102,7 +102,8 @@ $$
 
 1. **Feature representation**: Extract vector representations tailored to the modality:
    - Tabular: Robustly scaled numerical features and target-encoded categoricals.
-   - Text: Pre-trained sentence embeddings (e.g., from dense transformer encoders) or TF-IDF.
+   - Text: Pre-trained <NoteLink to="sentence-embeddings">sentence embeddings</NoteLink> (e.g., from dense transformer
+     encoders) or <Gloss name="tf-idf" />.
 2. **Clustering partition**: Partition the space using algorithms suited to exploratory goals.
 3. **Stratified prototype extraction**: For each of the $K$ clusters, draw:
    - 1 cluster medoid (central exemplar).
@@ -118,7 +119,7 @@ The choice of clustering algorithm dictates the exploratory insights revealed:
 | Algorithm | Structural Assumptions | Outlier Handling | Exploratory Utility |
 | :--- | :--- | :--- | :--- |
 | **$k$-means** <Cite id="lloyd1982, arthur2007" /> | Spherical, convex clusters of equal variance | Forces every outlier into the nearest centroid | Good for broad, uniform partitioning; distorts irregular densities |
-| **DBSCAN** <Cite id="ester1996" /> | Density-connected manifolds of fixed density $\varepsilon$ | Flags points below `minPts` as explicit noise | Captures non-linear shapes; struggles with multi-density hierarchies |
+| **<Gloss name="dbscan" />** <Cite id="ester1996" /> | Density-connected manifolds of fixed density $\varepsilon$ | Flags points below `minPts` as explicit noise | Captures non-linear shapes; struggles with multi-density hierarchies |
 | **HDBSCAN** <Cite id="campello2013" /> | Hierarchical density estimates across variable densities | Separates unclustered noise instances ($\text{label} = -1$) | **Premier choice for EDA**: naturally extracts rare dense clusters while isolating noise |
 
 In exploratory auditing, **HDBSCAN** is uniquely powerful because it does not force every observation into a cluster.

@@ -118,9 +118,9 @@ normalised gamma vector. Each marginal is beta: $\theta_k \sim \Beta(\alpha_k, \
 
 ## In machine learning
 
-- **Topic models.** <Gloss name="latent-dirichlet-allocation">Latent Dirichlet allocation</Gloss> gives each document a
-  $\Dir(\alphavec)$ distribution over topics and each topic a Dirichlet distribution over words. Setting every
-  $\alpha_k < 1$ makes documents use few topics <Cite id="blei2003" />.
+- **<NoteLink to="topic-models">Topic models</NoteLink>.** <Gloss name="latent-dirichlet-allocation">Latent Dirichlet
+  allocation</Gloss> gives each document a $\Dir(\alphavec)$ distribution over topics and each topic a Dirichlet
+  distribution over words. Setting every $\alpha_k < 1$ makes documents use few topics <Cite id="blei2003" />.
 - **Smoothing counts.** The posterior mean $(n_k + \alpha_k)/(n + \alpha_0)$ is additive smoothing for categorical
   probabilities, as in naive Bayes and n-gram <Gloss name="language-model">language models</Gloss>.
 - **Uncertainty over class probabilities.** Evidential and prior networks output Dirichlet parameters instead of a

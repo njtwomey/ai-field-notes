@@ -110,8 +110,8 @@ $$
 ### The update and why it lowers the energy
 
 Split the energy into a convex part $E_1(\xivec) = \frac12\xivec^\top\xivec$ and a concave part $E_2(\xivec) =
--\frac1\beta\log\sum_\mu e^{\beta{\xivec^\mu}^\top\xivec}$ (the log-sum-exp is convex, so its negative is concave).
-The **concave–convex procedure** chooses the next state $\xivec_{t+1}$ so that $\nabla E_1(\xivec_{t+1}) = -\nabla
+-\frac1\beta\log\sum_\mu e^{\beta{\xivec^\mu}^\top\xivec}$ (the log-sum-exp is convex, so its negative is concave). The
+**<Gloss name="cccp">concave–convex procedure</Gloss>** chooses the next state $\xivec_{t+1}$ so that $\nabla E_1(\xivec_{t+1}) = -\nabla
 E_2(\xivec_t)$, which here is
 
 $$

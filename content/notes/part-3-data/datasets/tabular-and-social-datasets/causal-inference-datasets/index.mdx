@@ -16,8 +16,8 @@ updated: 2026-10-12
 models estimating treatment effects—including the Average Treatment Effect ($\text{ATE}$) and Conditional Average
 Treatment Effect ($\text{CATE}$ or uplift). Because the fundamental problem of causal inference dictates that only one
 potential outcome ($Y(1)$ or $Y(0)$) is observed for any given unit, these benchmarks employ randomized controlled
-trials (RCTs), synthetic counterfactual simulations, or natural twin twin-birth studies to provide ground truth
-<Cite id="rubin1974, lalonde1986" />.
+trials (<Gloss name="rct" plural />), synthetic counterfactual simulations, or natural twin twin-birth studies to
+provide ground truth <Cite id="rubin1974, lalonde1986" />.
 </Definition>
 
 Standard machine learning models optimize correlation rather than intervention. Causal benchmarks evaluate whether
@@ -57,7 +57,7 @@ Causal benchmarks formalize distinct evaluation regimes:
 | **LaLonde (NSW)** | Semi-observational | 445 experimental; observational controls | National Supported Work job training | Post-intervention earnings ($1978) | True RCT effect vs observational non-experimental controls | LaLonde <Cite id="lalonde1986" /> |
 | **IHDP** | Semi-synthetic | 747 infants | Specialized home visits & childcare | Child cognitive test scores | Real covariates; synthetic potential outcomes | Hill (2011) |
 | **Twins** | Quasi-ground-truth | 11,400 twin pairs | Lighter birth weight ($< 2{,}000$g) | Infant 1-year mortality rate | Both potential outcomes observed across identical twins | Louizos et al. (2017) |
-| **ACIC Challenges** | Synthetic sweeps | Multi-year suites ($10^3\text{--}10^5$) | High/low dimensionality, non-linear | Continuous / binary outcomes | Explicit simulated causal DAGs with known DGP | Dorie et al. (2019) |
+| **ACIC Challenges** | Synthetic sweeps | Multi-year suites ($10^3\text{--}10^5$) | High/low dimensionality, non-linear | Continuous / binary outcomes | Explicit simulated causal <Gloss name="dag" plural /> with known DGP | Dorie et al. (2019) |
 | **Criteo Uplift v2** | Large-Scale RCT | 13,929,592 visits | Online advertising campaign exposure | Ad click & conversion indicators | Large-scale randomized A/B experiment | Diemert et al. (2018) |
 | **Hillstrom Email** | Marketing RCT | 64,000 customers | Email campaign (Mens, Womens, None) | Two-week e-commerce purchase amount | Randomized controlled marketing trial | Hillstrom (2008) |
 
@@ -80,12 +80,13 @@ The foundational econometric benchmark introduced by Robert LaLonde <Cite id="la
 
 Constructed by Jennifer Hill (2011) using data from an intensive randomized early-intervention study on low-birth-weight
 infants:
-- **Design**: Takes 25 real pre-treatment maternal and child covariates from 747 infants, but introduces selection bias
-  by deliberately removing a non-random subset of treated children (e.g. children with non-white mothers).
+- **Design**: Takes 25 real pre-treatment maternal and child covariates from 747 infants, but introduces
+  selection bias by deliberately removing a non-random subset of treated
+  children (e.g. children with non-white mothers).
 - **Outcomes**: Ground-truth response surfaces $Y(0)$ and $Y(1)$ are simulated using non-linear functions (typically
   setting B from Hill 2011).
-- **Benchmarking**: Standard benchmark for comparing Causal Forests, Targeted Maximum Likelihood Estimation (TMLE), and
-  causal neural networks (TARNet, CFRNet).
+- **Benchmarking**: Standard benchmark for comparing Causal Forests, Targeted Maximum Likelihood
+  Estimation (TMLE), and causal neural networks (TARNet, CFRNet).
 
 ### Twins: Natural Counterfactual Pairing (2017)
 
@@ -126,8 +127,8 @@ The largest publicly available industrial randomized uplift dataset:
 ## Known Problems and Benchmark Pitfalls
 
 1. **Semi-Synthetic Artifacts**: In semi-synthetic benchmarks (like IHDP and ACIC), simulated functional forms often
-   favor specific estimators (e.g. Gaussian process priors or tree splits) that may not reflect real physical or social
-   causal mechanisms.
+   favor specific estimators (e.g. <Gloss name="gp">Gaussian process</Gloss> priors or tree splits) that may not reflect
+   real physical or social causal mechanisms.
 2. **Positivity Violations**: Many observational benchmarks lack adequate covariate overlap between treated and control
    units. In regions of covariate space where $P(T = 1 \mid X) \approx 0$, causal estimates rely on model extrapolation
    rather than empirical evidence <Cite id="imbens2015" />.

@@ -14,7 +14,8 @@ updated: 2026-10-11
 <Definition>
 **Retransformation bias** is the systematic divergence between the true conditional mean $\mathbb{E}[Y \mid X]$ and the
 naive inverse prediction $g^{-1}(\hat{z})$ obtained by back-transforming predictions from a model trained on a
-transformed target $Z = g(Y)$, caused by Jensen's inequality for non-linear functions.
+<NoteLink to="encoding-targets">transformed target</NoteLink> $Z = g(Y)$, caused by Jensen's inequality for non-linear
+functions.
 </Definition>
 
 In econometric, financial, and actuarial modeling, highly skewed positive outcomes (such as healthcare expenditures,
@@ -24,7 +25,7 @@ $$
 \ln(Y) = X \beta + \epsilon, \qquad \mathbb{E}[\epsilon \mid X] = 0
 $$
 
-An ordinary least squares model estimates the conditional mean of the transformed response:
+An <Gloss name="ols">ordinary least squares</Gloss> model estimates the conditional mean of the transformed response:
 
 $$
 \widehat{\ln(Y)} = X \hat{\beta} = \mathbb{E}[\ln(Y) \mid X]
@@ -68,10 +69,11 @@ will drastically under-fund expected total claims.
 ## Parametric log-normal adjustments
 
 If the error terms $\epsilon_i$ are normally distributed with constant homoscedastic variance
-$\epsilon \sim \mathcal{N}(0, \sigma^2)$, then $Y \mid X$ follows a log-normal distribution
-$\mathcal{LN}(X\beta, \sigma^2)$.
+$\epsilon \sim \mathcal{N}(0, \sigma^2)$, then $Y \mid X$ follows a <NoteLink to="log-normal-distribution">log-normal
+distribution</NoteLink> $\mathcal{LN}(X\beta, \sigma^2)$.
 
-The moment-generating function of the normal distribution yields the analytical conditional mean:
+The <Gloss name="mgf">moment-generating function</Gloss> of the normal distribution yields the analytical conditional
+mean:
 
 $$
 \mathbb{E}[Y \mid X] = \mathbb{E}[\exp(X \beta + \epsilon) \mid X] = \exp(X \beta) \cdot \mathbb{E}[\exp(\epsilon)] = \exp\left(X \beta + \frac{\sigma^2}{2}\right)
@@ -83,11 +85,12 @@ $$
 \hat{y}_{\text{lognormal}} = \exp(X \hat{\beta}) \cdot \exp\left(\frac{\hat{\sigma}^2}{2}\right)
 $$
 
-where $\hat{\sigma}^2 = \frac{1}{N - p} \sum_{i=1}^N e_i^2$ is the mean squared error of the regression on the log
-scale.
+where $\hat{\sigma}^2 = \frac{1}{N - p} \sum_{i=1}^N e_i^2$ is the <Gloss name="mse">mean squared error</Gloss> of the
+regression on the log scale.
 
-For example, with a typical residual standard error of $\sigma = 0.8$, the multiplier is
-$\exp(0.8^2 / 2) = \exp(0.32) \approx 1.377$. The naive prediction underestimates the true expectation by nearly $28\%$.
+For example, with a typical residual <NoteLink to="standard-error">standard error</NoteLink> of $\sigma = 0.8$, the
+multiplier is $\exp(0.8^2 / 2) = \exp(0.32) \approx 1.377$. The naive prediction underestimates the true expectation by
+nearly $28\%$.
 
 ## The smearing correction
 
@@ -110,14 +113,14 @@ $$
 $$
 
 Duan proved that $\hat{y}_{\text{smear}}$ is a strongly consistent estimator of $\mathbb{E}[Y \mid X = x_0]$ provided
-errors are independent and identically distributed.
+errors are <Gloss name="iid">independent and identically distributed</Gloss>.
 
 ## Predictive distributions through the inverse transform
 
 Modern probabilistic modeling handles retransformation by generating predictions across the full predictive density:
 
-1. **Quantile and interval forecasts:** Prediction intervals transform without bias because quantiles are invariant
-   under monotonic transformations:
+1. **Quantile and interval forecasts:** <NoteLink to="prediction-intervals">Prediction intervals</NoteLink> transform
+   without bias because quantiles are invariant under monotonic transformations:
    $$
    [y_{\text{lower}}, y_{\text{upper}}] = [\exp(z_{\alpha/2}), \exp(z_{1-\alpha/2})]
    $$
@@ -136,7 +139,8 @@ Modern probabilistic modeling handles retransformation by generating predictions
    under-corrects high-variance regions.
 2. **Extreme residual leverage:** If the dataset contains a single severe positive outlier on the log scale ($e_i = 6$),
    $\exp(e_i) = \exp(6) \approx 403.4$. In small sample sizes, this single residual inflates $\hat{s}$ artificially.
-3. **Evaluating models on the wrong metric:** Optimizing RMSE on $\ln(Y)$ minimizes relative percentage errors, whereas
-   optimizing RMSE on $Y$ minimizes squared absolute errors. If the deployment objective is minimizing total dollar
-   error, fitting directly on original dollars with Generalized Linear Models (e.g. Gamma or Tweedie regression with log
-   link) avoids retransformation bias altogether.
+3. **Evaluating models on the wrong metric:** Optimizing <Gloss name="rmse" /> on $\ln(Y)$ minimizes relative
+   <NoteLink to="percentage-errors">percentage errors</NoteLink>, whereas optimizing RMSE on $Y$ minimizes squared
+   absolute errors. If the deployment objective is minimizing total dollar error, fitting directly on original dollars
+   with <NoteLink to="generalised-linear-model">Generalized Linear Models</NoteLink> (e.g. Gamma or Tweedie regression
+   with log link) avoids retransformation bias altogether.

@@ -50,7 +50,7 @@ $$
 which is zero at $c = F^{-1}(\tau)$, the **$\tau$-quantile**. Under-predictions cost $\tau$ per unit and
 over-predictions cost $1 - \tau$, so the optimum sits where a fraction $\tau$ of the mass lies below it. The absolute
 loss is the case $\tau = \frac12$, up to a factor of 2. Minimising the pinball loss over linear functions is
-**quantile regression** <Cite id="koenker1978" />.
+**<NoteLink to="quantile-regression">quantile regression</NoteLink>** <Cite id="koenker1978" />.
 
 **Huber loss.** The derivative is the clipped residual $\psi_\delta(r) = \max(-\delta, \min(\delta, r))$, so the optimum
 solves $\expect[\psi_\delta(y - c)] = 0$. Residuals within $\delta$ count in full, as for the mean; larger residuals

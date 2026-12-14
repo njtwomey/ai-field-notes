@@ -62,13 +62,14 @@ The table below contrasts standard public benchmarks across clinical imaging mod
 Released in 2017 by the National Institutes of Health Clinical Center (<Cite id="wang2017chestxray" />):
 - **Source and Scope:** 112,120 frontal chest radiographs extracted from the PACS system of 30,805 unique patients
   between 1992 and 2015.
-- **Label Extraction:** Disease labels were automatically mined from radiology reports using an automated rule-based NLP
-  tool (NegBio / MetaMap) mapping to 14 thoracic disease categories: Atelectasis, Cardiomegaly, Effusion, Infiltration,
-  Mass, Nodule, Pneumonia, Pneumothorax, Consolidation, Edema, Emphysema, Fibrosis, Pleural Thickening, and Hernia.
+- **Label Extraction:** Disease labels were automatically mined from radiology reports using an automated rule-based
+  <Gloss name="nlp" /> tool (NegBio / MetaMap) mapping to 14 thoracic disease categories: Atelectasis, Cardiomegaly,
+  Effusion, Infiltration, Mass, Nodule, Pneumonia, Pneumothorax, Consolidation, Edema, Emphysema, Fibrosis, Pleural
+  Thickening, and Hernia.
 - **Validation:** A subset of 880 images includes bounding-box annotations provided by a radiologist to benchmark weakly
   supervised localization.
-- **Standard Baseline:** DenseNet-121 and ResNet-50 models achieve mean AUROC scores of $0.80\text{--}0.85$ across the
-  14 conditions.
+- **Standard Baseline:** DenseNet-121 and ResNet-50 models achieve mean <Gloss name="auroc" /> scores of
+  $0.80\text{--}0.85$ across the 14 conditions.
 
 ### CheXpert
 
@@ -90,9 +91,9 @@ Maintained by PhysioNet and Beth Israel Deaconess Medical Center (<Cite id="john
 - **Multimodal Linkage:** 377,110 DICOM chest radiographs spanning 227,835 imaging studies from 65,379 unique emergency
   and inpatient visits. Uniquely, each study includes the complete de-identified free-text radiology report (Findings
   and Impression sections).
-- **Core ML Tasks:** Forms the preeminent benchmark for clinical vision-language models: automated radiology report
-  generation (e.g., Clinical-BERT, multimodal LLMs), image-text contrastive pre-training (e.g., ConVIRT, BioViL,
-  MedCLIP), and cross-modal retrieval.
+- **Core ML Tasks:** Forms the preeminent benchmark for clinical <Gloss name="vlm">vision-language models</Gloss>:
+  automated radiology report generation (e.g., Clinical-BERT, multimodal <Gloss name="llm" plural />), image-text
+  contrastive pre-training (e.g., ConVIRT, BioViL, MedCLIP), and cross-modal retrieval.
 - **Access Protocol:** Protected health information requires completion of human-subject ethics training (CITI) and a
   formal PhysioNet Data Use Agreement.
 
@@ -103,9 +104,10 @@ Organized annually as part of MICCAI:
   brain MRI volumes across four sequences: native T1, post-contrast T1-weighted (T1ce), T2-weighted, and T2
   Fluid-Attenuated Inversion Recovery (FLAIR).
 - **Segmentation Targets:** Multi-class voxel masks distinguishing the necrotic core (NCR), peritumoral edematous tissue
-  (ED), and active enhancing tumor (ET). Evaluated using Dice Similarity Coefficients and 95% Hausdorff Distances
-  ($HD_{95}$) over Whole Tumor (WT), Tumor Core (TC), and Enhancing Tumor (ET).
-- **Dominant Architectures:** 3D U-Net variants, nnU-Net, and hierarchical Swin-UNETR transformers.
+  (ED), and active enhancing tumor (ET). Evaluated using <NoteLink to="dice-and-segmentation-overlap">Dice Similarity
+  Coefficients</NoteLink> and 95% <NoteLink to="hausdorff-distance">Hausdorff Distances</NoteLink> ($HD_{95}$) over
+  Whole Tumor (WT), Tumor Core (TC), and Enhancing Tumor (ET).
+- **Dominant Architectures:** 3D <Gloss name="u-net" /> variants, nnU-Net, and hierarchical Swin-UNETR transformers.
 
 ### LIDC-IDRI
 
@@ -122,12 +124,14 @@ The **CAMELYON16 and CAMELYON17 Challenges**:
 - **Data Modality:** Digital whole-slide histopathology images (WSIs) scanned at $20\times$ and $40\times$ magnification
   ($0.25\text{--}0.50\,\mu\text{m/pixel}$) of sentinel lymph node sections from breast cancer patients.
 - **Tasks:**
-  - *CAMELYON16:* Automated detection of individual lymph node metastases, evaluated by Free-Response ROC (FROC) at
-    false positive rates of $0.25, 0.5, 1, 2, 4,$ and $8$ per slide.
+  - *CAMELYON16:* Automated detection of individual lymph node metastases, evaluated by Free-Response
+    <Gloss name="roc" /> (FROC) at <Gloss name="fpr">false positive rates</Gloss> of $0.25, 0.5, 1, 2, 4,$ and $8$ per
+    slide.
   - *CAMELYON17:* Patient-level pathological nodal staging (pN-stage: pN0, pN0(i+), pN1mi, pN1, pN2) across five
     sentinel nodes per patient.
-- **Architectural Approaches:** Multiple Instance Learning (MIL) methods, attention-based slide pooling (CLAM), and
-  foundation feature extractors trained via self-supervised learning (DINO, HIPT).
+- **Architectural Approaches:** <Gloss name="mil">Multiple Instance Learning (MIL)</Gloss> methods, attention-based
+  slide pooling (CLAM), and foundation feature extractors trained via
+  <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink> (DINO, HIPT).
 
 ### ISIC Archive
 
@@ -143,7 +147,7 @@ Curated by the **International Skin Imaging Collaboration**:
 
 - **Analyzing 2D projection thoracic radiographs (X-ray)?**:
   - Pure vision pathology classification & localization?
-  - Multimodal vision-language (report generation / CLIP)?
+  - Multimodal vision-language (report generation / <Gloss name="clip" />)?
   - MIMIC-CXR (paired DICOM images & free-text radiology reports)
 - **Segmenting 3D volumetric clinical scans?**:
   - Multi-sequence brain MRI tumor segmentation? → BraTS (MICCAI)
@@ -157,16 +161,19 @@ Curated by the **International Skin Imaging Collaboration**:
 
 ## Known problems
 
-1. **Label Noise from Rule-Based NLP Extraction:** Both ChestX-ray14 and CheXpert derive image labels from unstructured
-   radiology text using automated extractors. Natural language ambiguity, negated clauses ("cannot rule out pneumonia"),
-   and differential diagnoses introduce label noise ($10\text{--}15\%$ false positive/negative rates).
-2. **Confounding Hospital Signatures and Shortcut Learning:** Medical deep learning models notoriously exploit
-   non-clinical artifacts (<NoteLink to="data-leakage">shortcut learning</NoteLink>): hospital-specific lead marker
-   fonts, patient support hardware, portables vs. upright imaging tags, or tube positioning markers. Models can predict
-   pneumonia not by identifying lung consolidation, but by detecting that the patient is supine in an ICU bed.
+1. **<NoteLink to="label-noise">Label Noise</NoteLink> from Rule-Based NLP Extraction:** Both ChestX-ray14 and CheXpert
+   derive image labels from unstructured radiology text using automated extractors. Natural language ambiguity, negated
+   clauses ("cannot rule out pneumonia"), and differential diagnoses introduce label noise ($10\text{--}15\%$
+   <Gloss name="fp">false positive</Gloss>/negative rates).
+2. **Confounding Hospital Signatures and <NoteLink to="subpopulation-shift-and-shortcuts">Shortcut
+   Learning</NoteLink>:** Medical deep learning models notoriously exploit non-clinical artifacts
+   (<NoteLink to="data-leakage">shortcut learning</NoteLink>): hospital-specific lead marker fonts, patient support
+   hardware, portables vs. upright imaging tags, or tube positioning markers. Models can predict pneumonia not by
+   identifying lung consolidation, but by detecting that the patient is supine in an ICU bed.
 3. **Severe Class and Demographic Imbalance:** Dangerous pathologies are heavily underrepresented relative to normal
    scans. Furthermore, skin lesion datasets (such as ISIC) have historically suffered from severe under-representation
-   of darker Fitzpatrick skin phototypes (Types V and VI), leading to degraded sensitivity on diverse populations.
+   of darker Fitzpatrick skin phototypes (Types V and VI), leading to degraded sensitivity on diverse
+   populations.
 4. **Gigapixel Memory Constraints in Pathology:** Histopathology WSIs frequently exceed $100{,}000 \times 100{,}000$
    pixels, preventing end-to-end backpropagation. Practitioners must rely on patch cropping, tissue foreground masking,
    and Multiple Instance Learning (MIL) aggregators, which can lose macro-architectural tissue context.

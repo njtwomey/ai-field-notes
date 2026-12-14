@@ -15,17 +15,19 @@ import { ModelGeneratedLabelsVisualizer } from './ModelGeneratedLabelsVisualizer
 
 <Definition>
 **Model-generated labels** are target annotations produced by machine learning models rather than human domain experts.
-They encompass pseudo-labels derived from model confidence thresholds in semi-supervised learning, soft probability
-distributions transferred via knowledge distillation, and zero- or few-shot annotations emitted by large language models
-functioning as automated judges.
+They encompass pseudo-labels derived from model confidence thresholds in
+<NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink>, soft probability distributions transferred
+via <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink>, and zero- or few-shot annotations emitted
+by <Gloss name="llm">large language models</Gloss> functioning as automated judges.
 </Definition>
 
-Human annotation is expensive, operationally bottlenecked, and slow. Substituting human annotators with foundation
-models or high-capacity teacher networks reduces per-label costs by two to three orders of magnitude and accelerates
-dataset expansion. However, model-generated labels do not represent independent ground truth: they reflect the teacher
-model's inductive biases, hallucination modes, and uncalibrated confidence intervals. If deployed uncritically,
-model-generated supervision risks circular error amplification, human auditor anchoring, and catastrophic autophagous
-collapse <Cite id="zheng2023judge, hinton2015, lee2013pseudo" />.
+Human annotation is expensive, operationally bottlenecked, and slow. Substituting human annotators with
+<NoteLink to="foundation-models">foundation models</NoteLink> or high-capacity teacher networks reduces per-label costs
+by two to three orders of magnitude and accelerates dataset expansion. However, model-generated labels do not represent
+independent ground truth: they reflect the teacher model's <NoteLink to="inductive-bias">inductive biases</NoteLink>,
+hallucination modes, and uncalibrated confidence intervals. If deployed
+uncritically, model-generated supervision risks circular error amplification, human auditor anchoring, and catastrophic
+autophagous collapse <Cite id="zheng2023judge, hinton2015, lee2013pseudo" />.
 
 <ModelGeneratedLabelsVisualizer />
 
@@ -54,7 +56,7 @@ fundamentally from human disagreement:
 | :--- | :--- | :--- | :--- |
 | **1. Prompt Assembly** | Unlabelled instance $\mathbf{x}$ | Injects task taxonomy, rubric criteria, and few-shot exemplars | Standardized prompt payload |
 | **2. Frontier Inference** | Structured prompt | Constrained sampling with temperature $T \le 0.2$ | Raw model completion |
-| **3. Structured Parsing** | Model completion | Strict schema validation (Pydantic / JSON Schema) | Extracted tuple $\{\hat{y}, r, p\}$ (label, rationale, confidence) |
+| **3. Structured Parsing** | Model completion | Strict <NoteLink to="data-validation">schema validation</NoteLink> (Pydantic / <Gloss name="json" /> Schema) | Extracted tuple $\{\hat{y}, r, p\}$ (label, rationale, confidence) |
 | **4. Quality Gating** | Candidate tuple | Confidence thresholding ($p \ge \tau$) and sanity filters | Validated synthetic annotation |
 
 ## Distillation labels
@@ -65,8 +67,9 @@ train smaller, specialized student networks through **knowledge distillation** <
 ### Soft targets and dark knowledge
 
 Given a trained teacher network with logits $\mathbf{z}$, standard one-hot cross-entropy discards all information about
-how the teacher views competing non-ground-truth classes. Geoffrey Hinton et al. introduced temperature scaling to
-expose the teacher's latent semantic geometry—the **dark knowledge** <Cite id="hinton2015" />:
+how the teacher views competing non-ground-truth classes. Geoffrey Hinton et al. introduced
+<NoteLink to="temperature-scaling">temperature scaling</NoteLink> to expose the teacher's latent semantic geometry—the
+**dark knowledge** <Cite id="hinton2015" />:
 
 $$
 q_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}
@@ -99,8 +102,8 @@ While computationally straightforward, naive pseudo-labelling is vulnerable to *
 <Cite id="scudder1965" />. When a model makes a confident yet incorrect prediction on an unlabelled instance and that
 instance is fed back into training, the network updates its weights to reinforce its own erroneous boundary. Over
 successive training epochs, errors snowball, causing decision boundaries to drift permanently away from true class
-manifolds. Mitigating this pathology requires strict dynamic thresholding, consistency regularization (e.g., FixMatch),
-or model ensembles with cross-validation splits.
+manifolds. Mitigating this pathology requires strict dynamic thresholding, consistency regularization (e.g.,
+<NoteLink to="fixmatch">FixMatch</NoteLink>), or model ensembles with cross-validation splits.
 
 ## Anchoring of human reviewers
 
@@ -154,9 +157,10 @@ entire slice must be quarantined and redirected to expert human queues.
 ### 3. Sequential drift monitoring
 
 Foundation models hosted behind third-party APIs undergo periodic backend updates, weight retunings, and system prompt
-changes. An automated pipeline that relies on an external LLM-as-a-judge must execute continuous Wald sequential
-probability ratio tests (SPRT) on invariant benchmark test sets to detect subtle quality regressions or behavioral drift
-before newly labelled batches contaminate the training lake.
+changes. An automated pipeline that relies on an external LLM-as-a-judge must execute continuous Wald
+<NoteLink to="mixture-sequential-probability-ratio-test">sequential probability ratio tests</NoteLink> (SPRT) on
+invariant benchmark <NoteLink to="test-sets">test sets</NoteLink> to detect subtle quality regressions or behavioral
+drift before newly labelled batches contaminate the training lake.
 
 ## Pitfalls
 
@@ -166,11 +170,11 @@ before newly labelled batches contaminate the training lake.
 2. **Auditing with model-assisted tools**: Conducting quality assurance of model-generated labels using automated LLM
    evaluators creates a circular feedback loop where the judge shares the exact blind spots of the annotator.
 3. **Overconfidence in tail distributions**: Assuming high softmax probabilities from deep neural networks indicate
-   genuine epistemic certainty. Standard networks are notoriously miscalibrated on out-of-distribution inputs, assigning
-   $>99\%$ confidence to nonsensical predictions.
+   genuine epistemic certainty. Standard networks are notoriously miscalibrated on
+   <Gloss name="ood">out-of-distribution</Gloss> inputs, assigning $>99\%$ confidence to nonsensical predictions.
 4. **Unbalanced pseudo-label class quotas**: Fixed confidence thresholds $\tau$ disproportionately select instances from
-   dominant head classes with high certainty, starving minority classes and severely exacerbating class imbalance in the
-   pseudo-labelled set.
-5. **Masking subtle human review fatigue**: Measuring annotator agreement only against pre-filled suggestions; as
-   annotator fatigue increases over a shift, agreement with the model approaches $100\%$ not because the model is
-   flawless, but because the reviewer has stopped scrutinizing predictions.
+   dominant head classes with high certainty, starving minority classes and severely exacerbating
+   <NoteLink to="class-imbalance">class imbalance</NoteLink> in the pseudo-labelled set.
+5. **Masking subtle human review fatigue**: Measuring <NoteLink to="annotator-agreement">annotator agreement</NoteLink>
+   only against pre-filled suggestions; as annotator fatigue increases over a shift, agreement with the model approaches
+   $100\%$ not because the model is flawless, but because the reviewer has stopped scrutinizing predictions.

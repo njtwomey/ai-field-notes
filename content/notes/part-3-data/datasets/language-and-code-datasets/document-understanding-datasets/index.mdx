@@ -14,15 +14,16 @@ updated: 2026-10-12
 <Definition>
 **Document understanding datasets** are multimodal benchmark collections containing scanned paper documents,
 born-digital PDFs, forms, receipts, and scientific preprints pairing pixel page images
-$I \in \mathbb{R}^{H \times W \times C}$ with optical character recognition (OCR) bounding box geometries
-$b_i = (x_0, y_0, x_1, y_1)$ and semantic entity annotations. They benchmark document layout analysis, structured form
-key-value linking, document classification, and visually rich document question answering (DocVQA)
-<Cite id="jaume2019funsd, mathew2021docvqa, zhong2019publaynet" />.
+$I \in \mathbb{R}^{H \times W \times C}$ with <NoteLink to="ocr-and-layout">optical character recognition</NoteLink>
+(OCR) bounding box geometries $b_i = (x_0, y_0, x_1, y_1)$ and semantic entity annotations. They benchmark document
+layout analysis, structured form key-value linking, document classification, and visually rich document
+<Gloss name="qa">question answering</Gloss> (DocVQA) <Cite id="jaume2019funsd, mathew2021docvqa, zhong2019publaynet" />.
 </Definition>
 
-Standard language models operate strictly on 1D textual streams, assuming left-to-right grammatical flow. Visually rich
-documents (VRDs)—such as invoices, medical intake forms, and tax declarations—encode meaning through 2D spatial
-arrangement, tabular grids, font hierarchies, and visual dividers <Cite id="xu2020layoutlm" />.
+Standard <Gloss name="language-model">language models</Gloss> operate strictly on 1D textual streams, assuming
+left-to-right grammatical flow. Visually rich documents (VRDs)—such as invoices, medical intake forms, and tax
+declarations—encode meaning through 2D spatial arrangement, tabular grids, font hierarchies, and visual dividers
+<Cite id="xu2020layoutlm" />.
 
 ---
 
@@ -86,8 +87,8 @@ Constructed by IBM Research (Zhong et al. <Cite id="zhong2019publaynet" />):
   by aligning PDF layout stream coordinates with structured XML publication sources, avoiding error-prone human
   labeling.
 - **Five Standard Classes**: Identifies *text*, *title*, *list*, *table*, and *figure* bounding regions, serving as the
-  universal pretraining and evaluation benchmark for document object detection architectures (Faster R-CNN, Mask R-CNN,
-  LayoutLMv3).
+  universal pretraining and evaluation benchmark for document <NoteLink to="object-detection">object
+  detection</NoteLink> architectures (Faster R-CNN, Mask R-CNN, LayoutLMv3).
 
 ---
 
@@ -114,6 +115,6 @@ Constructed by IBM Research (Zhong et al. <Cite id="zhong2019publaynet" />):
 2. **Reading Order Ambiguity**: In multi-column layouts, tables, and sidebars, serializing 2D layout boxes into a 1D
    token stream introduces reading order confusion, causing cross-column text interleaving.
 3. **High Resolution and Computational Memory Limits**: High-resolution document scans
-   ($300\text{ DPI} \approx 2550 \times 3300$ pixels) exceed standard vision transformer input resolutions
-   ($224 \times 224$), requiring aggressive patch pooling or specialized sliding-window architectures
+   ($300\text{ DPI} \approx 2550 \times 3300$ pixels) exceed standard <Gloss name="vit">vision transformer</Gloss> input
+   resolutions ($224 \times 224$), requiring aggressive patch pooling or specialized sliding-window architectures
    <Cite id="xu2020layoutlm" />.

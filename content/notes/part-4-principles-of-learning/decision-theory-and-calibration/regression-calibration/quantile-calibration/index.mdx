@@ -20,8 +20,9 @@ $$
 $$
 
 so that the predicted $p$-quantile is exceeded a fraction $1 - p$ of the time. Equivalently, the
-**<Gloss name="probability-integral-transform">probability integral transform</Gloss>** (PIT) values $u_i = F_i(y_i)$
-are uniformly distributed on $[0, 1]$ <Cite id="kuleshov2018" /> <Cite id="gneiting2007b" />.
+**<Gloss name="probability-integral-transform">probability integral transform</Gloss>**
+(PIT) values $u_i = F_i(y_i)$ are uniformly distributed on $[0, 1]$
+<Cite id="kuleshov2018" /> <Cite id="gneiting2007b" />.
 </Definition>
 
 ## From classification to regression
@@ -46,7 +47,8 @@ $y_i \le F_i^{-1}(p)$ tending to $p$.
 
 ## Reading a PIT histogram
 
-A histogram of the $u_i$ is the regression analogue of a reliability diagram.
+A histogram of the $u_i$ is the regression analogue of a <NoteLink to="calibration-error">reliability
+diagram</NoteLink>.
 
 - **Flat.** Consistent with quantile calibration.
 - **U-shaped.** Too many outcomes fall in the tails of their predicted distributions: the predictions are too narrow,

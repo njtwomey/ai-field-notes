@@ -14,13 +14,15 @@ updated: 2026-10-11
 <Definition>
 **Identifier features** are nominal categorical columns (such as primary keys, customer account IDs, transaction hashes,
 device serial numbers, or session tokens) designed strictly for database retrieval and record deduplication that carry
-high risk of entity memorization, temporal leakage, and split confounding if fed directly into machine learning models.
+high risk of entity memorization, <NoteLink to="look-ahead-bias">temporal leakage</NoteLink>, and split confounding if
+fed directly into machine learning models.
 </Definition>
 
 A persistent rookie pitfall in tabular modeling is treating every column in a database schema as an input feature.
 Identifiers often exhibit extreme cardinality approaching the sample size ($K \approx N$). When included in training,
-expressive models (such as deep decision trees or high-dimensional linear models) learn to associate outcomes directly
-with individual entity IDs, achieving near-perfect training accuracy while collapsing on unseen entities in production.
+expressive models (such as deep <NoteLink to="decision-tree">decision trees</NoteLink> or high-dimensional
+<NoteLink to="linear-models">linear models</NoteLink>) learn to associate outcomes directly with individual entity IDs,
+achieving near-perfect training accuracy while collapsing on unseen entities in production.
 
 import { IdentifierFeaturesVisualizer } from './IdentifierFeaturesVisualizer';
 
@@ -32,7 +34,8 @@ Identifiers are rarely pure random numbers; real-world data engineering pipeline
 that accidentally encode confounding signals:
 
 ### 1. Auto-incrementing database integers
-In relational databases, primary keys (`id = 1001, 1002, 1003...`) increment monotonically over time.
+In <NoteLink to="multi-table-data">relational databases</NoteLink>, primary keys (`id = 1001, 1002, 1003...`) increment
+monotonically over time.
 - If a dataset spans 2022 to 2024, higher ID values correspond directly to more recent transactions.
 - A gradient boosted tree splitting on `id > 1,500,000` is not learning a behavioral pattern—it is splitting on a
   temporal cutoff! If customer churn or fraud rates changed over time, the model exploits the ID as a proxy for time
@@ -64,8 +67,8 @@ event:
 
 ## Entity memorization and the generalization trap
 
-When an identifier has thousands of unique levels, standard categorical encoding allows models to memorize individual
-entities:
+When an identifier has thousands of unique levels, standard <NoteLink to="categorical-encoding">categorical
+encoding</NoteLink> allows models to memorize individual entities:
 
 - If customer `USER_942` made 15 historical purchases and defaulted on 12 of them, a decision tree splits on
   `customer_id == USER_942` to predict high default risk.
@@ -101,9 +104,9 @@ brand-new, unseen customers.
 
 ## Pitfalls and failure modes
 
-1. **Accidental inclusion in AutoML:** Automated ML pipelines that blindly encode all non-numeric columns as one-hot or
-   target encodings will eagerly seize upon ID columns, reporting deceptive 99% accuracy. Always enforce an explicit
-   feature exclusion list.
+1. **Accidental inclusion in <Gloss name="automl" />:** Automated ML pipelines that blindly encode all non-numeric
+   columns as one-hot or target encodings will eagerly seize upon ID columns, reporting deceptive 99% accuracy. Always
+   enforce an explicit feature exclusion list.
 2. **Device fingerprint leakage in security:** In fraud detection, device IDs are genuinely useful for catching repeat
    offenders, but cannot catch novel fraudsters. Use a dual-model architecture: a deterministic rules/blocklist engine
    for known bad IDs, and an ID-agnostic ML model for general risk scoring.

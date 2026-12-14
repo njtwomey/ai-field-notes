@@ -141,7 +141,7 @@ $r = 5$.
 - **Conventions.** Libraries differ on whether $X$ counts failures or trials, whether $p$ is the probability of success
   or of failure, and whether dispersion is given as $r$ or as $\alpha = 1/r$. Check the stated mean before using a
   fitted model.
-- **No overdispersion.** When counts are not overdispersed, the maximum-likelihood estimate of $r$ grows without
-  bound. The Poisson model is then adequate.
+- **No overdispersion.** When counts are not overdispersed, the <Gloss name="mle">maximum-likelihood</Gloss> estimate of
+  $r$ grows without bound. The Poisson model is then adequate.
 - **Excess zeros from a separate process.** The negative binomial raises $P(X = 0)$ only through the random rate. Zeros
   from a structurally different source, such as a sensor that is off, need a zero-inflated model.

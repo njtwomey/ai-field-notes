@@ -16,20 +16,21 @@ updated: 2026-10-12
 body-worn inertial measurements—including triaxial accelerometers ($a_x, a_y, a_z$), gyroscopes
 ($\omega_x, \omega_y, \omega_z$), magnetometers, and photoplethysmography (PPG) vitals—paired with annotated human
 physical activity classes. They benchmark ambulatory gait classification, posture transitions, sports analytics, and
-free-living daily activity tracking across varying body placements and sensor sampling rates
-<Cite id="anguita2013, reiss2012pamap2, bulling2014" />.
+free-living daily activity tracking across varying body placements and sensor sampling
+rates <Cite id="anguita2013, reiss2012pamap2, bulling2014" />.
 </Definition>
 
-Human Activity Recognition (HAR) models must separate dynamic user motion from static gravitational acceleration vectors
-($1g \approx 9.81\text{ m/s}^2$). Because human biomechanics vary across body builds, ages, and gait styles, evaluation
-mandates strict leave-one-subject-out (LOSO) cross-validation to test cross-person generalization rather than random
-sample shuffling <Cite id="chan2024capture24" />.
+<NoteLink to="wearable-sensor-data">Human Activity Recognition</NoteLink> (HAR) models must separate dynamic user motion
+from static gravitational acceleration vectors ($1g \approx 9.81\text{ m/s}^2$). Because human biomechanics vary across
+body builds, ages, and gait styles, evaluation mandates strict leave-one-subject-out (LOSO) cross-validation to test
+cross-person generalization rather than random sample shuffling <Cite id="chan2024capture24" />.
 
 ---
 
 ## What These Datasets Measure
 
-HAR benchmarks formalize several distinct signal processing and recognition challenges:
+HAR benchmarks formalize several distinct <NoteLink to="signal-processing">signal processing</NoteLink> and recognition
+challenges:
 1. **Locomotion vs Postural Static States**: Distinguishing periodic repetitive movements (*walking*, *jogging*,
    *climbing stairs*) from stationary postures (*sitting*, *standing*, *lying down*) from sliding inertial windows
    <Cite id="anguita2013" />.
@@ -51,7 +52,7 @@ HAR benchmarks formalize several distinct signal processing and recognition chal
 | **WISDM** | Pocket (Smartphone) / Wrist (Smartwatch) | 36 / 51 subjects | 20 Hz | 6 basic to 18 complex activities | Kwapisz et al. (2011) / Weiss et al. |
 | **PAMAP2** | 3 IMUs (wrist, chest, ankle) + Heart Rate | 9 subjects | 100 Hz (IMU) / 9 Hz (HR) | 18 domestic, work, and sports activities | Reiss & Stricker <Cite id="reiss2012pamap2" /> |
 | **Opportunity** | 72 ambient & wearable body sensors | 4 subjects | 30 Hz | Morning routine: gesture and kitchen manipulation | Chavarriaga et al. (2013) |
-| **SPHERE** | Wrist wearable + ambient smart home video | 100+ homes | Multi-modal | Free-living activities of daily living in homes | Twomey et al. <Cite id="twomey2016sphere" /> |
+| **SPHERE** | Wrist wearable + ambient smart home video | 100+ homes | Multi-modal | Free-living <NoteLink to="smart-home-activity-discovery">activities of daily living</NoteLink> in homes | Twomey et al. <Cite id="twomey2016sphere" /> |
 | **Capture-24** | Dominant wrist (Axivity AX3) | 151 participants | 100 Hz | 24-hour unscripted free living with wearable camera | Chan et al. <Cite id="chan2024capture24" /> |
 | **MHEALTH** | Chest, right wrist, left ankle | 10 subjects | 50 Hz | 12 diverse physical activities & exercises | Banos et al. (2014) |
 
@@ -67,7 +68,7 @@ Introduced by Anguita et al. <Cite id="anguita2013" /> at the University of Geno
   *sitting*, *standing*, and *laying down*.
 - **Feature Extraction Pipeline**: Provided both raw triaxial accelerometer/gyroscope signals ($128$-sample sliding
   windows with $50\%$ overlap) and a pre-computed 561-dimensional feature vector capturing time-domain statistics and
-  FFT spectral energies.
+  <Gloss name="fft" /> spectral energies.
 
 ### PAMAP2: Multi-Sensor Physical Activity Monitoring (2012)
 
@@ -109,9 +110,10 @@ Developed by Chan et al. <Cite id="chan2024capture24" /> from the University of 
 1. **The In-the-Lab vs Free-Living Generalization Gap**: Models achieving $> 98\%$ accuracy on scripted laboratory
    benchmarks (like UCI HAR) regularly drop to $< 60\%$ on free-living cohorts (like Capture-24) due to natural movement
    variation and unstructured transitions <Cite id="chan2024capture24" />.
-2. **Subject Leakage Across Folds**: Randomly splitting overlapping sliding windows across train and test sets causes
-   extreme data leakage (adjacent windows share $50\%$ identical samples), giving the false impression of near-perfect
-   generalization. Leave-One-Subject-Out (LOSO) partitioning is mandatory <Cite id="bulling2014" />.
+2. **Subject Leakage Across Folds**: Randomly splitting overlapping sliding windows across train and
+   <NoteLink to="test-sets">test sets</NoteLink> causes extreme data leakage (adjacent windows share $50\%$ identical
+   samples), giving the false impression of near-perfect generalization. Leave-One-Subject-Out (LOSO) partitioning is
+   mandatory <Cite id="bulling2014" />.
 3. **Sensor Orientation and Frame Misalignment**: Wearable devices rotate freely around wrists or slip inside pockets,
    altering the relative projection of the 1g gravity vector across coordinate axes unless orientation-invariant
    magnitude transforms ($r = \sqrt{a_x^2 + a_y^2 + a_z^2}$) are applied.

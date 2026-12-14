@@ -75,6 +75,7 @@ maximum calibration error, the largest gap, is 0.225.
 - **ECE is biased upwards with finite data.** Even a perfectly calibrated model has a positive ECE from sampling noise,
   larger with more bins and fewer cases. Compare against that noise level, for example by resampling labels from the
   predicted probabilities.
-- **ECE is not a proper scoring rule.** A model can lower its ECE by predicting the base rate for everything. Report a
-  proper score such as <NoteLink to="cross-entropy-and-perplexity">log loss</NoteLink> or the Brier score alongside it
-  (see <NoteLink to="log-loss-and-brier-score">log loss and Brier score</NoteLink>).
+- **ECE is not a proper <NoteLink to="proper-scoring-rule">scoring rule</NoteLink>.** A model can lower its ECE by
+  predicting the base rate for everything. Report a proper score such as <NoteLink to="cross-entropy-and-perplexity">log
+  loss</NoteLink> or the Brier score alongside it (see <NoteLink to="log-loss-and-brier-score">log loss and Brier
+  score</NoteLink>).

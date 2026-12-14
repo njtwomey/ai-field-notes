@@ -15,10 +15,10 @@ updated: 2026-09-27
 Let $\Ymat$ be the complete data, split into observed values $\Ymat_{\text{obs}}$ and missing values
 $\Ymat_{\text{mis}}$, and let $\Rmat$ be the matrix of indicators recording which entries are missing. The **missingness
 mechanism** is the <NoteLink to="conditional-probability">conditional distribution</NoteLink>
-$p(\Rmat \mid \Ymat, \psivec)$. Data are **missing completely at random** (MCAR) if $p(\Rmat \mid \Ymat) = p(\Rmat)$,
-**missing at random** (MAR) if $p(\Rmat \mid \Ymat) = p(\Rmat \mid \Ymat_{\text{obs}})$, and **missing not at random**
-(MNAR) otherwise <Cite id="rubin1976" />. **Imputation** fills in the missing values so that complete-data methods can
-be applied.
+$p(\Rmat \mid \Ymat, \psivec)$. Data are **<NoteLink to="missingness-mechanisms">missing completely at
+random</NoteLink>** (MCAR) if $p(\Rmat \mid \Ymat) = p(\Rmat)$, **missing at random** (MAR) if
+$p(\Rmat \mid \Ymat) = p(\Rmat \mid \Ymat_{\text{obs}})$, and **missing not at random** (MNAR) otherwise
+<Cite id="rubin1976" />. **Imputation** fills in the missing values so that complete-data methods can be applied.
 </Definition>
 
 ## Intuition
@@ -54,13 +54,13 @@ using all observed values is safe.
 
 ## Simple methods and their biases
 
-**Complete-case analysis** (listwise deletion) drops every row with a missing value. Under MCAR it is unbiased but
-discards information. Under MAR it is biased whenever the variables that drive missingness also relate to the outcome,
-because the retained rows are no longer representative.
+**<NoteLink to="deletion-methods">Complete-case analysis</NoteLink>** (listwise deletion) drops every row with a missing
+value. Under MCAR it is unbiased but discards information. Under MAR it is biased whenever the variables that drive
+missingness also relate to the outcome, because the retained rows are no longer representative.
 
-**Mean imputation** replaces each missing value of a variable by the mean $\bar x_o$ of its $n_o$ observed values, out
-of $n$ rows. The mean is unchanged. The imputed values sit exactly at the mean and add nothing to the sum of squares, so
-the sample variance becomes
+**<NoteLink to="single-imputation">Mean imputation</NoteLink>** replaces each missing value of a variable by the mean
+$\bar x_o$ of its $n_o$ observed values, out of $n$ rows. The mean is unchanged. The imputed values sit exactly at the
+mean and add nothing to the sum of squares, so the sample variance becomes
 
 $$
 s^2_{\text{imp}} = \frac{\sum_{\text{obs}}(x_i - \bar x_o)^2}{n - 1} = \frac{n_o - 1}{n - 1}\,s_o^2.
@@ -79,10 +79,10 @@ values as known.
 
 ## Multiple imputation
 
-**Multiple imputation** creates $M$ completed datasets by drawing the missing values from their predictive
-distribution given the observed data, analyses each with the complete-data method, and combines the results
-<Cite id="rubin1987" />. Let analysis $m$ give an estimate $\hat Q_m$ with variance estimate $U_m$. **Rubin's rules**
-combine them as
+**<NoteLink to="multiple-imputation">Multiple imputation</NoteLink>** creates $M$ completed datasets by drawing the
+missing values from their predictive distribution given the observed data, analyses each with the complete-data method,
+and combines the results <Cite id="rubin1987" />. Let analysis $m$ give an estimate $\hat Q_m$ with variance estimate
+$U_m$. **Rubin's rules** combine them as
 
 $$
 \bar Q = \frac1M\sum_m\hat Q_m, \qquad W = \frac1M\sum_m U_m, \qquad B = \frac{1}{M - 1}\sum_m(\hat Q_m - \bar Q)^2,
@@ -143,7 +143,7 @@ would give a standard error near $\sqrt{W} = 0.202$, 18% too small.
 - **Imputing before splitting.** Imputation models fitted on all rows use test-set information. Fit imputers inside
   each training fold, like scalers and encoders. See <NoteLink to="data-leakage">data leakage</NoteLink>.
 - **Discarding the missingness pattern.** For prediction, the fact that a value is missing can itself be informative,
-  especially under MNAR. Adding a missing-value indicator column lets the model use it. Gradient-boosted trees can learn
-  a default split direction for missing values.
+  especially under MNAR. Adding a <NoteLink to="encoding-missingness">missing-value indicator</NoteLink> column lets the
+  model use it. Gradient-boosted trees can learn a default split direction for missing values.
 - **Missing is not the same as censored.** A survival time known to exceed a value is partial information, handled
   by <NoteLink to="censoring">censoring</NoteLink> methods, not by imputation.

@@ -17,14 +17,15 @@ import { SpatialFeaturesVisualizer } from './SpatialFeaturesVisualizer'
 **Spatial features** quantify geographic context for tabular and machine learning models, derived from hierarchical
 Discrete Global Grid Systems (DGGS), continuous proximity fields to points of interest (POIs), and spatial lag operators
 $\mathbf{W}\mathbf{y}$ over neighboring observations. Because spatial phenomena obey Tobler's First Law—exhibiting
-non-zero **spatial autocorrelation** ($I \ne 0$)—spatial features violate the independent and identically distributed
-(i.i.d.) assumption, requiring spatial block and buffered cross-validation <Cite id="tobler1970, moran1950" />.
+non-zero **spatial autocorrelation** ($I \ne 0$)—spatial features violate the <Gloss name="iid">independent and
+identically distributed (i.i.d.)</Gloss> assumption, requiring spatial block and buffered cross-validation
+<Cite id="tobler1970, moran1950" />.
 </Definition>
 
-Directly passing raw latitude and longitude to tree-based models (such as XGBoost or LightGBM) restricts models to
-axis-aligned rectangular splits in angular degrees. Constructing rotation-invariant distance metrics, hierarchical
-hexagonal cell indices, and spatial lag convolutions enables models to learn genuine spatial relationships without
-geographic overfitting <Cite id="tobler1970" />.
+Directly passing raw latitude and longitude to tree-based models (such as <Gloss name="xgboost" /> or LightGBM)
+restricts models to axis-aligned rectangular splits in angular degrees. Constructing rotation-invariant distance
+metrics, hierarchical hexagonal cell indices, and spatial lag convolutions enables models to learn genuine spatial
+relationships without geographic overfitting <Cite id="tobler1970" />.
 
 <SpatialFeaturesVisualizer client:load />
 
@@ -38,8 +39,9 @@ equal-area cells, assigning each cell a 64-bit integer identifier:
   - *Hexagonal Uniformity*: Every hexagon has exactly 6 neighbors at identical centroid-to-centroid Euclidean distances
     $\sqrt{3} r$. Unlike square grids (where orthogonal neighbors are distance 1 but diagonal neighbors are distance
     $\sqrt{2}$), hexagons have no diagonal anisotropy.
-  - *Icosahedral Pentagons*: By Euler's formula $V - E + F = 2$, any spherical hexagonal tessellation requires exactly
-    12 pentagons across the globe. H3 positions these 12 pentagons in oceans to avoid populated landmasses.
+  - *Icosahedral Pentagons*: By <NoteLink to="eulers-formula">Euler's formula</NoteLink> $V - E + F = 2$, any spherical
+    hexagonal tessellation requires exactly 12 pentagons across the globe. H3 positions these 12 pentagons in oceans to
+    avoid populated landmasses.
 - **Google S2 (Spherical Quadtree)**: Projects the sphere onto the 6 faces of an inscribed cube, recursively dividing
   each face into a quadtree indexed via the 1D Hilbert space-filling curve. S2 preserves spatial locality in 64-bit
   integer ranges, allowing fast B-tree range queries.
@@ -51,8 +53,8 @@ equal-area cells, assigning each cell a 64-bit integer identifier:
 
 ## Proximity and Neighbourhood Features
 
-Rather than treating coordinates as raw features, spatial feature engineering constructs metric descriptors of the
-surrounding built and natural environment:
+Rather than treating coordinates as raw features, spatial <NoteLink to="feature-engineering">feature
+engineering</NoteLink> constructs metric descriptors of the surrounding built and natural environment:
 
 ### Point-of-Interest (POI) Distance and Density
 
@@ -140,8 +142,9 @@ Random k-fold:           Spatial Block k-fold:       Buffered Leave-One-Out:
 
 ### Spatial Partitioning Strategies
 
-1. **Spatial Block Cross-Validation**: Divides the bounding domain into contiguous geographic blocks (or administrative
-   regions), holding out entire contiguous tiles as test folds.
+1. **<NoteLink to="spatial-and-blocked-cross-validation">Spatial Block Cross-Validation</NoteLink>**: Divides the
+   bounding domain into contiguous geographic blocks (or administrative regions), holding out entire contiguous tiles as
+   test folds.
 2. **Buffered Cross-Validation**: When testing on a geographic zone, an exclusion buffer of radius
    $r_{\text{buffer}} \ge a$ (where $a$ is the variogram range) is purged from the training set. Eliminating training
    points within range $a$ guarantees that training and test errors are statistically independent.

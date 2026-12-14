@@ -39,8 +39,8 @@ artificial multimodal mixture:
 - If an e-commerce platform records shipping weights where American vendors submit pounds (lbs) and European vendors
   submit kilograms (kg), an identical product ($1\text{ kg} \approx 2.205\text{ lbs}$) appears as two distinct modes
   separated by a factor of $2.205$.
-- Distance metrics ($L_2$, cosine) and linear regression models assign distorted importance to observations recorded in
-  smaller units (e.g., grams versus kilograms).
+- Distance metrics ($L_2$, cosine) and <NoteLink to="linear-regression">linear regression</NoteLink> models assign
+  distorted importance to observations recorded in smaller units (e.g., grams versus kilograms).
 
 All quantitative features must be normalized to a standard system (typically SI units: kilograms, meters, seconds,
 kelvin/celsius).
@@ -53,8 +53,9 @@ $$
 \text{Price}_{\text{USD}}(t) = \text{Price}_{\text{Local}}(t) \times \operatorname{FX}_{\text{Local}\to\text{USD}}(t).
 $$
 
-Using a static, modern exchange rate to standardize historical multi-year financial data introduces point-in-time data
-leakage and distorts historical macroeconomic trends.
+Using a static, modern exchange rate to standardize historical multi-year <NoteLink to="financial-data">financial
+data</NoteLink> introduces point-in-time <NoteLink to="data-leakage">data leakage</NoteLink> and distorts historical
+macroeconomic trends.
 
 ## Date, time, and number format unification
 
@@ -92,7 +93,8 @@ A datetime without an explicit timezone is an incomplete, ambiguous measurement:
 ### Daylight Saving Time (DST) non-monotonicity
 Local clocks jumping back by one hour during autumn transitions create non-monotonic timestamps: two distinct physical
 events occurring 60 minutes apart receive the identical local clock timestamp (e.g., `01:30 AM`). Storing timestamps in
-UTC preserves strict monotonicity, ensuring causal sequence order in event logs and recurrent neural models.
+UTC preserves strict monotonicity, ensuring causal sequence order in <NoteLink to="event-sequences">event
+logs</NoteLink> and recurrent neural models.
 
 ## Spelling variants and category harmonization
 
@@ -121,7 +123,7 @@ fragmentation.
 - **Converting currency with modern exchange rates:** Applying today's exchange rates across historical transactions
   leaks future exchange movements into training data, generating spurious arbitrage signals.
 - **Converting timestamps to naive datetimes:** Dropping timezone metadata while converting timestamps leaves downstream
-  feature engineering pipelines unable to detect whether an event occurred during daytime or night in the user's local
-  geographical region.
+  <NoteLink to="feature-engineering">feature engineering</NoteLink> pipelines unable to detect whether an event occurred
+  during daytime or night in the user's local geographical region.
 - **Over-aggressive fuzzy matching:** Clustering short categorical codes (such as airport IATA codes `JFK`, `LGA`,
   `EWR`) using edit distance will erroneously merge distinct facilities that differ by only one or two characters.

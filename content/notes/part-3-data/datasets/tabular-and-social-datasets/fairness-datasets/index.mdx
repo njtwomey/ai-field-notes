@@ -14,15 +14,16 @@ updated: 2026-10-12
 <Definition>
 **Fairness datasets** are benchmark collections that pair predictive targets $Y$ with explicitly designated protected
 (sensitive) attributes $A \in \mathcal{A}$—such as race, sex, age, disability, or marital status—alongside observational
-features $X$. They evaluate whether machine learning models exhibit demographic disparity, disparate impact, or unequal
-error rates across demographic subgroups, and benchmark algorithmic bias mitigation techniques
+features $X$. They evaluate whether machine learning models exhibit demographic disparity,
+<NoteLink to="group-fairness-metrics">disparate impact</NoteLink>, or unequal error rates across demographic subgroups,
+and benchmark algorithmic <NoteLink to="bias-mitigation">bias mitigation</NoteLink> techniques
 <Cite id="hardt2016, barocas2023" />.
 </Definition>
 
 In high-stakes social domains (criminal justice recidivism, mortgage lending, credit scoring, employment hiring, and
 university admissions), automated decision systems can perpetuate or exacerbate historical systemic inequalities.
-Fairness benchmarks provide structured testbeds to quantify mathematical trade-offs between predictive utility and group
-fairness criteria <Cite id="chouldechova2017" />.
+Fairness benchmarks provide structured testbeds to quantify mathematical trade-offs between predictive utility and
+<NoteLink to="fairness-criteria">group fairness criteria</NoteLink> <Cite id="chouldechova2017" />.
 
 ---
 
@@ -34,8 +35,9 @@ $A = a$:
    $$
    P(\hat{Y} = 1 \mid A = a) = P(\hat{Y} = 1 \mid A = a') \quad \forall a, a'
    $$
-2. **Equalized Odds**: Predictor $\hat{Y}$ is conditionally independent of $A$ given the true outcome $Y$, matching true
-   positive rates and false positive rates across groups <Cite id="hardt2016" />:
+2. **Equalized Odds**: Predictor $\hat{Y}$ is conditionally independent of $A$ given the true outcome $Y$, matching
+   <Gloss name="tpr">true positive rates</Gloss> and <Gloss name="fpr">false positive rates</Gloss> across groups
+   <Cite id="hardt2016" />:
    $$
    P(\hat{Y} = 1 \mid Y = y, A = a) = P(\hat{Y} = 1 \mid Y = y, A = a') \quad \forall y \in \{0, 1\}
    $$
@@ -43,7 +45,8 @@ $A = a$:
    $$
    P(\hat{Y} = 1 \mid Y = 1, A = a) = P(\hat{Y} = 1 \mid Y = 1, A = a')
    $$
-4. **Predictive Parity (Calibration within Groups)**: Positive predictive value is equal across groups:
+4. **Predictive Parity (Calibration within Groups)**: <NoteLink to="precision-recall-and-f-score">Positive predictive
+   value</NoteLink> is equal across groups:
    $$
    P(Y = 1 \mid \hat{Y} = 1, A = a) = P(Y = 1 \mid \hat{Y} = 1, A = a')
    $$
@@ -90,8 +93,8 @@ Developed by Ding, Hardt, Miller, and Schmidt <Cite id="ding2021retiring" /> to 
   - *ACSMobility*: Predict whether an individual moved residential locations within the past year.
   - *ACSEmployment*: Predict employment status for working-age adults.
   - *ACSTravelTime*: Predict commute time to work $> 20$ minutes.
-- **Advantages**: Modern data collection, transparent state-by-state sampling weights, documented variable provenance,
-  and large sample sizes preventing statistical noise.
+- **Advantages**: Modern <NoteLink to="data-collection">data collection</NoteLink>, transparent state-by-state sampling
+  weights, documented variable provenance, and large sample sizes preventing statistical noise.
 
 ### German Credit (1994)
 

@@ -134,12 +134,13 @@ through $B$.
 
 ## Uses
 
-- **Density estimation.** A Chow–Liu tree is a cheap, exactly normalised model of a discrete joint distribution with
-  exact marginals and conditionals by message passing.
+- **<NoteLink to="density-estimation">Density estimation</NoteLink>.** A Chow–Liu tree is a cheap, exactly normalised
+  model of a discrete joint distribution with exact marginals and conditionals by message passing.
 - **Classification.** Chow and Liu fitted one tree per class to recognise handwritten characters. Friedman, Geiger and
-  Goldszmidt report that Chow and Liu found this halved the error rate of <NoteLink to="naive-bayes">naive
-  Bayes</NoteLink> <Cite id="friedman1997" />. <NoteLink to="tree-augmented-naive-bayes">Tree-augmented naive
-  Bayes</NoteLink> conditions every weight on the class, $I(x_i; x_j \mid c)$, and shares one tree across classes.
+  Goldszmidt report that Chow and Liu found this halved the <NoteLink to="accuracy-and-balanced-accuracy">error
+  rate</NoteLink> of <NoteLink to="naive-bayes">naive Bayes</NoteLink> <Cite id="friedman1997" />.
+  <NoteLink to="tree-augmented-naive-bayes">Tree-augmented naive Bayes</NoteLink> conditions every weight on the class,
+  $I(x_i; x_j \mid c)$, and shares one tree across classes.
 - **Structure-learning baseline.** Among Bayesian networks with at most one parent per node, the Chow–Liu tree is the
   exact maximum-likelihood structure, found in polynomial time. With two or more parents per node the problem is
   NP-hard in general <Cite id="koller2009" />.

@@ -11,11 +11,12 @@ updated: 2026-09-27
 ---
 
 <Definition>
-A probabilistic programming language (PPL) is a language, usually embedded in a general-purpose language, in which a
-statistical model is written as a program. Statements draw latent variables from distributions and condition observed
-variables on data. The system turns the program into a function that computes the log joint density and its
-<NoteLink to="gradient">gradient</NoteLink>, and runs a general-purpose inference algorithm on it, so the same model
-code serves for simulation, fitting and prediction <Cite id="carpenter2017" /> <Cite id="bingham2019" />.
+A probabilistic programming language (PPL) is a language, usually
+embedded in a general-purpose language, in which a statistical model is written as a program. Statements draw latent
+variables from distributions and condition observed variables on data. The system turns the program into a function that
+computes the log joint density and its <NoteLink to="gradient">gradient</NoteLink>, and runs a general-purpose inference
+algorithm on it, so the same model code serves for simulation, fitting and prediction <Cite id="carpenter2017" />
+<Cite id="bingham2019" />.
 </Definition>
 
 ## Components
@@ -29,7 +30,7 @@ A PPL separates three things that hand-written inference code mixes together.
   $\log p(\xvec, \zvec)$: every `sample` statement adds the log density of its value and every `observe` adds the log
   likelihood of the data. Constrained parameters, such as a positive scale, are transformed to the real line and the
   log-Jacobian of the transformation is added, so that samplers and optimisers work on an unconstrained space.
-  Automatic differentiation supplies the gradient.
+  <NoteLink to="automatic-differentiation">Automatic differentiation</NoteLink> supplies the gradient.
 - **The inference engine.** A generic algorithm that needs only the log density, its gradient, or the ability to run the
   program: <NoteLink to="hamiltonian-monte-carlo">Hamiltonian Monte Carlo</NoteLink> and its adaptive form, the
   No-U-Turn Sampler (NUTS), <NoteLink to="black-box-variational-inference">black-box variational inference</NoteLink>,

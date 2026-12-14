@@ -14,7 +14,8 @@ updated: 2026-10-11
 import { MultiAgentEnvironmentsVisualizer } from './MultiAgentEnvironmentsVisualizer'
 
 <Definition>
-A **multi-agent environment** is formulated as a Decentralized Partially Observable Markov Decision Process (Dec-POMDP)
+A **multi-agent environment** is formulated as a Decentralized <Gloss name="pomdp">Partially Observable Markov Decision
+Process</Gloss> (Dec-POMDP)
 $\mathcal{M} = \langle \mathcal{N}, \mathcal{S}, \{\mathcal{A}_i\}_{i \in \mathcal{N}}, \mathcal{P}, \{\mathcal{R}_i\}_{i \in \mathcal{N}}, \{\Omega_i\}_{i \in \mathcal{N}}, \gamma \rangle$,
 where $\mathcal{N} = \{1, \dots, N\}$ represents a collection of autonomous agents <Cite id="terry2021pettingzoo" />.
 
@@ -26,7 +27,8 @@ $r_i = \mathcal{R}_i(\mathbf{s}, \mathbf{a})$, and each observes a private local
 
 ## What these environments test
 
-Multi-agent reinforcement learning (MARL) benchmarks introduce complex dynamical phenomena absent in single-agent MDPs:
+<Gloss name="marl">Multi-agent reinforcement learning (MARL)</Gloss> benchmarks introduce complex dynamical phenomena
+absent in single-agent <Gloss name="mdp" plural />:
 
 1. **Environment non-stationarity**: From the isolated perspective of agent $i$, the effective transition dynamics:
 
@@ -35,8 +37,9 @@ Multi-agent reinforcement learning (MARL) benchmarks introduce complex dynamical
    $$
 
    depend on the policies of all other agents $\mathbf{a}_{-i}$. As other agents learn and adapt, the transition
-   probabilities change constantly over time. Independent Q-Learning (IQL), which treats other agents as static
-   environmental noise, violates the Markov property and frequently diverges or becomes trapped in oscillatory cycles.
+   probabilities change constantly over time. Independent Q-Learning (IQL), which treats other agents
+   as static environmental noise, violates the Markov property and frequently diverges or becomes trapped in oscillatory
+   cycles.
 2. **Multi-agent credit assignment**: In cooperative teams where agents receive an identical shared team reward
    $r_t = \sum_i r_{i, t}$, it is difficult to determine which agent's action contributed to the success (the "lazy
    agent" problem). Value factorization methods (VDN, QMIX) decompose the centralized action-value
@@ -48,9 +51,9 @@ Multi-agent reinforcement learning (MARL) benchmarks introduce complex dynamical
 
    guaranteeing that a decentralized greedy choice on $Q_i$ aligns with the optimal joint action.
 3. **Centralized Training with Decentralized Execution (CTDE)**: During simulation training, algorithms can utilize
-   global state information $\mathbf{s}$ and the joint action $\mathbf{a}$ to train centralized value functions
-   <Cite id="lowe2017maddpg" />. At test time, agents execute purely decentralized policies $\pi_i(a_i \mid o_i)$ using
-   only local observations.
+   global state information $\mathbf{s}$ and the joint action $\mathbf{a}$ to train centralized
+   <Gloss name="value-function">value functions</Gloss> <Cite id="lowe2017maddpg" />. At test time, agents execute
+   purely decentralized policies $\pi_i(a_i \mid o_i)$ using only local observations.
 
 ## Catalogue
 
@@ -122,5 +125,5 @@ while env.agents:
    simultaneously, but exploratory deviations by any single teammate yield catastrophic negative rewards, agents learn
    suboptimal safe policies (the shadowing phenomenon).
 3. **Evaluation non-transitivity and cycling**: In competitive multi-agent settings, policy strength is non-transitive
-   ($A > B$, $B > C$, but $C > A$, as in Rock-Paper-Scissors). Evaluating agents by fixed Elo ratings or against static
-   heuristic opponents produces misleading progress metrics.
+   ($A > B$, $B > C$, but $C > A$, as in Rock-Paper-Scissors). Evaluating agents by fixed <NoteLink to="elo-rating">Elo
+   ratings</NoteLink> or against static heuristic opponents produces misleading progress metrics.

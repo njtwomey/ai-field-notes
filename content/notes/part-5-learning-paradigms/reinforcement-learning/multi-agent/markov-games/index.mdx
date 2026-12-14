@@ -168,7 +168,7 @@ with probability $q$, heads pays the row player $q - (1 - q) = 2q - 1$ in expect
 player mixes only if both pay the same, at $q = 1/2$. By the same argument the row player mixes evenly too. The
 equilibrium is $(1/2, 1/2)$ for both, with value 0.
 
-**Shapley's value iteration on two states.** A zero-sum game has states $A$
+**Shapley's <NoteLink to="value-iteration">value iteration</NoteLink> on two states.** A zero-sum game has states $A$
 and $B$ and discount $\gamma = 0.5$. In $A$ both players play matching pennies: the row player receives $+1$ on a match
 and $-1$ otherwise, and the column player the negative. A match on heads moves the game to $B$; every other outcome
 stays in $A$. In $B$ nobody chooses: the row player receives 2 and the game returns to $A$. So $V(B) = 2 + 0.5\,V(A)$,

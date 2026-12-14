@@ -37,7 +37,8 @@ replaced them <Cite id="ying2018pinsage" /> <Cite id="badrinath2025omnisage" />.
   lifelong sequences.
 - <NoteLink to="omnisage">OmniSage</NoteLink>: one framework for graph, content and sequence signals on a heterogeneous
   graph.
-- <NoteLink to="pinfm">PinFM</NoteLink>: a pretrained foundation model of user activity, fine-tuned inside rankers.
+- <NoteLink to="pinfm">PinFM</NoteLink>: a <NoteLink to="foundation-models">pretrained foundation model</NoteLink> of
+  user activity, fine-tuned inside rankers.
 - <NoteLink to="pinsage-family-compared">The PinSage family compared</NoteLink>: a side-by-side case study.
 
 ## Lineage
@@ -100,8 +101,8 @@ A request to a Pinterest recommendation surface passes through the stages of a
   negative. OmniSage, TransAct V2's next-action loss and PinFM's pretraining also use sampled-softmax contrastive
   losses.
 - **Batch and real time.** Daily batch embeddings (PinnerSage, PinnerFormer, OmniSage) are cheap and capture long-term
-  interest. Real-time sequence models in the ranker (TransAct, TransAct V2, PinFM) capture intent at a higher serving
-  cost. Pinterest runs both.
+  interest. Real-time <NoteLink to="sequence-models">sequence models</NoteLink> in the ranker (TransAct, TransAct V2,
+  PinFM) capture intent at a higher serving cost. Pinterest runs both.
 - **Horizon of the objective.** PinnerFormer and PinFM predict a window of future positives rather than only the next
   action, which keeps embeddings useful between updates.
 

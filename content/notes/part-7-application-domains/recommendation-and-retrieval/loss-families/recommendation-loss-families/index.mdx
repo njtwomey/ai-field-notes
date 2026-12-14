@@ -59,7 +59,8 @@ must decide which non-interacted items to treat as negatives and how much to tru
   consistent for which metric.
 - <NoteLink to="sampled-softmax-and-negative-sampling">Sampled softmax and negative sampling</NoteLink>: training a
   catalogue-sized softmax from a few sampled items, with the <Gloss name="logq-correction">logQ correction</Gloss>. It
-  is filed under losses, because language models train their vocabulary softmax the same way.
+  is filed under losses, because <Gloss name="language-model">language models</Gloss> train their vocabulary softmax the
+  same way.
 - <NoteLink to="contrastive-losses-for-retrieval">Contrastive losses for retrieval</NoteLink>: <Gloss name="infonce" />
   with in-batch negatives for two-tower models.
 - <NoteLink to="sequential-recommendation-losses">Sequential recommendation losses</NoteLink>: next-item objectives,
@@ -297,8 +298,8 @@ logistic loss is 5.591. Four of the five pairs are misordered, and $4\ln 2 = 2.7
 - **Unobserved means negative, to some degree.** Every loss for implicit feedback treats some non-interacted items as
   negatives. Their weight or sampling distribution is a modelling choice, and a biased choice biases the model.
 - **Logged feedback reflects the old system.** Clicks depend on position and on what was shown. Without correction, any
-  of these losses learns to reproduce the logging policy (see
-  <NoteLink to="unbiased-learning-to-rank">unbiased learning to rank</NoteLink>).
+  of these losses learns to reproduce the <NoteLink to="logging-policies-and-propensities">logging policy</NoteLink>
+  (see <NoteLink to="unbiased-learning-to-rank">unbiased learning to rank</NoteLink>).
 
 ## Pitfalls
 

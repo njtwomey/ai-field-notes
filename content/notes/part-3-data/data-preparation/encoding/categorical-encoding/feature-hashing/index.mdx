@@ -17,11 +17,11 @@ arbitrary discrete string tokens or feature identifiers to fixed-length numerica
 pseudo-random hash function, completely bypassing the need to build or store a vocabulary dictionary.
 </Definition>
 
-In web-scale machine learning applications (e.g. ad click-through rate prediction, spam filtering, search ranking, and
-natural language processing), feature spaces frequently encompass millions or billions of distinct identifiers: user
-IDs, search query n-grams, URL paths, and device fingerprints. Maintaining an explicit string-to-index mapping
-dictionary requires gigabytes of shared memory across distributed clusters and fails when new, previously unseen tokens
-arrive in production streams.
+In web-scale machine learning applications (e.g. ad <Gloss name="click-through-rate">click-through rate</Gloss>
+prediction, spam filtering, search ranking, and <Gloss name="nlp">natural language processing</Gloss>), feature spaces
+frequently encompass millions or billions of distinct identifiers: user IDs, search query n-grams, URL paths, and device
+fingerprints. Maintaining an explicit string-to-index mapping dictionary requires gigabytes of shared memory across
+distributed clusters and fails when new, previously unseen tokens arrive in production streams.
 
 Feature hashing solves these challenges by computing vector indices on the fly in $\mathcal{O}(1)$ time.
 
@@ -79,7 +79,8 @@ $$
 $$
 
 The sign hash transforms destructive additive collisions into **zero-mean unbiased noise**, preserving inner product
-expectations across large linear models, logistic regression, and kernel methods.
+expectations across large <NoteLink to="linear-models">linear models</NoteLink>,
+<NoteLink to="logistic-regression">logistic regression</NoteLink>, and kernel methods.
 
 ## Collisions, table sizing, and the birthday paradox
 
@@ -117,16 +118,18 @@ Hash functions are one-way cryptographic or non-invertible mappings. Once a logi
 positive weight $w_{42{,}915} = +3.8$, it is mathematically impossible to invert bucket $42{,}915$ back to the original
 string token without maintaining an expensive reverse-lookup index.
 
-If production systems require regulatory auditability, feature importance attribution (e.g. SHAP), or human-readable
-explanation of credit denial reasons, feature hashing is contraindicated.
+If production systems require regulatory auditability, <NoteLink to="feature-importance-measures">feature
+importance</NoteLink> attribution (e.g. <Gloss name="shap" />), or human-readable explanation of credit denial reasons,
+feature hashing is contraindicated.
 
 ## Pitfalls and failure modes
 
 1. **Hashing low-cardinality features into small tables:** Applying feature hashing with $B = 8$ to a 10-level
    categorical variable causes heavy collision interference that degrades simple linear fits compared to standard
-   one-hot encoding.
+   <NoteLink to="categorical-encoding">one-hot encoding</NoteLink>.
 2. **Ignoring sign hashing:** Using an unsigned hashing function introduces positive inner-product drift that degrades
-   convergence in gradient descent and support vector machines.
+   convergence in <NoteLink to="gradient-descent">gradient descent</NoteLink> and <Gloss name="svm">support vector
+   machines</Gloss>.
 3. **Non-uniform hash functions:** Using poor hash functions (such as naive modulo arithmetic on integer IDs or Java's
    default `String.hashCode()`) produces non-uniform bucket clustering, vastly increasing local collision frequency
    compared to cryptographic or universal hashing functions like MurmurHash3.

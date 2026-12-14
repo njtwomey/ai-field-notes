@@ -13,10 +13,11 @@ updated: 2026-09-26
 ---
 
 <Definition>
-Operator-overloading automatic differentiation replaces the numbers in a program by objects whose arithmetic operations
-do two things: compute the result, and append a record of the operation, its inputs and its local derivatives to a list
-called the tape. The tape is a Wengert list of the operations that actually ran. A reverse sweep over the tape applies
-the chain rule from the output back to the inputs, giving every <NoteLink to="gradient">gradient</NoteLink> in one pass
+Operator-overloading <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> replaces the numbers
+in a program by objects whose arithmetic operations do two things: compute the result, and append a record of the
+operation, its inputs and its local <NoteLink to="derivative">derivatives</NoteLink> to a list called the tape. The tape
+is a Wengert list of the operations that actually ran. A reverse sweep over the tape applies the chain rule from the
+output back to the inputs, giving every <NoteLink to="gradient">gradient</NoteLink> in one pass
 <Cite id="griewank2008" />.
 </Definition>
 

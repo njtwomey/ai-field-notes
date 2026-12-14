@@ -147,7 +147,7 @@ curvature lie on the diagonals, the directions a sign step takes.
   classification</NoteLink> with <Gloss name="vit">vision transformers</Gloss> and on
   <NoteLink to="diffusion-models">diffusion models</NoteLink>, and similar or better results in language modelling and
   fine-tuning <Cite id="chen2023lion" />. The gain grew with the batch size and was smaller with batches below about 64
-  or with strong data augmentation.
+  or with strong <NoteLink to="data-augmentation">data augmentation</NoteLink>.
 - **Basis dependence.** A sign step depends on the coordinate system: rotating the parameters changes which directions
   it can take. Adam shares this dependence, while SGD with momentum does not.
 - **Robustness to gradient scale.** A gradient spike changes a sign step by at most its fixed size, which works like

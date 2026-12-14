@@ -56,10 +56,10 @@ The original <NoteLink to="transformer">transformer</NoteLink> is post-norm <Cit
 transformers train only with a <NoteLink to="learning-rate-schedules">learning-rate warmup</NoteLink>: the
 <Gloss name="learning-rate">learning rate</Gloss> starts near zero and rises over the first few thousand steps. Without
 warmup, training diverges or settles at a poor solution. Xiong et al. trained a post-norm transformer on IWSLT14
-German–English with Adam. Without warmup it reached a BLEU score of 8.45; with warmup it reached about 34
-<Cite id="xiong2020" />. The result was also sensitive to the warmup length: 500 warmup steps gave <Gloss name="bleu" />
-31.16 at peak learning rate $5 \times 10^{-4}$ and 2.77 at $10^{-3}$. The question is why the placement of one
-normalisation decides whether warmup is needed.
+German–English with <NoteLink to="adam">Adam</NoteLink>. Without warmup it reached a BLEU score of 8.45; with warmup it
+reached about 34 <Cite id="xiong2020" />. The result was also sensitive to the warmup length: 500 warmup steps gave
+<Gloss name="bleu" /> 31.16 at peak learning rate $5 \times 10^{-4}$ and 2.77 at $10^{-3}$. The question is why the
+placement of one normalisation decides whether warmup is needed.
 
 ## Mechanism
 

@@ -96,8 +96,9 @@ favours the row view, and column-major storage the column view.
 - **Linear layers.** A fully connected layer computes $\Wmat\xvec + \bvec$. In the row view, each output unit takes a
   dot product with its own weight vector, a learned feature detector. In the column view, the output is a combination of
   the columns, and input feature $j$ contributes $x_j$ times column $j$.
-- **Linear models.** Predictions for a data set are $\hat\yvec = \Xmat\wvec$. Each row of $\Xmat$ is one example, so the
-  row view gives one prediction per example; see <NoteLink to="linear-regression">linear regression</NoteLink>.
+- **<NoteLink to="linear-models">Linear models</NoteLink>.** Predictions for a data set are $\hat\yvec = \Xmat\wvec$.
+  Each row of $\Xmat$ is one example, so the row view gives one prediction per example; see
+  <NoteLink to="linear-regression">linear regression</NoteLink>.
 - **Embeddings.** Multiplying a matrix by a one-hot vector $\evec_j$ returns column $j$. An embedding lookup is this
   product, computed by indexing instead of multiplying.
 

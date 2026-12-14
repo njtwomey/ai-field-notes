@@ -17,8 +17,8 @@ import { MultiTableDataVisualizer } from './MultiTableDataVisualizer'
 **Relational and multi-table data** refer to data structured across multiple normalized tabular relations connected by
 primary and foreign key constraints <Cite id="codd1970relational" />. In machine learning, multi-table modeling involves
 predicting properties of a target entity (or links between entities) by synthesizing information dispersed across an
-interconnected schema graph, either through relational feature joins and aggregations or through direct graph
-representation learning.
+interconnected schema graph, either through relational feature joins and aggregations or through direct
+<NoteLink to="node-embeddings">graph representation learning</NoteLink>.
 </Definition>
 
 In enterprise applications, data is rarely stored in a single monolithic flat table. Relational database management
@@ -27,10 +27,12 @@ separate tables to minimize redundancy, maintain transactional consistency, and 
 e-commerce database isolates `Users`, `Orders`, `OrderItems`, `Products`, `Categories`, and `Payments` into distinct
 schemas linked by foreign keys.
 
-Downstream tabular learners, such as gradient-boosted decision trees (GBDTs), require a single rectangular matrix
-$\mathbf{X} \in \mathbb{R}^{N \times D}$ where each row represents the target unit of analysis. Bridging the gap between
-normalized relational schemas and flat feature matrices requires understanding join fan-out, deep relational
-aggregations, point-in-time correctness, and relational graph neural networks.
+Downstream tabular learners, such as gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink> (GBDTs),
+require a single rectangular matrix $\mathbf{X} \in \mathbb{R}^{N \times D}$ where each row represents the target
+<NoteLink to="data-setups">unit of analysis</NoteLink>. Bridging the gap between normalized relational schemas and flat
+feature matrices requires understanding join fan-out, deep relational aggregations,
+<NoteLink to="point-in-time-correctness">point-in-time correctness</NoteLink>, and relational <Gloss name="gnn">graph
+neural networks</Gloss>.
 
 <MultiTableDataVisualizer />
 
@@ -91,7 +93,7 @@ Kanter and Veeramachaneni formalized automated relational feature extraction in 
 2. At depth $d=2$, DFS chains operations across foreign key hops, performing cumulative operations over grandchild
    tables (e.g., `SUM(OrderItems.quantity)` or `MEAN(MAX(OrderItems.price))` grouped by user).
 3. Transitive features allow predictive models to extract complex cross-table signals without requiring manual SQL
-   feature engineering.
+   <NoteLink to="feature-engineering">feature engineering</NoteLink>.
 
 ## Fan-out and duplication
 
@@ -110,13 +112,15 @@ $$
 
 If a user has 10 orders and each order has 4 items, naive table joining duplicates that user's demographic features and
 target label across 40 distinct rows. This causes severe statistical distortions:
-- **Distorted loss gradients:** In gradient descent or tree split finding, frequent entities with many child records
-  dominate the objective function, biasing the model toward high-activity outliers while starving rare entities.
+- **Distorted loss gradients:** In <NoteLink to="gradient-descent">gradient descent</NoteLink> or tree split finding,
+  frequent entities with many child records dominate the objective function, biasing the model toward high-activity
+  outliers while starving rare entities.
 - **Unit of observation collapse:** The prediction task unintentionally shifts from an entity-level decision
   ($P(\text{churn} \mid \text{user})$) to an item-level decision ($P(\text{churn} \mid \text{item})$), violating the
   operational deployment scenario.
-- **Catastrophic group leakage:** If denormalized rows are split randomly into train and test sets, the same parent
-  entity appears in both partitions, yielding falsely optimistic evaluation metrics.
+- **Catastrophic <NoteLink to="data-leakage">group leakage</NoteLink>:** If denormalized rows are split randomly into
+  train and <NoteLink to="test-sets">test sets</NoteLink>, the same parent entity appears in both partitions, yielding
+  falsely optimistic <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>.
 
 ## Learning on the table graph
 
@@ -144,15 +148,16 @@ while allowing gradient backpropagation across multi-hop relationships.
 
 - **Point-in-time join leakage:** Performing relational joins and aggregations without strict temporal filtering allows
   information from future child records (e.g., transactions executed after the prediction cutoff timestamp) to leak into
-  entity features. All relational joins must enforce temporal cutoff constraints
-  ($\text{child}.\text{timestamp} < t_{\text{cutoff}}$).
+  <NoteLink to="relational-feature-aggregation">entity features</NoteLink>. All relational joins must enforce temporal
+  cutoff constraints ($\text{child}.\text{timestamp} < t_{\text{cutoff}}$).
 - **Grandchild aggregation explosion:** Setting the relational traversal depth $d > 2$ in automated feature synthesis
   creates an exponential explosion in candidate features ($D > 1{,}000$), many of which are collinear and
-  computationally expensive to maintain in production feature stores.
+  computationally expensive to maintain in production <NoteLink to="feature-stores">feature stores</NoteLink>.
 - **Asymmetric fan-out skew:** In real-world enterprise databases, child record distributions are heavily long-tailed.
   While the median user may have 3 orders, power users or automated API bots can have $50{,}000$ child records.
   Unbounded aggregations over skewed entities create severe memory spikes and pipeline stragglers in distributed engines
   (Spark, Trino).
-- **Referential integrity violations in data lakes:** Unlike transactional databases, semi-structured data lakes
-  frequently contain orphan records (child rows whose foreign key references non-existent parent primary keys). Naive
-  inner joins silently drop these entities, biasing the training population toward cleaner system slices.
+- **Referential integrity violations in data lakes:** Unlike transactional databases,
+  <NoteLink to="semi-structured-data">semi-structured data</NoteLink> lakes frequently contain orphan records (child
+  rows whose foreign key references non-existent parent primary keys). Naive inner joins silently drop these entities,
+  biasing the training population toward cleaner system slices.

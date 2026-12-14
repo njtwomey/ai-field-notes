@@ -16,11 +16,12 @@ import { DigitalVideoVisualizer } from './DigitalVideoVisualizer'
 <Definition>
 **Digital video** is a temporally ordered sequence of visual frames captured at a discrete sampling frequency and
 compressed via temporal and spatial codecs. Unlike static image datasets where samples load independently in constant
-time, video datasets rely on inter-frame motion prediction structures (Groups of Pictures) where decoding cost and
-temporal seeking latencies dominate machine learning ingestion pipelines.
+time, <NoteLink to="video-datasets">video datasets</NoteLink> rely on inter-frame motion prediction structures (Groups
+of Pictures) where decoding cost and temporal seeking latencies dominate machine learning ingestion pipelines.
 </Definition>
 
-In computer vision pipelines, video models—such as 3D convolutional networks (I3D, SlowFast) and spatio-temporal video
+In <NoteLink to="computer-vision">computer vision</NoteLink> pipelines, video models—such as 3D
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink> (I3D, SlowFast) and spatio-temporal video
 transformers (TimeSformer, ViViT)—process 4D or 5D tensor batches $[B, C, T, H, W]$
 <Cite id="carreira2017, feichtenhofer2019" />. Because raw uncompressed video produces unsustainable bitrates (over 1
 gigabit per second for 1080p60), real-world datasets store video in lossy, highly compressed containers. Understanding
@@ -31,10 +32,10 @@ bottlenecks and multimodal synchronization failures.
 
 ## Frames and frame rates
 
-A continuous optical scene is discretized temporally at a sampling rate $f_s$ measured in frames per second (FPS),
-corresponding to a nominal sampling interval $\Delta t = 1/f_s$. Standard broadcast and web capture rates range from
-$24\,\text{FPS}$ (cinematic) and $30\,\text{FPS}$ (web standard) to $60\,\text{FPS}$ or higher (high-speed athletics and
-robotics).
+A continuous optical scene is discretized temporally at a sampling rate $f_s$
+measured in frames per second (FPS), corresponding to a nominal sampling interval $\Delta t = 1/f_s$. Standard broadcast
+and web capture rates range from $24\,\text{FPS}$ (cinematic) and $30\,\text{FPS}$ (web standard) to $60\,\text{FPS}$ or
+higher (high-speed athletics and robotics).
 
 Video timing relies on two distinct temporal clocks attached to each packet:
 
@@ -50,8 +51,8 @@ Video streams are categorized by clock consistency:
    of frame index $k$ is $t_k = k / f_s$.
 2. **Variable Frame Rate (VFR)**: Mobile smartphones, webcams, and screen recorders alter capture rates dynamically
    based on thermal limits, lighting conditions, or frame complexity ($\Delta t_k \neq \text{const}$). Assuming CFR on a
-   VFR video stream causes severe temporal cumulative clock drift, corrupting downstream optical flow and audio-visual
-   speech synchronization.
+   VFR video stream causes severe temporal cumulative <NoteLink to="temporal-synchronisation">clock drift</NoteLink>,
+   corrupting downstream optical flow and audio-visual speech synchronization.
 
 ## Codecs and keyframes
 
@@ -59,9 +60,9 @@ Modern video codecs (such as H.264/AVC, H.265/HEVC, VP9, and AV1) achieve 100:1 
 exploiting spatio-temporal redundancy across successive frames <Cite id="wiegand2003, sullivan2012" />. Video streams
 are organized into a repeating hierarchical **Group of Pictures (GOP)** consisting of three frame types:
 
-1. **Intra-Coded Frames (I-frames / Keyframes)**: Encoded completely independently of adjacent frames using spatial DCT
-   intra-prediction, identical to standalone JPEG images. I-frames serve as clean random-access entry points and
-   synchronization anchors, but command the largest byte footprint.
+1. **Intra-Coded Frames (I-frames / Keyframes)**: Encoded completely independently of adjacent frames using spatial
+   <Gloss name="dct" /> intra-prediction, identical to standalone JPEG images. I-frames serve as clean random-access
+   entry points and synchronization anchors, but command the largest byte footprint.
 2. **Predicted Frames (P-frames)**: Encoded via unidirectional motion compensation referencing preceding I- or P-frames.
    Instead of storing pixel rasters, P-frames store 2D motion displacement vectors $\mathbf{v} = (v_x, v_y)$ for
    macroblocks alongside the residual prediction error:
@@ -94,8 +95,8 @@ A video file is a multimedia container multiplexing (muxing) interleaved element
 ## Decoding cost
 
 In modern deep learning clusters, data loading and video decompression represent the primary computational
-bottleneck—frequently idling multi-teraflop GPU accelerators while CPU worker threads struggle with bitstream parsing
-<Cite id="feichtenhofer2019" />.
+bottleneck—frequently idling multi-teraflop <Gloss name="gpu" /> accelerators while <Gloss name="cpu" /> worker threads
+struggle with bitstream parsing <Cite id="feichtenhofer2019" />.
 
 The fundamental issue is the **random access seeking penalty**. When a data loader requests a short 16-frame action clip
 starting at frame index $T$, the decoder cannot simply jump to byte offset $T$. Instead, it must:

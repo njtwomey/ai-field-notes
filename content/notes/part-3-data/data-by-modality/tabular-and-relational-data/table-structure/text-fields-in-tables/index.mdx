@@ -21,23 +21,24 @@ representations enables tabular learning algorithms to exploit semantic informat
 properties of structured features.
 </Definition>
 
-In production machine learning systems, tables rarely consist solely of clean numerical scalars and low-cardinality
-categorical codes. Instead, many high-value datasets are hybrid: an e-commerce transaction table contains numerical
-features (price, customer age), categorical codes (category ID, payment method), and free-text fields (item title,
-customer review, merchant memo). 
+In production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, tables rarely consist
+solely of clean numerical scalars and low-cardinality categorical codes. Instead, many high-value datasets are hybrid:
+an e-commerce transaction table contains numerical features (price, customer age), categorical codes (category ID,
+payment method), and free-text fields (item title, customer review, merchant memo). 
 
-Standard tabular algorithms, including gradient-boosted decision trees (GBDTs) like XGBoost and LightGBM, cannot
-directly process variable-length character strings. Converting unstructured text columns into numeric feature matrices
-requires choosing between lexical bag-of-words representations, bounded hash projections, dense sentence embeddings, or
-out-of-fold target predictions.
+Standard tabular algorithms, including gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink> (GBDTs)
+like <Gloss name="xgboost" /> and LightGBM, cannot directly process variable-length character strings. Converting
+unstructured text columns into numeric feature matrices requires choosing between lexical bag-of-words representations,
+bounded hash projections, dense <NoteLink to="sentence-embeddings">sentence embeddings</NoteLink>, or out-of-fold target
+predictions.
 
 <TextFieldsInTablesVisualizer />
 
 ## TF-IDF vectors
 
-Term Frequency-Inverse Document Frequency (TF-IDF) converts a collection of text documents into a sparse feature matrix
-based on token occurrence statistics <Cite id="salton1988" />. For a given token $t$ in a text field instance $d$ across
-a training corpus $\mathcal{D}$:
+<Gloss name="tf-idf">Term Frequency-Inverse Document Frequency (TF-IDF)</Gloss> converts a collection of text documents
+into a sparse feature matrix based on token occurrence statistics <Cite id="salton1988" />. For a given token $t$ in a
+text field instance $d$ across a training corpus $\mathcal{D}$:
 
 $$
 \text{TF-IDF}(t, d, \mathcal{D}) = \text{TF}(t, d) \times \text{IDF}(t, \mathcal{D})
@@ -50,7 +51,8 @@ $$
 \text{TF}(t, d) = 1 + \log(f_{t, d}) \quad \text{for } f_{t, d} > 0
 $$
 
-and inverse document frequency penalizes ubiquitous tokens (such as stop words):
+and <Gloss name="idf">inverse document frequency</Gloss> penalizes ubiquitous tokens (such as
+<NoteLink to="stop-words">stop words</NoteLink>):
 
 $$
 \text{IDF}(t, \mathcal{D}) = \log\left(\frac{1 + |\mathcal{D}|}{1 + |\{d \in \mathcal{D} : t \in d\}|}\right) + 1
@@ -64,18 +66,18 @@ When engineering tabular features from text fields, naive TF-IDF vectorization i
 2. **Frequency truncation:** Practitioners enforce document frequency thresholds, pruning tokens that appear in fewer
    than $\text{min\_df}$ records (e.g., fewer than 5 rows) or more than $\text{max\_df}$ fraction of records (e.g., over
    $80\%$).
-3. **Dimensionality reduction via LSA:** To compress high-dimensional sparse TF-IDF matrices into a compact
-   representation compatible with GBDTs, practitioners apply Truncated Singular Value Decomposition (Truncated SVD),
-   also known as Latent Semantic Analysis (LSA). Projecting the sparse matrix into $k \in [16, 64]$ dense orthogonal
-   components preserves dominant semantic topics while preventing text features from overwhelming structured column
-   counts.
+3. **<NoteLink to="dimensionality-reduction">Dimensionality reduction</NoteLink> via <Gloss name="lsa" />:** To compress
+   high-dimensional sparse TF-IDF matrices into a compact representation compatible with GBDTs, practitioners apply
+   Truncated <Gloss name="svd">Singular Value Decomposition</Gloss> (Truncated SVD), also known as Latent Semantic
+   Analysis (LSA). Projecting the sparse matrix into $k \in [16, 64]$ dense orthogonal components preserves dominant
+   semantic topics while preventing text features from overwhelming structured column counts.
 
 ## Hashed n-grams
 
 For streaming pipelines, high-cardinality short text strings (such as job titles, search queries, or user agent
-headers), or systems with strict memory budgets, **feature hashing** (the hashing trick) projects arbitrary n-grams into
-a fixed-width vector space $\mathbb{R}^m$ without storing an explicit vocabulary dictionary
-<Cite id="weinberger2009" />.
+headers), or systems with strict memory budgets, **<NoteLink to="feature-hashing">feature hashing</NoteLink>** (the
+hashing trick) projects arbitrary n-grams into a fixed-width vector space $\mathbb{R}^m$ without storing an explicit
+vocabulary dictionary <Cite id="weinberger2009" />.
 
 Given a token or character n-gram $s$, a hash function $h: \mathcal{S} \to \{0, 1, \dots, m-1\}$ determines the column
 index, while a secondary sign hashing function $\xi: \mathcal{S} \to \{-1, +1\}$ determines the sign:
@@ -104,7 +106,7 @@ $$
 \mathbf{e}_i = \text{Pooling}(\text{Transformer}(\text{Tokens}(d_i))) \in \mathbb{R}^d
 $$
 
-where $d$ typically ranges from $384$ (e.g., `all-MiniLM-L6-v2`) to $768$ (e.g., standard BERT base).
+where $d$ typically ranges from $384$ (e.g., `all-MiniLM-L6-v2`) to $768$ (e.g., standard <Gloss name="bert" /> base).
 
 Pretrained sentence embeddings capture deep semantic equivalences that lexical matching completely misses: the phrase
 `"display cracked upon arrival"` and the phrase `"damaged screen out of box"` map to adjacent vectors in the semantic
@@ -112,7 +114,8 @@ embedding space despite sharing zero identical word stems.
 
 When incorporating neural embeddings into tabular workflows:
 - **Frozen feature extraction:** The pretrained encoder weights remain frozen during tabular model training. Embeddings
-  are precomputed once offline, cached in feature stores, and joined with structured features prior to model fitting.
+  are precomputed once offline, cached in <NoteLink to="feature-stores">feature stores</NoteLink>, and joined with
+  structured features prior to model fitting.
 - **Fine-tuned embeddings:** Fine-tuning the transformer encoder directly on the downstream prediction task (e.g.,
   predicting insurance claim fraud from clinical notes) yields superior representations. However, full end-to-end
   backpropagation through a transformer simultaneously with tabular gradient boosting is architecturally non-trivial and
@@ -124,25 +127,28 @@ Integrating text features with structured columns requires addressing structural
 
 ### Early fusion (Feature concatenation)
 
-The simplest approach concatenates the structured feature vector with the extracted text representation:
+The simplest approach concatenates the structured feature vector with the extracted
+<NoteLink to="text-representation-pipeline">text representation</NoteLink>:
 
 $$
 \mathbf{x}_{\text{combined}} = [\mathbf{x}_{\text{num}} \,\|\, \mathbf{x}_{\text{cat}} \,\|\, \mathbf{z}_{\text{text}}] \in \mathbb{R}^{D_{\text{num}} + D_{\text{cat}} + D_{\text{text}}}
 $$
 
-However, early fusion creates the **feature dilution problem** in tree-based models. In algorithms like LightGBM or
-Random Forests, split candidates are sampled uniformly at random across features (e.g., `colsample_bytree = 0.8` or
-`max_features = sqrt`). If a table contains 10 structured features and a 768-dimensional BERT embedding, $98.7\%$ of
-candidate split evaluations examine dense text dimensions, severely starving the core numerical and categorical signals.
-To prevent dilution:
-- Compress text embeddings to $k \in [8, 32]$ dimensions using PCA or UMAP before concatenation.
+However, <NoteLink to="multimodal-data-layouts">early fusion</NoteLink> creates the **feature dilution problem** in
+tree-based models. In algorithms like LightGBM or <NoteLink to="random-forest">Random Forests</NoteLink>, split
+candidates are sampled uniformly at random across features (e.g., `colsample_bytree = 0.8` or `max_features = sqrt`). If
+a table contains 10 structured features and a 768-dimensional BERT embedding, $98.7\%$ of candidate split evaluations
+examine dense text dimensions, severely starving the core numerical and categorical signals. To prevent dilution:
+- Compress text embeddings to $k \in [8, 32]$ dimensions using <Gloss name="pca" /> or <Gloss name="umap" /> before
+  concatenation.
 - Partition feature sampling so structured and text subsets are sampled independently.
 
 ### Late fusion (Stacking and target encoding)
 
-Late fusion isolates text representation learning from tabular model training:
-1. A text classifier (e.g., fine-tuned MiniLM or logistic regression on TF-IDF) is trained exclusively on the text
-   column using out-of-fold cross-validation.
+Late fusion isolates text <NoteLink to="representation-learning">representation learning</NoteLink> from tabular model
+training:
+1. A text classifier (e.g., fine-tuned MiniLM or <NoteLink to="logistic-regression">logistic regression</NoteLink> on
+   TF-IDF) is trained exclusively on the text column using out-of-fold cross-validation.
 2. The predicted out-of-fold probabilities or logits $\hat{y}_{\text{text}} \in \mathbb{R}^C$ are appended as $C$ scalar
    numerical features to the structured table.
 3. The tabular GBDT trains on the structured features augmented by the calibrated text prediction score.
@@ -156,12 +162,13 @@ text dimensions to a single high-signal predictive scalar.
   executes in sub-millisecond timescales ($< 0.5\text{ ms}$). Passing raw text through a 110M-parameter transformer
   encoder incurs $15\text{ ms}$ to $50\text{ ms}$ of latency per sample, potentially violating strict production SLAs
   for real-time fraud or bidding systems.
-- **Target leakage during embedding fine-tuning:** Fine-tuning a text encoder on the full dataset before partitioning
-  into train and test folds leaks target information across validation boundaries. Text encoder fine-tuning and
-  out-of-fold logit generation must occur strictly inside cross-validation splits.
-- **Domain vocabulary drift:** Pretrained sentence encoders trained on general-domain web corpora (Wikipedia, Reddit)
-  frequently produce degenerate or uniform embeddings when applied to highly specialized domain tokens, such as medical
-  ICD codes, financial accounting memos, or software error traces.
+- **<NoteLink to="data-leakage">Target leakage</NoteLink> during embedding fine-tuning:** Fine-tuning a text encoder on
+  the full dataset before partitioning into train and test folds leaks target information across validation boundaries.
+  Text encoder fine-tuning and out-of-fold logit generation must occur strictly inside cross-validation splits.
+- **Domain vocabulary drift:** Pretrained sentence encoders trained on general-domain
+  <NoteLink to="language-model-corpora">web corpora</NoteLink> (Wikipedia, Reddit) frequently produce degenerate or
+  uniform embeddings when applied to highly specialized domain tokens, such as medical ICD codes, financial accounting
+  memos, or software error traces.
 - **Conflation of missing text semantics:** An unpopulated text column can indicate an empty string (`""`), a true null
   value (`NaN`), or a generic placeholder (`"N/A"`, `"none"`, `"no description provided"`). Collapsing all three cases
   into a uniform zero vector discards meaningful behavioral signals regarding the reporting agent.

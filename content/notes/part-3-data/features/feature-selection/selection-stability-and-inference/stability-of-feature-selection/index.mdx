@@ -17,8 +17,8 @@ import StabilitySelectionExplorer from './StabilitySelectionExplorer';
 **Feature selection stability** quantifies the reproducibility and robustness of a selected feature subset under
 sampling perturbations of the training data. Because standard feature selection heuristics (such as Lasso, stepwise
 wrappers, or tree splits) can yield drastically different subsets when fit on slightly different subsamples, stability
-techniques—including stability selection, Boruta shadow features, and Model-X knockoffs—control false discovery rates
-and ensure scientific reproducibility.
+techniques—including stability selection, Boruta shadow features, and Model-X knockoffs—control <Gloss name="fdr">false
+discovery rates</Gloss> and ensure scientific reproducibility.
 </Definition>
 
 In high-dimensional regimes ($p \gg n$) or environments with collinearity, small perturbations in data rows can cause
@@ -59,8 +59,9 @@ cardinality, and reaches $1.0$ if and only if all subsamples select the exact sa
 ## Stability selection
 
 Developed by Nicolai Meinshausen and Peter Bühlmann <Cite id="meinshausen2010" />, **stability selection** wraps
-subsampling around existing feature selectors (such as Lasso, Elastic Net, or Orthogonal Matching Pursuit) to convert
-unstable point estimators into reliable selections with provable error bounds.
+subsampling around existing feature selectors (such as Lasso, <NoteLink to="elastic-net">Elastic Net</NoteLink>, or
+<Gloss name="omp">Orthogonal Matching Pursuit</Gloss>) to convert unstable point estimators into reliable selections
+with provable error bounds.
 
 ### The subsampling protocol
 
@@ -92,8 +93,9 @@ relying on asymptotic assumptions.
 
 ## Shadow feature benchmarking: The Boruta algorithm
 
-The Boruta algorithm <Cite id="kursa2010" /> is an all-relevant feature selection method built on Random Forests that
-identifies all features statistically associated with the target, rather than seeking a minimal non-redundant subset.
+The Boruta algorithm <Cite id="kursa2010" /> is an all-relevant feature selection method built on
+<NoteLink to="random-forest">Random Forests</NoteLink> that identifies all features statistically associated with the
+target, rather than seeking a minimal non-redundant subset.
 
 ### The shadow permutation mechanism
 
@@ -102,7 +104,8 @@ identifies all features statistically associated with the target, rather than se
    relationship with target $Y$.
 2. **Joint model fit**: Concatenate original features with shadow features into an expanded matrix
    $[X, \tilde{X}] \in \mathbb{R}^{n \times 2p}$.
-3. **Importance scoring**: Train a Random Forest and compute Z-scores of permutation importance for all $2p$ attributes.
+3. **Importance scoring**: Train a Random Forest and compute Z-scores of
+   <NoteLink to="feature-importance-measures">permutation importance</NoteLink> for all $2p$ attributes.
 4. **Noise ceiling**: Determine the maximum Z-score achieved across all shadow attributes:
    $$
    Z_{\max}^{\text{shadow}} = \max_{j=1,\dots,p} Z(\tilde{X}_j)
@@ -110,14 +113,14 @@ identifies all features statistically associated with the target, rather than se
 5. **Statistical comparison**: In each iteration, test whether an original feature scores significantly higher than
    $Z_{\max}^{\text{shadow}}$.
 6. Features that consistently outperform the shadow ceiling across successive iterations (evaluated via a two-sided
-   binomial test with Bonferroni correction) are tagged as **Confirmed**; features consistently underperforming are
-   eliminated as **Rejected**.
+   <NoteLink to="binomial-test">binomial test</NoteLink> with Bonferroni correction) are tagged as **Confirmed**;
+   features consistently underperforming are eliminated as **Rejected**.
 
 ## Model-X Knockoffs and exact FDR control
 
 Developed by Rina Foygel Barber and Emmanuel Candès <Cite id="barber2015" />, the knockoff framework achieves exact,
 finite-sample False Discovery Rate (FDR) control for arbitrary non-linear and high-dimensional models without requiring
-data splitting.
+<NoteLink to="train-validation-and-test-splits">data splitting</NoteLink>.
 
 ### Constructing knockoff variables
 
@@ -153,8 +156,9 @@ $\mathbb{E}\left[ \frac{V}{|S| \vee 1} \right] \le q$ in finite samples.
 
 ## Selective inference: The post-selection $p$-value crisis
 
-A ubiquitous pitfall in empirical modeling is computing standard classical $p$-values, $t$-tests, or Wald confidence
-intervals on a feature subset **after** performing data-driven feature selection (such as Lasso or stepwise regression).
+A ubiquitous pitfall in empirical modeling is computing standard classical $p$-values, $t$-tests, or Wald
+<NoteLink to="confidence-intervals">confidence intervals</NoteLink> on a feature subset **after** performing data-driven
+feature selection (such as Lasso or stepwise regression).
 
 Classical inferential theory assumes the hypothesis $H_0: \beta_j = 0$ was formulated *a priori* before inspecting the
 data. When the subset $\hat{S}$ is chosen because its sample coefficients were large, the sampling distribution of
@@ -168,5 +172,6 @@ The selection event truncates the null distribution, producing catastrophically 
 pure noise).
 
 Modern **selective inference** (or post-selection inference) resolves this by conditioning the test statistic explicitly
-on the geometric polyhedron representing the Lasso selection event $A y \le b$, deriving exact truncated Gaussian
-distributions that restore rigorous confidence intervals and valid Type I error control.
+on the geometric polyhedron representing the Lasso selection event $A y \le b$, deriving exact truncated
+<NoteLink to="gaussian-distribution">Gaussian distributions</NoteLink> that restore rigorous confidence intervals and
+valid Type I error control.

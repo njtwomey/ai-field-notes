@@ -20,12 +20,12 @@ prevent artificial motion strobing while introducing stochastic temporal perturb
 temporal clipping jitter, and spatio-temporal tube masking—to build invariance to action pacing and viewpoint dynamics.
 </Definition>
 
-Directly applying 2D image augmentation libraries (e.g., standard torchvision or Albumentations) frame-by-frame on a
-video clip produces severe visual degradation. Because 2D transforms draw random parameters independently for each
-image, independent cropping, color jittering, or affine rotations introduce artificial, high-frequency inter-frame
-displacement spikes. Video augmentation requires coordinated transformation pipelines where spatial parameters are tied
-across time and dedicated temporal operators perturb the temporal manifold
-<Cite id="tong2022videomae, yun2020videomix" />.
+Directly applying 2D <NoteLink to="image-augmentation">image augmentation</NoteLink> libraries (e.g., standard
+torchvision or Albumentations) frame-by-frame on a video clip produces severe visual degradation. Because 2D transforms
+draw random parameters independently for each image, independent cropping, color jittering, or affine rotations
+introduce artificial, high-frequency inter-frame displacement spikes. Video augmentation requires coordinated
+transformation pipelines where spatial parameters are tied across time and dedicated temporal operators perturb the
+temporal manifold <Cite id="tong2022videomae, yun2020videomix" />.
 
 <VideoAugmentationVisualizer client:load />
 
@@ -113,7 +113,8 @@ Temporal frame dropping simulates transmission packet loss, camera shutter dropo
   $$
   Because adjacent temporal information is simultaneously occluded, the encoder must learn high-level kinematic motion
   semantics rather than simple temporal interpolation. Tube masking enables extreme masking ratios
-  $\rho \in [85\%, 90\%]$, slashing encoder FLOPs by up to $90\%$ while establishing state-of-the-art representations.
+  $\rho \in [85\%, 90\%]$, slashing encoder <Gloss name="flop" plural /> by up to $90\%$ while establishing
+  state-of-the-art representations.
 
 ## Pitfalls
 
@@ -122,10 +123,10 @@ Temporal frame dropping simulates transmission packet loss, camera shutter dropo
    epipolar constraints.
 2. **Horizontal Flipping on Directional Labels**: Augmenting fine-grained actions such as "turning left", "writing from
    left to right", or "clockwise screw rotation" with random horizontal flips flips the ground-truth semantic target
-   without updating the label, injecting label noise.
+   without updating the label, injecting <NoteLink to="label-noise">label noise</NoteLink>.
 3. **Severe Temporal Deceleration Causing Static Stagnation**: Decelerating high-framerate clips by factors exceeding
    $3\times$ ($\alpha < 0.33$) results in multiple identical adjacent frames, effectively presenting the model with
-   static imagery and degrading motion representation learning.
+   static imagery and degrading motion <NoteLink to="representation-learning">representation learning</NoteLink>.
 4. **Ignoring Label Smoothing in Spatio-Temporal MixUp**: Hard binary cutouts in 3D spatio-temporal VideoMix without
    linear label interpolation $(\lambda \mathbf{y}_A + (1-\lambda)\mathbf{y}_B)$ create extreme gradient spikes along
    cuboid boundaries.

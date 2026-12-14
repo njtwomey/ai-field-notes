@@ -14,11 +14,11 @@ updated: 2026-10-11
 import { NormaliseSeries } from './NormaliseSeries'
 
 <Definition>
-**Normalising** a time series maps its values $y_t$ to $\tilde y_t = (y_t - m)/s$ with a location $m$ and a scale
-$s > 0$. The statistics can be computed once for the whole dataset (**global**), once for each series (**per series**)
-or afresh for each input window (**per window**, or **instance normalisation**). Forecasts made on the normalised
-scale are mapped back by $\hat y = m + s\,\hat{\tilde y}$, so the transform must be invertible and its statistics known
-at prediction time.
+**Normalising** a <NoteLink to="time-series">time series</NoteLink> maps its values $y_t$ to $\tilde y_t = (y_t - m)/s$
+with a location $m$ and a scale $s > 0$. The statistics can be computed once for the whole dataset (**global**), once
+for each series (**per series**) or afresh for each input window (**per window**, or **instance normalisation**).
+Forecasts made on the normalised scale are mapped back by $\hat y = m + s\,\hat{\tilde y}$, so the transform must be
+invertible and its statistics known at prediction time.
 </Definition>
 
 ## When to use it
@@ -35,7 +35,8 @@ it, two things go wrong.
 
 A **local model**, fitted to one series at a time, such as an
 <NoteLink to="autoregressive-integrated-moving-average-model">ARIMA model</NoteLink>, needs no normalisation across
-series, but it still benefits from the variance-stabilising transforms below.
+series, but it still benefits from the <NoteLink to="variance-stabilising-transforms">variance-stabilising
+transforms</NoteLink> below.
 
 ## Global scaling
 
@@ -71,9 +72,9 @@ instance normalisation** (RevIN) applies this inside a forecasting network <Cite
 
 The network then models the shape of the series and leaves its level and scale to the statistics of the window. This
 removes much of the shift in distribution between training and test periods that trends and level changes cause.
-Long-horizon forecasters such as <Gloss name="patchtst" /> use it <Cite id="nie2023" />. Deep adaptive input
-normalisation learns the shift and scale as functions of the window instead of using its mean and standard deviation
-<Cite id="passalis2020" />.
+Long-horizon forecasters such as <Gloss name="patchtst" /> use it <Cite id="nie2023" />. Deep adaptive
+input normalisation learns the shift and scale as functions of the window
+instead of using its mean and standard deviation <Cite id="passalis2020" />.
 
 The price is that the model cannot use the level itself. A series whose behaviour depends on its absolute size, such
 as demand that saturates at a capacity, loses that information unless the window's statistics are also given to the

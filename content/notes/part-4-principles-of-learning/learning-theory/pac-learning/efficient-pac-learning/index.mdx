@@ -76,9 +76,9 @@ falsifies. It never errs on a negative example, because its hypothesis always co
 therefore at least as strict. It runs in time $O(nm)$. With $\abs{\Hcal} = 3^n + 1$, so that
 $\ln\abs{\Hcal} \le n\ln 3 + \ln 2$, it needs $O((n + \ln(1/\delta))/\epsilon)$ examples <Cite id="valiant1984" />.
 
-**3-term DNF is hard to learn properly.** A 3-term DNF formula is a disjunction $T_1 \vee T_2 \vee T_3$ of three
-conjunctions. Pitt and Valiant reduced graph 3-colouring to its consistency problem, so 3-term DNF is not efficiently
-properly learnable unless $\mathrm{RP} = \mathrm{NP}$ <Cite id="pitt1988" />.
+**3-term <Gloss name="dnf" /> is hard to learn properly.** A 3-term DNF formula is a disjunction $T_1 \vee T_2 \vee T_3$
+of three conjunctions. Pitt and Valiant reduced graph 3-colouring to its consistency problem, so 3-term DNF is not
+efficiently properly learnable unless $\mathrm{RP} = \mathrm{NP}$ <Cite id="pitt1988" />.
 
 **3-term DNF is easy to learn improperly.** Distributing the disjunction over the conjunctions gives
 

@@ -57,10 +57,10 @@ changes the stem, the stage ratios, the kernel size and the normalisation and ac
 ### The training recipe
 
 The new recipe trains for 300 epochs instead of 90 with the AdamW optimiser, Mixup, CutMix, RandAugment and random
-erasing, stochastic depth and label smoothing. It alone raised ResNet-50's ImageNet top-1 accuracy from 76.1% to 78.8%
-<Cite id="liu2022" />. Wightman et al. pushed a plain ResNet-50 to 80.4% with a tuned recipe in timm
-<Cite id="wightman2021resnet" />. A large part of the gap between ResNets and transformers in 2020 was training, not
-architecture.
+erasing, <NoteLink to="dropout">stochastic depth</NoteLink> and <NoteLink to="label-smoothing">label
+smoothing</NoteLink>. It alone raised ResNet-50's ImageNet top-1 accuracy from 76.1% to 78.8% <Cite id="liu2022" />.
+Wightman et al. pushed a plain ResNet-50 to 80.4% with a tuned recipe in timm <Cite id="wightman2021resnet" />. A large
+part of the gap between ResNets and transformers in 2020 was training, not architecture.
 
 ### The modernisation steps
 
@@ -167,8 +167,8 @@ $7 \times 7$; the channel-mixing $1 \times 1$ layers take 94%. After the three b
 
 ## Assumptions
 
-- The training recipe is fixed across the comparison. ConvNeXt's gains are architecture gains only relative to the
-  improved ResNet baseline, not to the 2015 one.
+- The <NoteLink to="training-deep-networks">training recipe</NoteLink> is fixed across the comparison. ConvNeXt's gains
+  are architecture gains only relative to the improved ResNet baseline, not to the 2015 one.
 - The design steps are tuned at one size (ResNet-50 and Swin-T scale) and on ImageNet classification; the paper checks
   a larger regime and downstream detection and segmentation <Cite id="liu2022" />.
 - Images are the target. The block assumes a regular grid and translation-equivariant features.

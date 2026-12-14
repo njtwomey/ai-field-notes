@@ -65,10 +65,11 @@ uses this smaller form, return-conditioned supervised learning without the trans
 
 <TargetReturn />
 
-**Relatives.** The trajectory transformer models states, actions and rewards jointly and plans with beam search over its
-predictions, which makes it a model-based method <Cite id="janner2021" />. Multi-game decision transformers trained one
-model on 41 Atari games <Cite id="lee2022" />. The online decision transformer continues training on its own new
-trajectories with an entropy bonus <Cite id="zheng2022" />.
+**Relatives.** The trajectory transformer models states, actions and rewards jointly and plans with
+<NoteLink to="beam-search">beam search</NoteLink> over its predictions, which makes it a model-based method
+<Cite id="janner2021" />. Multi-game decision transformers trained one model on 41 Atari games <Cite id="lee2022" />.
+The online decision transformer continues training on its own new trajectories with an
+<NoteLink to="actor-critic">entropy bonus</NoteLink> <Cite id="zheng2022" />.
 
 ## Worked example
 

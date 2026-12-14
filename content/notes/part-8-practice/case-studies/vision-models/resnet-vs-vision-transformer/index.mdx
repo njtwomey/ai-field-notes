@@ -115,10 +115,10 @@ subsets of JFT-300M, ResNets were better with 9M and 30M images, and ViT overtoo
 <Cite id="dosovitskiy2021" />. The headline models differ more: ViT-L/16 matched or beat BiT-L on all seven benchmarks
 in the paper's main table, with 0.68k TPUv3-core-days against 9.9k.
 
-**Inductive bias against data.** Locality and translation equivariance are correct for natural images, so ResNets need
-fewer examples to learn good features. ViT must learn them. With enough data it learns them, and its fewer built-in
-assumptions stop being a handicap. The ViT authors summarise this as large-scale training trumping inductive bias
-<Cite id="dosovitskiy2021" />.
+**<NoteLink to="inductive-bias">Inductive bias</NoteLink> against data.** Locality and translation equivariance are
+correct for natural images, so ResNets need fewer examples to learn good features. ViT must learn them. With enough data
+it learns them, and its fewer built-in assumptions stop being a handicap. The ViT authors summarise this as
+<NoteLink to="training-at-scale">large-scale training</NoteLink> trumping inductive bias <Cite id="dosovitskiy2021" />.
 
 **Cost at inference.** A convolution's cost grows linearly with the number of pixels. Self-attention over $N$ patches
 costs $O(N^2)$, so halving the patch size multiplies the sequence length by 4 and the attention cost by 16.

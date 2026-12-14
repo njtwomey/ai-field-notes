@@ -112,8 +112,9 @@ $k - 2$. As $k$ grows, $(Q - k)/\sqrt{2k}$ tends to $\Gauss(0, 1)$.
   <NoteLink to="student-t-distribution">$\StudentT_\nu$</NoteLink>.
 - **F.** $(V_1/d_1)/(V_2/d_2)$ with independent $V_i \sim \ChiSq_{d_i}$ is
   <NoteLink to="f-distribution">$\FDist(d_1, d_2)$</NoteLink>.
-- **Multivariate normal.** If $\xvec \sim \MvGauss(\muvec, \Sigmamat)$ in $d$ dimensions, the squared Mahalanobis
-  distance $(\xvec - \muvec)^\top \Sigmamat^{-1}(\xvec - \muvec)$ is $\ChiSq_d$. Whitening explains it: with
+- **Multivariate normal.** If $\xvec \sim \MvGauss(\muvec, \Sigmamat)$ in $d$ dimensions, the squared
+  <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>
+  $(\xvec - \muvec)^\top \Sigmamat^{-1}(\xvec - \muvec)$ is $\ChiSq_d$. Whitening explains it: with
   $\zvec = \Lmat^{-1}(\xvec - \muvec)$ for $\Sigmamat = \Lmat\Lmat^\top$, $\zvec$ is standard normal and the distance is
   $\norm{\zvec}^2$ (see <NoteLink to="multivariate-normal-distribution">multivariate normal distribution</NoteLink>).
 

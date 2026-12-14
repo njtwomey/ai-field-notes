@@ -14,9 +14,9 @@ updated: 2026-10-11
 import { MultipleImputationExplorer } from './MultipleImputationExplorer'
 
 <Definition>
-**Multiple imputation** (MI) replaces each missing value with a vector of $M \ge 2$ stochastic draws from the posterior
-predictive distribution of the missing values given the observed data $p(\Ymat_{\text{mis}} \mid \Ymat_{\text{obs}})$
-<Cite id="rubin1987" />.
+**Multiple imputation** (MI) replaces each missing value with a vector of $M \ge 2$ stochastic draws from the
+<NoteLink to="bayesian-inference">posterior predictive distribution</NoteLink> of the missing values given the observed
+data $p(\Ymat_{\text{mis}} \mid \Ymat_{\text{obs}})$ <Cite id="rubin1987" />.
 
 The procedure operates in three distinct phases:
 1. **Imputation:** Generate $M$ distinct completed datasets $\tilde{\Ymat}^{(1)}, \dots, \tilde{\Ymat}^{(M)}$.
@@ -28,17 +28,17 @@ The procedure operates in three distinct phases:
 
 ## The three phases of multiple imputation
 
-Single imputation fails because it invents certainty, treating synthetic imputations as observed data and producing
-deflated standard errors. Multiple imputation resolves this defect by decomposing total inferential uncertainty into two
-orthogonal components:
+<NoteLink to="single-imputation">Single imputation</NoteLink> fails because it invents certainty, treating synthetic
+imputations as observed data and producing deflated <NoteLink to="standard-error">standard errors</NoteLink>. Multiple
+imputation resolves this defect by decomposing total inferential uncertainty into two orthogonal components:
 - **Within-imputation variance ($\bar{U}$):** The ordinary sampling uncertainty arising from estimating a population
   parameter from a finite sample of size $N$.
 - **Between-imputation variance ($B$):** The additional uncertainty stemming directly from the fact that certain entries
   were never observed and had to be estimated.
 
 ### Proper versus improper imputation
-To produce valid, nominal-coverage confidence intervals, the imputation procedure must be **proper** in Rubin's sense
-<Cite id="rubin1987" />. A proper imputer reflects both:
+To produce valid, nominal-coverage <NoteLink to="confidence-intervals">confidence intervals</NoteLink>, the imputation
+procedure must be **proper** in Rubin's sense <Cite id="rubin1987" />. A proper imputer reflects both:
 1. **Residual uncertainty:** Drawing unobserved values
    $\Ymat_{\text{mis}}^{*(m)} \sim p(\Ymat_{\text{mis}} \mid \Ymat_{\text{obs}}, \thetavec^{*(m)})$.
 2. **Parameter uncertainty:** Drawing the imputer's parameters
@@ -138,7 +138,8 @@ MICE implements a Gibbs-like sampler:
 ### Predictive Mean Matching (PMM)
 For continuous features that exhibit non-linearities, heteroskedasticity, or strict physical boundaries, MICE frequently
 uses **Predictive Mean Matching** (PMM) <Cite id="vanbuuren2011" /> <Cite id="little2019" />:
-1. Fit a Bayesian linear regression predicting $Y_j$ from $\Ymat_{-j}$, drawing parameters $\betavec^*$.
+1. Fit a <NoteLink to="bayesian-linear-regression">Bayesian linear regression</NoteLink> predicting $Y_j$ from
+   $\Ymat_{-j}$, drawing parameters $\betavec^*$.
 2. Calculate predicted values $\hat{y}_i = \xvec_i^\top \betavec^*$ for all observations.
 3. For each missing recipient $i$, find the $k$ observed donor rows whose predictions $\hat{y}_d$ are closest to
    $\hat{y}_i$ in absolute distance.
@@ -189,9 +190,10 @@ typically setting $M \in [20, 50]$ for robust inferential standard errors.
 - **Averaging datasets before analysis:** Collapsing the $M$ completed matrices into a single averaged dataset
   $\bar{\Ymat} = \frac{1}{M}\sum \tilde{\Ymat}^{(m)}$ before model fitting destroys the benefits of multiple imputation.
   It eliminates between-imputation variance and collapses the procedure back into flawed single mean imputation.
-- **Imputing derived features after creation:** Creating non-linear transformations (e.g. $X^2$ or $X_1 \cdot X_2$) by
-  transforming imputed values can bias relationships. Variables should either be imputed using specialized
-  polynomial/interaction formulas or through "just another variable" (JAV) formulations.
+- **Imputing <NoteLink to="feature-construction">derived features</NoteLink> after creation:** Creating non-linear
+  transformations (e.g. $X^2$ or $X_1 \cdot X_2$) by transforming imputed values can bias relationships. Variables
+  should either be imputed using specialized polynomial/interaction formulas or through "just another variable" (JAV)
+  formulations.
 - **Applying MI to streaming online predictions:** Multiple imputation is an inferential methodology designed for
   parameter estimation, clinical trials, and offline research. Generating $M$ parallel stochastic completions for
   single-instance real-time scoring is computationally impractical and conceptually mismatched to point prediction.

@@ -124,11 +124,12 @@ unevenly phased.
 ## Application: heart-rate variability
 
 The intervals between successive heartbeats (RR intervals) are sampled at the beats themselves, so the series is
-irregular by construction, and ectopic or missed beats create further gaps. Heart-rate variability analysis measures
-the power in bands such as 0.04–0.15 Hz and 0.15–0.4 Hz. Laguna, Moody and Mark compared least-squares spectral
-estimation of unevenly sampled heart-rate signals with FFT spectra of resampled series, on simulated and recorded
-data <Cite id="laguna1998" />. The least-squares approach avoids the low-pass bias that interpolation introduces at
-the higher frequencies, and it handles removed beats without inventing values.
+irregular by construction, and ectopic or missed beats create further gaps. Heart-rate variability analysis measures the
+power in bands such as 0.04–0.15 Hz and 0.15–0.4 Hz. Laguna, Moody and Mark compared least-squares
+<NoteLink to="spectral-estimation">spectral estimation</NoteLink> of unevenly sampled heart-rate signals with FFT
+spectra of resampled series, on simulated and recorded data <Cite id="laguna1998" />. The least-squares approach avoids
+the low-pass bias that interpolation introduces at the higher frequencies, and it handles removed beats without
+inventing values.
 
 ## Worked example
 

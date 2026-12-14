@@ -16,9 +16,10 @@ import { SchemaEvolutionVisualizer } from './SchemaEvolutionVisualizer'
 <Definition>
 **Schema evolution** is the management of structural, syntactic, and semantic mutations in dataset definitions over
 time—including adding, dropping, or renaming columns, changing physical measurement units, expanding categorical
-vocabularies, and backfilling historical records. In machine learning systems, unversioned schema mutations cause silent
-pipeline failures: data contracts pass standard database checks while downstream feature extractors emit corrupted
-tensors <Cite id="polyzotis2018, breck2017" />.
+vocabularies, and backfilling historical records. In <NoteLink to="machine-learning-engineering">machine learning
+systems</NoteLink>, unversioned schema mutations cause silent pipeline failures: <NoteLink to="data-validation">data
+contracts</NoteLink> pass standard database checks while downstream feature extractors emit corrupted tensors
+<Cite id="polyzotis2018, breck2017" />.
 </Definition>
 
 Unlike relational database management systems where schema violations raise explicit SQL exceptions and reject writes,
@@ -78,7 +79,7 @@ Categorical features are typically mapped to integer indices or one-hot vectors 
   discarding the category's distinct predictive signal.
 - **Casing and string format drift:** Subtle upstream formatting alterations (e.g., shifting from `"DE"` to `"Germany"`,
   or from `"ios"` to `"iOS"`) invalidate dictionary keys, silently converting legitimate categorical observations into
-  unmapped missing tokens.
+  unmapped <NoteLink to="encoding-missingness">missing tokens</NoteLink>.
 
 ## Backfills
 
@@ -94,15 +95,16 @@ following an ETL bug fix, schema migration, or new feature release. Backfills in
 | **Months $1\text{--}18$** | Pre-backfill historical logs | $100\%$ null (imputed with defaults) | Model learns spurious correlation with missingness boundary |
 | **Months $19\text{--}24$** | Retroactively backfilled partition | Continuous true feature signal | Step-function shift shatters temporal stationarity assumptions |
 
-- **Temporal leakage during backfilling:** Historical feature reconstruction requires point-in-time exact joins. If an
-  engineer executes a backfill using a modern dimensional table rather than the historical table state active at the
-  transaction timestamp, future events (e.g. subsequent user cancellations or credit score changes) bleed into
-  historical training instances, creating extreme lookahead leakage.
+- **<NoteLink to="look-ahead-bias">Temporal leakage</NoteLink> during backfilling:** Historical feature reconstruction
+  requires point-in-time exact joins. If an engineer executes a backfill using a modern dimensional table rather than
+  the historical table state active at the transaction timestamp, future events (e.g. subsequent user cancellations or
+  credit score changes) bleed into historical training instances, creating extreme lookahead leakage.
 
 ## Pitfalls
 
-- **Permissive schemaless serialization:** Utilizing raw JSON or CSV formats without schema registries or validation
-  contracts, allowing breaking column modifications to propagate directly to production models without interception.
+- **Permissive schemaless serialization:** Utilizing raw <Gloss name="json" /> or CSV formats without schema registries
+  or validation contracts, allowing breaking column modifications to propagate directly to production models without
+  interception.
 - **Dropping columns without deprecation grace periods:** Immediately deleting schema columns rather than maintaining
   deprecated aliases across overlapping release cycles.
 - **Assuming type conformance implies semantic validity:** Verifying that a column is a `float64` without testing domain

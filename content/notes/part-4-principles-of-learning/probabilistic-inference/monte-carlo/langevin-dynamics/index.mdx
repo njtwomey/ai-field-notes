@@ -37,9 +37,9 @@ and the **Metropolis-adjusted Langevin algorithm** (MALA) uses the same step as 
 A <NoteLink to="metropolis-hastings">random-walk Metropolis</NoteLink> sampler proposes moves blind to the shape of the
 target, so most large moves land in low density and are rejected. The <NoteLink to="gradient">gradient</NoteLink>
 $\nabla\log p$ points towards higher density and costs about as much as one evaluation of $\log p$ when computed by
-automatic differentiation. Langevin dynamics uses the gradient to bias each move uphill and adds exactly enough Gaussian
-noise that the chain spreads out over $p$ instead of climbing to a mode. The normalising constant of $p$ never appears,
-because $\nabla\log(p/Z) = \nabla\log p$.
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>. Langevin dynamics uses the gradient to
+bias each move uphill and adds exactly enough Gaussian noise that the chain spreads out over $p$ instead of climbing to
+a mode. The normalising constant of $p$ never appears, because $\nabla\log(p/Z) = \nabla\log p$.
 
 ## Mechanism
 

@@ -29,7 +29,7 @@ that $\xvec_0$ satisfies, under which the model keeps the prediction $f(\xvec_0)
 $\tau$. The probability is taken over a perturbation distribution $\Dcal$ restricted to inputs that satisfy the rule,
 and is the anchor's **precision**. The share of draws from $\Dcal$ that satisfy the rule is its **coverage**. The
 anchors method of Ribeiro, Singh and Guestrin returns a rule of largest coverage among those certified, with confidence
-$1 - \delta$, to have precision at least $\tau$; it finds the rule by beam search
+$1 - \delta$, to have precision at least $\tau$; it finds the rule by <NoteLink to="beam-search">beam search</NoteLink>
 and estimates precision with the KL-LUCB bandit algorithm <Cite id="ribeiro2018anchors" />.
 </Definition>
 

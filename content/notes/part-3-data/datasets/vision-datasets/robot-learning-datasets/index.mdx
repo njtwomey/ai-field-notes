@@ -31,8 +31,8 @@ across dozens of academic labs, diverse robot arms, and real household and indus
 
 Robot learning benchmarks formalize several core physical intelligence challenges:
 1. **Behavior Cloning & Multi-Task Policy Learning**: Mapping image histories and task instructions $l$ to action
-   distributions $P(\mathbf{a}_t \mid \mathbf{o}_{\le t}, l)$ via diffusion policies or autoregressive transformers
-   <Cite id="brohan2022rt1" />.
+   distributions $P(\mathbf{a}_t \mid \mathbf{o}_{\le t}, l)$ via <NoteLink to="diffusion-policies">diffusion
+   policies</NoteLink> or autoregressive transformers <Cite id="brohan2022rt1" />.
 2. **Cross-Embodiment Transfer**: Training unified policies across diverse kinematic morphologies (e.g. 7-DoF Franka
    Emika Panda, 6-DoF UR5, WidowX, mobile manipulators) where joint spaces and control frequencies differ widely
    <Cite id="padalkar2023" />.
@@ -64,8 +64,8 @@ Coordinated by the Open X-Embodiment Collaboration across 34 global institutions
 - **Morphological Diversity**: Unifies 60 existing datasets spanning 22 different robot hardware platforms (Franka, UR5,
   Kuka, WidowX, Google Everyday Robots, Boston Dynamics Spot).
 - **Standardized Schema**: Translates heterogeneous sensor configurations and robot kinematics into the standardized
-  RLDS (Reinforcement Learning Datasets) format, normalizing actions into a common 7-dimensional end-effector coordinate
-  frame.
+  RLDS (<Gloss name="rl">Reinforcement Learning</Gloss> Datasets) format, normalizing actions into a common
+  7-dimensional end-effector coordinate frame.
 - **RT-X Generalist Models**: Demonstrated that co-training policies (RT-1-X, RT-2-X) on this multi-embodiment mixture
   produced up to $50\%$ higher success rates on individual downstream robots than training solely on single-robot data.
 

@@ -22,10 +22,10 @@ data <Cite id="natarajan2013" /> <Cite id="patrini2017" />.
 
 ## Intuition
 
-Annotators disagree, crowd workers make mistakes, and labels scraped from the web are wrong a few to tens of percent
-of the time <Cite id="frenay2014" />. A flexible model fitted to such labels learns the noise: deep networks can fit
-even completely random labels on standard image data sets <Cite id="zhang2017" />. If the pattern of mistakes is
-known, it can be undone, because the noisy labels are a known mixture of the clean ones.
+Annotators disagree, crowd workers make mistakes, and labels scraped from the web are wrong a few to tens of percent of
+the time <Cite id="frenay2014" />. A flexible model fitted to such labels learns the noise: deep networks can fit even
+completely random labels on standard <NoteLink to="image-data">image data</NoteLink> sets <Cite id="zhang2017" />. If
+the pattern of mistakes is known, it can be undone, because the noisy labels are a known mixture of the clean ones.
 
 ## How noise changes the posterior
 
@@ -149,8 +149,8 @@ are covered in <NoteLink to="estimating-noise-rates">estimating noise rates</Not
 
 ## Pitfalls
 
-- **Clean validation data.** Model selection on noisy validation labels selects for fitting the noise. Keep a small
-  clean set.
+- **Clean validation data.** <NoteLink to="model-selection">Model selection</NoteLink> on noisy validation labels
+  selects for fitting the noise. Keep a small clean set.
 - **Misestimated $\Tmat$.** Corrections with a wrong $\Tmat$ can be worse than none, especially backward correction.
 - **Noise versus ambiguity.** Some "noise" is genuine ambiguity: the input supports several labels. Correcting it as
   noise discards real uncertainty.

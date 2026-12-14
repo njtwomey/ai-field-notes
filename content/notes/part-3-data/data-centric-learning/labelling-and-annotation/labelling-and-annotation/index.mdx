@@ -15,16 +15,18 @@ import { LabellingAndAnnotationVisualizer } from './LabellingAndAnnotationVisual
 
 <Definition>
 **Data labelling and annotation** is the operational and statistical methodology of converting raw, unstructured, or
-semi-structured data instances into structured supervisory targets $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$. It
-encompasses taxonomy formulation, guideline specification, pilot calibration, inter-annotator agreement verification,
-and consensus adjudication protocols to maximize supervisory fidelity within operational cost constraints.
+<NoteLink to="semi-structured-data">semi-structured data</NoteLink> instances into structured supervisory targets
+$\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$. It encompasses taxonomy formulation, guideline specification, pilot
+calibration, <NoteLink to="annotator-agreement">inter-annotator agreement</NoteLink> verification, and consensus
+adjudication protocols to maximize supervisory fidelity within operational cost constraints.
 </Definition>
 
 In supervised machine learning, model performance is fundamentally bounded by the quality and consistency of training
-labels. While modern neural architectures can generalize across noisy inputs, systematic label errors, subjective
-ambiguity, and inconsistent annotator interpretations introduce irreducible label noise that degrades calibration and
-creates silent failures in production <Cite id="dawid1979, settles2009" />. High-performing systems treat annotation not
-as an outsourced commodity task, but as an iterative, disciplined engineering lifecycle.
+labels. While modern <NoteLink to="neural-architectures">neural architectures</NoteLink> can generalize across noisy
+inputs, systematic label errors, subjective ambiguity, and inconsistent annotator interpretations introduce irreducible
+label noise that degrades calibration and creates silent failures in production <Cite id="dawid1979, settles2009" />.
+High-performing systems treat annotation not as an outsourced commodity task, but as an iterative, disciplined
+engineering lifecycle.
 
 <LabellingAndAnnotationVisualizer />
 
@@ -88,9 +90,10 @@ $$
 p_e = \sum_{c=1}^C P(\text{Rater 1} = c) \cdot P(\text{Rater 2} = c)
 $$
 
-For campaigns involving three or more raters across instances, **Fleiss' kappa** generalizes Cohen's formulation
-<Cite id="fleiss1971" />. For complex settings with missing ratings, ordinal scales, or continuous spans,
-**Krippendorff's alpha** ($\alpha$) provides a unified distance-metric formulation <Cite id="krippendorff2004" />.
+For campaigns involving three or more raters across instances, **<NoteLink to="fleiss-kappa">Fleiss' kappa</NoteLink>**
+generalizes Cohen's formulation <Cite id="fleiss1971" />. For complex settings with missing ratings, ordinal scales, or
+continuous spans, **Krippendorff's alpha** ($\alpha$) provides a unified distance-metric formulation
+<Cite id="krippendorff2004" />.
 
 | Agreement Score ($\kappa$ or $\alpha$) | Diagnostic Interpretation | Production Action |
 | :--- | :--- | :--- |
@@ -109,8 +112,9 @@ target.
 Unweighted majority voting assumes all annotators possess equal, uniform accuracy. In crowd-sourced workflows, annotator
 skill, attention, and bias vary drastically <Cite id="dawid1979" />.
 
-The **Dawid-Skene model** treats the true item label $z_i \in \{1, \dots, C\}$ as a latent variable and estimates
-individual annotator confusion matrices <Cite id="dawid1979" />:
+The **<NoteLink to="dawid-skene-model">Dawid-Skene model</NoteLink>** treats the true item label
+$z_i \in \{1, \dots, C\}$ as a latent variable and estimates individual annotator confusion matrices
+<Cite id="dawid1979" />:
 
 $$
 \pi_{j, k}^{(m)} = P(\text{Annotator } m \text{ outputs label } k \mid \text{True label is } j)
@@ -127,21 +131,21 @@ are automatically down-weighted without manual rules <Cite id="dawid1979" />.
 
 To maximize label quality while controlling budgets, contemporary teams deploy three complementary strategies:
 
-1. **Active learning**: Rather than labeling uniform random instances, active learning uses model uncertainty (e.g.
-   least confidence, margin sampling, or entropy) to select only boundary instances where the current model is most
-   uncertain <Cite id="settles2009" />:
+1. **<Gloss name="active-learning">Active learning</Gloss>**: Rather than labeling uniform random instances, active
+   learning uses model uncertainty (e.g. least confidence, margin sampling, or entropy) to select only boundary
+   instances where the current model is most uncertain <Cite id="settles2009" />:
    $$
    \mathbf{x}^* = \arg\max_{\mathbf{x} \in \mathcal{U}} H(P(y \mid \mathbf{x}))
    $$
    Active learning routinely achieves equivalent validation accuracy with $40\%$ to $70\%$ fewer human labels.
-2. **Weak and programmatic supervision**: Frameworks like Snorkel <Cite id="ratner2017" /> allow domain experts to write
-   programmatic **labeling functions (LFs)**—incorporating pattern heuristics, regular expressions, and external
-   databases. A generative model learns LF accuracies and dependencies without ground truth, assigning probabilistic
-   labels across millions of unlabelled rows.
-3. **Model-assisted pre-labelling (LLM-in-the-loop)**: Pre-trained foundation models propose draft labels, bounding
-   boxes, or text summaries; human annotators review, verify, or correct proposals. Pre-labeling cuts per-task
-   annotation time by $50\%$ to $80\%$, provided raters are monitored against automation bias (the tendency to passively
-   accept incorrect model suggestions).
+2. **Weak and programmatic supervision**: Frameworks like <Gloss name="snorkel" /> <Cite id="ratner2017" /> allow domain
+   experts to write programmatic **labeling functions (LFs)**—incorporating pattern heuristics, regular expressions, and
+   external databases. A generative model learns LF accuracies and dependencies without ground truth, assigning
+   probabilistic labels across millions of unlabelled rows.
+3. **Model-assisted pre-labelling (LLM-in-the-loop)**: Pre-trained <NoteLink to="foundation-models">foundation
+   models</NoteLink> propose draft labels, bounding boxes, or text summaries; human annotators review, verify, or
+   correct proposals. Pre-labeling cuts per-task annotation time by $50\%$ to $80\%$, provided raters are monitored
+   against automation bias (the tendency to passively accept incorrect model suggestions).
 
 ## Quality control: honey-pots and audits
 

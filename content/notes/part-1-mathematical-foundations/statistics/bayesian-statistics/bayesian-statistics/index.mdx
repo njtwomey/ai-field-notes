@@ -25,8 +25,9 @@ The posterior gives uncertainty for free: a full distribution over each paramete
 <NoteLink to="standard-error">standard error</NoteLink>. Bayesian methods suit small samples, where a prior stabilises
 estimates, and grouped data, where a hierarchical model shares strength between groups. In machine learning they
 underlie Bayesian linear regression, <Gloss name="gp">Gaussian processes</Gloss>, Bayesian neural networks, Thompson
-sampling for bandits and Bayesian optimisation. Regularisation has a Bayesian reading: a ridge penalty is a Gaussian
-prior and a lasso penalty a Laplace prior, and the penalised estimate is the posterior mode.
+sampling for bandits and <NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink>. Regularisation has a
+Bayesian reading: a ridge penalty is a Gaussian prior and a lasso penalty a Laplace prior, and the penalised estimate is
+the posterior mode.
 
 ## Main ideas
 
@@ -56,7 +57,7 @@ own data are noisy. This partial pooling sits between fitting each group alone a
 **Models are compared by their evidence.** The Bayes factor is the ratio of two models' marginal likelihoods. The note
 on <NoteLink to="bayes-factors-and-model-comparison">Bayes factors and Bayesian model comparison</NoteLink> shows how it
 turns prior odds into posterior odds, how strongly it depends on the priors, and how <Gloss name="loo">leave-one-out
-cross-validation</Gloss> and WAIC compare models by predictive accuracy instead.
+cross-validation</Gloss> and <Gloss name="waic" /> compare models by predictive accuracy instead.
 
 ## How the notes fit together
 

@@ -15,7 +15,8 @@ import { TypeInferenceVisualizer } from './TypeInferenceVisualizer'
 
 <Definition>
 **Parsing and type inference** is the ingestion boundary that translates unstructured or semi-structured raw byte
-streams (such as CSV files, JSON lines, or log dumps) into strongly typed, memory-aligned tabular structures:
+streams (such as CSV files, <Gloss name="json" /> lines, or log dumps) into strongly typed, memory-aligned tabular
+structures:
 
 $$
 \mathcal{P} : \Sigma^* \longrightarrow \mathbb{D}_1 \times \mathbb{D}_2 \times \dots \times \mathbb{D}_D,
@@ -67,8 +68,8 @@ Falling back to a generic `object` dtype is catastrophic for performance:
 - Contiguous numerical memory is replaced with an array of 64-bit pointers pointing to disparate heap-allocated Python
   objects.
 - Memory consumption inflates by $4\times$ to $10\times$.
-- SIMD vectorized execution in C++, Rust, or GPU kernels is disabled, degrading downstream data-processing throughput by
-  orders of magnitude.
+- SIMD vectorized execution in C++, Rust, or <Gloss name="gpu" /> kernels is disabled, degrading downstream
+  data-processing throughput by orders of magnitude.
 
 ## Mixed-type columns and nullable representations
 
@@ -101,8 +102,8 @@ out-of-range numerical codes:
 | `"\N"` | MySQL / Postgres bulk export null | Treated as a literal 2-character string |
 
 When text sentinels are not explicitly registered with the ingestion parser, numerical models treat error codes as
-quantitative features, producing extreme leverage distortions in linear models and spurious split points in tree
-ensembles.
+quantitative features, producing extreme leverage distortions in <NoteLink to="linear-models">linear models</NoteLink>
+and spurious split points in tree ensembles.
 
 ## Lossy coercion and silent truncation
 
@@ -112,7 +113,8 @@ Automated type casting frequently introduces subtle, irreversible information lo
    Inferring an integer type strips the leading zeros (`421`), corrupting foreign-key relationships and postal lookups.
 2. **Timezone stripping:** An ISO timestamp `2026-10-11T20:00:00+02:00` parsed by a naive datetime converter strips the
    `+02:00` offset, storing `2026-10-11 20:00:00` as UTC. This silently shifts event sequences by 2 hours, corrupting
-   time-series features and point-in-time joins.
+   <NoteLink to="time-series-feature-extraction">time-series features</NoteLink> and
+   <NoteLink to="point-in-time-correctness">point-in-time joins</NoteLink>.
 3. **Integer overflow wrapping:** Ingesting 64-bit unsigned integers (`uint64`) into signed `int64` wraps values
    exceeding $2^{63}-1$ into negative numbers.
 

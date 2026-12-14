@@ -14,7 +14,7 @@ updated: 2026-10-11
 import { GridWorldsVisualizer } from './GridWorldsVisualizer'
 
 <Definition>
-A **grid world** (or discrete tabular environment) is a Markov Decision Process (MDP)
+A **grid world** (or discrete tabular environment) is a <Gloss name="mdp">Markov Decision Process (MDP)</Gloss>
 $\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma \rangle$ defined over finite,
 countable state and action spaces ($|\mathcal{S}| < \infty, |\mathcal{A}| < \infty$) <Cite id="sutton2018" />
 <Cite id="brockman2016" />:
@@ -24,26 +24,27 @@ $$
 $$
 
 Because state transitions and reward functions can be stored explicitly as lookup matrices, these environments permit
-exact analytical solutions via Bellman equations and Dynamic Programming, isolating core algorithmic properties from
-function approximation errors.
+exact analytical solutions via <NoteLink to="bellman-equations">Bellman equations</NoteLink> and Dynamic Programming,
+isolating core algorithmic properties from function approximation errors.
 </Definition>
 
 ## What these environments test
 
-Discrete grid benchmarks serve as foundational sanity checks for reinforcement learning theory:
+Discrete grid benchmarks serve as foundational sanity checks for <Gloss name="rl">reinforcement learning</Gloss> theory:
 
-1. **Exact policy iteration**: Algorithms can be compared directly against the ground-truth optimal value function
-   $V^*(\mathbf{s})$ computed via Value Iteration:
+1. **Exact policy iteration**: Algorithms can be compared directly against the ground-truth optimal
+   <Gloss name="value-function">value function</Gloss> $V^*(\mathbf{s})$ computed via
+   <NoteLink to="value-iteration">Value Iteration</NoteLink>:
 
    $$
    V_{k+1}(s) = \max_{a \in \mathcal{A}} \sum_{s' \in \mathcal{S}} \mathcal{P}(s' \mid s, a) \left[ \mathcal{R}(s, a, s') + \gamma V_k(s') \right].
    $$
 
 2. **On-policy versus off-policy safety**: Environments with catastrophic failure boundaries (such as cliffs) expose the
-   fundamental behavioral divergence between on-policy algorithms (SARSA) and off-policy algorithms (Q-learning) under
-   exploration noise.
-3. **Stochastic dynamics**: Slippery surfaces test whether temporal-difference learning converges under stochastic
-   transition probabilities where action execution is unreliable.
+   fundamental behavioral divergence between on-policy algorithms (<Gloss name="sarsa" />) and off-policy algorithms
+   (Q-learning) under exploration noise.
+3. **Stochastic dynamics**: Slippery surfaces test whether <Gloss name="td-learning">temporal-difference
+   learning</Gloss> converges under stochastic transition probabilities where action execution is unreliable.
 4. **Hierarchical task abstractions**: Complex multi-step domains (such as Taxi) evaluate state abstractions, option
    frameworks, and sub-goal discovery <Cite id="dietterich2000" />.
 
@@ -85,7 +86,8 @@ $(3, 1 \dots 10)$ is an open cliff:
     ($y=0$), avoiding cliff falls completely.
 
 ### Taxi (`Taxi-v3`)
-Introduced by Dietterich <Cite id="dietterich2000" /> to evaluate hierarchical reinforcement learning:
+Introduced by Dietterich <Cite id="dietterich2000" /> to evaluate <Gloss name="hrl">hierarchical reinforcement
+learning</Gloss>:
 - **State space**: $5 \times 5 = 25$ grid positions, $5$ passenger locations (four designated colored depots
   $\{R, G, Y, B\}$ plus "inside taxi"), and $4$ destination depots, yielding:
 
@@ -103,7 +105,7 @@ Introduced by Dietterich <Cite id="dietterich2000" /> to evaluate hierarchical r
 Procedurally generated, partially observable discrete environments:
 - Agents observe egocentric $7 \times 7$ tile patches rather than the global state.
 - Tasks include unlocking color-coded doors with matched keys, pushing movable obstacles, and navigating stochastic
-  mazes, bridging discrete grid logic with deep reinforcement learning and POMDPs.
+  mazes, bridging discrete grid logic with deep reinforcement learning and <Gloss name="pomdp" plural />.
 
 The interactive visualizer below demonstrates state transitions, cliff-edge risk, and path trade-offs across these
 discrete environments:
@@ -126,8 +128,8 @@ for prob, next_s, r, done in transitions:
     print(f"P({next_s} | s, a) = {prob}, Reward = {r}")
 ```
 
-This transparency enables exact model-based algorithms (Dynamic Programming, Monte Carlo Tree Search, Prioritized
-Sweeping) to run without interacting with the physical environment.
+This transparency enables exact model-based algorithms (Dynamic Programming, <Gloss name="mcts">Monte Carlo Tree
+Search</Gloss>, Prioritized Sweeping) to run without interacting with the physical environment.
 
 ## Known problems and limitations
 
@@ -137,6 +139,6 @@ Sweeping) to run without interacting with the physical environment.
 2. **Artificial coordinate flattening**: Standard implementations index states as flattened scalars
    ($s = y \cdot W + x$). A standard tabular agent treats state $12$ and state $13$ as completely unrelated categorical
    tokens, discarding spatial geometric proximity unless 2D convolutional or tile features are supplied.
-3. **Exploration saturation**: Because discrete grids have small diameters, simple random walks eventually stumble upon
-   the goal on small grids, failing to reflect the extreme exploration bottlenecks of realistic robotic or continuous
-   control tasks.
+3. **Exploration saturation**: Because discrete grids have small diameters, <NoteLink to="random-walk">simple random
+   walks</NoteLink> eventually stumble upon the goal on small grids, failing to reflect the extreme exploration
+   bottlenecks of realistic robotic or continuous control tasks.

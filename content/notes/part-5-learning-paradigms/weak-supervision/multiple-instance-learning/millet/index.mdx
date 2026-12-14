@@ -14,17 +14,18 @@ updated: 2026-09-27
 import { MilletPooling } from './MilletPooling'
 
 <Definition>
-**MILLET** (Multiple Instance Learning for Locally Explainable Time series classification) is a framework for making
-deep time-series classifiers inherently interpretable <Cite id="early2024" />. A time series
-$X_i = \set{\xvec_i^1, \dots, \xvec_i^t}$ is a multiple-instance **bag** whose **instances** are its $t$ time points,
-and the series label $Y_i$ is the bag label. The <NoteLink to="pooling-and-strides">global average pooling</NoteLink> of
-the classifier is replaced by a <NoteLink to="attention-based-multiple-instance-learning">MIL pooling</NoteLink> that
-produces a class score for each time point as part of the forward pass. Those scores are the explanation.
+**MILLET** (Multiple Instance Learning for Locally Explainable Time series
+classification) is a framework for making deep time-series classifiers inherently interpretable
+<Cite id="early2024" />. A time series $X_i = \set{\xvec_i^1, \dots, \xvec_i^t}$ is a multiple-instance **bag** whose
+**instances** are its $t$ time points, and the series label $Y_i$ is the bag label. The
+<NoteLink to="pooling-and-strides">global average pooling</NoteLink> of the classifier is replaced by a
+<NoteLink to="attention-based-multiple-instance-learning">MIL pooling</NoteLink> that produces a class score for each
+time point as part of the forward pass. Those scores are the explanation.
 </Definition>
 
 ## Problem
 
-Deep time-series classifiers such as FCN, <Gloss name="resnet" /> and InceptionTime share one structure
+Deep time-series classifiers such as <Gloss name="fcn" />, <Gloss name="resnet" /> and InceptionTime share one structure
 <Cite id="ismailfawaz2020" />. A feature extractor $\psi_{FE}$ (the **backbone**) maps a univariate series $X_i$ to one
 $d$-dimensional embedding per time point, $\Zmat_i = [\zvec_i^1, \dots, \zvec_i^t] \in \reals^{t \times d}$. **Global
 average pooling** (GAP) averages the embeddings and a classifier $\psi_{CLF}$ maps the average to class logits:
@@ -106,7 +107,7 @@ time-point terms $\hat{y}_{i,k}^j$ or $a_i^j \hat{y}_{i,k}^j$, so the interpreta
 into per-time-point shares. Nothing is approximated, so the explanation is faithful by construction, as the terms of an
 <NoteLink to="intrinsically-interpretable-models">additive model</NoteLink> are.
 
-**Instance pooling and the class activation map (CAM).** With a linear classifier
+**Instance pooling and the <Gloss name="cam">class activation map (CAM)</Gloss>.** With a linear classifier
 $\psi_{CLF}(\zvec) = \Wmat\zvec + \bvec$, averaging is linear, so
 
 $$
@@ -135,8 +136,9 @@ A per-time-point interpretation is a ranking of time points, and it can be score
 importance and measures how fast the class output falls, relative to random orderings; it needs no ground truth.
 **NDCG@n** compares the ranking with the $n$ time points known to be discriminatory; see
 <NoteLink to="normalised-discounted-cumulative-gain" />. Real benchmarks such as the UCR archive <Cite id="dau2019" />
-have no time-point labels, so NDCG@n needs synthetic data in which the motifs are injected at known positions. Early et
-al. built such a data set, WebTraffic, with one class per kind of injected signature <Cite id="early2024" />.
+have no time-point labels, so NDCG@n needs <NoteLink to="synthetic-data">synthetic data</NoteLink> in which the motifs
+are injected at known positions. Early et al. built such a data set, WebTraffic, with one class per kind of injected
+signature <Cite id="early2024" />.
 
 ## Cost
 

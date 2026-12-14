@@ -36,7 +36,7 @@ report the significant ones produce <Gloss name="fp">false positives</Gloss> at 
 
 ## Controlling the family-wise error rate
 
-- **Bonferroni.** Test each hypothesis at level $\alpha/m$. By the union bound,
+- **Bonferroni.** Test each hypothesis at level $\alpha/m$. By the <NoteLink to="union-bound">union bound</NoteLink>,
   $P(V \ge 1) \le \sum_i P(\text{reject true } H_i) \le m \cdot \alpha/m = \alpha$, whatever the dependence between
   tests <Cite id="dunn1961" />.
 - **Holm.** Sort the <NoteLink to="p-value">p-values</NoteLink>, $p_{(1)} \le \dots \le p_{(m)}$. Reject

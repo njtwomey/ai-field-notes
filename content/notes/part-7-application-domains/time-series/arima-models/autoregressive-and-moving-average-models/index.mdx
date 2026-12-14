@@ -12,9 +12,9 @@ updated: 2026-10-12
 ---
 
 <Definition>
-**ARMA and ARIMA models** describe a time series $x_t$ as a linear filter applied to
-<NoteLink to="white-noise-and-random-walk">white noise</NoteLink> $\varepsilon_t$. An autoregressive (AR) part regresses
-$x_t$ on $x_{t-1}, \dots, x_{t-p}$; a moving-average (MA) part adds the shocks
+**ARMA and ARIMA models** describe a <NoteLink to="time-series">time series</NoteLink> $x_t$ as a linear filter applied
+to <NoteLink to="white-noise-and-random-walk">white noise</NoteLink> $\varepsilon_t$. An autoregressive (AR) part
+regresses $x_t$ on $x_{t-1}, \dots, x_{t-p}$; a moving-average (MA) part adds the shocks
 $\varepsilon_{t-1}, \dots, \varepsilon_{t-q}$. ARIMA applies the same model to the series after $d$ differences, and
 seasonal ARIMA repeats the structure at the seasonal lag $m$.
 </Definition>

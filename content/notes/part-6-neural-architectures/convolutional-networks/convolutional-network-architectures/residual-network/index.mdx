@@ -147,9 +147,10 @@ attention and feed-forward layer in the same identity shortcut.
 
 ResNet-50 remains the standard baseline of <NoteLink to="image-classification">image classification</NoteLink> and the
 default backbone of many detection and segmentation models. Its accuracy depends strongly on training. With the 2021
-training recipe of the timm library (longer schedules, stronger augmentation, a <Gloss name="bce">binary
-cross-entropy</Gloss> loss), an unchanged ResNet-50 reaches 80.4% top-1 on ImageNet <Cite id="wightman2021resnet" />,
-against 76.1% with the original 90-epoch recipe <Cite id="liu2022" />. Both figures are single $224 \times 224$ crops.
+<NoteLink to="training-deep-networks">training recipe</NoteLink> of the timm library (longer schedules, stronger
+augmentation, a <Gloss name="bce">binary cross-entropy</Gloss> loss), an unchanged ResNet-50 reaches 80.4% top-1 on
+ImageNet <Cite id="wightman2021resnet" />, against 76.1% with the original 90-epoch recipe <Cite id="liu2022" />. Both
+figures are single $224 \times 224$ crops.
 
 ## Assumptions
 

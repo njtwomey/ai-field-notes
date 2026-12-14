@@ -140,7 +140,7 @@ subgradient method is optimal for that class. The same argument, with
 - **Small steps are required.** A constant step size converges only to within $G^2\eta/2$ of the optimum. Exact
   convergence needs $\eta_k \to 0$ with $\sum\eta_k = \infty$.
 - **Subgradients of nonconvex functions.** For nonconvex functions the definition above is usually empty at many points.
-  Automatic differentiation of $\abs{x}$ or <Gloss name="relu" /> at 0 returns one fixed value, which is a valid
-  subgradient of the convex case only.
+  <NoteLink to="automatic-differentiation">Automatic differentiation</NoteLink> of $\abs{x}$ or <Gloss name="relu" /> at
+  0 returns one fixed value, which is a valid subgradient of the convex case only.
 - **Exploit structure when possible.** When the nonsmooth part is simple, such as an $\ell_1$ penalty,
   <NoteLink to="proximal-gradient-methods">proximal methods</NoteLink> recover the $O(1/k)$ rate of smooth problems.

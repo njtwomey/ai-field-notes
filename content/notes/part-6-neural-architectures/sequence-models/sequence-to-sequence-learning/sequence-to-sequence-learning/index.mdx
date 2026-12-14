@@ -22,10 +22,10 @@ attention, copying and connectionist temporal classification, and the training p
 ## What it is for
 
 Machine translation maps a sentence to a sentence in another language, with its own length and word order. Summarisation
-maps a document to a short text that repeats some of its words. Speech recognition maps a hundred audio frames per
-second to a few characters per second, in the same order as the sound. Image captioning, dialogue and the translation of
-questions into database queries have the same shape. In each, a model must decide how long the output is, and must
-relate output positions to input positions without being told how.
+maps a document to a short text that repeats some of its words. <Gloss name="asr">Speech recognition</Gloss> maps a
+hundred audio frames per second to a few characters per second, in the same order as the sound. Image captioning,
+dialogue and the translation of questions into database queries have the same shape. In each, a model must decide how
+long the output is, and must relate output positions to input positions without being told how.
 
 The recurrent models of this chapter solved these tasks end to end, replacing pipelines of aligners, phrase tables and
 hidden Markov models <Cite id="sutskever2014" /> <Cite id="graves2006" />. Their ideas, an encoder and a decoder,

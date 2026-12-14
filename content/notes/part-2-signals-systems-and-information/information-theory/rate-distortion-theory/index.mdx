@@ -47,9 +47,9 @@ the constant centroid.
 
 ## Binary Source with Hamming Distortion
 
-For an independent and identically distributed Bernoulli source $X \sim \mathrm{Bernoulli}(p)$ with $p \le 1/2$ and
-Hamming distortion $d(x, \hat{x}) = \mathbf{1}_{\{x \ne \hat{x}\}}$, the rate-distortion function has a classic closed
-form:
+For an <Gloss name="iid">independent and identically distributed</Gloss> Bernoulli source $X \sim \mathrm{Bernoulli}(p)$
+with $p \le 1/2$ and Hamming distortion $d(x, \hat{x}) = \mathbf{1}_{\{x \ne \hat{x}\}}$, the rate-distortion function
+has a classic closed form:
 
 $$
 R(D) = \begin{cases}
@@ -76,8 +76,8 @@ R(D) = \begin{cases}
 \end{cases}
 $$
 
-Each additional bit of rate halves the reconstruction mean squared error (a 6 dB improvement in signal-to-noise ratio
-per bit).
+Each additional bit of rate halves the reconstruction <Gloss name="mse">mean squared error</Gloss> (a 6 dB improvement
+in <Gloss name="snr">signal-to-noise ratio</Gloss> per bit).
 
 ## Computing $R(D)$ via the Blahut–Arimoto Algorithm
 

@@ -99,9 +99,10 @@ Far from a minimum the quadratic model can be a poor guide.
   which is convex with minimum at 0, the Newton step is $x - \tanh x\cosh^2 x = x - \tfrac12\sinh 2x$. From
   $\abs{x_0} < 1.089$ it converges; from $x_0 = 1.2$ the iterates are $-1.53$, $3.82$, $-517$, and then overflow. The
   curvature $\operatorname{sech}^2 x$ is tiny far from the origin, so the model predicts a minimum much too far away.
-- **Negative curvature.** Where $f''(x) < 0$, the model is an upside-down bowl and its stationary point is a maximum.
-  Newton's method moves uphill towards it. On $x^4/4 - x^2/2 + x/10$ from $x_0 = 0.3$, it converges to the local
-  maximum at $x = 0.101$. In several dimensions, an indefinite Hessian sends Newton's method towards saddle points.
+- **Negative curvature.** Where $f''(x) < 0$, the model is
+  an upside-down bowl and its stationary point is a maximum. Newton's method moves uphill towards it. On
+  $x^4/4 - x^2/2 + x/10$ from $x_0 = 0.3$, it converges to the local maximum at $x = 0.101$. In several dimensions, an
+  indefinite Hessian sends Newton's method towards saddle points.
 - **Cycling.** On $x^4/4 - x^2 + 2x$ from $x_0 = 0$, the iterates alternate $0, 1, 0, 1, \dots$ forever.
 
 ## Damped Newton

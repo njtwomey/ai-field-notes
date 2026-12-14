@@ -23,10 +23,11 @@ outputs a distribution over the next token given the tokens generated so far, un
 
 ## Intuition
 
-Translation, summarisation and speech recognition map a sequence to another sequence. The lengths differ and the
-alignment between them is unknown and not monotone. A single <NoteLink to="recurrent-neural-network">RNN</NoteLink>
-that emits one output per input cannot express this. The encoder–decoder separates reading from writing. The encoder
-reads the whole input first. The decoder then writes as many tokens as it needs.
+Translation, summarisation and <Gloss name="asr">speech recognition</Gloss> map a sequence to another sequence. The
+lengths differ and the alignment between them is unknown and not monotone. A single
+<NoteLink to="recurrent-neural-network">RNN</NoteLink> that emits one output per input cannot express this. The
+encoder–decoder separates reading from writing. The encoder reads the whole input first. The decoder then writes as many
+tokens as it needs.
 
 ## Model
 

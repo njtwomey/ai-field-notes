@@ -21,7 +21,7 @@ updated: 2026-12-05
 import { KernelApproximation } from './KernelApproximation'
 
 <Definition>
-A kernel approximation replaces a positive semi-definite kernel $k$ on $n$
+A kernel approximation replaces a <Gloss name="positive-semi-definite">positive semi-definite</Gloss> kernel $k$ on $n$
 training points by an explicit feature map $\zvec : \Xcal \to \reals^m$ with $m \ll n$, such that
 $\zvec(\xvec)^\top\zvec(\xvec') \approx k(\xvec, \xvec')$. The $n \times n$ Gram matrix $\Kmat$ is then approximated by
 the rank-$m$ matrix $\tilde{\Kmat} = \Zmat\Zmat^\top$, where the rows of $\Zmat \in \reals^{n \times m}$ are
@@ -209,7 +209,7 @@ of exact kernel ridge regression with $O(n)$ memory and $O(n\sqrt n)$ time on mi
 The same factorisations appear under other names: the subset-of-regressors and
 <NoteLink to="sparse-gaussian-processes">inducing-point Gaussian processes</NoteLink> are Nyström approximations of
 the prior covariance, and <NoteLink to="kernel-principal-component-analysis">kernel PCA</NoteLink> on Nyström features
-approximates the leading kernel principal components.
+approximates the leading kernel <Gloss name="pca">principal components</Gloss>.
 
 ## Pitfalls
 

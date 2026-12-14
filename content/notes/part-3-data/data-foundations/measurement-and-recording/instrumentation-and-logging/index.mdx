@@ -20,11 +20,13 @@ the events the logging framework was instructed to measure, filtered through net
 protocols, and application deployment cycles.
 </Definition>
 
-Machine learning models frequently consume event logs as if they were objective transcripts of reality
-<Cite id="kleppmann2017" />. However, logging systems operate within distributed, asynchronous architectures where
-network buffers, clock drifts, ad-blockers, and SDK releases continuously distort the observed data stream. Failing to
-account for software instrumentation dynamics leads to silent training-serving skew, temporal data leakage, and false
-inferences of user behavior shifts.
+Machine learning models frequently consume <NoteLink to="event-sequences">event logs</NoteLink> as if they were
+objective transcripts of reality <Cite id="kleppmann2017" />. However, logging systems operate within distributed,
+asynchronous architectures where network buffers, <NoteLink to="temporal-synchronisation">clock drifts</NoteLink>,
+ad-blockers, and SDK releases continuously distort the observed data stream. Failing to account for software
+instrumentation dynamics leads to silent <NoteLink to="data-validation">training-serving skew</NoteLink>,
+temporal data leakage, and false inferences of user behavior
+shifts.
 
 <InstrumentationLoggingVisualizer />
 
@@ -46,7 +48,8 @@ Designing software telemetry requires partitioning instrumentation into distinct
 
 ## Event time and processing time
 
-In distributed data pipelines, three distinct timestamps govern every logged observation <Cite id="akidau2015" />:
+In distributed data pipelines, three distinct timestamps govern every
+logged observation <Cite id="akidau2015" />:
 
 - **Event Time ($t_{\text{event}}$):** The exact instant the event occurred in the physical world, stamped by the local
   clock of the client device.
@@ -78,7 +81,8 @@ behavior:
    bot swarms.
 2. **Viewport Tracking Refinements:** An engineering team updates impression logging to comply with the IAB standard
    (requiring $50\%$ of pixels to remain visible for $\ge 1$ second). Logged impression counts drop by $40\%$.
-   Recommender click-through rate (CTR) estimators compute an artificial doubling in conversion velocity.
+   Recommender <Gloss name="click-through-rate">click-through rate (CTR)</Gloss> estimators compute an artificial
+   doubling in conversion velocity.
 3. **App Store Deploy Cadence:** Mobile app updates roll out gradually over weeks. During the transition window, the
    incoming telemetry stream is a mixture of heterogeneous schema formats emitted by distinct app versions, injecting
    distribution shift into online features.
@@ -106,12 +110,12 @@ This guarantees absolute mathematical parity between training inputs and serving
   negative latency gaps ($t_{\text{ingest}} < t_{\text{event}}$) and dates in the distant future. Telemetry ingestion
   gateways must compute monotonic delta offsets relative to server clocks:
   $t_{\text{calibrated}} = t_{\text{ingest}} - \Delta_{\text{device}}$.
-- **Logging Sensitive PII in Debug Strings:** Developers embedding raw request JSON dumps into log messages
-  inadvertently log plain-text passwords, credit card tokens, and Social Security numbers. These logs propagate into
-  data lakes, violating statutory privacy mandates.
+- **Logging Sensitive <NoteLink to="personal-data-and-identifiability">PII</NoteLink> in Debug Strings:** Developers
+  embedding raw request <Gloss name="json" /> dumps into log messages inadvertently log plain-text passwords, credit
+  card tokens, and Social Security numbers. These logs propagate into data lakes, violating statutory privacy mandates.
 - **Uncoordinated Schema Mutations:** Renaming a JSON telemetry field from `item_id` to `productId` without backward
-  compatibility. The upstream ETL pipeline silently populates the old column with nulls, degrading feature stores
-  without raising compilation exceptions.
+  compatibility. The upstream ETL pipeline silently populates the old column with nulls, degrading
+  <NoteLink to="feature-stores">feature stores</NoteLink> without raising compilation exceptions.
 - **Biased Telemetry Sampling:** To reduce infrastructure bandwidth costs, pipelines sample non-engagement events at a
-  $1\%$ rate while retaining $100\%$ of click events. If the sampling rate is not logged alongside each beacon,
-  downstream estimators calculate a 100-fold inflation in baseline engagement rates.
+  $1\%$ rate while retaining $100\%$ of click events. If the sampling rate is
+  not logged alongside each beacon, downstream estimators calculate a 100-fold inflation in baseline engagement rates.

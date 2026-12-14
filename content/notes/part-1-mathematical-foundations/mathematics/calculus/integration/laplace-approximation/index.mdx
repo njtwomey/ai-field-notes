@@ -57,8 +57,9 @@ Stirling's formula for $n!$ is the method applied to the <NoteLink to="gamma-fun
 
 For parameters $\thetavec \in \reals^d$ and data $\Dcal$, the posterior is
 $p(\thetavec \mid \Dcal) = p(\Dcal \mid \thetavec)\, p(\thetavec)/p(\Dcal)$. Write the unnormalised log posterior as
-$\ell(\thetavec) = \log p(\Dcal \mid \thetavec) + \log p(\thetavec)$. Its maximiser is the MAP estimate $\hat\thetavec$.
-Expanding $\ell$ to second order around $\hat\thetavec$, where the <NoteLink to="gradient">gradient</NoteLink> is zero,
+$\ell(\thetavec) = \log p(\Dcal \mid \thetavec) + \log p(\thetavec)$. Its maximiser is the <Gloss name="map-estimate" />
+estimate $\hat\thetavec$. Expanding $\ell$ to second order around $\hat\thetavec$, where the
+<NoteLink to="gradient">gradient</NoteLink> is zero,
 
 $$
 \ell(\thetavec) \approx \ell(\hat\thetavec) - \tfrac{1}{2}(\thetavec - \hat\thetavec)^\top \Amat (\thetavec -

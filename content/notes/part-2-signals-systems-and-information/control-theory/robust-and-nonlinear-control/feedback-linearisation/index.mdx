@@ -62,11 +62,12 @@ zero when the polynomial $s^r + k_{r-1}s^{r-1} + \dots + k_0$ is Hurwitz. This i
 
 ### Zero dynamics
 
-When $r < n$, the chain accounts for only $r$ state dimensions. The remaining $n - r$ evolve on their own, driven by
-$y$ and its derivatives. With $y$ held at zero, what remains is the **zero dynamics**, the nonlinear counterpart of a
-linear system's zeros. The controller keeps $y$ on target but cannot influence the zero dynamics, so they must be
-stable. A system with stable zero dynamics is **minimum phase**. Feedback linearisation of a non-minimum-phase system
-cancels an unstable mode and the internal state diverges while the output looks perfect.
+When $r < n$, the chain accounts for only $r$ state dimensions. The remaining $n - r$ evolve on their own, driven by $y$
+and its derivatives. With $y$ held at zero, what remains is the **zero dynamics**, the nonlinear counterpart of a linear
+system's zeros. The controller keeps $y$ on target but cannot influence the zero dynamics, so they must be stable. A
+system with stable zero dynamics is **minimum phase**. Feedback
+linearisation of a non-minimum-phase system cancels an unstable mode and the internal state diverges while the output
+looks perfect.
 
 ## Worked example: the pendulum over its whole range
 
@@ -92,7 +93,8 @@ $u = \Mmat(\thetavec)\vvec + \cvec(\thetavec, \dot{\thetavec}) + \gvec(\thetavec
 ## Cost
 
 One evaluation of $L_f^r h$ and $L_g L_f^{r-1}h$ per sample: cheap once the model is written down. Deriving the Lie
-derivatives by hand is error-prone for large models; symbolic or automatic differentiation helps.
+derivatives by hand is error-prone for large models; symbolic or <NoteLink to="automatic-differentiation">automatic
+differentiation</NoteLink> helps.
 
 ## Trade-offs
 

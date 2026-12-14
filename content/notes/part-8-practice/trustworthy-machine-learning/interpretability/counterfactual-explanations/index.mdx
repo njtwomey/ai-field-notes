@@ -97,20 +97,21 @@ refused. On the training data $\mathrm{MAD}_1 = 1.5$ and $\mathrm{MAD}_2 = 0.5$.
 
 - **Plausibility and manifold feasibility.** Standard unconstrained gradient searches (Wachter et al., DiCE) minimise
   distance in feature space, cutting straight across the boundary into the empty "data desert" between data clusters.
-  These points are out-of-distribution, unsupported by observed data, and often physically unachievable. **FACE
-  (Feasible and Actionable Counterfactual Explanations)** <Cite id="poyiadzi2020" /> resolves this by restricting
-  recourse to continuous paths along the underlying data manifold. A graph $G = (V, E)$ is constructed over observed
-  points with edge weights $w_{ij} = -\log(\tilde{p}(\frac{\xvec_i + \xvec_j}{2})) \cdot \|\xvec_i - \xvec_j\|_2$, where
-  $\tilde{p}$ is the relative kernel density. Recourse is then computed via Dijkstra's shortest-path algorithm to reach
-  a target point with probability $P(y^\prime \mid \xvec^\prime) \ge t_p$ and density $\tilde{p}(\xvec^\prime) \ge t_d$,
-  guaranteeing that every step along the recourse trajectory remains in dense, supported data regions.
+  These points are <Gloss name="ood">out-of-distribution</Gloss>, unsupported by observed data, and often physically
+  unachievable. **FACE (Feasible and Actionable Counterfactual Explanations)** <Cite id="poyiadzi2020" /> resolves this
+  by restricting recourse to continuous paths along the underlying data manifold. A graph $G = (V, E)$ is constructed
+  over observed points with edge weights
+  $w_{ij} = -\log(\tilde{p}(\frac{\xvec_i + \xvec_j}{2})) \cdot \|\xvec_i - \xvec_j\|_2$, where $\tilde{p}$ is the
+  relative kernel density. Recourse is then computed via Dijkstra's shortest-path algorithm to reach a target point with
+  probability $P(y^\prime \mid \xvec^\prime) \ge t_p$ and density $\tilde{p}(\xvec^\prime) \ge t_d$, guaranteeing that
+  every step along the recourse trajectory remains in dense, supported data regions.
 - **Actionability.** Some features cannot be changed (age, place of birth) or can change in only one direction
   (education level). **Algorithmic recourse** restricts the search to actions the person can take. Ustun, Spangher and
   Liu solve this exactly for linear classifiers as an integer program, and show that some models give certain people no
   recourse at all <Cite id="ustun2019" />.
 - **Diversity.** One counterfactual may suggest an impossible or impractical change. DiCE returns a set of
-  counterfactuals, adding a determinantal-point-process term that rewards their mutual diversity and geometric spread
-  <Cite id="mothilal2020" />:
+  counterfactuals, adding a <Gloss name="dpp">determinantal-point-process</Gloss> term that rewards their mutual
+  diversity and geometric spread <Cite id="mothilal2020" />:
   $$
   C(\xvec^\prime_1, \dots, \xvec^\prime_k) = \sum_{m=1}^k \Big( \lambda\,(f(\xvec^\prime_m) - y^\prime)^2 + d(\xvec, \xvec^\prime_m) \Big) - \nu\,\operatorname{det}(\mathbf{K}),
   $$

@@ -14,7 +14,8 @@ updated: 2026-10-11
 <Definition>
 **Imbalanced regression** occurs when the continuous target variable $y \in \mathbb{R}$ exhibits a non-uniform
 probability density such that values in rare regions (often the extreme tails or isolated modes) carry disproportionate
-operational significance but suffer severe under-prediction under standard mean-squared-error objectives.
+operational significance but suffer severe under-prediction under standard <Gloss name="mse">mean-squared-error</Gloss>
+objectives.
 </Definition>
 
 In standard supervised regression, empirical risk minimization minimizes the unweighted squared loss:
@@ -44,8 +45,8 @@ The relevance function maps the continuous target space into an importance metri
 - $\phi(y) = 0$ denotes common, standard baseline values where standard prediction errors are acceptable.
 
 $\phi(y)$ is typically constructed from domain-specified control points using shape-preserving piecewise cubic Hermite
-interpolation (PCHIP) or inverted density estimates. The rare target subspace $\mathcal{D}_R$ is defined by a relevance
-cutoff $t_R \in (0, 1]$:
+interpolation (<Gloss name="pchip" />) or inverted density estimates. The rare target subspace $\mathcal{D}_R$ is
+defined by a relevance cutoff $t_R \in (0, 1]$:
 
 $$
 \mathcal{D}_R = \{ y \in \mathcal{Y} : \phi(y) \ge t_R \}
@@ -56,7 +57,8 @@ $$
 When retaining the original training dataset without row alteration, sample weighting adjusts the gradient contribution
 of each instance inversely proportional to the local density of its target value $\hat{f}(y)$.
 
-Target density $\hat{f}(y)$ is estimated via univariate kernel density estimation (KDE) with a Gaussian kernel:
+Target density $\hat{f}(y)$ is estimated via univariate <Gloss name="kde">kernel density estimation (KDE)</Gloss> with a
+Gaussian kernel:
 
 $$
 \hat{f}(y) = \frac{1}{N h} \sum_{i=1}^N K\left(\frac{y - y_i}{h}\right)
@@ -70,8 +72,9 @@ w_i = \left(\frac{1}{\hat{f}(y_i) + \epsilon}\right)^\alpha \cdot \phi(y_i)
 $$
 
 where $\alpha \in [0.2, 1.0]$ tempers extreme weight dispersion and $\epsilon > 0$ prevents numerical divergence in
-zero-density regions. Training under weighted least squares or gradient boosting with weights $w_i$ amplifies the
-gradient penalty for errors committed on rare target extremes:
+zero-density regions. Training under <NoteLink to="heteroscedastic-regression">weighted least squares</NoteLink> or
+<NoteLink to="gradient-boosting">gradient boosting</NoteLink> with weights $w_i$ amplifies the gradient penalty for
+errors committed on rare target extremes:
 
 $$
 \nabla_\theta \mathcal{L}_w(\theta) = -2 \sum_{i=1}^N w_i (y_i - f_\theta(x_i)) \nabla_\theta f_\theta(x_i)
@@ -88,11 +91,11 @@ Instances falling in the common region ($\phi(y_i) < t_R$) are randomly subsampl
 schedule, reducing the overwhelming volume of bulk points.
 
 ### 2. Synthetic Minority Oversampling Technique for Regression (SMOTER)
-Developed by Torgo et al. <Cite id="torgo2013" />, SMOTER adapts the classification SMOTE algorithm to continuous
-spaces:
+Developed by Torgo et al. <Cite id="torgo2013" />, SMOTER adapts the classification <Gloss name="smote" /> algorithm to
+continuous spaces:
 1. Identify all rare training points $\mathcal{S}_R = \{(x_i, y_i) : \phi(y_i) \ge t_R\}$.
 2. For each rare seed $(x_i, y_i)$, compute its $k$-nearest neighbours within $\mathcal{S}_R$ using Euclidean or
-   Mahalanobis distance in feature space.
+   <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> in feature space.
 3. Randomly select a neighbor $(x_{nn}, y_{nn})$ and generate a synthetic feature vector via convex linear
    interpolation:
    $$
@@ -125,8 +128,8 @@ Continuous target stratification solves this:
 
 ## Evaluating by range and utility-based metrics
 
-A critical trap of imbalanced regression is evaluating models using global metrics like Root Mean Squared Error (RMSE)
-or $R^2$:
+A critical trap of imbalanced regression is evaluating models using global metrics like <Gloss name="rmse">Root Mean
+Squared Error (RMSE)</Gloss> or $R^2$:
 
 $$
 RMSE_{global} = \sqrt{\frac{1}{N} \sum_{i=1}^N (y_i - \hat{y}_i)^2}
@@ -138,7 +141,7 @@ can achieve an impressive $R^2 \approx 0.90$ and low global RMSE while predictin
 Rigorous evaluation demands sliced and utility-based diagnostics:
 
 ### Sliced tail metrics
-Partition test data into bulk and rare subsets based on $t_R$:
+Partition <NoteLink to="test-sets">test data</NoteLink> into bulk and rare subsets based on $t_R$:
 
 $$
 RMSE_{rare} = \sqrt{\frac{1}{|\mathcal{D}_R|} \sum_{i \in \mathcal{D}_R} (y_i - \hat{y}_i)^2}, \qquad MAE_{rare} = \frac{1}{|\mathcal{D}_R|} \sum_{i \in \mathcal{D}_R} |y_i - \hat{y}_i|
@@ -155,7 +158,8 @@ economic cost than failing to predict an extreme catastrophic event, which symme
    $10^4$ or higher. A single mislabeled noisy outlier in the tail will monopolize tree-split impurity or gradient
    steps. Always clamp weights with Winsorization or exponent tempering ($\alpha \le 0.5$).
 2. **Synthetic feature manifold violation:** SMOTER generates points by linear interpolation in raw feature space. For
-   tabular data containing categorical encodings, binary flags, or non-convex manifold structures (e.g. valid geospatial
-   boundaries), synthetic points may represent physically impossible feature combinations.
+   <NoteLink to="tabular-data">tabular data</NoteLink> containing <NoteLink to="categorical-encoding">categorical
+   encodings</NoteLink>, binary flags, or non-convex manifold structures (e.g. valid geospatial boundaries), synthetic
+   points may represent physically impossible feature combinations.
 3. **Evaluating on resampled test sets:** Never apply SMOTER or undersampling to validation or test sets. Test data must
    reflect the natural real-world operational target density.

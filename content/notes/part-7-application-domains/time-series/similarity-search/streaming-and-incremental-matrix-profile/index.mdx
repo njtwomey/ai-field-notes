@@ -23,9 +23,10 @@ diagonal update of STOMP.
 
 ## Problem
 
-Many series arrive one point at a time: sensor readings, logs, physiological signals. Recomputing the matrix profile
-from scratch after each point costs $O(n^2)$ per point. Most of that work repeats earlier work: one new point creates
-exactly one new subsequence, and only the distances involving it are new.
+Many series arrive one point at a time: sensor readings, logs, <NoteLink to="physiological-signals">physiological
+signals</NoteLink>. Recomputing the matrix profile from scratch after each point costs $O(n^2)$ per point. Most of that
+work repeats earlier work: one new point creates exactly one new subsequence, and only the distances involving it are
+new.
 
 ## Mechanism
 

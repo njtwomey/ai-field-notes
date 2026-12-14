@@ -42,7 +42,7 @@ thousand points in a million dimensions and ten thousand points in a hundred tho
 
 The proof follows Dasgupta and Gupta <Cite id="dasgupta2003" />. Fix one vector $\uvec = \xvec_i - \xvec_j \ne
 \zeros$. The argument shows that $\norm{\Rmat\uvec}^2$ is close to $\norm{\uvec}^2$ with overwhelming probability, and
-then takes a union bound over all pairs.
+then takes a <NoteLink to="union-bound">union bound</NoteLink> over all pairs.
 
 **The projection is unbiased.** Row $l$ of $\Rmat$ gives the coordinate $(\Rmat\uvec)_l = \sum_j R_{lj}u_j$. Its mean
 is 0, and its variance is $\sum_j \var(R_{lj})u_j^2 = \norm{\uvec}^2/k$ because the entries are independent. Hence

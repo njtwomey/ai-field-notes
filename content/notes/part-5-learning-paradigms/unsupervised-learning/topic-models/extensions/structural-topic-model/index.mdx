@@ -27,11 +27,11 @@ $\thetavec_d = \operatorname{softmax}(\etavec_d)$, with a $P \times K$ coefficie
 
 ## Intuition
 
-Social scientists fit topic models to test hypotheses. Do Republican and Democratic senators write about the same issues
-in the same proportions? Do respondents in a treatment group mention different reasons in open-ended answers? Fitting
-<Gloss name="latent-dirichlet-allocation" /> and then regressing the topic proportions on the covariates is the common
-two-stage approach, but the topics were fitted without knowledge of the covariates, and the uncertainty of the
-proportions is ignored in the regression.
+Social scientists fit <NoteLink to="topic-models">topic models</NoteLink> to test hypotheses. Do Republican and
+Democratic senators write about the same issues in the same proportions? Do respondents in a treatment group mention
+different reasons in open-ended answers? Fitting <Gloss name="latent-dirichlet-allocation" /> and then regressing the
+topic proportions on the covariates is the common two-stage approach, but the topics were fitted without knowledge of
+the covariates, and the uncertainty of the proportions is ignored in the regression.
 
 The STM puts the covariates inside the model. Two questions are separated:
 

@@ -126,11 +126,11 @@ $Q(D) < P_{\text{NML}}(D)$. On that $D$, $Q$'s regret is larger than $\log_2 C_n
 regret of at least $\log_2 C_n$, and $P_{\text{NML}}$ attains it.
 </Derivation>
 
-A Bayesian mixture $\int P(D \mid \thetavec)\,w(\thetavec)\,d\thetavec$ with a prior $w$ is another universal code.
-With Jeffreys' prior $w(\thetavec) \propto \sqrt{\det\Imat(\thetavec)}$ its code length agrees with NML to $o(1)$ bits
-for smooth parametric models <Cite id="barron1998" />. MDL and Bayesian model selection with
-<NoteLink to="bayes-factors-and-model-comparison">Bayes factors</NoteLink> often agree for this reason, though MDL reads
-the prior as a code, not a belief.
+A Bayesian mixture $\int P(D \mid \thetavec)\,w(\thetavec)\,d\thetavec$ with a prior $w$ is another universal code. With
+Jeffreys' prior $w(\thetavec) \propto \sqrt{\det\Imat(\thetavec)}$ its code length agrees with NML to $o(1)$ bits for
+smooth parametric models <Cite id="barron1998" />. MDL and <NoteLink to="bayesian-model-selection">Bayesian model
+selection</NoteLink> with <NoteLink to="bayes-factors-and-model-comparison">Bayes factors</NoteLink> often agree for
+this reason, though MDL reads the prior as a code, not a belief.
 
 ## Worked example
 
@@ -165,11 +165,11 @@ MDL as stated is a selection rule; bounds on its risk come from learning theory.
   then about $L(h) + m\,H(\hat R_S(h))$. The relative-entropy form of the Occam bound,
   $\operatorname{kl}(\hat R_S(h)\,\|\,R(h)) \le (L(h)\ln 2 + \ln(1/\delta))/m$, trades the same two quantities, so the
   hypothesis with the shortest total code is close to the one with the best Occam bound.
-- **Density estimation.** Barron and Cover analysed the two-part MDL density estimator over a countable list of
-  candidate densities $q$ with code lengths $L(q)$. Its Hellinger risk is bounded by the **index of resolvability**,
-  $\min_q\brack{L(q)/n + D(p \,\|\, q)}$, where $p$ is the true density and $D$ the
-  <NoteLink to="kullback-leibler-divergence">Kullback–Leibler divergence</NoteLink>. The index is the best trade-off of
-  description length and approximation that an oracle could choose, an
+- **<NoteLink to="density-estimation">Density estimation</NoteLink>.** Barron and Cover analysed the two-part MDL
+  density estimator over a countable list of candidate densities $q$ with code lengths $L(q)$. Its Hellinger risk is
+  bounded by the **index of resolvability**, $\min_q\brack{L(q)/n + D(p \,\|\, q)}$, where $p$ is the true density and
+  $D$ the <NoteLink to="kullback-leibler-divergence">Kullback–Leibler divergence</NoteLink>. The index is the best
+  trade-off of description length and approximation that an oracle could choose, an
   <NoteLink to="oracle-inequalities">oracle inequality</NoteLink> for MDL <Cite id="barron1991" />.
 
 ## Pitfalls

@@ -33,10 +33,10 @@ Precision, recall and $F_1$ are then defined per class. Averaging chooses how mu
 ## Three averages
 
 **Micro averaging** adds the counts over classes, then computes the metric once. Every case counts equally, so frequent
-classes dominate. In single-label multiclass classification every wrong prediction is a <Gloss name="fp">false
-positive</Gloss> for one class and a <Gloss name="fn">false negative</Gloss> for another, so
-$\sum_k \text{FP}_k = \sum_k \text{FN}_k$ = the number of errors. Micro precision, micro recall and micro $F_1$ are
-therefore all equal to accuracy.
+classes dominate. In single-label <NoteLink to="multiclass-classification">multiclass classification</NoteLink> every
+wrong prediction is a <Gloss name="fp">false positive</Gloss> for one class and a <Gloss name="fn">false
+negative</Gloss> for another, so $\sum_k \text{FP}_k = \sum_k \text{FN}_k$ = the number of errors. Micro precision,
+micro recall and micro $F_1$ are therefore all equal to accuracy.
 
 **Macro averaging** computes the metric per class, then takes the unweighted mean. Every class counts equally, whatever
 its size, so rare classes that are handled badly pull the score down. Macro recall is

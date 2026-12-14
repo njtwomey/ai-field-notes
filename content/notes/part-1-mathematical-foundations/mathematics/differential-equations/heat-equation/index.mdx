@@ -148,10 +148,11 @@ directly; the generative model learns to undo the smoothing.
 ## Smoothing in frequency
 
 The Fourier derivation shows what the heat equation does to each frequency $k$: it multiplies it by $e^{-Dk^2t}$.
-Frequency $2k$ decays four times faster than frequency $k$. Sharp edges, which are made of high frequencies, blur
-first; broad shapes last. This is **Gaussian blur** in image processing, where the blur radius $\sigma$ corresponds to
-$\sqrt{2Dt}$. Blurring twice with widths $\sigma_1$ and $\sigma_2$ equals blurring once with width
-$\sqrt{\sigma_1^2 + \sigma_2^2}$, because running the equation for $t_1$ and then $t_2$ runs it for $t_1 + t_2$.
+Frequency $2k$ decays four times faster than frequency $k$. Sharp edges, which are made of high frequencies, blur first;
+broad shapes last. This is **Gaussian blur** in <NoteLink to="image-processing">image processing</NoteLink>, where the
+blur radius $\sigma$ corresponds to $\sqrt{2Dt}$. Blurring twice with widths $\sigma_1$ and $\sigma_2$ equals blurring
+once with width $\sqrt{\sigma_1^2 + \sigma_2^2}$, because running the equation for $t_1$ and then $t_2$ runs it for
+$t_1 + t_2$.
 
 ## Properties
 

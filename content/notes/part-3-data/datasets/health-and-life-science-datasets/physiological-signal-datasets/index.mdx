@@ -13,9 +13,9 @@ updated: 2026-10-12
 
 <Definition>
 **Physiological signal datasets** are curated collections of continuous or episodic bio-potential and physiological
-time-series recordings—such as electrocardiograms (ECG), electroencephalograms (EEG), electromyograms (EMG),
-photoplethysmograms (PPG), and polysomnography (PSG)—annotated with clinical diagnoses, physiological states, or
-transient electrophysiological events.
+time-series recordings—such as <Gloss name="ecg">electrocardiograms (ECG)</Gloss>, electroencephalograms (EEG),
+electromyograms (EMG), photoplethysmograms (PPG), and polysomnography (PSG)—annotated with clinical diagnoses,
+physiological states, or transient electrophysiological events.
 </Definition>
 
 ## What these datasets measure
@@ -40,7 +40,8 @@ biological organs:
 
 ## Catalogue
 
-The table below contrasts standard public benchmarks in physiological signal processing:
+The table below contrasts standard public benchmarks in physiological <NoteLink to="signal-processing">signal
+processing</NoteLink>:
 
 | Benchmark | Modality / Channels | Scale / Subjects | Sampling Rate | Primary Tasks & Clinical Targets | Access & Format |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -57,15 +58,16 @@ The table below contrasts standard public benchmarks in physiological signal pro
 
 Collected between 1975 and 1979 by Boston's Beth Israel Hospital and MIT, the **MIT-BIH Arrhythmia Database** is the
 foundational benchmark for computerized ECG analysis (<Cite id="goldberger2000" />):
-- **Data Structure:** Consists of 48 half-hour two-lead ECG recordings digitised at $360\text{ Hz}$ with 11-bit
-  resolution over a $10\text{ mV}$ range. Twenty-three recordings were chosen at random from a set of 4,000 24-hour
-  ambulatory ECG tapes; twenty-five were selected to include less common but clinically significant arrhythmias.
+- **Data Structure:** Consists of 48 half-hour two-lead ECG recordings digitised
+  at $360\text{ Hz}$ with 11-bit resolution over a $10\text{ mV}$ range. Twenty-three recordings were chosen at random
+  from a set of 4,000 24-hour ambulatory ECG tapes; twenty-five were selected to include less common but clinically
+  significant arrhythmias.
 - **Annotations:** Contains over 109,000 manually verified heartbeat annotations. Under the standard Association for the
   Advancement of Medical Instrumentation (AAMI) EC57 standard, these annotations are grouped into five superclasses:
   Normal (N), Supraventricular Ectopic (S), Ventricular Ectopic (V), Fusion (F), and Unknown (Q).
-- **Benchmark Baselines:** Modern 1D CNNs, Wavelet ResNets, and BiLSTM architectures reliably exceed $98\%$ overall
-  accuracy on inter-patient beat classification benchmarks, though minority class sensitivity (such as supraventricular
-  ectopic beats) remains challenging.
+- **Benchmark Baselines:** Modern 1D <Gloss name="cnn" plural />, Wavelet <Gloss name="resnet" plural />, and BiLSTM
+  architectures reliably exceed $98\%$ overall accuracy on inter-patient beat classification benchmarks, though minority
+  class sensitivity (such as supraventricular ectopic beats) remains challenging.
 
 ### PTB-XL
 
@@ -78,8 +80,8 @@ large-scale, 12-lead clinical ECG machine learning (<Cite id="wagner2020ptbxl" /
   structured into a hierarchical ontology: 5 superclasses (Normal ECG, Myocardial Infarction, ST/T-Change, Conduction
   Disturbance, Hypertrophy), 24 subclasses, and 44 form/rhythm statements.
 - **Standardised Splits:** PTB-XL provides a fixed 10-fold patient-stratified split to eliminate inter-patient test
-  leakage. Standard multi-label AUROC benchmarks hover around $0.92\text{--}0.94$ for ResNet-1D and Inception1D
-  architectures.
+  leakage. Standard multi-label <Gloss name="auroc" /> benchmarks hover around $0.92\text{--}0.94$ for ResNet-1D and
+  Inception1D architectures.
 
 ### PhysioNet/Computing in Cardiology Challenges
 
@@ -99,8 +101,8 @@ The **Sleep-EDF Database** comprises polysomnographic recordings designed for au
 - **Annotations:** Each 30-second epoch is assigned a sleep stage by trained sleep technicians following the
   Rechtschaffen & Kales (R&K) standard (Wake, S1, S2, S3, S4, REM, Movement), often mapped onto the modern 5-stage
   American Academy of Sleep Medicine (AASM) framework (Wake, N1, N2, N3, REM).
-- **Key Challenges:** Severe class imbalance (N2 and Wake dominate; transition stage N1 constitutes less than
-  $5\text{--}10\%$ of recorded epochs).
+- **Key Challenges:** Severe <NoteLink to="class-imbalance">class imbalance</NoteLink> (N2 and Wake dominate; transition
+  stage N1 constitutes less than $5\text{--}10\%$ of recorded epochs).
 
 ### CHB-MIT Scalp EEG
 
@@ -110,8 +112,9 @@ The **CHB-MIT Scalp EEG Database** is a public benchmark for automated epileptic
   anti-seizure medications.
 - **Content:** 844 continuous hours of 23-channel surface EEG sampled at $256\text{ Hz}$, containing 198 confirmed
   clinical and subclinical seizure events with millisecond-resolution onset and termination stamps.
-- **Evaluation Criteria:** Patient-specific versus cross-patient seizure detection; metrics emphasize high true-positive
-  seizure sensitivity with less than 1 false alarm per 24 hours of continuous recording.
+- **Evaluation Criteria:** Patient-specific versus cross-patient seizure detection; metrics emphasize high
+  <Gloss name="tp">true-positive</Gloss> seizure sensitivity with less than 1 false alarm per 24 hours of continuous
+  recording.
 
 ### TUH EEG Corpus (TUEG)
 
@@ -150,15 +153,17 @@ Corpus** is the world's largest public clinical EEG resource:
 1. **Patient Leakage Across Train and Test Splits:** Because physiological signals are uniquely shaped by each patient's
    individual anatomy (heart axis orientation, skull thickness, electrode contact impedance), random sample-level or
    beat-level splitting leads to severe test-set data leakage (<NoteLink to="data-leakage">data leakage</NoteLink>).
-   Beats or segments from the same patient must never appear in both training and test sets.
+   Beats or segments from the same patient must never appear in both training and <NoteLink to="test-sets">test
+   sets</NoteLink>.
 2. **Extreme Class Imbalance:** Life-threatening arrhythmias (such as ventricular fibrillation or asystole) and
    epileptiform seizures represent rare transient anomalies within hours or days of normal baseline background activity.
-   Models trained on raw loss functions frequently achieve $99\%$ accuracy while failing to detect a single clinical
-   event.
+   Models trained on raw <NoteLink to="loss-functions">loss functions</NoteLink> frequently achieve $99\%$ accuracy
+   while failing to detect a single clinical event.
 3. **Electrode Motion and High-Frequency Artifacts:** Real-world recordings contain severe motion artifacts, baseline
    wander ($< 0.5\text{ Hz}$ respiratory drift), muscle tremor EMG interference ($20\text{--}100\text{ Hz}$), and
    powerline interference ($50/60\text{ Hz}$). Benchmarks recorded in quiet research labs understate the preprocessing
-   and domain adaptation necessary for wearable or intensive care deployment.
+   and <NoteLink to="domain-adaptation">domain adaptation</NoteLink> necessary for wearable or intensive care
+   deployment.
 4. **Inter-Annotator Diagnostic Disagreement:** Sleep staging and EEG seizure boundary delineation suffer from
-   substantial human inter-rater variability; consensus Cohen's kappa scores between board-certified
-   electroencephalographers frequently range between $0.65$ and $0.80$.
+   substantial human inter-rater variability; consensus <NoteLink to="cohens-kappa">Cohen's kappa</NoteLink> scores
+   between board-certified electroencephalographers frequently range between $0.65$ and $0.80$.

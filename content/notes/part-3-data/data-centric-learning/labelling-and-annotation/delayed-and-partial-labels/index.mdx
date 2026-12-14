@@ -21,11 +21,12 @@ supervision**, datasets contain either only verified positives alongside unlabel
 learning) or a subset of candidate tags with unannotated classes (partial multi-label learning).
 </Definition>
 
-In production machine learning systems, assuming instantaneous, fully-specified ground truth is almost always wrong. In
-online advertising, fraud detection, credit underwriting, medical diagnosis, and large-scale taxonomy tagging, labels
-arrive asynchronously or provide only partial evidence. Treating delayed conversions as negative instances or imputing
-zero for unannotated categories introduces structural sample bias, destroys probability calibration, and starves models
-of legitimate positive signal <Cite id="chapelle2014, elkan2008" />.
+In production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, assuming instantaneous,
+fully-specified ground truth is almost always wrong. In online advertising, fraud detection, credit underwriting,
+medical diagnosis, and large-scale taxonomy tagging, labels arrive asynchronously or provide only partial evidence.
+Treating delayed conversions as negative instances or imputing zero for unannotated categories introduces structural
+sample bias, destroys probability calibration, and starves models of legitimate positive signal
+<Cite id="chapelle2014, elkan2008" />.
 
 <DelayedAndPartialLabelsVisualizer />
 
@@ -33,7 +34,8 @@ of legitimate positive signal <Cite id="chapelle2014, elkan2008" />.
 
 The temporal arrival of ground truth is governed by a **delay distribution** $D = t_{\text{label}} - t_{\text{event}}$.
 For any event occurring at prediction time $t_{\text{pred}}$, the probability that a positive outcome ($Y=1$) is
-observed within an elapsed observation window $t$ is defined by the cumulative distribution function:
+observed within an elapsed observation window $t$ is defined by the <Gloss name="cdf">cumulative distribution
+function</Gloss>:
 
 $$
 F_D(t) = P(D \le t \mid Y=1) = \int_0^t f_D(\tau) \, d\tau
@@ -68,12 +70,12 @@ In continuous stream learning and daily model retraining, the delay distribution
 | :--- | :--- | :--- | :--- | :--- |
 | **Record A** | Converted at $t_0 + 2\,\text{days}$ | Matured ($\tau > d$) | Observed Positive ($y = 1$) | Positive ($Y = 1$) |
 | **Record B** | In-flight / Conversion pending | Immature ($\tau = 1\,\text{day}$) | **Falsely assigned $y = 0$** | Latent Positive ($Y = 1$) |
-| **Record C** | True non-converter | Matured ($\tau \gg \tau_{\max}$) | Observed Negative ($y = 0$) | True Negative ($Y = 0$) |
+| **Record C** | True non-converter | Matured ($\tau \gg \tau_{\max}$) | Observed Negative ($y = 0$) | <Gloss name="tn">True Negative</Gloss> ($Y = 0$) |
 
 If an example is ingested into training before its observation window matures ($t_{\text{elapsed}} < \tau_{\max}$), an
-unobserved positive behaves identically to a true negative ($y = 0$). Training a standard binary cross-entropy loss
-directly on recent logs forces the model to learn that recent features (e.g., newly launched items, recent marketing
-campaigns, or current user sessions) have a near-zero conversion probability.
+unobserved positive behaves identically to a true negative ($y = 0$). Training a standard <Gloss name="bce">binary
+cross-entropy</Gloss> loss directly on recent logs forces the model to learn that recent features (e.g., newly launched
+items, recent marketing campaigns, or current user sessions) have a near-zero conversion probability.
 
 ### Chapelle's delayed feedback model (DFM)
 
@@ -113,8 +115,8 @@ In many classification problems, explicit negative verification is impossible:
   both inactive compounds and unexamined active drugs.
 - In fraud detection or cybersecurity, confirmed intrusions are flagged ($s=1$), while unflagged sessions ($s=0$)
   contain both legitimate users and undetected breaches.
-- In recommender systems, user clicks indicate interest ($s=1$), but unclicked items ($s=0$) include both uninteresting
-  items and relevant items never surfaced to the user.
+- In <NoteLink to="recommender-systems">recommender systems</NoteLink>, user clicks indicate interest ($s=1$), but
+  unclicked items ($s=0$) include both uninteresting items and relevant items never surfaced to the user.
 
 This setting is **positive-unlabelled (PU) learning** <Cite id="elkan2008, bekker2020" />. Formally, let
 $y \in \{0, 1\}$ be the true latent class, and let $s \in \{0, 1\}$ be the binary labelling indicator. The dataset
@@ -132,8 +134,9 @@ $$
 
 ### Selected completely at random (SCAR)
 
-Under the Selected Completely At Random (SCAR) assumption, the probability of an example being labelled depends solely
-on its positive status, independent of its feature values $\mathbf{x}$ <Cite id="elkan2008" />:
+Under the <NoteLink to="positive-unlabelled-learning">Selected Completely At Random</NoteLink> (SCAR) assumption, the
+probability of an example being labelled depends solely on its positive status, independent of its feature values
+$\mathbf{x}$ <Cite id="elkan2008" />:
 
 $$
 P(s=1 \mid y=1, \mathbf{x}) = P(s=1 \mid y=1) = c
@@ -153,8 +156,8 @@ $$
 P(y=1 \mid \mathbf{x}) = \frac{P(s=1 \mid \mathbf{x})}{c}
 $$
 
-To estimate $c$ without external ground truth, Elkan and Noto leverage a validation set $V_+$ of verified positive
-examples:
+To estimate $c$ without external ground truth, Elkan and Noto leverage a
+<NoteLink to="train-validation-and-test-splits">validation set</NoteLink> $V_+$ of verified positive examples:
 
 $$
 \hat{c} = \frac{1}{|V_+|} \sum_{i \in V_+} g(\mathbf{x}_i)
@@ -164,7 +167,7 @@ $$
 | :--- | :--- | :--- | :--- |
 | **Apparent Classifier Output** | $g(\mathbf{x}) = P(s=1 \mid \mathbf{x})$ | $[0, c]$ | Predicted probability of being an observed label |
 | **Calibration Scaling Factor** | $1 / c$ | $[1, \infty)$ | Inverse label propensity multiplier |
-| **Calibrated Posterior Estimate** | $P(y=1 \mid \mathbf{x}) = g(\mathbf{x}) / c$ | $[0, 1]$ | Unbiased estimate of true positive probability |
+| **Calibrated Posterior Estimate** | $P(y=1 \mid \mathbf{x}) = g(\mathbf{x}) / c$ | $[0, 1]$ | Unbiased estimate of <Gloss name="tp">true positive</Gloss> probability |
 
 ### Selected at random (SAR) and unbiased risk estimators
 

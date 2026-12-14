@@ -17,10 +17,11 @@ postal codes, product SKUs, IP subnets, medical diagnosis codes) where the overw
 rarely, and where brand-new, previously **unseen levels** emerge continuously during production deployment.
 </Definition>
 
-Standard one-hot encoding fails catastrophically on high-cardinality features: expanding $50{,}000$ distinct merchant
-codes creates $50{,}000$ sparse binary columns, exhausting RAM and forcing decision trees to perform deep, fragmenting
-splits. Furthermore, when an unseen category appears in test or inference data, unconfigured one-hot models crash with
-out-of-vocabulary exceptions or silently misalign column indices.
+Standard <NoteLink to="categorical-encoding">one-hot encoding</NoteLink> fails catastrophically on high-cardinality
+features: expanding $50{,}000$ distinct merchant codes creates $50{,}000$ sparse binary columns, exhausting RAM and
+forcing <NoteLink to="decision-tree">decision trees</NoteLink> to perform deep, fragmenting splits. Furthermore, when an
+unseen category appears in test or inference data, unconfigured one-hot models crash with out-of-vocabulary exceptions
+or silently misalign column indices.
 
 Managing high cardinality requires pooling rare tails, exploiting structured taxonomies, and deploying encodings
 designed for novelty.
@@ -74,21 +75,22 @@ $$
 $$
 
 If a user buys a brand-new, unseen running shoe model (`nike_pegasus_41`), the model does not guess blindly from a
-generic `__other__` bucket. It smoothly inherits the conversion rate and price elasticity of the parent
-`"Running Shoes"` sub-category and `"Footwear"` department, preserving high predictive fidelity on novel items.
+generic `__other__` bucket. It smoothly inherits the <Gloss name="cvr">conversion rate</Gloss> and price elasticity of
+the parent `"Running Shoes"` sub-category and `"Footwear"` department, preserving high predictive fidelity on novel
+items.
 
 ## Encodings that naturally handle novelty
 
-Modern feature engineering employs encodings that handle high cardinality and unseen levels without manual threshold
-tuning:
+Modern <NoteLink to="feature-engineering">feature engineering</NoteLink> employs encodings that handle high cardinality
+and unseen levels without manual threshold tuning:
 
 | Technique | Handling of Rare Levels | Handling of Unseen Levels at Inference |
 | :--- | :--- | :--- |
 | **One-Hot Encoding** | Overfits singletons | Crashes unless `handle_unknown='ignore'` |
-| **Mean Target Encoding** | Shrunk towards global prior $\bar{y}_{\text{global}}$ via empirical Bayes | Seamlessly outputs global prior $\bar{y}_{\text{global}}$ |
-| **Feature Hashing** | Collides into hash buckets with zero-mean signed noise | Hashes directly into existing buckets in $\mathcal{O}(1)$ |
+| **<NoteLink to="mean-target-encoding">Mean Target Encoding</NoteLink>** | Shrunk towards global prior $\bar{y}_{\text{global}}$ via empirical Bayes | Seamlessly outputs global prior $\bar{y}_{\text{global}}$ |
+| **<NoteLink to="feature-hashing">Feature Hashing</NoteLink>** | Collides into hash buckets with zero-mean signed noise | Hashes directly into existing buckets in $\mathcal{O}(1)$ |
 | **Count / Frequency** | Maps to tiny continuous scalars ($f_c \approx 0$) | Maps to $f_c = 0.0$ |
-| **Entity Embeddings** | Prone to gradient starvation (requires pooling) | Maps to dedicated `__unknown__` embedding vector |
+| **<NoteLink to="category-embeddings">Entity Embeddings</NoteLink>** | Prone to gradient starvation (requires pooling) | Maps to dedicated `__unknown__` embedding vector |
 
 ## New levels over time: Temporal drift
 

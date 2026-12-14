@@ -157,9 +157,10 @@ $0.152$. Laplace's smaller latent magnitudes make its probabilities too close to
 
 ## Variations
 
-- **Hyperparameters.** The product of the tilted normalisers, corrected for the sites, approximates the marginal
-  likelihood $p(\yvec \mid \ell, \sigma_f)$, and its <NoteLink to="gradient">gradient</NoteLink> is available in closed
-  form at convergence. Maximising it chooses $\ell$ and $\sigma_f$ <Cite id="rasmussen2006" />.
+- **Hyperparameters.** The product of the tilted normalisers, corrected for the sites, approximates the
+  <NoteLink to="marginal-likelihood-and-bayesian-occams-razor">marginal likelihood</NoteLink>
+  $p(\yvec \mid \ell, \sigma_f)$, and its <NoteLink to="gradient">gradient</NoteLink> is available in closed form at
+  convergence. Maximising it chooses $\ell$ and $\sigma_f$ <Cite id="rasmussen2006" />.
 - **Large $\sigma_f$.** When the classes are well separated, raising $\sigma_f$ pushes the latent values further from
   zero. The Laplace approximation keeps underestimating them, and its marginal likelihood becomes a poor guide to
   $\sigma_f$ <Cite id="kuss2005" />.

@@ -51,9 +51,10 @@ $$
 R(a \mid \xvec) = \sum_{y \ne a} P(y \mid \xvec) = 1 - P(a \mid \xvec),
 $$
 
-which is smallest for the class with the largest posterior. The Bayes rule under zero-one loss is the
-<Gloss name="map-estimate">maximum a posteriori (MAP)</Gloss> classifier, and its Bayes risk is the lowest achievable
-error rate, $\expect_{\xvec}[1 - \max_y
+which is smallest for the class with the largest posterior. The Bayes rule under
+<NoteLink to="surrogate-losses">zero-one loss</NoteLink> is the <Gloss name="map-estimate">maximum a posteriori
+(MAP)</Gloss> classifier, and its Bayes risk is the lowest achievable
+<NoteLink to="accuracy-and-balanced-accuracy">error rate</NoteLink>, $\expect_{\xvec}[1 - \max_y
 P(y \mid \xvec)]$. Predicting the most probable class is therefore a special case, correct only when all errors cost the
 same.
 
@@ -113,8 +114,9 @@ Its maximum is at the threshold $p^*$, where the two conditional risks are equal
 $H(p) = \min(p, 1 - p)$. The function $H$ plays the role of a
 <NoteLink to="bregman-divergences-and-scoring-rules">generalised entropy</NoteLink>. Averaging such minimum-risk
 functions over a range of costs produces the expected-score functions of <NoteLink to="proper-scoring-rule">proper
-scoring rules</NoteLink>: the Brier score is proportional to the average loss of a decision maker who applies the Bayes
-threshold when the cost proportion $c_{\text{FP}}/(c_{\text{FP}} + c_{\text{FN}})$ is uniformly distributed (see
+scoring rules</NoteLink>: the <NoteLink to="log-loss-and-brier-score">Brier score</NoteLink> is proportional to the
+average loss of a decision maker who applies the Bayes threshold when the cost proportion
+$c_{\text{FP}}/(c_{\text{FP}} + c_{\text{FN}})$ is uniformly distributed (see
 <NoteLink to="threshold-choice-methods">threshold choice methods</NoteLink>).
 
 ## Worked example

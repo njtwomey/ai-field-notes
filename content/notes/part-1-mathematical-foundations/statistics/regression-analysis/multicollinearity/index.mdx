@@ -112,8 +112,8 @@ standard errors remain correct; they are large because the data are uninformativ
   index.
 - **Collect data that break the correlation,** or design the experiment so that predictors vary independently.
 - **Regularise.** <NoteLink to="ridge-regression">Ridge regression</NoteLink> adds $\lambda\Imat$ to $\Xmat^\top\Xmat$,
-  which bounds the variance at the cost of bias <Cite id="marquardt1970" />. Principal-component regression drops the
-  directions of smallest variance.
+  which bounds the variance at the cost of bias <Cite id="marquardt1970" />. <Gloss name="pcr">Principal-component
+  regression</Gloss> drops the directions of smallest variance.
 - **Drop a predictor** only if the model without it still answers the question; dropping a confounder biases the
   others.
 

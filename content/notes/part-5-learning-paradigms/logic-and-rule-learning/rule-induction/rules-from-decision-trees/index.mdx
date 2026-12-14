@@ -141,12 +141,12 @@ in the order "adult men died, third class died", what the tree spread over four 
 
 ## Cost
 
-Extracting the rules costs one traversal of the tree. Generalising a rule of $k$ conditions tries at most $k$
-deletions per round and $k$ rounds, each scored by one pass over the $n$ training rows, so $O(k^2 n)$ per rule and
-$O(M k^2 n)$ for $M$ leaves. Selection is the expensive part: an exhaustive search over the subsets of a class's $r$
-rules evaluates $2^r$ subsets, so C4.5 searches heuristically when a class has many rules. On large noisy data the
-trees, and with them the rule sets to simplify, grow with $n$, and C4.5rules becomes much slower than covering
-learners such as <NoteLink to="ripper">RIPPER</NoteLink> <Cite id="cohen1995" />.
+Extracting the rules costs one traversal of the tree. Generalising a rule of $k$ conditions tries at most $k$ deletions
+per round and $k$ rounds, each scored by one pass over the $n$ training rows, so $O(k^2 n)$ per rule and $O(M k^2 n)$
+for $M$ leaves. Selection is the expensive part: an exhaustive search
+over the subsets of a class's $r$ rules evaluates $2^r$ subsets, so C4.5 searches heuristically when a class has many
+rules. On large noisy data the trees, and with them the rule sets to simplify, grow with $n$, and C4.5rules becomes much
+slower than covering learners such as <NoteLink to="ripper">RIPPER</NoteLink> <Cite id="cohen1995" />.
 
 ## Trade-offs
 

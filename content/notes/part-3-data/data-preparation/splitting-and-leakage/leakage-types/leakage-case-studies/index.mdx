@@ -16,14 +16,14 @@ import LeakageTaxonomyExplorer from './LeakageTaxonomyExplorer';
 <Definition>
 **Data leakage case studies** analyze real-world machine learning failures where subtle informational contamination
 between training pipelines and evaluation sets enabled models to exploit unintended shortcut features. Across clinical
-radiology, software engineering, knowledge graph embeddings, and financial forecasting, leakage creates illusory,
-near-perfect validation metrics that collapse upon live deployment <Cite id="kapoor2023" />.
+radiology, software engineering, <Gloss name="kge">knowledge graph embeddings</Gloss>, and financial forecasting,
+leakage creates illusory, near-perfect validation metrics that collapse upon live deployment <Cite id="kapoor2023" />.
 </Definition>
 
-High-capacity machine learning models (such as deep convolutional networks, transformers, and gradient boosted
-ensembles) act as hyper-efficient opportunistic pattern detectors: given any shortcut feature that correlates with the
-target inside the training partition, the optimizer will exploit it rather than learning the genuine, generalizable
-causal mechanism.
+High-capacity machine learning models (such as deep <NoteLink to="convolutional-networks">convolutional
+networks</NoteLink>, transformers, and gradient boosted ensembles) act as hyper-efficient opportunistic pattern
+detectors: given any shortcut feature that correlates with the target inside the training partition, the optimizer will
+exploit it rather than learning the genuine, generalizable causal mechanism.
 
 <LeakageTaxonomyExplorer />
 
@@ -59,11 +59,12 @@ In a study on automated pneumonia detection from chest radiographs across multip
    wall-mounted standing scanners for healthy walking patients.
 2. **Burned-in text stickers**: Portable bedside X-ray systems automatically burned the text token `"PORTABLE"` or
    department abbreviation codes into the upper corner of the image file.
-3. **Shortcut exploitation**: The convolutional neural network learned to detect the specific pixel font and placement
-   of the portable scanner sticker in the image margin, predicting severe pneumonia whenever the portable machine font
-   appeared.
+3. **Shortcut exploitation**: The <Gloss name="cnn">convolutional neural network</Gloss> learned to detect the specific
+   pixel font and placement of the portable scanner sticker in the image margin, predicting severe pneumonia whenever
+   the portable machine font appeared.
 4. **Generalization failure**: When evaluated on images from an external hospital system (Mount Sinai vs NIH vs
-   Indiana), the model's area under the ROC curve plummeted from an in-sample $0.93$ to $0.65$.
+   Indiana), the model's <Gloss name="auroc">area under the ROC curve</Gloss> plummeted from an in-sample $0.93$ to
+   $0.65$.
 
 ### The fix: Leave-One-Site-Out (LOGO) and margin masking
 
@@ -78,25 +79,30 @@ detection) are typically trained on massive corpora scraped from public GitHub r
 
 As demonstrated by Miltiadis Allamanis <Cite id="allamanis2019" />, public code repositories suffer from massive,
 pervasive duplication due to project forking, vendored dependencies, and copy-paste code reuse:
-1. When GitHub repositories are partitioned randomly into train and test sets, identical functions, boilerplate classes,
-   and test suites appear in both partitions.
-2. The code language model achieves impressive exact-match accuracy ($> 80\%$) on benchmarks simply by retrieving
-   verbatim memorized function bodies.
-3. When evaluated on truly novel, out-of-distribution code, performance drops by more than $35\%$.
+1. When GitHub repositories are partitioned randomly into train and <NoteLink to="test-sets">test sets</NoteLink>,
+   identical functions, boilerplate classes, and test suites appear in both partitions.
+2. The code <Gloss name="language-model">language model</Gloss> achieves impressive
+   <Gloss name="exact-match">exact-match</Gloss> accuracy ($> 80\%$) on benchmarks simply by retrieving verbatim
+   memorized function bodies.
+3. When evaluated on truly novel, <Gloss name="ood">out-of-distribution</Gloss> code, performance drops by more than
+   $35\%$.
 
 ### The fix: Syntax-aware near-duplicate deduplication
 
-Source code corpora must undergo deduplication at the Abstract Syntax Tree (AST) level prior to dataset splitting.
-Identical and near-duplicate source files must be clustered using MinHash and Locality-Sensitive Hashing (LSH) over
-syntax $n$-grams, ensuring entire clone families remain isolated within a single partition.
+Source <NoteLink to="code-data">code corpora</NoteLink> must undergo deduplication at the Abstract Syntax Tree (AST)
+level prior to dataset splitting. Identical and near-duplicate source files must be clustered using MinHash and
+<Gloss name="lsh">Locality-Sensitive Hashing (LSH)</Gloss> over syntax $n$-grams, ensuring entire clone families remain
+isolated within a single partition.
 
 ## Inverse relations in knowledge graphs (WN18 & FB15k)
 
 For years, the standard evaluation benchmarks for knowledge graph link prediction were WordNet18 (WN18) and Freebase15k
-(FB15k). Models aimed to predict missing relation edges $(h, r, t)$ in relational graphs.
+(FB15k). Models aimed to predict missing relation edges $(h, r, t)$ in <NoteLink to="graph-and-network-data">relational
+graphs</NoteLink>.
 
 Researchers observed that simple embedding models (such as TransE and ComplEx) achieved extraordinary performance
-($> 94\%$ Hits@10). However, deeper scrutiny revealed structural leakage in the benchmark graph construction:
+($> 94\%$ Hits@10). However, deeper scrutiny revealed structural leakage in the benchmark
+graph construction:
 1. For nearly every relation triple in the training set (e.g., `(dog, hypernym, canine)`), the test set contained the
    exact inverse relation triple: `(canine, hyponym, dog)`.
 2. The embedding algorithms did not learn semantic link prediction; they merely learned a trivial 1-to-1 lookup rule
@@ -114,7 +120,7 @@ In financial market forecasting and sensor telemetry, sequential observations ex
 millisecond $t$ is nearly identical to price at millisecond $t+1$.
 
 Random cross-validation shuffles sequential time rows across training and validation folds:
-1. The validation set is asked to predict price at $t = 100$.
+1. The <NoteLink to="train-validation-and-test-splits">validation set</NoteLink> is asked to predict price at $t = 100$.
 2. The training set contains observations from $t = 99$ and $t = 101$.
 3. The model achieves $98.5\%$ directional accuracy by simply interpolating between its immediate temporal neighbors
    <Cite id="kaufman2012" />.
@@ -122,8 +128,8 @@ Random cross-validation shuffles sequential time rows across training and valida
 
 ### The fix: Purged walk-forward temporal cross-validation
 
-Time series data must be partitioned strictly along chronological boundaries, incorporating forward label horizon gaps,
-pre-test purging, and post-test embargo buffers.
+<NoteLink to="time-series-and-sequence-data">Time series data</NoteLink> must be partitioned strictly along
+chronological boundaries, incorporating forward label horizon gaps, pre-test purging, and post-test embargo buffers.
 
 ## Systemic warning signs of data leakage
 
@@ -131,8 +137,9 @@ Empirical machine learning teams can detect leakage early by monitoring four hal
 
 1. **Unrealistic performance on hard problems**: If a model achieves human-surpassing accuracy ($> 98\%$) on an
    unstructured perceptual or biological task in the very first iteration, assume leakage until proven otherwise.
-2. **Top feature reliance on metadata**: In feature attribution rankings (SHAP or gain), the most influential variables
-   are non-causal identifiers, record timestamps, sequential row indices, or collection site codes.
+2. **Top feature reliance on metadata**: In feature attribution rankings (<Gloss name="shap" /> or gain), the most
+   influential variables are non-causal identifiers, record timestamps, sequential row indices, or collection site
+   codes.
 3. **The cross-site or cross-cohort performance cliff**: A precipitous drop when transitioning from in-sample
    cross-validation to external multi-center test data indicates the model relied on partition-specific shortcuts.
 4. **Adversarial validation separability**: Training a binary classifier to discriminate training samples from

@@ -12,10 +12,11 @@ updated: 2026-09-26
 ---
 
 <Definition>
-Forward-mode automatic differentiation evaluates a program on pairs $(v, \dot v)$, where $v$ is an intermediate value
-and $\dot v$ is its derivative along a chosen input direction. Each primitive operation updates the pair with its own
-derivative rule. At the end, the tangent of the output is the <NoteLink to="gradient">directional derivative</NoteLink>
-of the program <Cite id="griewank2008" />.
+Forward-mode <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> evaluates a program on pairs
+$(v, \dot v)$, where $v$ is an intermediate value and $\dot v$ is its <NoteLink to="derivative">derivative</NoteLink>
+along a chosen input direction. Each primitive operation updates the pair with its own derivative rule. At the end, the
+tangent of the output is the <NoteLink to="gradient">directional derivative</NoteLink> of the program
+<Cite id="griewank2008" />.
 </Definition>
 
 ## Dual numbers

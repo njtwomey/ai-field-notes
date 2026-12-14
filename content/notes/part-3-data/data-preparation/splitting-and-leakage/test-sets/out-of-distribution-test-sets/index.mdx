@@ -16,9 +16,9 @@ import OodEvaluationExplorer from './OodEvaluationExplorer';
 <Definition>
 An **out-of-distribution (OOD) test set** is an evaluation dataset whose joint probability distribution
 $\mathbb{P}_{\text{test}}(X, Y)$ systematically diverges from the training distribution
-$\mathbb{P}_{\text{train}}(X, Y)$ along defined physical, temporal, geographic, or contextual axes. OOD test sets
-evaluate whether a machine learning model learns robust causal representations or merely exploits brittle,
-in-distribution statistical shortcuts <Cite id="koh2021" />.
+$\mathbb{P}_{\text{train}}(X, Y)$ along defined physical, temporal, geographic, or contextual axes. OOD
+<NoteLink to="test-sets">test sets</NoteLink> evaluate whether a machine learning model learns robust causal
+representations or merely exploits brittle, in-distribution statistical shortcuts <Cite id="koh2021" />.
 </Definition>
 
 Standard machine learning benchmarks evaluate models on in-distribution holdout splits drawn from the exact same
@@ -30,15 +30,15 @@ environments, sensor hardware, weather, and populations drift.
 
 ## In-distribution validation versus out-of-distribution reality
 
-Under standard Empirical Risk Minimization (ERM), algorithms optimize expected loss under the assumption that training
-and test samples are identically distributed:
+Under standard Empirical Risk Minimization (<Gloss name="erm" />), algorithms optimize expected loss under the
+assumption that training and test samples are identically distributed:
 
 $$
 \min_\theta \mathbb{E}_{(x, y) \sim \mathbb{P}_{\text{train}}} [\ell(y, f_\theta(x))] \implies \text{assumes } \mathbb{P}_{\text{test}} = \mathbb{P}_{\text{train}}
 $$
 
 In production, models inevitably face non-stationary conditions:
-- **Covariate shift**: The marginal feature distribution shifts
+- **<NoteLink to="dataset-shift">Covariate shift</NoteLink>**: The marginal feature distribution shifts
   ($\mathbb{P}_{\text{train}}(X) \neq \mathbb{P}_{\text{test}}(X)$) while conditional labeling rules remain constant.
 - **Concept drift**: The relationship between inputs and targets changes
   ($\mathbb{P}_{\text{train}}(Y \mid X) \neq \mathbb{P}_{\text{test}}(Y \mid X)$).
@@ -67,9 +67,9 @@ $$
 \text{mCE} = \frac{1}{15} \sum_{c=1}^{15} \frac{\sum_{s=1}^5 E_{s, c}^{\text{model}}}{\sum_{s=1}^5 E_{s, c}^{\text{baseline}}}
 $$
 
-Evaluating on synthetic corruptions reveals that standard convolutional networks trained on clean images rely heavily on
-high-frequency textural cues; when high-frequency details are disrupted by mild noise or blur, predictive accuracy drops
-precipitously.
+Evaluating on synthetic corruptions reveals that standard <NoteLink to="convolutional-networks">convolutional
+networks</NoteLink> trained on clean images rely heavily on high-frequency textural cues; when high-frequency details
+are disrupted by mild noise or blur, predictive accuracy drops precipitously.
 
 ## Real-world distribution shifts: The WILDS benchmark
 
@@ -95,9 +95,9 @@ systematically fool deep learning vision systems:
 
 - The images contain real objects photographed in unexpected, counter-intuitive settings (e.g., a dragonfly resting on a
   wooden chair, or a sea lion on a rocky cliff rather than swimming in blue water).
-- Standard ImageNet classifiers rely heavily on background contextual shortcuts (e.g. detecting water textures to
-  predict "sea lion"). When the spurious background is removed or inverted, top-1 accuracy on ResNet-50 crashes from
-  $76.5\%$ to just **$2.2\%$**!
+- Standard <Gloss name="imagenet" /> classifiers rely heavily on background contextual shortcuts (e.g. detecting water
+  textures to predict "sea lion"). When the spurious background is removed or inverted, top-1 accuracy on ResNet-50
+  crashes from $76.5\%$ to just **$2.2\%$**!
 
 Challenge benchmarks like ImageNet-A demonstrate that high in-distribution validation accuracy often indicates mastery
 of background environmental shortcuts rather than true semantic object recognition.
@@ -119,9 +119,10 @@ This distinction separates two forms of robustness:
 - **Relative robustness**: A model achieves higher OOD accuracy merely because it has higher ID accuracy, moving upward
   along the existing baseline trendline. The model possesses no special resilience to distribution shift; it is simply
   more capable overall.
-- **Effective robustness**: A model architecture, data augmentation strategy, or pretraining paradigm achieves OOD
-  accuracy strictly **above the baseline trendline**.
+- **Effective robustness**: A model architecture, <NoteLink to="data-augmentation">data augmentation</NoteLink>
+  strategy, or pretraining paradigm achieves OOD accuracy strictly **above the baseline trendline**.
 
 Empirically, true effective robustness is rarely achieved through minor architectural tweaks. It emerges predominantly
-from massive, highly diverse multimodal pretraining (such as CLIP or vision-language foundation models), which exposes
-the model to diverse contextual manifolds and neutralizes spurious domain correlations.
+from massive, highly diverse multimodal pretraining (such as <Gloss name="clip" /> or vision-language
+<NoteLink to="foundation-models">foundation models</NoteLink>), which exposes the model to diverse contextual manifolds
+and neutralizes spurious domain correlations.

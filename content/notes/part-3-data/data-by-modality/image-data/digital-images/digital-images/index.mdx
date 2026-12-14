@@ -16,17 +16,19 @@ import { DigitalImagesVisualizer } from './DigitalImagesVisualizer'
 <Definition>
 A **digital image** is a spatially discretized two-dimensional rectangular array of picture elements (pixels),
 $\mathbf{X} \in \mathbb{R}^{H \times W \times C}$, where each pixel records discrete intensity values across $C$ color
-or spectral channels at a specified bit depth $B$ within a defined color space <Cite id="gonzalez2018" />. In computer
-vision, an image is not merely an abstract numerical matrix: its physical interpretation is governed by sensor optics,
-non-linear gamma curves, lossy compression artifacts, and embedded EXIF orientation metadata.
+or spectral channels at a specified <NoteLink to="quantisation">bit depth</NoteLink> $B$ within a defined color space
+<Cite id="gonzalez2018" />. In <NoteLink to="computer-vision">computer vision</NoteLink>, an image is not merely an
+abstract numerical matrix: its physical interpretation is governed by sensor optics, non-linear gamma curves, lossy
+compression artifacts, and embedded EXIF orientation metadata.
 </Definition>
 
 In computer vision pipelines, image datasets are collected from diverse sources: mobile phone cameras, web scrapers,
 satellite remote sensing, medical scanners, and industrial inspection optics. 
 
-Before images reach convolutional layers or Vision Transformers, data engineers must manage physical digital properties:
-pixel coordinate systems, memory layouts (HWC vs CHW), non-linear sRGB gamma transfer functions, chromatic subsampling
-in JPEG compression, and silent EXIF orientation rotations.
+Before images reach <NoteLink to="convolutional-layer">convolutional layers</NoteLink> or <Gloss name="vit">Vision
+Transformers</Gloss>, data engineers must manage physical digital properties: pixel coordinate systems, memory layouts
+(HWC vs CHW), non-linear sRGB gamma transfer functions, chromatic subsampling in JPEG compression, and silent EXIF
+orientation rotations.
 
 <DigitalImagesVisualizer />
 
@@ -52,7 +54,7 @@ An image is digitized by sampling continuous optical irradiance onto a discrete 
 
 The bit depth $B$ determines the discrete quantization levels available per color channel:
 - **8-bit unsigned integer (`uint8`):** $2^8 = 256$ intensity levels ($[0, 255]$). The standard format for web images,
-  consumer cameras, and standard vision benchmarks (ImageNet, COCO).
+  consumer cameras, and standard vision benchmarks (<Gloss name="imagenet" />, <Gloss name="coco" />).
 - **16-bit unsigned integer (`uint16`):** $2^{16} = 65{,}536$ intensity levels ($[0, 65535]$). Mandatory in medical
   radiography (DICOM), satellite imaging, and scientific microscopy to preserve subtle soft-tissue contrast without
   quantization banding.
@@ -66,7 +68,7 @@ Color spaces define how multi-channel numbers map to physical optical spectra:
 ### RGB and sRGB
 
 - **Linear RGB:** Directly proportional to physical photon flux hitting the camera sensor. Physical light transport
-  (such as radiance blending in NeRFs or physically based rendering) requires linear RGB.
+  (such as radiance blending in <Gloss name="nerf" plural /> or physically based rendering) requires linear RGB.
 - **sRGB (Standard RGB):** Consumer displays and digital cameras apply a non-linear **gamma transfer function**
   ($\gamma \approx 2.2$) <Cite id="gonzalez2018" />:
   $$
@@ -110,12 +112,13 @@ How images are encoded on disk impacts training dataloader throughput and featur
 
 ### Lossy perceptual formats (JPEG, WebP, AVIF)
 
-- **JPEG:** Slices the image into $8 \times 8$ blocks, applies the 2D Discrete Cosine Transform (DCT), quantizes
-  high-frequency coefficients via a quality-scaled matrix, and encodes with Huffman coding <Cite id="wallace1991" />.
+- **JPEG:** Slices the image into $8 \times 8$ blocks, applies the 2D <Gloss name="dct">Discrete Cosine Transform
+  (DCT)</Gloss>, quantizes high-frequency coefficients via a quality-scaled matrix, and encodes with Huffman coding
+  <Cite id="wallace1991" />.
   - Setting JPEG Quality $Q < 50$ introduces visible $8 \times 8$ grid blocking artifacts and ringing around sharp
     object silhouettes.
-- **WebP and AVIF:** Utilize directional block intra-prediction derived from video codecs (VP8 and AV1), achieving
-  higher compression ratios and fewer blocking artifacts than legacy JPEG.
+- **WebP and AVIF:** Utilize directional block intra-prediction derived from <NoteLink to="digital-video">video
+  codecs</NoteLink> (VP8 and AV1), achieving higher compression ratios and fewer blocking artifacts than legacy JPEG.
 
 ## Orientation and metadata
 

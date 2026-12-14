@@ -60,7 +60,8 @@ continuously.
 
 ## Figures of merit
 
-Measured for $N = 64$ periodic windows, the form used for spectral analysis:
+Measured for $N = 64$ periodic windows, the form used for <NoteLink to="spectral-estimation">spectral
+analysis</NoteLink>:
 
 | Window | Main lobe, null to null (bins) | Peak sidelobe (dB) | Scalloping loss (dB) | Equivalent noise bandwidth, ENBW (bins) |
 | --- | --- | --- | --- | --- |
@@ -97,8 +98,8 @@ $-40$ dB, is buried. With a Hann window the leakage 10 bins out is about $-68$ d
 
 ## Pitfalls
 
-- **Symmetric versus periodic.** A symmetric window of length $N$ has $w[0] = w[N-1]$, suitable for filter design. For
-  spectral analysis the periodic form, the first $N$ samples of a symmetric window of length $N + 1$, gives the exact
-  properties in the table.
+- **Symmetric versus periodic.** A symmetric window of length $N$ has $w[0] = w[N-1]$, suitable for
+  <NoteLink to="digital-filters">filter design</NoteLink>. For spectral analysis the periodic form, the first $N$
+  samples of a symmetric window of length $N + 1$, gives the exact properties in the table.
 - **Amplitude correction.** A window reduces the measured amplitude of a tone by its coherent gain, $\sum w / N$ (0.5
   for Hann). Divide by it to read amplitudes, and by the ENBW to read noise densities.

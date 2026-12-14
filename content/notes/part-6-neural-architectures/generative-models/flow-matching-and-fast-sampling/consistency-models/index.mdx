@@ -185,7 +185,7 @@ end" to "jump from any level to any lower level", which supports both one-step g
 - **Stopping gradients.** Without the stop-gradient on the target branch, the network can lower the loss by moving both
   outputs towards each other at the expense of the boundary information.
 - **Inconsistent conventions.** Consistency models are written in the noise-level convention, with noise growing in
-  $\sigma$; flow-matching models put noise at $t = 0$. Translating between them requires matching both the time variable
-  and the scaling of $\xvec$.
+  $\sigma$; <NoteLink to="flow-matching">flow-matching</NoteLink> models put noise at $t = 0$. Translating between them
+  requires matching both the time variable and the scaling of $\xvec$.
 - **Re-noising levels.** In multistep sampling, a level $\tau$ that is too small cannot fix the first step's errors, and
   one that is too large discards the first step; the figure exposes $\tau$ as a control.

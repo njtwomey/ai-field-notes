@@ -17,11 +17,11 @@ import { NestedIntervals } from './NestedIntervals'
 <Definition>
 Let $e_i = \ell(y_i, \hat f^{-\kappa(i)}(\xvec_i))$ be the held-out loss of point $i$ in $K$-fold
 <NoteLink to="cross-validation">cross-validation</NoteLink> and $\operatorname{CV} = \frac1n\sum_i e_i$ the estimate.
-Its **variance** $\var(\operatorname{CV})$ is taken over training samples and fold assignments. The **naive standard
-error** treats the $K$ fold means $\bar e_1, \dots, \bar e_K$ as independent: $s/\sqrt K$, where $s$ is their standard
-deviation. Because the folds share training data, the $e_i$ are correlated, the naive standard error is biased low, and
-no estimator computed from one run of cross-validation is unbiased for $\var(\operatorname{CV})$ under every
-distribution <Cite id="bengio2004" />.
+Its **variance** $\var(\operatorname{CV})$ is taken over training samples and fold assignments. The **naive
+<NoteLink to="standard-error">standard error</NoteLink>** treats the $K$ fold means $\bar e_1, \dots, \bar e_K$ as
+independent: $s/\sqrt K$, where $s$ is their standard deviation. Because the folds share training data, the $e_i$ are
+correlated, the naive standard error is biased low, and no estimator computed from one run of cross-validation is
+unbiased for $\var(\operatorname{CV})$ under every distribution <Cite id="bengio2004" />.
 </Definition>
 
 ## Intuition

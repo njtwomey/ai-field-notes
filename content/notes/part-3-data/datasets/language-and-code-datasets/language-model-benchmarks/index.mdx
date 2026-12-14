@@ -13,15 +13,17 @@ updated: 2026-10-12
 
 <Definition>
 **Language-model evaluation benchmarks** are standardized assessment batteries designed to measure the reasoning,
-factual knowledge, code generation, and agentic capabilities of large language models (LLMs). Rather than measuring
-linguistic structure or perplexity, they evaluate downstream task execution across multi-subject academic exams,
-multi-step grade-school mathematics, PhD-level science comprehension, and real-world GitHub software patch generation
-<Cite id="hendrycks2021, cobbe2021, jimenez2024swebench" />.
+factual knowledge, code generation, and agentic capabilities of <Gloss name="llm">large language models (LLMs)</Gloss>.
+Rather than measuring linguistic structure or perplexity, they evaluate downstream task execution across multi-subject
+academic exams, multi-step grade-school mathematics, PhD-level science comprehension, and real-world GitHub software
+patch generation <Cite id="hendrycks2021, cobbe2021, jimenez2024swebench" />.
 </Definition>
 
-As foundation models progressed from next-token language statistics to general-purpose reasoning agents, classical NLP
-benchmarks (GLUE, SQuAD) rapidly saturated. Modern LLM benchmarks test complex multi-step reasoning, tool-use execution
-in sandboxed environments, and chain-of-thought problem solving <Cite id="rein2023gpqa" />.
+As <NoteLink to="foundation-models">foundation models</NoteLink> progressed from next-token language statistics to
+general-purpose reasoning agents, classical <NoteLink to="nlp-benchmark-datasets">NLP benchmarks</NoteLink>
+(<Gloss name="glue" />, <Gloss name="squad" />) rapidly saturated. Modern LLM benchmarks test complex multi-step
+reasoning, tool-use execution in sandboxed environments, and <Gloss name="cot">chain-of-thought</Gloss> problem solving
+<Cite id="rein2023gpqa" />.
 
 ---
 
@@ -29,7 +31,7 @@ in sandboxed environments, and chain-of-thought problem solving <Cite id="rein20
 
 Modern LLM benchmarks evaluate distinct capability dimensions:
 1. **Multi-Discipline World Knowledge**: Multiple-choice domain knowledge spanning STEM, humanities, social sciences,
-   and professional medicine/law (MMLU) <Cite id="hendrycks2021" />.
+   and professional medicine/law (<Gloss name="mmlu" />) <Cite id="hendrycks2021" />.
 2. **Multi-Step Mathematical & Symbolic Reasoning**: Deriving exact numerical or algebraic answers via sequential
    step-by-step chain-of-thought derivations (GSM8K, MATH) <Cite id="cobbe2021" />.
 3. **Graduate-Level Expert Reasoning (Google-Proof QA)**: Answering non-trivial PhD-level questions designed by domain
@@ -37,8 +39,9 @@ Modern LLM benchmarks evaluate distinct capability dimensions:
 4. **Agentic Software Engineering & Tool Interaction**: Reading real GitHub issues, navigating multi-file repositories,
    writing unified diff patches, and passing unit test suites in live Docker environments (SWE-bench)
    <Cite id="jimenez2024swebench" />.
-5. **Primary Evaluation Metrics**: **Zero-shot / Few-shot Accuracy**, **Pass@1 / Pass@k**, and Elo ratings from blind
-   pairwise human preference votes (Chatbot Arena) <Cite id="zheng2023judge" />.
+5. **Primary Evaluation Metrics**: **Zero-shot / Few-shot Accuracy**, **Pass@1 / Pass@k**, and
+   <NoteLink to="elo-rating">Elo ratings</NoteLink> from blind pairwise human preference votes (Chatbot Arena)
+   <Cite id="zheng2023judge" />.
 
 ---
 
@@ -47,7 +50,7 @@ Modern LLM benchmarks evaluate distinct capability dimensions:
 | Benchmark Suite / Dataset | Target Domain | Scale (Items) | Format | Primary Metric | Canonical Reference |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **MMLU** | Broad academic & professional knowledge | 15,908 questions | 57 subjects; 4-way multiple choice | 5-shot Macro Accuracy | Hendrycks et al. <Cite id="hendrycks2021" /> |
-| **GSM8K** | Grade School Mathematics | 8,500 problems | Word problems with numeric targets | 8-shot CoT Exact Match | Cobbe et al. <Cite id="cobbe2021" /> |
+| **GSM8K** | Grade School Mathematics | 8,500 problems | Word problems with numeric targets | 8-shot CoT <Gloss name="exact-match">Exact Match</Gloss> | Cobbe et al. <Cite id="cobbe2021" /> |
 | **MATH** | Advanced Competition Mathematics | 12,500 problems | LaTeX algebra, geometry, number theory | Strict symbolic match | Hendrycks et al. (2021) |
 | **GPQA** | Graduate-level Biology, Physics, Chem. | 448 expert questions | Multiple choice (PhD vetted) | Zero-shot / Few-shot Accuracy | Rein et al. <Cite id="rein2023gpqa" /> |
 | **HellaSwag** | Commonsense Natural Situations | 70,000 questions | Adversarially filtered ending selection | Multiple-choice Accuracy | Zellers et al. (2019) |
@@ -66,9 +69,9 @@ Introduced by Dan Hendrycks et al. <Cite id="hendrycks2021" />:
   medicine.
 - **Protocol**: Evaluated in 5-shot prompt settings by measuring log-likelihood probabilities across options A, B, C,
   and D.
-- **Benchmark Trajectory**: GPT-3 scored $43.9\%$ (barely above the $25\%$ random guessing baseline); modern frontier
-  models exceed $88\text{--}90\%$, approaching human expert baselines and driving demand for harder alternatives (e.g.
-  MMLU-Pro).
+- **Benchmark Trajectory**: <Gloss name="gpt-3" /> scored $43.9\%$ (barely above the $25\%$ random guessing baseline);
+  modern frontier models exceed $88\text{--}90\%$, approaching human expert baselines and driving demand for harder
+  alternatives (e.g. MMLU-Pro).
 
 ### GSM8K: Multi-Step Grade School Math (2021)
 

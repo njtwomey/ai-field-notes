@@ -16,8 +16,9 @@ import { BackpropStepper } from './BackpropStepper'
 <Definition>
 The <NoteLink to="derivative">chain rule</NoteLink> states that for $y = g(u)$ and $u = h(x)$,
 $\frac{dy}{dx} = \frac{dy}{du}\,\frac{du}{dx}$. In several variables, the <NoteLink to="jacobian">Jacobian</NoteLink> of
-a composition is the product of the Jacobians. Backpropagation is reverse-mode automatic differentiation: it applies the
-chain rule from the output towards the inputs <Cite id="rumelhart1986" />.
+a composition is the product of the Jacobians. Backpropagation is reverse-mode
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>: it applies the chain rule from the output
+towards the inputs <Cite id="rumelhart1986" />.
 </Definition>
 
 ## Problem

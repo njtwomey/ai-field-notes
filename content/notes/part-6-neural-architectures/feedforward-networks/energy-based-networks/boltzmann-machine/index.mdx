@@ -100,8 +100,9 @@ second order.
 ### Why hidden units are needed
 
 Take four visible units and the **even-parity** distribution: uniform over the eight vectors with an even number of
-ones. Each unit is on with probability $\frac12$. For any two units, fixing both leaves two free bits, of which exactly
-two of the four settings give even parity, so each of the four pairs of values has probability $\frac{2}{8} =
+ones. Each unit is on with probability $\frac12$. For any two units, fixing both leaves two
+free bits, of which exactly two of the four settings give even parity, so
+each of the four pairs of values has probability $\frac{2}{8} =
 \frac14$. These are the means and pairwise statistics of the uniform distribution over all 16 vectors, the model with
 every weight and bias at zero. By concavity that model is the best a Boltzmann machine without hidden units can do, and
 it is off by $\KL = \log\frac{1/8}{1/16} = \log 2 = 0.693$ nats. Hidden units make $p(\vvec)$ a mixture over hidden

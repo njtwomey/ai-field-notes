@@ -31,9 +31,9 @@ contextual bandit sees a description of the situation first, such as the user's 
 learns which arm is best for each description.
 
 The feedback is still bandit feedback: the learner sees the reward of the arm it chose, for the context it saw. It does
-not learn what the other arms would have paid for this user. This separates a contextual bandit from supervised
-learning, where the correct label is revealed, and from <Gloss name="rl">reinforcement learning</Gloss>, where actions
-also change future contexts.
+not learn what the other arms would have paid for this user. This separates a contextual bandit from
+<NoteLink to="supervised-learning">supervised learning</NoteLink>, where the correct label is revealed, and from
+<Gloss name="rl">reinforcement learning</Gloss>, where actions also change future contexts.
 
 <BanditProtocol />
 
@@ -76,13 +76,13 @@ $$
 The bound grows with the number of contexts, because nothing learned about one context transfers to another. With
 continuous or high-dimensional contexts this is useless.
 
-**Reward models.** Assume $\mu(x, a)$ belongs to a model class and share statistical strength across contexts. The
-linear model $\mu(x, a) = \xvec_{a}\transpose\thetavec$, where $\xvec_a$ is a feature vector for the pair of context
-and arm, gives <NoteLink to="linucb">LinUCB</NoteLink> and <NoteLink to="linear-thompson-sampling">linear Thompson
-sampling</NoteLink>, with regret of order $d\sqrt{T}$ up to logarithms in the feature dimension $d$, independent of
-the number of contexts <Cite id="chu2011" />. <Gloss name="glm">Generalised linear models</Gloss> such as
-<NoteLink to="logistic-regression">logistic regression</NoteLink> and neural networks extend the same idea with
-approximate confidence sets or posteriors.
+**Reward models.** Assume $\mu(x, a)$ belongs to a model class and share
+statistical strength across contexts. The linear model $\mu(x, a) = \xvec_{a}\transpose\thetavec$, where $\xvec_a$ is a
+feature vector for the pair of context and arm, gives <NoteLink to="linucb">LinUCB</NoteLink> and
+<NoteLink to="linear-thompson-sampling">linear Thompson sampling</NoteLink>, with regret of order $d\sqrt{T}$ up to
+logarithms in the feature dimension $d$, independent of the number of contexts <Cite id="chu2011" />.
+<Gloss name="glm">Generalised linear models</Gloss> such as <NoteLink to="logistic-regression">logistic
+regression</NoteLink> and neural networks extend the same idea with approximate confidence sets or posteriors.
 
 **Policy classes.** Without a reward model, compete with the best policy in a class $\Pi$.
 <NoteLink to="exp3">EXP4</NoteLink> runs exponential weights over the policies and has regret

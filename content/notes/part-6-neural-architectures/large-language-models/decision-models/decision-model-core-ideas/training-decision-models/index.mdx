@@ -140,10 +140,11 @@ repository says the actual job's settings could not be retrieved <Cite id="toget
 
 ### The prompt contract
 
-The prompt at serving time must be the training prompt token for token: the system message, the JSON layout, the code
-assignment and the reasoning mode. Nimble saves a contract file with the base model revision, the system prompt and a
-hash of the prompt-building code, and its scorer refuses an adapter whose hash differs <Cite id="bespoke2026nimble" />.
-Changing the base model changes the tokenizer, so the single-token check on every code has to be run again.
+The prompt at serving time must be the training prompt token for token: the system message, the <Gloss name="json" />
+layout, the code assignment and the reasoning mode. Nimble saves a contract file with the base model revision, the
+system prompt and a hash of the prompt-building code, and its scorer refuses an adapter whose hash differs
+<Cite id="bespoke2026nimble" />. Changing the base model changes the tokenizer, so the single-token check on every code
+has to be run again.
 
 ## Cost
 

@@ -163,8 +163,8 @@ In order of importance for the validity of the tests:
 
 1. **Correct mean.** $\expect[\yvec] = \Xmat\betavec$. Omitted variables or a wrong functional form bias $\hat\betavec$,
    and no standard error fixes that.
-2. **Independent errors.** Correlated errors (repeated measures, time series, clusters) make the standard errors wrong,
-   usually too small.
+2. **Independent errors.** Correlated errors (repeated measures, <NoteLink to="time-series">time series</NoteLink>,
+   clusters) make the standard errors wrong, usually too small.
 3. **Constant variance.** With heteroscedastic errors the formula $\sigma^2(\Xmat^\top\Xmat)^{-1}$ is wrong; use
    sandwich standard errors (<NoteLink to="residual-diagnostics">residual diagnostics</NoteLink>).
 4. **Normal errors.** Needed for exact small-sample t and <NoteLink to="f-distribution">F distributions</NoteLink>. For

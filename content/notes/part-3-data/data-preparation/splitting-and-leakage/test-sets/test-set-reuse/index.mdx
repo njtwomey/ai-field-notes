@@ -15,16 +15,17 @@ import AdaptiveOverfittingSimulator from './AdaptiveOverfittingSimulator';
 
 <Definition>
 **Test-set reuse** refers to the repeated evaluation of multiple candidate models, hyperparameter configurations, or
-feature engineering choices against the same static holdout dataset. In sequential research and engineering workflows,
-repeatedly querying a test set causes **adaptive overfitting**: the cumulative feedback loop allows the analyst to
-inadvertently fit the idiosyncratic sampling noise of the holdout split, rendering reported performance metrics
-deceptively optimistic <Cite id="dwork2015" />.
+<NoteLink to="feature-engineering">feature engineering</NoteLink> choices against the same static holdout dataset. In
+sequential research and engineering workflows, repeatedly querying a test set causes **adaptive overfitting**: the
+cumulative feedback loop allows the analyst to inadvertently fit the idiosyncratic sampling noise of the holdout split,
+rendering reported performance metrics deceptively optimistic <Cite id="dwork2015" />.
 </Definition>
 
 Classical statistical theory assumes that a model hypothesis is specified *a priori*, before observing the evaluation
 data. In real-world data science, however, model development is inherently adaptive: an engineer inspects validation
-error, formulates a new architectural tweak, retrains, and queries the holdout set again. Over dozens or hundreds of
-submissions, information gradually leaks from the holdout back into the model specification.
+error, formulates a new architectural tweak, retrains, and queries the
+<NoteLink to="train-validation-and-test-splits">holdout set</NoteLink> again. Over dozens or hundreds of submissions,
+information gradually leaks from the holdout back into the model specification.
 
 <AdaptiveOverfittingSimulator />
 
@@ -64,8 +65,9 @@ population baseline.
 
 ## The Reusable Holdout and Thresholdout (Dwork et al. 2015)
 
-In a foundational theoretical breakthrough, Cynthia Dwork et al. <Cite id="dwork2015" /> proved that differential
-privacy principles can protect holdout datasets against adaptive overfitting.
+In a foundational theoretical breakthrough, Cynthia Dwork et al. <Cite id="dwork2015" /> proved that
+<Gloss name="differential-privacy">differential privacy</Gloss> principles can protect holdout datasets against adaptive
+overfitting.
 
 In classical statistical analysis, a dataset of size $n$ can safely answer at most $\mathcal{O}(n)$ adaptive queries
 before overfitting. Dwork et al. introduced the **Thresholdout** mechanism, which enables answering
@@ -95,13 +97,15 @@ are leaked back to the analyst during normal progress.
 
 ## Replication studies: ImageNetV2 (Recht et al. 2019)
 
-Over a decade of intense global competition, thousands of computer vision papers evaluated progress against the original
-ImageNet 2012 test set. Did the machine learning community collectively overfit the ImageNet benchmark?
+Over a decade of intense global competition, thousands of <NoteLink to="computer-vision">computer vision</NoteLink>
+papers evaluated progress against the original <Gloss name="imagenet" /> 2012 test set. Did the machine learning
+community collectively overfit the ImageNet benchmark?
 
 To answer this question, Benjamin Recht et al. <Cite id="recht2019" /> constructed **ImageNetV2**:
 - Sourced brand-new images from Flickr using the identical search queries and crowd-sourced MTurk filtering protocol
   documented in the original 2012 ImageNet paper.
-- Evaluated over 100 contemporary convolutional networks and vision architectures.
+- Evaluated over 100 contemporary <NoteLink to="convolutional-networks">convolutional networks</NoteLink> and vision
+  architectures.
 
 ### The findings
 
@@ -122,5 +126,5 @@ To prevent adaptive holdout decay in enterprise engineering teams:
    exploratory iteration must occur on local training folds.
 2. **Two-tier test partitioning**: Maintain a visible "development test set" for weekly checkpointing and an air-gapped
    "acceptance test set" evaluated only once before production release.
-3. **Rotating fresh holdouts**: Schedule regular refreshes where older test sets are retired to historical monitoring
-   and fresh, independently labeled holdout cohorts are commissioned.
+3. **Rotating fresh holdouts**: Schedule regular refreshes where older <NoteLink to="test-sets">test sets</NoteLink> are
+   retired to historical monitoring and fresh, independently labeled holdout cohorts are commissioned.

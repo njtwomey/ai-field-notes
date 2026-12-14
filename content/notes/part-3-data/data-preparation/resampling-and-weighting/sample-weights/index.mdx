@@ -17,20 +17,21 @@ import SampleWeightsExplorer from './SampleWeightsExplorer';
 **Sample weights** (or observation weights) are non-negative scalar values $w_i \ge 0$ assigned to individual training
 instances $(x_i, y_i)$, modifying their relative influence during empirical loss minimization. Sample weighting aligns
 training objectives with target distributions under covariate shift, corrects for unequal survey sampling probabilities,
-removes confounding in observational causal inference, or prioritizes recent temporal regimes
-<Cite id="kish1965, shimodaira2000" />.
+removes confounding in <NoteLink to="causal-inference-from-observational-data">observational causal
+inference</NoteLink>, or prioritizes recent temporal regimes <Cite id="kish1965, shimodaira2000" />.
 </Definition>
 
 Standard Empirical Risk Minimization treats every training row as an equally representative draw from a fixed
-population. When data collection involves stratified oversampling, non-random treatment assignment, or non-stationary
-environments, unweighted optimization yields biased parameter estimates and misleading validation metrics.
+population. When <NoteLink to="data-collection">data collection</NoteLink> involves stratified oversampling, non-random
+treatment assignment, or non-stationary environments, unweighted optimization yields biased parameter estimates and
+misleading validation metrics.
 
 <SampleWeightsExplorer />
 
 ## Weighted empirical risk minimization
 
-In supervised learning, standard empirical risk averages the unweighted loss over $n$ training instances. Weighted
-Empirical Risk Minimization scales each instance loss by weight $w_i$:
+In <NoteLink to="supervised-learning">supervised learning</NoteLink>, standard empirical risk averages the unweighted
+loss over $n$ training instances. Weighted Empirical Risk Minimization scales each instance loss by weight $w_i$:
 
 $$
 \min_\theta \mathcal{R}_w(\theta) = \frac{1}{\sum_{i=1}^n w_i} \sum_{i=1}^n w_i \ell\big(y_i, f_\theta(x_i)\big)
@@ -38,8 +39,8 @@ $$
 
 ### Algorithmic implementation
 
-- **Gradient-based learning**: In neural networks and generalized linear models, instance gradients are directly scaled
-  by weights:
+- **Gradient-based learning**: In neural networks and <NoteLink to="generalised-linear-model">generalized linear
+  models</NoteLink>, instance gradients are directly scaled by weights:
   $$
   \nabla_\theta \mathcal{R}_w = \frac{1}{\sum_{i=1}^n w_i} \sum_{i=1}^n w_i \nabla_\theta \ell\big(y_i, f_\theta(x_i)\big)
   $$
@@ -56,8 +57,8 @@ In survey sampling and official statistics, samples are frequently drawn with un
 $\pi_i = \mathbb{P}(\text{unit } i \text{ included in sample})$—for example, intentionally oversampling rare rural
 postcodes or high-income households to guarantee statistical power for subgroup analysis.
 
-To produce an unbiased estimator of the true population risk, the Horvitz-Thompson theorem assigns design weights
-inversely proportional to inclusion probability:
+To produce an unbiased estimator of the true population risk, the Horvitz-Thompson theorem assigns
+<NoteLink to="reweighting-biased-samples">design weights</NoteLink> inversely proportional to inclusion probability:
 
 $$
 w_i = \frac{1}{\pi_i}
@@ -86,12 +87,13 @@ $$
 
 ## Inverse propensity score weighting (IPW)
 
-In observational causal inference and off-policy reinforcement learning, treatment assignment $T_i \in \{0, 1\}$ is not
-randomized; it is confounded by background covariates $X$.
+In observational causal inference and off-policy <Gloss name="rl">reinforcement learning</Gloss>, treatment assignment
+$T_i \in \{0, 1\}$ is not randomized; it is confounded by background covariates $X$.
 
 Paul Rosenbaum and Donald Rubin <Cite id="rosenbaum1983" /> introduced the **propensity score**
-$e(x) = \mathbb{P}(T = 1 \mid X = x)$. To estimate the Average Treatment Effect (ATE) without confounding bias, Inverse
-Propensity Weighting (IPW) applies weights:
+$e(x) = \mathbb{P}(T = 1 \mid X = x)$. To estimate the <NoteLink to="randomised-controlled-experiments">Average
+Treatment Effect</NoteLink> (ATE) without confounding bias, <Gloss name="ips">Inverse Propensity Weighting</Gloss> (IPW)
+applies weights:
 
 $$
 w_i = \frac{T_i}{e(x_i)} + \frac{1 - T_i}{1 - e(x_i)}
@@ -102,9 +104,10 @@ effectively creating a synthetic pseudo-population where treatment assignment is
 
 ## Recency weights for temporal non-stationarity
 
-In time series and streaming prediction, the true data-generating process drifts continuously. Rather than abruptly
-truncating history with a hard cutoff window, **recency weighting** applies smooth exponential decay backwards from
-current time $T$:
+In <NoteLink to="time-series">time series</NoteLink> and streaming prediction, the true data-generating process drifts
+continuously. Rather than abruptly truncating history with a hard cutoff window,
+**<NoteLink to="training-window-and-freshness">recency weighting</NoteLink>** applies smooth exponential decay backwards
+from current time $T$:
 
 $$
 w_t = \exp\big(-\lambda (T - t)\big) = \gamma^{T - t}, \quad \gamma \in (0, 1]
@@ -129,7 +132,8 @@ where $\text{CV}(w) = \frac{\sigma_w}{\bar{w}}$ is the coefficient of variation 
 
 ### The Design Effect (Deff)
 
-The ratio between nominal sample size $n$ and effective sample size $n_{\text{eff}}$ defines the **Design Effect**:
+The ratio between nominal sample size $n$ and effective sample size $n_{\text{eff}}$ defines the
+**<NoteLink to="data-setups">Design Effect</NoteLink>**:
 
 $$
 \text{Deff} = \frac{n}{n_{\text{eff}}} = 1 + \text{CV}^2(w) \implies \text{Var}(\hat{\theta}_w) \approx \text{Deff} \cdot \text{Var}_{\text{unweighted}}(\hat{\theta})
@@ -142,12 +146,13 @@ $$
 n_{\text{eff}} = \frac{10000}{1 + 3^2} = \frac{10000}{10} = 1,000 \text{ rows}
 $$
 
-The parameter estimator has the statistical variance of a tiny 1,000-row sample, yielding wide confidence intervals and
-unstable predictions.
+The parameter estimator has the statistical variance of a tiny 1,000-row sample, yielding wide
+<NoteLink to="confidence-intervals">confidence intervals</NoteLink> and unstable predictions.
 
 ## Weight regularization: Clipping and normalisation
 
-To balance the bias-variance trade-off, practical machine learning systems regularize extreme sample weights:
+To balance the bias-variance trade-off, practical <NoteLink to="machine-learning-engineering">machine learning
+systems</NoteLink> regularize extreme sample weights:
 
 1. **Weight clipping (Winsorization)**: Truncate weights exceeding a designated threshold $M$:
    $$
@@ -160,4 +165,5 @@ To balance the bias-variance trade-off, practical machine learning systems regul
    $$
    \tilde{w}_i = n \cdot \frac{w_i}{\sum_{j=1}^n w_j} \implies \sum_{i=1}^n \tilde{w}_i = n
    $$
-   This prevents sample weighting from altering effective learning rates in gradient-based optimizers.
+   This prevents sample weighting from altering effective <Gloss name="learning-rate">learning rates</Gloss> in
+   gradient-based optimizers.

@@ -126,7 +126,8 @@ $$
 The proof is by induction. Write $m = k + k_0$ and assume $D_k \le \nu/m$. Then
 $D_{k+1} \le (1 - 2/m)\nu/m + 4\sigma^2/(\mu^2 m^2) \le \nu(m - 1)/m^2 \le \nu/(m + 1)$, using $4\sigma^2/\mu^2 \le \nu$
 and $(m - 1)(m + 1) \le m^2$ <Cite id="bottou2018" />. The rate $O(\sigma^2/(\mu^2 k))$ is optimal for stochastic
-first-order methods on strongly convex problems <Cite id="nemirovski2009" />.
+<NoteLink to="first-order-methods">first-order methods</NoteLink> on strongly convex problems
+<Cite id="nemirovski2009" />.
 
 A step $c/k$ with $c$ below $1/(2\mu)$ can slow convergence to $O(k^{-2c\mu})$, far
 slower than $1/k$. Underestimating $\mu$ is safe; overestimating it is not.
@@ -150,7 +151,8 @@ $$
 
 from the <NoteLink to="mean-value-theorem">descent lemma</NoteLink> and unbiasedness <Cite id="bottou2018" />. With
 $\eta \propto 1/\sqrt K$ the average squared gradient norm falls like $1/\sqrt K$. This guarantees approximate
-stationarity, not a minimum. The theory of neural network training rests on this bound and on empirical findings.
+stationarity, not a minimum. The theory of <NoteLink to="training-deep-networks">neural network training</NoteLink>
+rests on this bound and on empirical findings.
 
 ## Worked example
 

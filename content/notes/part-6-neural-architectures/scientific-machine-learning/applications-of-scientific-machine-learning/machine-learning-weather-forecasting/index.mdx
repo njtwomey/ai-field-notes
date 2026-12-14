@@ -96,7 +96,7 @@ depends on its absolute latitude and pressure level; the authors call this an Ea
 Pangu-Weather trains four separate models with steps of 1, 3, 6 and 24 hours. A 7-day forecast uses the 24-hour model 7
 times instead of the 6-hour model 28 times, and fewer steps accumulate less error.
 
-**FourCastNet** is a <Gloss name="vit">vision transformer</Gloss> whose token mixing
+**FourCastNet** is a <Gloss name="vit">vision transformer</Gloss> whose <NoteLink to="mlp-mixer">token mixing</NoteLink>
 is a <NoteLink to="fourier-neural-operator">Fourier neural operator</NoteLink> layer: the patch tokens are Fourier
 transformed over the grid, each frequency is processed by a small shared network, and the result is transformed back
 <Cite id="pathak2022fourcastnet" />. One such layer couples every pair of points on the globe. A

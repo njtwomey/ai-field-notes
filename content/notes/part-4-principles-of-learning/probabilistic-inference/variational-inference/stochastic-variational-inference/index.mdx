@@ -14,9 +14,9 @@ updated: 2026-09-27
 <Definition>
 Stochastic <Gloss name="vi">variational inference</Gloss> (SVI) maximises the <Gloss name="elbo">evidence lower
 bound</Gloss> (ELBO) of a model with global latent variables $\betavec$ and local latent variables $\zvec_n$, one per
-data point, by stochastic optimisation. Each step samples a data point or a minibatch, fits its local variational
-parameters, forms the value $\hat\lambdavec$ that the global variational parameters would take if the whole dataset were
-copies of the sample, and moves the current parameters towards it:
+data point, by <NoteLink to="stochastic-optimisation">stochastic optimisation</NoteLink>. Each step samples a data point
+or a minibatch, fits its local variational parameters, forms the value $\hat\lambdavec$ that the global variational
+parameters would take if the whole dataset were copies of the sample, and moves the current parameters towards it:
 
 $$
 \lambdavec \leftarrow (1 - \rho_t)\,\lambdavec + \rho_t\,\hat\lambdavec.
@@ -53,8 +53,9 @@ $$
 
 where $\alphavec$ is the natural parameter of a <NoteLink to="conjugate-priors">conjugate prior</NoteLink> and $\tvec_n$
 is the contribution of data point $n$. The local complete conditionals are also in exponential families. Mixture models,
-<Gloss name="hmm">hidden Markov models</Gloss>, topic models such as <Gloss name="latent-dirichlet-allocation">latent
-Dirichlet allocation</Gloss> <Cite id="blei2003" />, and many hierarchical regressions have this form.
+<Gloss name="hmm">hidden Markov models</Gloss>, <NoteLink to="topic-models">topic models</NoteLink> such as
+<Gloss name="latent-dirichlet-allocation">latent Dirichlet allocation</Gloss> <Cite id="blei2003" />, and many
+hierarchical regressions have this form.
 
 The variational family is mean field, with $q(\betavec \mid \lambdavec)$ in the same family as the complete conditional
 and natural parameter $\lambdavec$. The coordinate-ascent update of the global factor is

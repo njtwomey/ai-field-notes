@@ -238,7 +238,8 @@ token up exactly beyond the window.
 - **Windows hide recall failures.** A model whose attention is all windowed passes short-context benchmarks and
   passkey tests, which a recurrent state can carry, and fails exact lookup of many facts beyond the window.
 - **Two kinds of kernels.** Training and serving need efficient implementations of both layer types, and the two have
-  different parallelisation and caching schemes. Prefix caching and <NoteLink to="speculative-decoding">speculative
-  decoding</NoteLink> must save and restore recurrent states as well as KV caches.
+  different parallelisation and caching schemes. <NoteLink to="paged-attention">Prefix caching</NoteLink> and
+  <NoteLink to="speculative-decoding">speculative decoding</NoteLink> must save and restore recurrent states as well as
+  KV caches.
 - **Comparisons at unequal budgets.** Hybrids are often compared with transformers trained on fewer tokens or with a
   different data mix; the controlled 8B study is the cleaner comparison <Cite id="waleffe2024" />.

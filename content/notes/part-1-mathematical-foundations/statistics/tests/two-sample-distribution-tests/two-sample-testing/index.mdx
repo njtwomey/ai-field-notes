@@ -28,10 +28,10 @@ distributions can share a mean and differ in their spread, their shape, or, in m
 dependence between coordinates. A t-test sees none of these. A test of distributions compares the samples as wholes,
 so any difference, of any kind, eventually shows.
 
-The figure draws a sample from $\Gauss(0, 1)$ and a sample from an alternative that differs by a mean shift, a
-change of spread, or a change of shape that keeps the mean at 0 and the variance at 1. The readouts give the
-<NoteLink to="p-value">p-value</NoteLink> of six tests on the same two samples. Only the tests of whole
-distributions reject the change of shape.
+The figure draws a sample from $\Gauss(0, 1)$ and a sample from an alternative that differs by a
+mean shift, a change of spread, or a change of shape that keeps the mean at 0 and
+the variance at 1. The readouts give the <NoteLink to="p-value">p-value</NoteLink> of six tests on the same two samples.
+Only the tests of whole distributions reject the change of shape.
 
 <ShiftKinds />
 
@@ -78,8 +78,8 @@ ratio</NoteLink> estimated between the samples answers the next question: where 
 ## Assumptions
 
 - **<NoteLink to="independence">Independence</NoteLink>.** The points within each sample are independent, and the
-  samples are independent of each other. Autocorrelated data, such as time series, break the exchangeability that
-  permutation relies on and inflate the <Gloss name="fpr">false-positive rate</Gloss>.
+  samples are independent of each other. Autocorrelated data, such as <NoteLink to="time-series">time series</NoteLink>,
+  break the exchangeability that permutation relies on and inflate the <Gloss name="fpr">false-positive rate</Gloss>.
 - **Identical distribution within each sample.** A sample that mixes several sources tests the mixture.
 
 ## Pitfalls

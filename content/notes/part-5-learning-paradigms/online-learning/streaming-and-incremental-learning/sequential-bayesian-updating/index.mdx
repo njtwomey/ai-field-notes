@@ -86,11 +86,11 @@ $\nabla A(\etavec) = \expect_q[\svec]$ for an exponential family. The minimiser 
 $\expect_q[\svec] = \expect_{\hat p_t}[\svec]$. For a Gaussian $q$, ADF matches the mean and covariance of the tilted
 distribution <Cite id="opper1998" /> <Cite id="minka2001" />.
 
-**Probit regression.** Let $q_{t-1} = \Gauss(\mvec, \Smat)$ and $p(y \mid \thetavec) = \Phi(y\,\thetavec^\top\xvec)$
-with $y \in \set{-1, +1}$ and $\Phi$ the standard normal distribution function. The tilted distribution depends on
-$\thetavec$ only through the scalar $\thetavec^\top\xvec$, whose prior is $\Gauss(\mvec^\top\xvec, s^2)$ with
-$s^2 = \xvec^\top\Smat\xvec$. Its moments have closed forms. With $z = y\,\mvec^\top\xvec/\sqrt{1 + s^2}$ and
-$r = \phi(z)/\Phi(z)$, where $\phi$ is the standard normal density,
+**<NoteLink to="binomial-and-probit-regression">Probit regression</NoteLink>.** Let $q_{t-1} = \Gauss(\mvec, \Smat)$ and
+$p(y \mid \thetavec) = \Phi(y\,\thetavec^\top\xvec)$ with $y \in \set{-1, +1}$ and $\Phi$ the standard normal
+distribution function. The tilted distribution depends on $\thetavec$ only through the scalar $\thetavec^\top\xvec$,
+whose prior is $\Gauss(\mvec^\top\xvec, s^2)$ with $s^2 = \xvec^\top\Smat\xvec$. Its moments have closed forms. With
+$z = y\,\mvec^\top\xvec/\sqrt{1 + s^2}$ and $r = \phi(z)/\Phi(z)$, where $\phi$ is the standard normal density,
 
 $$
 \mvec_{\text{new}} = \mvec + \frac{ry}{\sqrt{1 + s^2}}\Smat\xvec, \qquad

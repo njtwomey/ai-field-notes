@@ -15,10 +15,12 @@ updated: 2026-10-04
 import { PoincareDiskExplorer } from './PoincareDiskExplorer'
 
 <Definition>
-**Hyperbolic space** $\mathbb{H}^d$ is the unique complete, simply connected $d$-dimensional Riemannian manifold
-with constant negative sectional curvature $K = -1$.
+**Hyperbolic space** $\mathbb{H}^d$ is the unique complete, simply connected $d$-dimensional
+<NoteLink to="riemannian-geometry-and-manifolds">Riemannian manifold</NoteLink> with constant negative sectional
+curvature $K = -1$.
 
-In the **Poincaré ball model**, hyperbolic space is represented by the open unit ball:
+In the **Poincaré ball model**, hyperbolic space is represented by the open <NoteLink to="vector-norms">unit
+ball</NoteLink>:
 $$
 \mathbb{B}^d = \set{\xvec \in \reals^d : \norm{\xvec} < 1},
 $$
@@ -35,7 +37,8 @@ angles (**conformal**), while infinitesimal distances scale up dramatically as $
 Many real-world datasets exhibit hierarchical or power-law structure: taxonomies like WordNet, ontology graphs,
 phylogenetic trees, and organizational networks. In a regular tree with branching factor $b$:
 
-- Number of nodes at tree depth $h$: $N(h) = b^h$ (exponential growth).
+- Number of nodes at tree depth $h$: $N(h) = b^h$ (exponential
+  growth).
 - Total nodes up to depth $h$: $\frac{b^{h+1} - 1}{b - 1}$.
 
 In Euclidean space $\reals^d$, the volume of a ball of radius $r$ scales only **polynomially** with radius:
@@ -131,9 +134,10 @@ Hyperbolic geometry alters how neural embeddings represent relationships:
    5-dimensional Poincaré ball. The root (`entity`) settles near the origin $\mathbf{0}$, while specific leaves
    (`golden retriever`, `poodle`) migrate out towards the boundary $\norm{\xvec} \approx 0.99$. The norm $\norm{\xvec}$
    naturally encodes **generality** or depth, while the angular direction encodes **semantics**.
-2. **Hyperbolic Graph Neural Networks (HGCN):** Real-world networks frequently exhibit scale-free degree distributions
-   and hierarchical clustering. Graph convolution operations applied directly in hyperbolic space avoid the graph
-   distortion bottleneck typical of Euclidean embeddings <Cite id="chami2019" />.
-3. **Riemannian optimization:** Training hyperbolic parameters requires Riemannian SGD (RSGD) or Riemannian Adam. In
-   each step, the Euclidean gradient is scaled by $(1 - \norm{\thetavec}^2)^2 / 4$ and retracted back onto the ball via
-   the exponential map or Möbius addition.
+2. **Hyperbolic <Gloss name="gnn">Graph Neural Networks</Gloss> (HGCN):** Real-world networks frequently exhibit
+   scale-free degree distributions and hierarchical clustering. Graph
+   convolution operations applied directly in hyperbolic space avoid the graph distortion bottleneck typical of
+   Euclidean embeddings <Cite id="chami2019" />.
+3. **Riemannian optimization:** Training hyperbolic parameters requires Riemannian <Gloss name="sgd" /> (RSGD) or
+   Riemannian Adam. In each step, the Euclidean <NoteLink to="gradient">gradient</NoteLink> is scaled by
+   $(1 - \norm{\thetavec}^2)^2 / 4$ and retracted back onto the ball via the exponential map or Möbius addition.

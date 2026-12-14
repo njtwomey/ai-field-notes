@@ -105,9 +105,9 @@ upper-tail quantiles with the degrees of freedom swapped.
 
 ## In machine learning
 
-- **Nested linear models.** The F-test compares a <NoteLink to="linear-regression">linear regression</NoteLink> with
-  $p_0$ coefficients to a larger one with $p_1$ coefficients. With residual sums of squares $\text{RSS}_0$ and
-  $\text{RSS}_1$ on $n$ points,
+- **Nested <NoteLink to="linear-models">linear models</NoteLink>.** The F-test compares a
+  <NoteLink to="linear-regression">linear regression</NoteLink> with $p_0$ coefficients to a larger one with $p_1$
+  coefficients. With residual sums of squares $\text{RSS}_0$ and $\text{RSS}_1$ on $n$ points,
   $\dfrac{(\text{RSS}_0 - \text{RSS}_1)/(p_1 - p_0)}{\text{RSS}_1/(n - p_1)} \sim \FDist(p_1 - p_0, n - p_1)$ under the
   smaller model <Cite id="wasserman2004" />.
 - **<Gloss name="anova" /> and feature scoring.** One-way ANOVA tests whether group means differ with an F statistic.

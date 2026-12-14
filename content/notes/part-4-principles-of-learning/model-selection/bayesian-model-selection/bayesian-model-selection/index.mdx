@@ -34,7 +34,7 @@ never saw (<NoteLink to="model-selection-and-model-assessment">model selection a
 
 **The evidence and Occam's razor.** The marginal likelihood $p(\Dcal \mid \Mcal)$ averages the likelihood over the
 prior. It equals the best-fit likelihood times an Occam factor, the fraction of the prior that survives the data, so a
-flexible model pays for its flexibility without an added penalty term. The log
+flexible model pays for its flexibility without an added <NoteLink to="regularisation">penalty term</NoteLink>. The log
 evidence is also a sequential predictive score, the sum of each point's predictive density given the points before it,
 which explains its sensitivity to the prior
 (<NoteLink to="marginal-likelihood-and-bayesian-occams-razor">marginal likelihood and Bayesian Occam's
@@ -42,8 +42,9 @@ razor</NoteLink>). The ratio of two evidences is the <NoteLink to="bayes-factors
 factor</NoteLink>, and BIC is its large-sample approximation.
 
 **Empirical Bayes.** Maximising the evidence over hyperparameters, such as a prior scale, a ridge penalty, a noise level
-or kernel length-scales, sets them without held-out data and without a grid. In the normal means problem it reproduces
-the <NoteLink to="james-stein-estimator">James–Stein estimator</NoteLink>; in <NoteLink to="linear-regression">linear
+or kernel length-scales, sets them without held-out data and without a grid. In the
+<NoteLink to="sparse-bayesian-priors">normal means problem</NoteLink> it reproduces the
+<NoteLink to="james-stein-estimator">James–Stein estimator</NoteLink>; in <NoteLink to="linear-regression">linear
 regression</NoteLink> it gives MacKay's fixed-point updates; in Gaussian processes it is the standard fit. With many
 hyperparameters it becomes a training objective and can overfit
 (<NoteLink to="empirical-bayes-for-hyperparameters">empirical Bayes for hyperparameters</NoteLink>).

@@ -71,9 +71,9 @@ $$
 \qquad \text{op} \in \set{+, -, \times, \div}.
 $$
 
-Error analysis of an algorithm chains these factors. A product of $n$ numbers carries at most $n - 1$ factors
-$(1 + \delta_i)$, so its relative error is at most about $(n - 1)u$. Rounding errors of a long computation usually
-partly cancel, so the typical error grows more like $\sqrt n\,u$.
+Error analysis of an algorithm chains these factors. A product of $n$ numbers
+carries at most $n - 1$ factors $(1 + \delta_i)$, so its relative error is at most about $(n - 1)u$. Rounding errors of
+a long computation usually partly cancel, so the typical error grows more like $\sqrt n\,u$.
 
 **Decimal fractions are not exact.** The number $0.1$ has the infinite binary expansion $0.000110011001\dots_2$. The
 nearest double is $0.1000000000000000055511\dots$, and $0.1 + 0.2$ evaluates to $0.30000000000000004$, which is not the

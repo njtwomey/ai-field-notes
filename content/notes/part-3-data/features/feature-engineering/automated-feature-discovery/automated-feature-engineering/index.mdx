@@ -81,10 +81,11 @@ Exhaustive expansion becomes infeasible beyond depth two. Guided methods avoid e
 
 ### Learned against engineered features
 
-A neural network learns its own features from raw inputs; representation learning replaces feature engineering for
-images, audio and text <Cite id="bengio2013" />. On tables, tree ensembles on engineered features remain strong against
-networks trained end to end <Cite id="grinsztajn2022" />, which keeps automated generation useful. For relational data,
-graph networks trained on the table graph learn aggregations end to end <Cite id="fey2024" />.
+A neural network learns its own features from raw inputs; <NoteLink to="representation-learning">representation
+learning</NoteLink> replaces feature engineering for images, audio and text <Cite id="bengio2013" />. On tables, tree
+ensembles on engineered features remain strong against networks trained end to end <Cite id="grinsztajn2022" />, which
+keeps automated generation useful. For relational data, graph networks trained on the table graph learn aggregations end
+to end <Cite id="fey2024" />.
 
 ## More candidates than rows
 
@@ -130,6 +131,7 @@ out of the search, and more candidates demand more rows or more shrinkage.
 - **Undefined values.** Ratios divide by zero and logarithms of negative values are undefined; the generator must guard
   them consistently in training and in production.
 - **Redundant features.** Generated sets contain many near-copies, such as $x_1 x_2$ and $x_1 x_2 + x_1$. They inflate
-  the set without adding information and destabilise feature importances.
+  the set without adding information and destabilise <NoteLink to="feature-importance-measures">feature
+  importances</NoteLink>.
 - **Features that cannot be served.** A feature that is cheap to compute in a batch over history may be impossible to
   compute within the latency budget at prediction time; see <NoteLink to="feature-stores">feature stores</NoteLink>.

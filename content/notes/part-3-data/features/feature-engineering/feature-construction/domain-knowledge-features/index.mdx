@@ -15,8 +15,9 @@ import { DomainFeaturesExplorer } from './DomainFeaturesExplorer'
 
 <Definition>
 A **domain-knowledge feature** is an engineered transformation $\phi(\mathbf{x}): \mathbb{R}^D \to \mathbb{R}^M$ that
-embeds explicit scientific mechanisms, physical conservation laws, dimensional invariance, or functional inductive
-biases (such as piecewise polynomial basis expansions) directly into the feature space:
+embeds explicit scientific mechanisms, physical conservation laws, dimensional invariance, or functional
+<NoteLink to="inductive-bias">inductive biases</NoteLink> (such as piecewise polynomial
+<NoteLink to="basis-expansions">basis expansions</NoteLink>) directly into the feature space:
 
 $$
 \mathbf{z} = \phi(\mathbf{x}) = \left[\pi_1(\mathbf{x}), \pi_2(\mathbf{x}), \dots, B_1(x_j), \dots, B_K(x_j)\right]^\top.
@@ -42,13 +43,15 @@ physical or regulatory mechanisms dictate the governing equations:
   $$
 
   A linear model cannot fit this hyperbolic saturation directly. However, transforming the concentration $[S]$ into its
-  reciprocal $1/[S]$ (or using a log transform $\ln [S]$) linearises the response into the Lineweaver-Burk formulation:
+  reciprocal $1/[S]$ (or using a <NoteLink to="power-transforms">log transform</NoteLink> $\ln [S]$) linearises the
+  response into the Lineweaver-Burk formulation:
 
   $$
   \frac{1}{v} = \frac{K_m}{V_{\max}} \left(\frac{1}{[S]}\right) + \frac{1}{V_{\max}},
   $$
 
-  converting a non-linear parameter estimation problem into an exact ordinary least-squares problem.
+  converting a non-linear parameter estimation problem into an exact <Gloss name="ols">ordinary least-squares</Gloss>
+  problem.
 
 - **Geometric and structural relationships**: In spatial navigation, computing explicit Euclidean distances
   $d = \|\mathbf{p}_1 - \mathbf{p}_2\|_2$ or Manhattan norms $\|\mathbf{p}_1 - \mathbf{p}_2\|_1$ injects metric topology
@@ -71,8 +74,8 @@ one variable by another cancels extensive scaling and isolates intensive state p
 
 ## Dimensional analysis and dimensionless groups
 
-The most systematic framework for mechanistic feature construction is **dimensional analysis**, governed by the
-Buckingham $\pi$ theorem <Cite id="buckingham1914" />.
+The most systematic framework for mechanistic <NoteLink to="feature-construction">feature construction</NoteLink> is
+**dimensional analysis**, governed by the Buckingham $\pi$ theorem <Cite id="buckingham1914" />.
 
 ### The Buckingham $\pi$ theorem
 
@@ -122,9 +125,9 @@ consistency without having to infer the laws of physics from data.
 
 ## Basis expansions and spline features
 
-When an input variable exhibits a smooth, non-linear relationship with the target, standard linear models fail to
-capture curvature, while high-degree global polynomials $\phi(x) = [1, x, x^2, \dots, x^d]$ suffer from severe boundary
-oscillations (**Runge's phenomenon**).
+When an input variable exhibits a smooth, non-linear relationship with the target, standard
+<NoteLink to="linear-models">linear models</NoteLink> fail to capture curvature, while high-degree global polynomials
+$\phi(x) = [1, x, x^2, \dots, x^d]$ suffer from severe boundary oscillations (**Runge's phenomenon**).
 
 ### B-spline basis expansion
 
@@ -182,7 +185,7 @@ The interactive explorer below demonstrates the trade-off between raw linear fea
 
 2. **Multicollinearity with raw variables**: Adding both raw inputs $[x_1, x_2]$ and their ratio $x_1 / x_2$ or product
    $x_1 x_2$ introduces strong multicollinearity into linear models, inflating variance of parameter estimates. Ridge or
-   elastic net regularisation is necessary to stabilize coefficients.
+   <NoteLink to="elastic-net">elastic net</NoteLink> regularisation is necessary to stabilize coefficients.
 3. **Knot placement sensitivity**: In spline basis expansions, placing knots uniformly across a heavily skewed feature
    leaves dense data regions under-parameterised while placing too many degrees of freedom in sparse tails. Place knots
    at **empirical quantiles** of the training distribution to ensure equal observation density per spline segment.

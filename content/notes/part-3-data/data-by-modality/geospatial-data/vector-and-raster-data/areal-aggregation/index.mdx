@@ -38,13 +38,14 @@ components:
 
 The scale effect occurs when data are aggregated into progressively coarser geographic units (e.g. moving from census
 blocks $\to$ block groups $\to$ tracts $\to$ counties $\to$ states):
-- **Variance Smoothing**: Aggregation averages out local high-frequency idiosyncratic variation. If individual random
-  variable $X_i = \mu + \epsilon_i$ has variance $\sigma^2$, the sample mean over a zone of $M$ independent individuals
-  has variance $\frac{\sigma^2}{M}$.
-- **Correlation Inflation**: Because spatial autocorrelation causes neighboring individuals to share similar latent
-  regional confounders, averaging over larger spatial units progressively eliminates independent error terms. The
-  bivariate Pearson correlation coefficient $r(X, Y)$ systematically inflates toward $\pm 1.0$ as spatial scale becomes
-  coarser <Cite id="openshaw1984" />:
+- **Variance Smoothing**: Aggregation averages out local high-frequency idiosyncratic variation. If individual
+  <NoteLink to="random-variable">random variable</NoteLink> $X_i = \mu + \epsilon_i$ has variance $\sigma^2$, the sample
+  mean over a zone of $M$ independent individuals has variance $\frac{\sigma^2}{M}$.
+- **Correlation Inflation**: Because <NoteLink to="spatial-features">spatial autocorrelation</NoteLink> causes
+  neighboring individuals to share similar latent regional confounders, averaging over larger spatial units
+  progressively eliminates independent error terms. The bivariate <NoteLink to="pearson-correlation">Pearson
+  correlation</NoteLink> coefficient $r(X, Y)$ systematically inflates toward $\pm 1.0$ as spatial scale becomes coarser
+  <Cite id="openshaw1984" />:
   $$
   |r_{\text{coarse}}| \gg |r_{\text{fine}}| \gg |r_{\text{individual}}|
   $$

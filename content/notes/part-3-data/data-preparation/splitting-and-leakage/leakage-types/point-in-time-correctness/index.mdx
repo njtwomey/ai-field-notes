@@ -21,9 +21,10 @@ leakage**, creating training features that exploit future facts unavailable duri
 <Cite id="kaufman2012" />.
 </Definition>
 
-In production, models make decisions in real time using the current state of knowledge. Retrospective data pipelines,
-however, frequently query mutable operational databases where records have been updated, backfilled, or corrected months
-later, quietly contaminating historical training rows with future signals.
+In production, models make decisions in real time using the current state of knowledge. Retrospective
+data pipelines, however, frequently query mutable operational
+databases where records have been updated, backfilled, or corrected months later, quietly contaminating historical
+training rows with future signals.
 
 <PointInTimeJoinExplorer />
 
@@ -122,7 +123,8 @@ update.
 
 ## Late corrections, revisions, and backfills
 
-Lookahead bias is particularly insidious when historical records undergo official revisions:
+<NoteLink to="look-ahead-bias">Lookahead bias</NoteLink> is particularly insidious when historical records undergo
+official revisions:
 
 1. **Macroeconomic indicator revisions**: Initial quarterly GDP, employment, and inflation figures released by
    governments are preliminary estimates that are revised multiple times over the subsequent months. A quantitative
@@ -137,13 +139,13 @@ Lookahead bias is particularly insidious when historical records undergo officia
 ## Automated enforcement via feature stores
 
 Modern machine learning platforms deploy **feature stores** (such as Feast, Hopsworks, or Tecton) specifically to
-eliminate training-serving skew caused by temporal lookahead:
+eliminate <NoteLink to="data-validation">training-serving skew</NoteLink> caused by temporal lookahead:
 
 - **Dual-storage abstraction**:
   - **Online store** (e.g., Redis, DynamoDB): Stores low-latency current feature values $\mathcal{F}(t_{\text{now}})$
     for real-time inference.
-  - **Offline store** (e.g., Snowflake, BigQuery, Parquet on S3): Stores append-only immutable event logs containing
-    $(t_{\text{valid}}, t_{\text{record}})$ timestamps.
+  - **Offline store** (e.g., Snowflake, BigQuery, Parquet on S3): Stores append-only immutable
+    <NoteLink to="event-sequences">event logs</NoteLink> containing $(t_{\text{valid}}, t_{\text{record}})$ timestamps.
 - **Point-in-time extraction API**: When generating training datasets, the feature store accepts a target DataFrame
   containing `(entity_id, timestamp)` pairs and automatically executes distributed as-of joins against the immutable
   offline log, ensuring mathematical consistency between historical training features and real-time production serving.

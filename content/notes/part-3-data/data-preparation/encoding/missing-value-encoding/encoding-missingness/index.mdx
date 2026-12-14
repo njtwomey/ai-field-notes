@@ -61,7 +61,8 @@ Theory says when the indicator is needed. Imputing with a constant, such as the 
 for prediction when missingness is not informative <Cite id="josse2019" />. With a learner flexible enough, imputing and
 then regressing can be optimal for almost any imputation function and any mechanism, because a flexible enough learner
 can treat the imputed values themselves as a signal that data were missing <Cite id="lemorvan2021" />. An explicit
-indicator makes this easy for learners that are not that flexible, such as linear models.
+indicator makes this easy for learners that are not that flexible, such as <NoteLink to="linear-models">linear
+models</NoteLink>.
 
 ### Sentinel values
 
@@ -89,10 +90,11 @@ A <NoteLink to="decision-tree">decision tree</NoteLink> can treat missing values
 sending them right, or splitting on missing against not missing, and keeps whichever reduces the loss most. It performed
 well across data types and <NoteLink to="missingness-mechanisms">missingness mechanisms</NoteLink>
 <Cite id="twala2008" />, and for prediction it handles both informative and non-informative missingness
-<Cite id="josse2019" />. <Gloss name="xgboost" />'s sparsity-aware split finding learns a default direction for missing
-values at each split in the same spirit <Cite id="chen2016b" />, and other boosting libraries do the same. In the
-health-database benchmarks, boosted trees with native handling matched or beat imputation with indicators, at a much
-lower cost <Cite id="perezlebel2022" />.
+<Cite id="josse2019" />. <Gloss name="xgboost" />'s
+<NoteLink to="missing-values-and-categorical-splits-in-trees">sparsity-aware split finding</NoteLink> learns a default
+direction for missing values at each split in the same spirit <Cite id="chen2016b" />, and other boosting libraries do
+the same. In the health-database benchmarks, boosted trees with native handling matched or beat imputation with
+indicators, at a much lower cost <Cite id="perezlebel2022" />.
 
 ## Worked example
 
@@ -123,8 +125,9 @@ Learned missing tokens add one vector per feature.
 - **Indicator against native handling.** Indicators work with any model but widen the data. Trees with native
   handling need no preprocessing at all, which makes them the cheapest strong baseline for data with many gaps.
 - **Simple against elaborate imputation.** For prediction, mean or median imputation with an indicator was as good as
-  iterative or nearest-neighbour imputation in the health benchmarks, and far cheaper <Cite id="perezlebel2022" />.
-  Elaborate imputation matters more for estimation and inference than for prediction.
+  iterative or <NoteLink to="single-imputation">nearest-neighbour imputation</NoteLink> in the health benchmarks, and
+  far cheaper <Cite id="perezlebel2022" />. Elaborate imputation matters more for estimation and inference than for
+  prediction.
 - **Using missingness against relying on it.** A model that learns from $m_j$ depends on the process that creates the
   gaps. If that process changes, so does the meaning of the indicator.
 

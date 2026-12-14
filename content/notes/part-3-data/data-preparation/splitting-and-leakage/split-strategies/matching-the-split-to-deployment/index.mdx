@@ -16,19 +16,19 @@ import DeploymentSplitMatcher from './DeploymentSplitMatcher';
 <Definition>
 **Matching the split to deployment** is the architectural principle dictating that a dataset's partitioning scheme must
 reflect the exact axis of novelty encountered during live deployment. If a model will encounter new time periods, new
-human subjects, or new collection sites in production, the validation and test sets must hold out those respective
-dimensions, rather than relying on uniform random sampling.
+human subjects, or new collection sites in production, the validation and <NoteLink to="test-sets">test sets</NoteLink>
+must hold out those respective dimensions, rather than relying on uniform random sampling.
 </Definition>
 
-A validation metric is an honest surrogate for production performance only if the distribution shift between training
-folds and validation folds reproduces the distribution shift between historical training data and live deployment data
-<Cite id="kapoor2023" />.
+A validation metric is an honest surrogate for production performance only if the
+<NoteLink to="dataset-shift">distribution shift</NoteLink> between training folds and validation folds reproduces the
+distribution shift between historical training data and live deployment data <Cite id="kapoor2023" />.
 
 <DeploymentSplitMatcher />
 
 ## The fundamental axiom: The unit of novelty
 
-Standard random sampling assumes observations are independent and identically distributed
+Standard random sampling assumes observations are <Gloss name="iid">independent and identically distributed</Gloss>
 ($X_i \stackrel{\text{i.i.d.}}{\sim} \mathbb{P}$). In enterprise and scientific applications, however, observations are
 almost always clustered across time, individuals, devices, or geographic collection sites.
 
@@ -38,7 +38,7 @@ will deployment data be new?**
 | Deployment Context | Unit of Novelty | Required Partitioning Strategy | Flawed Common Alternative |
 | :--- | :--- | :--- | :--- |
 | **Forecasting & Churn** | Future time window ($t > T_{\text{train}}$) | Temporal cut-off split | Uniform random row split |
-| **Clinical Diagnosis** | Unseen patients | Group split on `patient_id` | Random split of images/scans |
+| **Clinical Diagnosis** | Unseen patients | <NoteLink to="train-validation-and-test-splits">Group split</NoteLink> on `patient_id` | Random split of images/scans |
 | **Multi-Hospital Rollout** | Unseen clinics / scanners | Leave-One-Site-Out (by hospital) | Stratified split pooling all sites |
 | **Speaker Recognition** | Novel speakers | Group split on `speaker_id` | Splitting utterances randomly |
 | **Fleet Predictive Maintenance** | Future time on known turbines | Within-entity chronological split | Group split omitting known machines |
@@ -80,10 +80,10 @@ Even when patients are cleanly grouped, models can fail to generalize if deploye
 environments.
 
 In a landmark multi-center study on deep learning for pneumonia detection on chest radiographs, John Zech et al.
-<Cite id="zech2018" /> showed that convolutional networks trained on data pooled across multiple hospitals achieved high
-in-sample and cross-validated AUC ($0.93$) by inadvertently detecting hospital-specific radiopaque metal markers,
-scanner manufacturers, and department wordings (portable bedside scanners are used predominantly for bedridden ICU
-patients who have an intrinsically higher pneumonia rate).
+<Cite id="zech2018" /> showed that <NoteLink to="convolutional-networks">convolutional networks</NoteLink> trained on
+data pooled across multiple hospitals achieved high in-sample and cross-validated AUC ($0.93$) by inadvertently
+detecting hospital-specific radiopaque metal markers, scanner manufacturers, and department wordings (portable bedside
+scanners are used predominantly for bedridden ICU patients who have an intrinsically higher pneumonia rate).
 
 When the model was evaluated on radiographs from an external, unseen hospital system, performance dropped precipitously
 to $0.65$. When models are targeted for multi-site deployment, validation sets must evaluate **unseen hospital systems
@@ -110,9 +110,9 @@ A common source of confusion is whether to split across entities or within entit
 ## Pitfalls and warning signs
 
 1. **The "too-good-to-be-true" validation metric**: When an unstructured model (such as a deep network on audio, sensor
-   time series, or medical scans) achieves $98\%+$ validation accuracy on a complex biological or behavioral
-   classification problem, it is almost certainly exploiting entity or site leakage rather than the stated task
-   <Cite id="kapoor2023" />.
+   <NoteLink to="time-series">time series</NoteLink>, or medical scans) achieves $98\%+$ validation accuracy on a
+   complex biological or behavioral classification problem, it is almost certainly exploiting entity or site leakage
+   rather than the stated task <Cite id="kapoor2023" />.
 2. **Ignored cluster dependencies**: Treating multiple records from the same user as independent statistical samples
    severely underestimates the variance of generalization performance, giving false confidence in brittle models.
 3. **Mismatched evaluation protocols**: Selecting a model based on random cross-validation scores when production

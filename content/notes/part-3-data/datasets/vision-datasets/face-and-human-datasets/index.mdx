@@ -12,11 +12,12 @@ updated: 2026-10-12
 ---
 
 <Definition>
-**Face and human datasets** are specialized computer vision benchmark collections capturing human biometrics, anatomical
-facial landmarks, facial attribute annotations, generative portrait distributions, and 2D/3D articulated skeletal
-kinematic chains. They evaluate facial identification, attribute classification, generative synthesis, and human pose
-estimation, while serving as focal points for algorithmic privacy, unconsented scraping, and demographic intersectional
-bias audits <Cite id="huang2008lfw, liu2015celeba, buolamwini2018" />.
+**Face and human datasets** are specialized <NoteLink to="computer-vision">computer vision</NoteLink> benchmark
+collections capturing human biometrics, anatomical facial landmarks, facial attribute annotations, generative portrait
+distributions, and 2D/3D articulated skeletal kinematic chains. They evaluate facial identification, attribute
+classification, generative synthesis, and human pose estimation, while serving as focal points for algorithmic privacy,
+unconsented scraping, and demographic intersectional bias audits
+<Cite id="huang2008lfw, liu2015celeba, buolamwini2018" />.
 </Definition>
 
 Modeling human subjects presents unique geometric challenges (articulated kinematics, self-occlusion, deformable soft
@@ -29,13 +30,13 @@ demographic representation equity).
 
 Human-centric visual benchmarks formalize several distinct evaluation settings:
 1. **Face Verification and Identification (1:1 and 1:N)**: Determining whether two disparate unconstrained images depict
-   the same person ($P(\text{same}) = 1$), evaluated via Receiver Operating Characteristic (ROC) at low False Accept
-   Rates ($\text{FAR} \le 10^{-4}$) <Cite id="huang2008lfw" />.
+   the same person ($P(\text{same}) = 1$), evaluated via <Gloss name="roc">Receiver Operating Characteristic
+   (ROC)</Gloss> at low False Accept Rates ($\text{FAR} \le 10^{-4}$) <Cite id="huang2008lfw" />.
 2. **Facial Attribute Classification**: Multi-label binary classification across 40 phenotypic attributes (e.g.
    *smiling*, *eyeglasses*, *young*, *heavy makeup*) <Cite id="liu2015celeba" />.
-3. **High-Fidelity Generative Modeling**: Synthesizing diverse, photorealistic human faces evaluated via Fréchet
-   Inception Distance (FID) and Precision/Recall metrics on $1024 \times 1024$ natural portraits (FFHQ)
-   <Cite id="karras2019stylegan" />.
+3. **High-Fidelity Generative Modeling**: Synthesizing diverse, photorealistic human faces evaluated via
+   <Gloss name="fid">Fréchet Inception Distance (FID)</Gloss> and Precision/Recall metrics on $1024 \times 1024$ natural
+   portraits (FFHQ) <Cite id="karras2019stylegan" />.
 4. **2D and 3D Human Pose Estimation**: Localizing anatomical skeletal keypoints (shoulders, elbows, wrists, hips,
    knees, ankles) measured by **PCK** (Percentage of Correct Keypoints) and **MPJPE** (Mean Per Joint Position Error in
    millimeters).
@@ -71,12 +72,14 @@ Introduced by Huang et al. <Cite id="huang2008lfw" /> at UMASS Amherst:
 Developed by Liu et al. <Cite id="liu2015celeba" /> from the Chinese University of Hong Kong:
 - **Rich Annotations**: 202,599 face images annotated with 40 binary facial attributes (*Arched Eyebrows*, *Bags Under
   Eyes*, *Bald*, *Bangs*, *Goatee*, *Pale Skin*, *Pointy Nose*, etc.) alongside 5 landmark locations.
-- **Role in Generative Modeling**: The standard training ground for conditional GANs, variational autoencoders (VAEs),
-  and latent space editing (e.g. manipulating age, gender expression, and hair color via latent vector arithmetic).
+- **Role in Generative Modeling**: The standard training ground for
+  <NoteLink to="conditional-generative-adversarial-network">conditional GANs</NoteLink>, <Gloss name="vae">variational
+  autoencoders (VAEs)</Gloss>, and latent space editing (e.g. manipulating age, gender expression, and hair color via
+  latent vector arithmetic).
 
 ### FFHQ: Flickr-Faces-HQ (2019)
 
-Curated by NVIDIA researchers alongside StyleGAN <Cite id="karras2019stylegan" />:
+Curated by NVIDIA researchers alongside <NoteLink to="stylegan">StyleGAN</NoteLink> <Cite id="karras2019stylegan" />:
 - **High Visual Fidelity**: 70,000 images crawled from Flickr under permissive licenses, automatically cropped and
   aligned at $1024 \times 1024$ resolution.
 - **Representation Diversity**: Designed to offer wider diversity in age (infants to elderly), ethnicity, image
@@ -103,7 +106,7 @@ Created by Ionescu et al. (2014):
 - **High-Resolution Generative Synthesis**:
   - FFHQ (1024x1024 aligned photorealistic portraits)
 - **2D Articulated In-the-Wild Pose**:
-  - MPII Human Pose / COCO Keypoints
+  - MPII Human Pose / <Gloss name="coco" /> Keypoints
 - **3D Metric Skeletal Kinematics**:
   - Human3.6M (Calibrated multi-view optical MoCap)
 

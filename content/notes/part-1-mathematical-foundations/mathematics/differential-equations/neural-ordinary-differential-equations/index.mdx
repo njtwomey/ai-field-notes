@@ -206,10 +206,10 @@ trajectory crossing directly.
 
 ## Training without simulation
 
-Maximum-likelihood training of a continuous flow solves an ODE for every example at every step. **Flow matching** avoids
-this <Cite id="lipman2023" />. It chooses a path of densities $p_t$ from noise to data and a velocity field $\uvec_t$
-that carries it, meaning that $p_t$ and $\uvec_t$ satisfy the
-<NoteLink to="transport-and-continuity-equations">continuity equation</NoteLink>. It then fits
+Maximum-likelihood training of a continuous flow solves an ODE for every example at every step.
+**<NoteLink to="flow-matching">Flow matching</NoteLink>** avoids this <Cite id="lipman2023" />. It chooses a path of
+densities $p_t$ from noise to data and a velocity field $\uvec_t$ that carries it, meaning that $p_t$ and $\uvec_t$
+satisfy the <NoteLink to="transport-and-continuity-equations">continuity equation</NoteLink>. It then fits
 $\fvec_{\thetavec}(\xvec, t) \approx \uvec_t(\xvec)$ by regression. Sampling still solves the learned ODE, but training
 needs no solver. The <NoteLink to="probability-flow-ode">probability flow ODE</NoteLink> of a
 <NoteLink to="score-based-generative-models">score-based diffusion model</NoteLink> is a continuous normalising flow of

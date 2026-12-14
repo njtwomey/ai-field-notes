@@ -205,9 +205,10 @@ Bartlett, Williamson and Anthony extended SRM to such data-dependent hierarchies
 - **A loose bound picks too simple a model.** The penalty is a worst-case bound, often several times larger than the
   real gap. Minimising it favours small classes. Hold-out estimates and data-dependent penalties, such as the empirical
   Rademacher complexity, select better in practice <Cite id="bartlett2002model" />.
-- **SRM is not AIC or BIC.** <NoteLink to="information-criteria">Information criteria</NoteLink> estimate an expected
-  out-of-sample log-likelihood or a marginal likelihood for large samples. The SRM penalty is a high-probability bound
-  that holds for every sample size and every distribution.
+- **SRM is not <Gloss name="aic" /> or <Gloss name="bic" />.** <NoteLink to="information-criteria">Information
+  criteria</NoteLink> estimate an expected out-of-sample log-likelihood or a
+  <NoteLink to="marginal-likelihood-and-bayesian-occams-razor">marginal likelihood</NoteLink> for large samples. The SRM
+  penalty is a high-probability bound that holds for every sample size and every distribution.
 - **Many classes are cheap, but not free.** The term $\ln(1/\pi_k)$ grows slowly, so SRM over a long sequence of
   classes costs little. A structure with very many classes of similar capacity spreads the weight thinly, so each class
   carries a larger term $\ln(1/\pi_k)$ without a smaller capacity term.

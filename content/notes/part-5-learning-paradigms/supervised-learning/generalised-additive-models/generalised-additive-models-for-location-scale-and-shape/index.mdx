@@ -61,10 +61,11 @@ $$
 Rigby and Stasinopoulos's **RS algorithm** cycles over the parameters. It updates the predictor $\eta_k$ of one
 parameter by <NoteLink to="penalised-iteratively-reweighted-least-squares">penalised iteratively reweighted least
 squares (IRLS)</NoteLink> with the others held fixed, then moves to the next, until the global deviance
-$\mathrm{GD} = -2\ell$ stops changing <Cite id="rigby2005" />. Each inner step is an ordinary penalised weighted
-least-squares fit, so any smoother that a GAM can use works for any parameter. The step for $\theta_k$ needs only the
-family's score $\partial\ell_i/\partial\theta_{ik}$ and expected second derivative
-$\expect[\partial^2\ell_i/\partial\theta_{ik}^2]$. The cross derivatives between parameters are not used.
+$\mathrm{GD} = -2\ell$ stops changing <Cite id="rigby2005" />. Each inner step is an ordinary penalised
+<NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit, so any smoother that a GAM can use
+works for any parameter. The step for $\theta_k$ needs only the family's score $\partial\ell_i/\partial\theta_{ik}$ and
+expected second derivative $\expect[\partial^2\ell_i/\partial\theta_{ik}^2]$. The cross derivatives between parameters
+are not used.
 
 ```text
 θ_k ← initial values; β_k ← least-squares fit of g_k(θ_k) on X_k
@@ -86,10 +87,10 @@ Here $\Hmat_k = \Xmat_k^\top\Wmat\Xmat_k + \lambda_k\Smat_k$. The update of $\la
 point of the working model's marginal likelihood, in which $\betavec_k$ has a Gaussian prior with precision
 $\lambda_k\Smat_k$ <Cite id="wood2017fellner" />. This local maximum-likelihood step is optional; without it $\lambda_k$
 stays fixed. At fixed $\lambda$ every accepted step lowers the penalised deviance, so the penalised deviance never rises
-from one cycle to the next. The effective degrees of freedom of $\theta_k$ are
-$\operatorname{tr}(\Hmat_k^{-1}\Xmat_k^\top\Wmat\Xmat_k)$. The generalised Akaike information criterion
-$\mathrm{GAIC}(\kappa) = \mathrm{GD} + \kappa\,\mathrm{df}$ uses their sum over the parameters as $\mathrm{df}$;
-$\kappa = 2$ gives the AIC.
+from one cycle to the next. The <NoteLink to="effective-degrees-of-freedom">effective degrees of freedom</NoteLink> of
+$\theta_k$ are $\operatorname{tr}(\Hmat_k^{-1}\Xmat_k^\top\Wmat\Xmat_k)$. The generalised <Gloss name="aic">Akaike
+information criterion</Gloss> $\mathrm{GAIC}(\kappa) = \mathrm{GD} + \kappa\,\mathrm{df}$ uses their sum over the
+parameters as $\mathrm{df}$; $\kappa = 2$ gives the AIC.
 
 **Worked example: a Gaussian location-scale model.** Let $y_i \sim \Gauss(\mu_i, \sigma_i^2)$ with $\eta_{i1} = \mu_i$
 and $\eta_{i2} = \log\sigma_i$. With $r_i = y_i - \mu_i$, the log-likelihood of one observation is
@@ -116,13 +117,14 @@ with $r_i = 0.5$ has $z_{i2} = (0.25 - 1)/2 = -0.375$ and pulls it down. The alg
 
 ## Worked example: growth centiles
 
-A growth reference chart gives the centiles of a body measurement as smooth functions of age. The synthetic data in the
-figure hold 1000 measurements at ages uniform on $[0, 18]$ years, drawn from a Box–Cox Cole–Green (BCCG) law. In BCCG,
-$z = ((y/\mu)^\nu - 1)/(\nu\sigma)$ is standard normal (truncated so that $y > 0$). Then $\mu$ is the median, $\sigma$
-is close to the coefficient of variation and $\nu$ is the Box–Cox power that makes $y$ symmetric. This is the LMS
-method of growth charts <Cite id="cole1992" />. The true $\sigma$ rises from 0.10 to 0.18 with age, and the true $\nu$
-falls from 1 (symmetric) to $-1$ (right-skewed). Each parameter that gets a smooth has a P-spline with 12 basis
-functions and $\lambda$ chosen by local maximum likelihood. The other parameters are constants.
+A growth reference chart gives the centiles of a body measurement as smooth functions of age. The
+<NoteLink to="synthetic-data">synthetic data</NoteLink> in the figure hold 1000 measurements at ages uniform on
+$[0, 18]$ years, drawn from a Box–Cox Cole–Green (BCCG) law. In BCCG, $z = ((y/\mu)^\nu - 1)/(\nu\sigma)$ is standard
+normal (truncated so that $y > 0$). Then $\mu$ is the median, $\sigma$ is close to the coefficient of variation and
+$\nu$ is the Box–Cox power that makes $y$ symmetric. This is the LMS method of growth charts
+<Cite id="cole1992" />. The true $\sigma$ rises from 0.10 to 0.18 with age, and the true $\nu$ falls from 1 (symmetric)
+to $-1$ (right-skewed). Each parameter that gets a smooth has a P-spline with 12 <NoteLink to="basis-expansions">basis
+functions</NoteLink> and $\lambda$ chosen by local maximum likelihood. The other parameters are constants.
 
 <GamlssFit />
 

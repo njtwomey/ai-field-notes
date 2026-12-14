@@ -71,10 +71,11 @@ provided $\pi(k_d) > 0$ for every relevant document. Averaging over queries, $\e
 The loss $\ell(S(x), d)$ is evaluated at the new ranker's positions, but the weight uses the logged position, which is
 where the click was generated <Cite id="joachims2017ultr" />.
 
-This is the Horvitz–Thompson estimator of survey sampling: each sampled unit is weighted by the inverse of its
-inclusion probability <Cite id="horvitz1952" />. It is also <NoteLink to="importance-sampling">importance
-sampling</NoteLink>: data come from the logging distribution $\pi_0$ and the target is an expectation under another,
-$\expect_{\pi_t}[\ell] = \expect_{\pi_0}[(\pi_t/\pi_0)\ell]$, here with a target in which every document is examined.
+This is the <NoteLink to="reweighting-biased-samples">Horvitz–Thompson estimator</NoteLink> of survey sampling: each
+sampled unit is weighted by the inverse of its inclusion probability <Cite id="horvitz1952" />. It is also
+<NoteLink to="importance-sampling">importance sampling</NoteLink>: data come from the logging distribution $\pi_0$ and
+the target is an expectation under another, $\expect_{\pi_t}[\ell] = \expect_{\pi_0}[(\pi_t/\pi_0)\ell]$, here with a
+target in which every document is examined.
 
 <IpsClicks />
 

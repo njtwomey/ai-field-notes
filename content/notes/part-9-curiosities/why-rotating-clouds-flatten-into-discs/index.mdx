@@ -216,9 +216,9 @@ they conserve $\Lvec$ exactly. A drag towards the neighbours' full mean velocity
 not: on each pair it exerts the torque $(\rvec_i - \rvec_j) \times \gamma (\vvec_j - \vvec_i)$, which is not zero when
 neighbours shear past each other.
 
-The run integrates the equations of motion with the classical fourth-order Runge–Kutta method. The neighbour pairs are
-found with a $k$-d tree every 4 steps and held fixed within each step, so every stage of the method sees torque-free
-drag. Three diagnostics follow the run:
+The run integrates the equations of motion with the <Gloss name="rk4">classical fourth-order Runge–Kutta method</Gloss>.
+The neighbour pairs are found with a $k$-d tree every 4 steps and held fixed within each step, so every stage of the
+method sees torque-free drag. Three diagnostics follow the run:
 
 - the energy per particle, $E = \frac1n \sum_i \big(\tfrac12 \norm{\vvec_i}^2 + \Phi(r_i)\big)$;
 - the angular momentum per particle, $\Lvec / n = \frac1n \sum_i \rvec_i \times \vvec_i$;

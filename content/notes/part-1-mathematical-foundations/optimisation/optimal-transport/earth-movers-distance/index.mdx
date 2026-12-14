@@ -59,8 +59,9 @@ linear. So the EMD is a <NoteLink to="linear-programming">linear program</NoteLi
   problem is the assignment problem solved by the Hungarian algorithm <Cite id="kuhn1955" />.
 
 The EMD is a metric on histograms of equal mass whenever the ground distance is a metric. Symmetry holds because
-$\Pmat^\top$ is a plan from $\bvec$ to $\avec$ with the same cost. The triangle inequality is proved by composing plans
-(see <NoteLink to="wasserstein-distances">Wasserstein distances</NoteLink>).
+$\Pmat^\top$ is a plan from $\bvec$ to $\avec$ with the same cost. The
+<NoteLink to="metric-spaces-and-geodesics">triangle inequality</NoteLink> is proved by composing plans (see
+<NoteLink to="wasserstein-distances">Wasserstein distances</NoteLink>).
 
 ## One dimension: the area between the CDFs
 
@@ -152,5 +153,5 @@ bijection, so it penalises unequal density, at the price of solving an assignmen
 - **Sample estimates in high dimension.** The EMD between two samples of size $N$ from the same $d$-dimensional
   distribution shrinks only like $N^{-1/d}$ <Cite id="fournier2015" />, so it is a biased, slow-converging estimate of
   the population value.
-- **The name.** Signal processing uses EMD for <Gloss name="empirical-mode-decomposition">empirical mode
-  decomposition</Gloss>, which is unrelated.
+- **The name.** <NoteLink to="signal-processing">Signal processing</NoteLink> uses EMD for
+  <Gloss name="empirical-mode-decomposition">empirical mode decomposition</Gloss>, which is unrelated.

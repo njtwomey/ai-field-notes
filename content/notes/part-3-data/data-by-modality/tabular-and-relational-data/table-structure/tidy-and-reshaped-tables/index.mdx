@@ -14,18 +14,20 @@ updated: 2026-10-12
 import { TidyAndReshapedTablesVisualizer } from './TidyAndReshapedTablesVisualizer'
 
 <Definition>
-**Tidy and reshaped tables** define the structural organization of tabular datasets for statistical analysis and machine
-learning. In **tidy data**, each variable forms a column, each observation forms a row, and each observational unit
-forms a table. Reshaping between **wide layouts** (spreading repeated episodes across horizontal feature columns) and
-**long layouts** (stacking episodes vertically across rows) fundamentally alters the dataset's **unit of observation**,
-changing how models compute loss and how evaluation splits must be partitioned.
+**Tidy and reshaped tables** define the structural organization of tabular
+datasets for statistical analysis and machine learning. In **tidy data**, each variable forms a column, each
+observation forms a row, and each observational unit forms a table. Reshaping between **wide layouts** (spreading
+repeated episodes across horizontal feature columns) and **long layouts** (stacking episodes vertically across rows)
+fundamentally alters the dataset's **<NoteLink to="data-setups">unit of observation</NoteLink>**, changing how models
+compute loss and how evaluation splits must be partitioned.
 </Definition>
 
-Before features can be fed into an algorithm, raw tabular data must be structured into an operational matrix. Tables
-extracted from spreadsheets, relational databases, or transactional logs frequently violate statistical grammar: column
-headers represent variable values (such as calendar years), single columns pack multiple concatenated attributes, and
-multiple observational units are conflated into monolithic tables. Reshaping tables via pivots and melts aligns data
-structure with model architectures, but improper reshaping introduces severe structural sparsity and evaluation leakage
+Before features can be fed into an algorithm, raw <NoteLink to="tabular-data">tabular data</NoteLink> must be structured
+into an operational matrix. Tables extracted from spreadsheets, <NoteLink to="multi-table-data">relational
+databases</NoteLink>, or transactional logs frequently violate statistical grammar: column headers represent variable
+values (such as calendar years), single columns pack multiple concatenated attributes, and multiple observational units
+are conflated into monolithic tables. Reshaping tables via pivots and melts aligns data structure with model
+architectures, but improper reshaping introduces severe structural sparsity and evaluation leakage
 <Cite id="wickham2014tidy, codd1970relational" />.
 
 <TidyAndReshapedTablesVisualizer />
@@ -33,8 +35,8 @@ structure with model architectures, but improper reshaping introduces severe str
 ## Tidy data
 
 Hadley Wickham formalized the statistical principles of **Tidy Data**, linking Edgar F. Codd's relational database
-normalization (3rd Normal Form) directly to exploratory analysis and machine learning workflows
-<Cite id="wickham2014tidy, codd1970relational" />:
+normalization (3rd Normal Form) directly to <NoteLink to="exploration-and-discovery">exploratory analysis</NoteLink> and
+machine learning workflows <Cite id="wickham2014tidy, codd1970relational" />:
 
 1. **Each variable forms a column**: A variable represents all measurements of an underlying physical or operational
    attribute (e.g. height, temperature, transaction amount).
@@ -71,14 +73,14 @@ The primary structural decision in tabular machine learning is choosing between 
 | **Row Count** | Small ($N_{\text{entities}}$) | Large ($N_{\text{entities}} \times T_{\text{periods}}$) |
 | **Column Count** | Large (Repeated features across time: $D \cdot T$) | Compact (`entity_id`, `period_t`, `metric_name`, `value`) |
 | **Missing Values** | Contains structural `NaN`s if periods are missing | Highly compact; unobserved periods are simply omitted |
-| **Optimal Models** | **Gradient Boosted Decision Trees (GBDT)**; tabular MLPs | **Recurrent networks (LSTM, GRU)**; sequence Transformers; panel models |
+| **Optimal Models** | **Gradient Boosted Decision Trees (GBDT)**; tabular <Gloss name="mlp" plural /> | **Recurrent networks (LSTM, GRU)**; sequence Transformers; panel models |
 
 In standard tabular tasks (such as predicting 30-day hospital readmission or loan charge-off), models predict a single
 target per entity. GBDT architectures cannot process sequential tables directly; they require **wide layouts** where
 historical episodes are collapsed into aggregated feature columns (e.g. `mean_bp_last_7d`, `max_bp_last_30d`).
 
-Conversely, deep sequence models and survival analysis architectures process **long layouts**, tracking trajectories
-over time.
+Conversely, deep <NoteLink to="sequence-models">sequence models</NoteLink> and <NoteLink to="survival-analysis">survival
+analysis</NoteLink> architectures process **long layouts**, tracking trajectories over time.
 
 ## Pivots and melts
 
@@ -106,11 +108,11 @@ categorical time keys horizontally:
 
 ### The sparse matrix explosion
 
-Pivoting on categorical keys with high cardinality (e.g. pivoting customer transactions by merchant category code or
-ICD-10 medical code) triggers a **sparse matrix explosion**. If a dataset contains 500 unique medical codes and an
-individual patient is diagnosed with an average of 3 codes, pivoting generates a 500-column table where **$99.4\%$ of
-cells are missing (`NaN`)**. Rather than unconstrained pivoting, high-cardinality keys require count-min sketches,
-embeddings, or frequency thresholding.
+Pivoting on categorical keys with <NoteLink to="high-cardinality-and-unseen-levels">high cardinality</NoteLink> (e.g.
+pivoting customer transactions by merchant category code or ICD-10 medical code) triggers a **sparse matrix explosion**.
+If a dataset contains 500 unique medical codes and an individual patient is diagnosed with an average of 3 codes,
+pivoting generates a 500-column table where **$99.4\%$ of cells are missing (`NaN`)**. Rather than unconstrained
+pivoting, high-cardinality keys require count-min sketches, embeddings, or frequency thresholding.
 
 ## What reshaping does to the row unit
 
@@ -130,7 +132,7 @@ reshaped long tables:
 | **Test Split ($20\%$)** | Patient A (Day 3) | **Severe Contamination** | Test instance shares underlying entity; performance is fraudulent |
 
 If a dataset has $T$ repeated observations per entity and undergoes an $80/20$ random row split, the probability that an
-entity has rows in **both** the training and test sets is:
+entity has rows in **both** the training and <NoteLink to="test-sets">test sets</NoteLink> is:
 
 $$
 P(\text{Leakage}) = 1 - \left( 0.8^T + 0.2^T \right)
@@ -148,12 +150,12 @@ splitting.
 2. **Conflating structural zeroes with true missingness after pivoting**: When pivoting long transactional records into
    wide feature matrices, unobserved events materialize as `NaN`s; replacing all `NaN`s with zero falsely asserts that
    missing observations (e.g. unmeasured blood pressure) were zero.
-3. **Loss of temporal sequence in wide tabular representations**: Spreading time series across wide columns (`x_t1`,
-   `x_t2`, `x_t3`) and training GBDT; trees treat these columns as unordered coordinate axes, completely discarding
-   temporal directionality and lag dynamics.
+3. **Loss of temporal sequence in wide tabular representations**: Spreading <NoteLink to="time-series">time
+   series</NoteLink> across wide columns (`x_t1`, `x_t2`, `x_t3`) and training GBDT; trees treat these columns as
+   unordered coordinate axes, completely discarding temporal directionality and lag dynamics.
 4. **Denormalization memory explosion**: Un-pivoting and joining static entity attributes (e.g. customer demographic
    vectors) into every row of a 100-million-row transaction log, causing memory footprints to explode by orders of
    magnitude.
-5. **Irregular time grid distortion**: Pivoting long time-series data with non-uniform observation timestamps into fixed
-   wide column slots without prior temporal resampling or interpolation, injecting severe temporal misalignment into
-   feature rows.
+5. **Irregular time grid distortion**: Pivoting long <NoteLink to="time-series-and-sequence-data">time-series
+   data</NoteLink> with non-uniform observation timestamps into fixed wide column slots without prior temporal
+   resampling or interpolation, injecting severe temporal misalignment into feature rows.

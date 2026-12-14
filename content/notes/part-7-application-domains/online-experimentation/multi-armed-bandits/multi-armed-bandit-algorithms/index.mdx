@@ -38,8 +38,9 @@ bound sets the smallest regret any consistent algorithm can achieve, in terms of
 then commits. <NoteLink to="epsilon-greedy" /> exploits except for a random pull with probability $\varepsilon$. Both
 are simple, and both need knowledge of the gaps to reach logarithmic regret.
 
-**Optimism under uncertainty.** The <NoteLink to="upper-confidence-bound-algorithm" /> (UCB1) pulls the arm with the
-highest upper confidence bound on its mean, so an arm is explored exactly as long as it could plausibly be the best.
+**<NoteLink to="optimistic-exploration-in-markov-decision-processes">Optimism under uncertainty</NoteLink>.** The
+<NoteLink to="upper-confidence-bound-algorithm" /> (UCB1) pulls the arm with the highest upper confidence bound on its
+mean, so an arm is explored exactly as long as it could plausibly be the best.
 <NoteLink to="kullback-leibler-upper-confidence-bound" /> (KL-UCB) uses a tighter, KL-based bound and matches the
 Lai–Robbins bound for Bernoulli rewards.
 

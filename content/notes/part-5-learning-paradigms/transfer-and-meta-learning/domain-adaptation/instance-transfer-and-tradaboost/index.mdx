@@ -124,9 +124,9 @@ weighted fit. Prediction evaluates $\lceil N/2 \rceil$ classifiers. Nothing is c
 
 ## Trade-offs
 
-- **Labels against assumptions.** TrAdaBoost needs labelled target examples; importance
-  weighting needs none but assumes covariate shift. With target labels and a source whose labelling rule
-  differs in places, TrAdaBoost is the one that can detect the difference.
+- **Labels against assumptions.** TrAdaBoost needs labelled target examples; importance weighting needs none but assumes
+  <NoteLink to="dataset-shift">covariate shift</NoteLink>. With target labels and a source whose labelling rule differs
+  in places, TrAdaBoost is the one that can detect the difference.
 - **Few target labels.** The method helps most when $m$ is small. As $m$ grows, a classifier trained on the target alone
   catches up: with 40 target labels in the figure's setting, target-only AdaBoost is ahead on average.
 - **Starting weights.** Dai et al. allow any starting weights <Cite id="dai2007tradaboost" />. Weighting every row

@@ -119,10 +119,10 @@ $$
 
 Precision is local fidelity: the share of inputs satisfying the anchor on which the model agrees with its prediction for
 $\xvec_0$. Coverage is the share of inputs the anchor applies to. The anchor method maximises coverage subject to a
-precision of at least $\tau$, typically $\tau = 0.95$. It grows conditions by beam search and estimates precision with a
-bandit algorithm that samples only as many perturbations as it needs <Cite id="ribeiro2018anchors" />. The
-<NoteLink to="anchors">anchors</NoteLink> note develops the method. <Gloss name="lime" /> answers the same local
-question with feature weights instead of conditions.
+precision of at least $\tau$, typically $\tau = 0.95$. It grows conditions by <NoteLink to="beam-search">beam
+search</NoteLink> and estimates precision with a bandit algorithm that samples only as many perturbations as it needs
+<Cite id="ribeiro2018anchors" />. The <NoteLink to="anchors">anchors</NoteLink> note develops the method.
+<Gloss name="lime" /> answers the same local question with feature weights instead of conditions.
 
 ### Explanation or replacement
 

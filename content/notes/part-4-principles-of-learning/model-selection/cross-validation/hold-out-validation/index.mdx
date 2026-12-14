@@ -159,11 +159,12 @@ the default when fitting is expensive: deep networks are tuned on a single fixed
 
 - **Pessimistic bias.** The estimate describes a model fitted to $n_\text{tr}$ points. While the learning curve is still
   falling, it overstates the error of the model refitted to all $n$.
-- **Variance from one split.** A different random split gives a different estimate. Small data make both the
-  validation noise and the split-to-split variation large. In small genomic studies with feature selection, the simple
-  split-sample estimate was seriously biased and had a larger <Gloss name="mse">mean squared error</Gloss> than
-  <Gloss name="loo" />, 10-fold cross-validation and the .632+ bootstrap <Cite id="molinaro2005" />. Averaging over many
-  random splits is <NoteLink to="repeated-and-monte-carlo-cross-validation">Monte Carlo cross-validation</NoteLink>.
+- **Variance from one split.** A different random split gives a different estimate. Small data make both the validation
+  noise and the split-to-split variation large. In small genomic studies with feature selection, the simple split-sample
+  estimate was seriously biased and had a larger <Gloss name="mse">mean squared error</Gloss> than <Gloss name="loo" />,
+  10-fold cross-validation and the <NoteLink to="bootstrap-estimates-of-prediction-error">.632+ bootstrap</NoteLink>
+  <Cite id="molinaro2005" />. Averaging over many random splits is
+  <NoteLink to="repeated-and-monte-carlo-cross-validation">Monte Carlo cross-validation</NoteLink>.
 - **Data efficiency.** Each point is used either to fit or to validate. $K$-fold cross-validation uses every point for
   both, at $K$ times the cost <Cite id="arlot2010" />.
 - **When it is the right choice.** Large datasets, where $n_\text{val}$ in the thousands still leaves most of the data

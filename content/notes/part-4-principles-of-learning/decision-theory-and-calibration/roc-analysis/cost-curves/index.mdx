@@ -47,7 +47,8 @@ $$
 For a fixed classifier, $\text{NE}[C]$ is linear in $\text{PC}(+)$. It runs from $\text{FPR}$ at $\text{PC}(+) = 0$,
 where only negatives matter, to $\text{FNR}$ at $\text{PC}(+) = 1$, where only positives matter. A whole
 <Gloss name="roc" /> point is one straight line on the cost plot. Changes in prior and changes in costs that leave
-$\text{PC}(+)$ fixed are indistinguishable, which is the same fact as the single iso-cost slope of ROC analysis.
+$\text{PC}(+)$ fixed are indistinguishable, which is the same fact as the single iso-cost slope of
+<NoteLink to="receiver-operating-characteristic-analysis">ROC analysis</NoteLink>.
 
 ## Duality with ROC space
 
@@ -89,10 +90,10 @@ peaking at $0.5$. A classifier is useful only where its line lies below the tent
 The area under a lower envelope is the expected normalised cost when $\text{PC}(+)$ is uniformly distributed on $[0, 1]$
 and the best threshold is chosen for each value. Hernández-Orallo, Flach and Ferri showed that this area equals the
 <NoteLink to="scoring-rule-decompositions">refinement loss</NoteLink> of the classifier's scores after they are
-calibrated along the ROC convex hull, with the Brier score computed as if the two classes were equally frequent
-<Cite id="hernandezorallo2012" />. It is a measure of ranking quality under optimal threshold choice, which sits
-alongside AUC and the Brier score as one of several <NoteLink to="threshold-choice-methods">threshold choice
-methods</NoteLink>.
+calibrated along the ROC convex hull, with the <NoteLink to="log-loss-and-brier-score">Brier score</NoteLink> computed
+as if the two classes were equally frequent <Cite id="hernandezorallo2012" />. It is a measure of ranking quality under
+optimal threshold choice, which sits alongside AUC and the Brier score as one of several
+<NoteLink to="threshold-choice-methods">threshold choice methods</NoteLink>.
 
 ## Worked example
 

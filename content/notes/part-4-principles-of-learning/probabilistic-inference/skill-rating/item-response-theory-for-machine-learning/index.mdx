@@ -122,7 +122,8 @@ ones <Cite id="martinezplumed2019" />.
 
 ## Uses of the fitted parameters
 
-- **Informative test sets.** The 2PL information of instance $j$ at ability $\theta$ is $a_j^2 P_j(\theta)\paren{1 -
+- **Informative <NoteLink to="test-sets">test sets</NoteLink>.** The 2PL information of instance $j$ at ability $\theta$
+  is $a_j^2 P_j(\theta)\paren{1 -
   P_j(\theta)}$, largest at $\theta = b_j$. A small set of high-information instances at the abilities of interest ranks
   models almost as well as the full test set. For <Gloss name="llm">large language models</Gloss>, a fitted item
   response theory (IRT) model picks about 100 representative <Gloss name="mmlu" /> questions out of 14,000 and estimates
@@ -187,9 +188,9 @@ and abilities $\theta_A = 1.11$, $\theta_B = 0.53$, $\theta_C = -0.47$ and $\the
 - **A varied population.** The fit needs models over a range of abilities. Martínez-Plumed and colleagues added random,
   majority-class and oracle classifiers to their 121 real ones, because with real classifiers alone many easy instances
   were right for every model and their curves were flat or singular <Cite id="martinezplumed2019" />.
-- **Clean training data.** Label noise in the training set lowers every model's ability and hides the test-set noise.
-  Negative discrimination detects noisy test labels best when the models were trained on clean data
-  <Cite id="chen2019beta3" />.
+- **Clean training data.** <NoteLink to="label-noise">Label noise</NoteLink> in the training set lowers every model's
+  ability and hides the test-set noise. Negative discrimination detects noisy test labels best when the models were
+  trained on clean data <Cite id="chen2019beta3" />.
 
 ## Pitfalls
 

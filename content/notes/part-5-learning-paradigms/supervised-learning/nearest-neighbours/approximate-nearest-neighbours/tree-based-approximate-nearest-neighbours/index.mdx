@@ -59,10 +59,10 @@ search found it. Larger $\epsilon$ prunes more and runs faster.
 
 ### Best-bin-first
 
-Beis and Lowe search a k-d tree in **best-bin-first** order <Cite id="beis1997" />. The query descends to its leaf, and
-every branch not taken is pushed onto a priority queue keyed by its distance from the query. The search pops the
-closest pending branch, descends it, and repeats, stopping after a fixed number of leaves. This order examines first
-the cells most likely to hold the neighbour, and the budget caps the query time.
+Beis and Lowe search a <NoteLink to="k-d-tree">k-d tree</NoteLink> in **best-bin-first** order <Cite id="beis1997" />.
+The query descends to its leaf, and every branch not taken is pushed onto a priority queue keyed by its distance from
+the query. The search pops the closest pending branch, descends it, and repeats, stopping after a fixed number of
+leaves. This order examines first the cells most likely to hold the neighbour, and the budget caps the query time.
 
 ### Randomised k-d forests
 

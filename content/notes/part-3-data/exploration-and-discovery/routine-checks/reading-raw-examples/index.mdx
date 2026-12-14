@@ -41,9 +41,9 @@ training split:
 - **Mental Sanity Checking:** Reading random rows forces the engineer to evaluate whether feature values conform to
   physical and operational reality. Does a session duration of $14{,}000$ seconds make sense for a mobile micro-app?
   Does an e-commerce order with $0$ total spend represent a promotional gift, a canceled order, or a software bug?
-- **Text and Media Artifacts:** In NLP and computer vision, random sampling unmasks raw formatting corruptions:
-  unescaped HTML tags (`&amp;`, `<br/>`), character encoding failures (Mojibake, UTF-8 replacement characters `\ufffd`),
-  corrupted watermarks, and truncated audio files.
+- **Text and Media Artifacts:** In <Gloss name="nlp" /> and <NoteLink to="computer-vision">computer vision</NoteLink>,
+  random sampling unmasks raw formatting corruptions: unescaped HTML tags (`&amp;`, `<br/>`), character encoding
+  failures (Mojibake, UTF-8 replacement characters `\ufffd`), corrupted watermarks, and truncated audio files.
 
 ## Extremes of each feature
 
@@ -51,10 +51,10 @@ Summary statistics like means and standard deviations are notoriously vulnerable
 reveal *why* an extreme value exists. Systematic inspection requires sorting each feature and examining its top 10 and
 bottom 10 records:
 
-1. **Sentinel Values (Magic Numbers):** Legacy enterprise systems and sensor microcontrollers encode missingness or
-   sensor failures as arbitrary numerical constants: `-999`, `9999`, `999999`, or `1970-01-01`. In an uncurated column,
-   an engineer who sees a maximum temperature of $9999^\circ\text{C}$ will immediately realize it represents a sensor
-   disconnect code rather than a volcanic eruption.
+1. **<NoteLink to="parsing-and-type-inference">Sentinel Values</NoteLink> (Magic Numbers):** Legacy enterprise systems
+   and sensor microcontrollers encode missingness or sensor failures as arbitrary numerical constants: `-999`, `9999`,
+   `999999`, or `1970-01-01`. In an uncurated column, an engineer who sees a maximum temperature of $9999^\circ\text{C}$
+   will immediately realize it represents a sensor disconnect code rather than a volcanic eruption.
 2. **Integer Overflow and Underflow:** Unsigned 8-bit integers that wrap from $0$ to $255$, or 32-bit timestamps
    overflowing to negative integers.
 3. **Unit Incommensurability:** Inspecting the highest values of a `weight` column might reveal entries clustered around
@@ -86,7 +86,8 @@ Summary statistics are lossy projections that hide multi-dimensional structure <
 
 - **Bimodal Distributions with Empty Centers:** A feature with a mean of $50$ and standard deviation of $15$ might
   possess a bimodal distribution with dense clusters at $20$ and $80$ and exactly zero mass at $50$. Imputing missing
-  values with the column mean ($50$) injects synthetic data into an empty physical state.
+  values with the column mean ($50$) injects synthetic data into an empty
+  physical state.
 - **Categorical Cardinality and String Typos:** Summary frequencies miss lexical variants: `New York`, `new york`, `NY`,
   `N.Y.`, and `New York ` (with trailing whitespace) appear as five separate categories in group-by operations,
   fragmenting statistical power.
@@ -101,8 +102,8 @@ Summary statistics are lossy projections that hide multi-dimensional structure <
 - **Human Rationalization Bias:** When a human reviewer encounters an anomalous raw record, their cognitive instinct is
   to invent an elaborate justification for why the data point is valid, rather than recognizing it as an upstream ETL
   bug.
-- **Visualizing Embeddings Instead of Raw Inputs:** Inspecting 2D t-SNE or UMAP scatter plots of pre-computed embeddings
-  rather than reading the original raw text strings or looking at uncompressed raw pixels. Latent embeddings smooth over
-  character-level corruptions and tokenization artifacts.
+- **Visualizing Embeddings Instead of Raw Inputs:** Inspecting 2D <Gloss name="t-sne" /> or <Gloss name="umap" />
+  scatter plots of pre-computed embeddings rather than reading the original raw text strings or looking at uncompressed
+  raw pixels. Latent embeddings smooth over character-level corruptions and tokenization artifacts.
 - **Ignoring Low-Confidence Correct Predictions:** Inspecting only misclassifications while ignoring high-confidence
   incorrect predictions or borderline cases where the model succeeded by pure chance.

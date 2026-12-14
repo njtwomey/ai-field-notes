@@ -14,8 +14,9 @@ updated: 2026-10-11
 import { DeletionMethodsExplorer } from './DeletionMethodsExplorer'
 
 <Definition>
-Given an incomplete data matrix $\Ymat \in \mathbb{R}^{N \times D}$ and missingness indicator matrix
-$\Rmat \in \{0, 1\}^{N \times D}$, **deletion methods** discard incomplete observations rather than imputing values.
+Given an incomplete data matrix $\Ymat \in \mathbb{R}^{N \times D}$ and missingness
+indicator matrix $\Rmat \in \{0, 1\}^{N \times D}$, **deletion methods** discard incomplete observations
+rather than imputing values.
 
 - **Listwise deletion** (complete-case analysis) restricts all downstream analyses to the subset of rows where every
   feature is observed:
@@ -36,7 +37,7 @@ $\Rmat \in \{0, 1\}^{N \times D}$, **deletion methods** discard incomplete obser
 
 Listwise deletion is the standard default in most statistical packages and legacy machine learning libraries. Its
 primary advantage is operational simplicity: discarding incomplete records produces a fully observed rectangular array
-that directly satisfies standard linear algebra and tensor interfaces.
+that directly satisfies standard <NoteLink to="linear-algebra">linear algebra</NoteLink> and tensor interfaces.
 
 However, listwise deletion suffers from a catastrophic decay in retained sample size as feature dimensionality grows.
 
@@ -55,8 +56,9 @@ $$
 N_{\text{cc}} = N (1 - p)^D.
 $$
 
-Even when the per-feature missingness rate is modest, scaling to moderate or high-dimensional tabular datasets
-eliminates the overwhelming majority of the dataset:
+Even when the per-feature missingness rate is modest, scaling to moderate or high-dimensional
+tabular datasets eliminates the overwhelming majority of the
+dataset:
 
 | Features ($D$) | $p = 1\%$ Missing | $p = 5\%$ Missing | $p = 10\%$ Missing |
 | :--- | :--- | :--- | :--- |
@@ -74,8 +76,8 @@ over $92\%$ of all records, annihilating statistical power and training efficien
 ## Pairwise deletion (available-case analysis)
 
 To mitigate the massive data loss of complete-case analysis, pairwise deletion computes each element of the sample mean
-vector $\hat{\muvec}$ and covariance matrix $\hat{\Sigmamat}$ using all available observations for that specific
-sub-calculation.
+vector $\hat{\muvec}$ and <NoteLink to="variance-and-covariance">covariance matrix</NoteLink> $\hat{\Sigmamat}$ using
+all available observations for that specific sub-calculation.
 
 For any pair of features $(j, k)$, the bivariate covariance is estimated over the intersection $\mathcal{S}_{jk}$:
 
@@ -93,7 +95,7 @@ $90.2\%$ of records.
 
 While pairwise deletion preserves statistical power for individual correlations, assembling these disparate estimates
 into a composite covariance matrix $\hat{\Sigmamat}$ introduces a severe structural pathology: **$\hat{\Sigmamat}$ is
-not guaranteed to be positive semi-definite (PSD)**.
+not guaranteed to be <Gloss name="positive-semi-definite">positive semi-definite (PSD)</Gloss>**.
 
 Because different cells $\hat{\sigma}_{jk}$ and $\hat{\sigma}_{lm}$ are computed on different subsets of observations,
 Cauchy-Schwarz bounds and linear dependencies across dimensions can be violated in the aggregate. Consequently, the
@@ -104,7 +106,7 @@ $$
 $$
 
 When an analyst attempts downstream linear regression $\hat{\betavec} = (\Xmat^\top \Xmat)^{-1} \Xmat^\top \yvec$,
-principal component analysis (PCA), or Kalman filtering using a pairwise covariance matrix:
+<Gloss name="pca">principal component analysis (PCA)</Gloss>, or Kalman filtering using a pairwise covariance matrix:
 1. Matrix inversion can fail or yield negative predicted variances.
 2. Eigenvalue decompositions yield negative variances along principal components.
 3. Optimization algorithms like Cholesky factorization terminate with numerical exceptions.
@@ -128,7 +130,7 @@ The statistical validity of deletion depends strictly on the underlying missingn
 - **Listwise deletion** produces completely unbiased estimates of population means, variances, correlations, and
   regression parameters. The only cost is increased variance due to diminished sample size.
 - **Pairwise deletion** produces consistent point estimates for individual pairwise correlations and covariances,
-  although standard errors require complex adjustment.
+  although <NoteLink to="standard-error">standard errors</NoteLink> require complex adjustment.
 
 ### Under MAR
 - **Listwise deletion** is generally **biased**. When missingness in feature $X_j$ depends on another observed feature
@@ -136,19 +138,20 @@ The statistical validity of deletion depends strictly on the underlying missingn
 - *Exception (Predictor-driven missingness in regression):* In a conditional regression model
   $Y = \beta_0 + \betavec^\top \Xmat + \epsilon$, if the probability of missingness depends arbitrarily on the
   predictors $\Xmat$ but is strictly conditionally independent of the response $Y$ given $\Xmat$
-  ($p(R \mid \Xmat, Y) = p(R \mid \Xmat)$), complete-case OLS estimates of the regression slopes $\betavec$ remain
-  unbiased. However, the marginal distribution of $\Xmat$ is distorted, and prediction variance on arbitrary test points
-  increases.
-- If missingness depends on the outcome $Y$, listwise deletion induces severe selection bias (endogenous selection).
-- **Pairwise deletion** fails under MAR: differing selection mechanisms across pairwise intersections compound into
-  mutually inconsistent estimates.
+  ($p(R \mid \Xmat, Y) = p(R \mid \Xmat)$), complete-case <Gloss name="ols" /> estimates of the regression slopes
+  $\betavec$ remain unbiased. However, the marginal distribution of $\Xmat$ is distorted, and prediction variance on
+  arbitrary test points increases.
+- If missingness depends on the outcome $Y$, listwise deletion induces severe selection
+  bias (endogenous selection).
+- **Pairwise deletion** fails under <NoteLink to="missing-data-and-imputation">MAR</NoteLink>: differing selection
+  mechanisms across pairwise intersections compound into mutually inconsistent estimates.
 
 ### Under MNAR
 Both listwise and pairwise deletion are systematically biased and uncalibrated.
 
 ## Practical trade-offs and alternatives
 
-| Criterion | Listwise Deletion | Pairwise Deletion | Imputation (MICE / Single) |
+| Criterion | Listwise Deletion | Pairwise Deletion | Imputation (<NoteLink to="multiple-imputation">MICE</NoteLink> / Single) |
 | :--- | :--- | :--- | :--- |
 | **Output format** | Rectangular array $\mathbb{R}^{N_{\text{cc}} \times D}$ | Non-rectangular / composite stats | Full rectangular array $\mathbb{R}^{N \times D}$ |
 | **High-dimensional scaling** | Catastrophic ($N_{\text{cc}} \to 0$) | Preserves cell sample sizes | Preserves full sample size $N$ |
@@ -157,15 +160,17 @@ Both listwise and pairwise deletion are systematically biased and uncalibrated.
 | **Standard error validity** | Standard formulas apply | Undefined / complex effective $N$ | Rubin's pooling rules apply |
 
 In production machine learning pipelines, raw deletion is rarely optimal. Tree ensembles with native split-direction
-routing (such as LightGBM or XGBoost) or learned imputation pipelines preserve all $N$ training examples while
-maintaining operational consistency at prediction time.
+routing (such as LightGBM or <Gloss name="xgboost" />) or <NoteLink to="learned-imputation">learned
+imputation</NoteLink> pipelines preserve all $N$ training examples while maintaining operational consistency at
+prediction time.
 
 ## Pitfalls
 
-- **Silent dataset decimation with `.dropna()`:** Invoking unconditional complete-case deletion in data preparation
-  pipelines without logging before-and-after record counts frequently causes catastrophic dropouts in multi-table joins.
+- **Silent dataset decimation with `.dropna()`:** Invoking unconditional complete-case deletion in
+  <NoteLink to="data-preparation">data preparation</NoteLink> pipelines without logging before-and-after record counts
+  frequently causes catastrophic dropouts in multi-table joins.
 - **Inverting pairwise correlation matrices:** Passing pairwise correlation matrices into ordinary least squares or
-  factor analysis routines without verifying positive definiteness leads to erratic coefficients or numerical solver
-  crashes.
+  <NoteLink to="factor-analysis">factor analysis</NoteLink> routines without verifying positive definiteness leads to
+  erratic coefficients or numerical solver crashes.
 - **Using listwise deletion when outcome missingness is present:** In attrition-heavy longitudinal studies or conversion
   prediction, dropping users who fail to convert induces direct collider or truncation bias.

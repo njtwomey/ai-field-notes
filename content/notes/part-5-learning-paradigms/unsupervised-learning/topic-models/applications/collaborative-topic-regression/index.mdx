@@ -34,8 +34,9 @@ rated or not, but carries no information about which items the same users like.
 CTR puts both in one model by giving them a shared space. The topic proportions $\thetavec_j$ are the prior mean of the
 item's vector. With no ratings, $\vvec_j = \thetavec_j$, and user $i$'s predicted rating is
 $\uvec_i\transpose\thetavec_j$: how much the user likes each topic, weighted by how much the item is about it. As
-ratings accumulate, $\vvec_j$ moves away from $\thetavec_j$. An article about topic models that is read mostly by
-ecologists acquires an offset towards ecology, which its text alone would not show.
+ratings accumulate, $\vvec_j$ moves away from $\thetavec_j$. An article about <NoteLink to="topic-models">topic
+models</NoteLink> that is read mostly by ecologists acquires an offset towards ecology, which its text alone would not
+show.
 
 ## Generative process
 

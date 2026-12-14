@@ -15,22 +15,24 @@ import { DataStoragePipelineVisualizer } from './DataStoragePipelineVisualizer'
 
 <Definition>
 A **data format** dictates how structured and unstructured records are physically serialized and chunked on persistent
-storage media (local NVMe drives, distributed file systems, or cloud object stores). A **data pipeline** is the
-ingestion subsystem that streams raw bytes from storage, decompresses, decodes, transforms, and batches them into
-accelerator-ready tensors fast enough to saturate GPUs and TPUs without inducing data stalls <Cite id="mohan2021" />.
+storage media (local NVMe drives, distributed file systems, or cloud object stores). A
+**data pipeline** is the ingestion subsystem that streams raw bytes
+from storage, decompresses, decodes, transforms, and batches them into accelerator-ready tensors fast enough to saturate
+<Gloss name="gpu" plural /> and <Gloss name="tpu" plural /> without inducing data stalls <Cite id="mohan2021" />.
 </Definition>
 
-Modern accelerators process mathematical operations at multiple teraflops or petaflops. Consequently, machine learning
-systems frequently become I/O-bound rather than compute-bound: an accelerator starved of tensors sits idle while CPU
-cores struggle with filesystem metadata lookups, decompression overhead, or unvectorized deserialization. Selecting the
-correct storage layout and structuring high-throughput streaming pipelines is essential to achieving compute saturation.
+Modern accelerators process mathematical operations at multiple teraflops or petaflops. Consequently,
+<NoteLink to="machine-learning-engineering">machine learning systems</NoteLink> frequently become I/O-bound rather than
+compute-bound: an accelerator starved of tensors sits idle while <Gloss name="cpu" /> cores struggle with filesystem
+metadata lookups, decompression overhead, or unvectorized deserialization. Selecting the correct storage layout and
+structuring high-throughput streaming pipelines is essential to achieving compute saturation.
 
 <DataStoragePipelineVisualizer />
 
 ## Row formats
 
-**Row-oriented formats**—including CSV and JSON Lines (JSONL)—store records consecutively on disk: all attributes of
-record $i$ are written contiguously, immediately followed by the attributes of record $i+1$.
+**Row-oriented formats**—including CSV and <Gloss name="json" /> Lines (JSONL)—store records consecutively on disk: all
+attributes of record $i$ are written contiguously, immediately followed by the attributes of record $i+1$.
 
 - **Advantages:** Human-readable, schema-flexible, and straightforward for transactional append operations or
   small-scale prototyping.
@@ -50,7 +52,7 @@ chunks within discrete horizontal partitions termed row groups (typically 64 MB 
 | Storage Layout | Physical Disk Organization | Optimal Workload | Trade-offs & Bottlenecks |
 | :--- | :--- | :--- | :--- |
 | **Row-Oriented** (JSONL / CSV / SQLite) | Sequential stream per record: `[Row 1: f1, f2, f3] [Row 2: f1, f2, f3]` | Transactional appends, point lookups, small scripts | No column pruning; severe text deserialization CPU overhead |
-| **Columnar** (Parquet / ORC) | Column chunks partitioned in row groups: `[Col 1: r1, r2...] [Col 2: r1, r2...]` | Analytical queries, feature stores, SQL preprocessing | Projection and predicate pushdown; slow for random sample-by-sample deep learning streaming |
+| **Columnar** (Parquet / ORC) | Column chunks partitioned in row groups: `[Col 1: r1, r2...] [Col 2: r1, r2...]` | Analytical queries, <NoteLink to="feature-stores">feature stores</NoteLink>, SQL preprocessing | Projection and predicate pushdown; slow for random sample-by-sample deep learning streaming |
 
 - **Projection pushdown:** Data loaders read only the byte offsets containing the requested feature columns. If a model
   consumes $10$ features out of a $200$-column feature store, the storage engine reads only $5\%$ of the data volume.
@@ -58,14 +60,15 @@ chunks within discrete horizontal partitions termed row groups (typically 64 MB 
   (such as `timestamp >= 2026-01-01`) skip non-matching row groups entirely without reading or decompressing their
   pages.
 - **Limitations for deep learning:** Iterating over randomized single rows requires seeking across multiple
-  discontiguous byte ranges across different column streams. Parquet is optimal for tabular preprocessing, SQL feature
-  engineering, and offline lakehouse aggregations, but ill-suited for random sample-by-sample deep learning streaming.
+  discontiguous byte ranges across different column streams. Parquet is optimal for <NoteLink to="tabular-data">tabular
+  preprocessing</NoteLink>, SQL <NoteLink to="feature-engineering">feature engineering</NoteLink>, and offline lakehouse
+  aggregations, but ill-suited for random sample-by-sample deep learning streaming.
 
 ## Array stores
 
-For dense, multidimensional numerical data—such as satellite imagery, climate grids, medical CT/MRI volumes, and neural
-activations—**chunked N-dimensional array stores** (notably Zarr and HDF5) partition tensors into regular spatial and
-temporal hypercubes.
+For dense, multidimensional numerical data—such as <NoteLink to="remote-sensing-imagery">satellite imagery</NoteLink>,
+climate grids, medical CT/MRI volumes, and neural activations—**chunked N-dimensional array stores** (notably Zarr and
+HDF5) partition tensors into regular spatial and temporal hypercubes.
 
 - **Chunk alignment:** Array chunks (e.g. $64 \times 128 \times 128$) map directly to physical binary blobs compressed
   with algorithms like Blosc or Zstandard. Slices aligned with chunk boundaries can be mapped straight into memory
@@ -123,10 +126,10 @@ An efficient training data pipeline orchestrates multiple asynchronous stages to
 
 ### Prefetching and parallel decoding
 
-Because image decompression, audio resynthesis, and data augmentations are computationally expensive, modern frameworks
-run multiple worker processes in parallel (e.g., PyTorch `DataLoader(num_workers=8, prefetch_factor=2)`). Background
-processes pre-render batches into a thread-safe IPC ring buffer, decoupling CPU ingestion jitter from GPU execution
-cycles.
+Because image decompression, audio resynthesis, and <NoteLink to="data-augmentation">data augmentations</NoteLink> are
+computationally expensive, modern frameworks run multiple worker processes in parallel (e.g., PyTorch
+`DataLoader(num_workers=8, prefetch_factor=2)`). Background processes pre-render batches into a thread-safe IPC ring
+buffer, decoupling CPU ingestion jitter from GPU execution cycles.
 
 ### Shuffle buffers
 

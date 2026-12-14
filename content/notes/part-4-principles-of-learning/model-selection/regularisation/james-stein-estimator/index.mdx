@@ -41,7 +41,7 @@ The natural estimate of $\thetavec$ is $\xvec$ itself. It is the maximum-likelih
 $x_j$ is the best unbiased estimate of its own $\theta_j$. Stein showed in 1956 that it can still be beaten whenever
 $d \ge 3$, even when the $\theta_j$ have nothing to do with each other <Cite id="stein1956" />. This is the origin of
 shrinkage, and of <NoteLink to="regularisation">regularisation</NoteLink> as a way to reduce
-estimation error rather than only to make a problem solvable.
+<NoteLink to="empirical-risk-minimisation">estimation error</NoteLink> rather than only to make a problem solvable.
 
 The reason is that $\xvec$ is too long. The noise $\xvec - \thetavec$ has expected squared length $d\sigma^2$, and in
 many dimensions it is nearly orthogonal to $\thetavec$. The two lengths therefore add:

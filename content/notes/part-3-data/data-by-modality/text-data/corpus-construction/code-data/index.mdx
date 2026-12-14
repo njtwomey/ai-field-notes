@@ -30,9 +30,9 @@ repository source trees.
 
 Allamanis showed that code duplication severely corrupts machine learning models of code, inflating reported test
 accuracies by over $30\%$ due to train-test leakage and causing <Gloss name="language-model">language models</Gloss> to
-overfit heavily on repeated boilerplate <Cite id="allamanis2019" />. In constructing *The Stack*, Kocetkov et al. found
-that over $70\%$ of raw files collected across 300 programming languages were exact or near-duplicates
-<Cite id="kocetkov2022" />:
+overfit heavily on repeated boilerplate <Cite id="allamanis2019" />. In constructing *<NoteLink to="code-datasets">The
+Stack</NoteLink>*, Kocetkov et al. found that over $70\%$ of raw files collected across 300 programming languages were
+exact or near-duplicates <Cite id="kocetkov2022" />:
 
 - **Exact file deduplication:** SHA-256 hashing across canonicalised file bytes strips identical copies across distinct
   forks and branches.
@@ -48,8 +48,9 @@ Source code is governed by copyright and software licences that impose strict le
 redistribution, and derivative works:
 
 - **Permissive licences (MIT, Apache 2.0, BSD, ISC):** Allow unrestricted copying and derivative use with simple
-  copyright and attribution retention. Permissive code forms the backbone of open <Gloss name="llm" /> pretraining
-  corpora such as StarCoder and Code Llama <Cite id="li2023starcoder" />.
+  copyright and attribution retention. Permissive code forms the backbone of open <Gloss name="llm" />
+  <NoteLink to="language-model-corpora">pretraining corpora</NoteLink> such as StarCoder and Code Llama
+  <Cite id="li2023starcoder" />.
 - **Copyleft licences (GPL, AGPL, LGPL):** Mandate that derivative works or linked applications release their
   corresponding source under identical copyleft terms. Commercial deployers frequently exclude copyleft repositories
   from training sets to avoid copyright contamination.

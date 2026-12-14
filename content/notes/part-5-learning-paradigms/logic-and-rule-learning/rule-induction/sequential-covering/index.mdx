@@ -18,8 +18,8 @@ import { CoveringStepper } from './CoveringStepper'
 search finds one rule that covers many rows of one class and few of the others (conquer). The rows the rule covers are
 removed from the training set (separate), and the search runs again on the rest. The loop stops when no rows of interest
 are left or no acceptable rule can be found. **<NoteLink to="additive-and-residual-quantisation">AQ</NoteLink>** grows
-each rule around a seed example; <Gloss name="cn2" /> grows it by beam search from the empty rule and filters it by a
-significance test <Cite id="furnkranz1999" /> <Cite id="clark1989" />.
+each rule around a seed example; <Gloss name="cn2" /> grows it by <NoteLink to="beam-search">beam search</NoteLink> from
+the empty rule and filters it by a significance test <Cite id="furnkranz1999" /> <Cite id="clark1989" />.
 </Definition>
 
 ## Problem

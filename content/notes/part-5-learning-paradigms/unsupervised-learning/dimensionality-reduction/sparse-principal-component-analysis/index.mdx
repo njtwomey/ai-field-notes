@@ -47,9 +47,9 @@ non-convex relaxations are solved iteratively.
 
 ### Formulations
 
-- **Cardinality constraint.** The problem in the definition. Exhaustive search over the $\binom{d}{c}$ supports
-  solves it for small $d$: on each support the best direction is the top eigenvector of the corresponding
-  $c \times c$ block of $\Smat$.
+- **Cardinality constraint.** The problem in the definition. Exhaustive
+  search over the $\binom{d}{c}$ supports solves it for small $d$: on each support the best direction is the
+  top eigenvector of the corresponding $c \times c$ block of $\Smat$.
 - **$\ell_1$ constraint (SCoTLASS).** Replace $\norm{\vvec}_0 \le c$ by $\norm{\vvec}_1 \le t$
   <Cite id="jolliffe2003" />.
   Maximising the convex function $\vvec\transpose\Smat\vvec$ over a non-convex set stays non-convex.

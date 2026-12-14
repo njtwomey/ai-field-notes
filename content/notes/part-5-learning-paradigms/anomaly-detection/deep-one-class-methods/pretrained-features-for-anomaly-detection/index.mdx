@@ -115,9 +115,10 @@ training features.
 Industrial inspection needs to find a scratch on an otherwise perfect part, and to say where it is. Whole-image features
 average the scratch away. Patch-level methods keep a feature for every location.
 
-SPADE scores each pixel by the distance of its feature to its nearest neighbours among the pixel features of normal
-images <Cite id="cohen2020" />. PaDiM fits a Gaussian to the features at each image position and scores by Mahalanobis
-distance <Cite id="defard2021" />. PatchCore, by Roth and colleagues, combines three choices <Cite id="roth2022" />:
+SPADE scores each pixel by the distance of its feature to its <NoteLink to="nearest-neighbours">nearest
+neighbours</NoteLink> among the pixel features of normal images <Cite id="cohen2020" />. PaDiM fits a Gaussian to the
+features at each image position and scores by <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>
+<Cite id="defard2021" />. PatchCore, by Roth and colleagues, combines three choices <Cite id="roth2022" />:
 
 1. **Locally aware, mid-level features.** Features come from intermediate layers of the pretrained network, which
    describe local structure rather than object class, averaged over a small neighbourhood of positions to widen their

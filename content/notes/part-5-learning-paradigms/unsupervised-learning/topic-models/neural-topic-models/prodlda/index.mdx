@@ -198,9 +198,9 @@ def prodlda_loss(counts, encoder, beta, prior_mu, prior_var):
 
 ## Product of experts
 
-A **mixture** averages probabilities; a **product of experts** multiplies them and renormalises
-<Cite id="hinton2002poe" />. ProdLDA's decoder is a product of experts. Suppose each topic's unnormalised row is a
-vector of log-probabilities, $\Bmat_{k\cdot} = \log\betavec_k$. Then
+A **mixture** averages probabilities; a **<NoteLink to="composing-energy-based-models">product of experts</NoteLink>**
+multiplies them and renormalises <Cite id="hinton2002poe" />. ProdLDA's decoder is a product of experts. Suppose each
+topic's unnormalised row is a vector of log-probabilities, $\Bmat_{k\cdot} = \log\betavec_k$. Then
 
 $$
 \operatorname{softmax}\paren{\sum_k\theta_k\log\betavec_k}_v = \frac{\prod_k\beta_{kv}^{\theta_k}}{\sum_u
@@ -242,7 +242,7 @@ AVITM with a standard training set-up often converges to a bad local optimum in 
 towards the prior. A coordinate that reaches the prior carries no information about the document, its decoder weights
 receive no consistent gradient, and it stays there. Because the softmax couples all coordinates of $\hvec_d$, the
 surviving coordinates are driven towards the same frequent words, and the topics collapse onto one another. This is
-a form of the posterior collapse seen in text VAEs.
+a form of the <NoteLink to="posterior-collapse">posterior collapse</NoteLink> seen in text VAEs.
 
 Srivastava and Sutton avoided it by changing the optimisation rather than the model:
 

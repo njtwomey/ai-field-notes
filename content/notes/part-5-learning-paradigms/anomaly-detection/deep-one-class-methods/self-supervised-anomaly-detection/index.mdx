@@ -38,8 +38,9 @@ where the wheels and the roof are. That knowledge is specific to cars. Shown a r
 network cannot tell which way is up and spreads its prediction over the rotations. The uncertainty reveals that the
 input is unlike the training data.
 
-The pretext task turns one-class learning into ordinary multi-class classification, with all the tools that work for
-it. It also removes the collapse that troubles <NoteLink to="deep-support-vector-data-description">Deep SVDD</NoteLink>.
+The pretext task turns one-class learning into ordinary <NoteLink to="multiclass-classification">multi-class
+classification</NoteLink>, with all the tools that work for it. It also removes the collapse that troubles
+<NoteLink to="deep-support-vector-data-description">Deep SVDD</NoteLink>.
 
 ## Transformation prediction
 
@@ -55,8 +56,8 @@ $$
 n(\xvec) = \sum_{m=1}^{M} \log y_m\paren{T_m(\xvec)} .
 $$
 
-The anomaly score is $-n(\xvec)$. Hendrycks and colleagues use the same idea with rotation prediction alone, the
-pretext task of RotNet <Cite id="hendrycks2019c" /> <Cite id="gidaris2018" />.
+The anomaly score is $-n(\xvec)$. Hendrycks and colleagues use the same idea with <NoteLink to="pretext-tasks">rotation
+prediction</NoteLink> alone, the pretext task of RotNet <Cite id="hendrycks2019c" /> <Cite id="gidaris2018" />.
 
 ### Beyond images: GOAD
 

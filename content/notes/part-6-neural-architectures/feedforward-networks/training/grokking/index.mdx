@@ -34,14 +34,15 @@ $$
 ## Intuition
 
 In classical learning theory, training past the point where training error hits zero is considered dangerous: once a
-model has memorised its training samples, further optimization risks severe overfitting. Early stopping is therefore
-widely used to halt optimization when validation loss begins to rise.
+model has memorised its training samples, further optimization risks severe overfitting.
+<NoteLink to="early-stopping">Early stopping</NoteLink> is therefore widely used to halt optimization when validation
+loss begins to rise.
 
 Grokking turns this conventional wisdom upside down. For clean algorithmic tasks—such as modular addition, polynomial
 evaluation, or permutation groups—a high-capacity network can fit the training set in two completely different ways:
 1. **Memorisation circuit**: A memorising solution fits each training point independently using high-norm, unstructured
-   parameter vectors. This circuit forms quickly because gradient descent rapidly minimizes cross-entropy on observed
-   pairs without needing global coordination.
+   parameter vectors. This circuit forms quickly because <NoteLink to="gradient-descent">gradient descent</NoteLink>
+   rapidly minimizes cross-entropy on observed pairs without needing global coordination.
 2. **Generalising circuit**: A structured, mathematically symmetric solution (such as computing trigonometric sums in a
    discrete Fourier basis) that simultaneously solves all $p^2$ pairs. Finding this global structure requires
    coordinating weights across all units, which takes much longer.
@@ -55,7 +56,8 @@ causing test accuracy to suddenly spike from random guessing to 100%.
 
 ## The Three Phases of Grokking
 
-Mechanistic interpretability studies <Cite id="nanda2023" /> decompose grokking into three distinct dynamical phases:
+<NoteLink to="interpreting-transformers">Mechanistic interpretability</NoteLink> studies <Cite id="nanda2023" />
+decompose grokking into three distinct dynamical phases:
 
 ### 1. Memorisation ($t \le t_{\text{mem}}$)
 The model rapidly drives training cross-entropy to zero. Because only a fraction (e.g. 50%) of all $(a, b)$ combinations
@@ -72,9 +74,9 @@ This constant penalty shrinks unnecessary weights, pruning random memorisation p
 features that share parameters across many training examples.
 
 ### 3. Generalisation transition ($t \approx t_{\text{grok}}$)
-Once the effective weight norm drops below a critical threshold, the generalising Fourier circuit cleanly out-competes
-the remnants of the memorisation circuit. Test loss plummets exponentially, and test accuracy transitions to 100% within
-a narrow window of steps.
+Once the effective weight norm drops below a critical
+threshold, the generalising Fourier circuit cleanly out-competes the remnants of the memorisation circuit. Test loss
+plummets exponentially, and test accuracy transitions to 100% within a narrow window of steps.
 
 ## The Mechanistic Fourier Mechanism
 
@@ -105,4 +107,5 @@ If early stopping had been applied when validation loss first stalled or began r
 have halted with 0% validation accuracy, concluding that neural networks are incapable of learning modular addition. 
 
 Grokking demonstrates that in regularised over-parameterised systems, optimization dynamics can undergo late-stage
-structural transitions that are invisible to short-horizon evaluation metrics.
+structural transitions that are invisible to short-horizon <NoteLink to="evaluation-metrics">evaluation
+metrics</NoteLink>.

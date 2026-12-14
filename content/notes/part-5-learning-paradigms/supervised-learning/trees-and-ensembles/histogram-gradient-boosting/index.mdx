@@ -160,7 +160,7 @@ exact gradient boosting once there are tens of thousands of rows <Cite id="sklea
   sooner. Limit it by the number of leaves and the minimum rows per leaf, and add a depth limit when the data are
   small; LightGBM advises keeping the number of leaves below $2^\text{depth}$ when both are set
   <Cite id="lightgbmtuning" />.
-- **GOSS against bagging.** GOSS discards easy rows deterministically and reweights a
+- **GOSS against <NoteLink to="bagging">bagging</NoteLink>.** GOSS discards easy rows deterministically and reweights a
   random sample of the rest; plain row subsampling discards uniformly. GOSS keeps more of the gain per row kept;
   subsampling adds more randomness, which can help generalisation.
 - **Every modern library uses histograms.** LightGBM was built on them; XGBoost's default tree method is its histogram

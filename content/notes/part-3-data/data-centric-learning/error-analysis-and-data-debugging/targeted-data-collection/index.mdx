@@ -16,24 +16,24 @@ import { TargetedDataCollectionVisualizer } from './TargetedDataCollectionVisual
 <Definition>
 **Targeted data collection** is the systematic acquisition, synthesis, or extraction of training instances specifically
 designed to remediate identified model weaknesses. Rather than expanding datasets via broad, uniform web crawls,
-targeted collection focuses acquisition budgets on underrepresented slices, failure modes discovered during error
-analysis, and counterexamples that break non-causal spurious shortcuts.
+targeted collection focuses acquisition budgets on underrepresented slices, failure modes discovered during
+<NoteLink to="error-analysis">error analysis</NoteLink>, and counterexamples that break non-causal spurious shortcuts.
 </Definition>
 
 Generic scaling laws indicate that validation loss scales as a power law with overall compute and dataset token count.
 However, aggregate scaling is an inefficient remedy for slice-level failures. If an autonomous driving model
 misidentifies emergency vehicles in heavy snow, collecting an additional billion tokens of sunny highway driving
 provides negligible learning signal for that specific operational hazard. Targeted data collection closes the diagnostic
-loop: it converts the root-cause taxonomy produced by error analysis into precise data acquisition criteria
-<Cite id="nushi2018towards, kaushik2020learning, geirhos2020shortcut" />.
+loop: it converts the root-cause taxonomy produced by error analysis into precise <NoteLink to="data-acquisition">data
+acquisition</NoteLink> criteria <Cite id="nushi2018towards, kaushik2020learning, geirhos2020shortcut" />.
 
 <TargetedDataCollectionVisualizer />
 
 ## Collecting for failing slices
 
-When slice analysis or error analysis reveals an underperforming subpopulation $S_k \subset \mathcal{X}$ with an
-unacceptable slice error rate $\mathcal{E}(S_k) \gg \mathcal{E}(\mathcal{X})$, increasing representation density for
-$S_k$ is the most direct remedy.
+When <NoteLink to="slice-analysis">slice analysis</NoteLink> or error analysis reveals an underperforming subpopulation
+$S_k \subset \mathcal{X}$ with an unacceptable slice error rate $\mathcal{E}(S_k) \gg \mathcal{E}(\mathcal{X})$,
+increasing representation density for $S_k$ is the most direct remedy.
 
 ### The economics of slice scarcity
 
@@ -57,18 +57,20 @@ conditioning acquisition on the slice indicator: $P(\mathbf{x} \mid \mathbf{x} \
 
 | Harvesting Strategy | Operational Mechanism | Implementation Example | Primary Advantage |
 | :--- | :--- | :--- | :--- |
-| **Embedding-Based Retrieval** | Query multimodal vector index (e.g., CLIP, ColBERT) using semantic descriptors | Semantic query: *"ambulance operating in blizzard"* | Rapidly surfaces unstructured visual/text slices from petabyte unlabelled pools |
+| **Embedding-Based Retrieval** | Query multimodal vector index (e.g., <Gloss name="clip" />, ColBERT) using semantic descriptors | Semantic query: *"ambulance operating in blizzard"* | Rapidly surfaces unstructured visual/text slices from petabyte unlabelled pools |
 | **Conditional Telemetry Filtering** | Filter structured execution logs using targeted metadata predicates | SQL query: `weather == 'snow' AND visibility_m < 200` | Pinpoints precise physical conditions without expensive embedding inference |
 | **Generative Counterfactual Synthesis** | Conditioned diffusion or latent inpainting on existing validated assets | Inpaint snow and blizzards onto validated ambulance frames | Synthesizes extreme long-tail hazards when natural occurrences are non-existent |
 
 ## Counterexamples for shortcuts
 
-Deep neural networks are notorious for **shortcut learning** <Cite id="geirhos2020shortcut" />: exploiting spurious,
-non-causal statistical correlations between backgrounds, incidental tokens, or sensor artifacts and target classes.
+Deep neural networks are notorious for **<NoteLink to="subpopulation-shift-and-shortcuts">shortcut learning</NoteLink>**
+<Cite id="geirhos2020shortcut" />: exploiting spurious, non-causal statistical correlations between backgrounds,
+incidental tokens, or sensor artifacts and target classes.
 
 When a spurious feature $Z$ correlates heavily with label $Y$ in the training distribution
-($P(Y=1 \mid Z=1) \approx 1$), gradient descent preferentially minimizes loss using $Z$ because background features
-often exhibit lower high-dimensional variance than fine-grained foreground contours.
+($P(Y=1 \mid Z=1) \approx 1$), <NoteLink to="gradient-descent">gradient descent</NoteLink> preferentially minimizes loss
+using $Z$ because background features often exhibit lower high-dimensional variance than fine-grained foreground
+contours.
 
 ### Counterfactually-augmented data
 
@@ -87,22 +89,23 @@ with **counterexamples** that explicitly sever the correlation between shortcut 
    (X_1^*, Z, Y_1) \to (X_2^*, Z, Y_2)
    $$
 
-By providing pairs where $Z$ is invariant across differing classes and varied across identical classes, the mutual
-information $\mathcal{I}(Z; Y)$ in the training set is driven toward zero:
+By providing pairs where $Z$ is invariant across differing classes and varied across identical classes, the
+<NoteLink to="mutual-information">mutual information</NoteLink> $\mathcal{I}(Z; Y)$ in the training set is driven toward
+zero:
 
 $$
 \mathbb{E}_{(\mathbf{x}, y) \sim \mathcal{D}_{\text{augmented}}}\left[ \frac{\partial \mathcal{L}}{\partial Z} \right] \to 0
 $$
 
 Empirical benchmarks show that injecting as little as $15\text{--}20\%$ counterfactually-augmented instances eliminates
-over $80\%$ of spurious shortcut reliance, providing massive gains on out-of-distribution (OOD) stress tests
-<Cite id="kaushik2020learning, ribeiro2020checklist" />.
+over $80\%$ of spurious shortcut reliance, providing massive gains on <Gloss name="ood">out-of-distribution
+(OOD)</Gloss> stress tests <Cite id="kaushik2020learning, ribeiro2020checklist" />.
 
 | Counterfactual Variant | Entity ($X^*$) | Background Context ($Z$) | Ground Truth ($Y$) | Invariance Mechanism |
 | :--- | :--- | :--- | :--- | :--- |
 | **Standard Baseline** | Camel | Yellow sand dunes | Camel | Vulnerable to background shortcut: dunes $\to$ Camel |
 | **Class-Preserving Shift** | Camel | Grassy green meadow | Camel | Forces network to isolate foreground anatomy |
-| **Context-Preserving Shift** | Cow | Yellow sand dunes | Cow | Breaks statistical association between dunes and Camel |
+| **Context-Preserving Shift** | Cow | Yellow sand dunes | Cow | Breaks <NoteLink to="dependence-measures">statistical association</NoteLink> between dunes and Camel |
 
 ## Collection loops from deployed systems
 
@@ -125,8 +128,9 @@ training records:
 2. **Disagreement triggers**: Running a shadow model (e.g. an earlier stable release, an ensemble member, or a
    rule-based safety engine) alongside the primary model. Instances where the primary model and shadow engine diverge
    indicate high-value edge cases.
-3. **Latent anomaly triggers**: Computing the Mahalanobis distance of intermediate embeddings against class-conditional
-   Gaussian distributions estimated on the training set:
+3. **Latent anomaly triggers**: Computing the <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> of
+   intermediate embeddings against class-conditional <NoteLink to="gaussian-distribution">Gaussian
+   distributions</NoteLink> estimated on the training set:
    $$
    D_M(\mathbf{z}) = \min_k \sqrt{(\mathbf{z} - \boldsymbol{\mu}_k)^\top \boldsymbol{\Sigma}_k^{-1} (\mathbf{z} - \boldsymbol{\mu}_k)}
    $$
@@ -137,8 +141,8 @@ training records:
 ## Pitfalls
 
 1. **Prior distribution skew**: Heavily over-sampling a rare failing slice without adjusting loss weights distorts class
-   and slice priors. While slice accuracy improves, global calibration suffers, leading to an increase in false
-   positives on head classes in production.
+   and slice priors. While slice accuracy improves, global calibration suffers, leading to an increase in
+   <Gloss name="fp">false positives</Gloss> on head classes in production.
 2. **Synthetic shortcut contamination**: Generating counterfactual examples using automated inpainting or synthetic
    pipelines that introduce rendering artifacts (e.g., boundary blur or frequency halos). The model stops learning the
    original shortcut but quickly learns to exploit the rendering artifact as a new shortcut.

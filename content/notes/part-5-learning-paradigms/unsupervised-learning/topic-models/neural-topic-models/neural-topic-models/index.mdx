@@ -40,7 +40,7 @@ Neural inference replaces both the per-document inner loop and the hand-derived 
   forward pass. The per-document optimisation becomes a regression from $\wvec_d$ to the parameters, learnt once over
   the corpus (see <NoteLink to="amortised-inference">amortised inference</NoteLink>).
 - **Black-box <NoteLink to="gradient">gradients</NoteLink>.** The evidence lower bound is estimated by Monte Carlo and
-  differentiated by automatic differentiation through a
+  differentiated by <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> through a
   <NoteLink to="reparameterisation-trick">reparameterised</NoteLink> sample. Changing the decoder changes only the code
   of the decoder.
 
@@ -80,8 +80,8 @@ Two obstacles separate this bound from a working model, and each member of the f
    dropped for a standard Gaussian (the neural variational document model and the embedded topic model). Other models
    keep a true Dirichlet or gamma posterior and use a different gradient estimator.
 2. **The decoder need not be a mixture.** Once inference is a black box, the decoder can be any differentiable map from
-   $\thetavec_d$ to word probabilities: a product of experts, a log-linear model on <NoteLink to="word-embeddings">word
-   embeddings</NoteLink>, or a network conditioned on metadata.
+   $\thetavec_d$ to word probabilities: a <NoteLink to="composing-energy-based-models">product of experts</NoteLink>, a
+   log-linear model on <NoteLink to="word-embeddings">word embeddings</NoteLink>, or a network conditioned on metadata.
 
 <NtmDiagram variants={['nvdm', 'avitm', 'prodlda', 'etm', 'ctm', 'zeroshot']} initial="prodlda" />
 
@@ -125,11 +125,11 @@ Each model has its own note, with its derivation.
 | DocNADE | none: hidden state per position | none | exact likelihood | autoregressive $p(w_i \mid w_{1:i-1})$ | columns of the input weights |
 | Top2Vec, BERTopic | one cluster per document | none | none: no likelihood | none | clusters of document embeddings |
 
-The rows fall into three groups. The first seven are probabilistic topic models. LDA is fitted by Gibbs sampling or
-mean-field updates, the other six by amortised <Gloss name="vi">variational inference</Gloss>, and the seven differ in
-how they handle the simplex and in their decoders. W-LDA and DocNADE are neural generative models of documents trained
-without a KL term to a per-document prior. Top2Vec and BERTopic are not generative models: they cluster embeddings from
-a pretrained network and name each cluster afterwards.
+The rows fall into three groups. The first seven are probabilistic <NoteLink to="topic-models">topic models</NoteLink>.
+LDA is fitted by Gibbs sampling or mean-field updates, the other six by amortised <Gloss name="vi">variational
+inference</Gloss>, and the seven differ in how they handle the simplex and in their decoders. W-LDA and DocNADE are
+neural generative models of documents trained without a KL term to a per-document prior. Top2Vec and BERTopic are not
+generative models: they cluster embeddings from a pretrained network and name each cluster afterwards.
 
 ## Data flow
 

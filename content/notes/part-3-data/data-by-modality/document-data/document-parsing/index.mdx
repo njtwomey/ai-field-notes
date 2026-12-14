@@ -15,17 +15,17 @@ import { DocumentParsingVisualizer } from './DocumentParsingVisualizer'
 
 <Definition>
 **Document parsing** is the computational conversion of formatted document representations—primarily portable document
-format (PDF) byte-streams and hyper-text markup language (HTML) DOM trees—into semantically structured, chronologically
-ordered machine learning inputs (paragraphs, section hierarchies, tables, and captions). It reconstructs spatial reading
-flow and tabular schemas from uncoordinated visual display primitives.
+format (PDF) byte-streams and hyper-text markup language (HTML) DOM trees—into semantically structured,
+chronologically ordered machine learning inputs (paragraphs, section hierarchies, tables, and captions). It reconstructs
+spatial reading flow and tabular schemas from uncoordinated visual display primitives.
 </Definition>
 
-Modern natural language processing pipelines and Retrieval-Augmented Generation (RAG) systems ingest billions of tokens
-derived from corporate filings, academic literature, legal contracts, and web archives. However, documents are
-engineered for visual rendering on human screens rather than machine readability
-<Cite id="zhong2019publaynet, blecher2023nougat" />. A single document parsing failure—such as interleaving adjacent
-columns or truncating table header associations—silently propagates corrupted tokens, broken co-references, and
-hallucinated relationships through downstream embedding and language models.
+Modern <Gloss name="nlp">natural language processing</Gloss> pipelines and <Gloss name="rag">Retrieval-Augmented
+Generation (RAG)</Gloss> systems ingest billions of tokens derived from corporate filings, academic literature, legal
+contracts, and web archives. However, documents are engineered for visual rendering on human screens rather than machine
+readability <Cite id="zhong2019publaynet, blecher2023nougat" />. A single document parsing failure—such as interleaving
+adjacent columns or truncating table header associations—silently propagates corrupted tokens, broken co-references, and
+hallucinated relationships through downstream embedding and <Gloss name="language-model">language models</Gloss>.
 
 <DocumentParsingVisualizer client:load />
 
@@ -65,8 +65,8 @@ Web pages present the opposite challenge: documents possess rich hierarchical st
 DOM), but are heavily contaminated with extraneous non-content boilerplate <Cite id="barbaresi2021trafilatura" />.
 
 Raw web pages scraped from the internet contain navigational menus, promotional sidebars, cookie consent dialogues,
-tracking scripts, and user comment sections. Extracting high-quality pre-training or retrieval corpora requires DOM tree
-filtering:
+tracking scripts, and user comment sections. Extracting high-quality pre-training or
+<NoteLink to="retrieval-corpora">retrieval corpora</NoteLink> requires DOM tree filtering:
 - **Semantic Tag Selection**: Preferential traversal of `<main>`, `<article>`, and `<section>` tags over generic `<div>`
   hierarchies.
 - **Text-to-Tag Ratio (TTR)**: Content-rich prose displays high text density relative to HTML markup tags:
@@ -120,11 +120,11 @@ Document parsing errors directly corrupt downstream feature embeddings and langu
    distinct, rare subwords (`["con", "-", "ver", "gence"]`), skewing subword embeddings and degrading retrieval recall
    for `"convergence"`.
 2. **Repeated Header/Footer Contamination**: Running headers (`"IEEE Transactions on Pattern Analysis..."`) and page
-   numbers appearing every 50 lines act as recurring phantom entities, skewing TF-IDF statistics and polluting dense
-   vector retrieval centroids.
+   numbers appearing every 50 lines act as recurring phantom entities, skewing <Gloss name="tf-idf" /> statistics and
+   polluting dense vector retrieval centroids.
 3. **Scrambled Reading Order in RAG**: Interleaving two parallel columns across a 10-line span produces incoherent
-   sentences that destroy causal attention masking in Large Language Models, causing severe hallucinations during
-   document summarization.
+   sentences that destroy causal attention masking in <Gloss name="llm">Large Language Models</Gloss>, causing severe
+   hallucinations during document summarization.
 
 ## Pitfalls
 
@@ -134,6 +134,7 @@ Document parsing errors directly corrupt downstream feature embeddings and langu
    points (`\uFB01`) fail to match standard query tokens (`"fi"`) unless normalized via Unicode NFKD normalization.
 3. **Treating Scanned PDFs as Native Digital PDFs**: Attempting character extraction on scanned documents without
    checking for digital text layers returns empty strings. Production parsers must check character density and
-   seamlessly route scanned pages to Optical Character Recognition (OCR) engines.
+   seamlessly route scanned pages to <NoteLink to="ocr-and-layout">Optical Character Recognition</NoteLink> (OCR)
+   engines.
 4. **Stripping Tables to Raw Tab-Delimited Strings**: Flattening hierarchical nested financial statements into
    whitespace-separated strings discards multi-level hierarchical headers, rendering financial numbers uninterpretable.

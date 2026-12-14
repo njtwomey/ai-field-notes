@@ -37,12 +37,13 @@ The named biases are not separate phenomena. Each is a case of the same causal s
 
 <ConfoundingDag />
 
-The variable of interest, relevance $R$, is confounded by the presentation $Z$ that the logging policy chose. Position
-influences clicks independently of relevance. Because the policy puts popular or previously successful items in
-prominent positions, features such as popularity become spuriously correlated with clicks. A model trained on clicks
-learns the policy along with the preferences. Recognising this structure moves the field from heuristic fixes to the
-methods of <NoteLink to="causal-inference-from-observational-data">causal inference</NoteLink>, which exist to separate
-cause from correlation in observational data.
+The variable of interest, relevance $R$, is confounded by the presentation $Z$ that the
+<NoteLink to="logging-policies-and-propensities">logging policy</NoteLink> chose. Position influences clicks
+independently of relevance. Because the policy puts popular or previously successful items in prominent positions,
+features such as popularity become spuriously correlated with clicks. A model trained on clicks learns the policy along
+with the preferences. Recognising this structure moves the field from heuristic fixes to the methods of
+<NoteLink to="causal-inference-from-observational-data">causal inference</NoteLink>, which exist to separate cause from
+correlation in observational data.
 
 ## A taxonomy
 

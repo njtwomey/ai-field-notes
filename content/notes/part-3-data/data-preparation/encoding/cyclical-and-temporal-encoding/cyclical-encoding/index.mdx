@@ -15,8 +15,9 @@ updated: 2026-10-11
 A **cyclical value** $v$ lives on a circle of **period** $P$: $v$ and $v + P$ mean the same thing. The hour of the day
 has $P = 24$, the day of the week $P = 7$, the month $P = 12$ and a compass bearing $P = 360°$. Its **phase** is
 $\theta = 2\pi v / P$. The **sine–cosine encoding** maps $v$ to the point $(\sin\theta, \cos\theta)$ on the unit circle.
-The **Fourier encoding** with $K$ harmonics adds $\sin k\theta$ and $\cos k\theta$ for $k = 1, \dots, K$. A **periodic
-spline encoding** uses B-splines whose knots wrap around the circle.
+The **Fourier encoding** with $K$ harmonics adds $\sin k\theta$ and $\cos k\theta$ for $k = 1, \dots, K$. A
+**<NoteLink to="cyclic-factor-and-by-terms">periodic spline</NoteLink> encoding** uses B-splines whose knots wrap around
+the circle.
 </Definition>
 
 ## Problem
@@ -166,9 +167,9 @@ time input.
 
 - **Smoothness against sharpness.** Few harmonics or splines share strength between neighbouring values and smooth the
   effect; one-hot fits any spike but estimates each level alone.
-- **Linear models against flexible ones.** The encoding matters most for linear and additive models. A gradient-boosted
-  ensemble on the ordinal value already fits non-monotone effects, and in scikit-learn's example it beat every linear
-  model on raw features <Cite id="sklearncyclical" />.
+- **<NoteLink to="linear-models">Linear models</NoteLink> against flexible ones.** The encoding matters most for linear
+  and additive models. A gradient-boosted ensemble on the ordinal value already fits non-monotone effects, and in
+  scikit-learn's example it beat every linear model on raw features <Cite id="sklearncyclical" />.
 - **Fixed against learned periods.** A known period, such as a day, is best given explicitly. Learned frequencies help
   when the periods are unknown or not calendar-aligned.
 

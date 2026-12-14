@@ -94,8 +94,9 @@ and the integral of $S$ over $[-\pi, \pi)$ divided by $2\pi$ returns $r[0] = 2.7
 
 ## Pitfalls
 
-- **Correlation or covariance.** Some fields call $r[m]$ the autocorrelation even with the mean removed; signal
-  processing often uses $\expect[x[n+m]x[n]]$ without centring. The difference is a spike at $\omega = 0$.
+- **Correlation or covariance.** Some fields call $r[m]$ the autocorrelation even with the mean removed;
+  <NoteLink to="signal-processing">signal processing</NoteLink> often uses $\expect[x[n+m]x[n]]$ without centring. The
+  difference is a spike at $\omega = 0$.
 - **Normalised autocorrelation.** Dividing by $r[0]$ gives values in $[-1, 1]$ but removes the scale needed for the
   spectrum.
 - **Non-stationarity.** Trends and changing variance violate the assumptions; a slowly decaying sample autocovariance

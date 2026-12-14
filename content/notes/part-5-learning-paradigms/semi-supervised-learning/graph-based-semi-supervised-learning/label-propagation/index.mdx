@@ -135,9 +135,9 @@ network combines propagation with a learnt model of the features.
 
 ## Assumptions
 
-- **The cluster assumption.** Points joined by a path through high-density regions share a label; boundaries run
-  through low-density regions <Cite id="chapelle2006" />. When a class boundary cuts through a dense region,
-  propagation spreads the wrong label across it.
+- **The <NoteLink to="semi-supervised-assumptions">cluster assumption</NoteLink>.** Points joined by a path through
+  high-density regions share a label; boundaries run through low-density regions <Cite id="chapelle2006" />. When a
+  class boundary cuts through a dense region, propagation spreads the wrong label across it.
 - **The graph captures similarity.** The kernel width $\sigma$, or the number of neighbours $k$, must be chosen so
   that links within a class are strong and links across the gap weak. There is no labelled data to spare for tuning,
   so this choice is often the hardest part.
@@ -148,9 +148,9 @@ network combines propagation with a learnt model of the features.
   points.
 - **Transductive only.** The solution gives scores for the graph's nodes. A new point needs to be added to the graph,
   or scored by the weighted average of its neighbours' scores. Manifold regularisation gives a function of any input.
-- **Label noise spreads.** A mislabelled seed pulls its whole region to the wrong class.
-  <NoteLink to="label-spreading">Label spreading</NoteLink> lets labelled scores move away from their given values to
-  limit this; see also <NoteLink to="learning-with-noisy-labels">learning with noisy labels</NoteLink>.
+- **<NoteLink to="label-noise">Label noise</NoteLink> spreads.** A mislabelled seed pulls its whole region to the wrong
+  class. <NoteLink to="label-spreading">Label spreading</NoteLink> lets labelled scores move away from their given
+  values to limit this; see also <NoteLink to="learning-with-noisy-labels">learning with noisy labels</NoteLink>.
 - **Relation to <Gloss name="gnn">graph neural networks</Gloss>.** A <NoteLink to="graph-convolutional-network">graph
   convolutional network</NoteLink> also averages over neighbours, but learns feature transformations as well. Label
   propagation uses only the graph and the labels.

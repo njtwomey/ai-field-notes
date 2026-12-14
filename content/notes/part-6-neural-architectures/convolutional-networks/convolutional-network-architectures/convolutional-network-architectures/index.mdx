@@ -59,8 +59,9 @@ from a global summary of the image.
 
 **The transformer-era recipe.** <NoteLink to="modern-convolutional-networks">Modern convolutional networks</NoteLink>
 rebuild a ResNet step by step with the choices of vision transformers: a patchify stem, $7 \times 7$ depthwise kernels,
-inverted bottlenecks, layer normalisation and a long training recipe. The result, ConvNeXt, matches Swin transformers
-of the same cost <Cite id="liu2022" />. Much of the 2020 gap between the two families was training, not architecture.
+inverted bottlenecks, layer normalisation and a long <NoteLink to="training-deep-networks">training recipe</NoteLink>.
+The result, ConvNeXt, matches Swin transformers of the same cost <Cite id="liu2022" />. Much of the 2020 gap between the
+two families was training, not architecture.
 
 **Convolution against attention.** A convolution mixes a fixed neighbourhood with weights that depend only on the
 offset. Self-attention mixes all positions with weights computed from the content.

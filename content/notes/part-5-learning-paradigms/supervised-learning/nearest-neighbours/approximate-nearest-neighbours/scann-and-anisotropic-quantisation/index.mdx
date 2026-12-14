@@ -93,8 +93,8 @@ parallel error matters.
 
 The loss replaces squared distance in k-means or product quantisation training. The assignment step encodes each point
 to the codeword with the smallest $\ell(\xvec, \cvec)$ instead of the smallest distance. The update step solves a
-weighted least-squares problem for the codewords, since $\ell$ is a <NoteLink to="positive-definite-matrices">quadratic
-form</NoteLink> in $\hat\xvec$:
+weighted least-squares problem for the codewords, since $\ell$ is a
+<NoteLink to="positive-definite-matrices">quadratic form</NoteLink> in $\hat\xvec$:
 $\ell = \rvec^\top\big(h_\perp\eye + (h_\parallel - h_\perp)\xvec\xvec^\top/\norm{\xvec}^2\big)\rvec$. The resulting
 quantiser penalises the parallel residual $\rvec_\parallel$ more heavily than the orthogonal residual $\rvec_\perp$, so
 it accepts a larger orthogonal residual in exchange for a smaller parallel one.
@@ -134,6 +134,6 @@ anisotropic codes are scored with the same look-up tables.
   data of varying norm it does not.
 - **$T$ is a tuning parameter.** It encodes which scores count as high. Too high a value makes $\eta$ large, so the
   loss nearly ignores the orthogonal residual and leaves it large.
-- **Recall at fixed speed.** On the 1.2-million-vector GloVe dataset, Guo et al. compared ScaNN with 11 baselines
-  pre-tuned by ann-benchmarks and found it fastest in the high-recall regime <Cite id="guo2020" />. Such rankings depend
-  on the dataset and change as libraries improve.
+- **Recall at fixed speed.** On the 1.2-million-vector <NoteLink to="word-embeddings">GloVe</NoteLink> dataset, Guo et
+  al. compared ScaNN with 11 baselines pre-tuned by ann-benchmarks and found it fastest in the high-recall regime
+  <Cite id="guo2020" />. Such rankings depend on the dataset and change as libraries improve.

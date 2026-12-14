@@ -14,12 +14,13 @@ updated: 2026-10-11
 <Definition>
 **Structured target encodings** are the mathematical transformations that convert complex geometric or linguistic
 annotations—such as bounding boxes, polygon masks, human joint coordinates, and entity text spans—into standardized
-numerical tensors compatible with standard neural network loss functions (cross-entropy, mean squared error, smooth
-$L_1$).
+numerical tensors compatible with standard neural network <NoteLink to="loss-functions">loss functions</NoteLink>
+(cross-entropy, <Gloss name="mse">mean squared error</Gloss>, smooth $L_1$).
 </Definition>
 
-In standard supervised learning, targets are simple scalar class indices $y \in \{0, \dots, C-1\}$ or real numbers
-$y \in \mathbb{R}$. In computer vision and natural language processing, however, predictions are complex structured
+In standard <NoteLink to="supervised-learning">supervised learning</NoteLink>, targets are simple scalar class indices
+$y \in \{0, \dots, C-1\}$ or real numbers $y \in \mathbb{R}$. In <NoteLink to="computer-vision">computer
+vision</NoteLink> and <Gloss name="nlp">natural language processing</Gloss>, however, predictions are complex structured
 entities. Directly regressing raw coordinates (e.g. predicting $[x, y]$ pixels) suffers from scale variance,
 multi-modality, and discontinuous optimization surfaces.
 
@@ -31,8 +32,8 @@ import { StructuredTargetExplorer } from './StructuredTargetExplorer';
 
 ## Boxes and anchors in object detection
 
-In object detection (Faster R-CNN, SSD, RetinaNet, YOLO), ground-truth bounding boxes are specified by pixel
-coordinates: center coordinates $(x_c, y_c)$ and dimensions $(w, h)$.
+In <NoteLink to="object-detection">object detection</NoteLink> (Faster R-CNN, SSD, RetinaNet, <Gloss name="yolo" />),
+ground-truth bounding boxes are specified by pixel coordinates: center coordinates $(x_c, y_c)$ and dimensions $(w, h)$.
 
 Directly predicting absolute pixel values fails because errors on small objects (e.g. a 5-pixel error on a 10-pixel
 icon) carry far greater relative consequence than errors on large objects (a 5-pixel error on an 800-pixel car).
@@ -60,13 +61,15 @@ The exponential mapping $\exp(\cdot)$ mathematically guarantees that predicted w
 
 ## Masks in semantic and instance segmentation
 
-In semantic segmentation (U-Net, DeepLab, Mask2Former), annotations are encoded as **dense spatial label volumes**:
+In <NoteLink to="semantic-segmentation">semantic segmentation</NoteLink> (<Gloss name="u-net" />, DeepLab, Mask2Former),
+annotations are encoded as **dense spatial label volumes**:
 
 1. **Per-pixel class indices:** The ground-truth mask is an integer tensor $M \in \{0, \dots, C-1\}^{H \times W}$, where
    each coordinate $(i, j)$ holds the categorical class ID of that pixel.
 2. **One-hot target volume:** For $C$ classes, $M$ expands to a binary tensor $Y \in \{0, 1\}^{C \times H \times W}$.
 3. **Loss formulation:** Models output per-pixel logits $Z \in \mathbb{R}^{C \times H \times W}$ evaluated via per-pixel
-   cross-entropy combined with **Soft Dice loss** to address extreme foreground/background area imbalance:
+   cross-entropy combined with **<NoteLink to="dice-and-segmentation-overlap">Soft Dice loss</NoteLink>** to address
+   extreme foreground/background area imbalance:
    $$
    \mathcal{L}_{\text{Dice}} = 1 - \frac{2 \sum_{i} p_i y_i + \epsilon}{\sum_i p_i^2 + \sum_i y_i^2 + \epsilon}
    $$
@@ -90,17 +93,18 @@ $$
 where $\sigma$ (typically 2 to 4 pixels) controls spatial tolerance.
 
 - The network outputs $K$ spatial feature maps of resolution $H' \times W'$.
-- Trained via mean squared error or focal loss against ground-truth heatmaps.
+- Trained via mean squared error or <NoteLink to="focal-loss">focal loss</NoteLink> against ground-truth heatmaps.
 - At inference time, exact joint coordinates are decoded by finding the spatial $\arg\max$, refined via sub-pixel Taylor
   expansion or centroid averaging.
 
 ## Span tags in natural language processing
 
-In information extraction and Named Entity Recognition (NER), targets consist of variable-length character spans
-$[s_{\text{start}}, s_{\text{end}}]$ labeled with entity types (e.g. `PERSON`, `ORGANIZATION`, `DATE`).
+In information extraction and <Gloss name="ner">Named Entity Recognition (NER)</Gloss>, targets consist of
+variable-length character spans $[s_{\text{start}}, s_{\text{end}}]$ labeled with entity types (e.g. `PERSON`,
+`ORGANIZATION`, `DATE`).
 
-Because language models operate on discrete subword tokens, continuous character spans are aligned to tokens using
-sequential tagging schemes:
+Because <Gloss name="language-model">language models</Gloss> operate on discrete subword tokens, continuous character
+spans are aligned to tokens using sequential tagging schemes:
 
 ### 1. The BIO scheme (IOB2)
 - `B-<TYPE>`: The **Beginning** token of an entity span.
@@ -115,9 +119,9 @@ Provides finer boundary discriminability by differentiating single-token entitie
 - `U-<TYPE>` (or `S`): **Unit** (Single) token entity span.
 - `O`: Outside.
 
-Subword tokenizers (e.g. Byte-Pair Encoding or WordPiece) frequently split words across multiple tokens (e.g.
-`"Bletchley"` $\to$ `["Blet", "##ch", "##ley"]`). Standard alignment assigns the label to the first subword token and
-masks subsequent wordpieces, or assigns `I-<TYPE>` across all subword pieces.
+Subword tokenizers (e.g. <Gloss name="bpe">Byte-Pair Encoding</Gloss> or <Gloss name="wordpiece" />) frequently split
+words across multiple tokens (e.g. `"Bletchley"` $\to$ `["Blet", "##ch", "##ley"]`). Standard alignment assigns the
+label to the first subword token and masks subsequent wordpieces, or assigns `I-<TYPE>` across all subword pieces.
 
 ## Pitfalls and failure modes
 
@@ -125,7 +129,7 @@ masks subsequent wordpieces, or assigns `I-<TYPE>` across all subword pieces.
    boundaries (e.g. punctuation attached to tokens), spans are truncated or split, corrupting entity evaluation.
 2. **Anchor box scale mismatch in detection:** If predefined anchor box aspect ratios do not match dataset object scales
    (e.g. looking for long, thin power lines using square $1:1$ anchors), target offsets become excessively large,
-   destabilizing gradient descent.
+   destabilizing <NoteLink to="gradient-descent">gradient descent</NoteLink>.
 3. **Vanishing keypoint heatmaps on downsampled feature maps:** Stride-32 convolutions can shrink a tiny joint heatmap
-   to zero pixels. Always maintain high-resolution representations (via feature pyramid networks or HRNet) for keypoint
-   and mask targets.
+   to zero pixels. Always maintain high-resolution representations (via <Gloss name="fpn">feature pyramid
+   networks</Gloss> or HRNet) for keypoint and mask targets.

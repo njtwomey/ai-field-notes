@@ -16,17 +16,17 @@ import { DrivingRoboticsVisualizer } from './DrivingRoboticsVisualizer'
 <Definition>
 **Driving and robotics data** comprises the multimodal perception streams, state telemetry, and actuation trajectories
 collected by physical embodied agents operating in open-world environments. This data combines high-bandwidth
-exteroceptive sensors (surround cameras, LiDAR point clouds, radar, ultrasonics) with proprioceptive measurements (IMUs,
-wheel encoders, joint torques). It is characterized by strict spatiotemporal calibration requirements, long-tailed
-safety-critical corner cases, and heavy reliance on offline auto-labeling and teleoperated demonstrations
-<Cite id="caesar2020nuscenes, sun2020waymo" />.
+exteroceptive sensors (surround cameras, LiDAR <NoteLink to="three-dimensional-data">point clouds</NoteLink>, radar,
+ultrasonics) with proprioceptive measurements (IMUs, wheel encoders, joint torques). It is characterized by strict
+spatiotemporal calibration requirements, long-tailed safety-critical corner cases, and heavy reliance on offline
+auto-labeling and teleoperated demonstrations <Cite id="caesar2020nuscenes, sun2020waymo" />.
 </Definition>
 
 Unlike web text or static image datasets, robotics and autonomous driving data captures dynamic physical interactions
 subject to real-time physical constraints. A perception error or control delay does not simply degrade a benchmark
-score—it risks physical collision and catastrophic failure. Consequently, data pipelines must preserve sub-degree
-spatial alignment across heterogeneous sensors and curate the rare, safety-critical edge cases that dictate real-world
-reliability.
+score—it risks physical collision and catastrophic failure. Consequently, data
+pipelines must preserve sub-degree spatial alignment across heterogeneous sensors and curate the rare,
+safety-critical edge cases that dictate real-world reliability.
 
 <DrivingRoboticsVisualizer />
 
@@ -54,8 +54,8 @@ understanding:
 
 ### Spatiotemporal calibration
 
-Cross-modal sensor fusion models—such as Bird's-Eye-View (BEV) perception transformers—require exact spatial and
-temporal alignment:
+Cross-modal sensor fusion models—such as Bird's-Eye-View (BEV) perception
+transformers—require exact spatial and temporal alignment:
 
 1. **Camera intrinsics ($K$):** Models lens focal lengths $(f_x, f_y)$, principal optical centers $(c_x, c_y)$, and
    radial/tangential distortion parameters, rectifying wide-angle optical warp.
@@ -95,15 +95,17 @@ auto-labeling pipelines**:
   Offline cloud auto-labeling engines have access to both past and future video frames (e.g.
   $[t - 5\text{s}, t + 5\text{s}]$), allowing multi-pass forward-backward Kalman smoothing and global optimization to
   track occluded objects through time.
-- **3D scene decomposition:** High-capacity neural radiance fields (NeRF) or 3D Gaussian Splatting reconstruct the
-  static background geometry, cleanly isolating dynamic moving obstacles from static street architecture.
-- **Heavy ensemble supervision:** Distilling multi-gigabyte foundation models, dense vision-language models, and vision
-  transformers running on high-memory cloud clusters into compact, real-time onboard models.
+- **3D scene decomposition:** High-capacity <Gloss name="nerf">neural radiance fields (NeRF)</Gloss> or 3D Gaussian
+  Splatting reconstruct the static background geometry, cleanly isolating dynamic moving obstacles from static street
+  architecture.
+- **Heavy ensemble supervision:** Distilling multi-gigabyte <NoteLink to="foundation-models">foundation
+  models</NoteLink>, dense <Gloss name="vlm">vision-language models</Gloss>, and <Gloss name="vit">vision
+  transformers</Gloss> running on high-memory cloud clusters into compact, real-time onboard models.
 
 ## Teleoperated demonstrations
 
-In embodied robotic manipulation (such as bimanual assembly or household chores), collecting training data relies on
-**human teleoperation**:
+In embodied robotic manipulation (such as bimanual assembly or
+household chores), collecting training data relies on **human teleoperation**:
 
 - **Demonstration collection:** Human operators control robotic arms and grippers using VR controllers, 3D space-mice,
   or bilateral master-slave leader arms (such as ALOHA).
@@ -119,8 +121,8 @@ In embodied robotic manipulation (such as bimanual assembly or household chores)
 
 - **Neglecting online calibration drift:** Failing to monitor mechanical sensor vibration, thermal expansion, or vehicle
   tire wear, allowing extrinsic calibration matrices to drift out of alignment during deployment.
-- **Training on uncurated nominal miles:** Burning millions of GPU training hours on repetitive highway data while
-  starving perception models of long-tail edge-case diversity.
+- **Training on uncurated nominal miles:** Burning millions of <Gloss name="gpu" /> training hours on repetitive highway
+  data while starving perception models of long-tail edge-case diversity.
 - **Temporal frame desynchronization:** Fusing camera frames and LiDAR sweeps without compensating for ego-motion
   rolling-shutter delays, creating "ghost" spatial artifacts.
 - **Teleoperator latency contamination:** Human teleoperators compensating for visual streaming latency by making

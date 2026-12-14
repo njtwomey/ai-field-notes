@@ -72,8 +72,8 @@ $$
 - **Integral action** puts a pole at the origin in $L$, so $L(0) = \infty$ and $e_\infty = 0$.
 
 The same argument applies to a constant load disturbance $d$ at the plant input. It reaches the output through
-$P/(1 + PC)$. With an integrator in $C$ this transfer function is zero at $s = 0$, so the disturbance has no lasting
-effect.
+$P/(1 + PC)$. With an integrator in $C$ this transfer function is zero at $s = 0$,
+so the disturbance has no lasting effect.
 
 For a ramp reference $R = 1/s^2$, $e_\infty = \lim_{s \to 0} 1/(sL(s)) = 1/K_v$, where $K_v = \lim_{s \to 0} sL(s)$
 is the **velocity constant**. A loop with one integrator tracks a ramp with a constant lag of $1/K_v$, and a loop with

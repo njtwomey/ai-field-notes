@@ -111,8 +111,8 @@ $\exp\paren{te^y - (y - \mu)^2/(2\sigma^2)}$, and $te^y$ dominates any quadratic
 - **Skewed targets.** Regressing $\log y$ with squared error assumes a log-normal target. Predictions of
   $\exp(\widehat{\log y})$ estimate the median of $y$, not its mean.
 - **Positive parameters.** Placing a Gaussian on the logarithm of a positive parameter, such as a length-scale or a
-  <Gloss name="learning-rate">learning rate</Gloss>, puts a log-normal prior on it. Random search over learning rates
-  samples them log-uniformly for the same reason: their effect is multiplicative.
+  <Gloss name="learning-rate">learning rate</Gloss>, puts a log-normal prior on it. <NoteLink to="random-search">Random
+  search</NoteLink> over learning rates samples them log-uniformly for the same reason: their effect is multiplicative.
 - **Systems metrics.** Request latencies and file sizes are often roughly log-normal, which is why they are summarised
   with medians and percentiles.
 

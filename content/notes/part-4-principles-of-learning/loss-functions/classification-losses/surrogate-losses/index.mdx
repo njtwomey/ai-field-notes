@@ -123,15 +123,16 @@ would be the same for $\eta = 0.55$ or $\eta = 0.99$.
   <NoteLink to="empirical-risk-minimisation">approximation error</NoteLink> matters as much as the choice of loss.
 - **Binary labels and symmetric costs.** With unequal misclassification costs the Bayes threshold moves away from
   $\eta = \frac12$, and the surrogate must be weighted accordingly (see
-  <NoteLink to="cost-sensitive-learning">cost-sensitive learning</NoteLink>). Multiclass calibration needs its own
-  conditions.
+  <NoteLink to="cost-sensitive-learning">cost-sensitive learning</NoteLink>).
+  <NoteLink to="calibration-definitions">Multiclass calibration</NoteLink> needs its own conditions.
 
 ## Pitfalls
 
 - **Outliers and the exponential loss.** The exponential loss grows exponentially for negative margins, so a few
   mislabelled points can dominate training. The logistic and hinge losses grow only linearly.
-- **Non-convex losses.** Bounded losses such as the ramp loss resist label noise but give up convexity, and with it the
-  guarantee of finding the global minimum.
+- **Non-convex losses.** Bounded losses such as the <NoteLink to="margin-bounds">ramp loss</NoteLink> resist
+  <NoteLink to="label-noise">label noise</NoteLink> but give up convexity, and with it the guarantee of finding the
+  global minimum.
 - **Scores are not probabilities by default.** Only losses with an invertible minimiser, fitted by a flexible enough
   model, give scores that map to probabilities. Check probability calibration before treating scores as probabilities;
   see <NoteLink to="classifier-calibration">classifier calibration</NoteLink>. Reweighting losses, as in the

@@ -41,14 +41,16 @@ of the vector itself <Cite id="jegou2011" />.
 
 ## Problem
 
-Exhaustive search, even over compressed codes, touches all $n$ vectors per query. For $n = 10^9$ and 16-byte codes
-that is 16 GB of memory traffic per query. Nearest neighbours of a query tend to lie in the same region of space as the
-query. A partition of the space lets a query skip the regions that are far away.
+<NoteLink to="nearest-neighbour-search">Exhaustive search</NoteLink>, even over compressed codes, touches all $n$
+vectors per query. For $n = 10^9$ and 16-byte codes that is 16 GB of memory traffic per query. Nearest neighbours of a
+query tend to lie in the same region of space as the query. A partition of the space lets a query skip the regions that
+are far away.
 
 The name comes from text retrieval, where an inverted file maps each word to the list of documents containing it. Sivic
-and Zisserman applied it to images by quantising local descriptors into "visual words" with k-means
-<Cite id="sivic2003" />. The IVF index for <NoteLink to="approximate-nearest-neighbour-search">vector search</NoteLink>
-uses the same structure with the cluster index as the word.
+and Zisserman applied it to images by quantising local descriptors into
+"<NoteLink to="bag-of-visual-words-topic-models">visual words</NoteLink>" with k-means <Cite id="sivic2003" />. The IVF
+index for <NoteLink to="approximate-nearest-neighbour-search">vector search</NoteLink> uses the same structure with the
+cluster index as the word.
 
 ## Mechanism
 

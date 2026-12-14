@@ -16,14 +16,15 @@ import { VideoAnnotationVisualizer } from './VideoAnnotationVisualizer'
 <Definition>
 **Video annotation** is the formal encoding of spatial, temporal, and semantic ground-truth metadata onto video streams.
 Annotations range from coarse video-level categorical tags to precise temporal segment intervals, bounding box tubelets
-with persistent identity identifiers, and dense per-frame semantic segmentation masks.
+with persistent identity identifiers, and dense per-frame <NoteLink to="semantic-segmentation">semantic
+segmentation</NoteLink> masks.
 </Definition>
 
-Unlike static image annotation where human annotators draw bounding contours on frozen pixel planes, video datasets
-introduce an explicit temporal dimension. Manually labeling every individual frame of a 30 FPS video requires labeling
-1,800 frames per minute of footage, incurring unsustainable human annotation expenses. Production video annotation
-relies on sparse keyframing, tracker-assisted propagation, and structured temporal localization protocols
-<Cite id="caba2015activitynet, gu2018ava" />.
+Unlike static image annotation where human annotators draw bounding contours on frozen pixel planes,
+<NoteLink to="video-datasets">video datasets</NoteLink> introduce an explicit temporal dimension. Manually labeling
+every individual frame of a 30 FPS video requires labeling 1,800 frames per minute of footage, incurring unsustainable
+human annotation expenses. Production video annotation relies on sparse keyframing, tracker-assisted propagation, and
+structured temporal localization protocols <Cite id="caba2015activitynet, gu2018ava" />.
 
 <VideoAnnotationVisualizer client:load />
 
@@ -50,9 +51,9 @@ $$
 $$
 
 If the predicted action class matches ($\hat{c} = c$) and $\operatorname{tIoU} \ge \alpha$, the prediction is scored as
-a true positive. Modern benchmarks (ActivityNet, THUMOS14) report mean Average Precision (mAP) swept across multiple
-tIoU thresholds $\alpha \in [0.5, 0.95]$ with step $0.05$, rewarding models that delineate exact sub-second boundary
-transitions.
+a <Gloss name="tp">true positive</Gloss>. Modern benchmarks (ActivityNet, THUMOS14) report
+<Gloss name="mean-average-precision">mean Average Precision</Gloss> (mAP) swept across multiple tIoU thresholds
+$\alpha \in [0.5, 0.95]$ with step $0.05$, rewarding models that delineate exact sub-second boundary transitions.
 
 ## Tracks
 
@@ -72,8 +73,9 @@ Tracking accuracy is quantified using two standardized evaluation paradigms:
    $$
    \operatorname{MOTA} = 1 - \frac{\sum_t \left( \operatorname{FN}_t + \operatorname{FP}_t + \operatorname{IDSW}_t \right)}{\sum_t \operatorname{GT}_t}
    $$
-   Where $\operatorname{FN}$ is false negatives, $\operatorname{FP}$ is false positives, and $\operatorname{IDSW}$ is
-   identity switches. MOTA heavily over-penalizes false detections, obscuring association consistency.
+   Where $\operatorname{FN}$ is <Gloss name="fn">false negatives</Gloss>, $\operatorname{FP}$ is <Gloss name="fp">false
+   positives</Gloss>, and $\operatorname{IDSW}$ is identity switches. MOTA heavily over-penalizes false detections,
+   obscuring association consistency.
 2. **Higher Order Tracking Accuracy (HOTA)**: HOTA balances spatial detection alignment against temporal identity
    preservation via the geometric mean <Cite id="luiten2021hota" />:
    $$
@@ -128,5 +130,6 @@ rectilinear trajectories.
    for several seconds, re-identification mistakes cause the annotator or automatic tracker to assign a new track ID,
    artificially inflating $\operatorname{IDSW}$ and degrading $\operatorname{AssA}$.
 4. **Severe Class Imbalance in Untrimmed Video**: In real-world surveillance or autonomous driving footage, the
-   "background / idle / nothing happening" class accounts for $>95\%$ of all video frames. Training models without hard
-   negative mining or focal temporal loss causes models to predict the background class continuously.
+   "background / idle / nothing happening" class accounts for $>95\%$ of all video frames. Training models without
+   <NoteLink to="hard-example-mining">hard negative mining</NoteLink> or focal temporal loss causes models to predict
+   the background class continuously.

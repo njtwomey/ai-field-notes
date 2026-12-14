@@ -33,7 +33,8 @@ networks</NoteLink> keep a fixed state but train one token at a time, because ea
 Linear recurrent models sit between the two. They are trained like transformers, in parallel over thousands of tokens,
 and they generate like recurrent networks, with a <NoteLink to="key-value-cache">cache</NoteLink> that does not grow.
 They are used as whole <Gloss name="language-model">language models</Gloss> (RWKV, xLSTM, Hawk) and as most of the
-layers of hybrid models, such as Griffin and Qwen3-Next, that keep a few attention layers for exact recall.
+layers of hybrid models, such as Griffin and <NoteLink to="hybrid-sequence-models">Qwen3-Next</NoteLink>, that keep a
+few attention layers for exact recall.
 
 ## Main ideas
 

@@ -151,10 +151,10 @@ are within 0.0003 of the tones, and after seven the change falls below $10^{-7}$
 
 - **Non-recursive.** VMD updates all modes together, so an error in one mode does not propagate into the next the way a
   bad IMF propagates into every later residue in EMD.
-- **Bandwidth-limited modes.** A VMD mode is narrowband by construction, with a bandwidth set by $\alpha$. An EMD IMF
-  is defined by its extrema, so it can be a nonlinear waveform, such as a wave with sharp crests, whose Fourier
-  spectrum has harmonics. VMD splits such a waveform into harmonics, as a Fourier analysis would, whereas EMD keeps it
-  whole.
+- **Bandwidth-limited modes.** A VMD mode is narrowband by construction, with a bandwidth set by $\alpha$. An EMD IMF is
+  defined by its extrema, so it can be a nonlinear waveform, such as a wave with sharp crests, whose Fourier spectrum
+  has harmonics. VMD splits such a waveform into harmonics, as a <NoteLink to="fourier-analysis">Fourier
+  analysis</NoteLink> would, whereas EMD keeps it whole.
 - **Tone separation.** VMD separates tones that EMD merges. For two unit tones over 512 samples, the first IMF of EMD
   misses the faster tone by 100% relative error at frequencies 0.10 and 0.12 cycles per sample, while VMD with $K = 2$
   recovers both tones to within 0.3%. At 0.10 and 0.11 the error is 3.7%, and at 0.10 and 0.105, a separation of 2.6

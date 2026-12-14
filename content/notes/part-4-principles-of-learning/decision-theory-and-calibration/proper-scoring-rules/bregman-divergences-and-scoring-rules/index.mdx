@@ -36,7 +36,8 @@ The tangent plane of a convex function lies below it everywhere, so $D_\phi(\pve
 convex the plane touches only at $\qvec$, so $D_\phi(\pvec, \qvec) = 0$ only when $\pvec = \qvec$. A Bregman divergence
 is not symmetric in general and does not satisfy the triangle inequality. Two examples cover most of practice.
 
-- **Squared Euclidean distance.** With $\phi(\pvec) = \norm{\pvec}^2$, $\nabla\phi(\qvec) = 2\qvec$ and
+- **Squared <NoteLink to="pairwise-distances-and-cosine-similarity">Euclidean distance</NoteLink>.** With
+  $\phi(\pvec) = \norm{\pvec}^2$, $\nabla\phi(\qvec) = 2\qvec$ and
   $D_\phi(\pvec, \qvec) = \norm{\pvec}^2 - \norm{\qvec}^2 - 2\inner{\qvec}{\pvec - \qvec} = \norm{\pvec - \qvec}^2$.
 - **<Gloss name="kl">Kullback–Leibler divergence</Gloss>.** With the negative entropy
   $\phi(\pvec) = \sum_k p_k \log p_k$ on the simplex, $\partial\phi/\partial q_k = \log q_k + 1$, and
@@ -53,8 +54,8 @@ $$
 S(\qvec, \pvec) = H(\qvec) + \inner{\nabla H(\qvec)}{\pvec - \qvec}.
 $$
 
-At $\qvec = \pvec$ this is $H(\pvec)$, so $H$ is the minimum expected score, the entropy of the rule. The excess
-expected loss of reporting $\qvec$ is
+At $\qvec = \pvec$ this is $H(\pvec)$, so $H$ is the minimum expected score, the
+entropy of the rule. The excess expected loss of reporting $\qvec$ is
 
 $$
 S(\qvec, \pvec) - S(\pvec, \pvec) = -\brack{H(\pvec) - H(\qvec) - \inner{\nabla H(\qvec)}{\pvec - \qvec}} = D_{-H}(\pvec,
@@ -85,10 +86,10 @@ entropies are two descriptions of the same object.
   $\nabla H(\qvec) = -2\qvec$. The Savage form gives
   $1 - \norm{\qvec}^2 - 2\inner{\qvec}{\evec_y - \qvec} = 1 - 2q_y + \norm{\qvec}^2 = \norm{\qvec - \evec_y}^2$. The
   divergence is squared Euclidean distance. For two classes $H(p) = 2p(1 - p)$, twice the Bernoulli variance.
-- **Zero-one loss of the argmax.** $H(\pvec) = 1 - \max_k p_k$ is concave but piecewise linear. At a report $\qvec$ with
-  unique largest entry $m$, a supergradient is $-\evec_m$, and the Savage form gives
-  $1 - q_m - (\indicator[y = m] - q_m) = 1 - \indicator[y = m]$, the error of predicting the most probable class. It is
-  proper but not strictly proper: any report with the same argmax scores the same.
+- **<NoteLink to="surrogate-losses">Zero-one loss</NoteLink> of the argmax.** $H(\pvec) = 1 - \max_k p_k$ is concave but
+  piecewise linear. At a report $\qvec$ with unique largest entry $m$, a supergradient is $-\evec_m$, and the Savage
+  form gives $1 - q_m - (\indicator[y = m] - q_m) = 1 - \indicator[y = m]$, the error of predicting the most probable
+  class. It is proper but not strictly proper: any report with the same argmax scores the same.
 
 The entropy is the <NoteLink to="bayes-decision-rule">Bayes risk</NoteLink> of a decision problem. The zero-one entropy
 is the Bayes risk of classification, and the Brier and Shannon entropies are Bayes risks averaged over a range of

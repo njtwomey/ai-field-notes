@@ -222,7 +222,8 @@ independent of the problem size <Cite id="saad2003" />.
   on <Gloss name="gpu" plural /> and scale to far larger $n$ than a Cholesky factorisation.
 - **Newton-CG.** Second-order optimisers solve the Newton system $\Hmat\Delta\wvec = -\gvec$ approximately with a few
   conjugate gradient steps, using <NoteLink to="jacobian-vector-products-and-higher-order-derivatives">Hessian-vector
-  products</NoteLink> from automatic differentiation instead of forming $\Hmat$.
+  products</NoteLink> from <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> instead of
+  forming $\Hmat$.
 - **Least squares.** Conjugate gradient on the normal equations, in the numerically safer forms CGLS and LSQR, solves
   large sparse regression problems.
 

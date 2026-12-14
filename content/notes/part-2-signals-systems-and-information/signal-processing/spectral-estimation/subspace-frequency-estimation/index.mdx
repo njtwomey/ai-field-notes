@@ -56,7 +56,8 @@ The denominator is zero at the true frequencies for the exact $R$, and small nea
 pseudospectrum has sharp peaks there. It is not a <NoteLink to="parseval-theorem">power spectrum</NoteLink>: its peak
 heights say nothing about power. Its resolution is not limited by the window length, because it uses the structure of
 $R$, not a <NoteLink to="fourier-transform">Fourier transform</NoteLink> of the data. Root-MUSIC finds the peaks as
-roots of the polynomial $\avec(z)^{H} E_n E_n^{H}\avec(z)$ nearest the unit circle, avoiding the grid search.
+roots of the polynomial $\avec(z)^{H} E_n E_n^{H}\avec(z)$ nearest the unit circle, avoiding the
+grid search.
 
 ## ESPRIT
 
@@ -87,8 +88,8 @@ displaced by about as much as the separation itself.
 
 ## Pitfalls
 
-- **The model order must be right.** Too small a signal subspace loses components; too large one lets noise
-  eigenvectors into it and adds false peaks. Criteria based on the eigenvalue gap, such as MDL, estimate it.
+- **The model order must be right.** Too small a signal subspace loses components; too large one lets noise eigenvectors
+  into it and adds false peaks. Criteria based on the eigenvalue gap, such as <Gloss name="mdl" />, estimate it.
 - **Coloured noise.** The subspace split assumes white noise. Coloured noise must be whitened first.
 - **Coherent sources.** Fully correlated components, such as a signal and its echo, reduce the rank of the signal
   term; forward–backward averaging and spatial smoothing restore it.

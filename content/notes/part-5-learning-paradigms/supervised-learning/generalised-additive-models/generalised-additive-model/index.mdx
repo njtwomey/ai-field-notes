@@ -29,10 +29,11 @@ estimated with a roughness penalty. With the identity link and Gaussian errors t
 ## Why additive
 
 A fully nonparametric regression $f(x_1, \dots, x_d)$ needs data that fill a $d$-dimensional space. The amount of data
-needed for a given accuracy grows exponentially with $d$. An additive model estimates $d$ functions of one variable,
-each at the rate of a one-dimensional smoother. It gives up interactions between features in exchange. Each $f_j$ can
-be plotted on its own, so the fitted model can be read term by term, like the coefficients of a linear model.
-Selected interactions $f_{jk}(x_j, x_k)$, linear terms and factors can be added back as further terms.
+needed for a given accuracy grows exponentially with $d$. An additive model estimates $d$
+<NoteLink to="functions-of-one-variable">functions of one variable</NoteLink>, each at the rate of a one-dimensional
+smoother. It gives up interactions between features in exchange. Each $f_j$ can be plotted on its own, so the fitted
+model can be read term by term, like the coefficients of a linear model. Selected interactions $f_{jk}(x_j, x_k)$,
+linear terms and factors can be added back as further terms.
 
 ## The term algebra
 
@@ -167,7 +168,7 @@ $\hat f_j(a) - \hat f_j(b)$ are unaffected.
 
 For fixed smoothing parameters, a Gaussian additive model is fitted by the closed form above. For other families, the
 penalised log-likelihood is maximised by **penalised iteratively reweighted least squares** (PIRLS). Each iteration
-solves a penalised weighted least-squares problem,
+solves a penalised <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> problem,
 
 $$
 \betavec^{(t+1)} = \paren{\Xmat^\top\Wmat\Xmat + \Smat_\lambda}^{-1}\Xmat^\top\Wmat\zvec,
@@ -176,9 +177,9 @@ $$
 where $\zvec$ is the working response and $\Wmat$ the diagonal matrix of working weights of
 <NoteLink to="iteratively-reweighted-least-squares">IRLS</NoteLink>, both evaluated at $\betavec^{(t)}$.
 <NoteLink to="penalised-iteratively-reweighted-least-squares">Penalised IRLS</NoteLink> derives the step, its
-convergence and its failure under separation. The smoothing parameters are chosen in an outer loop by GCV, UBRE or REML;
-see <NoteLink to="additive-model-smoothing-parameter-selection">smoothing parameter selection</NoteLink>. Each PIRLS
-iteration costs $O(np^2)$ for $n$ observations and $p$ coefficients in total.
+convergence and its failure under separation. The smoothing parameters are chosen in an outer loop by
+<Gloss name="gcv" />, UBRE or REML; see <NoteLink to="additive-model-smoothing-parameter-selection">smoothing parameter
+selection</NoteLink>. Each PIRLS iteration costs $O(np^2)$ for $n$ observations and $p$ coefficients in total.
 
 ## Backfitting and local scoring
 

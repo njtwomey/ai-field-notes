@@ -75,11 +75,11 @@ sampled on the coarser grid. It reappears as a false pattern of lower frequency,
 Nearest-neighbour sampling picks one source pixel per output pixel and ignores the other $k^2 - 1$, so every fine
 pattern aliases. Bilinear interpolation without a filter reads only the $2 \times 2$ pixels nearest $(x, y)$ whatever
 the factor, so beyond $k = 2$ it also ignores most source pixels and aliases. The cure is to remove the detail the
-output cannot hold before sampling: a low-pass filter with a cutoff near $\tfrac{1}{2k}$ cycle per pixel, then
-sampling. A Gaussian blur with a standard deviation $\sigma$ that grows with $k$ is one such filter; scikit-image's
-`resize` uses $\sigma = (k - 1)/2$ source pixels by default. Area averaging is a box filter of width $k$. A box filter
-passes part of the band above the cutoff, so area averaging removes most aliasing but not all of it. A stronger filter
-removes more aliasing and also blurs detail the output could have held.
+output cannot hold before sampling: a low-pass filter with a cutoff near $\tfrac{1}{2k}$ cycle per pixel, then sampling.
+A <NoteLink to="image-filtering">Gaussian blur</NoteLink> with a standard deviation $\sigma$ that grows with $k$ is one
+such filter; scikit-image's `resize` uses $\sigma = (k - 1)/2$ source pixels by default. Area averaging is a box filter
+of width $k$. A box filter passes part of the band above the cutoff, so area averaging removes most aliasing but not all
+of it. A stronger filter removes more aliasing and also blurs detail the output could have held.
 
 The figure below shrinks a zone plate, a test image of concentric rings whose local frequency grows linearly with the
 distance $r$ from the centre. With $R$ the radius at which the rings reach $\tfrac{1}{2}$ cycle per pixel, the local
@@ -151,10 +151,11 @@ $$
 \tilde{x}_c = \frac{x_c / 255 - \mu_c}{\sigma_c}.
 $$
 
-After the second step each channel has mean near 0 and standard deviation near 1 over the data the statistics came
-from, the same <NoteLink to="feature-scaling" /> applied to tabular features. Weight initialisations assume inputs of
-roughly that scale. Raw values in $\{0, \dots, 255\}$ have a standard deviation in the tens, so they make the first
-layer's activations tens to hundreds of times larger than the initialisation assumes.
+After the second step each channel has mean near 0 and standard deviation near 1 over the data the statistics came from,
+the same <NoteLink to="feature-scaling" /> applied to tabular features. <NoteLink to="weight-initialisation">Weight
+initialisations</NoteLink> assume inputs of roughly that scale. Raw values in $\{0, \dots, 255\}$ have a standard
+deviation in the tens, so they make the first layer's activations tens to hundreds of times larger than the
+initialisation assumes.
 
 Models pretrained on <Gloss name="imagenet" /> <Cite id="deng2009" /> are conventionally used with the channel
 statistics of its training images, for red, green and blue in that order:

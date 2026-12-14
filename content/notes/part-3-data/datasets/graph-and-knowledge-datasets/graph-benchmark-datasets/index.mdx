@@ -13,8 +13,8 @@ updated: 2026-10-12
 
 <Definition>
 **Graph benchmark datasets** are standardized collections of relational graph topologies—comprising vertex sets $V$,
-edge relation sets $E$, and associated attribute tensors $X_V$ and $X_E$—used to systematically evaluate graph neural
-networks (GNNs) across node-level, edge-level, and graph-level prediction tasks.
+edge relation sets $E$, and associated attribute tensors $X_V$ and $X_E$—used to systematically evaluate
+<Gloss name="gnn">graph neural networks (GNNs)</Gloss> across node-level, edge-level, and graph-level prediction tasks.
 </Definition>
 
 ## What these datasets measure
@@ -42,10 +42,10 @@ The table below contrasts standard graph neural network benchmarks across scales
 
 | Benchmark / Suite | Domain & Graph Type | Scale (Nodes / Edges / Graphs) | Setting | Primary Target Tasks | Representative Baselines |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Zachary's Karate Club** | Social friendship network | 34 nodes, 78 undirected edges, 1 graph | Transductive | Community detection, 2-group modularity partition | Spectral clustering, GCN |
-| **Planetoid (Cora, CiteSeer, PubMed)** | Academic paper citation networks | Cora: 2.7k nodes, 5.4k edges; PubMed: 19.7k nodes, 44k edges | Transductive | Semi-supervised multi-class node classification | GCN, GAT, GraphSAGE |
+| **Zachary's Karate Club** | Social friendship network | 34 nodes, 78 undirected edges, 1 graph | Transductive | Community detection, 2-group modularity partition | <NoteLink to="spectral-clustering">Spectral clustering</NoteLink>, <Gloss name="gcn" /> |
+| **Planetoid (Cora, CiteSeer, PubMed)** | Academic paper citation networks | Cora: 2.7k nodes, 5.4k edges; PubMed: 19.7k nodes, 44k edges | Transductive | Semi-supervised multi-class node classification | GCN, <Gloss name="gat" />, <Gloss name="graphsage" /> |
 | **OGB (Open Graph Benchmark)** | Multi-domain (arXiv, Amazon, ChEMBL, GitHub) | From $10^4$ to $10^8$ nodes, $10^5$ to $10^9$ edges | Transductive & Inductive | `ogbn-*` (nodes), `ogbl-*` (links), `ogbg-*` (graphs) | GraphSAGE, RevGNN, GraphGPS |
-| **TUDataset (MUTAG, PROTEINS, REDDIT)** | Bio/chemo molecules, social ego-networks | Collections of $100$ to $10{,}000+$ small graphs | Inductive (Graph-level) | Binary and multi-class whole-graph classification | Weisfeiler-Lehman (WL) Kernel, GIN, DiffPool |
+| **TUDataset (MUTAG, PROTEINS, REDDIT)** | Bio/chemo molecules, social ego-networks | Collections of $100$ to $10{,}000+$ small graphs | Inductive (Graph-level) | Binary and multi-class whole-graph classification | Weisfeiler-Lehman (WL) Kernel, <Gloss name="gin" />, DiffPool |
 | **PPI (Protein-Protein Interaction)** | Biological human tissue interaction networks | 24 distinct graphs, 56.9k total nodes, 818k edges | Inductive (Node-level) | Inductive multi-label gene ontology classification | GraphSAGE, GAT, GIN |
 
 ---
@@ -67,23 +67,24 @@ The foundational citation benchmarks popularized by Kipf and Welling (<Cite id="
   - *Cora:* 2,708 machine learning papers across 7 subject classes; each paper has a 1,433-dimensional binary
     bag-of-words feature vector.
   - *CiteSeer:* 3,327 computer science papers across 6 classes; 3,703-dimensional sparse features.
-  - *PubMed:* 19,717 diabetes-related medical papers across 3 classes; 500-dimensional TF-IDF features.
+  - *PubMed:* 19,717 diabetes-related medical papers across 3 classes; 500-dimensional <Gloss name="tf-idf" /> features.
 - **Benchmark Legacy:** The standard "Planetoid" semi-supervised split uses only 20 labeled nodes per class for
   training. While historical benchmarks demonstrated huge gains for Graph Convolutional Networks (GCN) and Graph
   Attention Networks (GAT), modern evaluations find that these datasets are overly simplistic, saturated ($> 84\%$ on
-  Cora), and sensitive to random seed variance.
+  Cora), and sensitive to <NoteLink to="variance-in-machine-learning-benchmarks">random seed variance</NoteLink>.
 
 ### Open Graph Benchmark (OGB)
 
 Introduced by Hu et al. in 2020 to overcome the limitations of toy graph benchmarks (<Cite id="hu2020ogb" />):
 - **Standardized Task Taxonomy:**
-  - **Node Property Prediction (`ogbn-*`):** `ogbn-arxiv` (169k computer science papers with temporal splits based on
-    publication year), `ogbn-products` (2.4M Amazon co-purchasing nodes with community-aware splits), and
-    `ogbn-proteins` (large multi-task protein network).
+  - **Node Property Prediction (`ogbn-*`):** `ogbn-arxiv` (169k computer science papers with
+    <NoteLink to="temporal-splits">temporal splits</NoteLink> based on publication year), `ogbn-products` (2.4M Amazon
+    co-purchasing nodes with community-aware splits), and `ogbn-proteins` (large multi-task protein network).
   - **Link Property Prediction (`ogbl-*`):** `ogbl-collab` (author collaboration forecasting), `ogbl-citation2` (paper
-    citation recommendation evaluated with MRR), and `ogbl-ppa` (protein-protein association).
-  - **Graph Property Prediction (`ogbg-*`):** `ogbg-molhiv` and `ogbg-molpcba` (molecular scaffold splits from
-    PubChem/ChEMBL testing out-of-distribution molecular property generalization), and `ogbg-code2` (abstract syntax
+    citation recommendation evaluated with <Gloss name="mrr" />), and `ogbl-ppa` (protein-protein association).
+  - **Graph Property Prediction (`ogbg-*`):** `ogbg-molhiv` and `ogbg-molpcba` (molecular
+    <NoteLink to="scaffold-and-similarity-splits">scaffold splits</NoteLink> from PubChem/ChEMBL testing
+    <Gloss name="ood">out-of-distribution</Gloss> molecular property generalization), and `ogbg-code2` (abstract syntax
     tree code comprehension).
 - **Realistic Data Splits:** Completely replaces unrealistic uniform random node splitting with domain-meaningful
   splits—such as publication timestamps (**temporal splits**) or chemical Murcko scaffolds (**scaffold
@@ -95,8 +96,8 @@ The comprehensive collection of graph-level classification benchmarks maintained
 - **Categorization:** Includes chemoinformatics benchmarks (MUTAG for mutagenic nitroaromatic compounds, PTC, NCI1),
   bioinformatics graphs (PROTEINS, ENZYMES), and social interaction ego-networks (IMDB-BINARY, COLLAB, REDDIT-MULTI-5K).
 - **Graph Isomorphism Testing:** TUDataset benchmarks served as the testbed that established the equivalence between
-  message-passing GNNs and the 1-dimensional Weisfeiler-Lehman (1-WL) graph isomorphism test, motivating the Graph
-  Isomorphism Network (GIN).
+  message-passing GNNs and the 1-dimensional Weisfeiler-Lehman (<Gloss name="wl" />) graph isomorphism test, motivating
+  the Graph Isomorphism Network (GIN).
 
 ### Protein-Protein Interaction (PPI)
 
@@ -128,14 +129,15 @@ Introduced by Zitnik & Leskovec and utilized by Hamilton et al. in GraphSAGE:
 
 1. **Information Leakage in Random Graph Splits:** Uniform random node splits
    (<NoteLink to="graph-splits-and-sampling">graph splits</NoteLink>) allow test nodes to share direct edges with
-   training nodes, inflating accuracy through direct neighbor label propagation rather than learned representations.
+   training nodes, inflating accuracy through direct neighbor <NoteLink to="label-propagation">label
+   propagation</NoteLink> rather than learned representations.
 2. **Benchmark Saturation on Toy Citation Graphs:** Cora, CiteSeer, and PubMed contain severe topological artifacts;
-   high degrees of class homophily and small graph diameters allow simple multi-layer perceptrons (MLPs) with label
-   propagation to outperform complex deep architectures.
+   high degrees of class homophily and small graph diameters allow simple multi-layer perceptrons
+   (<Gloss name="mlp" plural />) with label propagation to outperform complex deep architectures.
 3. **Graph Size and Oversmoothing:** As graph neural networks grow deeper ($> 4$ layers) on small graphs, repeated
    neighborhood averaging causes node feature vectors across the entire graph to converge to indistinguishable uniform
    vectors (**oversmoothing**), while on large graphs (OGB), high-degree hub nodes cause exponential neighborhood
    expansion (**neighborhood explosion**).
-4. **Scaffold Divergence in Molecular Graphs:** On molecular graph benchmarks (`ogbg-molhiv`), structurally dissimilar
-   chemical scaffolds in the test set often result in massive performance drops compared to random validation splits,
-   reflecting real-world drug screening hardness.
+4. **Scaffold Divergence in <NoteLink to="molecular-representations">Molecular Graphs</NoteLink>:** On molecular graph
+   benchmarks (`ogbg-molhiv`), structurally dissimilar chemical scaffolds in the test set often result in massive
+   performance drops compared to random validation splits, reflecting real-world drug screening hardness.

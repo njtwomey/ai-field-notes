@@ -125,6 +125,6 @@ because cosine and step decay are defined relative to it.
   the effective step is $\eta/(1 - \beta)$, so changing $\beta$ changes the schedule's effect. With decoupled weight
   decay, decay per step is proportional to $\eta_t$, so the schedule also schedules the regularisation; see
   <NoteLink to="decoupled-weight-decay">decoupled weight decay</NoteLink>.
-- **Schedules and linear models.** For convex problems such as
+- **Schedules and <NoteLink to="linear-models">linear models</NoteLink>.** For convex problems such as
   <NoteLink to="stochastic-gradient-descent-for-linear-models">SGD for linear models</NoteLink>, the classical $1/t$
   schedules with guarantees are the norm; the budgeted schedules above come from deep-learning practice.

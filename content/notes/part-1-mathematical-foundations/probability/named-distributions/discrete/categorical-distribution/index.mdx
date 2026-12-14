@@ -57,9 +57,9 @@ $$
 Collecting the entries gives $\cov(\xvec) = \diag(\pivec) - \pivec\pivec^\top$. Its rank is $K - 1$: the constraint
 $\sum_k x_k = 1$ means $\ones^\top \xvec$ has zero variance, so $\ones$ is in the null space.
 
-**Maximum likelihood.** For $n$ independent draws with $n_k$ in category $k$, the likelihood is $\prod_k \pi_k^{n_k}$
-and the log-likelihood is $\sum_k n_k \log \pi_k$. Maximise it subject to $\sum_k \pi_k = 1$ with a
-<NoteLink to="lagrange-multipliers">Lagrange multiplier</NoteLink> $\lambda$: the stationarity condition
+**<Gloss name="mle">Maximum likelihood</Gloss>.** For $n$ independent draws with $n_k$ in category $k$, the likelihood
+is $\prod_k \pi_k^{n_k}$ and the log-likelihood is $\sum_k n_k \log \pi_k$. Maximise it subject to $\sum_k \pi_k = 1$
+with a <NoteLink to="lagrange-multipliers">Lagrange multiplier</NoteLink> $\lambda$: the stationarity condition
 $n_k / \pi_k = \lambda$ gives $\pi_k = n_k / \lambda$, and the constraint forces $\lambda = \sum_k n_k = n$. So
 $\hat \pi_k = n_k / n$, the observed frequencies.
 

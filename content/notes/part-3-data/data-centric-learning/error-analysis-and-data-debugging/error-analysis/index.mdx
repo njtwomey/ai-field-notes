@@ -20,12 +20,13 @@ the upper bound on performance gains (error ceilings) for each potential fix, er
 toward the data defects and pipeline deficiencies responsible for the largest share of failures.
 </Definition>
 
-Aggregate evaluation metrics—such as accuracy, area under the ROC curve (AUROC), or macro-averaged F1 score—summarize
-system performance into a single scalar that hides why and where a model fails. Two models with identical test accuracy
-of $92\%$ can exhibit radically different failure modes: one may fail primarily due to corrupted ground-truth labels in
-the test set, while the other fails on high-stakes underrepresented demographic slices. Without manual, systematic error
-inspection, teams default to brute-force architectural experimentation or hyperparameter sweeps that produce marginal
-gains because they do not address the true bottlenecks in the data <Cite id="ng2018yearning, nushi2018towards" />.
+Aggregate <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>—such as accuracy, <Gloss name="auroc">area
+under the ROC curve (AUROC)</Gloss>, or macro-averaged F1 score—summarize system performance into a single scalar that
+hides why and where a model fails. Two models with identical test accuracy of $92\%$ can exhibit radically different
+failure modes: one may fail primarily due to corrupted ground-truth labels in the test set, while the other fails on
+high-stakes underrepresented demographic slices. Without manual, systematic error inspection, teams default to
+brute-force architectural experimentation or hyperparameter sweeps that produce marginal gains because they do not
+address the true bottlenecks in the data <Cite id="ng2018yearning, nushi2018towards" />.
 
 <ErrorAnalysisVisualizer />
 
@@ -38,7 +39,7 @@ $S_{\text{audit}} \subset \{(\mathbf{x}_i, y_i) \mid \hat{y}_i \ne y_i\}$.
 | Sampling Strategy | Selection Mechanism | Primary Failure Modes Discovered | Inherent Bias / Blind Spot |
 | :--- | :--- | :--- | :--- |
 | **Uniform Random** | Uniform draw from all misclassifications | Global error prevalence; unbiased category shares | Completely misses critical long-tail slices ($< 1\%$ prevalence) |
-| **High-Confidence Blunders** | Sorted by $\max_k P(y=k \mid \mathbf{x}) \ge 0.90$ with $\hat{y} \ne y$ | Label errors in validation set; severe spurious shortcuts | Biased toward extreme data anomalies; misses boundary indecision |
+| **High-Confidence Blunders** | Sorted by $\max_k P(y=k \mid \mathbf{x}) \ge 0.90$ with $\hat{y} \ne y$ | Label errors in <NoteLink to="train-validation-and-test-splits">validation set</NoteLink>; severe spurious shortcuts | Biased toward extreme data anomalies; misses boundary indecision |
 | **Marginal / Boundary** | Sorted by entropy or $|P(y=1) - 0.5| < \epsilon$ | Class ambiguity; imprecise decision thresholds; Bayes noise | Over-indexes on inherently subjective examples |
 | **Stratified Slice** | Quotas across metadata slices (e.g. region, device) | Disparate performance across minority subpopulations | Requires pre-existing metadata tags |
 
@@ -70,7 +71,8 @@ distinguish data-side defects from model capacity limits <Cite id="nushi2018towa
 - **2. Input Representation Defects (Data Pipeline)**
   - *2.1 Sensor / Ingestion Noise*: Image blur, audio clipping, packet corruption, or schema encoding flaws
   - *2.2 Truncation / Format Loss*: Context window cutoffs, token truncation, or unparsed text fragments
-  - *2.3 Unobserved Confounder*: Critical predictive or causal covariates omitted from the feature store
+  - *2.3 Unobserved Confounder*: Critical predictive or causal covariates omitted from the
+    <NoteLink to="feature-stores">feature store</NoteLink>
 - **3. Distributional Deficits (Data Composition)**
   - *3.1 Rare Subgroup / Sparse Slice*: Severe under-representation of specific demographic or sensor slices
   - *3.2 Spurious Correlation / Shortcut*: Exploitation of background cues or non-causal surface patterns
@@ -160,5 +162,6 @@ $$
 4. **Ignoring multi-causal overlap**: Forcing errors into a single bucket when a mistake is caused by a compounding
    combination of low image contrast and rare sub-class frequency. Complex errors should support secondary diagnostic
    tags.
-5. **Treating label noise as model error**: Spending weeks adjusting loss functions or model architectures to fit
-   ambiguous or incorrectly annotated validation examples that no human expert could correctly classify.
+5. **Treating label noise as model error**: Spending weeks adjusting <NoteLink to="loss-functions">loss
+   functions</NoteLink> or model architectures to fit ambiguous or incorrectly annotated validation examples that no
+   human expert could correctly classify.

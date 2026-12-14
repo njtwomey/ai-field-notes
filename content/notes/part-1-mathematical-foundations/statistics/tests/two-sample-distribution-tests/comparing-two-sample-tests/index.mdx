@@ -14,11 +14,12 @@ updated: 2026-10-12
 import { PowerRace } from './PowerRace'
 
 <Definition>
-Draw $n$ points from $\Gauss(0, 1)$ and $n$ from an alternative of strength $\delta \ge 0$: the mean shift
-$\Gauss(\delta, 1)$, the change of spread $\Gauss(0, (1 + \delta)^2)$, or the change of shape
-$\tfrac12\Gauss(-a, 1 - a^2) + \tfrac12\Gauss(a, 1 - a^2)$ with $a = 0.95\delta$, which keeps the mean at 0 and the
-variance at 1. Run six <NoteLink to="two-sample-testing">two-sample tests</NoteLink> at level $\alpha = 0.05$ and repeat
-with fresh samples. The share of repetitions in which a test rejects estimates its **power** against that alternative.
+Draw $n$ points from $\Gauss(0, 1)$ and $n$ from an alternative of strength $\delta \ge 0$: the
+mean shift $\Gauss(\delta, 1)$, the change of spread $\Gauss(0, (1 + \delta)^2)$,
+or the change of shape $\tfrac12\Gauss(-a, 1 - a^2) + \tfrac12\Gauss(a, 1 - a^2)$ with $a = 0.95\delta$, which keeps the
+mean at 0 and the variance at 1. Run six <NoteLink to="two-sample-testing">two-sample tests</NoteLink> at level
+$\alpha = 0.05$ and repeat with fresh samples. The share of repetitions in which a test rejects estimates its **power**
+against that alternative.
 </Definition>
 
 ## Setup

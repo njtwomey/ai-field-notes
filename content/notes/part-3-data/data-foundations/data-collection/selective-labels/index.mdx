@@ -56,7 +56,7 @@ candidates are termed **Reject Inference**:
 
 - **Hard Cutoff Imputation (Worst-Case Fallacy):** Naively labeling all rejected applicants as defaults ($Y = 1$). While
   conservative, this heuristic assumes zero creditworthy applicants exist in the rejected pool, entrenching historical
-  thresholds and generating severe label noise.
+  thresholds and generating severe <NoteLink to="label-noise">label noise</NoteLink>.
 - **Proportional Parceling:** Partitioning the applicant pool into score bands based on credit bureaus. The default rate
   observed among accepted applicants in score band $k$ is imputed proportionally onto rejected applicants in the same
   band.
@@ -64,9 +64,10 @@ candidates are termed **Reject Inference**:
   score $e(x) = P(D = 1 \mid X = x)$. Under the unconfoundedness assumption that default outcomes are independent of the
   decision given observed features ($Y \perp D \mid X$), each approved applicant is reweighted by $1 / e(x)$ during
   model training.
-- **Heckman Selection Models (Bivariate Probit):** Modeling the selection decision $D^* = Z\gamma + u_1$ and outcome
-  $Y^* = X\beta + u_2$ jointly with correlated error terms $\operatorname{Corr}(u_1, u_2) = \rho$
-  <Cite id="heckman1979" />. Estimating $\rho$ directly corrects for unobserved selection factors.
+- **<NoteLink to="mnar-and-sensitivity-analysis">Heckman Selection Models</NoteLink> (Bivariate Probit):** Modeling the
+  selection decision $D^* = Z\gamma + u_1$ and outcome $Y^* = X\beta + u_2$ jointly with correlated error terms
+  $\operatorname{Corr}(u_1, u_2) = \rho$ <Cite id="heckman1979" />. Estimating $\rho$ directly corrects for unobserved
+  selection factors.
 
 ## Exploration slices
 
@@ -108,8 +109,9 @@ fraught <Cite id="lakkaraju2017, kleinberg2018" />:
   ($D$), they observe unrecorded visual, verbal, and contextual cues (e.g., body language, unlogged references) not
   captured in tabular features $X$. Selection is confounded by unobservables ($Y \not\perp D \mid X$), invalidating
   naive propensity score reweighting.
-- **Feedback Loops of Shrinking Portfolios:** A conservative model approves only ultra-low-risk applicants
-  ($X \ge 750$). Retraining the model on this ultra-safe slice causes it to learn that risk variance is high below 750,
-  prompting it to raise the threshold to 780 in the next iteration, steadily choking off business volume.
+- **<NoteLink to="feedback-loops">Feedback Loops</NoteLink> of Shrinking Portfolios:** A conservative model approves
+  only ultra-low-risk applicants ($X \ge 750$). Retraining the model on this ultra-safe slice causes it to learn that
+  risk variance is high below 750, prompting it to raise the threshold to 780 in the next iteration, steadily choking
+  off business volume.
 - **Adverse Selection in Exploration Buckets:** Announcing or leaking that an institution runs randomized exploration
   passes attracts opportunistic fraudsters who submit fraudulent applications to exploit random approvals.

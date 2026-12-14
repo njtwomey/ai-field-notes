@@ -115,8 +115,9 @@ unnormalised $\Wishart\paren{\nu + n, (\Vmat^{-1} + \Smat)^{-1}}$ density.
 - **Bayesian Gaussian mixtures.** Variational Bayesian <Gloss name="gmm">Gaussian mixture models</Gloss> place a Wishart
   prior on each component's precision, which regularises covariances and lets unused components shrink away
   <Cite id="bishop2006" />.
-- **Covariance estimation.** A Wishart or inverse-Wishart prior shrinks a sample covariance towards the prior scale,
-  which keeps it <NoteLink to="condition-number">well conditioned</NoteLink> when data are scarce.
+- **<NoteLink to="covariance-estimation">Covariance estimation</NoteLink>.** A Wishart or inverse-Wishart prior shrinks
+  a sample covariance towards the prior scale, which keeps it <NoteLink to="condition-number">well
+  conditioned</NoteLink> when data are scarce.
 
 ## Pitfalls
 

@@ -72,9 +72,9 @@ ann-benchmarks allows a small tolerance for this.
 Aumüller, Bernhardsson and Faithfull built **ann-benchmarks**, the standard public comparison at million scale
 <Cite id="aumuller2020" /> <Cite id="annbenchmarks" />. Each library runs in its own Docker container on a single
 <Gloss name="cpu" /> thread, over parameter grids set in configuration files, many contributed by the library authors,
-on datasets such as <Gloss name="sift" />, GIST, GloVe, NYTimes, <Gloss name="mnist" /> and Fashion-MNIST, with
-Euclidean, angular and Hamming distances. Results are plotted as recall against QPS, with index size and build time as
-separate plots.
+on datasets such as <Gloss name="sift" />, GIST, <NoteLink to="word-embeddings">GloVe</NoteLink>, NYTimes,
+<Gloss name="mnist" /> and Fashion-MNIST, with Euclidean, angular and Hamming distances. Results are plotted as recall
+against QPS, with index size and build time as separate plots.
 
 ### big-ann-benchmarks
 
@@ -90,8 +90,8 @@ released for the challenge. There were three tracks:
 | T3    | any hardware (<Gloss name="gpu" plural />, custom accelerators)   | FAISS    |
 
 The **Big ANN NeurIPS'23** challenge turned to variants that production systems meet: filtered search, where each query
-carries a label constraint; out-of-distribution queries; sparse vectors; and streaming insertions and deletions
-<Cite id="simhadri2024" />.
+carries a label constraint; <Gloss name="ood">out-of-distribution</Gloss> queries; sparse vectors; and streaming
+insertions and deletions <Cite id="simhadri2024" />.
 
 <RecallQps />
 

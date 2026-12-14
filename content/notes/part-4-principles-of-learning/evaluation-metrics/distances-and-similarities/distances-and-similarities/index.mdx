@@ -19,11 +19,11 @@ similarities between feature vectors, and between whole sets of matched points.
 
 ## What it is for
 
-Distances appear throughout machine learning as a component of other methods.
-<NoteLink to="k-nearest-neighbours" /> and clustering need a distance between examples. Retrieval systems rank
-documents by the similarity of their embeddings to a query. Anomaly detectors flag points far from the bulk of the
-data. Representation learning compares embeddings from two models, or from two versions of one model. In each case the
-choice of distance decides which examples count as close.
+Distances appear throughout machine learning as a component of other methods. <NoteLink to="k-nearest-neighbours" /> and
+clustering need a distance between examples. Retrieval systems rank documents by the similarity of their embeddings to a
+query. Anomaly detectors flag points far from the bulk of the data.
+<NoteLink to="representation-learning">Representation learning</NoteLink> compares embeddings from two models, or from
+two versions of one model. In each case the choice of distance decides which examples count as close.
 
 ## Main ideas
 
@@ -55,5 +55,5 @@ The notes assume <NoteLink to="vector-norms" /> and the <NoteLink to="dot-produc
 <NoteLink to="positive-definite-matrices" />. The geometry of curved spaces, geodesics and hyperbolic embeddings is in
 the <NoteLink to="geometry" /> overview of Part I. Distances between probability distributions, such as the
 <NoteLink to="kullback-leibler-divergence" />, are treated in Part II. Learning a distance from labelled pairs is the
-subject of <NoteLink to="metric-learning" />, and searching for nearest neighbours at scale is covered in
-<NoteLink to="approximate-nearest-neighbour-search" />.
+subject of <NoteLink to="metric-learning" />, and searching for <NoteLink to="nearest-neighbours">nearest
+neighbours</NoteLink> at scale is covered in <NoteLink to="approximate-nearest-neighbour-search" />.

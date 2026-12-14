@@ -28,9 +28,10 @@ $\sigma$ from the length of the recent path of the mean <Cite id="hansen2001" />
 Gradient-free problems in moderate dimension (tens to a few thousand variables) are common: tuning controllers or
 simulators, fitting models with non-differentiable components, and policy search in <Gloss name="rl">reinforcement
 learning</Gloss>. The objective can be noisy, multimodal and badly scaled.
-<NoteLink to="nelder-mead">Nelder–Mead</NoteLink> degrades beyond about ten variables. Random search wastes evaluations
-because it draws each candidate independently of earlier evaluations. An evolution strategy keeps a search distribution
-and learns its location, scale and shape from ranked samples.
+<NoteLink to="nelder-mead">Nelder–Mead</NoteLink> degrades beyond about ten variables.
+<NoteLink to="random-search">Random search</NoteLink> wastes evaluations because it draws each candidate independently
+of earlier evaluations. An evolution strategy keeps a search distribution and learns its location, scale and shape from
+ranked samples.
 
 ## Mechanism
 
@@ -142,8 +143,8 @@ low-rank variants scale further.
 ## Trade-offs
 
 - **Evaluations.** An ES typically needs hundreds to thousands of evaluations per dimension on hard problems. When each
-  evaluation is expensive, Bayesian optimisation (see <NoteLink to="hyperparameter-search">hyperparameter
-  search</NoteLink>) is more economical.
+  evaluation is expensive, <NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink> (see
+  <NoteLink to="hyperparameter-search">hyperparameter search</NoteLink>) is more economical.
 - **Gradients available.** When $f$ is differentiable and cheap to differentiate, gradient-based methods use far fewer
   evaluations. The ES gradient estimator's variance grows with the dimension.
 - **Invariance.** CMA-ES is invariant to rotations of the search space and to monotone transformations of $f$. Few

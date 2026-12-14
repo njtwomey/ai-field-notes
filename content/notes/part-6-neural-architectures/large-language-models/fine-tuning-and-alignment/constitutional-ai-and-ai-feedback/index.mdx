@@ -166,8 +166,9 @@ training raters or of writing the preamble.
   resembling their own outputs <Cite id="zheng2023judge" />. Swapping orders removes the
   position bias; length and self-preference remain and become exploits for the
   policy, as in <NoteLink to="reward-model-overoptimisation">reward model over-optimisation</NoteLink>.
-- **Shared blind spots.** When the feedback model and the policy come from one model family, an error they share is
-  invisible to the labeller and is reinforced. Self-rewarding training compounds this over iterations.
+- **Shared blind spots.** When the feedback model and the
+  policy come from one model family, an error they share is invisible to the labeller and is reinforced. Self-rewarding
+  training compounds this over iterations.
 - **Soft against hard labels.** Soft labels carry the feedback model's uncertainty and avoid unbounded reward
   differences; they also pass on its miscalibration, which is why Constitutional AI clamped step-by-step probabilities.
 - **Harmlessness against helpfulness.** Training on harmlessness alone produces evasive refusals. Constitutional AI kept

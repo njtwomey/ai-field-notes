@@ -23,8 +23,8 @@ model evaluation accuracy.
 Before training or benchmarking models against supervised labels, an engineering team must determine whether the
 labeling task itself is reproducible. If two trained human specialists given identical data and identical guidelines
 agree on labels only $75\%$ of the time, the underlying task possesses substantial inherent subjectivity or poorly
-defined boundary criteria. Evaluating models against single-rater test sets in low-agreement settings measures noise
-rather than true generalization <Cite id="cohen1960, feinstein1990" />.
+defined boundary criteria. Evaluating models against single-rater <NoteLink to="test-sets">test sets</NoteLink> in
+low-agreement settings measures noise rather than true generalization <Cite id="cohen1960, feinstein1990" />.
 
 <AnnotatorAgreementVisualizer />
 
@@ -37,8 +37,8 @@ reliability analysis relies on chance-adjusted statistics <Cite id="cohen1960, f
 
 ### Cohen's kappa for two raters
 
-For two raters classifying $N$ items into $C$ mutually exclusive categories, **Cohen's kappa** is defined as
-<Cite id="cohen1960" />:
+For two raters classifying $N$ items into $C$ mutually exclusive categories, **<NoteLink to="cohens-kappa">Cohen's
+kappa</NoteLink>** is defined as <Cite id="cohen1960" />:
 
 $$
 \kappa = \frac{p_o - p_e}{1 - p_e}
@@ -57,11 +57,12 @@ $$
 
 ### Fleiss' kappa and Krippendorff's alpha
 
-- **Fleiss' kappa**: Generalizes Cohen's formulation to an arbitrary fixed number of $m$ raters per instance
-  <Cite id="fleiss1971" />.
+- **<NoteLink to="fleiss-kappa">Fleiss' kappa</NoteLink>**: Generalizes Cohen's formulation to an arbitrary fixed number
+  of $m$ raters per instance <Cite id="fleiss1971" />.
 - **Krippendorff's alpha ($\alpha$)**: The most versatile metric for real-world campaigns
   <Cite id="krippendorff2004" />. Unlike kappa, $\alpha$ natively handles:
-  1. Incomplete designs with missing data (different instances rated by different subsets of workers).
+  1. Incomplete designs with <NoteLink to="missing-data-and-imputation">missing data</NoteLink> (different instances
+     rated by different subsets of workers).
   2. Non-nominal scales (ordinal, interval, and ratio metrics) using custom difference functions $\delta^2(c, k)$.
 
 ```
@@ -88,13 +89,14 @@ rates for positive and negative classes alongside $\kappa$.
 
 ## Overlap metrics for spatial boxes and text spans
 
-In computer vision and natural language processing, labels are not simple scalars; they represent spatial coordinates or
-token sequences.
+In <NoteLink to="computer-vision">computer vision</NoteLink> and <Gloss name="nlp">natural language processing</Gloss>,
+labels are not simple scalars; they represent spatial coordinates or token sequences.
 
 ### Intersection over Union (IoU) for vision
 
-For object detection bounding boxes or segmentation masks, agreement between annotator annotations $A$ and $B$ is
-measured via **Intersection over Union** (the Jaccard index):
+For <NoteLink to="object-detection">object detection</NoteLink> bounding boxes or segmentation masks, agreement between
+annotator annotations $A$ and $B$ is measured via **<Gloss name="iou">Intersection over Union</Gloss>** (the Jaccard
+index):
 
 $$
 \text{IoU}(A, B) = \frac{\text{Area}(A \cap B)}{\text{Area}(A \cup B)}
@@ -103,7 +105,7 @@ $$
 | Consensus Regime | IoU Threshold ($\tau$) | Boundary Tightness | Typical Application & Annotation Challenge |
 | :--- | :--- | :--- | :--- |
 | **Strict Agreement** | $\text{IoU}(A, B) \ge 0.75$ | Pixel-tight bounding contours | Autonomous vehicle obstacle bounding; surgical tool localization |
-| **Standard Consensus** | $\text{IoU}(A, B) \ge 0.50$ | General spatial alignment | General object detection (MS COCO); coarse entity localization |
+| **Standard Consensus** | $\text{IoU}(A, B) \ge 0.50$ | General spatial alignment | General object detection (MS <Gloss name="coco" />); coarse entity localization |
 | **Boundary Indecision** | $\text{IoU}(A, B) < 0.50$ | Severe disagreement or offset | Amorphous entities (e.g., pulmonary nodules, smoke, occluded objects) |
 
 ### Span F1 for Named Entity Recognition (NER)
@@ -127,9 +129,9 @@ A fundamental law of machine learning evaluation is that **human inter-rater agr
 performance of an automated model**.
 
 Suppose two board-certified radiologists evaluating chest X-rays achieve an inter-rater agreement of $84\%$
-($\kappa = 0.68$), reflecting inherent physiological ambiguity. If a deep convolutional neural network is tested against
-a test set labeled by a single radiologist, demanding that the model achieve $96\%$ test accuracy is mathematically
-unsound:
+($\kappa = 0.68$), reflecting inherent physiological ambiguity. If a deep <Gloss name="cnn">convolutional neural
+network</Gloss> is tested against a test set labeled by a single radiologist, demanding that the model achieve $96\%$
+test accuracy is mathematically unsound:
 
 $$
 \text{Accuracy}_{\text{max}} \le \text{Agreement}_{\text{human}}
@@ -146,9 +148,9 @@ To measure and interpret annotator agreement:
 
 1. **Calculate chance-corrected reliability**: Use Cohen's $\kappa$ <Cite id="cohen1960" /> for two fixed raters or
    Krippendorff's $\alpha$ <Cite id="krippendorff2004" /> for multiple raters with missing instances.
-2. **Audit for the prevalence paradox**: In extreme class imbalances ($> 90\%$), check whether low kappa is driven by
-   high expected agreement $p_e$; report observed agreement and class-specific positive agreement
-   <Cite id="feinstein1990" />.
+2. **Audit for the prevalence paradox**: In extreme <NoteLink to="class-imbalance">class imbalances</NoteLink>
+   ($> 90\%$), check whether low kappa is driven by high expected agreement $p_e$; report observed agreement and
+   class-specific positive agreement <Cite id="feinstein1990" />.
 3. **Deploy IoU for spatial annotations**: Measure bounding box IoU; flag annotators whose mean IoU drops below $0.70$
    for guideline re-calibration.
 4. **Treat human agreement as a test ceiling**: Never demand model validation accuracy exceeding human consensus rates

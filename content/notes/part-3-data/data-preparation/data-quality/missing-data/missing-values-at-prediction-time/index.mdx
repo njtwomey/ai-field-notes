@@ -18,16 +18,17 @@ At **prediction time** (also known as *serving time* or *inference time*), an in
 $\xvec_{\text{query}} \in (\mathbb{R} \cup \{\text{NaN}\})^D$ can contain missing values across any combination of
 features due to network dropouts, API timeouts, optional client inputs, or upstream sensor outages. 
 
-Production scoring pipelines cannot rely on offline iterative methods (such as MICE) or row deletion. Instead, serving
-architectures require deterministic, low-latency strategies that map incomplete query payloads into valid model
-predictions without crashing serving containers.
+Production scoring pipelines cannot rely on offline iterative methods (such as
+<NoteLink to="multiple-imputation">MICE</NoteLink>) or row deletion. Instead, serving architectures require
+deterministic, low-latency strategies that map incomplete query payloads into valid model predictions without crashing
+serving containers.
 </Definition>
 
 ## Native missing value handling in gradient-boosted trees
 
-Modern gradient-boosted decision tree (GBDT) implementations—including XGBoost, LightGBM, and CatBoost—support native
-missing value handling directly within tree traversal routines <Cite id="chen2016b" /> <Cite id="ke2017" />
-<Cite id="prokhorenkova2018" />.
+Modern gradient-boosted <NoteLink to="decision-tree">decision tree</NoteLink> (GBDT) implementations—including
+<Gloss name="xgboost" />, LightGBM, and CatBoost—support native missing value handling directly within tree traversal
+routines <Cite id="chen2016b" /> <Cite id="ke2017" /> <Cite id="prokhorenkova2018" />.
 
 ### The default split-direction algorithm
 During tree construction at node $k$ with split candidate feature $X_j$:
@@ -61,10 +62,11 @@ without raising any serving-layer exceptions.
 
 ## Pipeline-packaged imputers (frozen stateless transformers)
 
-For linear models, neural networks, nearest-neighbor classifiers, and tree algorithms that do not support native
-missingness, inference pipelines must apply deterministic imputation <Cite id="pedregosa2011" />.
+For <NoteLink to="linear-models">linear models</NoteLink>, neural networks, nearest-neighbor classifiers, and tree
+algorithms that do not support native missingness, inference pipelines must apply deterministic imputation
+<Cite id="pedregosa2011" />.
 
-To prevent training-serving skew:
+To prevent <NoteLink to="data-validation">training-serving skew</NoteLink>:
 1. **Fit strictly on training data:** Summary statistics (such as feature medians $\hat{\mu}_j^{\text{train}}$, scaling
    factors, or category modes) are learned solely from the training set.
 2. **Serialize inside pipeline artifacts:** The imputer is packaged directly into the serialized model artifact (e.g.
@@ -83,7 +85,8 @@ offset weights for missing instances, mitigating bias while preserving determini
 ## Dedicated fallback models and routing gateways
 
 When a critical, high-signal feature (such as a third-party credit bureau score or laboratory blood test) experiences
-frequent service outages, standard single imputation can produce excessive prediction variance.
+frequent service outages, standard <NoteLink to="single-imputation">single imputation</NoteLink> can produce excessive
+prediction variance.
 
 In high-stakes production systems, engineering teams implement **model cascades** governed by routing gateways:
 
@@ -120,7 +123,8 @@ real-time feature missingness monitoring (MLOps):
    $$
 
 2. **Alerting thresholds:** Trigger automated alerts when:
-   - $p_t(X_j) > p_{\text{train}}(X_j) + 3\sigma_{\text{train}}$ (statistical anomaly detection).
+   - $p_t(X_j) > p_{\text{train}}(X_j) + 3\sigma_{\text{train}}$ (statistical <NoteLink to="anomaly-detection">anomaly
+     detection</NoteLink>).
    - $p_t(X_j) > \text{SLA}_{\max}$ (hard service-level threshold, e.g. 10% missing on critical features).
 3. **Automated circuit breakers:** If a feature's missing rate exceeds critical safety boundaries, circuit breakers can
    automatically downgrade the serving tier to fallback models or static rule-based policies until upstream services
@@ -132,9 +136,11 @@ real-time feature missingness monitoring (MLOps):
   inside microservice scoring endpoints works during bulk offline testing but fails catastrophically in online
   single-instance scoring. For a payload with batch size $N=1$, computing the mean of an empty column produces `NaN` or
   crashes with division-by-zero errors.
-- **String and sentinel value leaks:** Upstream databases frequently serialize missing values as `"NaN"`, `"null"`,
-  `"None"`, `"-999"`, or empty strings `""`. If the ingestion parser treats these as valid categorical levels or real
-  negative numbers, numerical models will treat sentinel codes as genuine quantitative measurements.
-- **Overlooking feature dependency cascades:** When an upstream data provider experiences a timeout, multiple derived
-  features (such as 7-day rolling averages and ratio features) fail simultaneously. Pipelines must handle correlated
-  missingness blocks rather than assuming independent univariate dropouts.
+- **String and <NoteLink to="encoding-missingness">sentinel value</NoteLink> leaks:** Upstream databases frequently
+  serialize missing values as `"NaN"`, `"null"`, `"None"`, `"-999"`, or empty strings `""`. If the ingestion parser
+  treats these as valid categorical levels or real negative numbers, numerical models will treat sentinel codes as
+  genuine quantitative measurements.
+- **Overlooking feature dependency cascades:** When an upstream data provider experiences a timeout, multiple
+  <NoteLink to="feature-construction">derived features</NoteLink> (such as 7-day rolling averages and ratio features)
+  fail simultaneously. Pipelines must handle correlated missingness blocks rather than assuming independent univariate
+  dropouts.

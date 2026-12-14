@@ -19,12 +19,13 @@ converted into digital data streams through periodic time sampling at rate $f_s$
 $B$ across one or more spatial channels <Cite id="shannon1949, oppenheim2010" />. In audio machine learning, the choice
 of sampling rate, bit depth, channel configuration, and compression codec defines the physical sensory limits of the
 pipeline—governing the highest resolvable frequencies, acoustic dynamic range, and fidelity available to downstream
-neural architectures.
+<NoteLink to="neural-architectures">neural architectures</NoteLink>.
 </Definition>
 
-Unlike image representations—where pixel grids exhibit natural spatial continuity and translation invariance—raw digital
-audio signals are high-frequency, one-dimensional time series. A single second of CD-quality audio comprises $44{,}100$
-discrete 16-bit voltage samples.
+Unlike <NoteLink to="digital-images">image representations</NoteLink>—where pixel grids exhibit natural spatial
+continuity and translation invariance—raw digital audio signals are high-frequency, one-dimensional
+<NoteLink to="time-series">time series</NoteLink>. A single second of CD-quality audio comprises $44{,}100$ discrete
+16-bit voltage samples.
 
 For machine learning models operating on raw waveforms (e.g., WaveNet, SoundStream) or spectral representations (e.g.,
 Whisper, AST), understanding digital audio fundamentals—including the Nyquist-Shannon sampling limit, quantization
@@ -39,9 +40,9 @@ intervals $T_s = 1 / f_s$.
 
 ### The Nyquist-Shannon sampling theorem
 
-The Nyquist-Shannon sampling theorem states that a continuous, bandlimited signal containing no frequency components
-higher than $f_{\max}$ can be uniquely and completely reconstructed from its discrete samples if and only if the
-sampling rate satisfies <Cite id="nyquist1928, shannon1949" />:
+The <NoteLink to="sampling-theorem">Nyquist-Shannon sampling theorem</NoteLink> states that a continuous, bandlimited
+signal containing no frequency components higher than $f_{\max}$ can be uniquely and completely reconstructed from its
+discrete samples if and only if the sampling rate satisfies <Cite id="nyquist1928, shannon1949" />:
 
 $$
 f_s > 2 f_{\max}
@@ -64,7 +65,7 @@ $|14 - 16| = 2\text{ kHz}$, corrupting vowel and formant representations.
 - **8 kHz (Narrowband Telephony):** Nyquist ceiling at $4\text{ kHz}$. Adequate for speech intelligibility, but cuts off
   unvoiced fricatives ($/s/, /f/, /\theta/$) that reside in the $5\text{--}8\text{ kHz}$ band.
 - **16 kHz (Standard Speech ML):** Nyquist ceiling at $8\text{ kHz}$. Captures virtually all human vocal tract formants
-  and fricative energy; standard input for models like Whisper, Wav2Vec 2.0, and Conformer.
+  and fricative energy; standard input for models like Whisper, <Gloss name="wav2vec" />, and Conformer.
 - **44.1 kHz / 48 kHz (Full-Band Music and Studio Audio):** Nyquist ceiling at $22.05\text{ kHz}$ and $24\text{ kHz}$,
   fully covering the nominal human auditory range ($20\text{ Hz}\text{--}20\text{ kHz}$).
 
@@ -97,12 +98,13 @@ $$
 
 The channel dimension $C$ represents the spatial recording configuration:
 
-- **Monaural (Mono, $C=1$):** Single audio track without spatial differentiation. Standard for automatic speech
-  recognition (ASR), voice cloning, and bioacoustic classification.
+- **Monaural (Mono, $C=1$):** Single audio track without spatial differentiation. Standard for
+  <Gloss name="asr">automatic speech recognition (ASR)</Gloss>, voice cloning, and bioacoustic classification.
 - **Stereophonic (Stereo, $C=2$):** Left and right channels capturing Interaural Time Differences (ITD) and Interaural
   Level Differences (ILD), enabling human perception of lateral soundstage width.
 - **Multichannel microphone arrays ($C \ge 4$):** Circular or planar arrays used in smart speakers and teleconferencing
-  for spatial beamforming, acoustic source localization, and blind source separation.
+  for spatial beamforming, acoustic source localization, and <NoteLink to="audio-source-separation">blind source
+  separation</NoteLink>.
 
 When converting stereo audio to mono for speech models, naive averaging ($x_{\text{mono}} = \frac{L + R}{2}$) is
 hazardous: if the two channels are $180^\circ$ out of phase due to microphone placement or stereo widening effects,
@@ -116,8 +118,9 @@ Audio files in machine learning datasets are stored across diverse containers an
 
 - **WAV (Waveform Audio File Format):** Uncompressed RIFF container encapsulating raw linear PCM samples. Fast,
   zero-overhead disk loading, but large storage footprint.
-- **FLAC (Free Lossless Audio Codec):** Lossless compression utilizing linear predictive coding (LPC) and Golomb-Rice
-  entropy coding. Reduces file size by $40\text{--}60\%$ with bit-for-bit mathematical reconstruction.
+- **FLAC (Free Lossless Audio Codec):** Lossless compression utilizing <NoteLink to="linear-prediction">linear
+  predictive coding</NoteLink> (LPC) and Golomb-Rice entropy coding. Reduces file size by $40\text{--}60\%$ with
+  bit-for-bit mathematical reconstruction.
 
 ### Lossy perceptual codecs (MP3, AAC, Ogg Vorbis, Opus)
 
@@ -127,8 +130,9 @@ frequency masking and temporal masking.
 However, lossy codecs introduce specific artifacts that impair machine learning:
 - **High-frequency brickwall truncation:** To meet low bitrates (e.g., 64 kbps), encoders sharply low-pass filter
   frequencies above $12\text{--}16\text{ kHz}$.
-- **Pre-echo artifacts:** In MDCT (Modified Discrete Cosine Transform) filterbanks, sharp percussive transients (e.g.,
-  castanets, drum rimshots) smear backward in time, creating ringing artifacts prior to acoustic onsets.
+- **Pre-echo artifacts:** In <NoteLink to="perceptual-audio-coding">MDCT</NoteLink> (Modified Discrete Cosine Transform)
+  filterbanks, sharp percussive transients (e.g., castanets, drum rimshots) smear backward in time, creating ringing
+  artifacts prior to acoustic onsets.
 - **Phase distortion:** Non-linear phase shifts and spectral quantization noise alter high-resolution acoustic
   embeddings.
 
@@ -143,8 +147,8 @@ kHz or 24 kHz).
 Converting between non-integer sample rate ratios (e.g., $44{,}100\text{ Hz} \to 16{,}000\text{ Hz}$, a ratio of
 $160 / 441$) involves:
 1. **Interpolation (Upsampling):** Inserting $L-1$ zeros between samples, scaling the rate to $L \cdot f_{s, 1}$.
-2. **Anti-aliasing / Anti-imaging low-pass filtering:** Applying a linear-phase polyphase FIR filter with cutoff
-   frequency $\min(\pi/L, \pi/M)$.
+2. **Anti-aliasing / Anti-imaging low-pass filtering:** Applying a linear-phase polyphase <Gloss name="fir" /> filter
+   with cutoff frequency $\min(\pi/L, \pi/M)$.
 3. **Decimation (Downsampling):** Retaining every $M$-th sample.
 
 Naive downsampling (subsampling without an anti-aliasing low-pass filter) causes all spectral energy above the new

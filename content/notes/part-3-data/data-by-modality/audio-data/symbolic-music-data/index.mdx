@@ -62,8 +62,9 @@ uniform, regularly sampled matrix $\mathbf{X} \in \mathbb{R}^{T \times 128}$ or 
 - **Cell values:** Binary active/inactive indicators ($x_{t, p} \in \{0, 1\}$) or continuous key strike velocities
   ($x_{t, p} \in [0, 127]$).
 
-Piano rolls format symbolic music as two-dimensional images, enabling standard convolutional neural networks, U-Nets,
-and diffusion models to process polyphonic arrangements. 
+Piano rolls format symbolic music as two-dimensional images, enabling standard <Gloss name="cnn">convolutional neural
+networks</Gloss>, <Gloss name="u-net" plural />, and <NoteLink to="diffusion-models">diffusion models</NoteLink> to
+process polyphonic arrangements. 
 
 However, piano rolls introduce two significant challenges:
 1. **Extreme matrix sparsity:** In typical solo piano or string quartet music, only 3 to 6 notes sound simultaneously,
@@ -79,8 +80,8 @@ While MIDI records mechanical performance actions, sheet music scores contain ri
 - **Structural score formats:** Formats such as **MusicXML**, **MEI (Music Encoding Initiative)**, and **LilyPond**
   explicitly capture musical grammar: clefs, key signatures, accidentals (e.g., distinguishing $C\sharp$ from $D\flat$,
   which share identical MIDI pitch 61), voice leading, measure bars, phrase slurs, lyrics, and tempo marks.
-- **Tokenized event sequences for Transformers:** Generative language models (such as Music Transformer and Midi-BERT)
-  serialize music into discrete token vocabularies:
+- **Tokenized event sequences for Transformers:** Generative <Gloss name="language-model">language models</Gloss> (such
+  as Music Transformer and Midi-BERT) serialize music into discrete token vocabularies:
   - **REMI (Revamped MIDI):** Introduces explicit metrical tokens (`Bar`, `Beat_Position`, `Pitch`, `Velocity`,
     `Duration`, `Chord_Symbol`).
   - **Compound Word (CP) representation:** Bundles correlated attributes (pitch, duration, velocity) into unified token
@@ -92,13 +93,13 @@ While MIDI records mechanical performance actions, sheet music scores contain ri
 timeline of an acoustic recording and the musical timeline of a symbolic score <Cite id="muller2015" />:
 
 Expressive human musicians do not play on rigid metronomic grids. They introduce expressive timing (**rubato**),
-accelerating during tense passages and decelerating at cadences. Aligning a performance to a score requires **Dynamic
-Time Warping (DTW)**:
+accelerating during tense passages and decelerating at cadences. Aligning a performance to a score requires
+**<Gloss name="dtw">Dynamic Time Warping (DTW)</Gloss>**:
 
 1. **Feature extraction:** Both the acoustic audio recording and a synthesized reference version of the symbolic score
    are converted into 12-dimensional **chromagrams** (pitch class profiles folding all octaves into
    $C, C\sharp, \dots, B$).
-2. **Cost matrix:** A pairwise distance matrix
+2. **Cost matrix:** A <NoteLink to="pairwise-distances-and-cosine-similarity">pairwise distance matrix</NoteLink>
    $\mathbf{D}(i, j) = 1 - \text{CosineSimilarity}(\mathbf{c}_{\text{audio}}(i), \mathbf{c}_{\text{score}}(j))$ measures
    local harmonic discrepancy between audio frame $i$ and score frame $j$.
 3. **Warping path optimization:** Dynamic programming computes the optimal monotonically non-decreasing path

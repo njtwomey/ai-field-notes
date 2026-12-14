@@ -15,9 +15,10 @@ import { MatrixProfileExplorer } from './MatrixProfileExplorer'
 import { MatrixProfileFigureExplorer } from './MatrixProfileFigureExplorer'
 
 <Definition>
-Let $x_1, \dots, x_n$ be a time series and $m$ a subsequence length. Write $T_i = (x_i, \dots, x_{i+m-1})$ for the
-subsequence starting at $i$, and $d(i, j)$ for the Euclidean distance between $T_i$ and $T_j$ after each is z-normalised
-to mean 0 and <NoteLink to="variance-and-covariance">standard deviation</NoteLink> 1. The matrix profile is the vector
+Let $x_1, \dots, x_n$ be a <NoteLink to="time-series">time series</NoteLink> and $m$ a subsequence length. Write
+$T_i = (x_i, \dots, x_{i+m-1})$ for the subsequence starting at $i$, and $d(i, j)$ for the Euclidean distance between
+$T_i$ and $T_j$ after each is z-normalised to mean 0 and <NoteLink to="variance-and-covariance">standard
+deviation</NoteLink> 1. The matrix profile is the vector
 
 $$
 P_i = \min_{j \,:\, \abs{i - j} > e} d(i, j), \qquad i = 1, \dots, n - m + 1,
@@ -29,10 +30,11 @@ trivial matches: subsequences that overlap $T_i$ and so resemble it for no inter
 
 ## What it answers
 
-Many time-series questions are questions about nearest neighbours between subsequences. Which pattern repeats? Which
-stretch is unlike everything else? Where does the behaviour change? Answering them naively means comparing every
-subsequence with every other one. The matrix profile computes that all-pairs comparison once, and keeps only the one
-number per subsequence that most questions need: the distance to its nearest neighbour.
+Many time-series questions are questions about <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> between
+subsequences. Which pattern repeats? Which stretch is unlike everything else? Where does the behaviour change? Answering
+them naively means comparing every subsequence with every other one. The matrix profile computes that all-pairs
+comparison once, and keeps only the one number per subsequence that most questions need: the distance to its nearest
+neighbour.
 
 - **Motifs.** The smallest values of $P$ mark subsequences that have a close match elsewhere. The global minimum and
   its index give the best-matching pair, the top motif.

@@ -68,10 +68,10 @@ the <NoteLink to="pseudoinverse">Moore–Penrose pseudoinverse</NoteLink> soluti
 
 Let each input have $D$ independent standard Gaussian features, $\xvec \sim \Gauss(\zeros, \eye_D)$, and
 $y = \xvec^\top\betavec + \varepsilon$ with noise variance $\sigma^2$. The learner uses only the first $p$ features and
-fits them by least squares, or by the minimum-norm interpolant when $p > n$. Split $\betavec$ into the part
-$\betavec_p$ on the used features and the rest. The unused features are independent of the used ones, so they add
-noise of variance $\norm{\betavec_{\text{rest}}}^2$. Write $s^2 = \norm{\betavec_{\text{rest}}}^2 + \sigma^2$ for the
-total noise. The expected test error is then <Cite id="belkin2020" />
+fits them by least squares, or by the minimum-norm interpolant when $p > n$. Split $\betavec$ into the part $\betavec_p$
+on the used features and the rest. The unused features are independent of the used ones, so they add noise of variance
+$\norm{\betavec_{\text{rest}}}^2$. Write $s^2 = \norm{\betavec_{\text{rest}}}^2 + \sigma^2$ for the total noise. The
+<NoteLink to="what-cross-validation-estimates">expected test error</NoteLink> is then <Cite id="belkin2020" />
 
 $$
 \expect[\text{test error}] =

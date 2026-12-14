@@ -166,8 +166,8 @@ $$
 
 - **Too few latents.** The bottleneck discards whatever the $M$ latents do not read. Fine detail in a large input, such
   as a small object or a rare token, can be lost; more latents or more cross-attends recover it at linear cost.
-- **Forgetting the position features.** Without them a Perceiver is a set function and cannot tell a shuffled image
-  from the original.
+- **Forgetting the position features.** Without them a Perceiver is a <NoteLink to="deep-sets">set function</NoteLink>
+  and cannot tell a shuffled image from the original.
 - **Generating sequences.** Every latent reads every input element, so the encoder has no causal order. An
   autoregressive model built on it needs a <NoteLink to="causal-masking">causal mask</NoteLink> between latents and
   inputs, which the Perceiver does not have.

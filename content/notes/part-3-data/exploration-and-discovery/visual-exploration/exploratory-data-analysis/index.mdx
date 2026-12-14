@@ -16,35 +16,40 @@ import { ExploratoryDataAnalysisVisualizer } from './ExploratoryDataAnalysisVisu
 <Definition>
 **Exploratory data analysis (EDA)** is the disciplined visual, numerical, and structural investigation of data pioneered
 by John Tukey <Cite id="tukey1977" />. It reveals unexpected distributional geometries, detects anomalies and outliers,
-evaluates structural modeling assumptions, and generates informed predictive hypotheses prior to formal model selection.
+evaluates structural modeling assumptions, and generates informed predictive hypotheses prior to formal
+<NoteLink to="model-selection">model selection</NoteLink>.
 </Definition>
 
-Before committing to specific loss functions, neural architectures, or feature engineering pipelines, an engineer must
-visually inspect the data. Tabular aggregates and scalar summary statistics (such as means, standard deviations, and
-linear correlations) compress away critical geometric structure. Datasets with identical scalar statistics can possess
-radically different underlying data-generating mechanisms, requiring entirely different algorithmic treatments
-<Cite id="tukey1977, anscombe1973" />.
+Before committing to specific <NoteLink to="loss-functions">loss functions</NoteLink>,
+<NoteLink to="neural-architectures">neural architectures</NoteLink>, or <NoteLink to="feature-engineering">feature
+engineering</NoteLink> pipelines, an engineer must visually inspect the data. Tabular aggregates and scalar summary
+statistics (such as means, standard deviations, and linear correlations) compress away critical geometric structure.
+Datasets with identical scalar statistics can possess radically different underlying data-generating mechanisms,
+requiring entirely different algorithmic treatments <Cite id="tukey1977, anscombe1973" />.
 
 <ExploratoryDataAnalysisVisualizer />
 
 ## Aims of exploration and Anscombe's quartet
 
 The foundational premise of EDA is that statistical modeling must begin with observation rather than confirmatory
-hypothesis testing <Cite id="tukey1977" />. Francis Anscombe formalized this necessity in 1973 by constructing four
-synthetic bivariate datasets (Anscombe's quartet) <Cite id="anscombe1973" />.
+<NoteLink to="hypothesis-testing">hypothesis testing</NoteLink> <Cite id="tukey1977" />. Francis Anscombe formalized
+this necessity in 1973 by constructing four synthetic bivariate datasets (Anscombe's quartet)
+<Cite id="anscombe1973" />.
 
 Every dataset in the quartet shares identical summary statistics to two decimal places:
 - Sample size: $N = 11$
 - Mean of $X$: $\bar{x} = 9.0$, Mean of $Y$: $\bar{y} = 7.50$
 - Variance of $X$: $s_x^2 = 11.0$, Variance of $Y$: $s_y^2 = 4.12$
 - Pearson correlation: $r = 0.816$
-- OLS regression line: $y = 3.0 + 0.50x$ with coefficient of determination $R^2 = 0.67$
+- <Gloss name="ols" /> regression line: $y = 3.0 + 0.50x$ with
+  <NoteLink to="r-squared-and-explained-variance">coefficient of determination</NoteLink> $R^2 = 0.67$
 
 As rendered interactively in the visualizer above, each dataset manifests a radically disparate geometry despite
 indistinguishable regression summaries:
 
 
-Without visualization, an automated model selector would apply identical linear models to all four datasets. In reality:
+Without visualization, an automated model selector would apply identical <NoteLink to="linear-models">linear
+models</NoteLink> to all four datasets. In reality:
 - **Dataset I** represents a genuine noisy linear relationship.
 - **Dataset II** exhibits a strict deterministic parabola; a linear model suffers complete structural misspecification.
 - **Dataset III** is a near-perfect collinear line ruined by a single vertical measurement error outlier.
@@ -101,8 +106,9 @@ black blobs that mask underlying density variations:
 
 Bivariate plots uncover structural violations of classical assumptions:
 - **Heteroscedastic fan shapes**: The conditional variance $\text{Var}(Y \mid X)$ expands as $X$ increases. Ordinary
-  Least Squares (OLS) produces efficient point estimates but severely understated standard errors, demanding weighted
-  least squares or variance-stabilizing transforms ($y \to \ln y$).
+  Least Squares (OLS) produces efficient point estimates but severely understated <NoteLink to="standard-error">standard
+  errors</NoteLink>, demanding <NoteLink to="heteroscedastic-regression">weighted least squares</NoteLink> or
+  <NoteLink to="variance-stabilising-transforms">variance-stabilizing transforms</NoteLink> ($y \to \ln y$).
 - **Zero-correlation non-linearities**: Circular or sinusoidal patterns where Pearson's correlation $r \approx 0$, yet
   the two features share an exact deterministic functional dependence ($y = x^2$ or $x^2 + y^2 = r^2$).
 
@@ -128,18 +134,18 @@ A critical hazard in data science is treating exploratory discoveries as confirm
 <Cite id="gelman2013forking" />.
 
 When an analyst plots dozens of scatter plots, slices data across various subgroups, and tests various transformations,
-they traverse what Andrew Gelman terms the **garden of forking paths** <Cite id="gelman2013forking" />. Finding an
-apparent correlation or subgroup pattern after extensive visual search is not independent evidence; it is a hypothesis
-generated by the data.
+they traverse what Andrew Gelman terms the **<NoteLink to="many-metrics-and-variants">garden of forking
+paths</NoteLink>** <Cite id="gelman2013forking" />. Finding an apparent correlation or subgroup pattern after extensive
+visual search is not independent evidence; it is a hypothesis generated by the data.
 
 ### Preempting HARKing (Hypothesizing After the Results are Known)
 
 1. **Quarantine the evaluation holdout**: Split data into exploratory ($70\%$) and test ($30\%$) partitions *before*
-   opening visual exploration tools. All visual inspection, transformation experiments, and feature mining must occur
-   strictly on the exploratory split.
+   opening <NoteLink to="visual-exploration">visual exploration</NoteLink> tools. All visual inspection, transformation
+   experiments, and feature mining must occur strictly on the exploratory split.
 2. **Pre-register feature transformations**: When visual exploration suggests a specific non-linear transformation (such
-   as a spline knot or log transform), freeze the transformation logic and validate its predictive gain on the untouched
-   holdout partition.
+   as a spline knot or <NoteLink to="power-transforms">log transform</NoteLink>), freeze the transformation logic and
+   validate its predictive gain on the untouched holdout partition.
 
 ## Diagnostic checklist
 

@@ -134,10 +134,10 @@ normalisation applies ZCA whitening to mini-batches inside a network <Cite id="h
 For natural images, the pixel covariance has large eigenvalues for smooth, low-frequency patterns and small ones for
 fine detail. ZCA whitening of image patches flattens that spectrum, emphasising edges, and its filters are localised
 centre-surround patterns <Cite id="bell1997" />. ZCA whitening of CIFAR images was a standard preprocessing step for
-convolutional networks and unsupervised feature learning <Cite id="krizhevsky2009" /> <Cite id="coates2011" />.
-Whitening is also the first step of <NoteLink to="independent-component-analysis">independent component
-analysis</NoteLink>, which then searches over the remaining rotation for statistically independent components
-<Cite id="hyvarinen2000" />.
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink> and unsupervised feature learning
+<Cite id="krizhevsky2009" /> <Cite id="coates2011" />. Whitening is also the first step of
+<NoteLink to="independent-component-analysis">independent component analysis</NoteLink>, which then searches over the
+remaining rotation for statistically independent components <Cite id="hyvarinen2000" />.
 
 ## Cost
 

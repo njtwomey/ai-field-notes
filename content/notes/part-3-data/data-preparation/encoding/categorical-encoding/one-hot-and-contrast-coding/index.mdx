@@ -21,8 +21,9 @@ Categorical variables (e.g., seasons, geographical regions, medical treatments) 
 or distance metric. In order to enter mathematical models based on linear combinations $w^\top x + b$, categories must
 be represented by numerical coordinate vectors.
 
-While modern tree ensembles can process integer category IDs natively, linear models and generalized linear models
-require contrast matrices to prevent rank deficiency and establish interpretable baseline comparisons.
+While modern tree ensembles can process integer category IDs natively, <NoteLink to="linear-models">linear
+models</NoteLink> and <NoteLink to="generalised-linear-model">generalized linear models</NoteLink> require contrast
+matrices to prevent rank deficiency and establish interpretable baseline comparisons.
 
 import { ContrastCodingExplorer } from './ContrastCodingExplorer';
 
@@ -50,7 +51,8 @@ exact linear dependency: the sum of the $K$ dummy columns equals the intercept c
 This creates the **Dummy Variable Trap**:
 - The Gram matrix $X^\top X$ has rank $K$ instead of $K + 1$.
 - $\det(X^\top X) = 0$, rendering $(X^\top X)^{-1}$ undefined.
-- Ordinary least squares has infinitely many equivalent weight solutions with infinite variance.
+- <Gloss name="ols">Ordinary least squares</Gloss> has infinitely many equivalent weight solutions with infinite
+  variance.
 
 To guarantee that $X$ has full column rank, one degree of freedom must be removed by parameterizing the factor into
 $K - 1$ coded columns. The specific choice of coding matrix determines what each resulting regression coefficient
@@ -143,4 +145,4 @@ However, retaining all $K$ columns introduces a subtle shrinkage distortion:
    $\operatorname{Var}(\hat{\beta}_k) = \operatorname{Var}(\bar{y}_k) + \operatorname{Var}(\bar{y}_{\text{ref}})$.
 3. **High-cardinality dimensionality explosion:** Expanding a postal code or user ID factor with $10{,}000$ levels into
    $9{,}999$ columns creates an extremely wide, sparse matrix that exhausts memory in dense solvers and fragments
-   decision tree splits.
+   <NoteLink to="decision-tree">decision tree</NoteLink> splits.

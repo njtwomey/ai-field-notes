@@ -22,9 +22,9 @@ ranking models <Cite id="chen2025pinfm" />.
 
 ## Problem
 
-Earlier sequence models at Pinterest were either pretrained user embeddings, such as
-<NoteLink to="pinnerformer">PinnerFormer</NoteLink>, or sequence encoders trained inside one ranking model, such as
-<NoteLink to="transact">TransAct</NoteLink> <Cite id="pancha2022pinnerformer" /> <Cite id="xia2023transact" />. A
+Earlier <NoteLink to="sequence-models">sequence models</NoteLink> at Pinterest were either pretrained user embeddings,
+such as <NoteLink to="pinnerformer">PinnerFormer</NoteLink>, or sequence encoders trained inside one ranking model, such
+as <NoteLink to="transact">TransAct</NoteLink> <Cite id="pancha2022pinnerformer" /> <Cite id="xia2023transact" />. A
 pretrained embedding cannot see the candidate item. An encoder trained inside one ranker is limited by that ranker's
 training budget and data. PinFM follows the pretrain-then-fine-tune approach of <Gloss name="language-model">language
 models</Gloss>: pretrain one large sequence model on all users' activity, then fine-tune it within each application
@@ -119,8 +119,8 @@ Online <Gloss name="ab-test" plural />, all statistically significant at 95% con
 
 The paper reports that changing the input sequence so that PinFM learns interactions between the history and the
 candidate raised engagement with new items by 20%, and that PinFM serves more than half a billion users. Bidirectional
-attention during fine-tuning lowered evaluation metrics by 1.4% relative to keeping the causal mask used in pretraining
-<Cite id="chen2025pinfm" />.
+attention during fine-tuning lowered <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> by 1.4% relative to
+keeping the causal mask used in pretraining <Cite id="chen2025pinfm" />.
 
 ## Pitfalls
 

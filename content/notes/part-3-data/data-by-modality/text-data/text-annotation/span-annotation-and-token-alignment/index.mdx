@@ -131,10 +131,10 @@ Evaluating span annotations requires choosing an agreement criterion:
 - **Partial / relaxed overlap:** A predicted entity is credited if it shares character overlap with the gold span
   ($\max(0, \min(e_{\text{pred}}, e_{\text{gold}}) - \max(s_{\text{pred}}, s_{\text{gold}})) > 0$) and matches the label
   type $y_{\text{gold}}$.
-- **Inter-annotator agreement:** Agreement across independent human annotators is measured using
-  <NoteLink to="cohens-kappa">Cohen's kappa</NoteLink> $\kappa$ or span-level F1. Low agreement frequently indicates
-  poorly operationalised entity boundaries (for example, whether to include definite articles *The* or titles *Dr.* in
-  personal names).
+- **<NoteLink to="annotator-agreement">Inter-annotator agreement</NoteLink>:** Agreement across independent human
+  annotators is measured using <NoteLink to="cohens-kappa">Cohen's kappa</NoteLink> $\kappa$ or span-level F1. Low
+  agreement frequently indicates poorly operationalised entity boundaries (for example, whether to include definite
+  articles *The* or titles *Dr.* in personal names).
 
 ## Pitfalls
 
@@ -145,5 +145,5 @@ Evaluating span annotations requires choosing an agreement criterion:
   512 tokens) cut entity spans in half, creating artificial label boundaries and corrupting sequence transition
   probabilities.
 - **Tokeniser inconsistency across environments:** Using different tokeniser configurations, lowercasing normalisations,
-  or Unicode normalisation forms (NFC versus NFKC) between training data preparation and deployment alters token
-  boundaries, shifting character indices out of alignment.
+  or Unicode normalisation forms (NFC versus NFKC) between training <NoteLink to="data-preparation">data
+  preparation</NoteLink> and deployment alters token boundaries, shifting character indices out of alignment.

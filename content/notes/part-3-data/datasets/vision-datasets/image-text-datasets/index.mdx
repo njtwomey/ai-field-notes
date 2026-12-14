@@ -14,15 +14,16 @@ updated: 2026-10-12
 <Definition>
 **Image-text and multimodal datasets** are benchmark corpora containing paired visual artifacts
 $X_v \in \mathbb{R}^{H \times W \times C}$ and natural language sequences $X_t \in \mathcal{V}^L$. Spanning
-human-written descriptive captions, dense scene graphs, visual question-answering pairs, and multi-billion-scale raw web
-crawls of HTML `<img>` tags and `alt`-text, they serve as the foundational pretraining fuel for Vision-Language Models
-(VLMs), contrastive dual-encoders (CLIP), and text-to-image diffusion generators
-<Cite id="radford2021, schuhmann2022" />.
+human-written descriptive captions, dense scene graphs, visual <Gloss name="qa">question-answering</Gloss> pairs, and
+multi-billion-scale raw web crawls of HTML `<img>` tags and `alt`-text, they serve as the foundational pretraining fuel
+for <Gloss name="vlm">Vision-Language Models (VLMs)</Gloss>, contrastive dual-encoders (<Gloss name="clip" />), and
+text-to-image diffusion generators <Cite id="radford2021, schuhmann2022" />.
 </Definition>
 
-Before web-scale multimodal pairing, computer vision models were constrained to fixed discrete label sets (e.g.
-ImageNet's 1,000 classes). Multimodal datasets enabled open-vocabulary zero-shot generalization by projecting image
-embeddings and text embeddings into a shared semantic latent space <Cite id="radford2021" />.
+Before web-scale multimodal pairing, <NoteLink to="computer-vision">computer vision</NoteLink> models were constrained
+to fixed discrete label sets (e.g. <Gloss name="imagenet" />'s 1,000 classes). Multimodal datasets enabled
+open-vocabulary zero-shot generalization by projecting image embeddings and text embeddings into a shared semantic
+latent space <Cite id="radford2021" />.
 
 ---
 
@@ -30,14 +31,16 @@ embeddings and text embeddings into a shared semantic latent space <Cite id="rad
 
 Multimodal benchmarks evaluate distinct architectural paradigms and cross-modal reasoning capabilities:
 1. **Cross-Modal Retrieval**: Matching images to text queries and vice versa, evaluated via Recall@K
-   ($\text{R@1}, \text{R@5}, \text{R@10}$) under bidirectional InfoNCE contrastive losses <Cite id="radford2021" />.
+   ($\text{R@1}, \text{R@5}, \text{R@10}$) under bidirectional <Gloss name="infonce" /> contrastive losses
+   <Cite id="radford2021" />.
 2. **Visual Question Answering (VQA)**: Given an image and an open-ended natural language question, predicting the
    correct answer requiring spatial, logical, and perceptual reasoning <Cite id="goyal2017" />.
 3. **Structured Visual Grounding & Scene Graphs**: Mapping images to grounded directed graphs $G = (V, E)$ where nodes
    represent localized objects and edges represent spatial, semantic, or action relationships (Visual Genome)
    <Cite id="krishna2017" />.
-4. **Data Filtering and Quality Scaling**: Evaluating data curation algorithms (heuristic deduplication, CLIP-score
-   thresholding, aesthetic filtering) on downstream zero-shot accuracy (DataComp).
+4. **Data Filtering and Quality Scaling**: Evaluating <NoteLink to="paired-data-curation">data curation</NoteLink>
+   algorithms (heuristic deduplication, CLIP-score thresholding, aesthetic filtering) on downstream zero-shot accuracy
+   (DataComp).
 
 ---
 
@@ -48,7 +51,7 @@ Multimodal benchmarks evaluate distinct architectural paradigms and cross-modal 
 | **MS COCO Captions** | 120k images / 600k captions | 5 human crowdsourced captions per image | Clean, descriptive, human-verified | Caption generation & image-text retrieval | Lin et al. (2014) |
 | **Flickr30k** | 31,783 images / 158k captions | 5 human crowd captions + entity bounding boxes | Clean, human-grounded entities | Fine-grained cross-modal phrase grounding | Plummer et al. (2015) |
 | **Conceptual Captions (CC3M / CC12M)** | 3.3M / 12M pairs | Web HTML `alt`-text filtered & cleaned | Semi-cleaned web text (hypernym substitutions) | Foundation pretraining benchmark | Sharma et al. <Cite id="sharma2018" /> |
-| **LAION-5B** | 5.85 billion pairs | Common Crawl image-alt pairs (CLIP filtered) | Raw web noise, filtered at scale | Open-source pretraining for Stable Diffusion & OpenCLIP | Schuhmann et al. <Cite id="schuhmann2022" /> |
+| **LAION-5B** | 5.85 billion pairs | <NoteLink to="language-model-corpora">Common Crawl</NoteLink> image-alt pairs (CLIP filtered) | Raw web noise, filtered at scale | Open-source pretraining for Stable Diffusion & OpenCLIP | Schuhmann et al. <Cite id="schuhmann2022" /> |
 | **DataComp** | 12.8 billion candidates | Common Crawl web crawl with candidate pools | Standardized benchmark for data filtering methods | Benchmark for data-centric multimodal filtering | Gadre et al. (2023) |
 | **VQA v2** | 200k images / 1.1M questions | Natural questions balanced with counter-images | Balanced pairs to reduce language prior bias | Visual question answering | Goyal et al. <Cite id="goyal2017" /> |
 | **Visual Genome** | 108k images / 5.4M regions | 3.8M object instances, 2.3M relationships | Dense bounding boxes, attributes, scene graphs | Cognitive visual reasoning & grounding | Krishna et al. <Cite id="krishna2017" /> |
@@ -63,8 +66,8 @@ Augmented onto the MS COCO detection benchmark:
 - **Crowdsourced Redundancy**: 5 distinct human annotators described each image independently without seeing others'
   submissions.
 - **Linguistic Focus**: Annotators were instructed to describe visible facts and objects without inferring intentions or
-  unobservable context, creating the gold standard evaluation set for caption evaluation metrics (BLEU-4, METEOR, CIDEr,
-  SPICE).
+  unobservable context, creating the gold standard evaluation set for caption
+  <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> (BLEU-4, METEOR, CIDEr, SPICE).
 
 ### Conceptual Captions (CC3M / CC12M, 2018–2021)
 
@@ -84,11 +87,12 @@ Released by the Large-scale Artificial Intelligence Open Network (Schuhmann et a
 - **CLIP Filtering**: Each candidate URL was downloaded and passed through a pretrained OpenAI CLIP ViT-B/32; pairs with
   cosine similarity below $\tau = 0.28$ were discarded.
 - **Democratization of Generative AI**: Provided the underlying open-weights training corpus for Stable Diffusion,
-  OpenCLIP, and hundreds of academic foundation models.
+  OpenCLIP, and hundreds of academic <NoteLink to="foundation-models">foundation models</NoteLink>.
 
 ### VQA v2: Mitigating Language Prior Shortcuts (2017)
 
-Constructed by Goyal et al. <Cite id="goyal2017" /> to fix severe shortcut learning in VQA v1:
+Constructed by Goyal et al. <Cite id="goyal2017" /> to fix severe
+<NoteLink to="subpopulation-shift-and-shortcuts">shortcut learning</NoteLink> in VQA v1:
 - **Language Bias Collapse**: In early VQA benchmarks, models could achieve $> 70\%$ accuracy on questions starting with
   *"What sport is..."* simply by predicting *"tennis"*, completely ignoring the input image.
 - **Balanced Counter-Examples**: VQA v2 paired every question with two visually similar images that produce opposite
@@ -119,6 +123,6 @@ Constructed by Goyal et al. <Cite id="goyal2017" /> to fix severe shortcut learn
    open-set noise <Cite id="schuhmann2022" />.
 2. **Harmful Content and Copyright Violations**: Unfiltered web scrapes ingest copyrighted artwork, personal photographs
    scraped without consent, toxic slurs, and CSAM, requiring rigorous safety filtering audits <Cite id="birhane2021" />.
-3. **Language Prior Hallucination**: Multimodal LLMs trained on paired web data develop strong linguistic priors,
-   frequently hallucinating common objects (e.g. asserting a dog is wearing a collar when it is bare) due to textual
-   co-occurrence patterns in training text.
+3. **Language Prior Hallucination**: Multimodal <Gloss name="llm" plural /> trained on paired web data develop strong
+   linguistic priors, frequently hallucinating common objects (e.g. asserting a dog is wearing a collar when it is bare)
+   due to textual co-occurrence patterns in training text.

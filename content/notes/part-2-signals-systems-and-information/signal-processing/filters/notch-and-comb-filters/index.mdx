@@ -76,8 +76,8 @@ notches drift away from the harmonics, and a cascade of second-order notches at 
 
 ## Worked example: removing 50 Hz mains hum
 
-An electrocardiogram sampled at $f_s = 1000$ Hz carries 50 Hz interference from the power line. The notch frequency is
-$\omega_0 = 2\pi \cdot 50/1000 = 0.1\pi$ rad/sample. With $r = 0.99$, the coefficients are
+An <Gloss name="ecg">electrocardiogram</Gloss> sampled at $f_s = 1000$ Hz carries 50 Hz interference from the power
+line. The notch frequency is $\omega_0 = 2\pi \cdot 50/1000 = 0.1\pi$ rad/sample. With $r = 0.99$, the coefficients are
 
 $$
 H(z) = \frac{1 - 1.9021\,z^{-1} + z^{-2}}{1 - 1.8831\,z^{-1} + 0.9801\,z^{-2}} ,

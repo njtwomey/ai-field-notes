@@ -14,8 +14,9 @@ updated: 2026-10-12
 <Definition>
 **Multilingual datasets** are parallel and cross-lingual benchmark corpora spanning dozens to hundreds of diverse human
 languages across multiple typographical scripts and language families. They formalize machine learning evaluation for
-many-to-many machine translation, cross-lingual representation transfer, and zero-shot cross-lingual language
-understanding (where models fine-tune on English supervision and evaluate directly on non-English targets)
+many-to-many <Gloss name="machine-translation">machine translation</Gloss>, cross-lingual
+<NoteLink to="pretrained-embeddings-as-features">representation transfer</NoteLink>, and zero-shot cross-lingual
+language understanding (where models fine-tune on English supervision and evaluate directly on non-English targets)
 <Cite id="hu2020xtreme, goyal2022flores, conneau2020xlmr" />.
 </Definition>
 
@@ -30,14 +31,15 @@ human-translated evaluation suites to assess equitable linguistic performance an
 
 Multilingual benchmarks evaluate models along three primary methodological axes:
 1. **Zero-Shot Cross-Lingual Transfer**: Fine-tuning a multilingual encoder (such as mBERT or XLM-RoBERTa) on labeled
-   English data for tasks like sentiment, NER, or QA, and evaluating transfer accuracy on target language $L_i$ without
-   any target-language training examples <Cite id="conneau2020xlmr" />.
+   English data for tasks like sentiment, <Gloss name="ner" />, or <Gloss name="qa" />, and evaluating transfer accuracy
+   on target language $L_i$ without any target-language training examples <Cite id="conneau2020xlmr" />.
 2. **Massively Multilingual Machine Translation**: Translating between any language pair $(L_i \to L_j)$ in an
    $N \times N$ matrix, evaluated by sentence-level spBLEU and chrF++ scores (FLORES) <Cite id="goyal2022flores" />.
 3. **Typological & Script Diversity**: Measuring performance across disparate morphological structures (analytic,
    agglutinative, fusional) and non-Latin writing systems (Cyrillic, Devanagari, Arabic, Ge'ez, CJK).
-4. **Primary Evaluation Metrics**: **spBLEU** (SentencePiece BLEU), **chrF++** (character n-gram F-score), cross-lingual
-   macro F1, and cross-lingual transfer gap ($\text{Acc}_{\text{English}} - \text{Acc}_{\text{Target}}$).
+4. **Primary Evaluation Metrics**: **spBLEU** (SentencePiece <Gloss name="bleu" />), **chrF++** (character n-gram
+   F-score), cross-lingual macro F1, and cross-lingual transfer gap
+   ($\text{Acc}_{\text{English}} - \text{Acc}_{\text{Target}}$).
 
 ---
 
@@ -46,12 +48,12 @@ Multilingual benchmarks evaluate models along three primary methodological axes:
 | Benchmark Suite / Dataset | Language Count ($N_L$) | Modality / Task | Scale | Format | Canonical Reference |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **FLORES-101 / FLORES-200** | 101 to 204 languages | Evaluation benchmark for translation | 3,001 multi-way parallel sentences | N-way parallel professional human translations | Goyal et al. <Cite id="goyal2022flores" /> / NLLB Team |
-| **XTREME / XTREME-R** | 40 to 50 languages | Multi-task cross-lingual NLU suite | 9 to 10 distinct NLP tasks | Classification, QA, NER, sentence retrieval | Hu et al. <Cite id="hu2020xtreme" /> / Ruder et al. |
+| **XTREME / XTREME-R** | 40 to 50 languages | Multi-task cross-lingual NLU suite | 9 to 10 distinct <NoteLink to="natural-language-processing-tasks">NLP tasks</NoteLink> | Classification, QA, NER, sentence retrieval | Hu et al. <Cite id="hu2020xtreme" /> / Ruder et al. |
 | **OPUS** | Hundreds of languages | Open-source parallel translation corpora | Billions of sentence pairs | Aligned bitexts (Europarl, OpenSubtitles, Wikipedia) | Tiedemann (2012) |
 | **XNLI (Cross-lingual NLI)** | 15 languages | Cross-lingual Natural Language Inference | 7,500 human-translated test pairs | Premise + hypothesis entailment (3-way) | Conneau et al. (2018) |
 | **TyDi QA** | 11 typologically diverse languages | Information-seeking Question Answering | 200k+ question-article pairs | Written directly by native speakers | Clark et al. (2020) |
-| **mC4 / CC100** | 101 to 108 languages | Raw multilingual pretraining web text | Trillions of tokens (Common Crawl) | Monolingual web crawls | Raffel et al. (2020) / Conneau et al. <Cite id="conneau2020xlmr" /> |
-| **AmericasNLI** | 10 indigenous American languages | Low-resource cross-lingual NLI | Translated test sets | Endangered indigenous languages of the Americas | Ebrahimi et al. (2022) |
+| **mC4 / CC100** | 101 to 108 languages | Raw multilingual pretraining web text | Trillions of tokens (<NoteLink to="language-model-corpora">Common Crawl</NoteLink>) | Monolingual web crawls | Raffel et al. (2020) / Conneau et al. <Cite id="conneau2020xlmr" /> |
+| **AmericasNLI** | 10 indigenous American languages | Low-resource cross-lingual NLI | Translated <NoteLink to="test-sets">test sets</NoteLink> | Endangered indigenous languages of the Americas | Ebrahimi et al. (2022) |
 
 ---
 
@@ -111,9 +113,9 @@ Introduced by Conneau et al.:
 1. **Translationese Artifacts**: In parallel benchmarks translated from English source texts (like FLORES or XNLI), the
    target sentences often reflect English syntax, idioms, and sentence length distributions rather than authentic native
    linguistic expressions.
-2. **Tokenizer Fertility Disparity**: Subword tokenizers (Byte-Pair Encoding, WordPiece) trained primarily on Latin
-   corpora segment low-resource or non-Latin words into dozens of individual character or byte tokens, dramatically
-   increasing inference latency and degrading context window capacity (see <NoteLink to="multilingual-text">multilingual
-   text</NoteLink>).
+2. **Tokenizer Fertility Disparity**: Subword tokenizers (<Gloss name="bpe">Byte-Pair Encoding</Gloss>,
+   <Gloss name="wordpiece" />) trained primarily on Latin corpora segment low-resource or non-Latin words into dozens of
+   individual character or byte tokens, dramatically increasing inference latency and degrading context window capacity
+   (see <NoteLink to="multilingual-text">multilingual text</NoteLink>).
 3. **Script and Formatting Inconsistencies**: Low-resource web scrapes frequently mix incompatible Unicode character
    encodings, font glyphs, and non-standard transliterations, confounding language identification filters.

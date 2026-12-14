@@ -66,9 +66,10 @@ proved more: among all non-decreasing maps, it simultaneously minimises every bi
 best monotone calibration however the probabilities will be scored.
 
 **Equivalence with the ROC convex hull.** Each block of the PAV solution corresponds to a segment of the convex hull of
-the empirical ROC curve, and each hull segment to a block <Cite id="fawcett2007" />. A block with $n_+$ positives and
-$n_-$ negatives has value $n_+/(n_+ + n_-)$. The matching hull segment has slope $r = (n_+/N_+)/(n_-/N_-)$, with
-$N_+$ and $N_-$ the class totals, and with $\pi = N_+/(N_+ + N_-)$,
+the empirical <NoteLink to="receiver-operating-characteristic-curve-and-area">ROC curve</NoteLink>, and each hull
+segment to a block <Cite id="fawcett2007" />. A block with $n_+$ positives and $n_-$ negatives has value
+$n_+/(n_+ + n_-)$. The matching hull segment has slope $r = (n_+/N_+)/(n_-/N_-)$, with $N_+$ and $N_-$ the class totals,
+and with $\pi = N_+/(N_+ + N_-)$,
 
 $$
 \frac{\pi r}{\pi r + (1 - \pi)} = \frac{n_+ N_- / n_-}{n_+ N_-/n_- + N_-} = \frac{n_+}{n_+ + n_-},

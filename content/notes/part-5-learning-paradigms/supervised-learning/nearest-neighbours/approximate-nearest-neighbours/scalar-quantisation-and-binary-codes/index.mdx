@@ -86,9 +86,9 @@ equally, including directions in which the data hardly vary; learnt codes aim to
 Weiss, Torralba and Fergus asked for codes in which points that are similar under a Gaussian affinity get codes at small
 Hamming distance, with each bit on for half the data and bits uncorrelated <Cite id="weiss2008" />. Relaxing the binary
 constraint turns the objective into an eigenvector problem of a graph Laplacian. To encode new points they assume the
-data are uniform along their principal axes, for which the Laplacian's eigenfunctions are known in closed form:
-sinusoids along each principal direction. The $B$ eigenfunctions with the smallest eigenvalues, thresholded at zero, are
-the bits.
+data are uniform along their <NoteLink to="principal-component-analysis">principal axes</NoteLink>, for which the
+Laplacian's eigenfunctions are known in closed form: sinusoids along each principal direction. The $B$ eigenfunctions
+with the smallest eigenvalues, thresholded at zero, are the bits.
 
 ### Iterative quantisation
 
@@ -125,13 +125,14 @@ probabilistic error bound <Cite id="gao2024rabitq" />; FAISS includes RaBitQ ind
 
 ### Exact search in Hamming space
 
-A linear scan over binary codes is already fast, but for billions of codes Norouzi, Punjani and Fleet index them with
-**multi-index hashing** <Cite id="norouzi2012" />. Split each $B$-bit code into $m$ disjoint substrings. If two codes
-differ in at most $r$ bits, then at least one substring pair differs in at most $\lfloor r/m \rfloor$ bits: otherwise
-every one of the $m$ substrings would differ in at least $\lfloor r/m \rfloor + 1$ bits, for a total of at least
-$m(\lfloor r/m \rfloor + 1) > r$. Build one hash table per substring. Probe each table
-with every bit string within $\lfloor r/m \rfloor$ bits of the matching substring of the query. The union of the
-buckets found contains every code within Hamming distance $r$ of the query, so the search is exact.
+A <NoteLink to="nearest-neighbour-search">linear scan</NoteLink> over binary codes is already fast, but for billions of
+codes Norouzi, Punjani and Fleet index them with **multi-index hashing** <Cite id="norouzi2012" />. Split each $B$-bit
+code into $m$ disjoint substrings. If two codes differ in at most $r$ bits, then at least one substring pair differs in
+at most $\lfloor r/m \rfloor$ bits: otherwise every one of the $m$ substrings would differ in at least
+$\lfloor r/m \rfloor + 1$ bits, for a total of at least $m(\lfloor r/m \rfloor + 1) > r$. Build one hash table per
+substring. Probe each table with every bit string within $\lfloor r/m \rfloor$ bits of the matching substring of the
+query. The union of the buckets found contains every code within Hamming distance $r$ of the query, so the search is
+exact.
 
 ## Worked example
 

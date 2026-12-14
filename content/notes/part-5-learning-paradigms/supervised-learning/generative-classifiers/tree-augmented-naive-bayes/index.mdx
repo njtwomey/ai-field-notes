@@ -237,11 +237,11 @@ spanning tree then contains the edge $x_1 x_2$, and with it $x_2$ contributes no
 are conditionally independent given the class, every weight estimates zero, the tree edges carry noise, and TAN's larger
 tables then add parameters and variance without removing any redundancy.
 
-Friedman, Geiger and Goldszmidt also learned unrestricted Bayesian networks with the MDL score and used them as
-classifiers. On 25 data sets they were significantly better than naive Bayes on six and significantly worse on six, all
-of which had more than 15 features <Cite id="friedman1997" />. The joint likelihood is dominated by the terms that model
-the features among themselves; the single term for the class is a small part of it. Structure search could leave
-important features out of the class's <Gloss name="markov-blanket">Markov blanket</Gloss>, and the classifier then
+Friedman, Geiger and Goldszmidt also learned unrestricted Bayesian networks with the <Gloss name="mdl" /> score and used
+them as classifiers. On 25 data sets they were significantly better than naive Bayes on six and significantly worse on
+six, all of which had more than 15 features <Cite id="friedman1997" />. The joint likelihood is dominated by the terms
+that model the features among themselves; the single term for the class is a small part of it. Structure search could
+leave important features out of the class's <Gloss name="markov-blanket">Markov blanket</Gloss>, and the classifier then
 ignored them. TAN fixes the class as a parent of every feature, so every feature is used. On the same data sets smoothed
 TAN was more accurate than naive Bayes and competitive with C4.5 and selective naive Bayes. A **Chow–Liu multinet**, one
 tree per class learned from that class's data, performed as well as TAN, with neither dominating.

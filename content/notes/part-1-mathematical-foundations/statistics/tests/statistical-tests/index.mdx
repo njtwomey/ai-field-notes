@@ -31,9 +31,10 @@ p-value means what it claims.
 
 **Tests of a proportion or a mean.** The <NoteLink to="binomial-test">binomial test</NoteLink> checks a success
 probability against a stated value using the exact binomial distribution. The <NoteLink to="z-test">z-test</NoteLink>
-compares a mean with a stated value when the standard deviation is known, and large-sample tests of proportions take the
-same form. The <NoteLink to="one-sample-t-test">one-sample t-test</NoteLink> replaces the known standard deviation by an
-estimate and refers the result to Student's t distribution.
+compares a mean with a stated value when the <NoteLink to="variance-and-covariance">standard deviation</NoteLink> is
+known, and large-sample tests of proportions take the same form. The <NoteLink to="one-sample-t-test">one-sample
+t-test</NoteLink> replaces the known standard deviation by an estimate and refers the result to Student's t
+distribution.
 
 **Paired versus independent samples.** The <NoteLink to="paired-t-test">paired t-test</NoteLink> compares two
 measurements on the same units by testing their differences, which removes between-unit variation and gains power. For
@@ -50,7 +51,7 @@ discrepancy</Gloss>) or by the held-out accuracy of a classifier.
 **Every test has assumptions.** <NoteLink to="independence">Independence</NoteLink> of observations underlies all of
 them. The t-tests also assume approximately normal means, which the <Gloss name="clt">central limit theorem</Gloss>
 supplies for moderate samples. When an assumption fails, <NoteLink to="permutation-tests">permutation tests</NoteLink>
-and the bootstrap build the null distribution from the data instead.
+and the <NoteLink to="bootstrap">bootstrap</NoteLink> build the null distribution from the data instead.
 
 ## How the notes fit together
 

@@ -16,15 +16,16 @@ import { AnnotatorAggregationVisualizer } from './AnnotatorAggregationVisualizer
 <Definition>
 **Annotator aggregation** is the statistical synthesis of multiple independent annotations $y_{i, 1}, \dots, y_{i, M}$
 for an instance $\mathbf{x}_i$ into a consolidated supervisory target. It spans unweighted majority voting,
-probabilistic confusion-matrix estimation (such as the Dawid-Skene model and GLAD), and distribution-preserving soft
-labels that retain human disagreement as aleatoric uncertainty.
+probabilistic confusion-matrix estimation (such as the <NoteLink to="dawid-skene-model">Dawid-Skene model</NoteLink> and
+<Gloss name="glad" />), and distribution-preserving soft labels that retain human disagreement as aleatoric uncertainty.
 </Definition>
 
-When datasets are annotated by crowd workers, domain specialists, or ensembles of foundation models, individual raters
-frequently disagree. Naively computing a majority vote ignores differences in worker expertise, discards valuable signal
-regarding intrinsic ambiguity, and leaves pipelines vulnerable to low-quality or adversarial annotators
-<Cite id="dawid1979, whitehill2009" />. Sophisticated aggregation architectures model worker competencies and preserve
-natural disagreement distributions <Cite id="peterson2019" />.
+When datasets are annotated by crowd workers, domain specialists, or ensembles of
+<NoteLink to="foundation-models">foundation models</NoteLink>, individual raters frequently disagree. Naively computing
+a majority vote ignores differences in worker expertise, discards valuable signal regarding intrinsic ambiguity, and
+leaves pipelines vulnerable to low-quality or adversarial annotators <Cite id="dawid1979, whitehill2009" />.
+Sophisticated aggregation architectures model worker competencies and preserve natural disagreement distributions
+<Cite id="peterson2019" />.
 
 <AnnotatorAggregationVisualizer />
 
@@ -125,21 +126,21 @@ $$
 \mathbf{p}_i = \left[ p_{i, 1}, \dots, p_{i, C} \right], \quad p_{i, c} = \frac{1}{M} \sum_{m=1}^M \mathbb{I}(y_{i, m} = c)
 $$
 
-Models are trained directly against soft probability targets using Kullback-Leibler divergence or soft cross-entropy
-loss:
+Models are trained directly against soft probability targets using <Gloss name="kl">Kullback-Leibler divergence</Gloss>
+or soft cross-entropy loss:
 
 $$
 \mathcal{L}_{\text{soft}}(\mathbf{p}_i, \hat{\mathbf{y}}_i) = -\sum_{c=1}^C p_{i, c} \ln \hat{y}_{i, c}
 $$
 
 Peterson et al. demonstrated that training neural networks on human soft label distributions improves
-out-of-distribution generalization, prevents overconfident softmax probability outputs, and enhances robustness to
-adversarial perturbations <Cite id="peterson2019" />.
+<Gloss name="ood">out-of-distribution</Gloss> generalization, prevents overconfident softmax probability outputs, and
+enhances robustness to adversarial perturbations <Cite id="peterson2019" />.
 
 ## Disagreement as signal: aleatoric versus epistemic uncertainty
 
-A critical paradigm shift in data-centric learning is recognizing that annotator disagreement is not always pathological
-noise to be eliminated <Cite id="raykar2010, peterson2019" />:
+A critical paradigm shift in <NoteLink to="data-centric-learning">data-centric learning</NoteLink> is recognizing that
+annotator disagreement is not always pathological noise to be eliminated <Cite id="raykar2010, peterson2019" />:
 
 1. **Epistemic uncertainty (Rater noise)**: Disagreement caused by poorly phrased guidelines, lack of annotator
    training, or rater inattention. This noise should be eliminated through better guidelines or Dawid-Skene filtering.
@@ -148,7 +149,8 @@ noise to be eliminated <Cite id="raykar2010, peterson2019" />:
 
 When an instance exhibits irreducible aleatoric ambiguity, forcing annotators into an artificial hard consensus discards
 the true Bayesian posterior. Preserving disagreement as soft probability targets allows the model to output calibrated
-confidence intervals reflecting real-world uncertainty <Cite id="peterson2019" />.
+confidence intervals reflecting real-world uncertainty
+<Cite id="peterson2019" />.
 
 ## Diagnostic checklist
 

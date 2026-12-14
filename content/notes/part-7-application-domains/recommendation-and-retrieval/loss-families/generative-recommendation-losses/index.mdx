@@ -51,12 +51,12 @@ Three consequences follow.
   <Gloss name="logq-correction">logQ correction</Gloss> is needed, unlike
   <NoteLink to="sampled-softmax-and-negative-sampling">sampled softmax</NoteLink>. The cost per item is $O(mK)$. With
   $K = 256$ and $m = 4$ that is 1,024 logits, and the code space holds $256^4 \approx 4.3 \times 10^9$ identifiers.
-- **It is a hierarchical softmax.** The identifiers are paths in a tree of depth $m$ and branching $K$, and the item
-  probability is the product of the branch probabilities along its path. This is the hierarchical softmax of Morin and
-  Bengio, which replaced a flat softmax over a vocabulary by a product of choices down a tree
-  <Cite id="morin2005" />. Items that share a prefix share the probability mass
-  and the <NoteLink to="gradient">gradient</NoteLink> of that prefix, so the tree decides which items the model can
-  tell apart cheaply.
+- **It is a <NoteLink to="hierarchical-softmax">hierarchical softmax</NoteLink>.** The identifiers are paths in a tree
+  of depth $m$ and branching $K$, and the item probability is the product of the branch probabilities along its path.
+  This is the hierarchical softmax of Morin and Bengio, which replaced a flat softmax over a vocabulary by a product of
+  choices down a tree <Cite id="morin2005" />. Items that share a prefix share the probability mass and the
+  <NoteLink to="gradient">gradient</NoteLink> of that prefix, so the tree decides which items the model can tell apart
+  cheaply.
 - **Probability leaks to invalid identifiers.** The product defines a distribution over all $K^m$ code tuples, and most
   of them name no item. The mass the model puts on them is lost, and decoding can return them
   <Cite id="rajput2023tiger" />.
@@ -85,7 +85,7 @@ residual is the error of the partial reconstruction from the first $d + 1$ codew
 level, which is why each level gets its own codebook and why the first code is the coarsest
 <Cite id="rajput2023tiger" />.
 
-**Loss.** The RQ-VAE is trained on
+**Loss.** The <Gloss name="rq-vae" /> is trained on
 
 $$
 \mathcal{L}_{\mathrm{RQ\text{-}VAE}}(\xvec) = \underbrace{\norm{\xvec - \hat{\xvec}}^2}_{\text{reconstruction}}
@@ -227,9 +227,9 @@ model scores sampled sessions to build the preference pairs for DPO <Cite id="de
 ## Constrained decoding and invalid identifiers
 
 An unconstrained decoder can emit identifiers that name no item. TIGER reports that 0.1% to 1.6% of its top-10
-identifiers from beam search were invalid, and handles them by widening the beam and filtering
-<Cite id="rajput2023tiger" />. The alternative is **constrained decoding**: store the valid identifiers in a prefix tree
-(a trie) and, at each step, set the logits of codes that lead to no valid identifier to $-\infty$.
+identifiers from <NoteLink to="beam-search">beam search</NoteLink> were invalid, and handles them by widening the beam
+and filtering <Cite id="rajput2023tiger" />. The alternative is **constrained decoding**: store the valid identifiers in
+a prefix tree (a trie) and, at each step, set the logits of codes that lead to no valid identifier to $-\infty$.
 
 Masking changes the distribution. With the mask, each step renormalises over the valid next codes, so the probability of
 item $i$ becomes

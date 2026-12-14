@@ -37,10 +37,11 @@ times more than the last.
 
 Power laws of this kind appeared before transformers. Hestness et al. measured generalisation error against training-set
 size in <Gloss name="machine-translation">machine translation</Gloss>, language modelling,
-image processing and speech recognition, and found a power law in each, with
-an exponent that depended on the task and changed little with the architecture <Cite id="hestness2017" />. Kaplan et al.
-found the same for transformer language models over more than seven orders of magnitude of compute, with exponents near
-0.076 for parameters and 0.095 for tokens when the other quantity does not limit the loss <Cite id="kaplan2020" />.
+<NoteLink to="image-processing">image processing</NoteLink> and <Gloss name="asr">speech recognition</Gloss>, and found
+a power law in each, with an exponent that depended on the task and changed little with the architecture
+<Cite id="hestness2017" />. Kaplan et al. found the same for transformer language models over more than seven orders of
+magnitude of compute, with exponents near 0.076 for parameters and 0.095 for tokens when the other quantity does not
+limit the loss <Cite id="kaplan2020" />.
 
 The practical value is prediction. A run at the target scale is expensive enough to be trained once. A scaling law
 fitted on runs 100 to 1000 times cheaper predicts its loss, and the same fit chooses between model sizes, token counts
@@ -86,8 +87,8 @@ proportion <Cite id="hoffmann2022" />.
 Later work traced the disagreement to the protocol. Pearce and Song attribute most of it to Kaplan et al.'s counting of
 non-embedding parameters at small scale <Cite id="pearce2024" />. Porian et al. attribute it to the compute of the last
 layer, the length of learning-rate warmup and optimiser settings that were not tuned per scale; with these corrected,
-Kaplan's setup reproduces the Hoffmann law <Cite id="porian2024" />. A scaling law is therefore a property of a training
-recipe as well as of the model family.
+Kaplan's setup reproduces the Hoffmann law <Cite id="porian2024" />. A scaling law is therefore a property of a
+<NoteLink to="training-deep-networks">training recipe</NoteLink> as well as of the model family.
 
 ### Fitting a law
 

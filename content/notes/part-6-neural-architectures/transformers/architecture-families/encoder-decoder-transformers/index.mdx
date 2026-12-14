@@ -91,9 +91,10 @@ The encoder–decoder with denoising was best on every task. Sharing the weights
 
 ## BART
 
-BART is a denoising autoencoder for sequences: corrupt a document, encode the corrupted version bidirectionally, and
-train the decoder to reproduce the original <Cite id="lewis2020bart" />. Because the decoder regenerates the whole
-document, any corruption can be used. Lewis et al. compared five:
+BART is a <NoteLink to="regularised-autoencoders">denoising autoencoder</NoteLink> for sequences: corrupt a document,
+encode the corrupted version bidirectionally, and train the decoder to reproduce the original
+<Cite id="lewis2020bart" />. Because the decoder regenerates the whole document, any corruption can be used. Lewis et
+al. compared five:
 
 - **token masking**: random tokens replaced by `[MASK]`;
 - **token deletion**: random tokens removed, so the model must also find where input is missing;

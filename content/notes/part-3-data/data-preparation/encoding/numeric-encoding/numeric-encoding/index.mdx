@@ -33,8 +33,8 @@ carries them in a form that is linear in the parameters.
 at learned thresholds, so it fits a step function in $x$ and is unchanged by any increasing transformation of $x$.
 Neural networks can learn any smooth function of $x$ in principle, but a <Gloss name="mlp">multilayer perceptron</Gloss>
 given the raw scalar learns sharp changes slowly; encoding the scalar first improves tabular networks
-<Cite id="gorishniy2022" />. Numeric encodings therefore matter most for linear models, generalised linear and additive
-models, and neural networks.
+<Cite id="gorishniy2022" />. Numeric encodings therefore matter most for <NoteLink to="linear-models">linear
+models</NoteLink>, generalised linear and additive models, and neural networks.
 
 ## Mechanism
 
@@ -61,8 +61,8 @@ The edges can be placed in three ways.
   gives empty or merged bins.
 - **Supervised.** The edges are chosen to make the target nearly constant within each bin. Fayyad and Irani's method
   splits an interval at the cut point that minimises the class entropy of the two halves, recurses on each half, and
-  stops when a minimum description length criterion says that a further cut does not pay for itself
-  <Cite id="fayyad1993" />. A shallow decision tree on $x$ alone gives the same kind of edges.
+  stops when a <Gloss name="mdl">minimum description length</Gloss> criterion says that a further cut does not pay for
+  itself <Cite id="fayyad1993" />. A shallow decision tree on $x$ alone gives the same kind of edges.
 
 Bin indicators are the B-splines of degree 0, so binning is the first member of the spline family below.
 

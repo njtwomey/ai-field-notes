@@ -136,7 +136,8 @@ lies in the basin of that solution.
   class. Annotators who share a misconception, or copy each other, are counted as independent evidence and are
   over-trusted. The same issue arises for correlated labelling functions in <NoteLink to="data-programming" />.
 - **Item difficulty.** A confusion matrix is the same for every item. Hard items, on which even experts err, are not
-  modelled. GLAD adds a per-item difficulty <Cite id="whitehill2009" />; see <NoteLink to="learning-from-crowds" />.
+  modelled. <Gloss name="glad" /> adds a per-item difficulty <Cite id="whitehill2009" />; see
+  <NoteLink to="learning-from-crowds" />.
 - **Parameters per annotator.** A full $J \times J$ matrix has $J(J - 1)$ free parameters. An annotator with few labels
   cannot support them. The **one-coin** simplification gives each annotator a single accuracy with errors spread
   uniformly; the binary **two-coin** model uses a sensitivity and a specificity <Cite id="raykar2010" />.

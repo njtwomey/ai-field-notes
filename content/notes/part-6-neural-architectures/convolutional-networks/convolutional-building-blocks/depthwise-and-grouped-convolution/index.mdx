@@ -32,7 +32,8 @@ Grouped convolution cuts the channel job into independent pieces. With $g = 4$ g
 of 64 output channels reads only its own 64 input channels. The layer is four smaller layers side by side, and it costs
 a quarter as much. Depthwise convolution goes to the end: every channel is filtered alone, and the layer does only the
 spatial job. A separable convolution then gives the channel job to a $1 \times 1$ layer. The two jobs are paid for
-separately, $k^2 C$ for the spatial filtering and $CC'$ for the channel mixing, instead of their product.
+separately, $k^2 C$ for the spatial filtering and $CC'$ for the <NoteLink to="mlp-mixer">channel mixing</NoteLink>,
+instead of their product.
 
 <GroupedConvolution />
 

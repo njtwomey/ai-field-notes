@@ -125,7 +125,7 @@ COCO and 74.7% with it <Cite id="zheng2015" />.
 ## Relation to other CRF models
 
 The linear-chain <NoteLink to="conditional-random-field">CRF</NoteLink> is a tree, so forward–backward gives exact
-marginals and a neural CRF can backpropagate through exact inference (see
+marginals and a neural CRF can backpropagate through <NoteLink to="exact-inference">exact inference</NoteLink> (see
 <NoteLink to="conditional-random-field-variants">CRF variants</NoteLink>). The dense CRF is a loopy graph over millions
 of pixel pairs, so inference must be approximate; CRF-RNN backpropagates through a fixed number of approximate inference
 steps instead. The same idea, training a model through an unrolled inference algorithm, applies to

@@ -55,8 +55,9 @@ cyclic property of the trace. The mean leverage is $p/n$, and $h_{ii} > 2p/n$ is
 
 **Simple regression.** With an intercept and one predictor, $h_{ii} = \frac1n + \frac{(x_i - \bar x)^2}{\sum_j (x_j -
 \bar x)^2}$. Leverage grows with squared distance from the mean input and does not depend on $y$ at all. In several
-dimensions $h_{ii} - 1/n$ is a scaled Mahalanobis distance of $\xvec_i$ from the centroid of the inputs, so a point can
-have high leverage while being unremarkable on each predictor separately.
+dimensions $h_{ii} - 1/n$ is a scaled <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> of $\xvec_i$
+from the centroid of the inputs, so a point can have high leverage while being unremarkable on each predictor
+separately.
 
 ## Deleting one observation
 

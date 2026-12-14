@@ -85,9 +85,10 @@ $$
 \frac{s_i^2}{s_i^2 + \lambda}\,\frac{\uvec_i^\top\yvec}{s_i}.
 $$
 
-Both multiply the minimum-norm solution's components by filter factors between 0 and 1 that are small for small
-singular values. Stopping after $t$ steps acts roughly like a ridge penalty $\lambda \approx 1/(\eta t)$
-(<NoteLink to="early-stopping">early stopping</NoteLink>, <NoteLink to="ridge-regression">ridge regression</NoteLink>).
+Both multiply the minimum-norm solution's components by <NoteLink to="tikhonov-regularisation">filter factors</NoteLink>
+between 0 and 1 that are small for small singular values. Stopping after $t$ steps acts roughly like a ridge penalty
+$\lambda \approx 1/(\eta t)$ (<NoteLink to="early-stopping">early stopping</NoteLink>,
+<NoteLink to="ridge-regression">ridge regression</NoteLink>).
 
 ## Worked example: one equation, two unknowns
 

@@ -63,8 +63,8 @@ id="wang2023diffrec" />.
 
 ## Pitfalls
 
-- **Serving cost.** Beam search over identifier tokens with a large model costs far more than an approximate
-  nearest-neighbour lookup. Latency limits model size.
+- **Serving cost.** <NoteLink to="beam-search">Beam search</NoteLink> over identifier tokens with a large model costs
+  far more than an approximate nearest-neighbour lookup. Latency limits model size.
 - **Identifier drift.** Re-training the quantiser changes items' IDs, which invalidates the generator. Identifiers must
   be stable or both retrained together.
 - **Popular prefixes.** Beam search favours high-probability prefixes, which can concentrate recommendations on popular

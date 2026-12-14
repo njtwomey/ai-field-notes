@@ -99,8 +99,8 @@ $0.0005$, so $\kappa_2(\Amat) \approx 4000$, and the observed amplification of a
 - $\kappa(\alpha\Amat) = \norm{\alpha\Amat}\,\norm{\alpha^{-1}\Amat^{-1}} = \kappa(\Amat)$: scaling the whole matrix
   changes the <NoteLink to="determinant">determinant</NoteLink> but not the conditioning.
 - $\kappa_2(\Amat^\top\Amat) = \kappa_2(\Amat)^2$, because $\Amat^\top\Amat = \Vmat\Sigmamat^2\Vmat^\top$ has singular
-  values $\sigma_i^2$. Forming the normal equations of least squares squares the condition number. QR-based least
-  squares avoids this <Cite id="golub2013" />.
+  values $\sigma_i^2$. Forming the <NoteLink to="linear-regression">normal equations</NoteLink> of least squares squares
+  the condition number. QR-based least squares avoids this <Cite id="golub2013" />.
 
   For rank-deficient problems the <NoteLink to="pseudoinverse">pseudoinverse</NoteLink> drops the zero singular values,
   and its conditioning is governed by the smallest nonzero one.

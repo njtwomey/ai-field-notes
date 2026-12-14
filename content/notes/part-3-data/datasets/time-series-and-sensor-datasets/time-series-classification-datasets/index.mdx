@@ -14,13 +14,16 @@ updated: 2026-10-12
 <Definition>
 **Time-series classification datasets** are standardized benchmark archives pairing discrete temporal sequence vectors
 or multi-channel matrices $\mathbf{X} \in \mathbb{R}^{D \times T}$ with categorical class labels
-$Y \in \{1, \dots, K\}$. Anchored by the curated UCR and UEA repositories, they formalize algorithmic evaluation across
-1-Nearest-Neighbor Dynamic Time Warping (1-NN DTW), shapelet transforms, bag-of-patterns dictionaries, ensemble methods
-(HIVE-COTE), and deep convolutional networks (InceptionTime) <Cite id="dau2019, bagnall2017, bagnall2018uea" />.
+$Y \in \{1, \dots, K\}$. Anchored by the curated <Gloss name="ucr-archive" /> and UEA repositories, they formalize
+algorithmic evaluation across 1-Nearest-Neighbor <Gloss name="dtw">Dynamic Time Warping</Gloss> (1-NN DTW),
+<NoteLink to="shapelet-transform">shapelet transforms</NoteLink>, bag-of-patterns dictionaries, ensemble methods
+(HIVE-COTE), and deep <NoteLink to="convolutional-networks">convolutional networks</NoteLink> (InceptionTime)
+<Cite id="dau2019, bagnall2017, bagnall2018uea" />.
 </Definition>
 
-Temporal sequence classification presents unique challenges distinct from static tabular or image classification:
-temporal ordering enforces autocorrelation, phase shifts and amplitude scaling obscure structural similarity, and
+Temporal sequence classification presents unique challenges distinct from static tabular or
+<NoteLink to="image-classification">image classification</NoteLink>: temporal ordering enforces autocorrelation, phase
+shifts and amplitude scaling obscure structural similarity, and
 sequence lengths vary <Cite id="bagnall2017" />.
 
 ---
@@ -35,10 +38,10 @@ Time-series classification benchmarks evaluate distinct algorithmic representati
    $$
 2. **Phase-Independent Shapelets**: Extracting discriminative, phase-invariant local subsequence motifs (shapelets)
    whose presence or absence dictates class membership.
-3. **Frequency & Dictionary Representations**: Discretizing continuous trajectories via Symbolic Aggregate ApproxiMation
-   (SAX) and Bag-of-SFA-Symbols (BOSS) to evaluate word-frequency histograms.
+3. **Frequency & Dictionary Representations**: Discretizing continuous trajectories via <Gloss name="sax">Symbolic
+   Aggregate ApproxiMation (SAX)</Gloss> and Bag-of-SFA-Symbols (BOSS) to evaluate word-frequency histograms.
 4. **Multivariate Inter-Channel Dependencies**: In UEA datasets, capturing synchronized cross-channel covariances across
-   triaxial accelerometers or multi-lead ECG sensors <Cite id="bagnall2018uea" />.
+   triaxial accelerometers or multi-lead <Gloss name="ecg" /> sensors <Cite id="bagnall2018uea" />.
 
 ---
 
@@ -61,8 +64,9 @@ Time-series classification benchmarks evaluate distinct algorithmic representati
 ### The UCR Time Series Archive (2002–2018)
 
 Curated by Eamonn Keogh and colleagues at UC Riverside, expanded to 128 datasets in 2018 <Cite id="dau2019" />:
-- **Historical Gold Standard**: The definitive benchmark that unified the time-series data mining community, preventing
-  cherry-picked evaluations on bespoke private datasets.
+- **Historical Gold Standard**: The definitive benchmark that unified the
+  <NoteLink to="time-series-and-sequence-data">time-series data</NoteLink> mining community, preventing cherry-picked
+  evaluations on bespoke private datasets.
 - **Data Categories**:
   - *Image Outlines*: 2D object silhouettes transformed into 1D radius vectors (e.g. *ArrowHead*, *BeetleFly*,
     *Herring*).

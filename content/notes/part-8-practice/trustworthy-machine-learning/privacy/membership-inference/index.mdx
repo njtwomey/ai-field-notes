@@ -48,10 +48,10 @@ $$
 = \frac{\expect_{z \sim \Dcal}[\ell(h_S, z)] - \expect_{z \sim S}[\ell(h_S, z)]}{B}.
 $$
 
-The numerator is the **generalisation gap**, the expected loss on fresh data minus the expected loss on the training
-data. With the 0–1 loss, $B = 1$, and the advantage equals the gap between test and training error. Any overfitting is a
-membership leak. The converse fails: Yeom et al. also construct models that leak membership without any generalisation
-gap, so a small gap does not certify privacy.
+The numerator is the **<NoteLink to="generalisation-gap">generalisation gap</NoteLink>**, the expected loss on fresh
+data minus the expected loss on the training data. With the 0–1 loss, $B = 1$, and the advantage equals the gap between
+test and training error. Any overfitting is a membership leak. The converse fails: Yeom et al. also construct models
+that leak membership without any generalisation gap, so a small gap does not certify privacy.
 
 **Likelihood ratio attack.** Balanced accuracy can stay near chance for an attack that confidently identifies a few
 members and guesses at chance on the rest, yet such an attack exposes those members. Carlini et al. argue that attacks

@@ -353,9 +353,9 @@ Biderman et al. compared LoRA with full fine-tuning of Llama 2 7B on code and ma
 Both effects follow from the constraint. In each adapted matrix, LoRA can change the model only within an
 $r$-dimensional subspace of outputs and of inputs, so it moves the weights a shorter distance from the pretrained point.
 That limits what the model can absorb, and it also limits how much of its prior behaviour it can overwrite. Biderman et
-al. recommend LoRA for instruction tuning rather than continued pretraining. Schulman et al. reach a compatible
-conclusion: LoRA matches full fine-tuning when its capacity exceeds what the dataset contains and it adapts every
-layer, and falls behind once the dataset outgrows it <Cite id="schulman2025lora" />.
+al. recommend LoRA for <Gloss name="sft">instruction tuning</Gloss> rather than continued pretraining. Schulman et al.
+reach a compatible conclusion: LoRA matches full fine-tuning when its capacity exceeds what the dataset contains and it
+adapts every layer, and falls behind once the dataset outgrows it <Cite id="schulman2025lora" />.
 
 | Choice                  | Gains                                           | Costs                                             |
 | ----------------------- | ----------------------------------------------- | ------------------------------------------------- |

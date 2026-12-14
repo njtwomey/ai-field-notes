@@ -120,8 +120,9 @@ The trade-off needs a measure of how far apart source and target are. Several ar
 ## Assumptions
 
 - The mean example assumes the bias $\delta$ is known. In practice it must be estimated, which is what empirical Bayes
-  and <NoteLink to="hierarchical-models">hierarchical models</NoteLink> do: the James–Stein estimator shrinks each group
-  mean towards the pooled mean by an amount estimated from the spread of the groups <Cite id="efron1975" />. See
+  and <NoteLink to="hierarchical-models">hierarchical models</NoteLink> do: the
+  <NoteLink to="james-stein-estimator">James–Stein estimator</NoteLink> shrinks each group mean towards the pooled mean
+  by an amount estimated from the spread of the groups <Cite id="efron1975" />. See
   <NoteLink to="hierarchical-bayesian-transfer" />.
 - Bounds such as Ben-David et al.'s are worst-case over a hypothesis class. They predict the shape of the trade-off,
   not the value of the best weight on a given data set.

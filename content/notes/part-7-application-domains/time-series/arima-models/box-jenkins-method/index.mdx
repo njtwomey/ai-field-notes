@@ -126,9 +126,9 @@ extra factor moves the estimate by 0.07. With several hundred it would move it b
 
 Automatic procedures encode the same steps. The Hyndman–Khandakar algorithm, used by the R function `auto.arima`,
 chooses $d$ by repeated KPSS tests and $D$ by a seasonal strength test, then runs a stepwise search over $p$, $q$, $P$
-and $Q$ that moves one order at a time and keeps the model with the lowest AICc <Cite id="hyndman2008b" />. It fits
-thousands of series without supervision, but it skips the plotting and residual checks that catch outliers, breaks and
-transformation problems.
+and $Q$ that moves one order at a time and keeps the model with the lowest <Gloss name="aicc" />
+<Cite id="hyndman2008b" />. It fits thousands of series without supervision, but it skips the plotting and residual
+checks that catch outliers, breaks and transformation problems.
 
 ## Cost
 

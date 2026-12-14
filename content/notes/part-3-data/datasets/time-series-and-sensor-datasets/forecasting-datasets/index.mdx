@@ -14,9 +14,10 @@ updated: 2026-10-12
 <Definition>
 **Forecasting datasets** are time-series benchmark collections structured to evaluate algorithms that predict future
 continuous trajectories $\mathbf{y}_{t+1:t+H} \in \mathbb{R}^{D \times H}$ given historical lookback observations
-$\mathbf{x}_{1:t} \in \mathbb{R}^{D \times L}$ over fixed forecast horizons $H$. Spanning global macroeconomic series,
-retail supply chains, electrical power grids, and multi-billion-point pretraining repositories, they evaluate
-autoregressive statistical models, deep temporal architectures, and time-series foundation models
+$\mathbf{x}_{1:t} \in \mathbb{R}^{D \times L}$ over fixed <NoteLink to="forecasting-setups">forecast horizons</NoteLink>
+$H$. Spanning global macroeconomic series, retail supply chains, electrical power grids, and multi-billion-point
+pretraining repositories, they evaluate autoregressive statistical models, deep temporal architectures, and
+<NoteLink to="forecasting-foundation-models">time-series foundation models</NoteLink>
 <Cite id="makridakis2020, zhou2021" />.
 </Definition>
 
@@ -35,9 +36,9 @@ Forecasting benchmarks evaluate models across several structural regimes:
    $$
    \text{MASE} = \frac{\frac{1}{H}\sum_{h=1}^H |y_{t+h} - \hat{y}_{t+h}|}{\frac{1}{t-1}\sum_{i=2}^t |y_i - y_{i-1}|}
    $$
-2. **Long-Sequence Time-Series Forecasting (LSTF)**: Evaluating transformer and linear architectures (Informer, DLinear,
-   PatchTST) on extended forecast horizons ($H \in [96, 720]$ time steps) under multivariate sensor feeds (ETT, Weather,
-   Traffic) <Cite id="zhou2021" />.
+2. **Long-Sequence Time-Series Forecasting (LSTF)**: Evaluating transformer and linear architectures (Informer,
+   <NoteLink to="dlinear">DLinear</NoteLink>, <Gloss name="patchtst" />) on extended forecast horizons
+   ($H \in [96, 720]$ time steps) under multivariate sensor feeds (ETT, Weather, Traffic) <Cite id="zhou2021" />.
 3. **Hierarchical & Intermittent Supply Chain Demand**: Aggregating SKU sales across geographical store hierarchies
    (Walmart M5), where items exhibit sparse, intermittent zero-inflated demand distributions.
 4. **Zero-Shot Pretraining (Foundation Models)**: Pretraining large time-series transformers (e.g. Chronos, TimesFM,
@@ -67,9 +68,10 @@ Forecasting benchmarks evaluate models across several structural regimes:
 The fourth Makridakis Competition <Cite id="makridakis2020" />:
 - **Scale and Rigor**: 100,000 diverse time series spanning demographic, finance, macro, micro, and industry categories
   across yearly, quarterly, monthly, weekly, daily, and hourly frequencies.
-- **The Breakthrough**: The winning method (Smyl's ES-RNN) combined classical Holt-Winters exponential smoothing with
-  deep recurrent neural networks, demonstrating that hybrid statistical-neural models outperformed pure deep learning or
-  pure statistical methods.
+- **The Breakthrough**: The winning method (Smyl's ES-RNN) combined classical Holt-Winters
+  <NoteLink to="exponential-smoothing">exponential smoothing</NoteLink> with deep <Gloss name="rnn">recurrent neural
+  networks</Gloss>, demonstrating that hybrid statistical-neural models outperformed pure deep learning or pure
+  statistical methods.
 - **Evaluation Discipline**: Enforced strict out-of-sample holdout partitions and established the Overall Weighted
   Average (OWA) combining sMAPE and MASE.
 
@@ -91,8 +93,10 @@ Hosted on Kaggle by Makridakis et al.:
   California, Texas, and Wisconsin.
 - **Exogenous Variables**: Paired with calendar events (Super Bowl, Easter), promotions, SNAP food-stamp benefits, and
   item prices.
-- **Tree Ensembles Domination**: LightGBM models with recursive lag features and target encoding dominated the
-  leaderboard, proving the continued power of gradient boosting on tabular-time series data.
+- **Tree Ensembles Domination**: LightGBM models with recursive <NoteLink to="time-series-feature-extraction">lag
+  features</NoteLink> and <NoteLink to="categorical-encoding">target encoding</NoteLink> dominated the leaderboard,
+  proving the continued power of <NoteLink to="gradient-boosting">gradient boosting</NoteLink> on tabular-time series
+  data.
 
 ---
 
@@ -113,11 +117,12 @@ Hosted on Kaggle by Makridakis et al.:
 ## Known Problems and Benchmark Pitfalls
 
 1. **Information Leakage via Point-in-Time Forward Filtering**: Normalizing entire time series using global dataset mean
-   and variance $\mu_{\text{global}}, \sigma_{\text{global}}$ before splitting leaks future scale into training windows.
-   Reversible Instance Normalization (RevIN) is necessary to ensure causality.
+   and variance $\mu_{\text{global}}, \sigma_{\text{global}}$ before splitting leaks future scale into
+   <NoteLink to="training-window-and-freshness">training windows</NoteLink>. Reversible Instance Normalization
+   (<NoteLink to="series-normalisation">RevIN</NoteLink>) is necessary to ensure causality.
 2. **Short-Term Repetitive Baselines**: In smooth datasets (like ETT oil temperature), repeating the last observed value
-   (naive persistence) or copying the prior seasonal cycle often achieves competitive MSE against billion-parameter
-   models <Cite id="zhou2021" />.
+   (naive persistence) or copying the prior seasonal cycle often achieves competitive <Gloss name="mse" /> against
+   billion-parameter models <Cite id="zhou2021" />.
 3. **Point-Prediction Limitations**: Minimizing MSE only yields conditional mean forecasts
    $\mathbb{E}[y_{t+h} \mid x_{1:t}]$. Operational decisions in energy grids and supply chains require probabilistic
-   quantile forecasts (Continuous Ranked Probability Score, CRPS).
+   quantile forecasts (<Gloss name="crps">Continuous Ranked Probability Score</Gloss>, CRPS).

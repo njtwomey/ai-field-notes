@@ -21,9 +21,9 @@ temporal boundaries must incorporate **label horizon gaps**, **purging**, and **
 leakage <Cite id="lopezdeprado2018" />.
 </Definition>
 
-In time series, quantitative finance, and event-driven forecasting, random cross-validation yields catastrophically
-optimistic results: random splitting allows the model to interpolate between past and future observations, whereas
-deployment requires out-of-time extrapolation into the unknown future.
+In <NoteLink to="time-series">time series</NoteLink>, quantitative finance, and event-driven forecasting, random
+cross-validation yields catastrophically optimistic results: random splitting allows the model to interpolate between
+past and future observations, whereas deployment requires out-of-time extrapolation into the unknown future.
 
 <TemporalSplitExplorer />
 
@@ -46,14 +46,14 @@ $$
 
 ## Rolling origins and walk-forward evaluation
 
-A single static train/test split evaluates the model on only a single historical test regime (e.g., Q4 of a single
-year), leaving it vulnerable to regime-specific market anomalies. **Walk-forward evaluation** (or rolling origin
-validation) repeats the temporal split across rolling temporal horizons:
+A single static <NoteLink to="train-validation-and-test-splits">train/test split</NoteLink> evaluates the model on only
+a single historical test regime (e.g., Q4 of a single year), leaving it vulnerable to regime-specific market anomalies.
+**Walk-forward evaluation** (or rolling origin validation) repeats the temporal split across rolling temporal horizons:
 
 ### Expanding window (cumulative)
 
-At each step $k$, the training window expands to incorporate all historical data from inception up to time $T_k$,
-forecasting the subsequent evaluation window $[T_k, T_k + H)$:
+At each step $k$, the <NoteLink to="training-window-and-freshness">training window</NoteLink> expands to incorporate all
+historical data from inception up to time $T_k$, forecasting the subsequent evaluation window $[T_k, T_k + H)$:
 
 $$
 \mathcal{D}_{\text{train}}^{(k)} = [0, T_k), \qquad \mathcal{D}_{\text{val}}^{(k)} = [T_k, T_k + H)
@@ -92,7 +92,7 @@ If the training set ends at $T_{\text{split}}$, a training observation recorded 
 target $y_t$ using real-world events that occur up to $T_{\text{split}} + 5$—which falls **inside the test period**.
 
 To prevent target leakage across the partition boundary, a **label horizon gap** of at least $H$ periods must separate
-training and test sets:
+training and <NoteLink to="test-sets">test sets</NoteLink>:
 
 $$
 \mathcal{D}_{\text{train}} = \{ (x_t, y_t) : t \le T_{\text{split}} - H \}, \qquad \mathcal{D}_{\text{test}} = \{ (x_t, y_t) : t \ge T_{\text{split}} \}
@@ -111,9 +111,9 @@ block are purged to prevent label leakage.
 
 ### Embargo
 
-Even when labels do not overlap, features often exhibit long auto-regressive memory (such as 30-day exponential moving
-averages, rolling volatility, or customer interaction counts). When training on data that occurs *after* a test fold,
-training features can incorporate memory traces of test-period events.
+Even when labels do not overlap, features often exhibit long auto-regressive memory (such as 30-day
+<Gloss name="ema">exponential moving averages</Gloss>, rolling volatility, or customer interaction counts). When
+training on data that occurs *after* a test fold, training features can incorporate memory traces of test-period events.
 
 An **embargo** buffer $\Delta_{\text{embargo}}$ discards training instances immediately following the test partition:
 

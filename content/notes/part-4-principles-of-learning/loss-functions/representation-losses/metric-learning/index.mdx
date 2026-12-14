@@ -36,11 +36,11 @@ import { MetricStretch } from './MetricStretch'
 
 <Definition>
 **Metric learning** chooses a distance function $d(\xvec, \xvec')$ from labelled data, so that points with the same
-label are close and points with different labels are far apart. A **Mahalanobis metric** has the form
-$d_{\Mmat}(\xvec, \xvec') = \sqrt{(\xvec - \xvec')^\top \Mmat (\xvec - \xvec')}$ with a symmetric
-<NoteLink to="positive-definite-matrices">positive semidefinite</NoteLink> $d \times d$ matrix $\Mmat$, which is the
-parameter learned. **Deep metric learning** instead learns a network $f_{\thetavec}: \reals^d \to \reals^k$ and uses
-$d(\xvec, \xvec') = \norm{f_{\thetavec}(\xvec) - f_{\thetavec}(\xvec')}$. The learned distance is then used by
+label are close and points with different labels are far apart. A **<NoteLink to="mahalanobis-distance">Mahalanobis
+metric</NoteLink>** has the form $d_{\Mmat}(\xvec, \xvec') = \sqrt{(\xvec - \xvec')^\top \Mmat (\xvec - \xvec')}$ with a
+symmetric <NoteLink to="positive-definite-matrices">positive semidefinite</NoteLink> $d \times d$ matrix $\Mmat$, which
+is the parameter learned. **Deep metric learning** instead learns a network $f_{\thetavec}: \reals^d \to \reals^k$ and
+uses $d(\xvec, \xvec') = \norm{f_{\thetavec}(\xvec) - f_{\thetavec}(\xvec')}$. The learned distance is then used by
 distance-based methods such as <NoteLink to="k-nearest-neighbours">$k$-nearest neighbours</NoteLink>, clustering and
 retrieval.
 </Definition>
@@ -129,10 +129,11 @@ contrastive losses.
 
 ## Large margin nearest neighbour
 
-**LMNN** fixes, for each point $\xvec_i$, a few **target neighbours** $j \rightsquigarrow i$: its nearest neighbours of
-the same class under Euclidean distance <Cite id="weinberger2009b" />. An **impostor** of $\xvec_i$ is a point $\xvec_l$
-of another class with $\norm{\Lmat(\xvec_i - \xvec_l)}^2 \le \norm{\Lmat(\xvec_i - \xvec_j)}^2 + 1$ for some target
-neighbour $j$: it invades the neighbourhood, or comes within the unit margin of it. The loss is
+**LMNN** fixes, for each point $\xvec_i$, a few **target neighbours** $j \rightsquigarrow i$: its
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> of the same class under Euclidean distance
+<Cite id="weinberger2009b" />. An **impostor** of $\xvec_i$ is a point $\xvec_l$ of another class with
+$\norm{\Lmat(\xvec_i - \xvec_l)}^2 \le \norm{\Lmat(\xvec_i - \xvec_j)}^2 + 1$ for some target neighbour $j$: it invades
+the neighbourhood, or comes within the unit margin of it. The loss is
 
 $$
 \varepsilon(\Lmat) = (1 - \mu)\sum_{i,\, j \rightsquigarrow i} \norm{\Lmat(\xvec_i - \xvec_j)}^2

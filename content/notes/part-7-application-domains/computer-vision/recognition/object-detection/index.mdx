@@ -187,7 +187,7 @@ Real-time detection on images and video uses one-stage detectors of the YOLO fam
 RT-DETR, chosen by their accuracy at a latency budget. Offline and accuracy-first systems use DETR-family detectors on
 large pretrained backbones; a plain <NoteLink to="vision-transformer" /> with a simple feature pyramid works as such a
 backbone <Cite id="li2022vitdet" />. When the classes are not fixed in advance, open-vocabulary detectors score boxes
-against text embeddings of class names, so a new class is added by writing
+against <NoteLink to="sentence-embeddings">text embeddings</NoteLink> of class names, so a new class is added by writing
 its name <Cite id="minderer2022" />. Most detectors are pretrained or fine-tuned on COCO's 80 classes; the datasets are
 described in <NoteLink to="detection-and-segmentation-datasets" />.
 

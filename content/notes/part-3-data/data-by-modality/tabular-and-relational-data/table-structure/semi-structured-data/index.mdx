@@ -14,20 +14,23 @@ updated: 2026-10-12
 import { SemiStructuredDataVisualizer } from './SemiStructuredDataVisualizer'
 
 <Definition>
-**Semi-structured data** refers to data representations that do not conform to the rigid, tabular schema of relational
-databases, yet contain structural markers, tags, or hierarchies that separate data elements into nested entities,
-key-value maps, and variable-length arrays. Unlike fully unstructured data (such as raw audio or pixel grids),
-semi-structured records are self-describing: structural metadata is interleaved directly with the observed values.
+**Semi-structured data** refers to data representations that do not conform to the rigid, tabular schema of
+<NoteLink to="multi-table-data">relational databases</NoteLink>, yet contain structural markers, tags, or hierarchies
+that separate data elements into nested entities, key-value maps, and variable-length arrays. Unlike fully unstructured
+data (such as raw audio or <NoteLink to="digital-images">pixel grids</NoteLink>), semi-structured records are
+self-describing: structural metadata is interleaved directly with the observed values.
 </Definition>
 
-In production machine learning systems, raw telemetry, mobile application events, web server logs, API payloads, and
-document databases (e.g., MongoDB, DynamoDB, Couchbase) arrive almost exclusively as semi-structured payloads—most
-commonly encoded in JSON, JSON Lines (JSONL), BSON, XML, or Protocol Buffers. 
+In production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, raw telemetry, mobile
+application events, web server logs, API payloads, and document databases (e.g., MongoDB, DynamoDB, Couchbase) arrive
+almost exclusively as semi-structured payloads—most commonly encoded in <Gloss name="json" />, JSON Lines (JSONL), BSON,
+XML, or Protocol Buffers. 
 
-Downstream tabular learners, such as gradient-boosted decision trees (GBDTs) and multilayer perceptrons (MLPs), require
-rigid, rectangular input matrices $\mathbf{X} \in \mathbb{R}^{N \times D}$. Converting hierarchical, variable-length,
-and self-describing records into rectangular feature matrices requires schema inference, dot-path flattening, relational
-unpacking, or permutation-invariant set pooling.
+Downstream tabular learners, such as gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink> (GBDTs) and
+<Gloss name="mlp">multilayer perceptrons (MLPs)</Gloss>, require rigid, rectangular input matrices
+$\mathbf{X} \in \mathbb{R}^{N \times D}$. Converting hierarchical, variable-length, and self-describing records into
+rectangular feature matrices requires schema inference, dot-path flattening, relational unpacking, or
+permutation-invariant set pooling.
 
 <SemiStructuredDataVisualizer />
 
@@ -80,8 +83,9 @@ Algorithmic schema inference constructs an empirical structural schema by traver
   and an array of strings in 0.2% of records. Static type systems fail when encountering such heterogeneity unless
   explicitly instructed to parse the field as raw text or structured unions.
 - **Schema drift:** Upstream application developers frequently add, rename, or deprecate JSON keys without notifying
-  downstream data science pipelines. A feature engineering script relying on `user.geo.postal_code` silently produces
-  missing values if an application update renames the key to `user.location.zip`.
+  downstream data science pipelines. A <NoteLink to="feature-engineering">feature engineering</NoteLink> script relying
+  on `user.geo.postal_code` silently produces missing values if an application update renames the key to
+  `user.location.zip`.
 
 ## Flattening
 
@@ -101,8 +105,8 @@ applied to open-ended key-value maps:
   dimension $D$ expands from tens to thousands.
 - **Extreme matrix sparsity:** Because each record contains only a small fraction of the union key set, the resulting
   tabular matrix $\mathbf{X}$ is dominated by structural nulls ($S > 99\%$). While tree-based algorithms (such as
-  LightGBM or XGBoost) support missing values natively, evaluating partition candidates across thousands of near-empty
-  columns severely degrades training throughput and increases tree memory footprint.
+  LightGBM or <Gloss name="xgboost" />) support missing values natively, evaluating partition candidates across
+  thousands of near-empty columns severely degrades training throughput and increases tree memory footprint.
 - **Key filtering and frequency thresholds:** To mitigate column explosion, practitioners enforce minimum key support:
   only keys present in at least $\tau\%$ of records (e.g., $\tau = 1\%$) are projected into dedicated columns, while
   infrequent keys are routed to an aggregated `other_attributes` map or hashed into fixed-width feature spaces.
@@ -122,9 +126,10 @@ $$
 \text{Parent}(id=1, \text{name}="Alice", \text{items}=[A, B, C]) \implies \begin{cases} (1, "Alice", A) \\ (1, "Alice", B) \\ (1, "Alice", C) \end{cases}
 $$
 
-Exploding changes the fundamental unit of observation: the dataset shifts from instance-level rows to item-level rows.
-While useful for relational database normalization or sequence modeling, unnesting creates severe dependencies across
-rows, duplicates parent features, and inflates dataset volume by the average array length $\bar{L}$.
+Exploding changes the fundamental <NoteLink to="data-setups">unit of observation</NoteLink>: the
+dataset shifts from instance-level rows to item-level rows. While useful for
+relational database normalization or sequence modeling, unnesting creates severe dependencies across rows, duplicates
+parent features, and inflates dataset volume by the average array length $\bar{L}$.
 
 ### Summary statistical pooling
 
@@ -140,9 +145,9 @@ practitioners compute fixed-dimensional summary statistics over the array elemen
 
 ### Neural set pooling (Deep Sets)
 
-For neural network architectures, variable-length nested arrays of feature vectors
-$\{ \mathbf{x}_1, \dots, \mathbf{x}_L \}$ where $\mathbf{x}_i \in \mathbb{R}^d$ can be processed directly via
-permutation-invariant set pooling <Cite id="zaheer2017" />. According to the Deep Sets theorem, any valid
+For <NoteLink to="neural-architectures">neural network architectures</NoteLink>, variable-length nested arrays of
+feature vectors $\{ \mathbf{x}_1, \dots, \mathbf{x}_L \}$ where $\mathbf{x}_i \in \mathbb{R}^d$ can be processed
+directly via permutation-invariant set pooling <Cite id="zaheer2017" />. According to the Deep Sets theorem, any valid
 permutation-invariant function $f(X)$ over an unordered collection $X$ can be decomposed as:
 
 $$
@@ -162,8 +167,9 @@ nested item sequences without manual summary feature engineering.
   multiplies row counts combinatorially ($N \times L_1 \times L_2$), exhausting pipeline memory buffers and creating
   severe imbalance in parent representation.
 - **Splitting leakage across exploded rows:** When arrays are unnested prior to train/validation splitting, rows
-  belonging to the same parent entity can be assigned across both training and validation sets, causing catastrophic
-  data leakage and invalidating performance estimates.
+  belonging to the same parent entity can be assigned across both training and
+  <NoteLink to="train-validation-and-test-splits">validation sets</NoteLink>, causing catastrophic data leakage and
+  invalidating performance estimates.
 - **Ambiguity of missing vs null:** In semi-structured JSON, an absent key (`{}`), an explicit null (`{"val": null}`),
   an empty array (`{"val": []}`), and an empty string (`{"val": ""}`) carry distinct engineering meanings. Flattening
   pipelines that collapse all four representations into standard `NaN` discard valuable predictive signals regarding

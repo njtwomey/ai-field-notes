@@ -16,13 +16,15 @@ import { DataProfilingVisualizer } from './DataProfilingVisualizer'
 <Definition>
 **Data profiling** is the systematic, automated assessment of a raw dataset's structural, statistical, and relational
 integrity. It computes column-level schemas, distinct value cardinalities, missingness patterns, distributional shapes,
-and cross-column functional dependencies to diagnose anomalies, corrupted encodings, and invalid assumptions prior to
-feature engineering and modeling.
+and cross-column <NoteLink to="constraint-based-repair">functional dependencies</NoteLink> to diagnose anomalies,
+corrupted encodings, and invalid assumptions prior to <NoteLink to="feature-engineering">feature engineering</NoteLink>
+and modeling.
 </Definition>
 
 Before fitting models or building feature transformation pipelines, practitioners must understand the raw structural
-properties of incoming data. Tables dumped from relational stores, event logs, or third-party vendors frequently contain
-silent corruptions: mixed data types inside text columns, sentinel values masquerading as legitimate numbers,
+properties of incoming data. Tables dumped from relational stores, <NoteLink to="event-sequences">event logs</NoteLink>,
+or third-party vendors frequently contain silent corruptions: mixed data types inside text columns,
+<NoteLink to="parsing-and-type-inference">sentinel values</NoteLink> masquerading as legitimate numbers,
 high-cardinality categorical variables that explode parameter counts, and structural missingness that violates standard
 missing-data assumptions <Cite id="abedjan2015, schelter2018" />.
 
@@ -36,17 +38,17 @@ domain type**:
 | Physical Format (Engine) | Semantic Type | Diagnostic Rule | Profiling Failure Mode |
 | :--- | :--- | :--- | :--- |
 | `int64` / `string` | Primary Key / Identifier | Uniqueness ratio $u(C) = 1.0$; zero nulls | Treated as continuous regression feature |
-| `int64` / `float64` | Nominal Categorical | Low distinct count; discrete integers (e.g. `status_code` $\in \{1, 2, 3\}$) | Fed into linear models assuming ordinal scaling |
+| `int64` / `float64` | Nominal Categorical | Low distinct count; discrete integers (e.g. `status_code` $\in \{1, 2, 3\}$) | Fed into <NoteLink to="linear-models">linear models</NoteLink> assuming ordinal scaling |
 | `string` / `object` | Timestamp / Event Time | ISO 8601 strings (e.g. `"2026-10-12T10:00:00Z"`) | One-hot encoded or tokenized as free text |
 | `float64` | Disguised Sentinel / Null | Extreme point mass at $-999.0$, $999999.0$, or $0.0$ | Distorts mean, standard deviation, and gradients |
 
 ### Sentinel detection
 
-Legacy relational databases and data warehouse ingestion jobs frequently encode missingness using numeric sentinels
-(such as `-1`, `-999`, or `999999`) or string constants (`"N/A"`, `"null"`, `"UNKNOWN"`, `"0000-00-00"`). Automated
-profiling inspects discrete frequency spikes at the boundaries of continuous numeric distributions. If $-999$ accounts
-for $12\%$ of all entries in a `customer_age` column, it must be converted to an explicit `NaN` before computing
-descriptive statistics or fitting models.
+Legacy <NoteLink to="multi-table-data">relational databases</NoteLink> and data warehouse ingestion jobs frequently
+encode missingness using numeric sentinels (such as `-1`, `-999`, or `999999`) or string constants (`"N/A"`, `"null"`,
+`"UNKNOWN"`, `"0000-00-00"`). Automated profiling inspects discrete frequency spikes at the boundaries of continuous
+numeric distributions. If $-999$ accounts for $12\%$ of all entries in a `customer_age` column, it must be converted to
+an explicit `NaN` before computing descriptive statistics or fitting models.
 
 ## Distinct values and cardinality
 
@@ -71,8 +73,9 @@ $$
    `transaction_id`, `user_uuid`). Keys must be preserved for joins but excluded from feature matrices to prevent
    extreme memorization leakage.
 3. **High-cardinality nominals**: Columns where $100 < |\text{distinct}(C)| \ll N$ (such as postal codes, merchant
-   categories, or IP subnets) cause severe dimensionality explosion if one-hot encoded, necessitating target encoding,
-   frequency binning, or categorical embeddings.
+   categories, or IP subnets) cause severe dimensionality explosion if one-hot encoded, necessitating
+   <NoteLink to="categorical-encoding">target encoding</NoteLink>, frequency binning, or
+   <NoteLink to="category-embeddings">categorical embeddings</NoteLink>.
 
 ## Missingness patterns and null correlation
 
@@ -82,8 +85,9 @@ $$
 m_j = \frac{1}{N} \sum_{i=1}^N \mathbb{I}(x_{ij} \text{ is null})
 $$
 
-Profiling goes beyond univariate null rates to determine whether missingness is Missing Completely at Random (MCAR),
-Missing at Random (MAR), or Missing Not at Random (MNAR) <Cite id="rubin1976, little1988" />:
+Profiling goes beyond univariate null rates to determine whether missingness is
+<NoteLink to="missingness-mechanisms">Missing Completely at Random</NoteLink> (MCAR), Missing at Random (MAR), or
+Missing Not at Random (MNAR) <Cite id="rubin1976, little1988" />:
 
 - **Missingness correlation matrix**: Construct a binary indicator matrix $M \in \{0, 1\}^{N \times D}$ where
   $M_{ij} = \mathbb{I}(x_{ij} \text{ is null})$. Compute pairwise correlation:
@@ -114,7 +118,7 @@ $$
 | Distributional Region | Boundary Rule | Statistical Interpretation | Diagnostic Recommendation |
 | :--- | :--- | :--- | :--- |
 | **Extreme Lower Outliers** | $x < Q_1 - 3.0 \times \text{IQR}$ | Measurement corruption or logging anomaly | Quarantine / audit instrumentation |
-| **Mild Lower Outliers** | $Q_1 - 3.0 \text{IQR} \le x < Q_1 - 1.5 \text{IQR}$ | Heavy lower tail variation | Evaluate robust scaling or winsorization |
+| **Mild Lower Outliers** | $Q_1 - 3.0 \text{IQR} \le x < Q_1 - 1.5 \text{IQR}$ | Heavy lower tail variation | Evaluate <NoteLink to="feature-scaling">robust scaling</NoteLink> or winsorization |
 | **Central Quartile Range** | $Q_1 \le x \le Q_3$ | Central $50\%$ of empirical mass ($\text{IQR}$) | Core distribution geometry |
 | **Mild Upper Outliers** | $Q_3 + 1.5 \text{IQR} < x \le Q_3 + 3.0 \text{IQR}$ | Heavy upper tail variation | Evaluate robust scaling or winsorization |
 | **Extreme Upper Outliers** | $x > Q_3 + 3.0 \times \text{IQR}$ | Catastrophic leverage points | Quarantine / investigate root cause |
@@ -143,12 +147,13 @@ Cross-column profiling discovers deterministic relationships and relational inte
 
 ## Automated profiling pipelines and quality gates
 
-In production machine learning systems, data profiling is not merely a one-time exploratory Jupyter notebook step; it is
-an automated quality gate executed before training or inference <Cite id="schelter2018" />.
+In production <NoteLink to="machine-learning-engineering">machine learning systems</NoteLink>, data profiling is not
+merely a one-time exploratory Jupyter notebook step; it is an automated quality gate executed before training or
+inference <Cite id="schelter2018" />.
 
 1. **Raw ingestion stream**: Ingest incoming partitioned batches from upstream event brokers or ETL storage.
 2. **Metric extraction**: Extract column profiles (counts, null rates, quantile sketches, distinct counts) via scalable
-   profiling engines (e.g., Deequ or Great Expectations).
+   profiling engines (e.g., Deequ or <NoteLink to="data-validation">Great Expectations</NoteLink>).
 3. **Profile diff evaluation**: Compare extracted batch metrics against the historical golden baseline reference.
 4. **Automated gate branching**:
    - **Pass (drift below tolerance thresholds)**: Stream partition directly into downstream feature engineering and
@@ -156,10 +161,10 @@ an automated quality gate executed before training or inference <Cite id="schelt
    - **Fail (schema mutation, severe null spikes, out-of-range bounds)**: Trigger high-priority automated alerts and
      isolate the corrupted partition into quarantine storage.
 
-By computing a lightweight profile digest (JSON schema containing column types, min/max bounds, null percentages, and
-quantile sketches) on each new dataset batch, systems compare incoming profiles against historical baselines. If a batch
-exhibits breaking schema mutations, unexpected spikes in missingness, or novel out-of-range categories, the ingestion
-pipeline halts automatically before model corruption occurs <Cite id="schelter2018" />.
+By computing a lightweight profile digest (<Gloss name="json" /> schema containing column types, min/max bounds, null
+percentages, and quantile sketches) on each new dataset batch, systems compare incoming profiles against historical
+baselines. If a batch exhibits breaking schema mutations, unexpected spikes in missingness, or novel out-of-range
+categories, the ingestion pipeline halts automatically before model corruption occurs <Cite id="schelter2018" />.
 
 ## Diagnostic checklist
 

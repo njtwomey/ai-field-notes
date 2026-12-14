@@ -14,8 +14,8 @@ updated: 2026-10-12
 <Definition>
 **Chemistry and materials datasets** are curated collections of small molecules, macromolecules, crystalline solids, and
 catalytic surfaces—represented as 2D molecular graphs, 3D Cartesian coordinates, or periodic crystal unit
-cells—annotated with quantum-chemical properties computed via density functional theory (DFT) or measured experimentally
-in bioassays.
+cells—annotated with quantum-chemical properties computed via density functional theory (DFT) or
+measured experimentally in bioassays.
 </Definition>
 
 ## What these datasets measure
@@ -33,8 +33,8 @@ Chemical and materials benchmarks evaluate machine learning models across severa
   $(\mathbf{a}, \mathbf{b}, \mathbf{c})$.
 - **Catalytic Surface Interactions:** Modeling the interaction energy and atomic forces between small molecular
   adsorbates ($CO, NO_x, OH$) and heterogeneous electrocatalyst surfaces during chemical reactions.
-- **SE(3) Equivariance & Invariance:** Testing whether geometric graph neural networks preserve rotational and
-  translational symmetries in 3D Euclidean space.
+- **SE(3) Equivariance & Invariance:** Testing whether geometric <Gloss name="gnn">graph neural networks</Gloss>
+  preserve rotational and translational symmetries in 3D Euclidean space.
 
 ---
 
@@ -44,9 +44,9 @@ The table below contrasts standard datasets in computational chemistry and mater
 
 | Benchmark / Suite | Domain & Representation | Scale & Composition | Property Source | Primary Target Tasks & Properties | Dominant Architectures |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **QM9** | Small organic molecules (up to 9 heavy atoms: C, N, O, F) | 133,885 stable organic molecules in 3D | Quantum DFT (B3LYP/6-31G) | 19 quantum properties ($U_0, \text{HOMO}, \text{LUMO}, \Delta\epsilon, \mu$) | SchNet, DimeNet++, PaiNN, EGNN |
+| **QM9** | Small organic molecules (up to 9 heavy atoms: C, N, O, F) | 133,885 stable organic molecules in 3D | Quantum DFT (B3LYP/6-31G) | 19 quantum properties ($U_0, \text{HOMO}, \text{LUMO}, \Delta\epsilon, \mu$) | SchNet, DimeNet++, PaiNN, <Gloss name="egnn" /> |
 | **ZINC (ZINC15 / 20)** | Drug-like small molecules | Tens of millions of purchasable compounds | In silico & experimental catalogs | De novo molecular generation, virtual screening, docking | JT-VAE, MolBART, ChemBERTa |
-| **MoleculeNet** | Curated benchmark suite across 4 domains | 17 datasets (over 700k compounds total) | Experimental bioassays & physical measurements | Biophysical binding (BACE, HIV), toxicity (Tox21), solubility (ESOL) | D-MPNN (Chemprop), GIN, GraphGPS |
+| **MoleculeNet** | Curated benchmark suite across 4 domains | 17 datasets (over 700k compounds total) | Experimental bioassays & physical measurements | Biophysical binding (BACE, HIV), toxicity (Tox21), solubility (ESOL) | D-MPNN (Chemprop), <Gloss name="gin" />, GraphGPS |
 | **Materials Project** | Periodic inorganic crystal structures | $154{,}000+$ solid-state crystal compounds | High-throughput DFT (GGA/GGA+U) | Formation energy, bandgap, elastic tensor, magnetic order | CGCNN, MEGNet, ALIGNN, M3GNet |
 | **Open Catalyst (OC20)** | Catalyst surfaces + molecular adsorbates | $1.2\text{M}+$ DFT relaxations, 130M+ single-point structures | Density Functional Theory (PBE) | Structure-to-Energy-and-Forces (S2EF), relaxed state prediction | GemNet-OC, EquiformerV2, eSCN |
 
@@ -64,8 +64,8 @@ Introduced by Ramakrishnan et al. in 2014 (<Cite id="ramakrishnan2014qm9" />):
   ($\Delta\epsilon$), electronic spatial extent ($\langle R^2 \rangle$), zero-point vibrational energy (ZPVE), heat
   capacity ($C_v$), and internal energies ($U_0, U, H, G$).
 - **Benchmark Role:** The universal testbed for SE(3)-equivariant and invariant 3D graph neural networks (e.g., SchNet,
-  DimeNet, EGNN), evaluated via Mean Absolute Error (MAE) relative to chemical accuracy thresholds (e.g.,
-  $1\text{ kcal/mol} \approx 0.043\text{ eV}$).
+  DimeNet, EGNN), evaluated via <Gloss name="mean-absolute-error">Mean Absolute Error (MAE)</Gloss> relative to chemical
+  accuracy thresholds (e.g., $1\text{ kcal/mol} \approx 0.043\text{ eV}$).
 
 ### ZINC
 
@@ -75,8 +75,8 @@ Curated by the Irwin and Shoichet Laboratories at UCSF:
 - **Structural Subsets:** Ranges from clean drug-like subsets (hundreds of thousands of compounds with molecular weight
   $\le 500$, octanol-water partition coefficient $\log P \le 5$) to multi-billion compound combinatorial libraries.
 - **Generative Benchmarks:** A standardized 250,000-molecule subset from ZINC serves as the primary benchmark for
-  molecular generative models (VAEs, normalizing flows, diffusion models) evaluated on validity, novelty, and synthetic
-  accessibility (SAS).
+  molecular generative models (<Gloss name="vae" plural />, normalizing flows, <NoteLink to="diffusion-models">diffusion
+  models</NoteLink>) evaluated on validity, novelty, and synthetic accessibility (SAS).
 
 ### MoleculeNet
 
@@ -89,7 +89,7 @@ Introduced by Wu et al. in 2018 as a comprehensive benchmark suite for molecular
   - *Physiology & Toxicity:* Tox21 (12 toxicity pathway assays), ClinTox (FDA clinical approval and trial toxicity
     failure), BBBP (blood-brain barrier penetration).
 - **Evaluation Standards:** MoleculeNet established the necessity of **scaffold splitting** over random splitting to
-  assess out-of-distribution generalization across distinct core chemical chemotypes.
+  assess <Gloss name="ood">out-of-distribution</Gloss> generalization across distinct core chemical chemotypes.
 
 ### Materials Project
 
@@ -122,7 +122,8 @@ Joint initiative by Meta AI (FAIR) and Carnegie Mellon University (<Cite id="zit
 - **Predicting quantum-mechanical properties of small molecules?**:
   - QM9 (134k organic molecules in 3D, 19 DFT electronic & thermodynamic targets)
 - **Evaluating 2D molecular property prediction or bioassays?**:
-  - MoleculeNet (17 diverse benchmarks; ESOL, BACE, Tox21, scaffold splits)
+  - MoleculeNet (17 diverse benchmarks; ESOL, BACE, Tox21, <NoteLink to="scaffold-and-similarity-splits">scaffold
+    splits</NoteLink>)
 - **Evaluating molecular generative models (de novo drug design)?**:
   - ZINC (ZINC250k subset; SMILES representations, drug-like filters)
 - **Predicting solid-state periodic crystal properties?**:

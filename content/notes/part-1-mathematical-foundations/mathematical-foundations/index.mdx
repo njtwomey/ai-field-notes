@@ -21,12 +21,12 @@ them <Cite id="deisenroth2020" />.
 
 ## What it is for
 
-A supervised learning problem shows all four sections at once. The data are a matrix $\Xmat \in \reals^{n \times d}$,
-one row per example, and the model is a function $f_{\thetavec}$ built from <NoteLink to="matrix-multiplication">matrix
-products</NoteLink> and nonlinearities. The model defines a probability distribution over labels, and the loss is the
-negative log-likelihood of the training data under it. Training minimises that loss by <Gloss name="sgd">stochastic
-gradient descent</Gloss>, with <NoteLink to="gradient">gradients</NoteLink> from
-<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>. Evaluation estimates the model's
+A <NoteLink to="supervised-learning">supervised learning</NoteLink> problem shows all four sections at once. The data
+are a matrix $\Xmat \in \reals^{n \times d}$, one row per example, and the model is a function $f_{\thetavec}$ built
+from <NoteLink to="matrix-multiplication">matrix products</NoteLink> and nonlinearities. The model defines a probability
+distribution over labels, and the loss is the negative log-likelihood of the training data under it. Training minimises
+that loss by <Gloss name="sgd">stochastic gradient descent</Gloss>, with <NoteLink to="gradient">gradients</NoteLink>
+from <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>. Evaluation estimates the model's
 performance on new data, with a <NoteLink to="confidence-intervals">confidence interval</NoteLink>, and tests whether it
 beats a baseline. Each step uses a different section of Part I: linear algebra and calculus for the model, probability
 for the loss, optimisation for training, statistics for evaluation.

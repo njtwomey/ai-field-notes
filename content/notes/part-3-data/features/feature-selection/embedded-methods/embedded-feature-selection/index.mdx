@@ -14,23 +14,25 @@ updated: 2026-10-11
 import EmbeddedSparsityExplorer from './EmbeddedSparsityExplorer';
 
 <Definition>
-An **embedded method** is a feature selection mechanism built directly into the mathematical optimization or induction
-objective of the learning algorithm itself. Rather than evaluating features in isolation prior to model fitting
-(filters) or iteratively wrapping a search loop around external training procedures (wrappers), embedded approaches
-simultaneously learn model parameters and decide feature inclusion in a single unified training process.
+An **embedded method** is a <NoteLink to="feature-selection">feature selection</NoteLink> mechanism built directly into
+the mathematical optimization or induction objective of the learning algorithm itself. Rather than evaluating features
+in isolation prior to model fitting (filters) or iteratively wrapping a search loop around external training procedures
+(wrappers), embedded approaches simultaneously learn model parameters and decide feature inclusion in a single unified
+training process.
 </Definition>
 
 Embedded feature selection combines the computational efficiency of filter methods with the model-aware synergy capture
 of wrapper methods. The two predominant paradigms in machine learning are **sparsity-inducing regularizers** (such as
-$L_1$ penalized linear and generalized linear models) and **structural partitioning trees** (where recursive impurity
-minimization naturally drops features that offer no split advantage).
+$L_1$ penalized linear and <NoteLink to="generalised-linear-model">generalized linear models</NoteLink>) and
+**structural partitioning trees** (where recursive impurity minimization naturally drops features that offer no split
+advantage).
 
 <EmbeddedSparsityExplorer />
 
 ## Sparsity penalties and linear regularization
 
-In linear regression and generalized linear models, regularized loss minimization augments empirical loss with a penalty
-term $\Omega(w)$:
+In <NoteLink to="linear-regression">linear regression</NoteLink> and generalized linear models, regularized loss
+minimization augments empirical loss with a penalty term $\Omega(w)$:
 
 $$
 \min_{w \in \mathbb{R}^p, b \in \mathbb{R}} \frac{1}{2n} \sum_{i=1}^n \left( y_i - w^T x_i - b \right)^2 + \lambda \Omega(w)
@@ -40,8 +42,8 @@ The choice of penalty norm $\Omega(w)$ governs whether the model performs true f
 
 ### Lasso ($L_1$ penalty)
 
-The Least Absolute Shrinkage and Selection Operator (Lasso <Cite id="tibshirani1996" />) penalizes the sum of absolute
-parameter weights:
+The <NoteLink to="lasso">Least Absolute Shrinkage and Selection Operator</NoteLink> (Lasso <Cite id="tibshirani1996" />)
+penalizes the sum of absolute parameter weights:
 
 $$
 \Omega_{\text{Lasso}}(w) = \|w\|_1 = \sum_{j=1}^p |w_j|
@@ -54,8 +56,8 @@ $$
 \partial |w_j| = \begin{cases} \{1\} & \text{if } w_j > 0 \\ \{-1\} & \text{if } w_j < 0 \\ [-1, 1] & \text{if } w_j = 0 \end{cases}
 $$
 
-For an orthogonal design matrix, the coordinate descent update reduces to the closed-form **soft-thresholding
-operator**:
+For an orthogonal design matrix, the <NoteLink to="coordinate-descent">coordinate descent</NoteLink> update reduces to
+the closed-form **soft-thresholding operator**:
 
 $$
 \hat{w}_j^{\text{Lasso}} = \mathcal{S}_{\lambda}\left( \hat{w}_j^{\text{OLS}} \right) = \text{sign}\left( \hat{w}_j^{\text{OLS}} \right) \max\left( \left|\hat{w}_j^{\text{OLS}}\right| - \lambda, 0 \right)
@@ -66,7 +68,7 @@ strictly to zero, pruning that feature entirely from the model.
 
 ### Ridge ($L_2$ penalty) versus Lasso geometry
 
-In contrast to Lasso, Ridge regression uses the squared Euclidean norm
+In contrast to Lasso, <NoteLink to="ridge-regression">Ridge regression</NoteLink> uses the squared Euclidean norm
 $\Omega_{\text{Ridge}}(w) = \frac{1}{2} \|w\|_2^2 = \frac{1}{2} \sum_{j=1}^p w_j^2$. Under orthonormal design, Ridge
 applies multiplicative attenuation:
 
@@ -86,7 +88,8 @@ Lasso suffers from two distinct structural limitations:
 2. If two features $X_j$ and $X_k$ are highly correlated, Lasso arbitrarily retains one and drives the other to zero,
    yielding unstable active sets across data resamplings.
 
-The Elastic Net <Cite id="zou2005" /> resolves this by blending $L_1$ and $L_2$ regularization:
+The <NoteLink to="elastic-net">Elastic Net</NoteLink> <Cite id="zou2005" /> resolves this by blending $L_1$ and $L_2$
+regularization:
 
 $$
 \Omega_{\text{ElasticNet}}(w) = \alpha \|w\|_1 + \frac{1 - \alpha}{2} \|w\|_2^2, \quad \alpha \in (0, 1)
@@ -97,8 +100,9 @@ similar weights and are retained or eliminated together, while the $L_1$ compone
 
 ## Tree-based embedded selection
 
-Decision trees (CART, ID3, C4.5) and their ensemble extensions (Random Forests, Gradient Boosted Decision Trees) perform
-greedy embedded feature selection through recursive partitioning.
+<NoteLink to="decision-tree">Decision trees</NoteLink> (CART, ID3, C4.5) and their ensemble extensions
+(<NoteLink to="random-forest">Random Forests</NoteLink>, Gradient Boosted Decision Trees) perform greedy embedded
+feature selection through recursive partitioning.
 
 At each decision node $t$, the algorithm searches over all available features $j$ and candidate thresholds $\theta$ to
 find the split $s^* = (j^*, \theta^*)$ that maximizes the impurity drop:
@@ -107,7 +111,7 @@ $$
 \Delta i(s, t) = i(t) - \frac{N_{t_L}}{N_t} i(t_L) - \frac{N_{t_R}}{N_t} i(t_R)
 $$
 
-where $i(t)$ represents Gini impurity, entropy, or mean squared error.
+where $i(t)$ represents Gini impurity, entropy, or <Gloss name="mse">mean squared error</Gloss>.
 
 Features that fail to provide sufficient impurity reduction across any node in the tree are never split upon. In shallow
 trees (e.g., max depth 3 or 4) or heavily pruned trees, vast swathes of uninformative features are discarded without

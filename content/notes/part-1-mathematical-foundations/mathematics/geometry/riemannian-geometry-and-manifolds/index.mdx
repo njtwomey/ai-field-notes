@@ -19,10 +19,10 @@ A **smooth manifold** $\Mcal$ of dimension $d$ is a topological space that local
 family of smooth coordinate charts. At every point $p \in \Mcal$, the vectors tangent to curves passing through $p$
 form a $d$-dimensional vector space called the **tangent space** $T_p\Mcal$.
 
-A **Riemannian manifold** $(\Mcal, g)$ equips each tangent space with a positive-definite inner product
-$g_p: T_p\Mcal \times T_p\Mcal \to \reals$ that varies smoothly with $p$. In local coordinates,
-$g_p(u, v) = u^\top G(p)\, v$, where $G(p) \in \reals^{d \times d}$ is the symmetric positive-definite **metric
-tensor**.
+A **Riemannian manifold** $(\Mcal, g)$ equips each tangent space with a positive-definite
+<NoteLink to="dot-product">inner product</NoteLink> $g_p: T_p\Mcal \times T_p\Mcal \to \reals$ that varies smoothly with
+$p$. In local coordinates, $g_p(u, v) = u^\top G(p)\, v$, where $G(p) \in \reals^{d \times d}$ is the symmetric
+positive-definite **metric tensor**.
 </Definition>
 
 ## Tangent spaces and the Riemannian metric
@@ -36,10 +36,10 @@ $\Wmat^\top\Wmat = \Imat$—the valid configurations form a submanifold embedded
   $\mathbb{S}^{n-1} = \set{x \in \reals^n : \norm{x}^2 = 1}$, differentiating $x(t)^\top x(t) = 1$ shows that tangent
   vectors are precisely those orthogonal to the position vector:
   $T_p \mathbb{S}^{n-1} = \set{v \in \reals^n : p^\top v = 0}$.
-- **Riemannian gradient:** Given a smooth loss function $f: \Mcal \to \reals$, its ambient Euclidean gradient
-  $\nabla_{\mathrm{E}} f(p)$ may point off the manifold. The **Riemannian gradient**
-  $\operatorname{grad} f(p) \in T_p\Mcal$ is the orthogonal projection of $\nabla_{\mathrm{E}} f(p)$ onto the tangent
-  space:
+- **Riemannian gradient:** Given a smooth loss function $f: \Mcal \to \reals$, its
+  ambient Euclidean gradient $\nabla_{\mathrm{E}} f(p)$ may point off the manifold. The **Riemannian gradient**
+  $\operatorname{grad} f(p) \in T_p\Mcal$ is the <NoteLink to="orthogonal-projection">orthogonal projection</NoteLink>
+  of $\nabla_{\mathrm{E}} f(p)$ onto the tangent space:
   $$
   \operatorname{grad} f(p) = \operatorname{Proj}_{T_p\Mcal}\paren{\nabla_{\mathrm{E}} f(p)}.
   $$
@@ -47,9 +47,9 @@ $\Wmat^\top\Wmat = \Imat$—the valid configurations form a submanifold embedded
 
 ## The exponential map and retractions
 
-In Euclidean gradient descent, one updates parameters by stepping along the negative gradient:
-$\theta_{t+1} = \theta_t - \eta \nabla f(\theta_t)$. On a curved manifold, adding a tangent vector $p - \eta v$ escapes
-the manifold into ambient space.
+In Euclidean <NoteLink to="gradient-descent">gradient descent</NoteLink>, one updates parameters by stepping along the
+negative gradient: $\theta_{t+1} = \theta_t - \eta \nabla f(\theta_t)$. On a curved manifold, adding a tangent vector
+$p - \eta v$ escapes the manifold into ambient space.
 
 ### The exponential map
 
@@ -71,12 +71,12 @@ connects $p$ to $q$. The intrinsic Riemannian distance is simply the tangent nor
 
 ### Retractions
 
-Computing the exact exponential map requires integrating the geodesic differential equations, which can be prohibitively
-costly on complex manifolds. A **retraction** $\Rcal_p: T_p\Mcal \to \Mcal$ is any smooth, first-order approximation to
-$\exp_p$ satisfying <Cite id="absil2008" />:
+Computing the exact exponential map requires integrating the geodesic <NoteLink to="differential-equations">differential
+equations</NoteLink>, which can be prohibitively costly on complex manifolds. A **retraction**
+$\Rcal_p: T_p\Mcal \to \Mcal$ is any smooth, first-order approximation to $\exp_p$ satisfying <Cite id="absil2008" />:
 
 1. $\Rcal_p(0) = p$.
-2. The derivative of $\Rcal_p$ at $0$ is the identity: $D\Rcal_p(0)[v] = v$.
+2. The <NoteLink to="derivative">derivative</NoteLink> of $\Rcal_p$ at $0$ is the identity: $D\Rcal_p(0)[v] = v$.
 
 For the sphere, the standard retraction normalises the ambient addition back to the surface:
 
@@ -116,10 +116,12 @@ of a loss function be $g_{\mathrm{amb}} = (3, 2, 1)^\top$.
 ## Matrix manifolds in modern deep learning
 
 1. **Stiefel Manifold $\mathrm{St}(k, n)$:** Matrices with $k$ orthonormal columns in $\reals^n$. Used to constrain
-   weight matrices in recurrent neural networks to prevent exploding and vanishing gradients, and in transformer
-   projection heads.
+   weight matrices in <Gloss name="rnn">recurrent neural networks</Gloss> to prevent exploding and vanishing gradients,
+   and in transformer projection heads.
 2. **Grassmann Manifold $\mathrm{Gr}(k, n)$:** The space of all $k$-dimensional linear subspaces of $\reals^n$,
-   invariant to choice of basis. Used in subspace clustering and domain adaptation.
-3. **Symmetric Positive-Definite (SPD) Manifold $\Scal_{++}^n$:** Covariance matrices and diffusion tensors. Under the
-   affine-invariant Riemannian metric $d(A, B) = \norm{\log(A^{-1/2} B A^{-1/2})}_{\mathrm{F}}$, interpolation between
-   covariances preserves positive definiteness without swelling artifacts.
+   invariant to choice of basis. Used in subspace clustering and <NoteLink to="domain-adaptation">domain
+   adaptation</NoteLink>.
+3. **Symmetric Positive-Definite (<NoteLink to="positive-definite-matrices">SPD</NoteLink>) Manifold $\Scal_{++}^n$:**
+   Covariance matrices and diffusion tensors. Under the affine-invariant Riemannian metric
+   $d(A, B) = \norm{\log(A^{-1/2} B A^{-1/2})}_{\mathrm{F}}$, interpolation between covariances preserves positive
+   definiteness without swelling artifacts.

@@ -18,18 +18,19 @@ import { PanelDataVisualizer } from './PanelDataVisualizer'
 $i \in \{1, \dots, N\}$ (individuals, patients, firms, or devices) recorded across multiple time periods
 $t \in \{1, \dots, T_i\}$ <Cite id="wooldridge2010" />. Because repeated measurements from the same unit share
 unobserved entity-specific characteristics and exhibit temporal autocorrelation, observations violate the standard
-independent and identically distributed ($\text{i.i.d.}$) assumption of supervised learning.
+<Gloss name="iid">independent and identically distributed</Gloss> ($\text{i.i.d.}$) assumption of
+<NoteLink to="supervised-learning">supervised learning</NoteLink>.
 </Definition>
 
 In machine learning applications, longitudinal records appear ubiquitously: electronic health records (EHR) track
 patient vitals over clinic visits, SaaS analytics monitor monthly subscriber engagement, and credit bureaus evaluate
 customer repayment trajectories over billing cycles. 
 
-Unlike pure cross-sectional data—which record a single snapshot per entity—and pure univariate time series—which record
-a single long trajectory ($N=1, T \gg 1$)—panel data typically exhibit the "micro-panel" structure: a massive number of
-entities observed over relatively short time horizons ($N \gg T$). Effectively modeling panel data requires decomposing
-within-unit from between-unit variance, accounting for informative panel attrition, engineering historical entity
-baselines, and enforcing group-aware evaluation splits.
+Unlike pure cross-sectional data—which record a single snapshot per entity—and pure univariate
+<NoteLink to="time-series">time series</NoteLink>—which record a single long trajectory ($N=1, T \gg 1$)—panel data
+typically exhibit the "micro-panel" structure: a massive number of entities observed over relatively short time horizons
+($N \gg T$). Effectively modeling panel data requires decomposing within-unit from between-unit variance, accounting for
+informative panel attrition, engineering historical entity baselines, and enforcing group-aware evaluation splits.
 
 <PanelDataVisualizer />
 
@@ -46,8 +47,8 @@ $$
 \mathbf{x}_i = [x_{i, 1}, x_{i, 2}, \dots, x_{i, T}] \in \mathbb{R}^{T \times K}
 $$
 
-- **Advantages:** Fits directly into standard rectangular tabular algorithms (GBDTs, MLPs) without duplicating
-  entity-level features or creating row dependencies.
+- **Advantages:** Fits directly into standard rectangular tabular algorithms (GBDTs, <Gloss name="mlp" plural />)
+  without duplicating entity-level features or creating row dependencies.
 - **Limitations:** Requires a fixed, balanced observation grid where all units share identical observation timestamps.
   If observation intervals vary or units suffer irregular missing periods, the wide matrix becomes heavily sparse with
   structural missing values.
@@ -62,8 +63,8 @@ $$
 $$
 
 - **Advantages:** Naturally accommodates unbalanced panels, irregular observation cadences, and dynamic covariates. It
-  forms the standard input representation for sequential architectures (RNNs, Temporal Fusion Transformers) and
-  mixed-effects regression models.
+  forms the standard input representation for sequential architectures (<Gloss name="rnn" plural />,
+  <Gloss name="tft">Temporal Fusion Transformers</Gloss>) and mixed-effects regression models.
 - **Limitations:** Duplicates static entity attributes across all $T_i$ rows and introduces severe autocorrelation
   across rows, requiring explicit group-aware grouping during cross-validation.
 
@@ -90,10 +91,10 @@ $$
 In econometric modeling, **fixed effects** estimators eliminate time-invariant unobserved confounders $\alpha_i$ by
 applying the within-transformation (subtracting entity means $\bar{x}_i$). 
 
-In contrast, standard tree-based machine learning models (XGBoost, LightGBM) trained naively on long-format tables
-cannot internally decouple within-unit dynamics from between-unit cross-sectional bias. If an entity's baseline is
-strongly predictive of the label, the model often overfits to entity identity rather than learning generalizable
-temporal transition rules.
+In contrast, standard tree-based machine learning models (<Gloss name="xgboost" />, LightGBM) trained naively on
+long-format tables cannot internally decouple within-unit dynamics from between-unit cross-sectional bias. If an
+entity's baseline is strongly predictive of the label, the model often overfits to entity identity rather than learning
+generalizable temporal transition rules.
 
 ## Unbalanced panels and dropout
 
@@ -103,12 +104,13 @@ experience intermittent missed appointments, or exit the panel permanently (**at
 
 The validity of predictive modeling on unbalanced panels depends critically on the missingness mechanism:
 
-- **Missing Completely at Random (MCAR):** Attrition is completely independent of both observed features and the
-  underlying target outcome (e.g., random network packet drops on a sensor). Unbalanced panels under MCAR can be
-  analyzed without selection bias corrections.
+- **<NoteLink to="missingness-mechanisms">Missing Completely at Random</NoteLink>
+  (MCAR):** Attrition is completely independent of both observed
+  features and the underlying target outcome (e.g., random network packet drops on a sensor). Unbalanced panels under
+  MCAR can be analyzed without selection bias corrections.
 - **Missing at Random (MAR):** Missingness depends systematically on observed historical features (e.g., younger users
-  exhibiting higher application churn rates). MAR can be addressed via inverse probability weighting or conditioned
-  sequential modeling.
+  exhibiting higher application churn rates). MAR can be addressed via <NoteLink to="reweighting-biased-samples">inverse
+  probability weighting</NoteLink> or conditioned sequential modeling.
 - **Missing Not at Random (MNAR / Informative Attrition):** Dropout depends directly on unobserved latent variables or
   the target outcome itself (e.g., severely declining clinical patients dropping out due to mortality or intensive care
   transfer). Analyzing only surviving units introduces severe **survivorship bias**, causing models to underestimate
@@ -122,15 +124,15 @@ causality, feature engineers construct historical summary features relative to p
 - **Lagged attributes:** Historical values from prior periods ($x_{i, t-1}, x_{i, t-2}$).
 - **Delta and velocity features:** First-order changes ($\Delta x_{it} = x_{it} - x_{i, t-1}$) and second-order
   acceleration ($\Delta^2 x_{it} = \Delta x_{it} - \Delta x_{i, t-1}$).
-- **Rolling window statistics:** Moving averages, rolling standard deviations, and exponential moving averages over
-  backward windows $[t-k, t-1]$.
+- **Rolling window statistics:** Moving averages, rolling standard deviations, and <Gloss name="ema">exponential moving
+  averages</Gloss> over backward windows $[t-k, t-1]$.
 - **Deviation from entity baseline:** Measuring how extreme the current observation is relative to the unit's known
   personal history:
   $$
   z_{it} = \frac{x_{it} - \bar{x}_{i, <t}}{\sigma_{i, <t} + \epsilon}
   $$
   where $\bar{x}_{i, <t}$ and $\sigma_{i, <t}$ are computed strictly over past observations $s < t$ to prevent
-  look-ahead target leakage.
+  look-ahead <NoteLink to="data-leakage">target leakage</NoteLink>.
 
 ## Splitting panels
 

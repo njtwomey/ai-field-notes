@@ -77,7 +77,8 @@ $$
 $$
 
 After pretraining the predictor and the target encoder are discarded, and the context encoder, run on whole images,
-gives the representation. No data augmentation is used in pretraining <Cite id="assran2023" />.
+gives the representation. No <NoteLink to="data-augmentation">data augmentation</NoteLink> is used in pretraining
+<Cite id="assran2023" />.
 
 The masking strategy decides what the task asks. Large target blocks hold object parts, so predicting them needs the
 layout of the object; a context block spread over most of the image supplies that layout. With a ViT-B/16 trained for

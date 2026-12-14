@@ -100,9 +100,10 @@ $\zvec$, so it attains the bound and is the projection. This is the closed form 
 A constant classifier, $f_\theta(\xvec) = a$ for every $\xvec$, labels positives and negatives alike. With the
 cross-entropy loss, its loss per training point is $\ell(a, +1) + \mu\,\ell(a, -1)$, which is bounded below by a
 positive constant for every $a$. A classifier that separates the manifold from its $r$-shell drives both terms towards
-zero. The objective asks for discrimination, so the trivial solution is never optimal <Cite id="goyal2020" />. This
-is the same mechanism as outlier exposure <Cite id="hendrycks2019b" />, with the negatives generated from the training
-data instead of taken from a separate corpus.
+zero. The objective asks for discrimination, so the trivial solution is never optimal <Cite id="goyal2020" />. This is
+the same mechanism as <NoteLink to="out-of-distribution-detection">outlier exposure</NoteLink>
+<Cite id="hendrycks2019b" />, with the negatives generated from the training data instead of taken from a separate
+corpus.
 
 ## Negatives that are available
 

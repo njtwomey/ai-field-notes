@@ -99,9 +99,10 @@ redundant inputs.
 
 ## Random convolutional kernels
 
-ROCKET convolves each series with 10 000 random kernels, of random length, weights, bias, dilation and padding, and
-keeps two features per kernel: the maximum response and the proportion of positive responses. A linear classifier on
-these 20 000 features matched the most accurate time-series classifiers of its time on the UCR archive at a small
+<NoteLink to="time-series-classification-benchmarks">ROCKET</NoteLink> convolves each series with 10 000 random kernels,
+of random length, weights, bias, dilation and padding, and keeps two features per kernel: the maximum response and the
+proportion of positive responses. A linear classifier on these 20 000 features matched the most accurate time-series
+classifiers of its time on the <NoteLink to="time-series-classification-datasets">UCR archive</NoteLink> at a small
 fraction of their training cost <Cite id="dempster2020" />. The kernels are not trained; the dilations let them respond
 to patterns at many time scales.
 

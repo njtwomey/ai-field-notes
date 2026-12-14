@@ -29,13 +29,14 @@ items, and the score is $\hat{y}_{ui} = \evec_u\transpose\evec_i$ <Cite id="he20
 
 ## What was removed
 
-Earlier graph recommenders such as <NoteLink to="graph-collaborative-filtering">NGCF</NoteLink> copied
-<Gloss name="gcn">graph convolutional networks</Gloss>: each layer applied a weight matrix and a non-linear activation.
-He et al.'s ablations showed that neither helped <Gloss name="collaborative-filtering">collaborative filtering</Gloss>,
-and that removing both improved accuracy. The extra parameters made training harder and encouraged overfitting
-<Cite id="he2020lightgcn" />. LightGCN keeps only the part that carries the collaborative signal: normalised
-neighbourhood aggregation. Its only parameters are the layer-0 embeddings, the same number as
-<NoteLink to="matrix-factorisation-for-recommendation">matrix factorisation</NoteLink>.
+Earlier <NoteLink to="graph-based-recommendation">graph recommenders</NoteLink> such as
+<NoteLink to="graph-collaborative-filtering">NGCF</NoteLink> copied <Gloss name="gcn">graph convolutional
+networks</Gloss>: each layer applied a weight matrix and a non-linear activation. He et al.'s ablations showed that
+neither helped <Gloss name="collaborative-filtering">collaborative filtering</Gloss>, and that removing both improved
+accuracy. The extra parameters made training harder and encouraged overfitting <Cite id="he2020lightgcn" />. LightGCN
+keeps only the part that carries the collaborative signal: normalised neighbourhood aggregation. Its only parameters are
+the layer-0 embeddings, the same number as <NoteLink to="matrix-factorisation-for-recommendation">matrix
+factorisation</NoteLink>.
 
 The normalisation $1/\sqrt{\abs{\Ncal_u}\abs{\Ncal_i}}$ is the symmetric normalisation of graph convolutional networks.
 It keeps embeddings from growing with repeated aggregation, and it discounts messages through high-degree nodes: an

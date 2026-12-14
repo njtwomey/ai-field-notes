@@ -14,11 +14,11 @@ updated: 2026-10-11
 import { FilterSelectionExplorer } from './FilterSelectionExplorer';
 
 <Definition>
-A **filter method** is a feature selection technique that evaluates the statistical relationship between candidate
-features and the target variable (or among features themselves) before and independently of any downstream learning
-algorithm. Because filtering decouples feature screening from model fitting, it scales gracefully to high-dimensional
-regimes ($p \gg n$) with $\mathcal{O}(p)$ time complexity for univariate criteria, serving as an efficient first-stage
-triage before computationally intensive wrapper or embedded models.
+A **filter method** is a <NoteLink to="feature-selection">feature selection</NoteLink> technique that evaluates the
+statistical relationship between candidate features and the target variable (or among features themselves) before and
+independently of any downstream learning algorithm. Because filtering decouples feature screening from model fitting, it
+scales gracefully to high-dimensional regimes ($p \gg n$) with $\mathcal{O}(p)$ time complexity for univariate criteria,
+serving as an efficient first-stage triage before computationally intensive wrapper or embedded models.
 </Definition>
 
 Filter methods treat the machine learning algorithm as an agnostic downstream consumer. Features are selected or dropped
@@ -63,14 +63,15 @@ distributions differ significantly:
   $$
 
 To avoid false discoveries when screening tens of thousands of features, unadjusted $p$-values should be corrected for
-multiple testing using the Benjamini-Hochberg False Discovery Rate (FDR) procedure: rank
+multiple testing using the Benjamini-Hochberg <Gloss name="fdr">False Discovery Rate (FDR)</Gloss> procedure: rank
 $p_{(1)} \le p_{(2)} \le \dots \le p_{(p)}$ and retain features satisfying
 $p_{(i)} \le \frac{i}{p} \alpha_{\text{FDR}}$.
 
 ## Mutual information and non-linear dependence
 
-Linear correlation and standard variance tests fail when dependencies are non-linear or non-monotonic. Mutual
-information (MI) measures general statistical dependence between random variables:
+Linear correlation and standard variance tests fail when dependencies are non-linear or non-monotonic.
+<NoteLink to="mutual-information">Mutual information</NoteLink> (MI) measures general statistical dependence between
+<NoteLink to="random-variable">random variables</NoteLink>:
 
 $$
 I(X_j; Y) = \iint p(x, y) \log \frac{p(x, y)}{p(x) p(y)} \, dx \, dy = H(Y) - H(Y \mid X_j)

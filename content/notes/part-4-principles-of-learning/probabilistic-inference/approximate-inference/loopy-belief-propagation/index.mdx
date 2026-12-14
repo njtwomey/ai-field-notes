@@ -28,8 +28,8 @@ the marginals <Cite id="yedidia2003" />.
 
 ## Problem
 
-Exact inference on a graph with cycles costs time exponential in its treewidth, through the
-<NoteLink to="junction-tree-algorithm">junction tree algorithm</NoteLink> or
+<NoteLink to="exact-inference">Exact inference</NoteLink> on a graph with cycles costs time exponential in its
+treewidth, through the <NoteLink to="junction-tree-algorithm">junction tree algorithm</NoteLink> or
 <NoteLink to="variable-elimination">variable elimination</NoteLink>. A $100 \times 100$ grid of pixels, or the parity
 checks of an error-correcting code, is far beyond reach. The belief propagation updates are local and cost the same on
 any graph. Loopy belief propagation (loopy BP) runs them anyway, accepting that the derivation that makes them exact on
@@ -124,11 +124,11 @@ marginals $(0.716, 0.732, 0.716)$ and the exact $\log Z = 3.085$.
 
 ## Where it works
 
-Loopy BP decodes turbo codes and low-density parity-check codes close to channel capacity; turbo decoding turned out to
-be an instance of loopy BP <Cite id="mceliece1998" />. It is widely used for stereo matching, image segmentation and
-other grid-structured problems. An empirical study found that when loopy BP converges its marginals are usually
-accurate, and that non-convergence, visible as oscillation, is a warning sign of poor approximation
-<Cite id="murphy1999" />.
+Loopy BP decodes turbo codes and low-density parity-check codes close to <NoteLink to="channel-capacity">channel
+capacity</NoteLink>; turbo decoding turned out to be an instance of loopy BP <Cite id="mceliece1998" />. It is widely
+used for stereo matching, image segmentation and other grid-structured problems. An empirical study found that when
+loopy BP converges its marginals are usually accurate, and that non-convergence, visible as oscillation, is a warning
+sign of poor approximation <Cite id="murphy1999" />.
 
 ## Variants
 

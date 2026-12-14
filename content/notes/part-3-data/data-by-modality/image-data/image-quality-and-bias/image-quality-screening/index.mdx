@@ -14,18 +14,18 @@ updated: 2026-10-12
 import { ImageQualityScreeningVisualizer } from './ImageQualityScreeningVisualizer'
 
 <Definition>
-**Image quality screening** is the systematic computational process of auditing, scoring, and filtering visual data
-files prior to model training or downstream inference. It evaluates low-level sensor and compression
-attributes—including spatial sharpness, dynamic range exposure, structural compression degradation, container
-byte-stream integrity, and semantic redundancy—to eliminate uninformative or destructive samples from machine learning
-pipelines.
+**Image quality screening** is the systematic computational process of auditing, scoring, and filtering
+<NoteLink to="image-data">visual data</NoteLink> files prior to model training or downstream inference. It evaluates
+low-level sensor and compression attributes—including spatial sharpness, dynamic range exposure, structural compression
+degradation, container byte-stream integrity, and semantic redundancy—to eliminate uninformative or destructive samples
+from machine learning pipelines.
 </Definition>
 
-Real-world computer vision datasets scraped from the web, captured by field edge devices, or crowdsourced from
-uncalibrated mobile sensors contain extensive sensory anomalies. Propagating corrupted bitstreams, severely
-motion-blurred frames, completely black or blown-out exposures, heavily artifacted JPEG macroblocks, or duplicated
-images across train and validation splits degrades gradient optimization, inflates storage footprint, and invalidates
-offline evaluation benchmarks <Cite id="wang2004, mittal2012brisque" />.
+Real-world <NoteLink to="computer-vision">computer vision</NoteLink> datasets scraped from the web, captured by field
+edge devices, or crowdsourced from uncalibrated mobile sensors contain extensive sensory anomalies. Propagating
+corrupted bitstreams, severely motion-blurred frames, completely black or blown-out exposures, heavily artifacted JPEG
+macroblocks, or duplicated images across train and validation splits degrades gradient optimization, inflates storage
+footprint, and invalidates offline evaluation benchmarks <Cite id="wang2004, mittal2012brisque" />.
 
 <ImageQualityScreeningVisualizer client:load />
 
@@ -59,10 +59,10 @@ $$
 T_{\text{grad}} = \frac{1}{HW} \sum_{x=1}^H \sum_{y=1}^W \left( (I * S_x)^2 + (I * S_y)^2 \right)
 $$
 
-In frequency space, blur screening examines the radial power spectral density $P(f)$ obtained from the 2D Fast Fourier
-Transform (FFT). Pristine natural scenes follow an empirical power-law falloff $P(f) \propto f^{-\alpha}$ with
-$\alpha \approx 2$. Severe optical defocus accelerates high-frequency energy decay ($\alpha \gg 2$), collapsing the
-spectral energy in upper frequency octaves.
+In frequency space, blur screening examines the radial <Gloss name="power-spectral-density">power spectral
+density</Gloss> $P(f)$ obtained from the 2D <Gloss name="fft">Fast Fourier Transform (FFT)</Gloss>. Pristine natural
+scenes follow an empirical power-law falloff $P(f) \propto f^{-\alpha}$ with $\alpha \approx 2$. Severe optical defocus
+accelerates high-frequency energy decay ($\alpha \gg 2$), collapsing the spectral energy in upper frequency octaves.
 
 ## Exposure
 
@@ -101,8 +101,8 @@ Two complementary statistical metrics quantify exposure defects:
 ## Compression damage
 
 Lossy compression formats (such as JPEG, WebP, and AVIF) achieve high bitrate reductions by discarding high-frequency
-transform coefficients and quantizing discrete cosine transform (DCT) blocks. At high compression ratios, severe visual
-artifacts emerge:
+transform coefficients and quantizing <Gloss name="dct">discrete cosine transform (DCT)</Gloss> blocks. At high
+compression ratios, severe visual artifacts emerge:
 
 - **Blocking Artifacts**: Independent quantization across $8 \times 8$ pixel pixel blocks creates artificial
   discontinuities along grid boundaries $[8k, 8k+8]$.
@@ -158,10 +158,10 @@ Large-scale datasets scraped from e-commerce sites, social media, or search engi
 near-duplicate instances—images identical except for watermarks, minor aspect ratio crops, JPEG re-compression, or
 subtle color grade shifts. Retaining duplicates causes two major issues:
 
-- **Data Leakage**: Duplicates shared between training and test partitions inflate evaluation metrics and mask
-  out-of-domain failure modes.
-- **Gradient Bias**: High-frequency duplicates act as implicit non-uniform sample weights, biasing gradient updates
-  toward redundant visual concepts.
+- **<NoteLink to="data-leakage">Data Leakage</NoteLink>**: Duplicates shared between training and test partitions
+  inflate <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> and mask out-of-domain failure modes.
+- **Gradient Bias**: High-frequency duplicates act as implicit non-uniform <NoteLink to="sample-weights">sample
+  weights</NoteLink>, biasing gradient updates toward redundant visual concepts.
 
 Near-duplicate screening utilizes **Perceptual Hashing (pHash)** based on the 2D Discrete Cosine Transform (DCT):
 
@@ -200,4 +200,5 @@ $$
    DataLoader worker threads that crash mid-epoch.
 4. **Neglecting Multi-Index Deduplication**: Naive pairwise comparison of $N$ images requires $O(N^2)$ distance
    evaluations, becoming intractable for datasets exceeding $10^5$ samples. Production deduplication requires
-   Locality-Sensitive Hashing (LSH) or multi-index bucket indexing in Hamming space <Cite id="wang2002" />.
+   <Gloss name="lsh">Locality-Sensitive Hashing (LSH)</Gloss> or multi-index bucket indexing in Hamming space
+   <Cite id="wang2002" />.

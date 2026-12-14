@@ -22,9 +22,10 @@ heterogeneous data lakes.
 
 In contemporary machine learning, model performance is constrained less by algorithmic expressiveness than by data
 coverage and feature richness. Enterprise data lakes and public internet repositories contain petabytes of potentially
-transformative information—macroeconomic indicators, regional demographic distributions, weather sensor time series, and
-partner transactional streams. However, these assets remain fragmented across thousands of unstructured tables, varied
-schemas, and disconnected silos <Cite id="chapman2020, fernandez2018" />.
+transformative information—macroeconomic indicators, regional demographic distributions, weather sensor
+<NoteLink to="time-series">time series</NoteLink>, and partner transactional streams. However, these assets remain
+fragmented across thousands of unstructured tables, varied schemas, and disconnected silos
+<Cite id="chapman2020, fernandez2018" />.
 
 <DatasetSearchVisualizer />
 
@@ -46,11 +47,11 @@ Within modern organizations, data discovery moves beyond public keyword search t
 | :--- | :--- | :--- | :--- |
 | **Data Lake Storage** | Apache Iceberg, Delta Lake, Snowflake, Parquet | Heterogeneous operational and analytical tables | Unified storage foundation |
 | **Metadata Catalog** | DataHub, Amundsen, Apache Atlas | Automated crawlers extract schemas, lineage, and MinHash signatures | Centralized searchable index of physical assets |
-| **Joinable Search** | LSH MinHash indexes over unique key sets | Discovers candidate tables $T$ where key containment $C(A, B) \ge \tau$ | **Feature Enrichment:** Expands feature dimensionality ($Q \bowtie T$) |
+| **Joinable Search** | <Gloss name="lsh" /> MinHash indexes over unique key sets | Discovers candidate tables $T$ where key containment $C(A, B) \ge \tau$ | **Feature Enrichment:** Expands feature dimensionality ($Q \bowtie T$) |
 | **Unionable Search** | Semantic type matchers and distribution embeddings | Identifies candidate tables $T$ with compatible attributes | **Cohort Expansion:** Expands training sample size ($Q \cup T$) |
 
 Catalogs index not only column names and storage formats, but also execution query logs (tracking which tables are
-frequently joined by SQL queries) and automated data profiling summaries.
+frequently joined by SQL queries) and automated <NoteLink to="data-profiling">data profiling</NoteLink> summaries.
 
 ## Joinable table discovery: feature augmentation
 
@@ -64,8 +65,8 @@ $Q \bowtie_{A=B} T$ <Cite id="fernandez2018" />.
    $$
    J(A, B) = \frac{|A \cap B|}{|A \cup B|}
    $$
-2. **Containment**: Measures the fraction of the query key values present within candidate column $B$
-   <Cite id="broder1997" />:
+2. **Containment**: Measures the fraction of the query key values
+   present within candidate column $B$ <Cite id="broder1997" />:
    $$
    C(A, B) = \frac{|A \cap B|}{|A|}
    $$
@@ -102,13 +103,14 @@ Tables are union-compatible if:
 Automating table joins to enrich feature sets introduces severe operational risks:
 
 > [!CAUTION]
-> **Join fan-out and train-test contamination**: If table $Q$ has a $1$-to-$N$ relationship with candidate table $T$ (e.g. joining customer profiles with multiple order transactions), performing an un-aggregated join duplicates rows in table $Q$. When target labels are associated with rows in $Q$, row duplication artificially duplicates labels. If data is split randomly into train and test sets after the join, identical entity records appear in both partitions, triggering massive data leakage.
+> **Join fan-out and train-test contamination**: If table $Q$ has a $1$-to-$N$ relationship with candidate table $T$ (e.g. joining customer profiles with multiple order transactions), performing an un-aggregated join duplicates rows in table $Q$. When target labels are associated with rows in $Q$, row duplication artificially duplicates labels. If data is split randomly into train and <NoteLink to="test-sets">test sets</NoteLink> after the join, identical entity records appear in both partitions, triggering massive data leakage.
 
 1. **Fan-out prevention**: Always aggregate $1$-to-$N$ candidate tables (e.g., compute mean order value, count of
    visits, or max latency per entity) before joining back to the primary entity table.
 2. **Temporal leakage across joins**: External reference tables often record historical snapshots. Joining a current
    macroeconomic aggregate or retroactive customer lifetime value into a past transaction row introduces post-event
-   target leakage. Enforce point-in-time joins matching historical event timestamps strictly.
+   target leakage. Enforce <NoteLink to="point-in-time-correctness">point-in-time joins</NoteLink> matching historical
+   event timestamps strictly.
 
 ## Diagnostic checklist
 

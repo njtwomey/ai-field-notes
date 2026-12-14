@@ -15,11 +15,12 @@ updated: 2026-09-27
 import { PriorShiftEm } from './PriorShiftEm'
 
 <Definition>
-**Label shift** is a change between the training distribution $p_{\text{train}}$ and the deployment distribution
-$p_{\text{new}}$ in which the class priors change, $\pi_{\text{new}}(y) \ne \pi_{\text{train}}(y)$, while the
-class-conditional densities do not: $p_{\text{new}}(\xvec \mid y) = p_{\text{train}}(\xvec \mid y)$. **Prior-shift
-correction** re-weights a trained classifier's posteriors to the deployment priors. When those priors are unknown, it
-first estimates them from unlabelled deployment data <Cite id="saerens2002" />.
+**Label shift** is a change between the training distribution
+$p_{\text{train}}$ and the deployment distribution $p_{\text{new}}$ in which the class priors change,
+$\pi_{\text{new}}(y) \ne \pi_{\text{train}}(y)$, while the class-conditional densities do not:
+$p_{\text{new}}(\xvec \mid y) = p_{\text{train}}(\xvec \mid y)$. **Prior-shift correction** re-weights a trained
+classifier's posteriors to the deployment priors. When those priors are unknown, it first estimates them from unlabelled
+deployment data <Cite id="saerens2002" />.
 </Definition>
 
 ## Problem

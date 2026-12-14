@@ -21,9 +21,10 @@ which are described completely by one signal, their impulse response <Cite id="o
 ## What it is for
 
 Every recorded signal in machine learning, such as audio, sensor streams, physiological recordings or the rows of a
-time series, was produced by sampling and quantising a continuous quantity. The notes here state what survives that
-step and what is lost. They also define the class of systems that later topics design and analyse: digital filters,
-<NoteLink to="filter-banks">filter banks</NoteLink> and spectral estimators all act as linear time-invariant systems.
+<NoteLink to="time-series">time series</NoteLink>, was produced by sampling and quantising a continuous quantity. The
+notes here state what survives that step and what is lost. They also define the class of systems that later topics
+design and analyse: digital filters, <NoteLink to="filter-banks">filter banks</NoteLink> and spectral estimators all act
+as linear time-invariant systems.
 
 The same operations appear inside neural networks. A <NoteLink to="convolutional-layer" /> applies a learned finite
 impulse response to its input, written as a correlation. Downsampling by striding or pooling aliases high frequencies

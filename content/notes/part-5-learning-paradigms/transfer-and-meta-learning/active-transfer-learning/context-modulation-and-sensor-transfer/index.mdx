@@ -43,8 +43,8 @@ expressions:
 - **Sensor merging** renames several sensors to one identifier, such as all motion sensors in a room to `m_kitchen`.
   This simulates a sparser layout or sensors with wider fields of view, and produces the room-level vocabulary that
   transfer needs.
-- **Feature engineering** rewrites derived attributes, for example mapping hours to periods such as breakfast time,
-  or days to weekday and weekend.
+- **<NoteLink to="feature-engineering">Feature engineering</NoteLink>** rewrites derived attributes, for example mapping
+  hours to periods such as breakfast time, or days to weekday and weekend.
 - **Label engineering** rewrites activity labels. Removing the resident identifier from labels such as `R1_Work`
   anonymises the task, so that the model classifies activities regardless of who performs them. Harmonising names such
   as "cooking" and "meal preparation" makes labels consistent across datasets, which transfer between homes requires.
@@ -153,5 +153,6 @@ up to cardinality $c$.
 - **Adjacency from behaviour, not geometry.** A learnt adjacency reflects how people move. Rarely visited areas, or
   sensors with unusual behaviour, can be left unconnected; the authors observed isolated sensors in all three homes.
 - **Sequential dependence.** The adjacency features are used inside a conditional random field. Whether structured
-  sequence models are needed at all depends on the features <Cite id="twomey2016" />; see <NoteLink
+  <NoteLink to="sequence-models">sequence models</NoteLink> are needed at all depends on the features
+  <Cite id="twomey2016" />; see <NoteLink
   to="when-is-structure-needed" />.

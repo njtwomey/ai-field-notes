@@ -17,11 +17,12 @@ represent relative parts of a whole, subject to a constant-sum constraint $\sum_
 $100\%$), restricting the sample space to the $(D-1)$-dimensional **simplex** $\mathcal{S}^D$.
 </Definition>
 
-Standard multivariate statistical methods—such as ordinary least squares, principal component analysis, covariance
-estimation, and clustering—implicitly assume that features reside in unconstrained Euclidean space $\mathbb{R}^D$. When
-applied directly to percentages, portfolio weights, chemical mixtures, microbiome fractions, or survey shares, standard
-Euclidean methods produce spurious correlations, singular covariance matrices, and predictions that violate natural
-physical bounds.
+Standard multivariate statistical methods—such as <Gloss name="ols">ordinary least squares</Gloss>,
+<Gloss name="pca">principal component analysis</Gloss>, <NoteLink to="covariance-estimation">covariance
+estimation</NoteLink>, and clustering—implicitly assume that features reside in unconstrained Euclidean space
+$\mathbb{R}^D$. When applied directly to percentages, portfolio weights, chemical mixtures, microbiome fractions, or
+survey shares, standard Euclidean methods produce spurious
+correlations, singular covariance matrices, and predictions that violate natural physical bounds.
 
 import { CompositionalSimplexExplorer } from './CompositionalSimplexExplorer';
 
@@ -39,9 +40,9 @@ $p \in (0, 1)$ or exam scores):
    \operatorname{logit}(p) = \ln\left(\frac{p}{1 - p}\right)
    $$
 
-Fitting linear models or neural networks on the logit scale guarantees that back-transforming via the sigmoid function
-$\sigma(z) = \frac{1}{1 + e^{-z}}$ yields predictions strictly confined within the valid interval $(a, b)$, avoiding
-nonsensical probabilities like $-0.08$ or $1.15$.
+Fitting <NoteLink to="linear-models">linear models</NoteLink> or neural networks on the logit scale guarantees that
+back-transforming via the sigmoid function $\sigma(z) = \frac{1}{1 + e^{-z}}$ yields predictions strictly confined
+within the valid interval $(a, b)$, avoiding nonsensical probabilities like $-0.08$ or $1.15$.
 
 ## Compositions on the simplex
 
@@ -55,8 +56,8 @@ Because the elements must sum to unity, a $D$-part composition possesses only $D
 are fundamentally relative: doubling all physical quantities leaves the composition unchanged.
 
 ### Karl Pearson's spurious correlation (1897)
-In 1897, Karl Pearson proved that standard Pearson correlation between raw proportions is mathematically distorted.
-Because the components sum to a constant:
+In 1897, Karl Pearson proved that standard <NoteLink to="pearson-correlation">Pearson correlation</NoteLink> between raw
+proportions is mathematically distorted. Because the components sum to a constant:
 
 $$
 \operatorname{Cov}\left(x_i, \sum_{j=1}^D x_j\right) = \operatorname{Cov}(x_i, 1) = 0 \implies \sum_{j \ne i} \operatorname{Cov}(x_i, x_j) = -\operatorname{Var}(x_i)
@@ -106,9 +107,9 @@ $$
 d_A(x, y) = \|\operatorname{ilr}(x) - \operatorname{ilr}(y)\|_2
 $$
 
-Standard multivariate algorithms (Ridge regression, Gaussian processes, PCA, $k$-NN) can be applied directly to ILR
-coordinates without mathematical distortion. Predictions are mapped back to $\mathcal{S}^D$ via the inverse ILR (softmax
-over $\Psi^\top z$).
+Standard multivariate algorithms (<NoteLink to="ridge-regression">Ridge regression</NoteLink>, <Gloss name="gp">Gaussian
+processes</Gloss>, PCA, $k$-NN) can be applied directly to ILR coordinates without mathematical distortion. Predictions
+are mapped back to $\mathcal{S}^D$ via the inverse ILR (softmax over $\Psi^\top z$).
 
 ## Handling zero values
 

@@ -38,15 +38,15 @@ label errors are pervasive, with an average error rate of $3.4\%$:
 | **CIFAR-100** | 10,000 | $\approx 4.02\%$ | $\approx 402$ | Krizhevsky (2009) |
 | **Caltech-256** | 6,160 | $\approx 3.75\%$ | $\approx 231$ | Griffin et al. (2007) |
 | **CIFAR-10** | 10,000 | $\approx 0.54\%$ | $\approx 54$ | Krizhevsky (2009) |
-| **MNIST** | 10,000 | $\approx 0.15\%$ | $\approx 15$ | LeCun et al. (1998) |
+| **<Gloss name="mnist" />** | 10,000 | $\approx 0.15\%$ | $\approx 15$ | LeCun et al. (1998) |
 
 ### The Benchmark Destabilization Effect
 
 When test error rates approach or exceed algorithmic error rates ($5\text{--}6\%$), benchmark rankings become unstable
 <Cite id="northcutt2021pervasive" />:
-- **Penalizing Superior Models**: Modern high-capacity models (e.g. Vision Transformers) often predict the correct
-  visual object (e.g. a digital camera) when the crowdsourced ground-truth label was erroneous (e.g. labeled as *lens
-  cap*), causing the superior model to be penalized.
+- **Penalizing Superior Models**: Modern high-capacity models (e.g. <Gloss name="vit">Vision Transformers</Gloss>) often
+  predict the correct visual object (e.g. a digital camera) when the crowdsourced ground-truth label was erroneous (e.g.
+  labeled as *lens cap*), causing the superior model to be penalized.
 - **ImageNet ReaL**: Beyer et al. <Cite id="beyer2020" /> addressed this in ImageNet by collecting multi-label
   reassessments (**ReaL** labels), revealing that single-label evaluation underestimated modern model accuracy by
   several percentage points and obscured real performance distinctions.
@@ -59,11 +59,12 @@ Data scraping pipelines frequently ingest duplicated, slightly resized, cropped,
 splits:
 1. **Exact Duplicates**: Identical byte streams or identical feature vectors appearing in both training and test
    partitions.
-2. **Perceptual Near-Duplicates**: In web corpora (e.g. C4, LAION-5B) and vision benchmarks (CIFAR, ImageNet), images or
-   text passages with minor formatting variations appear in both splits <Cite id="dodge2021" />.
+2. **Perceptual Near-Duplicates**: In <NoteLink to="language-model-corpora">web corpora</NoteLink> (e.g. C4, LAION-5B)
+   and vision benchmarks (CIFAR, ImageNet), images or text passages with minor formatting variations appear in both
+   splits <Cite id="dodge2021" />.
 3. **Generalization Inflation**: Models that memorize training samples achieve artificially high validation metrics
-   without learning underlying conceptual rules. Deduplication using MinHash LSH or perceptual hashing (pHash) often
-   drops measured validation performance by $1\text{--}5\%$.
+   without learning underlying conceptual rules. Deduplication using MinHash <Gloss name="lsh" /> or perceptual hashing
+   (pHash) often drops measured validation performance by $1\text{--}5\%$.
 
 ---
 
@@ -78,15 +79,16 @@ or privacy violations:
 | **MS-Celeb-1M** | Vision (10M face images, Microsoft) | Scraped public figures, journalists, and civilians without explicit consent or right-of-publicity agreements | **Taken down** in 2019 following privacy and surveillance ethics scrutiny. |
 | **DukeMTMC** | Surveillance Video (Duke University) | Recorded students on campus without consent for multi-target multi-camera pedestrian tracking | **Retracted** in 2019 due to IRB and human surveillance ethics violations. |
 | **Stanford Brainwash** | Surveillance Video (Stanford University) | Secretly recorded patrons inside a college cafe without knowledge or consent | **Taken down** in 2019 by Stanford researchers. |
-| **LAION-5B** | 5.85B multimodal image-text pairs | Audits identified non-trivial volumes of illegal CSAM URLs within Common Crawl scrape indices | **Temporarily taken down** in late 2023 for rigorous filtering and safety sanitization. |
+| **LAION-5B** | 5.85B multimodal <NoteLink to="cross-modal-pairing">image-text pairs</NoteLink> | Audits identified non-trivial volumes of illegal CSAM URLs within Common Crawl scrape indices | **Temporarily taken down** in late 2023 for rigorous filtering and safety sanitization. |
 
 ---
 
 ## Remediation and Benchmark Hygiene
 
 Addressing dataset defects requires strict procedural hygiene throughout the data lifecycle:
-- **Clean Test Sets**: Re-annotating test splits with multi-annotator consensus or multi-label targets (such as ImageNet
-  ReaL <Cite id="beyer2020" /> and CIFAR-10N <Cite id="northcutt2021pervasive" />).
+- **Clean Test Sets**: Re-annotating test splits with multi-annotator consensus or
+  <NoteLink to="encoding-targets">multi-label targets</NoteLink> (such as ImageNet ReaL <Cite id="beyer2020" /> and
+  CIFAR-10N <Cite id="northcutt2021pervasive" />).
 - **Rigorous Cross-Split Deduplication**: Applying semantic deduplication (e.g. MinHash LSH, embedding cosine similarity
   $> 0.95$, pHash) prior to partitioning splits.
 - **Dataset Auditing and Documentation**: Releasing standardized documentation (Datasheets for Datasets, Model Cards)

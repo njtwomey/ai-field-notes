@@ -131,7 +131,7 @@ ignores the total's own forecast.
   top.
 - **Negative forecasts.** Reconciliation is linear and can produce negative values for non-negative series. Constrained
   versions solve a quadratic programme instead.
-- **Covariance estimation.** A full sample covariance with $n$ larger than the number of residuals is singular. Use
-  shrinkage or a diagonal $\Wmat_h$.
+- **<NoteLink to="covariance-estimation">Covariance estimation</NoteLink>.** A full sample covariance with $n$ larger
+  than the number of residuals is singular. Use shrinkage or a diagonal $\Wmat_h$.
 - **Probabilistic forecasts.** Reconciling means does not make quantiles coherent. Reconcile sample paths, or
   distributions, rather than individual quantiles.

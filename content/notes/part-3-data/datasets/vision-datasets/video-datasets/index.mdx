@@ -14,9 +14,9 @@ updated: 2026-10-12
 <Definition>
 **Video datasets** are visual benchmark collections of ordered image frame sequences
 $V \in \mathbb{R}^{T \times H \times W \times C}$ capturing temporal dynamics, physical causality, motion trajectories,
-and human-object interactions. They formalize spatio-temporal representation learning, global action recognition,
-temporal action localization, atomic spatio-temporal tube detection, and first-person egocentric perception
-<Cite id="carreira2017, gu2018ava, grauman2022ego4d" />.
+and human-object interactions. They formalize spatio-temporal <NoteLink to="representation-learning">representation
+learning</NoteLink>, global action recognition, temporal action localization, atomic spatio-temporal tube detection, and
+first-person egocentric perception <Cite id="carreira2017, gu2018ava, grauman2022ego4d" />.
 </Definition>
 
 Adding the temporal dimension ($T$) dramatically increases computational complexity and introduces fundamental modeling
@@ -64,11 +64,12 @@ Created by DeepMind (Carreira and Zisserman <Cite id="carreira2017" />):
   to Kinetics-600 and Kinetics-700.
 - **Impact**: Established standard 3D convolutional architectures (I3D, SlowFast, X3D) and video transformers
   (TimeSformer, ViViT). Kinetics pretraining became the universal foundation for downstream video tasks, mirroring
-  ImageNet's role in 2D vision.
+  <Gloss name="imagenet" />'s role in 2D vision.
 
 ### Something-Something v2: True Temporal Understanding (2017)
 
-Constructed by TwentyBN (Goyal et al. 2017) to expose "shortcut learning" in action models:
+Constructed by TwentyBN (Goyal et al. 2017) to expose "<NoteLink to="subpopulation-shift-and-shortcuts">shortcut
+learning</NoteLink>" in action models:
 - **The Shortcut Problem**: In Kinetics, a 2D model evaluating a single frame can often guess *playing tennis* simply by
   detecting a tennis court.
 - **Compositional Actions**: Something-Something uses crowd workers performing basic physical manipulations using

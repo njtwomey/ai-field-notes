@@ -33,10 +33,10 @@ Most algorithms use nothing else.
 
 ## Problems that are OCO
 
-- **Prediction with expert advice.** $\Wcal$ is the probability simplex $\Delta_N$ over $N$ experts, and
-  $f_t(\wvec) = \inner{\wvec}{\lvec_t}$ with $\lvec_t = (\ell_{t,1}, \dots, \ell_{t,N}) \in [0, 1]^N$ the experts'
-  losses. The learner's loss is the expected loss of an expert drawn from $\wvec_t$.
-  <NoteLink to="hedge-and-exponential-weights" /> is the standard algorithm.
+- **<NoteLink to="prediction-with-expert-advice">Prediction with expert advice</NoteLink>.** $\Wcal$ is the probability
+  simplex $\Delta_N$ over $N$ experts, and $f_t(\wvec) = \inner{\wvec}{\lvec_t}$ with
+  $\lvec_t = (\ell_{t,1}, \dots, \ell_{t,N}) \in [0, 1]^N$ the experts' losses. The learner's loss is the expected loss
+  of an expert drawn from $\wvec_t$. <NoteLink to="hedge-and-exponential-weights" /> is the standard algorithm.
 - **Online regression and classification.** $\wvec$ is a parameter vector, and
   $f_t(\wvec) = \ell(\inner{\wvec}{\xvec_t}, y_t)$ for a convex loss $\ell$ such as squared, logistic or hinge loss.
   <NoteLink to="online-learning-for-linear-models" /> treats these losses in detail.
@@ -113,7 +113,7 @@ id="hazan2016" />.
 - **Convexity.** Without convexity of $\Wcal$ and $f_t$ the linearisation step fails. Non-convex online problems over a
   finite set are handled by randomising, as in the experts setting.
 - **Full-information gradients.** The learner sees $\gvec_t$. With only the value $f_t(\wvec_t)$ the problem is a
-  bandit convex optimisation problem, with slower rates.
+  <NoteLink to="bandit-convex-optimisation">bandit convex optimisation</NoteLink> problem, with slower rates.
 
 ## Pitfalls
 

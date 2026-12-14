@@ -23,8 +23,9 @@ width of any reported benchmark score.
 Before committing engineering resources or capital to acquire more training data, machine learning teams must answer two
 fundamental sample-size questions <Cite id="cortes1993, guyon1997" />: *How much will additional training data reduce
 generalization error?* and *How large must the test set be to verify whether an observed improvement is real?*
-Extrapolating empirical learning curves provides quantitative ROI forecasts for data acquisition, while test set sizing
-prevents teams from over-interpreting statistical evaluation noise.
+Extrapolating empirical learning curves provides quantitative ROI forecasts for <NoteLink to="data-acquisition">data
+acquisition</NoteLink>, while <NoteLink to="test-set-design">test set sizing</NoteLink> prevents teams from
+over-interpreting statistical evaluation noise.
 
 <LearningCurvesVisualizer />
 
@@ -79,7 +80,8 @@ Determining necessary sample size depends on the statistical regime diagnosed by
 - **High-Bias (Underfitting) Regime:** Both training error and validation error converge rapidly to an unacceptable high
   plateau ($E_{\text{train}} \approx E_{\text{val}} \gg E_{\text{target}}$). In this regime, the model lacks
   representation capacity or features lack discriminatory signal. **Collecting more data is completely futile.**
-  Engineering must prioritize feature engineering, deeper architectures, or unconstrained model families.
+  Engineering must prioritize <NoteLink to="feature-engineering">feature engineering</NoteLink>, deeper architectures,
+  or unconstrained model families.
 - **High-Variance (Overfitting) Regime:** Training error remains substantially lower than validation error
   ($E_{\text{train}} \ll E_{\text{val}}$). The model possesses sufficient capacity but is under-constrained.
   **Collecting more data directly shrinks the generalization gap**, driving validation performance toward the training
@@ -97,7 +99,8 @@ While training set size dictates model capacity, **test set size ($N_{\text{test
 <Cite id="guyon1997" />.
 
 For a classification model with true error rate $p$, the observed test error $\hat{p}$ on an IID test set of size
-$N_{\text{test}}$ follows a binomial distribution with standard error:
+$N_{\text{test}}$ follows a <NoteLink to="binomial-distribution">binomial distribution</NoteLink> with
+<NoteLink to="standard-error">standard error</NoteLink>:
 
 $$
 \mathrm{SE}(\hat{p}) = \sqrt{\frac{\hat{p}(1 - \hat{p})}{N_{\text{test}}}}
@@ -133,9 +136,12 @@ Model B ($91.5\%$) outperforms Model A ($90.8\%$) on such a test set is pure sta
 - **Data Subsampling Contamination:** Constructing learning curve training slices by sampling with replacement or
   failing to fix cross-validation seed folds, causing subsample variance to mask the underlying smooth scaling
   trajectory.
-- **Ignoring Label Noise in the Bayes Floor:** In subjective NLP tasks where human annotator agreement is $85\%$, the
-  Bayes error floor is at least $15\%$. No amount of web scraping or GPU compute will push validation error below $15\%$
-  without cleaning the label ontology.
-- **Clustered / Dependent Test Sets:** Computing binomial test set confidence intervals on test data that contains
-  repeated measurements from the same users or hospitals. Clustered dependence drastically deflates effective sample
-  size, making nominal confidence intervals dangerously narrow.
+- **Ignoring <NoteLink to="label-noise">Label Noise</NoteLink> in the Bayes Floor:** In subjective
+  <NoteLink to="natural-language-processing-tasks">NLP tasks</NoteLink> where human
+  <NoteLink to="annotator-agreement">annotator agreement</NoteLink> is $85\%$, the Bayes error floor is at least $15\%$.
+  No amount of web scraping or <Gloss name="gpu" /> compute will push validation error below $15\%$ without cleaning the
+  label ontology.
+- **Clustered / Dependent <NoteLink to="test-sets">Test Sets</NoteLink>:** Computing
+  binomial test set confidence intervals on test data that contains repeated
+  measurements from the same users or hospitals. Clustered dependence drastically deflates <Gloss name="ess">effective
+  sample size</Gloss>, making nominal confidence intervals dangerously narrow.

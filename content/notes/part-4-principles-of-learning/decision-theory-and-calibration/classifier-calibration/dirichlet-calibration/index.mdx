@@ -96,8 +96,8 @@ $K \times K$ <NoteLink to="matrix-vector-product">matrix-vector product</NoteLin
   in log loss and in the proportion of tests that accepted <NoteLink to="calibration-definitions">classwise
   calibration</NoteLink>, ahead of one-against-rest beta and <NoteLink to="isotonic-calibration">isotonic
   calibration</NoteLink> and of temperature scaling. On deep networks, Dirichlet and matrix scaling with ODIR
-  outperformed temperature scaling in most cases on <Gloss name="cifar-10" /> and in classwise ECE on CIFAR-100
-  <Cite id="kull2019" />.
+  outperformed temperature scaling in most cases on <Gloss name="cifar-10" /> and in
+  <NoteLink to="calibration-error">classwise ECE</NoteLink> on CIFAR-100 <Cite id="kull2019" />.
 - **Parametric.** The map is linear in $\ln \qvec$. Distortions of another shape remain.
 - **Interpretable parameters.** In the canonical parametrisation, entry $a_{ij}$ says how much a high output for class
   $j$ raises the calibrated probability of class $i$. Large off-diagonal entries point to systematic confusions of the

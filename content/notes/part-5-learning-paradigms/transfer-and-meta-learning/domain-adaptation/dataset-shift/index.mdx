@@ -74,10 +74,11 @@ function, the unweighted fit converges to it wherever $p_s(x) > 0$, and the pred
 distribution on that support. If the class is too simple, the best approximation depends on which inputs are weighted
 most, and the fit to the source is not the best fit to the target <Cite id="shimodaira2000" />.
 
-Importance weighting increases the variance of the risk estimate. When the distributions differ strongly, a few training
-points get very large weights and the weighted estimate is noisy. Shimodaira proposed weights $w(x)^\lambda$ with
-$0 \le \lambda \le 1$, trading bias ($\lambda = 0$) against variance ($\lambda = 1$) <Cite id="shimodaira2000" />. A
-common diagnostic is the <Gloss name="ess">effective sample size</Gloss> $\paren{\sum_i w_i}^2 / \sum_i w_i^2$.
+<NoteLink to="importance-weighting-for-covariate-shift">Importance weighting</NoteLink> increases the variance of the
+risk estimate. When the distributions differ strongly, a few training points get very large weights and the weighted
+estimate is noisy. Shimodaira proposed weights $w(x)^\lambda$ with $0 \le \lambda \le 1$, trading bias ($\lambda = 0$)
+against variance ($\lambda = 1$) <Cite id="shimodaira2000" />. A common diagnostic is the <Gloss name="ess">effective
+sample size</Gloss> $\paren{\sum_i w_i}^2 / \sum_i w_i^2$.
 
 <CovariateShift />
 
@@ -99,7 +100,7 @@ where the second form divides numerator and denominator by $p_s(x)$ and uses
 $p(x \mid y) p_s(y) / p_s(x) = p_s(y \mid x)$. A calibrated source classifier can therefore be corrected by reweighting
 its outputs and renormalising, without retraining. The target proportions $p_t(y)$ are usually unknown, but they can be
 estimated from unlabelled target data by inverting the classifier's <NoteLink to="confusion-matrix">confusion
-matrix</NoteLink>, as in black-box shift estimation <Cite id="lipton2018" />. The
+matrix</NoteLink>, as in <Gloss name="bbse">black-box shift estimation</Gloss> <Cite id="lipton2018" />. The
 <NoteLink to="prior-shift-correction">prior-shift correction</NoteLink> note covers the estimators.
 
 ### Concept shift

@@ -66,9 +66,9 @@ mapping optimized exclusively for sterile laboratory inputs.
 External validity evaluates whether the model's predictive guarantees *transport* to the target environment
 <Cite id="pearl2014transportability" />:
 
-1. **Covariate Shift (Sampling Selection):** The conditional predictive mechanism remains invariant
-   ($P_{\text{target}}(Y \mid X) = P_{\text{source}}(Y \mid X)$), but the feature density shifts
-   ($P_{\text{target}}(X) \neq P_{\text{source}}(X)$).
+1. **<NoteLink to="dataset-shift">Covariate Shift</NoteLink> (Sampling Selection):** The conditional predictive
+   mechanism remains invariant ($P_{\text{target}}(Y \mid X) = P_{\text{source}}(Y \mid X)$), but the feature density
+   shifts ($P_{\text{target}}(X) \neq P_{\text{source}}(X)$).
    - *Transport Solution:* Importance weighting using density ratios:
 
 $$
@@ -87,29 +87,33 @@ default probability changes fundamentally.
 
 ## Stating the population before training
 
-To prevent premature deployment and overconfident extrapolation, modern machine learning engineering mandates explicit
-population specifications prior to dataset ingestion:
+To prevent premature deployment and overconfident extrapolation, modern
+<NoteLink to="machine-learning-engineering">machine learning engineering</NoteLink> mandates explicit population
+specifications prior to dataset ingestion:
 
 - **Datasheets and Model Cards:** Formally documenting target demographic boundaries, supported geographic
   jurisdictions, sensor hardware versions, and environmental operating ranges (e.g., "Validated exclusively on adult
   non-ICU patients aged 18–65 in tertiary urban facilities").
 - **Target Distribution Assertions:** Embedding schema checks that compare real-time inference feature distributions
-  against target population baselines using Maximum Mean Discrepancy (MMD) or Population Stability Index (PSI).
-- **Out-of-Scope Fallbacks:** Equipping models with conformal prediction sets or out-of-distribution detectors that
-  trigger graceful rejection when an incoming query falls outside the validated target population boundary.
+  against target population baselines using <Gloss name="mmd">Maximum Mean Discrepancy (MMD)</Gloss> or
+  <NoteLink to="drift-detection">Population Stability Index</NoteLink> (PSI).
+- **Out-of-Scope Fallbacks:** Equipping models with <NoteLink to="conformal-prediction">conformal prediction
+  sets</NoteLink> or <Gloss name="ood">out-of-distribution</Gloss> detectors that trigger graceful rejection when an
+  incoming query falls outside the validated target population boundary.
 
 ## Pitfalls
 
-- **The WEIRD Demographic Trap:** A substantial portion of behavioral, NLP, and computer vision benchmark datasets are
-  collected from Western, Educated, Industrialized, Rich, and Democratic (WEIRD) undergraduate cohorts or US-centric web
-  crawlers. Assuming these benchmarks represent global human linguistic or visual norms leads to severe degradation
-  across international deployments.
+- **The WEIRD Demographic Trap:** A substantial portion of behavioral, <Gloss name="nlp" />, and
+  <NoteLink to="computer-vision">computer vision</NoteLink> <NoteLink to="standard-datasets">benchmark
+  datasets</NoteLink> are collected from Western, Educated, Industrialized, Rich, and Democratic (WEIRD) undergraduate
+  cohorts or US-centric web crawlers. Assuming these benchmarks represent global human linguistic or visual norms leads
+  to severe degradation across international deployments.
 - **Survivorship in Retrospective Cohorts:** In healthcare and churn datasets, defining cohorts based on criteria that
   require subjects to survive a 1-year follow-up window (immortal time bias) excludes the most vulnerable cases,
   creating false impressions of model efficacy.
 - **Silent Temporal Drift:** Treating temporal validation splits as representative of the indefinite future. A target
   population defined in 2024 is non-stationary; consumer preferences, macro-economic conditions, and language
   conventions drift continuously.
-- **Conflating High Accuracy with External Validity:** Reporting 99% Area Under the ROC Curve (AUROC) on an artificially
-  balanced, heavily pre-filtered benchmark gives zero guarantee of viability when deployed on unfiltered real-world
-  streams where positive class prevalence is 0.01% and input noise is high.
+- **Conflating High Accuracy with External Validity:** Reporting 99% <Gloss name="auroc">Area Under the ROC Curve
+  (AUROC)</Gloss> on an artificially balanced, heavily pre-filtered benchmark gives zero guarantee of viability when
+  deployed on unfiltered real-world streams where positive class prevalence is 0.01% and input noise is high.

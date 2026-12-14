@@ -30,11 +30,12 @@ likelihood</NoteLink> of the state space model with the latent state integrated 
 
 ## Motivation
 
-Classical state space models, such as exponential smoothing in innovations form or structural models with level, trend
-and seasonal states, encode known structure. That structure makes them data-efficient and interpretable, but each series
-is fitted separately, and covariates must be chosen by hand. <NoteLink to="neural-forecasting-models">Neural
-forecasters</NoteLink> such as <NoteLink to="deepar">DeepAR</NoteLink> learn patterns across series from raw covariates,
-but need more data and give no handle on smoothness or components.
+Classical state space models, such as <NoteLink to="exponential-smoothing">exponential smoothing</NoteLink> in
+innovations form or structural models with level, trend and seasonal states, encode known structure. That structure
+makes them data-efficient and interpretable, but each series is fitted separately, and covariates must be chosen by
+hand. <NoteLink to="neural-forecasting-models">Neural forecasters</NoteLink> such as
+<NoteLink to="deepar">DeepAR</NoteLink> learn patterns across series from raw covariates, but need more data and give no
+handle on smoothness or components.
 
 DeepState keeps the linear-Gaussian state space model as the per-series likelihood and moves only the choice of its
 parameters into a network. The network is shared, so patterns are learnt across series. The model for any single
@@ -106,8 +107,9 @@ $$
 \mathcal{L}(\Phi) = \sum_{i=1}^{N} \log p_{\mathrm{SS}}\paren{z^{(i)}_{1:T_i} \mid \Theta^{(i)}_{1:T_i}(\Phi)},
 $$
 
-maximised by stochastic <NoteLink to="gradient">gradient</NoteLink> ascent with gradients from automatic differentiation
-through the filter <Cite id="rangapuram2018" />.
+maximised by stochastic <NoteLink to="gradient">gradient</NoteLink> ascent with gradients from
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> through the filter
+<Cite id="rangapuram2018" />.
 
 ## Forecasting
 
@@ -128,7 +130,8 @@ closed form. Sampling is used when joint quantities over the horizon are needed.
   overfitting when series are short.
 - **Interpretability.** The per-series parameters $\Theta^{(i)}_t$ can be inspected and even changed, because each
   one has a meaning in the state space model (a noise level, a prior seasonal profile).
-- **Exact inference.** No sampling or variational approximation is needed in training.
+- **<NoteLink to="exact-inference">Exact inference</NoteLink>.** No sampling or variational approximation is needed in
+  training.
 
 ## Assumptions
 

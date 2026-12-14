@@ -82,15 +82,16 @@ Agent datasets compile complete solution paths from initial user prompt to termi
   (such as `SyntaxError` or `HTTP 429`), prompting the agent to analyze the error trace, formulate a recovery
   hypothesis, and dispatch a corrected tool call.
 - **Tree search and <NoteLink to="rejection-sampling">rejection sampling</NoteLink>:** Synthetic agent data is generated
-  via Monte Carlo Tree Search (MCTS) or parallel rejection sampling, rolling out dozens of candidate reasoning
-  trajectories per problem and training the policy solely on the highest-scoring verified path.
+  via <Gloss name="mcts">Monte Carlo Tree Search (MCTS)</Gloss> or parallel rejection sampling, rolling out dozens of
+  candidate reasoning trajectories per problem and training the policy solely on the highest-scoring verified path.
 
 <AgentTraceVisualizer />
 
 ## Pitfalls
 
-- **Observation leakage and lookahead bias:** Training trajectories constructed from archived logs must strictly ensure
-  that intermediate tool results do not leak information about future steps or final outcomes.
+- **Observation leakage and <NoteLink to="look-ahead-bias">lookahead bias</NoteLink>:** Training trajectories
+  constructed from archived logs must strictly ensure that intermediate tool results do not leak information about
+  future steps or final outcomes.
 - **Schema drift and tool signature misalignment:** Fine-tuning an agent on tool formats that diverge from production
   API signatures causes runtime schema violations, JSON decoding errors, and failed invocations.
 - **Quadratic quadratic attention bloat in long rollouts:** Trajectories spanning dozens of tool interactions accumulate

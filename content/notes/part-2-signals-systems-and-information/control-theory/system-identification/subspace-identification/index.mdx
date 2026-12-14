@@ -28,13 +28,14 @@ dimension $n$. N4SID is the best-known algorithm of the family <Cite id="vanover
 <NoteLink to="autoregressive-exogenous-models-and-prediction-error-methods">Prediction-error methods</NoteLink> for
 multi-input multi-output systems need a parametrisation of the model, a choice of orders for many polynomials, and a
 nonconvex optimisation with local minima. Subspace methods avoid all three. They need only the choice of $n$, which the
-data suggest, and they are built from numerically reliable linear algebra. The state basis they return is arbitrary:
-every basis gives the same input-output behaviour.
+data suggest, and they are built from numerically reliable <NoteLink to="linear-algebra">linear algebra</NoteLink>. The
+state basis they return is arbitrary: every basis gives the same input-output behaviour.
 
 ## The idea without noise: realisation from the impulse response
 
-The **Markov parameters** of a system are its impulse response, $\Gmat_k = \Cmat\Amat^{k-1}\Bmat$ for $k \ge 1$.
-Arrange them in a block **Hankel matrix**, constant along anti-diagonals:
+The **Markov parameters** of a system are its <NoteLink to="linear-time-invariant-systems">impulse response</NoteLink>,
+$\Gmat_k = \Cmat\Amat^{k-1}\Bmat$ for $k \ge 1$. Arrange them in a block **Hankel matrix**, constant along
+anti-diagonals:
 
 $$
 \Hmat = \begin{bmatrix} \Gmat_1 & \Gmat_2 & \cdots & \Gmat_j \\ \Gmat_2 & \Gmat_3 & \cdots & \Gmat_{j+1} \\

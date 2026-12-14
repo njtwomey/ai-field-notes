@@ -111,10 +111,10 @@ regression loss with an adversarial loss and reached FID 1.28 on ImageNet $64 \t
 
 Adversarial diffusion distillation trains a few-step student with two losses: a
 <NoteLink to="generative-adversarial-network">GAN</NoteLink> loss from a discriminator built on a frozen pretrained
-image encoder, and a score-distillation loss that pulls the student's outputs towards the teacher's denoised predictions
-<Cite id="sauer2023add" />. The adversarial loss keeps single-step samples sharp; the distillation loss keeps them
-faithful to the teacher. The resulting SDXL-Turbo samples in 1 to 4 steps and matched its teacher SDXL in a user study
-at 4 steps <Cite id="sauer2023add" />.
+image encoder, and a <Gloss name="sds">score-distillation</Gloss> loss that pulls the student's outputs towards the
+teacher's denoised predictions <Cite id="sauer2023add" />. The adversarial loss keeps single-step samples sharp; the
+distillation loss keeps them faithful to the teacher. The resulting SDXL-Turbo samples in 1 to 4 steps and matched its
+teacher SDXL in a user study at 4 steps <Cite id="sauer2023add" />.
 
 ## Worked example
 

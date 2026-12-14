@@ -143,5 +143,6 @@ vocabulary costs parameters in the embedding and output layers, which is small n
 **Context.** Context grew from 2K to 4K to 128K tokens. RoPE carries relative position, and a larger base frequency
 slows the rotation, so distant positions remain distinguishable over longer sequences.
 
-**What stayed fixed.** Pre-norm RMSNorm, SwiGLU, RoPE and a dense decoder-only stack appear in all three generations.
-The changes between generations are in data, context length, tokeniser and attention sharing, not in the block design.
+**What stayed fixed.** Pre-norm RMSNorm, <Gloss name="swiglu" />, RoPE and a dense decoder-only stack appear in all
+three generations. The changes between generations are in data, context length, tokeniser and attention sharing, not in
+the block design.

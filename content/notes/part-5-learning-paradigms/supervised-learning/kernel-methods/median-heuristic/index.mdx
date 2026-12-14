@@ -14,10 +14,10 @@ updated: 2026-10-12
 import { KernelWidthSvm } from './KernelWidthSvm'
 
 <Callout variant="credit" title="Provenance: Smola (2010)">
-This note is adapted from Alex Smola's blog post "Easy Kernel Width Selection" <Cite id="smola2010kernelwidth" />.
-The quantile rule and the advice to cross-validate three candidates are his; the post credits the idea of scaling
-the kernel to typical distances to Bernhard Schölkopf's thesis, "Support Vector Learning" (1997). This site added the
-discussion of conventions, the failure cases, and the support vector machine experiment and worked example.
+This note is adapted from Alex Smola's blog post "Easy Kernel Width Selection" <Cite id="smola2010kernelwidth" />. The
+quantile rule and the advice to cross-validate three candidates are his; the post credits the idea of scaling the kernel
+to typical distances to Bernhard Schölkopf's thesis, "Support Vector Learning" (1997). This site added the discussion of
+conventions, the failure cases, and the <Gloss name="svm">support vector machine</Gloss> experiment and worked example.
 </Callout>
 
 <Definition>
@@ -35,7 +35,8 @@ The scale $\lambda$ decides what a kernel method can learn. If $\lambda$ is larg
 every pair, the kernel matrix is close to the identity, and each point is similar only to itself: the method memorises
 the training set. If $\lambda$ is small, $\kappa$ is near $\kappa(0)$ for every pair, the kernel matrix is close to a
 constant, and the method sees little beyond the mean. Useful values lie in between, but where depends on the units of
-the data, which are arbitrary. A grid search over many orders of magnitude costs one fit per grid point.
+the data, which are arbitrary. A <NoteLink to="grid-search">grid search</NoteLink> over many orders of magnitude costs
+one fit per grid point.
 
 ## Mechanism
 
@@ -54,9 +55,10 @@ The three candidates span the useful range. The inverse of the 0.1 quantile give
 pairs are nearly unrelated. The inverse of the 0.9 quantile gives a smooth kernel, under which most pairs are
 similar. One of the three is usually close enough to the cross-validated optimum that a finer search changes little.
 
-The figure runs the procedure with the engine's RBF support vector machine on its synthetic data sets. It samples
-1000 pairs, takes the three quantiles of their distances, and scores each candidate width by five-fold
-cross-validation, beside a grid of widths spanning two and a half decades.
+The figure runs the procedure with the engine's RBF support vector machine on its
+<NoteLink to="synthetic-data">synthetic data</NoteLink> sets. It samples 1000 pairs, takes the three quantiles of their
+distances, and scores each candidate width by five-fold cross-validation, beside a grid of widths spanning two and a
+half decades.
 
 <KernelWidthSvm />
 
@@ -96,8 +98,8 @@ $\lambda = 1/d$ becomes the lengthscale $\ell = d/\sqrt{2}$.
 2. **Convert to widths.** The candidates are $\ell = 0.210$, $0.523$ and $0.920$.
 3. **Cross-validate each.** Five-fold accuracy is $0.865 \pm 0.055$ at $\ell = 0.210$, $0.585 \pm 0.060$ at
    $0.523$ and $0.530 \pm 0.091$ at $0.920$.
-4. **Compare with the grid.** The best of 13 widths from $0.03$ to $10$ scores $0.875$, within one standard error of
-   the 0.1-quantile candidate.
+4. **Compare with the grid.** The best of 13 widths from $0.03$ to $10$ scores $0.875$, within one
+   <NoteLink to="standard-error">standard error</NoteLink> of the 0.1-quantile candidate.
 5. **Read the result.** The spirals' arms are closer together than a typical pair of points, so the median width
    blurs neighbouring arms into one and does little better than chance. The 0.1-quantile candidate resolves them. On
    the two-moons data, whose classes differ at the scale of a typical distance, the same procedure gives $1.000$,

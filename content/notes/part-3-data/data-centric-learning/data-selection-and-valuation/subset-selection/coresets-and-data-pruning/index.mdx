@@ -25,7 +25,7 @@ Modern machine learning assumes that more data monotonically improves performanc
 datasets incurs massive compute costs, carbon emissions, and latency. Furthermore, large datasets contain extreme
 redundancy: millions of examples contribute near-zero gradient signal because the model learns them in early epochs.
 Pruning or distilling datasets concentrates gradient energy on informative boundary points, accelerates hyperparameter
-searches, and can even beat empirical neural scaling laws
+searches, and can even beat empirical <NoteLink to="neural-scaling-laws">neural scaling laws</NoteLink>
 <Cite id="mirzasoleiman2020craig, sorscher2022pruning, wang2018distillation" />.
 
 <CoresetsAndDataPruningVisualizer />
@@ -39,8 +39,9 @@ approximates the performance of a model trained on the complete dataset.
 
 Let $\mathcal{D} = \{\mathbf{z}_1, \dots, \mathbf{z}_N\}$ denote a training dataset of $N$ instances, where
 $\mathbf{z}_i = (\mathbf{x}_i, y_i)$. Let $\ell(\mathbf{w}; \mathbf{z})$ be a loss function parameterized by weights
-$\mathbf{w} \in \mathcal{W}$. A subset $\mathcal{S} \subset \mathcal{D}$ with non-negative sample weights
-$\boldsymbol{\gamma} = \{\gamma_j \ge 0\}_{j \in \mathcal{S}}$ is an **$\epsilon$-coreset** if:
+$\mathbf{w} \in \mathcal{W}$. A subset $\mathcal{S} \subset \mathcal{D}$ with non-negative
+<NoteLink to="sample-weights">sample weights</NoteLink> $\boldsymbol{\gamma} = \{\gamma_j \ge 0\}_{j \in \mathcal{S}}$
+is an **$\epsilon$-coreset** if:
 
 $$
 \forall \mathbf{w} \in \mathcal{W}, \quad \left| \sum_{i \in \mathcal{D}} \ell(\mathbf{w}; \mathbf{z}_i) - \sum_{j \in \mathcal{S}} \gamma_j \ell(\mathbf{w}; \mathbf{z}_j) \right| \le \epsilon \sum_{i \in \mathcal{D}} \ell(\mathbf{w}; \mathbf{z}_i)
@@ -109,7 +110,7 @@ Identifying which examples to prune depends on the data regime:
    $\mathbb{E}[\|\mathbf{p}(\mathbf{x}) - \mathbf{y}\|_2]$ measured after just $t = 5\text{--}10$ epochs of early
    training predicts which examples are essential. Examples with lowest EL2N can be pruned aggressively.
 2. **Self-supervised margin**: Computing the distance to the $k$-nearest cluster centroid in pre-trained foundation
-   embedding space (e.g. CLIP or DINO). High-density points inside clusters are pruned as redundant.
+   embedding space (e.g. <Gloss name="clip" /> or DINO). High-density points inside clusters are pruned as redundant.
 3. **Data abundance regime vs data scarcity regime**:
    - In **data-abundant regimes**, the model has sufficient capacity to learn class manifolds; pruning easy,
      high-density examples accelerates convergence and prevents memorization of redundant features.
@@ -118,7 +119,8 @@ Identifying which examples to prune depends on the data regime:
 
 ## Dataset distillation
 
-Tongzhou Wang et al. proposed **Dataset Distillation**: synthesizing a tiny set of synthetic data points
+Tongzhou Wang et al. proposed **Dataset Distillation**: synthesizing a tiny set of
+<NoteLink to="synthetic-data">synthetic data</NoteLink> points
 $\mathcal{S} = \{(\tilde{\mathbf{x}}_k, \tilde{y}_k)\}_{k=1}^K$ ($K \ll N$, e.g. 1, 10, or 50 images per class) such
 that a network trained on $\mathcal{S}$ achieves performance comparable to training on the full corpus $\mathcal{D}$
 <Cite id="wang2018distillation" />.
@@ -141,8 +143,8 @@ that a network trained on $\mathcal{S}$ achieves performance comparable to train
    batches across hidden layers, avoiding expensive unrolled gradient loops.
 
 Dataset distillation compresses complex visual datasets by factors of $100\times\text{--}1000\times$. For instance,
-50,000 CIFAR-10 training images are condensed into just 100 synthetic prototypes (10 per class) while preserving
-$> 65\%$ top-1 classification accuracy <Cite id="wang2018distillation" />.
+50,000 <Gloss name="cifar-10" /> training images are condensed into just 100 synthetic prototypes (10 per class) while
+preserving $> 65\%$ top-1 classification accuracy <Cite id="wang2018distillation" />.
 
 ## Pitfalls
 
@@ -151,10 +153,11 @@ $> 65\%$ top-1 classification accuracy <Cite id="wang2018distillation" />.
    centers.
 2. **Disproportionate minority slice purging**: Pruning data based solely on cluster density or gradient norms
    disproportionately eliminates small, high-stakes demographic or clinical sub-slices whose natural prevalence is low.
-3. **Architectural lock-in of distilled prototypes**: Synthetic distillation exemplars optimized for a ResNet
-   architecture often fail to generalize when used to train a Vision Transformer or Multi-Layer Perceptron.
+3. **Architectural lock-in of distilled prototypes**: Synthetic distillation exemplars optimized for a
+   <Gloss name="resnet" /> architecture often fail to generalize when used to train a <Gloss name="vit">Vision
+   Transformer</Gloss> or Multi-Layer Perceptron.
 4. **Metric calculation overhead**: Calculating expensive pruning scores (e.g. running multiple ensemble models for EL2N
-   or full pairwise kernel matrices for facility location) can consume more FLOPs than standard full-dataset training if
-   not amortized across repeated hyperparameter searches.
+   or full pairwise kernel matrices for facility location) can consume more <Gloss name="flop" plural /> than standard
+   full-dataset training if not amortized across repeated hyperparameter searches.
 5. **Overfitting on distilled pixels**: Distilled synthetic images often contain high-frequency adversarial patterns
    that trick the specific loss function into rapid convergence without imparting robust, invariant semantic features.

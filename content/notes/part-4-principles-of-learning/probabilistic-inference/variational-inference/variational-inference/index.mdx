@@ -140,8 +140,8 @@ The reverse fit describes one mode well and says nothing about the other. It rep
 - **Underestimated uncertainty.** Reverse KL shrinks $q$ into the posterior. Mean-field approximations of correlated
   posteriors underestimate marginal variances; the <NoteLink to="mean-field-variational-inference">mean-field
   note</NoteLink> shows that each factor's variance is the conditional, not the marginal, variance.
-- **Bias does not vanish.** Unlike MCMC, more computation does not remove the error. The approximation error is fixed
-  by the family.
+- **Bias does not vanish.** Unlike MCMC, more computation does not remove the error. The
+  approximation error is fixed by the family.
 - **The ELBO is not the evidence.** Comparing models by their ELBOs compares lower bounds whose gaps differ.
 - **Local optima.** The ELBO is non-convex in general. Different initialisations can converge to different modes, as
   in the worked example.

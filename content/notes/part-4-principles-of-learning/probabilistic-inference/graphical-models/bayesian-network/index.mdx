@@ -152,14 +152,13 @@ a priori, but they are dependent given $A$, as the collider analysis predicts.
 ## Inference
 
 Inference in a Bayesian network means computing a conditional such as $p(B \mid A = 1)$: sum the joint over the
-unobserved variables that are not queried, then normalise. Exact inference is NP-hard in general
-<Cite id="cooper1990" />. Its cost is governed by the structure of the graph. For graphs whose moral graph is a tree,
-<NoteLink to="belief-propagation">belief propagation</NoteLink> computes every marginal in linear time;
+unobserved variables that are not queried, then normalise. <NoteLink to="exact-inference">Exact inference</NoteLink> is
+NP-hard in general <Cite id="cooper1990" />. Its cost is governed by the structure of the graph. For graphs whose moral
+graph is a tree, <NoteLink to="belief-propagation">belief propagation</NoteLink> computes every marginal in linear time;
 <NoteLink to="variable-elimination">variable elimination</NoteLink> and the
 <NoteLink to="junction-tree-algorithm">junction tree algorithm</NoteLink> handle general graphs at a cost exponential in
-their treewidth. Approximate methods include
-<NoteLink to="markov-chain-monte-carlo">Markov chain Monte Carlo</NoteLink> and
-<NoteLink to="variational-inference">variational inference</NoteLink>.
+their treewidth. Approximate methods include <NoteLink to="markov-chain-monte-carlo">Markov chain Monte Carlo</NoteLink>
+and <NoteLink to="variational-inference">variational inference</NoteLink>.
 
 Familiar models are Bayesian networks. <NoteLink to="naive-bayes">Naive Bayes</NoteLink> is a fork with the class as the
 common parent of every feature, and <NoteLink to="tree-augmented-naive-bayes">tree-augmented naive Bayes</NoteLink> adds

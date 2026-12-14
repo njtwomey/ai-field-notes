@@ -98,7 +98,7 @@ zero almost everywhere. Hamiltonian networks use $\tanh$ or softplus.
 
 When the data are trajectories without derivatives, the loss can compare a rollout of the model with the next observed
 state, with gradients taken through the solver as for any neural ODE. Symplectic <Gloss name="rnn">recurrent neural
-networks</Gloss> train this way through a leapfrog integrator, over
+networks</Gloss> train this way through a <NoteLink to="hamiltonian-monte-carlo">leapfrog integrator</NoteLink>, over
 several steps, and also optimise the initial state of each trajectory, which makes them reliable on noisy data
 <Cite id="chen2020srnn" />.
 
@@ -135,7 +135,7 @@ $$
 $$
 
 is symplectic for every $H$ and conserves any quadratic energy exactly. Each of its steps solves a small nonlinear
-equation by Newton's method. Some models make the network separable,
+equation by <NoteLink to="newtons-method">Newton's method</NoteLink>. Some models make the network separable,
 $H_{\thetavec} = T_{\thetavec}(\pvec) + V_{\thetavec}(\qvec)$, so that leapfrog applies.
 <NoteLink to="symplectic-integrators-and-energy-drift">Symplectic integrators and energy drift</NoteLink> derives the
 shadow energy for a Kepler orbit.

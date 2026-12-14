@@ -32,7 +32,7 @@ Training objectives often contain an expectation over a distribution that depend
 <Gloss name="elbo">evidence lower bound</Gloss> of a <Gloss name="vae">variational autoencoder</Gloss> is an example:
 its expectation is over the encoder's distribution $q_{\phivec}(\zvec \mid \xvec)$. The expectation has no closed form,
 so it is estimated by sampling. A sample $\zvec \sim q_{\phivec}$ is a random number, not a function of $\phivec$, so
-automatic differentiation cannot pass a gradient through it.
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> cannot pass a gradient through it.
 
 ## Mechanism
 
@@ -43,7 +43,7 @@ z \sim \Gauss(\mu, \sigma^2) \quad\Longleftrightarrow\quad z = \mu + \sigma\epsi
 $$
 
 The sample is now a deterministic, differentiable function of $\mu$ and $\sigma$, with $\epsilon$ held fixed. The
-chain rule gives
+<NoteLink to="derivative">chain rule</NoteLink> gives
 
 $$
 \frac{\partial f(z)}{\partial \mu} = f'(z), \qquad \frac{\partial f(z)}{\partial \sigma} = f'(z)\, \epsilon.

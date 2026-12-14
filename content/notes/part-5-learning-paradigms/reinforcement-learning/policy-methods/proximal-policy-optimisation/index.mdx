@@ -169,5 +169,5 @@ $0.109$, and it keeps growing with every epoch on the same single sample.
   clip.
 - **Too many epochs or too large a learning rate.** The clip weakens the drift but does not stop it. Watch the clip
   fraction and the KL estimate, and stop the epochs early when the divergence passes a target.
-- **Entropy collapse.** Without the entropy bonus the policy can become nearly
+- **<Gloss name="entropy-collapse">Entropy collapse</Gloss>.** Without the entropy bonus the policy can become nearly
   deterministic early, and the clip then blocks the large ratio changes needed to recover.

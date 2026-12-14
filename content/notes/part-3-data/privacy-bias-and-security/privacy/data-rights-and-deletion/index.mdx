@@ -21,9 +21,10 @@ points from databases and eliminate their statistical influence from deployed ma
 </Definition>
 
 Machine learning models act as lossy, parametric representations of their training corpora. Consequently, removing a
-record from an operational datastore, feature store, or data lakehouse does not expunge the learned correlations,
-gradient updates, or memorized tokens encoded within the model weights. Fulfilling modern privacy rights and regulatory
-obligations necessitates managing data lifecycles from lawful ingestion to algorithmic erasure.
+record from an operational datastore, <NoteLink to="feature-stores">feature store</NoteLink>, or data lakehouse does not
+expunge the learned correlations, gradient updates, or memorized tokens encoded within the model weights. Fulfilling
+modern privacy rights and regulatory obligations necessitates managing data lifecycles from lawful ingestion to
+algorithmic erasure.
 
 <DataRightsUnlearningVisualizer />
 
@@ -53,9 +54,10 @@ intellectual property licences:
 
 ## Retention
 
-The principle of storage limitation (GDPR Art. 5(1)(e)) dictates that personal data must not be stored in identifiable
-form longer than necessary for the explicit purposes for which it was collected. In machine learning infrastructure,
-retention requires continuous policy enforcement across multiple storage tiers:
+The principle of storage limitation (GDPR Art. 5(1)(e)) dictates that
+<NoteLink to="personal-data-and-identifiability">personal data</NoteLink> must not be stored in identifiable form longer
+than necessary for the explicit purposes for which it was collected. In machine learning infrastructure, retention
+requires continuous policy enforcement across multiple storage tiers:
 
 | Storage Tier | Target Artifacts | Typical Retention TTL | Policy Enforcement Mechanism |
 | :--- | :--- | :--- | :--- |
@@ -65,8 +67,8 @@ retention requires continuous policy enforcement across multiple storage tiers:
 | **Trained Model Weights** | Checkpoint parameters $\boldsymbol{\theta}$ | Model lifecycle | Selective unlearning or scheduled retraining |
 
 - **Feature store time-to-live (TTL):** Modern feature stores (such as Feast or Hopsworks) associate sliding-window TTLs
-  with entity features. Stale user attributes automatically age out and are purged from online key-value tables and
-  offline parquet lakehouse stores.
+  with <NoteLink to="relational-feature-aggregation">entity features</NoteLink>. Stale user attributes automatically age
+  out and are purged from online key-value tables and offline parquet lakehouse stores.
 - **Lineage and reproducibility:** Retention purges create a tension with model reproducibility: if historical training
   snapshots are deleted to satisfy retention policies, exact weight replication from raw data becomes impossible unless
   intermediate deterministic hashes and cryptographic provenance logs are preserved.
@@ -82,10 +84,11 @@ complete deletion of their personal records. In machine learning, this creates t
    Regulatory bodies (notably the US Federal Trade Commission, FTC) have issued **algorithmic disgorgement** orders
    against companies (e.g., Cambridge Analytica, Everalbum, Kurbo/Weight Watchers), compelling them to destroy not only
    illicitly gathered data, but also all machine learning models and algorithms trained on that data.
-3. **Membership leakage:** If a model memorizes sensitive points, an adversary can execute Membership Inference Attacks
-   (MIAs) to verify whether target record $(x_i, y_i)$ was included in the training set $D_{\text{train}}$. Merely
-   deleting the record from the database while keeping $\theta$ intact leaves the subject vulnerable to membership
-   extraction, failing substantive privacy protection.
+3. **Membership leakage:** If a model memorizes sensitive points, an adversary can execute
+   <NoteLink to="membership-inference">Membership Inference Attacks</NoteLink> (MIAs) to verify whether target record
+   $(x_i, y_i)$ was included in the training set $D_{\text{train}}$. Merely deleting the record from the database while
+   keeping $\theta$ intact leaves the subject vulnerable to membership extraction, failing substantive privacy
+   protection.
 
 ## Machine unlearning
 
@@ -103,8 +106,8 @@ Formally, let $\mathcal{A}$ be a training algorithm mapping a dataset to a distr
   D_{\text{KL}}\!\left(P(\theta^*) \,\parallel\, P(\mathcal{A}(D_{\text{retain}}))\right) = 0
   $$
 - **Approximate $(\epsilon, \delta)$-unlearning:** Bounds the divergence between $\theta^*$ and
-  $\mathcal{A}(D_{\text{retain}})$ by privacy parameters $\epsilon$ and $\delta$, mirroring differential privacy
-  definitions.
+  $\mathcal{A}(D_{\text{retain}})$ by privacy parameters $\epsilon$ and $\delta$, mirroring
+  <Gloss name="differential-privacy">differential privacy</Gloss> definitions.
 
 ### SISA: Sharded, Isolated, Sliced, Aggregated
 
@@ -127,9 +130,9 @@ retraining efficient:
 
 ### Influence scrubbing and gradient approximations
 
-For smooth loss functions $\ell(z; \theta)$, second-order Taylor approximations and influence functions
-<Cite id="koh2017" /> estimate parameter displacement without retraining. The parameter shift induced by upweighting
-point $z$ by small $\epsilon$ is:
+For smooth <NoteLink to="loss-functions">loss functions</NoteLink> $\ell(z; \theta)$, second-order Taylor approximations
+and <NoteLink to="data-valuation">influence functions</NoteLink> <Cite id="koh2017" /> estimate parameter displacement
+without retraining. The parameter shift induced by upweighting point $z$ by small $\epsilon$ is:
 
 $$
 \frac{d\theta^*}{d\epsilon}\Big|_{\epsilon=0} = - H_{\theta}^{-1} \nabla_\theta \ell(z; \theta^*)
@@ -143,8 +146,8 @@ $$
 $$
 
 While influence scrubbing runs in seconds, computing or inverting large Hessians requires stochastic approximations
-(e.g., LiSSA or Fisher information diagonals), and non-convex neural landscapes cause approximation errors to accumulate
-over sequential deletion requests.
+(e.g., LiSSA or <Gloss name="fisher-information">Fisher information</Gloss> diagonals), and non-convex neural landscapes
+cause approximation errors to accumulate over sequential deletion requests.
 
 ## Pitfalls
 

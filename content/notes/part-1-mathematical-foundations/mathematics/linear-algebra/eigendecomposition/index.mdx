@@ -183,8 +183,9 @@ the eigenvalues are distinct. That is a shorter dependent list, a contradiction.
   when $\abs{\lambda_1} > \abs{\lambda_2}$, at a rate set by $\abs{\lambda_2 / \lambda_1}$. PageRank is power iteration
   on a link matrix.
 - **Stability of linear dynamics.** $\xvec_{t+1} = \Amat\xvec_t$ converges to zero from every start exactly when the
-  spectral radius $\max_i \abs{\lambda_i}$ is below 1. The same quantity governs exploding and vanishing gradients in
-  linear recurrent networks.
+  spectral radius $\max_i \abs{\lambda_i}$ is below 1. The same quantity governs exploding and vanishing
+  <NoteLink to="gradient">gradients</NoteLink> in linear <NoteLink to="recurrent-networks">recurrent
+  networks</NoteLink>.
 - **Optimisation.** The eigenvalues of the <NoteLink to="hessian">Hessian</NoteLink> set the curvature in each
   direction. Their ratio, the <NoteLink to="condition-number">condition number</NoteLink>, limits the step size and
   speed of <NoteLink to="gradient-descent">gradient descent</NoteLink>.

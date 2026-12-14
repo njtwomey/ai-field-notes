@@ -45,10 +45,10 @@ interests together in pin space <Cite id="pal2020pinnersage" />.
 ## Step 1: Ward clustering
 
 <NoteLink to="hierarchical-clustering">Ward's method</NoteLink> starts with every pin as its own cluster and repeatedly
-merges the pair of clusters whose merge increases the within-cluster sum of squares least <Cite id="ward1963" />. The
-<NoteLink to="choosing-the-number-of-clusters">number of clusters</NoteLink> is not fixed. It follows from the threshold
-$\alpha$ on the merge distance, so a light user may get 3 to 5 clusters and a heavy user 75 to 100
-<Cite id="pal2020pinnersage" />.
+merges the pair of clusters whose merge increases the <NoteLink to="k-means">within-cluster sum of squares</NoteLink>
+least <Cite id="ward1963" />. The <NoteLink to="choosing-the-number-of-clusters">number of clusters</NoteLink> is not
+fixed. It follows from the threshold $\alpha$ on the merge distance, so a light user may get 3 to 5 clusters and a heavy
+user 75 to 100 <Cite id="pal2020pinnersage" />.
 
 **The merge cost.** Let cluster $A$ have $n_A$ members and centroid $\avec$, and cluster $B$ have $n_B$ members and
 centroid $\bvec$. Write $\mathrm{ESS}(C) = \sum_{\xvec \in C} \norm{\xvec - \cvec_C}^2$ for the sum of squared distances
@@ -113,8 +113,9 @@ threshold. As written, the procedure returns only merged clusters, so a pin whos
 belongs to none of them.
 
 **Cost.** PinnerSage finds merges with a stack: it follows each cluster to its nearest neighbour until two clusters are
-each other's nearest neighbours, then merges them. This is the nearest-neighbour-chain scheme, valid for Ward's method,
-and it runs in $O(m^2)$ time for $m$ action pins <Cite id="pal2020pinnersage" /> <Cite id="mullner2011" />.
+each other's <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, then merges them. This is the
+nearest-neighbour-chain scheme, valid for Ward's method, and it runs in $O(m^2)$ time for $m$ action pins
+<Cite id="pal2020pinnersage" /> <Cite id="mullner2011" />.
 
 ## Step 2: medoids
 

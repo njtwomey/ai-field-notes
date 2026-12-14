@@ -17,13 +17,13 @@ import { VectorAndRasterVisualizer } from './VectorAndRasterVisualizer'
 **Vector and raster data** constitute the two dual data models of geographic information systems (GIS). **Vector data**
 represents discrete geographic phenomena as coordinate-defined geometric primitives (points, lines, polygons) with
 attached tabular attributes, whereas **raster data** represents continuous or categorical fields as regular tessellated
-pixel grids $\mathbf{I} \in \mathbb{R}^{H \times W \times C}$ mapped to physical space via an affine geotransform
-<Cite id="snyder1987" />.
+<NoteLink to="digital-images">pixel grids</NoteLink> $\mathbf{I} \in \mathbb{R}^{H \times W \times C}$ mapped to
+physical space via an affine geotransform <Cite id="snyder1987" />.
 </Definition>
 
-Bridging the gap between continuous satellite imagery and discrete tabular administrative records requires
-transformations: spatial joins via geometric predicates, scanline rasterisation of vector geometries, and zonal
-statistics summarizing raster values within polygonal boundaries.
+Bridging the gap between continuous <NoteLink to="remote-sensing-imagery">satellite imagery</NoteLink> and discrete
+tabular administrative records requires transformations: spatial joins via geometric predicates, scanline rasterisation
+of vector geometries, and zonal statistics summarizing raster values within polygonal boundaries.
 
 <VectorAndRasterVisualizer client:load />
 
@@ -42,12 +42,12 @@ The Open Geospatial Consortium (OGC) Simple Features Access standard formalizes 
 ### Storage Formats
 
 Vector geometries are serialized in structured exchange standards:
-- **GeoJSON**: Text-based JSON serialization based on WGS84 coordinates. Human-readable but inefficient for large
-  datasets ($> 100\text{ MB}$).
+- **GeoJSON**: Text-based <Gloss name="json" /> serialization based on WGS84 coordinates. Human-readable but inefficient
+  for large datasets ($> 100\text{ MB}$).
 - **Shapefile (ESRI)**: Legacy multi-file format (`.shp`, `.shx`, `.dbf`, `.prj`) limited to $2\text{ GB}$ file sizes,
   10-character field names, and no native datetime types.
-- **GeoPackage (`.gpkg`)**: Modern open SQLite-based container supporting spatial indexing, vector features, and raster
-  tiles with full ACID compliance.
+- **GeoPackage (`.gpkg`)**: Modern open SQLite-based container supporting <NoteLink to="spatial-features">spatial
+  indexing</NoteLink>, vector features, and raster tiles with full ACID compliance.
 - **FlatGeobuf / GeoParquet**: Cloud-native columnar formats supporting HTTP range requests and spatial filtering
   without full file downloads.
 
@@ -113,7 +113,8 @@ An **R-tree** (or packed STRtree) groups geometric bounding boxes into a hierarc
 
 ## Rasterisation and Zonal Statistics
 
-Transferring data across modalities is a cornerstone of spatial feature engineering:
+Transferring data across modalities is a cornerstone of spatial <NoteLink to="feature-engineering">feature
+engineering</NoteLink>:
 
 | Inter-Modality Operation | Input Domain | Computational Mechanism | Generated Output |
 | :--- | :--- | :--- | :--- |
