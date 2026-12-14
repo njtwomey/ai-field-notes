@@ -70,7 +70,12 @@ export function PrototypeSteps() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'half-step', limits: [-0.5, Math.max(1, states.length - 0.5)] },
+          x: {
+            label: 'half-step',
+            limits: [-0.5, Math.max(1, states.length - 0.5)],
+            ticks: { interval: 1 },
+            format: (v: number) => (Number.isInteger(v) ? String(v) : ''),
+          },
           y: { label: 'cost', limits: [0, 1.1 * Math.max(...ys, 1)] },
         },
       )

@@ -37,6 +37,8 @@ import {
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
 const SITES = ['chess.com (Glicko-1)', 'Lichess (Glicko-2)', 'FIDE (Elo)'] as const
+/** Legend names of the top row, whose third-width panels have no room for the systems' names. */
+const SHORT = ['chess.com', 'Lichess', 'FIDE'] as const
 
 type Start = 'declared' | '400' | '800' | '1200' | '1600'
 const START_OPTIONS: { value: Start; label: string }[] = [
@@ -216,7 +218,8 @@ export function ChessSitesExplorer() {
         Number.isFinite(s.sd[0])
           ? [
               {
-                name: `${SITES[i]} ± 2 RD`,
+                // The band shares its curve's name, so the two make one legend entry.
+                name: SHORT[i],
                 x: s.x,
                 lower: s.mean.map((v, r) => v - 2 * s.sd[r]),
                 upper: s.mean.map((v, r) => v + 2 * s.sd[r]),
@@ -227,10 +230,10 @@ export function ChessSitesExplorer() {
           : [],
       )
       return cartesian(
-        [band(bands), lines(series.map((s, i): Curve => ({ name: SITES[i], x: s.x, y: s.mean, colour: slots[i] })))],
+        [band(bands), lines(series.map((s, i): Curve => ({ name: SHORT[i], x: s.x, y: s.mean, colour: slots[i] })))],
         {
           figure: fig,
-          title: `player ${focus}: trajectory & RD bands`,
+          title: `player ${focus}, ± 2 RD`,
           x: { label: 'games played', limits: [0, maxGames] },
           y: { label: 'rating', limits: [200, 2800] },
         },
@@ -242,7 +245,7 @@ export function ChessSitesExplorer() {
   const buildDistribution = useCallback(
     (fig: Figure) =>
       cartesian(
-        now.map((r, i) => histogram(inBins(r), { bins: EDGES, name: SITES[i], colour: slots[i], opacity: 0.4 })),
+        now.map((r, i) => histogram(inBins(r), { bins: EDGES, name: SHORT[i], colour: slots[i], opacity: 0.4 })),
         {
           figure: fig,
           title: `ratings on day ${effectiveDay}`,
@@ -259,7 +262,7 @@ export function ChessSitesExplorer() {
         [
           lines([
             {
-              name: 'equal ratings (y = x)',
+              name: '$y = x$',
               x: [200, 2800],
               y: [200, 2800],
               colour: tk.muted,
@@ -268,9 +271,9 @@ export function ChessSitesExplorer() {
             },
           ]),
           points([
-            { name: SITES[1], x: Array.from(now[0]), y: Array.from(now[1]), colour: tk.tab1, size: 4 },
+            { name: SHORT[1], x: Array.from(now[0]), y: Array.from(now[1]), colour: tk.tab1, size: 4 },
             {
-              name: SITES[2],
+              name: SHORT[2],
               x: Array.from(now[0]).filter((_, p) => Number.isFinite(now[2][p])),
               y: Array.from(now[2]).filter(Number.isFinite),
               colour: tk.tab2,
@@ -279,14 +282,14 @@ export function ChessSitesExplorer() {
           ]),
           lines([
             {
-              name: 'Lichess linear fit',
+              name: SHORT[1],
               x: [200, 2800],
               y: [maps[0].intercept + 200 * maps[0].slope, maps[0].intercept + 2800 * maps[0].slope],
               colour: tk.tab1,
               width: 1,
             },
             {
-              name: 'FIDE linear fit',
+              name: SHORT[2],
               x: [200, 2800],
               y: [maps[1].intercept + 200 * maps[1].slope, maps[1].intercept + 2800 * maps[1].slope],
               colour: tk.tab2,
@@ -306,7 +309,7 @@ export function ChessSitesExplorer() {
         ],
         {
           figure: fig,
-          title: 'ratings compared against chess.com',
+          title: 'against chess.com',
           x: { label: 'chess.com rating (Glicko-1)', limits: [200, 2800] },
           y: { label: 'Lichess / FIDE rating', limits: [200, 2800] },
         },
@@ -513,7 +516,7 @@ export function ChessSitesExplorer() {
       }
       caption={
         view === 'trajectories'
-          ? `One population of ${players} players with latent skills ~ N(0, ${spread}²) plays ${perDay} games daily under Bradley–Terry probabilities. Left: the focal player's rating trajectory with ±2 RD credible intervals for Glicko-1 and Glicko-2; FIDE Elo enters after 5 unrated games. Middle: rating distributions across the pool on day ${effectiveDay}. Right: player ratings on Lichess and FIDE plotted against chess.com, with linear calibration lines. Because Lichess anchors newcomers at 1500 ± 500 whereas chess.com uses self-declared starting tiers (average ~1200), ratings remain shifted by ~250–300 points while ranking order is preserved.`
+          ? `One population of ${players} players with latent skills ~ N(0, ${spread}²) plays ${perDay} games daily under Bradley–Terry probabilities; chess.com rates them with Glicko-1, Lichess with Glicko-2 and FIDE with Elo. Left: the focal player's rating trajectory with ±2 RD credible intervals for Glicko-1 and Glicko-2; FIDE Elo enters after 5 unrated games. Middle: rating distributions across the pool on day ${effectiveDay}. Right: player ratings on Lichess and FIDE plotted against chess.com, with linear calibration lines. Because Lichess anchors newcomers at 1500 ± 500 whereas chess.com uses self-declared starting tiers (average ~1200), ratings remain shifted by ~250–300 points while ranking order is preserved.`
           : `Uncertainty dynamics: Left: rating deviation (RD) decay as games accumulate. Chess.com starts at RD 350 and drifts by c = ${cDrift}/day; Lichess starts at RD 500 and updates volatility τ = 0.75 across rating periods. The dashed line at RD 110 marks the provisional cutoff on Lichess. Right: histogram of games required before each player's rating settles within ±${tolerance} points of its true asymptote for ${hold} consecutive days.`
       }
     >

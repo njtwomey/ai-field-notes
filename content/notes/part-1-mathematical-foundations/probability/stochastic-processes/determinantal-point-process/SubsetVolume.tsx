@@ -56,8 +56,8 @@ export function SubsetVolume() {
       cartesian(vectorLayers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'feature 1', limits: [-1.6, 1.6] },
-        y: { label: 'feature 2', limits: [-1.6, 1.6] },
+        x: { label: 'feature 1', limits: [-2.2, 2.2] },
+        y: { label: 'feature 2', limits: [-2.2, 2.2] },
       }),
     [vectorLayers],
   )

@@ -5,6 +5,7 @@
  * policy arrows.
  */
 import { heatmap, type Layer, lines, points, polygons, type RampSpec, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import type { Tokens } from 'omai-render/theme'
 import { MOVES } from './gridworld'
 
@@ -24,6 +25,14 @@ export type GridDraw = {
   readonly pathColour?: string
   /** One action per cell, drawn as an arrow (−1: none). */
   readonly arrows?: ArrayLike<number>
+}
+
+/**
+ * The figure of a grid chart drawn with {@link gridAxes}: hidden axes keep the figure's axis padding, so the left,
+ * right and bottom padding go to the grid (the top keeps room for a colour-bar label).
+ */
+export function gridFigure(fig: Figure): Figure {
+  return { ...fig, padding: { ...fig.padding, left: 4, right: 0, bottom: 4 } }
 }
 
 /** The axis options of a grid chart: one unit per cell, no ticks. */

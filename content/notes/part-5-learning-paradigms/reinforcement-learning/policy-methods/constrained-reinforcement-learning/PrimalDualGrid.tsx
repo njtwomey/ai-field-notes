@@ -98,7 +98,7 @@ export function PrimalDualGrid() {
             smooth: 'cells',
             ramp: palette.sequential,
             range: [0, VISITS],
-            label: 'discounted visits (capped at 1.5)',
+            label: 'visits',
           }),
           annotations({
             regions: HAZARDS.map((h) => ({
@@ -123,6 +123,7 @@ export function PrimalDualGrid() {
         {
           figure: fig,
           aspect: 'equal',
+          adjustable: 'box',
           x: { label: 'column', limits: [-0.5, COLS - 0.5] },
           y: { label: 'row', limits: [-0.5, ROWS - 0.5] },
         },
@@ -228,7 +229,7 @@ export function PrimalDualGrid() {
       width="fill"
       height="auto"
       title="Primal-dual policy optimisation on a gridworld with a hazard wall"
-      caption="A 5 × 3 grid: the agent starts bottom left and earns 1 on reaching the goal bottom right (discount 0.9); each move slips sideways with probability 0.1; each step that lands on a red hazard cell costs 1. The short route crosses the hazard in 4 moves, the safe route climbs over the wall in 8. Each iteration evaluates the policy exactly, multiplies its action probabilities by the exponentiated Lagrangian advantage of $r - \lambda c$, and raises $\lambda$ when the cost exceeds the limit. Top left: the policy's expected move in each cell (arrows) and its discounted visits (shading) at the iteration shown; step through with the player. Drag the horizontal line on the cost chart to set the limit $d$. The dotted lines are the constrained optimum from the linear program. For limits between about 0.01 and 0.96 it randomises between two actions in one cell; at the default limit of 0.4 that cell is the start, where it goes up with probability 0.6 and right with probability 0.4. The iterates oscillate around the limit, and the averaged policy (dashed) converges towards it."
+      caption="A 5 × 3 grid: the agent starts bottom left and earns 1 on reaching the goal bottom right (discount 0.9); each move slips sideways with probability 0.1; each step that lands on a red hazard cell costs 1. The short route crosses the hazard in 4 moves, the safe route climbs over the wall in 8. Each iteration evaluates the policy exactly, multiplies its action probabilities by the exponentiated Lagrangian advantage of $r - \lambda c$, and raises $\lambda$ when the cost exceeds the limit. Top left: the policy's expected move in each cell (arrows) and its discounted visits (shading, capped at 1.5) at the iteration shown; step through with the player. Drag the horizontal line on the cost chart to set the limit $d$. The dotted lines are the constrained optimum from the linear program. For limits between about 0.01 and 0.96 it randomises between two actions in one cell; at the default limit of 0.4 that cell is the start, where it goes up with probability 0.6 and right with probability 0.4. The iterates oscillate around the limit, and the averaged policy (dashed) converges towards it."
       playback={playback}
       controls={
         <>
@@ -286,8 +287,9 @@ export function PrimalDualGrid() {
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <ResponsiveChart aspect={1.4} build={buildGrid} />
+        <ResponsiveChart className="min-w-0" aspect={1.4} build={buildGrid} />
         <ResponsiveChart
+          className="min-w-0"
           aspect={1.4}
           build={buildCost}
           overlay={
@@ -303,8 +305,8 @@ export function PrimalDualGrid() {
             />
           }
         />
-        <ResponsiveChart aspect={1.4} build={buildReward} />
-        <ResponsiveChart aspect={1.4} build={buildLambda} />
+        <ResponsiveChart className="min-w-0" aspect={1.4} build={buildReward} />
+        <ResponsiveChart className="min-w-0" aspect={1.4} build={buildLambda} />
       </div>
     </FigureFrame>
   )

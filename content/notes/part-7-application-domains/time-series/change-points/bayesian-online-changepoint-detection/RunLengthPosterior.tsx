@@ -614,7 +614,7 @@ export function RunLengthPosterior() {
             build={buildSeries}
             overlay={timeTools}
           />
-          <ResponsiveChart className="min-w-0" aspect={144 / 240} narrowAspect={1.6} build={buildPredictive} />
+          <ResponsiveChart className="min-w-0" aspect={144 / 240} build={buildPredictive} />
         </div>
         <div className="grid gap-2 md:grid-cols-[4fr_1fr]">
           <ResponsiveChart
@@ -624,7 +624,7 @@ export function RunLengthPosterior() {
             build={buildRuns}
             overlay={timeTools}
           />
-          <ResponsiveChart className="min-w-0" aspect={144 / 300} narrowAspect={1.6} build={buildColumn} />
+          <ResponsiveChart className="min-w-0" aspect={144 / 300} build={buildColumn} />
         </div>
       </div>
     </FigureFrame>

@@ -32,8 +32,9 @@ const INITIAL: V2[] = [
   [0.8, -0.3],
 ]
 const LABELS = [1, 1, 1, -1, -1, -1, -1]
-const W1 = grid(-3, 5, 49)
-const W2 = grid(-3, 6, 55)
+// The prior's 2-sd circle (radius 4 about the origin) fits inside the weight panel.
+const W1 = grid(-4.5, 5.5, 61)
+const W2 = grid(-4.5, 6, 64)
 const XG = grid(-3, 3, 41)
 const CHOICES = INITIAL.map((_, i) => ({ value: String(i), label: `${i + 1}` }))
 const UPDATES = INITIAL.length * SWEEPS
@@ -68,7 +69,7 @@ export function ProbitEp() {
   const laEllipse = ellipse(r.laplace.mean, r.laplace.cov)
   // The shaded fields are memoised apart from the builds, so a drag repaints only what moved.
   const exactLayer = useMemo(
-    () => heatmap(r.exact, { x: W1, y: W2, ramp: palette.sequential, label: 'exact density (relative)' }),
+    () => heatmap(r.exact, { x: W1, y: W2, ramp: palette.sequential, range: [0, 1], label: 'density' }),
     [r.exact],
   )
   const probLayer = useMemo(
@@ -81,7 +82,7 @@ export function ProbitEp() {
           ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
           centre: 0.5,
           range: [0, 1],
-          label: 'p(y = +1)',
+          label: '$p(y = +1)$',
         },
       ),
     [current.mean, current.cov, t.mode],
@@ -113,7 +114,7 @@ export function ProbitEp() {
             { name: 'Laplace mean', x: [r.laplace.mean[0]], y: [r.laplace.mean[1]], colour: t.tab3 },
           ]),
         ],
-        { figure: fig, x: { label: 'w₁', limits: [-3, 5] }, y: { label: 'w₂', limits: [-3, 6] } },
+        { figure: fig, x: { label: '$w_1$', limits: [-4.5, 5.5] }, y: { label: '$w_2$', limits: [-4.5, 6] } },
       ),
     [exactLayer, epEllipse, laEllipse, current.mean, r.laplace.mean, t],
   )
@@ -137,7 +138,7 @@ export function ProbitEp() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: [-3, 3] }, y: { label: 'x₂', limits: [-3, 3] } },
+        { figure: fig, x: { label: '$x_1$', limits: [-3, 3] }, y: { label: '$x_2$', limits: [-3, 3] } },
       ),
     [probLayer, current.mean, r.laplace.mean, negatives, positives, t],
   )
@@ -146,7 +147,7 @@ export function ProbitEp() {
       width="fill"
       height="auto"
       title="EP for probit regression, site by site"
-      caption="Left: the exact posterior density of the weights (shaded), with the 2-sd ellipses and means of EP after the chosen number of site updates and of the Laplace approximation. Right: the data, EP's predictive probability of y = +1 (shaded, 0.5 in the middle of the scale) and both decision boundaries wᵀx = 0. Choose a point, then drag it on the right-hand chart (the ink marker) or flip its label."
+      caption="Left: the exact posterior density of the weights (shaded, relative to its peak), with the 2-sd ellipses and means of EP after the chosen number of site updates and of the Laplace approximation. Right: the data, EP's predictive probability of y = +1 (shaded, 0.5 in the middle of the scale) and both decision boundaries wᵀx = 0. Choose a point, then drag it on the right-hand chart (the ink marker) or flip its label."
       controls={
         <>
           <Select label="point to move" value={state.active} options={CHOICES} onChange={(v) => set({ active: v })} />

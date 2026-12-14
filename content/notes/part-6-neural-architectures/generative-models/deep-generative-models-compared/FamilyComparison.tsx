@@ -180,8 +180,9 @@ export function FamilyComparison() {
           <FamilyPanel key={family} family={family} input={input} onState={onState} />
         ))}
       </div>
-      <div className="mt-4 max-h-72 overflow-auto">
-        <table className="w-full text-xs">
+      {/* not-prose and the size on the wrapper: the note's prose table rule sets the table's own size (0.95em). */}
+      <div className="not-prose mt-4 overflow-x-auto font-sans text-xs">
+        <table className="w-full">
           <thead className="text-muted-foreground">
             <tr className="border-b">
               <th className="py-1 text-left font-normal">model</th>
@@ -202,7 +203,7 @@ export function FamilyComparison() {
                   <td className="py-1 font-sans">{run ? likelihoodLabel(family, run.likelihood) : '—'}</td>
                   <td className="py-1 text-right">{run && run.nll !== null ? formatNumber(run.nll) : '—'}</td>
                   <td className="py-1 text-right">{run ? String(run.passes) : '—'}</td>
-                  <td className="py-1 text-right">{run ? seconds(run.trainMs) : '—'}</td>
+                  <td className="py-1 text-right whitespace-nowrap">{run ? seconds(run.trainMs) : '—'}</td>
                   <td className="py-1 text-right">{run ? formatNumber(run.precision) : '—'}</td>
                   <td className="py-1 text-right">{run ? `${run.modes.hit} / ${run.modes.total}` : '—'}</td>
                 </tr>

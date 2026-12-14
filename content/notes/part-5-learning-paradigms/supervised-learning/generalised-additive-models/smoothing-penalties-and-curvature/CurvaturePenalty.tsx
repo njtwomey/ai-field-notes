@@ -86,7 +86,7 @@ export function PenaltyMatrix() {
           smooth: 'cells',
           ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
           range: [-1, 1],
-          label: '$S_{kl} / \\max|S|$',
+          colourBar: false,
         },
       ),
     [S, scale, idx, tk],
@@ -113,7 +113,10 @@ export function PenaltyMatrix() {
   const buildMatrix = useCallback(
     (fig: Figure) =>
       cartesian([surface, points([{ x: [k], y: [k], colour: tk.fg, symbol: 'diamond', size: 16 }])], {
-        figure: fig,
+        // A colour bar would take half of a third-width panel; the caption gives the scale. Tick labels are one digit.
+        figure: { ...fig, padding: { ...fig.padding, left: 36, right: 8 } },
+        aspect: 'equal',
+        adjustable: 'box',
         x: { label: '$l$', limits: [0.5, p + 0.5] },
         y: { label: '$k$', limits: [0.5, p + 0.5] },
       }),
@@ -125,7 +128,7 @@ export function PenaltyMatrix() {
       width="fill"
       height="auto"
       title="From basis functions to the penalty matrix"
-      caption="Eight cubic B-splines on equally spaced knots over [0, 1] (left), their $m$-th derivatives (centre) and the penalty matrix $S$ with entries $\int B_k^{(m)} B_l^{(m)} \, dx$, scaled by its largest entry (right). Drag the guide on the left chart, or use the slider, to pick a basis function. Each row of $S$ sums to zero because a constant has no derivative, and $S$ has rank $p - m$."
+      caption="Eight cubic B-splines on equally spaced knots over [0, 1] (left), their $m$-th derivatives (centre) and the penalty matrix $S$ with entries $\int B_k^{(m)} B_l^{(m)} \, dx$, scaled by its largest entry (right; red for +1, blue for −1). Drag the guide on the left chart, or use the slider, to pick a basis function. Each row of $S$ sums to zero because a constant has no derivative, and $S$ has rank $p - m$."
       controls={
         <>
           <Choice

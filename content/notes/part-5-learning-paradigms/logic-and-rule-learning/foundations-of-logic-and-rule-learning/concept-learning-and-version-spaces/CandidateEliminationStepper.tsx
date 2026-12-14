@@ -141,7 +141,8 @@ export function CandidateEliminationStepper() {
             label: 'sky and temperature',
             limits: [-0.5, COLUMNS.length - 0.5],
             ticks: { interval: 1 },
-            format: (v) => (Number.isInteger(v) ? (COLUMNS[v] ?? '') : ''),
+            // Two lines per column label, so all six fit across the grid.
+            format: (v) => (Number.isInteger(v) ? (COLUMNS[v] ?? '').replace(' ', '\n') : ''),
           },
           y: {
             label: 'humidity and wind',
@@ -197,13 +198,14 @@ export function CandidateEliminationStepper() {
         {s.collapsed ? ' A boundary is empty: no conjunction is consistent with the examples.' : ''}
       </div>
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <ResponsiveChart aspect={1.3} build={build} />
-        <div className="overflow-x-auto">
-          <Table className="text-xs">
+        <ResponsiveChart className="min-w-0" aspect={1.3} build={build} />
+        {/* not-prose and the size on the wrapper: the note's prose table rule sets the table's own size (0.95em). */}
+        <div className="not-prose min-w-0 overflow-x-auto font-sans text-xs">
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>#</TableHead>
-                <TableHead>day ({SPACE.names.join(', ')})</TableHead>
+                <TableHead className="whitespace-normal">day ({SPACE.names.join(', ')})</TableHead>
                 <TableHead>label</TableHead>
               </TableRow>
             </TableHeader>
@@ -214,7 +216,7 @@ export function CandidateEliminationStepper() {
                   className={cn(i >= s.seen && 'text-muted-foreground', i === s.seen - 1 && 'bg-muted font-semibold')}
                 >
                   <TableCell>{i + 1}</TableCell>
-                  <TableCell className="font-mono">{instanceText(e.x, SPACE)}</TableCell>
+                  <TableCell className="font-mono whitespace-normal">{instanceText(e.x, SPACE)}</TableCell>
                   <TableCell>{e.positive ? 'yes' : 'no'}</TableCell>
                 </TableRow>
               ))}

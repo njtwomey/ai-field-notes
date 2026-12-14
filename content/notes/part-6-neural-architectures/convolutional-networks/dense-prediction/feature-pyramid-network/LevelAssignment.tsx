@@ -78,6 +78,7 @@ export function LevelAssignment() {
         {
           figure: fig,
           aspect: 'equal',
+          adjustable: 'box',
           x: { label: 'x (pixels)', limits: [0, W] },
           y: { label: 'y (pixels)', limits: [0, H], inverse: true },
         },
@@ -97,7 +98,7 @@ export function LevelAssignment() {
         {
           figure: fig,
           x: { label: 'pyramid level' },
-          y: { label: 'IoU of best anchor at the centre cell', limits: [0, 1] },
+          y: { label: 'best IoU at the centre cell', limits: [0, 1] },
         },
       ),
     [r, t],
@@ -127,7 +128,6 @@ export function LevelAssignment() {
         <ResponsiveChart
           className="min-w-0"
           aspect={432 / PANEL}
-          narrowAspect={720 / PANEL}
           build={buildImage}
           overlay={
             <>
@@ -153,7 +153,7 @@ export function LevelAssignment() {
             </>
           }
         />
-        <ResponsiveChart className="min-w-0" aspect={288 / PANEL} narrowAspect={720 / PANEL} build={buildBars} />
+        <ResponsiveChart className="min-w-0" aspect={288 / PANEL} build={buildBars} />
       </div>
     </FigureFrame>
   )

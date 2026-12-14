@@ -61,7 +61,7 @@ export function LsaExplorer() {
             ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
             centre: 0,
             range: [-top, top],
-            label: `$\\mathbf{A}_k$, rank $k = ${k}$`,
+            label: '$\\mathbf{A}_k$',
           }),
         ],
         {
@@ -80,7 +80,7 @@ export function LsaExplorer() {
           },
         },
       ),
-    [fit, top, k, t],
+    [fit, top, t],
   )
 
   const buildMap = useCallback(
@@ -161,12 +161,14 @@ export function LsaExplorer() {
         { label: 'singular values', value: fit.singularValues.map((s) => formatNumber(s)).join(', ') },
         { label: `share of $\\|\\mathbf{A}\\|^2$ kept at rank $k = ${k}$`, value: formatNumber(kept) },
       ]}
-      caption={`The documents are d1 "car engine", d2 "automobile engine", d3 "flower petal", d4 "flower garden" and d5 "engine garden". Left: the rank-$k$ approximation $\\mathbf{A}_k$ (documents down, terms across; red positive, blue negative). At $k = 2$ it gives d2 a third of an occurrence of "car" and small negative counts of "flower" and "petal". Middle: documents (circles) and terms (triangles) in the first two latent dimensions, with the folded-in query (diamond); "car" and "automobile" land on the same point because they occur with the same word. Right: the cosine of the query with each document in the raw term space (grey) and in the rank-$k$ latent space (blue). The raw cosine of "car" with d2 is 0; at $k = 2$ or 3 it is 0.99 or 0.92, and only at $k = 4$, which keeps the dimension that separates "car" from "automobile", does the query match d1 alone. At $k = 1$ every document has cosine 1 with every query.`}
+      caption={`The documents are d1 "car engine", d2 "automobile engine", d3 "flower petal", d4 "flower garden" and d5 "engine garden". Top: the rank-$k$ approximation $\\mathbf{A}_k$ (documents down, terms across; red positive, blue negative). At $k = 2$ it gives d2 a third of an occurrence of "car" and small negative counts of "flower" and "petal". Bottom left: documents (circles) and terms (triangles) in the first two latent dimensions, with the folded-in query (diamond); "car" and "automobile" land on the same point because they occur with the same word. Bottom right: the cosine of the query with each document in the raw term space (grey) and in the rank-$k$ latent space (blue). The raw cosine of "car" with d2 is 0; at $k = 2$ or 3 it is 0.99 or 0.92, and only at $k = 4$, which keeps the dimension that separates "car" from "automobile", does the query match d1 alone. At $k = 1$ every document has cosine 1 with every query.`}
     >
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ResponsiveChart className="min-w-0" aspect={1.1} build={buildMatrix} />
-        <ResponsiveChart className="min-w-0" square build={buildMap} />
-        <ResponsiveChart className="min-w-0" aspect={1.1} build={buildCosines} />
+      <div className="grid gap-4">
+        <ResponsiveChart className="min-w-0" aspect={720 / 240} build={buildMatrix} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" square build={buildMap} />
+          <ResponsiveChart className="min-w-0" square build={buildCosines} />
+        </div>
       </div>
     </FigureFrame>
   )

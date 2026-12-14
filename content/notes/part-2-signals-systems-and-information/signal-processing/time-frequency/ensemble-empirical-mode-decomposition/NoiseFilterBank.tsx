@@ -72,7 +72,11 @@ export function NoiseFilterBank() {
     const series = psd.map((row, j) => ({
       name: `IMF ${j + 1}`,
       x,
-      y: used.map((b) => Math.max(row[b] / Math.max(counts[j][b], 1), 1e-4)),
+      // Power below the axis floor is left out (a gap), not drawn flat along the floor.
+      y: used.map((b) => {
+        const p = row[b] / Math.max(counts[j][b], 1)
+        return p >= 1e-4 ? p : Number.NaN
+      }),
       slot: j,
     }))
     const meanZeros = zeros.map((z, j) => z / Math.max(seen[j], 1))
@@ -86,7 +90,7 @@ export function NoiseFilterBank() {
     (fig: Figure) =>
       cartesian([lines(r.series.map(({ slot, ...s }) => ({ ...s, colour: slotColour(tokens, slot) })))], {
         figure: fig,
-        x: { label: 'log₂ frequency (cycles/sample)', limits: [LOG_LO, LOG_HI] },
+        x: { label: '$\\log_2$ frequency (cycles/sample)', limits: [LOG_LO, LOG_HI] },
         y: { label: 'power', scale: 'log', limits: powerRange },
       }),
     [r, powerRange, tokens],

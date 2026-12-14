@@ -46,7 +46,7 @@ export function ScoreThreshold() {
         y: GRID_AXIS,
         ramp: palette.sequential,
         range: [0, 1],
-        label: 'percentile among training scores',
+        label: 'percentile',
       }),
     [study],
   )
@@ -63,7 +63,7 @@ export function ScoreThreshold() {
             colour: t.fg,
             width: 2,
             labels: false,
-            name: 'threshold s(x) = τ',
+            name: '$s(x) = \\tau$',
           }),
           points([
             { name: 'held-out normal points', x: xs(DATA.normal), y: ys(DATA.normal), colour: t.tab0, size: 3 },
@@ -73,8 +73,9 @@ export function ScoreThreshold() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-LIM, LIM] },
-          y: { label: 'x₂', limits: [-LIM, LIM] },
+          adjustable: 'box',
+          x: { label: '$x_1$', limits: [-LIM, LIM] },
+          y: { label: '$x_2$', limits: [-LIM, LIM] },
         },
       ),
     [map, study, values.tau, t],

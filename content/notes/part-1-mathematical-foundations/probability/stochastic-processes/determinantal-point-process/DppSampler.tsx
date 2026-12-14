@@ -353,7 +353,7 @@ export function DppSampler() {
           drop([barLayer(BAR_X, inclusion, 'λ/(λ + 1)', tk.muted), barLayer(keptX, keptY, 'kept', tk.tab0)]),
           {
             figure: fig,
-            x: { label: 'eigenvector $n$ (largest $\\lambda$ first)', limits: [0, SHOWN + 1] },
+            x: { label: 'eigenvector $n$', limits: [0, SHOWN + 1] },
             y: { label: '$\\lambda_n / (\\lambda_n + 1)$', limits: [0, 1] },
           },
         )
@@ -424,7 +424,7 @@ export function DppSampler() {
       playback={playback}
       caption={
         run.kind === 'sample'
-          ? `A DPP over a 12 × 12 grid with a Gaussian similarity kernel. Step 0 colours each point by its inclusion probability. Step 1 is phase 1: each eigenvector of $L$ is kept independently with probability $\\lambda/(\\lambda + 1)$ (right, kept bars coloured), which fixes the sample size. Each later step picks one point with probability proportional to the colour, then projects away from it: the colour drains around every pick, so the next pick lands elsewhere. ${mode === 'rows' ? 'This version orthonormalises the picked points’ rows of the eigenvector matrix instead of the kept vectors; switch between the two with the same seed and the samples are identical.' : 'The row Gram–Schmidt version computes the same probabilities more cheaply; with the same seed it gives the same sample.'} Lengthen $\\sigma$ to widen the repulsion, raise $\\alpha$ for larger samples, and switch on the quality hill (drag its centre) to trade quality against spread. Compare shows independent points with the same inclusion probabilities, which clump and leave gaps.`
+          ? `A DPP over a 12 × 12 grid with a Gaussian similarity kernel. Step 0 colours each point by its inclusion probability. Step 1 is phase 1: each eigenvector of $L$ is kept independently with probability $\\lambda/(\\lambda + 1)$ (right, largest $\\lambda$ first, kept bars coloured), which fixes the sample size. Each later step picks one point with probability proportional to the colour, then projects away from it: the colour drains around every pick, so the next pick lands elsewhere. ${mode === 'rows' ? 'This version orthonormalises the picked points’ rows of the eigenvector matrix instead of the kept vectors; switch between the two with the same seed and the samples are identical.' : 'The row Gram–Schmidt version computes the same probabilities more cheaply; with the same seed it gives the same sample.'} Lengthen $\\sigma$ to widen the repulsion, raise $\\alpha$ for larger samples, and switch on the quality hill (drag its centre) to trade quality against spread. Compare shows independent points with the same inclusion probabilities, which clump and leave gaps.`
           : run.kind === 'sequential'
             ? 'The sequential sampler needs no eigendecomposition. It visits the points row by row; the colour is each unvisited point’s inclusion probability given what has been decided so far. The visited point joins with that probability (right: each visit’s probability, coloured if it joined). Joining lowers the probabilities of similar points; being left out raises them. One LU-style update conditions the rest of the kernel on each outcome.'
             : 'Greedy MAP inference for the same kernel. The colour is the gain $d_i^2$, the factor by which adding point $i$ multiplies $\\det(L_S)$; it is the squared distance from the feature vector of point $i$ to the span of those already chosen. Each step adds the largest gain, and the gains of nearby points collapse. The search stops after $k$ picks, $k$ the expected size of a sample, as diversified ranking fixes the length of a slate; a gain below 1 means the point lowers that determinant and would be skipped by an unconstrained MAP search.'
@@ -473,6 +473,7 @@ export function DppSampler() {
     >
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <ResponsiveChart
+          className="min-w-0"
           square
           build={buildGrid}
           overlay={
@@ -489,9 +490,9 @@ export function DppSampler() {
             ) : undefined
           }
         />
-        <div className="grid gap-4">
-          <ResponsiveChart aspect={comparing ? 1.15 : 0.55} narrowAspect={1.4} build={buildSide} />
-          {comparing && <ResponsiveChart square build={buildIndependent} />}
+        <div className="grid min-w-0 gap-4">
+          <ResponsiveChart className="min-w-0" aspect={comparing ? 1.15 : 0.55} build={buildSide} />
+          {comparing && <ResponsiveChart className="min-w-0" square build={buildIndependent} />}
         </div>
       </div>
     </FigureFrame>

@@ -128,7 +128,7 @@ export function AsppSampling() {
         {
           figure: fig,
           x: { label: 'atrous rate', limits: [0, 66] },
-          y: { label: 'share of map positions', limits: [0, 1] },
+          y: { label: 'share of positions', limits: [0, 1] },
         },
       ),
     [branches, nineAt, sweep, t],
@@ -176,7 +176,6 @@ export function AsppSampling() {
           <ResponsiveChart
             className="min-w-0"
             aspect={432 / PANEL}
-            narrowAspect={1}
             build={buildTaps}
             overlay={
               <DraggablePoints
@@ -191,7 +190,7 @@ export function AsppSampling() {
               />
             }
           />
-          <ResponsiveChart className="min-w-0" aspect={288 / PANEL} narrowAspect={720 / PANEL} build={buildSweep} />
+          <ResponsiveChart className="min-w-0" aspect={288 / PANEL} build={buildSweep} />
         </div>
       </div>
     </FigureFrame>

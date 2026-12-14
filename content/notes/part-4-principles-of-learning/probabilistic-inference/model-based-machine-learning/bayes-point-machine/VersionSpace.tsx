@@ -48,10 +48,7 @@ export function VersionSpace() {
     return { ep: epBpm(data, values.beta, 30), exact: g.mean, svm: maxMarginDirection(data), z: g.z }
   }, [data, values.beta])
 
-  const surface = useMemo(
-    () => heatmap(z, { x: WS, y: WS, ramp: palette.sequential, label: 'posterior density (unnormalised)' }),
-    [z],
-  )
+  const surface = useMemo(() => heatmap(z, { x: WS, y: WS, ramp: palette.sequential, label: 'density' }), [z])
 
   const buildData = useCallback(
     (fig: Figure) => {
@@ -85,8 +82,8 @@ export function VersionSpace() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-3, 3] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-3, 3] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       )
     },
@@ -117,8 +114,9 @@ export function VersionSpace() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'w₁', limits: [-3, 3] },
-          y: { label: 'w₂', limits: [-3, 3] },
+          adjustable: 'box',
+          x: { label: '$w_1$', limits: [-3, 3] },
+          y: { label: '$w_2$', limits: [-3, 3] },
         },
       )
     },
@@ -130,7 +128,7 @@ export function VersionSpace() {
       width="fill"
       height="auto"
       title="The Bayes point and the maximum-margin classifier"
-      caption="Left: six labelled points and two linear boundaries through the origin. Drag any point. Right: the posterior over the weight vector w = (w₁, w₂) under a N(0, I) prior and probit likelihoods with noise β; it is concentrated on the version space, the wedge of weights that classify every point correctly. The Bayes point is the posterior mean, found here by expectation propagation (diamond) and checked against the exact mean on the grid (circle). The dashed line is the boundary with the largest distance to the nearest point, found by a search over directions; it depends only on the points nearest the boundary, while the Bayes point averages over the whole wedge, so the two differ when the wedge is lopsided. A negative margin means no boundary through the origin separates the points."
+      caption="Left: six labelled points and two linear boundaries through the origin. Drag any point. Right: the posterior over the weight vector w = (w₁, w₂) under a N(0, I) prior and probit likelihoods with noise β, shaded by its unnormalised density; it is concentrated on the version space, the wedge of weights that classify every point correctly. The Bayes point is the posterior mean, found here by expectation propagation (diamond) and checked against the exact mean on the grid (circle). The dashed line is the boundary with the largest distance to the nearest point, found by a search over directions; it depends only on the points nearest the boundary, while the Bayes point averages over the whole wedge, so the two differ when the wedge is lopsided. A negative margin means no boundary through the origin separates the points."
       controls={
         <NumberField
           label="label noise β"

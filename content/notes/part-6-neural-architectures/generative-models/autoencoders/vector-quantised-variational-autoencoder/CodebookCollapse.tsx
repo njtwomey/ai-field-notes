@@ -75,10 +75,12 @@ export function CodebookCollapse() {
   const split = useMemo(() => {
     const live = { x: [] as number[], y: [] as number[] }
     const dead = { x: [] as number[], y: [] as number[] }
+    // A code outside the plotted square is drawn on its edge, so every dead code shows.
+    const pin = (v: number) => Math.max(-SPAN, Math.min(SPAN, v))
     now.codes.forEach((e, j) => {
       const into = (now.usage[j] ?? 0) > 0 ? live : dead
-      into.x.push(e[0])
-      into.y.push(e[1])
+      into.x.push(pin(e[0]))
+      into.y.push(pin(e[1]))
     })
     return { live, dead }
   }, [now])
@@ -101,6 +103,7 @@ export function CodebookCollapse() {
         {
           figure: fig,
           aspect: 'equal',
+          adjustable: 'box',
           x: { label: 'latent $z_1$', limits: [-SPAN, SPAN] },
           y: { label: 'latent $z_2$', limits: [-SPAN, SPAN] },
         },
@@ -133,7 +136,7 @@ export function CodebookCollapse() {
         {
           figure: fig,
           x: { label: 'code, most used first', limits: [0.5, k + 0.5] },
-          y: { label: 'share of encoder outputs', limits: [0, 0.5] },
+          y: { label: 'share', limits: [0, 0.5] },
         },
       ),
     [usage, k, tokens],
@@ -160,7 +163,7 @@ export function CodebookCollapse() {
       height="auto"
       title="Dead codes and resets"
       playback={playback}
-      caption={`Codebook learning with the encoder frozen: ${N} fixed encoder outputs (grey) and $K$ codes, with the latent space shaded by the nearest code. Each step assigns every encoder output to its nearest code and moves each code a fraction of the way (the step size) to the mean of its outputs, a damped $k$-means update that a step on the codebook loss approximates. Black dots are codes in use; red dots are dead codes, which no encoder output chooses. A dead code's codebook loss is zero, so it never moves. Started from a wide random normal (standard deviation 3), many codes fall outside the data and stay dead: with $K = 16$ and the default seed, 10 codes are in use at the start and still 10 after 40 steps (3 to 10 at the start over seeds 1 to 7). Restarting every unused code on a random encoder output every 5 steps brings all 16 into use at the first restart, and after 40 steps the mean quantisation error $\\|z_e - z_q\\|^2$ is 0.11 instead of 0.24. Starting from $k$-means++ on the encoder outputs uses every code from the first step and ends at 0.06. Top right: the share of encoder outputs per code, most used first. Bottom right: the number of codes in use over the steps.`}
+      caption={`Codebook learning with the encoder frozen: ${N} fixed encoder outputs (grey) and $K$ codes, with the latent space shaded by the nearest code. Each step assigns every encoder output to its nearest code and moves each code a fraction of the way (the step size) to the mean of its outputs, a damped $k$-means update that a step on the codebook loss approximates. Ink dots are codes in use; red dots are dead codes, which no encoder output chooses (a code outside the square is drawn on its edge). A dead code's codebook loss is zero, so it never moves. Started from a wide random normal (standard deviation 3), many codes fall outside the data and stay dead: with $K = 16$ and the default seed, 10 codes are in use at the start and still 10 after 40 steps (3 to 10 at the start over seeds 1 to 7). Restarting every unused code on a random encoder output every 5 steps brings all 16 into use at the first restart, and after 40 steps the mean quantisation error $\\|z_e - z_q\\|^2$ is 0.11 instead of 0.24. Starting from $k$-means++ on the encoder outputs uses every code from the first step and ends at 0.06. Top right: the share of encoder outputs that choose each code, most used first. Bottom right: the number of codes in use over the steps.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -213,20 +216,10 @@ export function CodebookCollapse() {
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
-        <ResponsiveChart className="min-w-0" aspect={430 / PANEL} narrowAspect={350 / PANEL} build={buildLatent} />
+        <ResponsiveChart className="min-w-0" aspect={430 / PANEL} build={buildLatent} />
         <div className="grid min-w-0 grid-rows-2 gap-2">
-          <ResponsiveChart
-            className="min-w-0"
-            aspect={290 / (PANEL / 2 - 4)}
-            narrowAspect={350 / 146}
-            build={buildUsage}
-          />
-          <ResponsiveChart
-            className="min-w-0"
-            aspect={290 / (PANEL / 2 - 4)}
-            narrowAspect={350 / 146}
-            build={buildUsed}
-          />
+          <ResponsiveChart className="min-w-0" aspect={290 / (PANEL / 2 - 4)} build={buildUsage} />
+          <ResponsiveChart className="min-w-0" aspect={290 / (PANEL / 2 - 4)} build={buildUsed} />
         </div>
       </div>
     </FigureFrame>

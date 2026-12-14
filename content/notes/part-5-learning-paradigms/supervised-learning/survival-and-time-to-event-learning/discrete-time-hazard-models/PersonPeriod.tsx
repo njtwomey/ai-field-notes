@@ -103,14 +103,14 @@ export function PersonPeriod() {
         [
           lines([
             ...cohort.km.map((km, g) => ({
-              name: `Kaplan–Meier, group ${g}`,
+              name: 'Kaplan–Meier',
               ...steps(km.time, km.survival, HORIZON),
               colour: colours[g],
               width: 1,
               dash: 'dashed' as const,
             })),
             ...fitted.curves.map((c, g) => ({
-              name: `discrete-time model, group ${g}`,
+              name: g === 1 ? 'model, treated' : 'model, control',
               ...steps(ends, c.survival, HORIZON),
               colour: colours[g],
               width: 2.5,
@@ -119,8 +119,8 @@ export function PersonPeriod() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (years)', limits: [0, HORIZON] },
-          y: { label: 'survival S(t)', limits: [0, 1] },
+          x: { label: 'time $t$ (years)', limits: [0, HORIZON] },
+          y: { label: 'survival $S(t)$', limits: [0, 1] },
         },
       )
     },

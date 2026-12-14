@@ -79,11 +79,11 @@ export function SinkEmergence() {
       return cartesian(
         [
           lines([
-            { name: 'uniform causal attention: 1/(i + 1)', x: POSITIONS, y: UNIFORM, colour: t.muted, dash: 'dashed' },
+            { name: 'uniform, $1/(i + 1)$', x: POSITIONS, y: UNIFORM, colour: t.muted, dash: 'dashed' },
             ...(before.length === POSITIONS.length
               ? [
                   {
-                    name: 'idle queries, before training',
+                    name: 'idle, before training',
                     x: POSITIONS,
                     y: before,
                     colour: t.tab0,
@@ -95,7 +95,7 @@ export function SinkEmergence() {
             ...(idle.length === POSITIONS.length
               ? [
                   {
-                    name: 'idle queries (nothing to retrieve)',
+                    name: 'idle',
                     x: POSITIONS,
                     y: idle,
                     colour: t.tab0,
@@ -105,15 +105,15 @@ export function SinkEmergence() {
                 ]
               : []),
             ...(busy.length === POSITIONS.length
-              ? [{ name: 'busy queries', x: POSITIONS, y: busy, colour: t.tab1, width: 2.5, opacity }]
+              ? [{ name: 'busy', x: POSITIONS, y: busy, colour: t.tab1, width: 2.5, opacity }]
               : []),
           ]),
         ],
         {
           figure: fig,
-          title: `weight on position 0, layer ${layer} head ${head}`,
-          x: { label: 'query position i', limits: [1, LENGTH - 1] },
-          y: { label: 'mean attention weight on position 0', limits: [0, 1] },
+          title: 'selected head',
+          x: { label: 'query position $i$', limits: [1, LENGTH - 1] },
+          y: { label: 'mean weight on position 0', limits: [0, 1] },
         },
       )
     },
@@ -143,9 +143,9 @@ export function SinkEmergence() {
             ],
             {
               figure: fig,
-              title: 'all heads: mean weight on position 0',
+              title: 'all heads',
               x: { label: 'layer and head' },
-              y: { label: 'mean weight', limits: [0, 1] },
+              y: { label: 'mean weight on position 0', limits: [0, 1] },
             },
           ),
     [heads, result, t],
@@ -158,7 +158,8 @@ export function SinkEmergence() {
       if (map.length === 0) return cartesian([], { figure: fig, title: 'one window' })
       return cartesian(
         [
-          heatmap(map, {
+          // Rows flipped (heatmap rows run bottom-up): query 0 at the top, the tokens above it.
+          heatmap([...map].reverse(), {
             x: map.map((_, j) => j),
             y: map.map((_, i) => i),
             smooth: 'cells',
@@ -170,7 +171,7 @@ export function SinkEmergence() {
             {
               name: 'tokens',
               x: text.map((_, j) => j),
-              y: text.map(() => -1),
+              y: text.map(() => LENGTH),
               symbol: 'none',
               labels: text,
               labelPosition: 'inside',
@@ -181,9 +182,14 @@ export function SinkEmergence() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          title: `layer ${layer} head ${head} on one window`,
+          adjustable: 'box',
+          title: 'one window',
           x: { label: 'key position', limits: [-0.5, LENGTH - 0.5] },
-          y: { label: 'query position', limits: [-1.5, LENGTH - 0.5], inverse: true },
+          y: {
+            label: 'query position',
+            limits: [-0.5, LENGTH + 0.5],
+            format: (v: number) => (Number.isInteger(v) && v >= 0 && v < LENGTH ? String(LENGTH - 1 - v) : ''),
+          },
         },
       )
     },
@@ -197,7 +203,7 @@ export function SinkEmergence() {
       height="auto"
       title="A head with nothing to retrieve parks its weight on the first token"
       purpose="Train a small transformer on a task where some queries have nothing to retrieve, and compare where its heads put their weight with and without a beginning-of-sequence token."
-      caption={`A ${values.layers}-layer transformer (width 16, two heads per layer, rotary positions) trained in the worker with AdamW on 512 windows of 16 tokens: letters a to h, each replaced with probability 0.12 by a marker |. The target at each position is the letter that followed the most recent marker, or "none" before any marker has been followed by a letter. A head that retrieves that letter has nothing to retrieve at the "idle" positions before the first marker; every letter's value carries its identity, so attending to letters would add noise. Left: the selected head's mean weight on position 0 at each query position, for idle and busy queries, against the 1/(i + 1) of uniform causal attention. Middle: every head's mean weight on position 0. Right: the selected head's weights on one window (row i is query i; the tokens are written below). With a beginning-of-sequence token (⊢) at position 0, the retrieval head sends most of an idle query's weight there and almost none once it has something to retrieve. Without it, position 0 is an ordinary letter and idle queries spread their weight near uniformly.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A ${values.layers}-layer transformer (width 16, two heads per layer, rotary positions) trained in the worker with AdamW on 512 windows of 16 tokens: letters a to h, each replaced with probability 0.12 by a marker |. The target at each position is the letter that followed the most recent marker, or "none" before any marker has been followed by a letter. A head that retrieves that letter has nothing to retrieve at the "idle" positions before the first marker; every letter's value carries its identity, so attending to letters would add noise. Top left: the selected head's mean weight on position 0 at each query position, for idle and busy queries, against the 1/(i + 1) of uniform causal attention. Top right: every head's mean weight on position 0. Bottom: the selected head's weights on one window (row i is query i, from the top; the tokens are written above). With a beginning-of-sequence token (⊢) at position 0, the retrieval head sends most of an idle query's weight there and almost none once it has something to retrieve. Without it, position 0 is an ordinary letter and idle queries spread their weight near uniformly.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Toggle
@@ -271,10 +277,10 @@ export function SinkEmergence() {
         { label: 'accuracy, busy positions', value: pct(result?.accuracy.busy) },
       ]}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <ResponsiveChart className="min-w-0" aspect={1} build={buildPositions} />
-        <ResponsiveChart className="min-w-0" aspect={1} build={buildHeads} />
-        <ResponsiveChart className="min-w-0" square build={buildMap} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={1.2} build={buildPositions} />
+        <ResponsiveChart className="min-w-0" aspect={1.2} build={buildHeads} />
+        <ResponsiveChart className="mx-auto w-full max-w-[440px] min-w-0 md:col-span-2" square build={buildMap} />
       </div>
     </FigureFrame>
   )

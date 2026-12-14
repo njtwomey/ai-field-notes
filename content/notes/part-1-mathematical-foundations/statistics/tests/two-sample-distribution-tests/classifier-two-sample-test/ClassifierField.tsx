@@ -54,7 +54,7 @@ export function ClassifierField() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
         range: [-0.5, 0.5],
         centre: 0,
-        label: 'P(from Q | x) − ½',
+        label: '$p - 1/2$',
         opacity: stale ? 0.3 : 0.6,
       }),
       contours(field, { x: G, y: G, levels: [0], colour: tokens.fg, labels: false }),
@@ -82,17 +82,18 @@ export function ClassifierField() {
         [
           ...surface,
           points([
-            set2(split(data.x, 0), 'P, training', tokens.tab0, 4),
-            set2(split(data.y, 0), 'Q, training', tokens.tab1, 4),
-            set2(split(data.x, 1), 'P, held out', tokens.tab0, 7),
-            set2(split(data.y, 1), 'Q, held out', tokens.tab1, 7),
+            set2(split(data.x, 0), 'P', tokens.tab0, 4),
+            set2(split(data.y, 0), 'Q', tokens.tab1, 4),
+            set2(split(data.x, 1), 'P', tokens.tab0, 7),
+            set2(split(data.y, 1), 'Q', tokens.tab1, 7),
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-BOX, BOX] },
-          y: { label: 'x₂', limits: [-BOX, BOX] },
+          adjustable: 'box',
+          x: { label: '$x_1$', limits: [-BOX, BOX] },
+          y: { label: '$x_2$', limits: [-BOX, BOX] },
         },
       )
     },
@@ -135,7 +136,7 @@ export function ClassifierField() {
       width="fill"
       height="auto"
       title="A classifier as a two-sample test"
-      caption="Left: the classifier's probability that a point came from Q, minus ½, learned from the training half of each sample (small marks); the larger marks are the held-out halves it is scored on. Drag the marker to move Q's mean. Right: the law of the held-out accuracy if P and Q were the same, Binomial(n_test, ½) divided by n_test, and the accuracy reached (black line). An accuracy far into the right tail rejects. With equal means and ρ near ±0.9 the classifier must learn a diagonal pattern; few neighbours make it noisy, too many wash the pattern out."
+      caption="Left: p − ½, where p is the classifier's probability that a point came from Q, learned from the training half of each sample (small marks); the larger marks are the held-out halves it is scored on. Drag the marker to move Q's mean. Right: the law of the held-out accuracy if P and Q were the same, Binomial(n_test, ½) divided by n_test, and the accuracy reached (ink line). An accuracy far into the right tail rejects. With equal means and ρ near ±0.9 the classifier must learn a diagonal pattern; few neighbours make it noisy, too many wash the pattern out."
       controls={
         <>
           <NumberField
@@ -185,6 +186,7 @@ export function ClassifierField() {
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart
+          className="min-w-0"
           square
           build={buildField}
           overlay={
@@ -200,7 +202,7 @@ export function ClassifierField() {
             />
           }
         />
-        <ResponsiveChart square build={buildNull} />
+        <ResponsiveChart className="min-w-0" square build={buildNull} />
       </div>
     </FigureFrame>
   )

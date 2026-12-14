@@ -41,8 +41,8 @@ export function TabularDataVisualizer() {
           rotationAngle > 20
             ? 'Axis rotation destroys GBDT axis-aligned efficiency; neural networks remain rotation-invariant'
             : 'Natural unrotated tabular features strongly favor axis-aligned decision tree splits',
-        axisXLabel: 'Continuous Feature $x_1$ (e.g. Normalised Age)',
-        axisYLabel: 'Continuous Feature $x_2$ Decision Boundary (e.g. Income Threshold)',
+        axisXLabel: 'continuous feature $x_1$ (e.g. normalised age)',
+        axisYLabel: 'boundary on $x_2$ (e.g. income)',
         xRange: [0, 10] as [number, number],
         yRange: [0, 8] as [number, number],
       }
@@ -66,7 +66,7 @@ export function TabularDataVisualizer() {
         warning:
           'Scalar linear projection cannot represent non-monotonic relationships; PLE tokenizes continuous features',
         axisXLabel: 'Raw Continuous Feature Value $x$ (%)',
-        axisYLabel: 'Embedded Dimension Activation Response',
+        axisYLabel: 'embedding response',
         xRange: [0, 100] as [number, number],
         yRange: [-6, 16] as [number, number],
       }
@@ -86,7 +86,7 @@ export function TabularDataVisualizer() {
         stat3: 'FT-Transformer pairwise self-attention',
         warning: 'FT-Transformer automatically discovers pairwise non-linear interactions across column tokens',
         axisXLabel: 'Column Token (1: Age, 2: Income, 3: Education, 4: Credit, 5: Loan, 6: Debt)',
-        axisYLabel: 'Learned Multi-Head Attention Weight (%)',
+        axisYLabel: 'attention weight (%)',
         xRange: [0.5, 6.5] as [number, number],
         yRange: [0, 45] as [number, number],
       }

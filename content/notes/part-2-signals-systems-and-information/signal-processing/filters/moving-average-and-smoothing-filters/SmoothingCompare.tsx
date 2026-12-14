@@ -85,14 +85,13 @@ export function SmoothingCompare() {
       controls={
         <>
           <NumberField
-            label="half-width m (window 2m + 1)"
+            label="half-width $m$ (window $2m + 1$)"
             value={values.half}
             onChange={(v) => set({ half: v })}
             min={1}
             max={25}
             step={1}
             integer
-            format={(v) => `${v}  (${2 * v + 1} points)`}
           />
           <NumberField
             label="Savitzky–Golay degree"

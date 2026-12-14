@@ -195,9 +195,12 @@ function glyphPolygon(contours: readonly Vec2[][], colour: string): Polygon {
   return { points: ring, colour, opacity: 1, edges: false }
 }
 
-/** Options of a glyph panel: no axes, equal units, the given ranges. */
+/**
+ * Options of a glyph panel: no axes, equal units, the given ranges. Hidden axes keep the figure's axis padding, so the
+ * padding goes too (a wide word panel is shorter than that padding and would have no plot left).
+ */
 const bare = (fig: Figure, x: [number, number], y: [number, number]) => ({
-  figure: fig,
+  figure: { ...fig, padding: { top: 0, right: 0, bottom: 0, left: 0 } },
   aspect: 'equal' as const,
   legend: false,
   x: { limits: x, show: false, splitLine: false },
@@ -366,7 +369,7 @@ export function FontManifold() {
         y: AXIS,
         ramp: palette.sequential,
         range: [0, 1],
-        label: 'posterior sd ÷ $\\sigma_f$',
+        label: 'sd ÷ $\\sigma_f$',
       }),
     [model],
   )

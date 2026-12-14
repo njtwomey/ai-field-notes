@@ -123,7 +123,13 @@ export function EnsembleExplorer() {
       caption="The signal is a slow sine plus two short bursts of a fast sine. Grey lines show the true bursts and the true slow sine behind the IMF that matches each best. Plain EMD puts the bursts and pieces of the slow sine into the same first IMF. Ensemble EMD adds white noise of standard deviation ε times the signal's, decomposes each noisy copy with 10 sifts per IMF, and averages; the bursts then stay in one IMF and the slow sine in another. Its reconstruction error is the averaged noise, which falls as one over the square root of the ensemble size. CEEMDAN reconstructs the signal to rounding error."
       controls={
         <>
-          <Choice label="method" value={values.method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <Choice
+            label="method"
+            value={values.method}
+            onChange={(v) => set({ method: v })}
+            options={METHODS}
+            width="auto"
+          />
           <NumberField
             label="noise level ε"
             value={values.epsilon}

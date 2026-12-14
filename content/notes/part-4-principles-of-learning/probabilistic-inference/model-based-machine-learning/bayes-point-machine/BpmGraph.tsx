@@ -14,7 +14,7 @@ const SPEC: DiagramSpec = {
     factor('ip', 2.5, 1.5, '$\\times$', 'n'),
     variable('x', 2.5, 3, '$\\xvec_n$', { filled: true }),
     variable('a', 4.2, 1.5, '$a_n$'),
-    factor('lik', 6, 1.5, '$\\Phi(y_n a_n / \\beta)$', 'n'),
+    factor('lik', 6, 1.5, '$\\Phi(y_n a_n / \\beta)$', 's'),
     variable('y', 7.7, 1.5, '$y_n$', { filled: true }),
   ],
   edges: [

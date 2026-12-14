@@ -101,8 +101,8 @@ export function FuzzyMemberships() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x₁', limits: X_RANGE },
-          y: { label: 'x₂', limits: Y_RANGE },
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
         },
       )
     },
@@ -142,10 +142,10 @@ export function FuzzyMemberships() {
         {
           figure: fig,
           x: {
-            label: 'position along the line through the centres (centre 1 at 0, centre 2 at 1)',
+            label: 'position on the line between the centres',
             limits: [POSITIONS[0], POSITIONS[POSITIONS.length - 1]],
           },
-          y: { label: 'membership in cluster 1, u₁', limits: [0, 1] },
+          y: { label: 'membership $u_1$', limits: [0, 1] },
         },
       ),
     [run, m, t],
@@ -156,7 +156,7 @@ export function FuzzyMemberships() {
       width="fill"
       height="auto"
       title="Fuzzy memberships and the fuzzifier"
-      caption="Left: two unit-variance blobs of 60 points, shaded from blue (wholly in cluster 2) through grey (shared equally) to red (wholly in cluster 1). Drag the two dark handles to set the starting centres; the dashed lines lead to the centres fuzzy c-means converges to (diamonds). Right: the membership in cluster 1 of a point moved along the line through the two converged centres. Near m = 1 the membership is a step, as in k-means. Larger m softens the step and pulls the centres towards each other. Beyond either centre the membership drifts back towards ½: memberships compare distances, so a point far from both centres is shared equally."
+      caption="Left: two unit-variance blobs of 60 points, shaded from blue (wholly in cluster 2) through grey (shared equally) to red (wholly in cluster 1). Drag the two dark handles to set the starting centres; the dashed lines lead to the centres fuzzy c-means converges to (diamonds). Right: the membership $u_1$ in cluster 1 of a point moved along the line through the two converged centres, with centre 1 at 0 and centre 2 at 1. Near m = 1 the membership is a step, as in k-means. Larger m softens the step and pulls the centres towards each other. Beyond either centre the membership drifts back towards ½: memberships compare distances, so a point far from both centres is shared equally."
       controls={
         <>
           <NumberField

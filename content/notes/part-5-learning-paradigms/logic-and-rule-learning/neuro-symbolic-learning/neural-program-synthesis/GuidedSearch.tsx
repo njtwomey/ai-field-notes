@@ -266,7 +266,7 @@ export function GuidedSearch() {
       />
       <div className="grid gap-3 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <ResponsiveChart aspect={1.5} build={buildBars} />
-        <div className="h-64 overflow-auto font-mono text-xs leading-relaxed">
+        <div className="min-w-0 font-mono text-xs leading-relaxed">
           <div className="mb-1 text-muted-foreground">examples of test task {task}</div>
           {shown.map((e, k) => (
             <div key={k}>

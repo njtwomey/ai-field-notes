@@ -153,10 +153,7 @@ export function RingSteps() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          title:
-            at && at.t > 0
-              ? `step ${at.t}: device i holds block (i − ${at.t - 1}) mod ${p}`
-              : 'start: each device holds its own block',
+          title: at && at.t > 0 ? `ring step ${at.t}` : 'start: own blocks',
           x: { limits: [-1.7, 1.7], show: false, splitLine: false },
           y: { limits: [-1.6, 1.6], show: false, splitLine: false },
         },
@@ -169,25 +166,31 @@ export function RingSteps() {
     (fig: Figure) =>
       cartesian(
         [
+          // Rows flipped (heatmap rows run bottom-up): query 0 at the top.
           heatmap(
-            INDEX.map((i) => at?.folded[i] ?? []),
+            INDEX.map((i) => at?.folded[N - 1 - i] ?? []),
             {
               x: INDEX,
               y: INDEX,
               smooth: 'cells',
               ramp: palette.sequential,
               range: [1, Math.max(2, p)],
-              label: 'step folded in',
+              label: 'step',
             },
           ),
         ],
         {
           figure: fig,
           aspect: 'equal',
+          adjustable: 'box',
           legend: false,
-          title: 'query-key pairs folded in',
-          x: { label: 'key position j', limits: [-0.5, N - 0.5] },
-          y: { label: 'query position i', limits: [-0.5, N - 0.5], inverse: true },
+          title: 'pairs folded in',
+          x: { label: 'key position $j$', limits: [-0.5, N - 0.5] },
+          y: {
+            label: 'query position $i$',
+            limits: [-0.5, N - 0.5],
+            format: (v: number) => (Number.isInteger(v) ? String(N - 1 - v) : ''),
+          },
         },
       ),
     [at, p],
@@ -212,8 +215,8 @@ export function RingSteps() {
       return cartesian(layers, {
         figure: fig,
         legend: false,
-        title: "share of each query's softmax mass seen",
-        x: { label: 'query position i', limits: [-0.6, N - 0.4] },
+        title: 'softmax mass seen so far',
+        x: { label: 'query position $i$', limits: [-0.6, N - 0.4] },
         y: { label: 'share', limits: [0, 1], format: 'percent' },
       })
     },
@@ -231,7 +234,7 @@ export function RingSteps() {
       title="Ring attention: key-value blocks travel, queries stay"
       purpose="Step the ring to watch each device fold one key-value block per step into its queries' running softmax statistics, and compare contiguous and striped token layouts under a causal mask."
       playback={walk}
-      caption={`Sixteen tokens with random queries, keys and values (width 4, values of width 2) split over ${p} devices, ${values.layout === 'striped' ? 'striped: token t lives on device t mod ' + p : 'in contiguous blocks of ' + N / p + ' tokens'}. Left: the ring. At step s each device holds the key-value block that started on device (i − s + 1) mod ${p}, computes the scores of its own queries against it and merges them into each query's running maximum, normaliser and output with the online-softmax rule; then it passes the block on. Middle: every query-key pair, coloured by the step at which it was folded in${values.causal ? '; pairs above the diagonal are masked' : ''}. Right: the share of each query's final softmax normaliser accumulated so far, coloured by the device that owns the query; every bar reaches 100% after ${p} steps, and the output then equals exact attention (largest difference ${error.toExponential(1)}). With a causal mask and contiguous blocks, device 0 has work only at the first step while the last device works at every step; striping evens the work out. Step with the player.`}
+      caption={`Sixteen tokens with random queries, keys and values (width 4, values of width 2) split over ${p} devices, ${values.layout === 'striped' ? 'striped: token t lives on device t mod ' + p : 'in contiguous blocks of ' + N / p + ' tokens'}. Top left: the ring. At step s each device holds the key-value block that started on device (i − s + 1) mod ${p}, computes the scores of its own queries against it and merges them into each query's running maximum, normaliser and output with the online-softmax rule; then it passes the block on. Top right: every query-key pair (query 0 at the top), coloured by the step at which it was folded in${values.causal ? '; pairs above the diagonal are masked' : ''}. Bottom: the share of each query's final softmax normaliser accumulated so far, coloured by the device that owns the query; every bar reaches 100% after ${p} steps, and the output then equals exact attention (largest difference ${error.toExponential(1)}). With a causal mask and contiguous blocks, device 0 has work only at the first step while the last device works at every step; striping evens the work out. Step with the player.`}
       controls={
         <>
           <Choice
@@ -266,10 +269,10 @@ export function RingSteps() {
         { label: 'load imbalance', value: `${formatNumber(total > 0 ? (critical * p) / total : 1, { digits: 3 })}×` },
       ]}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildRing} />
         <ResponsiveChart className="min-w-0" square build={buildPairs} />
-        <ResponsiveChart className="min-w-0" aspect={1} build={buildMass} />
+        <ResponsiveChart className="min-w-0 md:col-span-2" aspect={720 / 240} build={buildMass} />
       </div>
     </FigureFrame>
   )

@@ -42,9 +42,9 @@ export function MixedWeight() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        title: 'clusters (colour) and the first categorical attribute (marker)',
-        x: { label: 'x₁', limits: [-5, 5] },
-        y: { label: 'x₂', limits: [-3.5, 3.5] },
+        title: 'clusters at the chosen $\\gamma$',
+        x: { label: '$x_1$', limits: [-5, 5] },
+        y: { label: '$x_2$', limits: [-3.5, 3.5] },
       })
     },
     [fit, table, t],
@@ -68,8 +68,8 @@ export function MixedWeight() {
         {
           figure: fig,
           legend: true,
-          title: 'adjusted Rand index against γ',
-          x: { label: 'γ', limits: [0, 8] },
+          title: 'adjusted Rand index',
+          x: { label: '$\\gamma$', limits: [0, 8] },
           y: { label: 'ARI', limits: [-0.05, 1] },
         },
       ),
@@ -81,7 +81,7 @@ export function MixedWeight() {
       width="fill"
       height="auto"
       title="The weight of the categorical attributes decides the clusters"
-      caption="160 records with two numeric attributes and two categorical ones of three levels each. The numeric attributes come from two round Gaussian blobs side by side; the categorical attributes come from an independent split of the records, one group mostly at level a, the other mostly at level c. k-prototypes with k = 2 (five random starts, the lowest cost kept) follows the blobs when γ is small and the categorical split when γ is large. Left: the clusters at the chosen γ; the marker is the first categorical attribute. Right: the adjusted Rand index of the clustering with each grouping, 1 for perfect agreement and 0 for chance. Drag the vertical line or type γ."
+      caption="160 records with two numeric attributes and two categorical ones of three levels each. The numeric attributes come from two round Gaussian blobs side by side; the categorical attributes come from an independent split of the records, one group mostly at level a, the other mostly at level c. k-prototypes with k = 2 (five random starts, the lowest cost kept) follows the blobs when γ is small and the categorical split when γ is large. Left: the clusters (colour) at the chosen γ; the marker shape is the first categorical attribute. Right: the adjusted Rand index of the clustering with each grouping, 1 for perfect agreement and 0 for chance. Drag the vertical line or type γ."
       controls={
         <>
           <NumberField
