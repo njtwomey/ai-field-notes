@@ -60,12 +60,12 @@ branches were taken. This bookkeeping, not the arithmetic, is the hard part of a
 
 ## Where JAX sits
 
-JAX neither overloads operators for recording in the usual sense nor reads Python source. It runs a Python function
-once on abstract tracer values, which captures the operations as a small intermediate language, the jaxpr. It then
-transforms the jaxpr: `grad` and `jvp` rewrite it into derivative jaxprs, and `jit` compiles the result with XLA. The
-capture step is tracing, the differentiation step is a transformation of the captured program, so JAX is a hybrid of
-the two approaches. Its limits follow: Python control flow that depends on traced values cannot be captured and must
-use structured primitives such as `lax.cond` and `lax.scan`. See
+<Gloss name="jax" /> neither overloads operators for recording in the usual sense nor reads Python source. It runs a
+Python function once on abstract tracer values, which captures the operations as a small intermediate language, the
+jaxpr. It then transforms the jaxpr: `grad` and `jvp` rewrite it into derivative jaxprs, and `jit` compiles the result
+with XLA. The capture step is tracing, the differentiation step is a transformation of the captured program, so JAX is a
+hybrid of the two approaches. Its limits follow: Python control flow that depends on traced values cannot be captured
+and must use structured primitives such as `lax.cond` and `lax.scan`. See
 <NoteLink to="static-and-dynamic-computation-graphs">static and dynamic computation graphs</NoteLink>.
 
 ## Trade-offs

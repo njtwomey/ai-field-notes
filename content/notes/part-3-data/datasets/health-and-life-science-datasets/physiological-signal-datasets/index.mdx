@@ -13,9 +13,9 @@ updated: 2026-10-12
 
 <Definition>
 **Physiological signal datasets** are curated collections of continuous or episodic bio-potential and physiological
-time-series recordings—such as <Gloss name="ecg">electrocardiograms (ECG)</Gloss>, electroencephalograms (EEG),
-electromyograms (EMG), photoplethysmograms (PPG), and polysomnography (PSG)—annotated with clinical diagnoses,
-physiological states, or transient electrophysiological events.
+time-series recordings—such as <Gloss name="ecg">electrocardiograms (ECG)</Gloss>,
+<Gloss name="eeg">electroencephalograms (EEG)</Gloss>, electromyograms (EMG), photoplethysmograms (PPG), and
+polysomnography (PSG)—annotated with clinical diagnoses, physiological states, or transient electrophysiological events.
 </Definition>
 
 ## What these datasets measure
@@ -47,7 +47,7 @@ processing</NoteLink>:
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **MIT-BIH Arrhythmia** | 2-channel Holter ECG | 48 recordings (30 min each), 47 subjects | $360\text{ Hz}$ | Beat-level arrhythmia classification (AAMI classes: N, SVEB, VEB, F, Q) | Open (PhysioNet), WFDB |
 | **PTB-XL** | 12-lead diagnostic ECG | 21,837 clinical records, 18,885 patients | $500\text{ Hz}$ / $100\text{ Hz}$ | Multi-label cardiac diagnostic classification (5 superclasses, 71 subclasses) | Open (PhysioNet), WFDB / HDF5 |
-| **PhysioNet Challenges** | Varied (ECG, PPG, Seizure EEG, ICU vitals) | Cohorts varying from $1{,}000$ to $50{,}000+$ recordings | Variable ($100\text{--}1{,}000\text{ Hz}$) | Annual clinical benchmarks (early sepsis prediction, AF detection, mortality) | Open / Credentialed, WFDB |
+| **PhysioNet Challenges** | Varied (ECG, PPG, Seizure EEG, <Gloss name="icu" /> vitals) | Cohorts varying from $1{,}000$ to $50{,}000+$ recordings | Variable ($100\text{--}1{,}000\text{ Hz}$) | Annual clinical benchmarks (early sepsis prediction, AF detection, mortality) | Open / Credentialed, WFDB |
 | **Sleep-EDF (Expanded)** | 2-channel EEG, EOG, chin EMG | 197 whole-night PSGs, 78 healthy subjects + 22 with sleep disorders | $100\text{ Hz}$ | Sleep stage scoring (30-second epochs: W, S1, S2, S3, S4, REM) | Open (PhysioNet), EDF |
 | **CHB-MIT** | 23-channel scalp EEG | 844 hours across 23 pediatric patients | $256\text{ Hz}$ | Intractable seizure detection and onset/offset temporal localization (198 events) | Open (PhysioNet), EDF |
 | **TUH EEG Corpus (TUEG)** | Multi-channel scalp EEG (16 to 32 leads) | $25{,}000+$ recordings, $10{,}000+$ clinical patients | $250\text{--}512\text{ Hz}$ | Seizure classification (TUSZ), abnormality screening (TUAB), artifact reduction | Open with registration, EDF / Text |

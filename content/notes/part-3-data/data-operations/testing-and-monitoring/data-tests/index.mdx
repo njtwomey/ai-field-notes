@@ -15,10 +15,10 @@ import { DataTestsVisualizer } from './DataTestsVisualizer'
 
 <Definition>
 **Data tests** are automated, deterministic assertions embedded within continuous integration (CI) and
-extract-transform-load (ETL) pipelines to verify that data transformations, dimensional joins, and partition assignments
-conform to formal structural invariants <Cite id="breck2017" />. Unlike passive production monitoring, data tests
-execute actively at build and ingest time, failing fast and aborting pipelines before corrupted or leaked data can train
-machine learning models <Cite id="sculley2015" />.
+<Gloss name="etl">extract-transform-load (ETL)</Gloss> pipelines to verify that data transformations, dimensional joins,
+and partition assignments conform to formal structural invariants <Cite id="breck2017" />. Unlike passive production
+monitoring, data tests execute actively at build and ingest time, failing fast and aborting pipelines before corrupted
+or leaked data can train machine learning models <Cite id="sculley2015" />.
 </Definition>
 
 In conventional software development, unit tests exercise code logic against expected input-output contracts. In

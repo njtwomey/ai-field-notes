@@ -86,7 +86,7 @@ transformation to raw source logs <Cite id="zaharia2018" />:
 | Lineage Stage | Asset Artifact & Location | Execution Mechanism & Provenance Hook | Cryptographic / Version Identifier |
 | :--- | :--- | :--- | :--- |
 | **1. Raw Telemetry** | Raw Ingestion Logs (`s3://raw-telemetry/`) | Streaming Kafka connectors / batch ingestion | S3 Bucket ETag / Object prefix |
-| **2. Curated Store** | Curated <NoteLink to="feature-stores">Feature Store</NoteLink> | Spark ETL job commit hash `3f4a1` | Delta Lake / Iceberg Table Version `84` |
+| **2. Curated Store** | Curated <NoteLink to="feature-stores">Feature Store</NoteLink> | Spark <Gloss name="etl" /> job commit hash `3f4a1` | Delta Lake / Iceberg Table Version `84` |
 | **3. Training Dataset** | Training Dataset Snapshot Artifact | Training pipeline orchestrator commit `e7b92` | SHA-256 Merkle Root / Content Hash |
 | **4. Model Training** | Serialized Model Weights & Checkpoints | Training execution script (PyTorch `v2.4`, seed `42`) | MLflow / W&B Run ID `99a14` |
 | **5. Production Serving** | Containerized Inference Microservice | Model registry promotion pipeline | OCI Docker Image Digest / Endpoint Serving `v3` |

@@ -116,7 +116,7 @@ $p = 2$.
 2. **Tokens per frame.** Each latent frame is $512/8 = 64$ positions on a side, and $2 \times 2$ patches give
    $32 \times 32 = 1024$ tokens.
 3. **Tokens per clip.** $N = 30 \times 1024 = 30{,}720$ tokens, against 1024 for one image at the same resolution.
-4. **Full attention.** $N^2 = 9.44 \times 10^8$ query-key pairs per layer and head.
+4. **Full attention.** $N^2 = 9.44 \times 10^8$ <Gloss name="qk">query-key</Gloss> pairs per layer and head.
 5. **Factorised attention.** Within frames: $30 \times 1024^2 = 3.15 \times 10^7$ pairs. Along time:
    $1024 \times 30^2 = 9.2 \times 10^5$. Together $3.24 \times 10^7$, 29 times fewer than full attention.
 6. **A Movie Gen clip.** Movie Gen's settings, 16 seconds at 16 frames per second, $768 \times 768$ pixels, compression

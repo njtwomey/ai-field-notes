@@ -92,7 +92,7 @@ single pass seeded with $(1, 1)$ would give the directional derivative $-0.21248
 - **Hessian-vector products.** Forward mode applied to a reverse-mode gradient ("forward-over-reverse") gives
   $\Hmat\vvec$ in one extra pass, the basis of Hessian-free optimisation and curvature estimates.
 - **Memory.** Forward mode stores nothing for later, so it avoids the activation memory that limits backpropagation.
-  JAX exposes both modes as `jvp` and `vjp`.
+  <Gloss name="jax" /> exposes both modes as `jvp` and `vjp`.
 
 ## Pitfalls
 

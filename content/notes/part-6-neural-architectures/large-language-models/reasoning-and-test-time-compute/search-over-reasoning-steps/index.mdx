@@ -52,7 +52,7 @@ Each round generates $N$ steps, the same as best-of-N with $N$ traces. A step is
 the solution, ended by a delimiter the model was trained to write. This is the <NoteLink to="beam-search">beam
 search</NoteLink> of decoding with two changes: the unit is a step rather than a token, and the ranking comes from a
 learned value estimate rather than the model's own sequence probability. Xie et al. ran a stochastic version in which
-the model scores its own steps, and surpassed Codex-based few-shot baselines on GSM8K by 6.34%
+the model scores its own steps, and surpassed Codex-based few-shot baselines on <Gloss name="gsm8k" /> by 6.34%
 <Cite id="xie2023selfeval" />.
 
 ### Tree of thoughts

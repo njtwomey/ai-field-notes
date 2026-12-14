@@ -149,8 +149,8 @@ A robust data contract contains four components:
 
 ## Pitfalls
 
-- **Validating only row volume:** Checking that an ETL job loaded 100,000 rows without verifying column distributions
-  allows corrupted or zero-filled payloads to slip silently into production feature stores.
+- **Validating only row volume:** Checking that an <Gloss name="etl" /> job loaded 100,000 rows without verifying column
+  distributions allows corrupted or zero-filled payloads to slip silently into production feature stores.
 - **Overly tight expectation bounds (Alert Fatigue):** Setting brittle thresholds (such as 0% nulls on noisy web
   telemetry or rigid 3-sigma range bounds) triggers constant false alarms, causing engineering teams to ignore
   legitimate validation alerts.

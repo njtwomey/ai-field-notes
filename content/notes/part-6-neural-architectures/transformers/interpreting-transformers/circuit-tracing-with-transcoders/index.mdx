@@ -221,8 +221,8 @@ one backward pass per active feature and output node, followed by pruning.
 ## Pitfalls
 
 - **Frozen attention.** The graph shows what attention moved, not why it attended there. The computation of the
-  attention pattern, through the QK circuits, is outside it. In an induction example the graph showed that a later name
-  was copied without explaining how the head found it <Cite id="ameisen2025" />.
+  attention pattern, through the <Gloss name="qk" /> circuits, is outside it. In an induction example the graph showed
+  that a later name was copied without explaining how the head found it <Cite id="ameisen2025" />.
 - **Dark matter in error nodes.** When an important step sits in the error nodes, the graph says little about it.
   Reports should give the share of influence that passes through error nodes.
 - **Replacement mechanisms.** The replacement reproduces the model's outputs on the prompt, not necessarily its

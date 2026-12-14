@@ -84,7 +84,8 @@ Categorical features are typically mapped to integer indices or one-hot vectors 
 ## Backfills
 
 A **backfill** is the retroactive computation and insertion of historical feature records into lakehouse storage
-following an ETL bug fix, schema migration, or new feature release. Backfills introduce distinct operational hazards:
+following an <Gloss name="etl" /> bug fix, schema migration, or new feature release. Backfills introduce distinct
+operational hazards:
 
 - **The boundary step-function discontinuity:** If a newly engineered feature is backfilled across 6 months of
   historical logs, but the overall training dataset spans 24 months, the feature exhibits a severe step-function

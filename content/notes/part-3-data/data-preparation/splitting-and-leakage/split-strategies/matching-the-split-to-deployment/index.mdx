@@ -64,7 +64,7 @@ conceals.
 In healthcare, behavioral biometrics, and customer analytics, a single entity (such as a patient, user, or animal)
 frequently contributes dozens or hundreds of measurements to the dataset.
 
-If a dataset of chest X-rays or EEG recordings is partitioned via random row splitting:
+If a dataset of chest X-rays or <Gloss name="eeg" /> recordings is partitioned via random row splitting:
 1. Radiographs or time epochs from the same patient land in both the training set and the validation set.
 2. High-capacity neural networks readily exploit high-dimensional patient-specific baselines—such as unique bone
    density, anatomical markers, baseline heart rate, or electrode contact impedances.
@@ -83,7 +83,8 @@ In a landmark multi-center study on deep learning for pneumonia detection on che
 <Cite id="zech2018" /> showed that <NoteLink to="convolutional-networks">convolutional networks</NoteLink> trained on
 data pooled across multiple hospitals achieved high in-sample and cross-validated AUC ($0.93$) by inadvertently
 detecting hospital-specific radiopaque metal markers, scanner manufacturers, and department wordings (portable bedside
-scanners are used predominantly for bedridden ICU patients who have an intrinsically higher pneumonia rate).
+scanners are used predominantly for bedridden <Gloss name="icu" /> patients who have an intrinsically higher pneumonia
+rate).
 
 When the model was evaluated on radiographs from an external, unseen hospital system, performance dropped precipitously
 to $0.65$. When models are targeted for multi-site deployment, validation sets must evaluate **unseen hospital systems

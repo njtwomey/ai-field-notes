@@ -95,8 +95,9 @@ that separates green from magenta by an amount that depends on where a patch lie
 locate a patch relative to the lens, which makes the relative position easy. Two fixes removed the cue: shifting green
 and magenta towards grey, and dropping two of the three colour channels of each patch at random and replacing them with
 Gaussian noise. Pretraining with colour dropping raised <NoteLink to="object-detection">object detection</NoteLink> on
-PASCAL VOC 2007 from 39.8 <Gloss name="mean-average-precision">mean average precision</Gloss> for training from scratch
-to 46.3, against 54.2 for pretraining with <Gloss name="imagenet" /> labels <Cite id="doersch2015" />.
+<Gloss name="pascal-voc" /> 2007 from 39.8 <Gloss name="mean-average-precision">mean average precision</Gloss> for
+training from scratch to 46.3, against 54.2 for pretraining with <Gloss name="imagenet" /> labels
+<Cite id="doersch2015" />.
 
 **Jigsaw puzzles** crop a $225 \times 225$ window, split it into a $3 \times 3$ grid of $75 \times 75$ cells, and take a
 $64 \times 64$ tile at a random offset inside each cell, so neighbouring tiles are 0 to 22 pixels apart. The tiles are

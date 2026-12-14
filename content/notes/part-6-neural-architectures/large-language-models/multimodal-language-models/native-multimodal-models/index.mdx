@@ -138,8 +138,8 @@ and without full attention inside the image.
 
 ## Pitfalls
 
-- **Instability.** Mixed-modal training diverges more easily than text-only training at the same scale; query-key
-  normalisation and careful norm placement are needed <Cite id="chameleon2024" />.
+- **Instability.** Mixed-modal training diverges more easily than text-only training at the same scale;
+  <Gloss name="qk">query-key</Gloss> normalisation and careful norm placement are needed <Cite id="chameleon2024" />.
 - **Image tokens crowd the loss and the context.** At 1024 tokens per image, a few images fill a context window and most
   of the gradient comes from image tokens. Mixtures and loss weights must be set per modality.
 - **Slow generation.** One forward pass per image token makes an image cost as much as a long essay. Diffusion-based

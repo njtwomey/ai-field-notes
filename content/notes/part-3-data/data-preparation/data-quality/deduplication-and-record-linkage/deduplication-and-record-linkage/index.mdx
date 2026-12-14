@@ -34,8 +34,8 @@ similarity functions and <NoteLink to="decision-theory-and-calibration">statisti
 - **Exact duplicates:** Share identical byte or string values across all compared fields. They collapse in linear
   $\mathcal{O}(N)$ time by grouping on cryptographic hashes (such as SHA-256) or database equality constraints.
 - **Near duplicates:** Differ by subtle variations, including missing middle names, reversed birthdates, transposed
-  characters, or OCR noise. Detecting them requires approximate field comparisons, phonetic encodings, or
-  <NoteLink to="near-duplicate-detection">near-duplicate detection</NoteLink> sketches.
+  characters, or <Gloss name="ocr" /> noise. Detecting them requires approximate field comparisons, phonetic encodings,
+  or <NoteLink to="near-duplicate-detection">near-duplicate detection</NoteLink> sketches.
 
 ## Blocking
 

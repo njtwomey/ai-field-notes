@@ -119,13 +119,13 @@ attention, which reads one position but needs sampling-based gradients.
 
 ### Results and legacy
 
-On WMT'14 English to German, the attention models gained 5.0 <Gloss name="bleu" /> over the same encoder-decoder without
-attention, and the best single model used local-p attention with the general score <Cite id="luong2015" />. In their
-comparison of score functions, dot worked well for global attention, general was better for local attention, and their
-implementation of concat did not perform well. A later large study of translation architectures found the opposite
-ordering between additive and multiplicative scores: additive attention was slightly but consistently better
-<Cite id="britz2017massive" />. The difference between the scores is small next to the difference between attention and
-none.
+On <Gloss name="wmt" />'14 English to German, the attention models gained 5.0 <Gloss name="bleu" /> over the same
+encoder-decoder without attention, and the best single model used local-p attention with the general score
+<Cite id="luong2015" />. In their comparison of score functions, dot worked well for global attention, general was
+better for local attention, and their implementation of concat did not perform well. A later large study of translation
+architectures found the opposite ordering between additive and multiplicative scores: additive attention was slightly
+but consistently better <Cite id="britz2017massive" />. The difference between the scores is small next to the
+difference between attention and none.
 
 The transformer kept the dot product and fixed its two weaknesses <Cite id="vaswani2017" />. For random vectors with
 $d_k$ independent unit-variance components, the dot product has variance $d_k$, so large dimensions push the softmax

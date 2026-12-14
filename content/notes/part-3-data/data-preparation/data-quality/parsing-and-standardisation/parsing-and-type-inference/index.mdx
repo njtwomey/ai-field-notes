@@ -124,8 +124,8 @@ Automated type casting frequently introduces subtle, irreversible information lo
 
 To eliminate parsing bugs and prevent data corruption in production pipelines:
 
-- **Enforce schema contracts:** Never permit inference engines to guess types in production ETL or scoring pipelines.
-  Supply an explicit schema dictionary defining exact physical types (`pl.Utf8`, `pl.Int64`,
+- **Enforce schema contracts:** Never permit inference engines to guess types in production <Gloss name="etl" /> or
+  scoring pipelines. Supply an explicit schema dictionary defining exact physical types (`pl.Utf8`, `pl.Int64`,
   `pl.Datetime("us", "UTC")`).
 - **Explicit null sentinel specification:** Explicitly configure null tokens (e.g.
   `null_values=['-999', 'N/A', 'null']`) while disabling generic default conversions that trigger collisions

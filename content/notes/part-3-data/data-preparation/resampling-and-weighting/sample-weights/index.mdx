@@ -44,8 +44,8 @@ $$
   $$
   \nabla_\theta \mathcal{R}_w = \frac{1}{\sum_{i=1}^n w_i} \sum_{i=1}^n w_i \nabla_\theta \ell\big(y_i, f_\theta(x_i)\big)
   $$
-- **Decision trees and tree ensembles**: In CART and gradient boosted decision trees, sample weights modify effective
-  observation counts at internal nodes:
+- **Decision trees and tree ensembles**: In CART and <Gloss name="gbdt">gradient boosted decision trees</Gloss>, sample
+  weights modify effective observation counts at internal nodes:
   $$
   N_t = \sum_{i \in \text{node } t} w_i, \qquad \bar{y}_t = \frac{1}{N_t} \sum_{i \in \text{node } t} w_i y_i
   $$

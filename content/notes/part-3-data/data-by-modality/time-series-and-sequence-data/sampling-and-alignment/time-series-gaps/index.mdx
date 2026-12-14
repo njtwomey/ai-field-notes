@@ -104,8 +104,8 @@ $$
 $$
 
 When staleness exceeds $\tau_{\max}$:
-- Tabular GBDT models receive an explicit `NaN` or a <NoteLink to="encoding-missingness">sentinel value</NoteLink>
-  alongside a staleness feature.
+- Tabular <Gloss name="gbdt" /> models receive an explicit `NaN` or a <NoteLink to="encoding-missingness">sentinel
+  value</NoteLink> alongside a staleness feature.
 - Production systems route the signal to fallback heuristic controllers or trigger hardware telemetry alarms.
 
 ## Marking gaps

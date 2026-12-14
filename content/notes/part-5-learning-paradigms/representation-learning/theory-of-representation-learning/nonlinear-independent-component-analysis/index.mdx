@@ -133,13 +133,13 @@ e^{-\abs{s}}$. In segment 2 it is 2, $p_2(s) = \tfrac14 e^{-\abs{s}/2}$.
 
 ## In practice
 
-Hyvärinen and Morioka motivated TCL by nonstationary variances in brain recordings (EEG and MEG), video and financial
-volatility <Cite id="hyvarinen2016" />. On <NoteLink to="synthetic-data">synthetic data</NoteLink>, methods are compared
-by the mean correlation coefficient between recovered and true sources after matching, and auxiliary-variable methods
-reach values near 1 where a <Gloss name="vae" /> or β-VAE without the auxiliary variable does not
-<Cite id="khemakhem2020" />. The theory is asymptotic: it assumes the classifier reaches the Bayes optimum. With finite
-data and a finite network the recovery is approximate. In the figure's default run, 16 segments of 128 points give
-correlations above 0.98 with two, three or four mixing layers, and some other seeds fall well short at the same
+Hyvärinen and Morioka motivated TCL by nonstationary variances in brain recordings (<Gloss name="eeg" /> and MEG), video
+and financial volatility <Cite id="hyvarinen2016" />. On <NoteLink to="synthetic-data">synthetic data</NoteLink>,
+methods are compared by the mean correlation coefficient between recovered and true sources after matching, and
+auxiliary-variable methods reach values near 1 where a <Gloss name="vae" /> or β-VAE without the auxiliary variable does
+not <Cite id="khemakhem2020" />. The theory is asymptotic: it assumes the classifier reaches the Bayes optimum. With
+finite data and a finite network the recovery is approximate. In the figure's default run, 16 segments of 128 points
+give correlations above 0.98 with two, three or four mixing layers, and some other seeds fall well short at the same
 settings. The framework is a starting point for <NoteLink to="causal-representation-learning">causal representation
 learning</NoteLink>, which adds dependencies among the latents <Cite id="hyvarinen2023" />.
 

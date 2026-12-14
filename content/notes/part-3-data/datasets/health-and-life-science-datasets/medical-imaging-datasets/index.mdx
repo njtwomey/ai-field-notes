@@ -131,7 +131,7 @@ The **CAMELYON16 and CAMELYON17 Challenges**:
     sentinel nodes per patient.
 - **Architectural Approaches:** <Gloss name="mil">Multiple Instance Learning (MIL)</Gloss> methods, attention-based
   slide pooling (CLAM), and foundation feature extractors trained via
-  <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink> (DINO, HIPT).
+  <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink> (<Gloss name="dino" />, HIPT).
 
 ### ISIC Archive
 
@@ -169,7 +169,7 @@ Curated by the **International Skin Imaging Collaboration**:
    Learning</NoteLink>:** Medical deep learning models notoriously exploit non-clinical artifacts
    (<NoteLink to="data-leakage">shortcut learning</NoteLink>): hospital-specific lead marker fonts, patient support
    hardware, portables vs. upright imaging tags, or tube positioning markers. Models can predict pneumonia not by
-   identifying lung consolidation, but by detecting that the patient is supine in an ICU bed.
+   identifying lung consolidation, but by detecting that the patient is supine in an <Gloss name="icu" /> bed.
 3. **Severe Class and Demographic Imbalance:** Dangerous pathologies are heavily underrepresented relative to normal
    scans. Furthermore, skin lesion datasets (such as ISIC) have historically suffered from severe under-representation
    of darker Fitzpatrick skin phototypes (Types V and VI), leading to degraded sensitivity on diverse

@@ -114,7 +114,7 @@ This guarantees absolute mathematical parity between training inputs and serving
   embedding raw request <Gloss name="json" /> dumps into log messages inadvertently log plain-text passwords, credit
   card tokens, and Social Security numbers. These logs propagate into data lakes, violating statutory privacy mandates.
 - **Uncoordinated Schema Mutations:** Renaming a JSON telemetry field from `item_id` to `productId` without backward
-  compatibility. The upstream ETL pipeline silently populates the old column with nulls, degrading
+  compatibility. The upstream <Gloss name="etl" /> pipeline silently populates the old column with nulls, degrading
   <NoteLink to="feature-stores">feature stores</NoteLink> without raising compilation exceptions.
 - **Biased Telemetry Sampling:** To reduce infrastructure bandwidth costs, pipelines sample non-engagement events at a
   $1\%$ rate while retaining $100\%$ of click events. If the sampling rate is

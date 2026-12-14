@@ -125,13 +125,13 @@ the same four steps.
 blocks, device 0 holds the first tokens and has work only at the step when it holds its own block; the last device has a
 full block of work at every step. The steps run in lockstep, so the ring runs at the pace of its busiest device and
 takes about twice the time that an even split of the work would. In the figure's 16 tokens on 4 devices, the busiest
-device computes 58 query–key pairs over the four steps while an even split would give each device 34, a slowdown of
-1.71. **Striped attention** assigns token $t$ to device $t \bmod P$ instead, so every device holds tokens from the whole
-sequence and the causal mask removes about half of every block's pairs on every device. In the same example the busiest
-device then computes 40 pairs, a slowdown of 1.18. Brandon et al. report up to 1.45 times the end-to-end throughput of
-ring attention for causal training at 256K tokens
-<Cite id="brandon2023" />. Llama 3 balances the load another way: the sequence is cut into $2P$ chunks and device $i$
-takes chunks $i$ and $2P - 1 - i$, one early and one late <Cite id="grattafiori2024" />.
+device computes 58 <Gloss name="qk">query–key</Gloss> pairs over the four steps while an even split would give each
+device 34, a slowdown of 1.71. **Striped attention** assigns token $t$ to device $t \bmod P$ instead, so every device
+holds tokens from the whole sequence and the causal mask removes about half of every block's pairs on every device. In
+the same example the busiest device then computes 40 pairs, a slowdown of 1.18. Brandon et al. report up to 1.45 times
+the end-to-end throughput of ring attention for causal training at 256K tokens <Cite id="brandon2023" />. Llama 3
+balances the load another way: the sequence is cut into $2P$ chunks and device $i$ takes chunks $i$ and $2P - 1 - i$,
+one early and one late <Cite id="grattafiori2024" />.
 
 **Ring or all-gather.** Llama 3's context parallelism gathers all keys and values on every device and then computes
 attention for the local queries, instead of passing blocks round a ring <Cite id="grattafiori2024" />. With

@@ -131,8 +131,8 @@ end-of-document token. Write A1 to A5 for the tokens of A, and so on.
    after C3, so C4 to C11 lose C1 to C3: 8 tokens. In all, 13 of the 24 tokens are predicted without the start of their
    document.
 3. **Cross-document attention.** With a plain <NoteLink to="causal-masking">causal mask</NoteLink>, in the first
-   sequence each of B1, B2 and B3 attends to all five tokens of A: 15 query-key pairs between unrelated documents. The
-   second sequence has another 15, from C1 to C3 onto B4 to B8. A document mask blocks all 30.
+   sequence each of B1, B2 and B3 attends to all five tokens of A: 15 <Gloss name="qk">query-key</Gloss> pairs between
+   unrelated documents. The second sequence has another 15, from C1 to C3 onto B4 to B8. A document mask blocks all 30.
 4. **Best-fit packing.** C is longer than 8, so it is cut into C1 to C8 and C9 to C11. The pieces, longest first, are B
    (8), C1 to C8 (8), A (5) and C9 to C11 (3). B and C1 to C8 fill one sequence each. A opens a third, and C9 to C11
    fits exactly in its remaining 3 positions. Only C9 to C11 lose their document's start: 3 tokens, the minimum, since C
@@ -158,7 +158,8 @@ The figure draws the three packings and the attention mask of any sequence, with
 - **Contamination.** Web crawls contain benchmark questions and answers. Without decontamination against every
   evaluation set, scores measure memory (see <NoteLink to="benchmark-contamination" />).
 - **Annealing on the test distribution.** Upsampling data close to a benchmark in the final anneal raises that benchmark
-  more than the ability it was meant to measure, as the GSM8K result above shows for the 8-billion-parameter model.
+  more than the ability it was meant to measure, as the <Gloss name="gsm8k" /> result above shows for the
+  8-billion-parameter model.
 - **Missing end-of-document tokens.** Without a separator, the model cannot tell where one document ends, and it learns
   to continue one text with an unrelated one.
 - **A schedule that fixes the length.** A run trained with a cosine schedule to a fixed horizon ends at a learning rate

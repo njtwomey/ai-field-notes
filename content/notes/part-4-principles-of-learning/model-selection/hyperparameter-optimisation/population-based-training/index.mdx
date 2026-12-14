@@ -121,10 +121,10 @@ setting of $\hvec$ is good alone. The pair is good as a schedule.
 Jaderberg et al. compared PBT with random search using the same number of workers <Cite id="jaderberg2017" />.
 - **Reinforcement learning.** On DeepMind Lab, with 40 workers, PBT raised the mean performance of the UNREAL agent
   across levels from 93% to 106% of human performance.
-- **<Gloss name="machine-translation">Machine translation</Gloss>.** For a small Transformer on WMT 2014 English to
-  German, optimising BLEU on newstest2012, the validation BLEU rose from 23.71 to 24.23 and the test BLEU from 22.30 to
-  22.65. The learnt learning-rate schedule resembled the hand-tuned baseline's: it started small, jumped by three orders
-  of magnitude, then decayed.
+- **<Gloss name="machine-translation">Machine translation</Gloss>.** For a small Transformer on <Gloss name="wmt" />
+  2014 English to German, optimising BLEU on newstest2012, the validation BLEU rose from 23.71 to 24.23 and the test
+  BLEU from 22.30 to 22.65. The learnt learning-rate schedule resembled the hand-tuned baseline's: it started small,
+  jumped by three orders of magnitude, then decayed.
 - **<Gloss name="gan" plural />.** On <Gloss name="cifar-10" />, with 45 members, PBT raised the
   <Gloss name="imagenet" /> Inception score of the best generator from 6.45 to 6.89. The learnt learning rates decayed
   irregularly, in a way no standard exponential or linear schedule matches.

@@ -59,7 +59,8 @@ real-world data:
 1. **Valid time (event time)** $t_{\text{valid}}$: The exact timestamp when an event occurred in the physical world
    (e.g., a wire transfer initiated at 11:30:00).
 2. **Record time (ingestion / system time)** $t_{\text{record}}$: The timestamp when the record was processed, committed
-   to storage, and indexed by feature serving infrastructure (e.g., 12:15:00, after message broker queuing and ETL lag).
+   to storage, and indexed by feature serving infrastructure (e.g., 12:15:00, after message broker queuing and
+   <Gloss name="etl" /> lag).
 
 ### The latency leakage trap
 

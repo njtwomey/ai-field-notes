@@ -24,8 +24,9 @@ the general task of choosing the boundaries, of which fixed sliding windows are 
 
 Windowing is the first step whenever a model takes fixed-size inputs from a long recording.
 
-- **Classifying stretches of a stream**, such as activities from a wearable, sleep stages from an electroencephalogram
-  or faults from vibration. Each window gets a class <Cite id="bulling2014" />.
+- **Classifying stretches of a stream**, such as activities from a wearable, sleep stages from an
+  <Gloss name="eeg">electroencephalogram</Gloss> or faults from vibration. Each window gets a class
+  <Cite id="bulling2014" />.
 - **Building features**. Statistics, spectra and shape descriptors are computed per window; see
   <NoteLink to="time-series-feature-extraction">feature extraction</NoteLink>.
 - **Forecasting**. A window of past values is the input and the values after it are the target; see

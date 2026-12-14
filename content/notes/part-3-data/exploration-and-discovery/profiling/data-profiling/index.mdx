@@ -137,8 +137,8 @@ Cross-column profiling discovers deterministic relationships and relational inte
    exactly one value of $X_B$ (e.g., `zip_code` $\to$ `state`). Discovering hidden functional dependencies allows
    dropping redundant columns without losing predictive information.
 2. **Duplicate and collinear columns**: Computing the Pearson or Spearman correlation matrix flags pairs of columns with
-   $|\rho| > 0.99$. Common causes include redundant ETL aggregations or duplicate copies with slightly different column
-   names.
+   $|\rho| > 0.99$. Common causes include redundant <Gloss name="etl" /> aggregations or duplicate copies with slightly
+   different column names.
 3. **Temporal ordering violations**: Verifying logical inequalities across timestamps:
    $$
    \mathbb{I}(t_{\text{end}} \ge t_{\text{start}}) = 1, \quad \mathbb{I}(t_{\text{delivery}} \ge t_{\text{order}}) = 1

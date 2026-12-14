@@ -162,8 +162,8 @@ be the next block's $\Xmat$.
   own $4 \times 4$ weight matrix, and $\Wmat_O$ mixes the two outputs; see
   <NoteLink to="multi-head-attention">multi-head attention</NoteLink>.
 - **A sharper or flatter softmax.** Multiplying $\Wmat_Q$ by $c$ multiplies every score by $c$. As $c$ grows each row of
-  $\Amat$ approaches a one-hot vector on its largest score; at $c = 0$ every weight is $1/4$. The query–key scale slider
-  in the figure does this.
+  $\Amat$ approaches a one-hot vector on its largest score; at $c = 0$ every weight is $1/4$. The
+  <Gloss name="qk">query–key</Gloss> scale slider in the figure does this.
 - **Pre-norm.** A modern block computes $\Xmat + \operatorname{Attn}(\operatorname{LN}(\Xmat))$ instead, so the
   residual sums are not normalised and grow from block to block; see <NoteLink to="pre-norm-and-post-norm">pre-norm and
   post-norm</NoteLink>.

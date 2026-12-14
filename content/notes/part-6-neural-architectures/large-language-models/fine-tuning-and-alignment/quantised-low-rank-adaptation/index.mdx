@@ -344,7 +344,7 @@ Later work found that the quantisation error is not always free.
   small: perplexity 5.16 against 5.22 for Llama 2 13B on WikiText-2. At 2 bits QLoRA failed to converge on Llama 2 7B,
   while LoftQ reached a perplexity of 7.85 <Cite id="li2024loftq" />.
 - **Some tasks feel the error.** With the base quantised, <Gloss name="pissa" />'s principal-direction initialisation
-  reached 86.05% on GSM8K with Llama 3 70B, against 81.73% for QLoRA <Cite id="meng2024pissa" />.
+  reached 86.05% on <Gloss name="gsm8k" /> with Llama 3 70B, against 81.73% for QLoRA <Cite id="meng2024pissa" />.
 
 QLoRA at 4 bits is close to 16-bit LoRA on the tasks measured. Reasoning-heavy tasks and bit widths below 4 are where to
 check.

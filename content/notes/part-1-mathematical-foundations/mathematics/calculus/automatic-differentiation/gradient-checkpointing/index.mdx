@@ -78,9 +78,9 @@ length.
 
 - **PyTorch** provides `torch.utils.checkpoint`: a wrapped block stores only its input, and its activations are
   recomputed during the backward pass.
-- **JAX** provides `jax.checkpoint`, also called `jax.remat`, with policies that choose which intermediates to save, for
-  example saving <NoteLink to="matrix-multiplication">matrix-multiplication</NoteLink> outputs and recomputing cheap
-  elementwise operations.
+- **<Gloss name="jax" />** provides `jax.checkpoint`, also called `jax.remat`, with policies that choose which
+  intermediates to save, for example saving <NoteLink to="matrix-multiplication">matrix-multiplication</NoteLink>
+  outputs and recomputing cheap elementwise operations.
 - Transformer training commonly checkpoints each block, storing the block's input and recomputing its attention and
   feed-forward activations.
 

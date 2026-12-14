@@ -47,8 +47,8 @@ $$
 \mathbf{x}_i = [x_{i, 1}, x_{i, 2}, \dots, x_{i, T}] \in \mathbb{R}^{T \times K}
 $$
 
-- **Advantages:** Fits directly into standard rectangular tabular algorithms (GBDTs, <Gloss name="mlp" plural />)
-  without duplicating entity-level features or creating row dependencies.
+- **Advantages:** Fits directly into standard rectangular tabular algorithms (<Gloss name="gbdt" plural />,
+  <Gloss name="mlp" plural />) without duplicating entity-level features or creating row dependencies.
 - **Limitations:** Requires a fixed, balanced observation grid where all units share identical observation timestamps.
   If observation intervals vary or units suffer irregular missing periods, the wide matrix becomes heavily sparse with
   structural missing values.

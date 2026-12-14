@@ -21,10 +21,10 @@ updated: 2026-10-17
 <Definition>
 **Sparse, linear and low-rank attention** are the variants of <NoteLink to="scaled-dot-product-attention">scaled
 dot-product attention</NoteLink> that keep queries, keys, values and a weighted sum over keys, but avoid scoring all
-$n^2$ query–key pairs of a sequence of $n$ tokens. Sparse attention scores a subset of pairs, linear attention replaces
-the softmax by a kernel with a finite <NoteLink to="convolutional-layer">feature map</NoteLink>, and low-rank and
-hashing attention approximate the attention matrix by thin factors or by buckets of similar vectors
-<Cite id="tay2022" />.
+$n^2$ <Gloss name="qk">query–key</Gloss> pairs of a sequence of $n$ tokens. Sparse attention scores a subset of pairs,
+linear attention replaces the softmax by a kernel with a finite <NoteLink to="convolutional-layer">feature
+map</NoteLink>, and low-rank and hashing attention approximate the attention matrix by thin factors or by buckets of
+similar vectors <Cite id="tay2022" />.
 </Definition>
 
 ## What it is for

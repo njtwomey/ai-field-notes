@@ -26,9 +26,9 @@ serving containers.
 
 ## Native missing value handling in gradient-boosted trees
 
-Modern gradient-boosted <NoteLink to="decision-tree">decision tree</NoteLink> (GBDT) implementations—including
-<Gloss name="xgboost" />, LightGBM, and CatBoost—support native missing value handling directly within tree traversal
-routines <Cite id="chen2016b" /> <Cite id="ke2017" /> <Cite id="prokhorenkova2018" />.
+Modern gradient-boosted <NoteLink to="decision-tree">decision tree</NoteLink> (<Gloss name="gbdt" />)
+implementations—including <Gloss name="xgboost" />, LightGBM, and CatBoost—support native missing value handling
+directly within tree traversal routines <Cite id="chen2016b" /> <Cite id="ke2017" /> <Cite id="prokhorenkova2018" />.
 
 ### The default split-direction algorithm
 During tree construction at node $k$ with split candidate feature $X_j$:

@@ -26,11 +26,12 @@ Signal processing turns such recordings into usable data. It removes noise and i
 rate, separates a signal into frequency bands, measures its spectrum, detects known patterns in it and compresses it.
 
 Machine learning uses signal processing in two ways. As preprocessing, it produces the inputs that models are trained
-on: the <NoteLink to="mel-spectrogram">mel spectrogram</NoteLink> for audio, band powers for EEG, filtered and resampled
-sensor streams for activity recognition. As a source of model structure, it supplies the operations inside networks: the
-<NoteLink to="convolutional-layer" /> is a bank of learned FIR filters, pooling and striding are downsampling,
-<NoteLink to="structured-state-space-models" /> are IIR filters computed with the <Gloss name="fft" />, and sparse
-coding with learned dictionaries is an early form of representation learning <Cite id="mallat2009" />.
+on: the <NoteLink to="mel-spectrogram">mel spectrogram</NoteLink> for audio, band powers for <Gloss name="eeg" />,
+filtered and resampled sensor streams for activity recognition. As a source of model structure, it supplies the
+operations inside networks: the <NoteLink to="convolutional-layer" /> is a bank of learned FIR filters, pooling and
+striding are downsampling, <NoteLink to="structured-state-space-models" /> are IIR filters computed with the
+<Gloss name="fft" />, and sparse coding with learned dictionaries is an early form of representation learning
+<Cite id="mallat2009" />.
 
 ## Main ideas
 

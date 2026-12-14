@@ -186,10 +186,10 @@ SimPO's normalisation by $\abs{y}$ addresses the same bias.
 
 A pairwise loss can be satisfied by lowering both responses, the rejected one faster. Adding the negative log-likelihood
 of $y_w$, weighted by a coefficient, puts a direct upward pressure on the chosen response. Pang et al. ran iterations of
-DPO with this term on pairs of correct and incorrect chains of thought and raised Llama-2-70B-Chat's GSM8K accuracy from
-55.6% to 81.6%; without the term, accuracy was lower <Cite id="pang2024irpo" />. DPO-Positive penalises only a fall of
-$\log\pi_{\thetavec}(y_w \mid x)$ below its reference value <Cite id="pal2024smaug" />. ORPO and CPO contain such a term
-by construction.
+DPO with this term on pairs of correct and incorrect chains of thought and raised Llama-2-70B-Chat's
+<Gloss name="gsm8k" /> accuracy from 55.6% to 81.6%; without the term, accuracy was lower <Cite id="pang2024irpo" />.
+DPO-Positive penalises only a fall of $\log\pi_{\thetavec}(y_w \mid x)$ below its reference value
+<Cite id="pal2024smaug" />. ORPO and CPO contain such a term by construction.
 
 ### Online and iterative DPO
 

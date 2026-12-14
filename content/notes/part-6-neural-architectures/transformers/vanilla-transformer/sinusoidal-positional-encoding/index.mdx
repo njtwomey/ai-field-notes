@@ -98,7 +98,8 @@ whatever the value of $t$.
 ## Offset dependence in the attention score
 
 The first layer sees the sum $\xvec_t + \pvec_t$ of the scaled token embedding $\xvec_t$ and the encoding, and the
-query–key score between positions $m$ and $n$ expands into four terms. With $\Mmat = \Wmat_Q \Wmat_K^{\tr}$,
+<Gloss name="qk">query–key</Gloss> score between positions $m$ and $n$ expands into four terms. With
+$\Mmat = \Wmat_Q \Wmat_K^{\tr}$,
 
 $$
 (\xvec_m + \pvec_m)^{\tr} \Mmat (\xvec_n + \pvec_n) =

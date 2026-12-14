@@ -80,7 +80,7 @@ computational tiers to balance freshness against serving latency:
 | **On-Demand Request-Time** | Local CPU/GPU compute executed inside the inference worker process | $0\text{ seconds}$ (Live) | $5 - 50\text{ ms}$ (In-memory compute overhead) | Request-context interactions (`device_time - last_seen`), live cart pricing, geospatial distance |
 
 - **Batch precomputation:** Delivers minimal online latency by shifting all computational costs offline. However, the
-  served features are inherently stale, failing to reflect events occurring between batch ETL runs.
+  served features are inherently stale, failing to reflect events occurring between batch <Gloss name="etl" /> runs.
 - **Streaming pipelines:** Strike an effective compromise for dynamic features by maintaining sliding aggregation
   windows over continuous <NoteLink to="event-sequences">event logs</NoteLink>, keeping staleness within seconds while
   maintaining low retrieval latencies.

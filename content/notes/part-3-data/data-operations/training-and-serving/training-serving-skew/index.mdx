@@ -98,9 +98,9 @@ outputs:
 
 1. **Inference logging:** At online serving time, the production service logs the exact input feature vector
    $X_{\text{serving}}$, prediction $\hat{y}$, and unique prediction ID to an immutable event stream.
-2. **Offline reconstruction:** When ground-truth labels arrive, the offline ETL pipeline reconstructs the feature vector
-   $X_{\text{offline}}$ using the identical <NoteLink to="point-in-time-correctness">point-in-time join</NoteLink> logic
-   employed during model training.
+2. **Offline reconstruction:** When ground-truth labels arrive, the offline <Gloss name="etl" /> pipeline reconstructs
+   the feature vector $X_{\text{offline}}$ using the identical <NoteLink to="point-in-time-correctness">point-in-time
+   join</NoteLink> logic employed during model training.
 3. **Automated parity assertions:** The pipeline joins the logged serving features with the reconstructed offline
    features on prediction ID and computes element-wise numerical differences:
    $$

@@ -131,12 +131,12 @@ its left and upper neighbours, the context a raster-order model always has. Each
   (<NoteLink to="native-multimodal-models">native multimodal models</NoteLink>) <Cite id="chameleon2024" />
   <Cite id="wang2024emu3" />.
 
-Two variants change the order or the token. **Visual autoregressive modelling** (VAR) predicts
-token maps from coarse to fine, $1 \times 1$, $2 \times 2$, up to $16 \times 16$, with every token of a scale generated
-in parallel from all coarser scales; it reported FID 1.73 on ImageNet $256 \times 256$ and about 20 times faster
-sampling than a raster model <Cite id="tian2024var" />. **MAR** keeps the tokens continuous: the transformer outputs a
-vector per position, and a small diffusion model conditioned on that vector draws the token, so no quantisation is
-needed <Cite id="li2024mar" />.
+Two variants change the order or the token. **Visual autoregressive modelling** (VAR) predicts token maps from coarse to
+fine, $1 \times 1$, $2 \times 2$, up to $16 \times 16$, with every token of a scale generated in parallel from all
+coarser scales; it reported FID 1.73 on ImageNet $256 \times 256$ and about 20 times faster sampling than a raster model
+<Cite id="tian2024var" />. **MAR** keeps the tokens continuous: the transformer outputs a vector per
+position, and a small diffusion model conditioned on that vector draws the token, so no quantisation is needed
+<Cite id="li2024mar" />.
 
 ## Worked example
 
@@ -148,8 +148,8 @@ Tokenise a $256 \times 256$ RGB image with $f = 16$ and $K = 1024$ codes.
    times smaller. The tokeniser's decoder supplies the missing detail; it does not store it.
 4. **Sampling steps.** The prior needs 256 sequential steps, against $196\,608$ for a model over colour values.
 5. **Attention.** With a causal mask, token $j$ attends to $j$ positions, so one sequence has
-   $\sum_{j=1}^{256} j = 32\,896$ query-key pairs per head and layer. At $f = 8$ the grid is $32 \times 32$, $N = 1024$,
-   and the count is $524\,800$, sixteen times more for four times the tokens.
+   $\sum_{j=1}^{256} j = 32\,896$ <Gloss name="qk">query-key</Gloss> pairs per head and layer. At $f = 8$ the grid is
+   $32 \times 32$, $N = 1024$, and the count is $524\,800$, sixteen times more for four times the tokens.
 6. **One step of top-$k$ sampling.** Suppose the prior gives the next token probabilities $0.50$, $0.30$, $0.15$ and
    $0.05$ over four codes. Top-$k$ with $k = 2$ keeps the first two and renormalises them to $0.50/0.80 = 0.625$ and
    $0.30/0.80 = 0.375$; the two rare codes cannot be drawn.

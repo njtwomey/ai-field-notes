@@ -58,10 +58,11 @@ program line by line and revise it, with or without execution results, and impro
 
 Huang et al. tested intrinsic self-correction on reasoning benchmarks, with no oracle to stop the loop: the model
 reviewed its answer, said whether it found problems, and answered again <Cite id="huang2024selfcorrect" />. With
-GPT-3.5-Turbo, accuracy on the GSM8K maths benchmark went from 75.9% to 75.1% after one round and 74.7% after two. On
-CommonSenseQA, a multiple-choice benchmark, it fell from 75.8% to 38.1% after one round and 41.8% after two. The model
-changed right answers to wrong ones more often than the reverse. Earlier reports of gains had used ground-truth labels
-to stop the loop at the first correct answer, which can only raise accuracy <Cite id="huang2024selfcorrect" />.
+GPT-3.5-Turbo, accuracy on the <Gloss name="gsm8k" /> maths benchmark went from 75.9% to 75.1% after one round and 74.7%
+after two. On CommonSenseQA, a multiple-choice benchmark, it fell from 75.8% to 38.1% after one round and 41.8% after
+two. The model changed right answers to wrong ones more often than the reverse. Earlier reports of gains had used
+ground-truth labels to stop the loop at the first correct answer, which can only raise accuracy
+<Cite id="huang2024selfcorrect" />.
 
 ### A two-state model of revision
 

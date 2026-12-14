@@ -118,11 +118,12 @@ removes the equivalence region, and the posterior probability that A is better b
 of the significant p-value.
 
 Unlike the Wilcoxon test, it needs no symmetry assumption. Benavoli and colleagues compare
-<NoteLink to="naive-bayes">naive Bayes</NoteLink> (nbc) with the averaged one-dependence estimator (aode) on 54 UCI data
-sets. The frequentist signed-rank test gives $p \approx 10^{-6}$, and the Bayesian test gives probabilities 0.000, 0.103
-and 0.897 for nbc practically better, equivalent and aode practically better: strong but not decisive evidence for aode
-at the 0.95 threshold. For aode against the hidden naive Bayes classifier (hnb) the probabilities are 0.001, 0.956 and
-0.042, a decision for practical equivalence that no significance test can make <Cite id="benavoli2017" />.
+<NoteLink to="naive-bayes">naive Bayes</NoteLink> (nbc) with the averaged one-dependence estimator (aode) on 54
+<Gloss name="uci" /> data sets. The frequentist signed-rank test gives $p \approx 10^{-6}$, and the Bayesian test gives
+probabilities 0.000, 0.103 and 0.897 for nbc practically better, equivalent and aode practically better: strong but not
+decisive evidence for aode at the 0.95 threshold. For aode against the hidden naive Bayes classifier (hnb) the
+probabilities are 0.001, 0.956 and 0.042, a decision for practical equivalence that no significance test can make
+<Cite id="benavoli2017" />.
 
 A **hierarchical model** joins the two levels: each data set's cross-validation differences follow the correlated model
 with its own mean $\mu_i$, and the $\mu_i$ are drawn from a common Student t distribution. It shrinks the noisy

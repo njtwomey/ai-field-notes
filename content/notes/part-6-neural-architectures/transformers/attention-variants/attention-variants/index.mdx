@@ -13,10 +13,10 @@ updated: 2026-10-12
 
 <Definition>
 **Attention variants** are modifications of multi-head attention that keep its form, a softmax-weighted average of
-values selected by query-key scores, while changing how keys and values are stored, how scores are bounded or how
-weights are formed. Most were introduced for <NoteLink to="autoregressive-transformer-language-model">decoder-only
-language models</NoteLink>, where generating text one token at a time makes the stored keys and values the main cost
-<Cite id="pope2022" />.
+values selected by <Gloss name="qk">query-key</Gloss> scores, while changing how keys and values are stored, how scores
+are bounded or how weights are formed. Most were introduced for
+<NoteLink to="autoregressive-transformer-language-model">decoder-only language models</NoteLink>, where generating text
+one token at a time makes the stored keys and values the main cost <Cite id="pope2022" />.
 </Definition>
 
 ## What it is for

@@ -47,7 +47,7 @@ The third design keeps Python as the interface but compiles for speed. The frame
 abstract values that stand for any input of a given shape and type, capturing the operations as a graph, then
 optimises and compiles the graph and reuses it on later calls.
 
-- **JAX** traces a function to its intermediate language, then applies `grad`, `vmap` and `jit`
+- **<Gloss name="jax" />** traces a function to its intermediate language, then applies `grad`, `vmap` and `jit`
   <Cite id="bradbury2018" />. See <NoteLink to="source-transformation-autodiff">source-transformation
   autodiff</NoteLink> for why this is a hybrid.
 - **TensorFlow 2** traces Python functions decorated with `tf.function` into graphs.

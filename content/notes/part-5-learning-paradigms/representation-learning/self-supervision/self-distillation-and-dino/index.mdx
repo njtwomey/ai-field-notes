@@ -137,10 +137,10 @@ balancing that SwAV does with an explicit transport step.
 
 With a ViT backbone the self-attention of the class token in the last layer concentrates on the foreground object,
 without any segmentation labels. Thresholding this attention to keep 60% of its mass gave masks with a Jaccard
-similarity of 45.9 to the PASCAL VOC 2012 object masks for ViT-S/16, against 27.3 for the same architecture trained with
-labels <Cite id="caron2021" />. The features also classify well: a <NoteLink to="embedding-evaluation">linear
-probe</NoteLink> on ViT-B/8 features reached 80.1% top-1 on ImageNet and a k-nearest-neighbour classifier 77.4%
-<Cite id="caron2021" />.
+similarity of 45.9 to the <Gloss name="pascal-voc" /> 2012 object masks for ViT-S/16, against 27.3 for the same
+architecture trained with labels <Cite id="caron2021" />. The features also classify well: a
+<NoteLink to="embedding-evaluation">linear probe</NoteLink> on ViT-B/8 features reached 80.1% top-1 on ImageNet and a
+k-nearest-neighbour classifier 77.4% <Cite id="caron2021" />.
 
 <DinoCollapse />
 

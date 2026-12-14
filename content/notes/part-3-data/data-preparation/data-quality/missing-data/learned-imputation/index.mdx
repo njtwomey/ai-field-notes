@@ -144,8 +144,8 @@ heterogeneous tabular features.
 
 Deploying learned imputers in production environments requires decoupling training from scoring:
 
-1. **Offline batch pipelines:** Imputers such as MissForest or matrix completion are fully viable in offline batch ETL
-   pipelines where hourly or daily latency is acceptable.
+1. **Offline batch pipelines:** Imputers such as MissForest or matrix completion are fully viable in offline batch
+   <Gloss name="etl" /> pipelines where hourly or daily latency is acceptable.
 2. **Real-time online serving:** In low-latency scoring services, learned imputers are typically pre-compiled:
    - Quantized regression trees or compact multi-layer perceptrons (<Gloss name="mlp" plural />) predict missing
      features using fixed input sub-graphs.

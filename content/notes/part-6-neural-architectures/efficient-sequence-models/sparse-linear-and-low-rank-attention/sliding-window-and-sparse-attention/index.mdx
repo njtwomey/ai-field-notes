@@ -52,10 +52,10 @@ instead of $n^2$ <Cite id="beltagy2020" /> <Cite id="zaheer2020" />.
 
 ## Problem
 
-Full <NoteLink to="scaled-dot-product-attention">attention</NoteLink> scores all $n^2$ query–key pairs. In text, most of
-a token's attention weight goes to nearby tokens, and long-range links are few. Computing all $n^2$ scores spends most
-of the work on weights that end up near zero. Sparse attention decides in advance which pairs to score, so the cost
-follows the pattern, not the square of the length.
+Full <NoteLink to="scaled-dot-product-attention">attention</NoteLink> scores all $n^2$
+<Gloss name="qk">query–key</Gloss> pairs. In text, most of a token's attention weight goes to nearby tokens, and
+long-range links are few. Computing all $n^2$ scores spends most of the work on weights that end up near zero. Sparse
+attention decides in advance which pairs to score, so the cost follows the pattern, not the square of the length.
 
 ## Mechanism
 

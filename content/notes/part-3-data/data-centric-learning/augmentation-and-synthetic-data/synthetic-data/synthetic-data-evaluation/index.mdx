@@ -156,8 +156,8 @@ privacy disclosure standards.
    <NoteLink to="train-validation-and-test-splits">validation sets</NoteLink>; this hides the fact that the generator
    has eliminated physical complexity and real-world noise.
 2. **FID feature space bias**: Using Inception-v3 features to evaluate non-natural image modalities (e.g. medical
-   ultrasound, EEG sequences, or tabular customer profiles); Inception embeddings reflect <Gloss name="imagenet" />
-   object textures and fail to capture domain-specific clinical invariants.
+   ultrasound, <Gloss name="eeg" /> sequences, or tabular customer profiles); Inception embeddings reflect
+   <Gloss name="imagenet" /> object textures and fail to capture domain-specific clinical invariants.
 3. **Optimizing fidelity at the expense of diversity**: Restricting generative sampling to high-probability modes to
    artificially boost precision scores while completely discarding long-tail edge cases.
 4. **Subtle memorisation masking**: Generating near-exact copies of private patient scans with slight random pixel noise

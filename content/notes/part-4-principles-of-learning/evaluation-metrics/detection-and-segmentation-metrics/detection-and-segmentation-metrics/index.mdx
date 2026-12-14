@@ -23,9 +23,9 @@ regions, classes and images.
 Detection and segmentation outputs are sets of regions, not single labels, so
 <NoteLink to="classification-metrics">classification metrics</NoteLink> do not apply directly. A metric must decide when
 a predicted box counts as a hit, handle several predictions for one object, and reward accurate boundaries. Benchmarks
-such as PASCAL VOC and <Gloss name="coco" /> fixed these choices, and published detectors are compared on their
-definitions <Cite id="everingham2010" /> <Cite id="lin2014" />. Medical segmentation adds a concern for the worst
-boundary error, since one missed protrusion of a tumour matters clinically.
+such as <Gloss name="pascal-voc" /> and <Gloss name="coco" /> fixed these choices, and published detectors are compared
+on their definitions <Cite id="everingham2010" /> <Cite id="lin2014" />. Medical segmentation adds a concern for the
+worst boundary error, since one missed protrusion of a tumour matters clinically.
 
 ## Main ideas
 

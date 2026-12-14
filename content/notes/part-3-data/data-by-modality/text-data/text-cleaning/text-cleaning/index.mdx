@@ -20,11 +20,11 @@ HTML/XML entities, standardises Unicode representations into canonical forms, re
 markup, and verifies the document's primary natural language <Cite id="speer2019" />.
 </Definition>
 
-Raw text extracted from web dumps, databases, <Gloss name="pdf" plural />, and OCR scans is riddled with corruptions:
-mismatched character encodings, duplicate punctuation, embedded JavaScript tracking code, and invisible zero-width
-formatting characters. Feeding uncleaned text into tokenisers fractures rare or garbled tokens into excessive subword
-fragments, inflating sequence lengths and degrading model attention. Cleaning establishes a uniform baseline before
-vocabulary tokenisation begins.
+Raw text extracted from web dumps, databases, <Gloss name="pdf" plural />, and <Gloss name="ocr" /> scans is riddled
+with corruptions: mismatched character encodings, duplicate punctuation, embedded JavaScript tracking code, and
+invisible zero-width formatting characters. Feeding uncleaned text into tokenisers fractures rare or garbled tokens into
+excessive subword fragments, inflating sequence lengths and degrading model attention. Cleaning establishes a uniform
+baseline before vocabulary tokenisation begins.
 
 <TextCleaningPipeline />
 

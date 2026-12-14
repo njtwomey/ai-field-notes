@@ -57,8 +57,8 @@ So forward mode is cheaper when there are few inputs ($n < m$), and reverse mode
 A gradient is the extreme case, $m = 1$: one VJP with $u = 1$ gives the whole gradient, whatever $n$ is. This is why
 training uses reverse mode.
 
-Libraries batch the passes: JAX's `jacfwd` and `jacrev`, and PyTorch's `torch.func.jacfwd` and `jacrev`, map the JVP or
-VJP over all basis vectors at once with `vmap` <Cite id="bradbury2018" />.
+Libraries batch the passes: <Gloss name="jax" />'s `jacfwd` and `jacrev`, and PyTorch's `torch.func.jacfwd` and
+`jacrev`, map the JVP or VJP over all basis vectors at once with `vmap` <Cite id="bradbury2018" />.
 
 ## Hessian-vector products
 

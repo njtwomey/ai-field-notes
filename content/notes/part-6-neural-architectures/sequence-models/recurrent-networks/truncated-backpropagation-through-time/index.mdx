@@ -79,8 +79,8 @@ Two settings are common.
 
 - **$k_1 = k_2 = K$.** Split the stream into consecutive chunks of $K$ steps, backpropagate within each chunk, and carry
   the state across the boundary with its gradient cut. This is what frameworks do when the carried state is detached
-  (`h.detach()` in PyTorch, `stop_gradient` in JAX). The loss at position $j$ of a chunk sees $j - 1$ lags, so the
-  average loss sees only about $K/2$ steps back.
+  (`h.detach()` in PyTorch, `stop_gradient` in <Gloss name="jax" />). The loss at position $j$ of a chunk sees $j - 1$
+  lags, so the average loss sees only about $K/2$ steps back.
 - **$k_1 = 1$.** Update after every step, backpropagating $k_2$ steps. Every loss sees exactly $k_2$ lags, but each step
   costs a backward pass of length $k_2$. Taking $k_2 = 2k_1$ in between gives every loss at least $k_1 + 1$ lags at
   about twice the backward cost of the chunked form.

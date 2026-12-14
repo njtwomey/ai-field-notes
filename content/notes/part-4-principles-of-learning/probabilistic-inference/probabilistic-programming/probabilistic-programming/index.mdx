@@ -48,7 +48,7 @@ reported with every fit; see <NoteLink to="markov-chain-monte-carlo-diagnostics"
 | Stan    | Own language  | NUTS with adapted step size and mass matrix          | Automatic differentiation variational inference (ADVI); optimisation for posterior modes                            |
 | PyMC    | Python        | NUTS for continuous variables                        | Metropolis and Gibbs-type steps for discrete ones; SMC; ADVI      |
 | Pyro    | Python        | <NoteLink to="stochastic-variational-inference">Stochastic variational inference</NoteLink> with a guide        | NUTS and Hamiltonian Monte Carlo (HMC); enumeration of discrete latent variables            |
-| NumPyro | Python (JAX)  | NUTS, compiled                                       | Stochastic variational inference                                  |
+| NumPyro | Python (<Gloss name="jax" />)  | NUTS, compiled                                       | Stochastic variational inference                                  |
 | Turing  | Julia         | NUTS                                                 | Composable Gibbs combining HMC with particle methods for discrete |
 
 - **BUGS** and its descendants build a <NoteLink to="bayesian-network">Bayesian network</NoteLink> from the model and

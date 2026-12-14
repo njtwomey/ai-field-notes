@@ -114,9 +114,9 @@ weights are a soft, learned alignment: they replace the hard alignment variable 
 jointly with the rest of the network.
 
 The <NoteLink to="transformer">transformer</NoteLink> was introduced as an MT model. It replaced recurrence with
-self-attention in the encoder and decoder and cross-attention between them. It reached 28.4 BLEU on the WMT 2014
-English–German task, more than 2 BLEU above the previous best systems, at a fraction of their training cost
-<Cite id="vaswani2017" />.
+self-attention in the encoder and decoder and cross-attention between them. It reached 28.4 BLEU on the
+<Gloss name="wmt" /> 2014 English–German task, more than 2 BLEU above the previous best systems, at a fraction of their
+training cost <Cite id="vaswani2017" />.
 
 **Open vocabulary.** A fixed word vocabulary cannot represent rare names or compounds. Segmenting words into subword
 units by <NoteLink to="byte-pair-encoding">byte-pair encoding</NoteLink> lets the model copy and compose unseen words

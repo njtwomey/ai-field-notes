@@ -26,11 +26,11 @@ solely of clean numerical scalars and low-cardinality categorical codes. Instead
 an e-commerce transaction table contains numerical features (price, customer age), categorical codes (category ID,
 payment method), and free-text fields (item title, customer review, merchant memo). 
 
-Standard tabular algorithms, including gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink> (GBDTs)
-like <Gloss name="xgboost" /> and LightGBM, cannot directly process variable-length character strings. Converting
-unstructured text columns into numeric feature matrices requires choosing between lexical bag-of-words representations,
-bounded hash projections, dense <NoteLink to="sentence-embeddings">sentence embeddings</NoteLink>, or out-of-fold target
-predictions.
+Standard tabular algorithms, including gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink>
+(<Gloss name="gbdt" plural />) like <Gloss name="xgboost" /> and LightGBM, cannot directly process variable-length
+character strings. Converting unstructured text columns into numeric feature matrices requires choosing between lexical
+bag-of-words representations, bounded hash projections, dense <NoteLink to="sentence-embeddings">sentence
+embeddings</NoteLink>, or out-of-fold target predictions.
 
 <TextFieldsInTablesVisualizer />
 

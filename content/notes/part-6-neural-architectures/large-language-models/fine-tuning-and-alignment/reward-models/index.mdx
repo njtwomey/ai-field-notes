@@ -310,11 +310,11 @@ self-preference to self-recognition: the better a model recognised its own outpu
 A **generative reward model** is a language model fine-tuned to produce the verdict as text. Zhang et al. trained a
 model to answer whether a solution is correct and used the probability of "Yes" as the reward. The model could write a
 chain of thought before its verdict, and several sampled verdicts could be averaged. A 9-billion-parameter verifier of
-this kind, choosing among GSM8K solutions sampled from another model, raised the fraction of problems solved from 73%
-to 93.4% <Cite id="zhang2025genrm" />. Mahan et al. found
-that prompting a language model as a judge without training trailed Bradley–Terry reward models in distribution by
-9–36%. Training it on its own reasoning about preferences matched Bradley–Terry models in distribution and beat them
-<Gloss name="ood">out of distribution</Gloss> by 10–45% <Cite id="mahan2024" />.
+this kind, choosing among <Gloss name="gsm8k" /> solutions sampled from another model, raised the fraction of problems
+solved from 73% to 93.4% <Cite id="zhang2025genrm" />. Mahan et al. found that prompting a language model as a judge
+without training trailed Bradley–Terry reward models in distribution by 9–36%. Training it on its own reasoning about
+preferences matched Bradley–Terry models in distribution and beat them <Gloss name="ood">out of distribution</Gloss> by
+10–45% <Cite id="mahan2024" />.
 
 ## Rewards that are computed
 

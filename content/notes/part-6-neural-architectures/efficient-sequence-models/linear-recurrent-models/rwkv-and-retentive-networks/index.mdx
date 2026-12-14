@@ -58,7 +58,7 @@ Causal <NoteLink to="linear-attention">linear attention</NoteLink> is already a 
 past token keeps full weight, so the state fills with old associations. Multiplying the state by a factor $\gamma < 1$
 before each addition makes old tokens fade: a token $n - m$ steps back has weight $\gamma^{n-m}$. The model then has a
 soft recency bias, much like the decaying kernel of a <NoteLink to="structured-state-space-models">state-space
-layer</NoteLink>, while keeping linear attention's query–key matching.
+layer</NoteLink>, while keeping linear attention's <Gloss name="qk">query–key</Gloss> matching.
 
 ## Retention
 

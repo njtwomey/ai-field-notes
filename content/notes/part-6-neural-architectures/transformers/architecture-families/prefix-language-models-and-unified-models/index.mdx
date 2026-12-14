@@ -51,7 +51,7 @@ patterns of a single matrix, and a prefix mask spans the range between them.
 ### Counting allowed pairs
 
 Rows $i \le P$ attend to the $P$ prefix keys, since every $j \le i$ is also in the prefix. Rows $i > P$ attend to keys
-$1, \dots, i$. The number of allowed query–key pairs is
+$1, \dots, i$. The number of allowed <Gloss name="qk">query–key</Gloss> pairs is
 
 $$
 P \cdot P + \sum_{i=P+1}^{n} i = P^2 + \frac{n(n+1)}{2} - \frac{P(P+1)}{2}.

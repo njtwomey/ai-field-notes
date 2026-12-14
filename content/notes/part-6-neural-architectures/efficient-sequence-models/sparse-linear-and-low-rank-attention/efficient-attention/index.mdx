@@ -57,8 +57,9 @@ import { AttentionCost } from './AttentionCost'
 **Efficient attention** is the family of methods that compute, approximate or replace
 <NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink> with less than the $O(n^2)$ time or
 memory of the standard algorithm, where $n$ is the sequence length. The methods compute exact attention without storing
-the $n \times n$ score matrix, restrict which query–key pairs are scored, approximate the attention matrix by a low-rank
-or hashed form, or replace the softmax by a kernel so that attention becomes a recurrence <Cite id="tay2022" />.
+the $n \times n$ score matrix, restrict which <Gloss name="qk">query–key</Gloss> pairs are scored, approximate the
+attention matrix by a low-rank or hashed form, or replace the softmax by a kernel so that attention becomes a recurrence
+<Cite id="tay2022" />.
 </Definition>
 
 ## Intuition

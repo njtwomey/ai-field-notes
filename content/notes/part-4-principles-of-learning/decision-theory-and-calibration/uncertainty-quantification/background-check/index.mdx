@@ -166,9 +166,9 @@ support vector machine costs $O(n^2)$ memory to train on $n$ points.
 - **One wrapper, any classifier.** The method needs only $p(c \mid f, \xvec)$ and $q_f$, so it wraps any probabilistic
   classifier. Per-class one-class detectors need their scores normalised to a common scale before they are compared
   <Cite id="tax2008" />. Background Check compares probabilities, so it needs no such step.
-- **Results.** On 41 UCI datasets the authors found Background Check comparable to special-purpose multi-class outlier
-  detectors, with no statistically significant difference. Using $p(f \mid \xvec)$ as each member's weight in an
-  ensemble lowered the log-loss on most datasets <Cite id="perellonieto2016" />.
+- **Results.** On 41 <Gloss name="uci" /> datasets the authors found Background Check comparable to special-purpose
+  multi-class outlier detectors, with no statistically significant difference. Using $p(f \mid \xvec)$ as each member's
+  weight in an ensemble lowered the log-loss on most datasets <Cite id="perellonieto2016" />.
 
 ## Worked example
 

@@ -55,8 +55,8 @@ A sequence of length $n$ updates rows $0, \dots, n - 1$ only. If most training s
 receive few updates. BERT trained on 128-token sequences for 90% of its steps and on 512-token sequences for the
 remaining 10%, in part to learn the embeddings of the later positions <Cite id="devlin2019" />.
 
-**Position and content mix in the scores.** The first layer's query–key score between positions $m$ and $n$ expands into
-four terms,
+**Position and content mix in the scores.** The first layer's <Gloss name="qk">query–key</Gloss> score between positions
+$m$ and $n$ expands into four terms,
 
 $$
 (\evec_m + \pvec_m)^{\tr} \Wmat_Q \Wmat_K^{\tr} (\evec_n + \pvec_n)

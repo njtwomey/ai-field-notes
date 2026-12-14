@@ -96,7 +96,7 @@ delays the decision.
 ## Practical findings
 
 Sutskever et al. used four-layer LSTMs with 1000 units per layer. Reversing the order of the source sentence, but not
-the target, raised the BLEU score of a single model on WMT'14 English to French from 25.9 to 30.6
+the target, raised the BLEU score of a single model on <Gloss name="wmt" />'14 English to French from 25.9 to 30.6
 <Cite id="sutskever2014" />. Reversal puts the first source words next to the first target words, which creates
 short-range dependencies at the start of the output. An ensemble of five reversed LSTMs reached 34.8
 <Gloss name="bleu" />.

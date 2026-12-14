@@ -35,10 +35,10 @@ internal computation is read.
 ## Main ideas
 
 **Attention routes information by content.** Each token emits a query, a key and a value. Scaled dot-product attention
-gives each query a softmax-weighted average of the values, with weights from query-key similarity, and multi-head
-attention runs several such averages in parallel. <NoteLink to="transformer">The original transformer</NoteLink>
-assembles these into an <Gloss name="seq2seq">encoder-decoder</Gloss> for translation; its subtopic covers
-<NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink>,
+gives each query a softmax-weighted average of the values, with weights from <Gloss name="qk">query-key</Gloss>
+similarity, and multi-head attention runs several such averages in parallel. <NoteLink to="transformer">The original
+transformer</NoteLink> assembles these into an <Gloss name="seq2seq">encoder-decoder</Gloss> for translation; its
+subtopic covers <NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink>,
 <NoteLink to="multi-head-attention">multi-head attention</NoteLink>, <NoteLink to="causal-masking">causal
 masking</NoteLink>, <NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink>, a
 <NoteLink to="transformer-layer-by-layer">forward pass computed by hand</NoteLink>, and attention read as

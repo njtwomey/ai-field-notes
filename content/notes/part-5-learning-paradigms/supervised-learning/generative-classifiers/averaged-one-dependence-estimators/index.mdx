@@ -102,7 +102,7 @@ the number of values per feature. Costs are as given by Webb, Boughton and Wang 
 
 | classifier | feature parents | structure selection | training time | classification time | reported accuracy |
 | ------------------- | ------------------------ | -------------------------------------------- | ------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| naive Bayes | 0 | none | $O(Nd)$ | $O(Kd)$ | Competitive with C4.5 on UCI data <Cite id="friedman1997" /> |
+| naive Bayes | 0 | none | $O(Nd)$ | $O(Kd)$ | Competitive with C4.5 on <Gloss name="uci" /> data <Cite id="friedman1997" /> |
 | TAN | 1, a tree | maximum spanning tree on $\hat I(x_i; x_j \mid c)$ | $O(Nd^2 + Kd^2v^2 + d^2\log d)$ | $O(Kd)$ | Smoothed TAN's error generally below naive Bayes' across 25 data sets; competitive with C4.5 <Cite id="friedman1997" /> |
 | KDB | up to $k$ | greedy by $\hat I(x_j; c)$, then $\hat I(x_j; x_i \mid c)$ | $O(d^2 N K v^2)$ for the structure | $O(Kdk)$ | On six data sets, $k \ge 1$ matched or beat $k = 0$ on most; Chess rose from 86.2% to about 95% <Cite id="sahami1996" /> |
 | SuperParent | 1 | greedy search on classification accuracy | $O(NKd^3)$ | $O(Kd)$ | More accurate than unsmoothed TAN on ten data sets <Cite id="keogh1999" /> |

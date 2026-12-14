@@ -62,9 +62,10 @@ entropy collapses, and the <NoteLink to="gradient">gradient</NoteLink> through t
 <Cite id="zhai2023entropy" />. Dehghani et al. observed this divergence when scaling <Gloss name="vit">vision
 transformers</Gloss> to 22 billion parameters and fixed it by normalising queries and keys before the dot product
 <Cite id="dehghani2023" />. Wortsman et al. reproduced the same failure in small models at high learning rates, found
-that it came from growth in the queries and keys rather than in their alignment, and showed that QK normalisation lets a
-1.2B model train at learning rate 0.3 <Cite id="wortsman2023" />. The fix and its variants are covered in
-<NoteLink to="query-key-normalisation-and-logit-soft-capping">QK normalisation and logit soft-capping</NoteLink>.
+that it came from growth in the queries and keys rather than in their alignment, and showed that <Gloss name="qk" />
+normalisation lets a 1.2B model train at learning rate 0.3 <Cite id="wortsman2023" />. The fix and its variants are
+covered in <NoteLink to="query-key-normalisation-and-logit-soft-capping">QK normalisation and logit
+soft-capping</NoteLink>.
 
 ## Output logit divergence and z-loss
 

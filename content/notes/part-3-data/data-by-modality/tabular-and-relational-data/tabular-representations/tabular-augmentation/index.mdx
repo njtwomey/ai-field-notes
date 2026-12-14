@@ -71,7 +71,7 @@ Tabular pipelines resolve this dilemma through two principled formulations:
 
 | Tabular Mixup Paradigm | Continuous Feature Mixing | Categorical Feature Mixing | Latent Target Interpolation | Architectural Domain |
 | :--- | :--- | :--- | :--- | :--- |
-| **Probabilistic Feature Mixing** | Convex combination: $\tilde{x}_j = \lambda x_{A, j} + (1 - \lambda) x_{B, j}$ | Stochastic draw: $x_{A, j}$ with prob $\lambda$, else $x_{B, j}$ | Soft target: $\tilde{\mathbf{y}} = \lambda \mathbf{y}_A + (1 - \lambda) \mathbf{y}_B$ | Input space; direct preprocessing for GBDT and <NoteLink to="linear-models">linear models</NoteLink> |
+| **Probabilistic Feature Mixing** | Convex combination: $\tilde{x}_j = \lambda x_{A, j} + (1 - \lambda) x_{B, j}$ | Stochastic draw: $x_{A, j}$ with prob $\lambda$, else $x_{B, j}$ | Soft target: $\tilde{\mathbf{y}} = \lambda \mathbf{y}_A + (1 - \lambda) \mathbf{y}_B$ | Input space; direct preprocessing for <Gloss name="gbdt" /> and <NoteLink to="linear-models">linear models</NoteLink> |
 | **Manifold / Post-Embedding Mixup** | Tokenized continuous embeddings in $\mathbb{R}^d$ | Dense semantic embeddings $\mathbf{e}_j \in \mathbb{R}^d$ | Interpolate latent matrices: $\tilde{\mathbf{E}} = \lambda \mathbf{E}_A + (1 - \lambda) \mathbf{E}_B$ | Latent space; optimal for FT-Transformer, SAINT, and TabNet |
 
 Post-embedding mixup operates on dense continuous semantic vectors $\mathbf{e}_j \in \mathbb{R}^d$, smoothly blending

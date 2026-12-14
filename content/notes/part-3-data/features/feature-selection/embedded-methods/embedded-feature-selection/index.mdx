@@ -101,8 +101,8 @@ similar weights and are retained or eliminated together, while the $L_1$ compone
 ## Tree-based embedded selection
 
 <NoteLink to="decision-tree">Decision trees</NoteLink> (CART, ID3, C4.5) and their ensemble extensions
-(<NoteLink to="random-forest">Random Forests</NoteLink>, Gradient Boosted Decision Trees) perform greedy embedded
-feature selection through recursive partitioning.
+(<NoteLink to="random-forest">Random Forests</NoteLink>, <Gloss name="gbdt">Gradient Boosted Decision Trees</Gloss>)
+perform greedy embedded feature selection through recursive partitioning.
 
 At each decision node $t$, the algorithm searches over all available features $j$ and candidate thresholds $\theta$ to
 find the split $s^* = (j^*, \theta^*)$ that maximizes the impurity drop:

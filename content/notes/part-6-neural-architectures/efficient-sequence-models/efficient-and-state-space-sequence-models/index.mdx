@@ -13,11 +13,12 @@ updated: 2026-10-17
 
 <Definition>
 **Efficient sequence models** are token-mixing layers whose cost grows more slowly in the sequence length $n$ than the
-$O(n^2)$ of softmax attention. One family keeps attention and scores fewer query–key pairs or approximates the attention
-matrix <Cite id="tay2022" />. The other family compresses the past into a state of fixed size, updated by a map that is
-linear in the state, $\hvec_t = \Amat_t\hvec_{t-1} + \bvec_t$, where $\Amat_t$ and $\bvec_t$ depend at most on token
-$t$. Linear attention, linear recurrent models and <Gloss name="state-space-model">state-space models</Gloss> such as S4
-and Mamba belong to the second family <Cite id="gu2023mamba" />.
+$O(n^2)$ of softmax attention. One family keeps attention and scores fewer <Gloss name="qk">query–key</Gloss> pairs or
+approximates the attention matrix <Cite id="tay2022" />. The other family compresses the past into a state of fixed
+size, updated by a map that is linear in the state, $\hvec_t = \Amat_t\hvec_{t-1} + \bvec_t$, where $\Amat_t$ and
+$\bvec_t$ depend at most on token $t$. Linear attention, linear recurrent models and
+<Gloss name="state-space-model">state-space models</Gloss> such as S4 and Mamba belong to the second family
+<Cite id="gu2023mamba" />.
 </Definition>
 
 ## What it is for

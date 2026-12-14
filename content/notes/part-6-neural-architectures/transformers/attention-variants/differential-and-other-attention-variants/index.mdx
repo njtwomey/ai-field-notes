@@ -12,8 +12,8 @@ updated: 2026-09-27
 ---
 
 <Definition>
-**Differential attention** projects the input to two query–key pairs $(\Qmat_1, \Kmat_1)$, $(\Qmat_2, \Kmat_2)$ of width
-$d$ and one value matrix $\Vmat$ of width $2d$, and outputs
+**Differential attention** projects the input to two <Gloss name="qk">query–key</Gloss> pairs $(\Qmat_1, \Kmat_1)$,
+$(\Qmat_2, \Kmat_2)$ of width $d$ and one value matrix $\Vmat$ of width $2d$, and outputs
 $$
 \operatorname{DiffAttn}(\Xmat) = \paren{\operatorname{softmax}\paren{\frac{\Qmat_1 \Kmat_1^{\tr}}{\sqrt{d}}}
 - \lambda \operatorname{softmax}\paren{\frac{\Qmat_2 \Kmat_2^{\tr}}{\sqrt{d}}}} \Vmat,

@@ -48,7 +48,8 @@ therefore needs at least two layers, and attention-only models with one layer do
 
 Use the notation of the <NoteLink to="residual-stream-view">residual stream view</NoteLink>: rows are tokens, $\tvec_j$
 is the one-hot vector of token $t_j$, $\Wmat_E$ and $\Wmat_U$ are the embedding and unembedding, and each head $h$ has a
-QK matrix $\Wmat_{QK}^h$ and an OV matrix $\Wmat_{OV}^h$. Ignore normalisation and positional terms in the second layer.
+<Gloss name="qk" /> matrix $\Wmat_{QK}^h$ and an OV matrix $\Wmat_{OV}^h$. Ignore normalisation and positional terms in
+the second layer.
 
 Let head $h_0$ in layer 0 be a previous-token head, with $A^{h_0}_{j, j-1} \approx 1$. After layer 0 the stream at $j$
 is

@@ -152,7 +152,7 @@ time-invariant ancestor of the RG-LRU, introduced this normalisation <Cite id="o
 Training has two phases. All gates, decays and inputs are computed for the whole sequence by matrix products, then the
 recurrence runs as a scan over the pairs $(\avec_t, \bvec_t)$. A diagonal recurrence does little arithmetic per byte it
 reads, so its speed is set by memory traffic. On <Gloss name="tpu" plural />, Griffin's authors found a fused sequential
-scan almost 3 times faster than the native JAX one, and the associative scan slower than both
+scan almost 3 times faster than the native <Gloss name="jax" /> one, and the associative scan slower than both
 <Cite id="de2024griffin" />. GLA's matrix state is trained chunk by chunk: matrix products within a chunk and the
 recurrence between chunks, with the cumulative gates kept in log space <Cite id="yang2024gla" />.
 

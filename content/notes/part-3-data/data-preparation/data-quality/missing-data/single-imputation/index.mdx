@@ -39,7 +39,7 @@ $$
 For skewed distributions or ordinal features, the sample median or mode is used instead.
 
 While mean imputation is trivial to implement and preserves the sample mean $\mathbb{E}[\bar{\tilde{Y}}_j] = \mu_j$
-under MCAR, it introduces two severe mathematical distortions into the dataset:
+under <Gloss name="mcar" />, it introduces two severe mathematical distortions into the dataset:
 
 ### 1. Variance deflation
 Mean imputation artificially spikes the probability density of feature $j$ at $\bar{Y}_j^{\text{obs}}$. Because every
@@ -77,7 +77,7 @@ $$
 \hat{Y}_{i, \text{mis}} = f(\xvec_{i, \text{obs}}; \hat{\betavec}).
 $$
 
-While this corrects the mean shift under MAR, it creates an opposite pathology to
+While this corrects the mean shift under <Gloss name="mar" />, it creates an opposite pathology to
 mean imputation: **it overestimates correlations**. Every imputed value falls precisely on the regression hyperplane
 with zero residual error ($e_i = 0$). The residual variance $\sigma_\epsilon^2$ is artificially compressed, and the
 observed correlation between predictors and the target is artificially inflated toward unity.

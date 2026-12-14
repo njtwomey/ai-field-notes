@@ -27,10 +27,10 @@ separate tables to minimize redundancy, maintain transactional consistency, and 
 e-commerce database isolates `Users`, `Orders`, `OrderItems`, `Products`, `Categories`, and `Payments` into distinct
 schemas linked by foreign keys.
 
-Downstream tabular learners, such as gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink> (GBDTs),
-require a single rectangular matrix $\mathbf{X} \in \mathbb{R}^{N \times D}$ where each row represents the target
-<NoteLink to="data-setups">unit of analysis</NoteLink>. Bridging the gap between normalized relational schemas and flat
-feature matrices requires understanding join fan-out, deep relational aggregations,
+Downstream tabular learners, such as gradient-boosted <NoteLink to="decision-tree">decision trees</NoteLink>
+(<Gloss name="gbdt" plural />), require a single rectangular matrix $\mathbf{X} \in \mathbb{R}^{N \times D}$ where each
+row represents the target <NoteLink to="data-setups">unit of analysis</NoteLink>. Bridging the gap between normalized
+relational schemas and flat feature matrices requires understanding join fan-out, deep relational aggregations,
 <NoteLink to="point-in-time-correctness">point-in-time correctness</NoteLink>, and relational <Gloss name="gnn">graph
 neural networks</Gloss>.
 

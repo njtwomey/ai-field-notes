@@ -291,7 +291,8 @@ training; Kimi k1.5 ran its length-penalised RL as a separate phase with a much 
 - **Budgets in the prompt as numbers.** A model asked for 500 tokens does not count to 500; without budget forcing or
   length-controlled training the stated budget is a hint <Cite id="muennighoff2025s1" />.
 - **Judging on easy benchmarks.** Token savings are largest where the problems are easy and smallest where accuracy
-  matters most. Arora and Zanette's reductions ranged from up to 65% on the grade-school maths set GSM8K to 16% on AIME
-  2024 <Cite id="arora2025efficient" />. Report accuracy and length per difficulty, not one average.
+  matters most. Arora and Zanette's reductions ranged from up to 65% on the grade-school maths set
+  <Gloss name="gsm8k" /> to 16% on AIME 2024 <Cite id="arora2025efficient" />. Report accuracy and length per
+  difficulty, not one average.
 - **Penalising length too early.** A length term switched on from the first step pushes the policy towards short answers
   before it has learnt to solve hard problems, so Kimi k1.5 warmed the penalty up <Cite id="kimi2025k15" />.
