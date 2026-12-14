@@ -5,7 +5,7 @@ summary: 'Physics-informed networks fail on high-frequency or stiff solutions (s
 tags: [scientific-machine-learning, differential-equations, training, worked-example]
 aliases: ['PINN failure modes', 'spectral bias in PINNs', 'causal training', 'convection failure', 'causality violation in PINNs', 'curriculum regularisation']
 requires: [physics-informed-neural-networks]
-related: [loss-balancing-for-physics-informed-networks, hard-constraints-for-physics-informed-networks, implicit-neural-representation, random-fourier-features, neural-tangent-kernel, condition-number, quasi-newton-methods]
+related: [loss-balancing-for-physics-informed-networks, variational-and-domain-decomposition-physics-informed-networks, hard-constraints-for-physics-informed-networks, implicit-neural-representation, random-fourier-features, neural-tangent-kernel, condition-number, quasi-newton-methods]
 references: [krishnapriyan2021, wang2024causality, wang2023expert, rahaman2019, tancik2020, wang2021fourier, wang2022ntk, rathore2024, raissi2019]
 status: draft
 updated: 2026-10-17
@@ -86,7 +86,8 @@ error from 96% to 5.3% at $\beta = 30$ and from 75% to 1.0% at $\beta = 20$ <Cit
 Sequence-to-sequence training, or time-marching, splits $[0, T]$ into windows and trains one window at a time, each
 starting from the previous window's final profile <Cite id="krishnapriyan2021" />. Both reduce the problem the optimiser
 faces at any moment. The two last remedies are about the optimisation, not the model: the same network represents the
-solution in all cases.
+solution in all cases. XPINN generalises the time windows to subdomains in space and time, each with its own network
+(<NoteLink to="variational-and-domain-decomposition-physics-informed-networks">domain decomposition</NoteLink>).
 
 ## Worked example
 

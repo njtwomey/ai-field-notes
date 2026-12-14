@@ -6,7 +6,7 @@ tags: [data, feature-engineering]
 aliases: [quantile transform, rank transform, QuantileTransformer, inverse normal transform]
 requires: [feature-scaling]
 related: [power-transforms, whitening-and-decorrelation]
-references: []
+references: [sklearn-preprocessing, beasley2009]
 status: draft
 updated: 2026-10-11
 ---
@@ -41,7 +41,8 @@ $$
 $$
 
 To avoid boundary degeneracies at $0$ and $1$, practical implementations (such as scikit-learn's `QuantileTransformer`)
-fit $M$ quantile knots (by default $M = 1{,}000$) using linear interpolation across percentiles:
+fit $M$ quantile knots (by default $M = 1{,}000$) using linear interpolation across percentiles
+<Cite id="sklearn-preprocessing" />:
 
 $$
 u_i = \hat{F}_X(x_i) \in (0, 1)
@@ -69,7 +70,8 @@ across all feature percentiles.
 ## Gaussian output
 
 When configured with `output_distribution='normal'`, the empirical uniform quantiles are passed through the inverse
-standard normal cumulative distribution function (also called the **probit function** $\Phi^{-1}$):
+standard normal cumulative distribution function (also called the **probit function** $\Phi^{-1}$)
+<Cite id="beasley2009" />:
 
 $$
 y = \Phi^{-1}(\hat{F}_X(x)) \sim \mathcal{N}(0, 1)

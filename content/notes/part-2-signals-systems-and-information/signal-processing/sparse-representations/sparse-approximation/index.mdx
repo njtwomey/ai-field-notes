@@ -13,7 +13,7 @@ aliases:
     atomic decomposition,
   ]
 requires: [vector-norms, orthogonal-projection, rank-and-null-space]
-related: [lasso, discrete-wavelet-transform, wavelet-denoising, principal-component-analysis]
+related: [lasso, discrete-wavelet-transform, wavelet-denoising, principal-component-analysis, convolutional-sparse-coding]
 references:
   [mallat2009, elad2010, natarajan1995, donoho2003, tropp2004, welch1974, chen1998, mallat1993, aharon2006, donoho2006]
 status: draft
@@ -136,6 +136,7 @@ The methods split by how they search for the support.
 | Convex relaxation            | basis pursuit denoising (the lasso)                                    | $\min \frac{1}{2}\norm{\yvec - \Dmat\xvec}^2 + \lambda\norm{\xvec}_1$      | proximal gradient steps                 |
 | Thresholding                 | iterative hard thresholding                                            | $\min \norm{\yvec - \Dmat\xvec}^2$ subject to $\norm{\xvec}_0 \le s$       | gradient steps                          |
 | Learning the dictionary      | <NoteLink to="dictionary-learning">dictionary learning</NoteLink>       | $\Dmat$ and the codes of many signals jointly                              | sparse coding of every signal per round |
+| Learning the dictionary      | <NoteLink to="convolutional-sparse-coding">convolutional sparse coding</NoteLink> | short filters and sparse activation maps of whole signals              | sparse coding of every signal per round |
 | Sensing with few measurements | <NoteLink to="compressed-sensing">compressed sensing</NoteLink>         | a sparse $\xvec$ from $m \ll k$ random measurements                        | any of the solvers above                |
 
 **Greedy pursuits** build the support one atom at a time. Each step picks the atom most correlated with the current

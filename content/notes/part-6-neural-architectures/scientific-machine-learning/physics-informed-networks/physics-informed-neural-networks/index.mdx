@@ -5,7 +5,7 @@ summary: 'A physics-informed neural network is a network $u_{\thetavec}(x, t)$ t
 tags: [differential-equations, deep-learning, automatic-differentiation, scientific-machine-learning]
 aliases: [PINN, PINNs, physics-informed neural network, physics-informed learning, residual loss, collocation points]
 requires: [multilayer-perceptron, forward-mode-autodiff, ordinary-differential-equations]
-related: [scientific-machine-learning, operator-learning, hard-constraints-for-physics-informed-networks, loss-balancing-for-physics-informed-networks, failure-modes-of-physics-informed-networks, inverse-problems-with-physics-informed-networks, partial-differential-equations, neural-ordinary-differential-equations, heat-equation, numerical-ode-solvers, activation-functions, universal-approximation-theorem, quasi-newton-methods, adam, penalty-and-barrier-methods, random-fourier-features, jacobian-vector-products-and-higher-order-derivatives]
+related: [scientific-machine-learning, operator-learning, hard-constraints-for-physics-informed-networks, variational-and-domain-decomposition-physics-informed-networks, loss-balancing-for-physics-informed-networks, failure-modes-of-physics-informed-networks, inverse-problems-with-physics-informed-networks, partial-differential-equations, neural-ordinary-differential-equations, heat-equation, numerical-ode-solvers, activation-functions, universal-approximation-theorem, quasi-newton-methods, adam, penalty-and-barrier-methods, random-fourier-features, jacobian-vector-products-and-higher-order-derivatives]
 references: [raissi2019, lagaris1998, karniadakis2021, cuomo2022, baydin2018, hornik1991, rahaman2019, tancik2020, sitzmann2020, wang2021pinn, wang2024causality, krishnapriyan2021, grossmann2024, liu1989, kingma2015]
 status: draft
 updated: 2026-10-17
@@ -127,9 +127,10 @@ oscillations in the domain, or with a sharp front such as a shock, therefore con
 a smooth approximation. Three remedies change the family rather than the optimiser:
 <NoteLink to="random-fourier-features">random Fourier features</NoteLink> of the input, $\paren{\cos(2\pi\bvec^\top\xvec),
 \sin(2\pi\bvec^\top\xvec)}$ with random frequencies $\bvec$ <Cite id="tancik2020" />; sine activations with scaled
-first-layer weights <Cite id="sitzmann2020" />; and splitting the domain into pieces, each with its own small network.
-On the convection equation the bias makes training fail once the wave is fast
-(<NoteLink to="failure-modes-of-physics-informed-networks">failure modes</NoteLink>).
+first-layer weights <Cite id="sitzmann2020" />; and
+<NoteLink to="variational-and-domain-decomposition-physics-informed-networks">splitting the domain into
+pieces</NoteLink>, each with its own small network. On the convection equation the bias makes training fail once the
+wave is fast (<NoteLink to="failure-modes-of-physics-informed-networks">failure modes</NoteLink>).
 
 **Size.** The solution is a function of a few coordinates, so small networks suffice. Raissi et al. used fully
 connected networks of 4 to 9 layers with 20 to 200 units per layer <Cite id="raissi2019" />. Each extra unit adds to

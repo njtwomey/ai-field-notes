@@ -51231,3 +51231,93 @@ meng2015selfpaced:
   year: 2015
   venue: arXiv
   url: https://arxiv.org/abs/1511.06049
+
+pargent2022:
+  type: paper
+  title: Regularized Target Encoding Outperforms Traditional Methods in Supervised Machine Learning with High Cardinality Features
+  authors: [Florian Pargent, Florian Pfisterer, Janek Thomas, Bernd Bischl]
+  year: 2022
+  venue: Computational Statistics 37(5), 2671–2692
+  url: https://doi.org/10.1007/s00180-022-01207-6
+
+cerda2018:
+  type: paper
+  title: Similarity Encoding for Learning with Dirty Categorical Variables
+  authors: [Patricio Cerda, Gaël Varoquaux, Balázs Kégl]
+  year: 2018
+  venue: Machine Learning 107(8–10), 1477–1494
+  url: https://doi.org/10.1007/s10994-018-5724-2
+
+buitinck2013:
+  type: paper
+  title: 'API Design for Machine Learning Software: Experiences from the scikit-learn Project'
+  authors: [Lars Buitinck, Gilles Louppe, Mathieu Blondel, Fabian Pedregosa, Andreas Mueller, Olivier Grisel, Vlad Niculae, Peter Prettenhofer, Alexandre Gramfort, Jaques Grobler, Robert Layton, Jake VanderPlas, Arnaud Joly, Brian Holt, Gaël Varoquaux]
+  year: 2013
+  venue: ECML PKDD Workshop on Languages for Data Mining and Machine Learning
+  url: https://arxiv.org/abs/1309.0238
+
+beasley2009:
+  type: paper
+  title: Rank-Based Inverse Normal Transformations are Increasingly Used, But are They Merited?
+  authors: [T. Mark Beasley, Stephen Erickson, David B. Allison]
+  year: 2009
+  venue: Behavior Genetics 39(5), 580–595
+  url: https://doi.org/10.1007/s10519-009-9281-0
+
+khomenko2016:
+  type: paper
+  title: Accelerating Recurrent Neural Network Training using Sequence Bucketing and Multi-GPU Data Parallelization
+  authors: [Viacheslav Khomenko, Oleg Shyshkov, Olga Radyvonenko, Kostiantyn Bokhan]
+  year: 2016
+  venue: IEEE First International Conference on Data Stream Mining and Processing (DSMP), 100–103
+  url: https://arxiv.org/abs/1708.05604
+
+sklearn-preprocessing:
+  type: docs
+  title: 'scikit-learn User Guide: Preprocessing Data'
+  authors: [scikit-learn developers]
+  year: 2025
+  url: https://scikit-learn.org/stable/modules/preprocessing.html
+
+sklearn-pipelines:
+  type: docs
+  title: 'scikit-learn User Guide: Pipelines and Composite Estimators'
+  authors: [scikit-learn developers]
+  year: 2025
+  url: https://scikit-learn.org/stable/modules/compose.html
+
+sklearn-grouped-cross-validation:
+  type: docs
+  title: 'scikit-learn User Guide: Cross-Validation Iterators for Grouped Data'
+  authors: [scikit-learn developers]
+  year: 2025
+  url: https://scikit-learn.org/stable/modules/cross_validation.html#cross-validation-iterators-for-grouped-data
+
+statsmodels-contrasts:
+  type: docs
+  title: 'statsmodels: Contrast Coding Systems for Categorical Variables'
+  authors: [statsmodels developers]
+  year: 2025
+  url: https://www.statsmodels.org/stable/contrasts.html
+
+category-encoders-count:
+  type: docs
+  title: 'Category Encoders: Count Encoder'
+  authors: [Category Encoders developers]
+  year: 2025
+  url: https://contrib.scikit-learn.org/category_encoders/count.html
+
+huggingface-question-answering:
+  type: course
+  title: Question answering (Hugging Face LLM Course, chapter 7)
+  authors: [Hugging Face]
+  year: 2025
+  url: https://huggingface.co/learn/llm-course/chapter7/7
+
+kuhn2023tmwr:
+  type: book
+  title: 'Tidy Modeling with R, Appendix A: Recommended Preprocessing'
+  authors: [Max Kuhn, Julia Silge]
+  year: 2023
+  venue: tmwr.org, version 1.0.0
+  url: https://www.tmwr.org/pre-proc-table

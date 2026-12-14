@@ -6,7 +6,7 @@ tags: [differential-equations, partial-differential-equations, diffusion, stocha
 aliases: [diffusion equation, heat kernel, fundamental solution of the heat equation, Gaussian kernel, Fick's second law, finite-difference method, explicit Euler scheme for the heat equation, von Neumann stability analysis, Crank–Nicolson method]
 requires: [partial-differential-equations, random-walk, gaussian-distribution, taylor-series]
 partOf: [partial-differential-equations]
-related: [brownian-motion, fokker-planck-equation, transport-and-continuity-equations, convolution, fourier-transform, score-based-generative-models, langevin-dynamics, numerical-ode-solvers]
+related: [brownian-motion, fokker-planck-equation, transport-and-continuity-equations, cole-hopf-transformation, convolution, fourier-transform, score-based-generative-models, langevin-dynamics, numerical-ode-solvers]
 references: [evans2010, einstein1905, leveque2007, crank1947, song2021]
 status: draft
 updated: 2026-09-27
@@ -144,6 +144,10 @@ That example is a <Gloss name="diffusion-model">diffusion model</Gloss>'s forwar
 $\xvec_t$ is the data distribution run through the heat equation to time $t$ with $2Dt = \sigma(t)^2$
 <Cite id="song2021" />. At large noise levels the modes of the data merge into one Gaussian, which can be sampled
 directly; the generative model learns to undo the smoothing.
+
+The same convolution solves one nonlinear equation exactly. The <NoteLink to="cole-hopf-transformation">Cole–Hopf
+transformation</NoteLink> maps the viscous Burgers equation onto the heat equation, so convolving a transformed initial
+profile with $G_t$ gives exact Burgers solutions.
 
 ## Smoothing in frequency
 

@@ -146,6 +146,10 @@ the Rasch log-likelihood. Adaptive learning systems use it to track students and
 - **Local <NoteLink to="independence">independence</NoteLink>.** Given $\theta_p$, responses to different items are
   independent. Items that share a reading passage or build on each other violate this.
 - **Monotonicity.** The chance of a correct answer rises with ability.
+- **Every wrong answer reflects ability.** A zero caused by an item the person could not access, such as an audio clip
+  for a student with a hearing impairment, is read as low ability.
+  <NoteLink to="zero-inflated-learner-models">Zero-inflated learner models</NoteLink> add a separate route to these
+  structural zeros.
 - **Invariance.** An item's parameters are the same for every person. An item that is harder for one group than
   another at equal ability shows **differential item functioning** and breaks this assumption.
 

@@ -72,11 +72,12 @@ including where the ratio is flat and where the ratio is irrelevant. Vapnik's pr
 more general problem as an intermediate step when only a special case is needed <Cite id="vapnik1998" />.
 
 The quotient also amplifies errors. Where $q$ is small, $\hat q$ rests on a handful of points, and a small absolute
-error in $\hat q$ is a large relative error in $1/\hat q$. Beyond the last point of either sample each kernel
-estimate decays as a Gaussian of its bandwidth, so the quotient there is a ratio of two kernel tails. Its value is set
-by the bandwidth and by the outermost few points, not by $p$ and $q$. The second figure shows this on a log scale. The
-error grows with the dimension $d$, because kernel density estimates need a sample that grows exponentially in $d$
-for a fixed accuracy.
+error in $\hat q$ is a large relative error in $1/\hat q$. Beyond the last point of either sample each kernel estimate
+decays as a Gaussian of its bandwidth, so the quotient there is a ratio of two kernel tails. Its value is set by the
+bandwidth and by the outermost few points, not by $p$ and $q$. The second figure shows this on a log scale. The error
+grows with the dimension $d$, because kernel density estimates need a sample that grows exponentially in $d$ for a fixed
+accuracy. <NoteLink to="comparing-density-ratio-estimators">Comparing density ratio estimators</NoteLink> sets the
+quotient against logistic regression, <Gloss name="kliep" /> and <Gloss name="ulsif" /> on samples of 10 to 1000 points.
 
 <DividingDensities />
 

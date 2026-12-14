@@ -6,7 +6,7 @@ tags: [topic-models, nlp, clustering, embeddings, unsupervised, worked-example]
 aliases: [BERTopic, Top2Vec, c-TF-IDF, class-based TF-IDF, embedding clustering topic model, topic vectors]
 requires: [sentence-embeddings, term-frequency-inverse-document-frequency]
 partOf: [neural-topic-models]
-related: [uniform-manifold-approximation-and-projection, density-based-spatial-clustering, hierarchical-clustering, word-embeddings, contextualised-topic-models, latent-dirichlet-allocation]
+related: [topic-modelling-with-large-language-models, uniform-manifold-approximation-and-projection, density-based-spatial-clustering, hierarchical-clustering, word-embeddings, contextualised-topic-models, latent-dirichlet-allocation]
 references: [grootendorst2022bertopic, angelov2020top2vec, reimers2019, mcinnes2018, campello2013, le2014, salton1975]
 status: draft
 updated: 2026-09-27
@@ -98,6 +98,10 @@ weight shrinks towards $\mathrm{tf}_{t,c}\,A/f_t$, which is small unless the ter
 The same weights give **dynamic topics** without re-clustering. BERTopic fits the clusters once on the whole corpus,
 then recomputes $\mathrm{tf}_{t,c,i}$ from the documents of time slice $i$ and multiplies it by the global
 $\log(1 + A/f_t)$ <Cite id="grootendorst2022bertopic" />. The same trick describes topics by author or source.
+
+In <NoteLink to="topic-modelling-with-large-language-models">topic modelling with large language models</NoteLink>,
+a language model replaces the class-based TF-IDF labels: it reads a cluster's keywords and a few representative
+documents and writes a short topic name.
 
 ## Worked example
 

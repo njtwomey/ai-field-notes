@@ -6,7 +6,7 @@ tags: [data, nlp, time-series]
 aliases: [sequence chunking, sliding window chunking, length bucketing, padding masks, context window truncation]
 requires: [categorical-encoding]
 related: [time-series-windowing, multi-valued-field-encoding]
-references: []
+references: [devlin2019, huggingface-question-answering, khomenko2016]
 status: draft
 updated: 2026-10-11
 ---
@@ -19,10 +19,10 @@ mini-batch length bucketing to eliminate padding waste.
 </Definition>
 
 Sequence architectures (Transformers, 1D <Gloss name="cnn" plural />, <Gloss name="rnn" plural />) impose strict
-constraints on maximum sequence length $L_{\max}$ (e.g. 512 tokens for standard <Gloss name="bert" />, 2,048 to 8,192
-tokens for modern <Gloss name="llm" plural />). Because transformer self-attention scales quadratically
-$\mathcal{O}(L^2)$ with sequence length, feeding arbitrarily long documents into a single forward pass is
-computationally prohibitive.
+constraints on maximum sequence length $L_{\max}$ (e.g. 512 tokens for standard <Gloss name="bert" />
+<Cite id="devlin2019" />, 2,048 to 8,192 tokens for modern <Gloss name="llm" plural />). Because transformer
+self-attention scales quadratically $\mathcal{O}(L^2)$ with sequence length, feeding arbitrarily long documents into a
+single forward pass is computationally prohibitive.
 
 Adapting long sequences requires strategic truncation or chunking pipelines, paired with principled prediction
 aggregation.
@@ -92,7 +92,7 @@ pipeline aggregates these chunk outputs into a single document-level prediction:
 
 ### 2. Extractive question answering / Span extraction
 For span identification, models predict start and end token logits $(s_i, e_i)$ for each chunk. The pipeline maps
-chunk-local token indices back to global document offsets:
+chunk-local token indices back to global document offsets <Cite id="huggingface-question-answering" />:
 
 $$
 \text{score}(i, j) = s_i + e_j \quad \text{for } 0 \le j - i \le \text{max\_answer\_length}
@@ -115,7 +115,7 @@ sequences spend $>90\%$ of their attention <Gloss name="flop" plural /> multiply
 
 **Length bucketing (Dynamic Batching)** eliminates this waste:
 1. Sort all sequences in the training set by length $L_i$.
-2. Group sequences of similar length into the same mini-batch.
+2. Group sequences of similar length into the same mini-batch <Cite id="khomenko2016" />.
 3. Pad the mini-batch only to the length of the **longest sequence in that specific batch**, rather than the global
    dataset ceiling.
 4. Shuffle the order of mini-batches so <Gloss name="sgd" /> stochasticity is preserved across epochs.

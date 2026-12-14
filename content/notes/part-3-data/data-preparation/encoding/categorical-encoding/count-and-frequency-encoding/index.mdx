@@ -6,7 +6,7 @@ tags: [data, feature-engineering]
 aliases: [count encoding, frequency encoding, popularity encoding]
 requires: [categorical-encoding]
 related: [mean-target-encoding, high-cardinality-and-unseen-levels]
-references: []
+references: [pargent2022, category-encoders-count]
 status: draft
 updated: 2026-10-11
 ---
@@ -85,13 +85,13 @@ Both categories map to the exact same frequency $f = 420 / N = 0.042$.
 
 Because count encoding only measures *how often* an entity appears rather than *what* it is or *how it relates to the
 target*, the model cannot distinguish between Category $A$ and Category $B$. In feature space, their representations
-collide completely.
+collide completely <Cite id="pargent2022" />.
 
 ## Handling unseen categories and temporal drift
 
 1. **Unseen levels at inference:** When a category appears at test time that was never observed in training, its count
    is zero ($N_c = 0$), mapping to $f_c = 0.0$. This allows the model to treat novel entities as extreme rare tail cases
-   without throwing runtime exceptions.
+   without throwing runtime exceptions <Cite id="category-encoders-count" />.
 2. **Temporal non-stationarity:** If data is collected across non-stationary time windows where total traffic grows, raw
    counts $N_c$ drift upward, causing train/test covariate shift. Always use relative frequency $f_c = N_c / N$ or a
    rolling-window frequency rate (e.g. counts per week).

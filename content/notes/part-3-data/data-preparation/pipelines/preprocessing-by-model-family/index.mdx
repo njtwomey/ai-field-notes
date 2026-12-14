@@ -6,7 +6,7 @@ tags: [data, model-selection]
 aliases: [preprocessing requirements, model family preprocessing]
 requires: [preprocessing-pipelines]
 related: [feature-scaling, categorical-encoding, gradient-boosting-vs-deep-learning-on-tabular-data]
-references: []
+references: [kuhn2023tmwr, chen2016b, guo2016entity]
 status: draft
 updated: 2026-10-11
 ---
@@ -117,8 +117,8 @@ Consequently, feature scaling produces zero change in split locations, tree stru
 ### 2. Missing values: Native handling
 Modern gradient boosting frameworks (XGBoost, LightGBM) treat missing values natively during split finding. For each
 candidate split, instances with missing values are sent to the left child and right child in turn; the algorithm assigns
-`NaN` to whichever child yields the greater reduction in loss. Imputing before gradient boosting can actually destroy
-informative missingness signals.
+`NaN` to whichever child yields the greater reduction in loss <Cite id="chen2016b" />. Imputing before gradient boosting
+can actually destroy informative missingness signals.
 
 ### 3. Categoricals: Native / Ordinal
 LightGBM computes optimal categorical splits by sorting histogram bins according to the sum of gradients over hessians
@@ -155,7 +155,7 @@ $$
 
 where embedding dimension $d$ is typically set according to heuristic rules such as
 $d \approx \min(50, \lfloor \text{cardinality}^{0.5} \rfloor + 1)$. The network learns continuous coordinate
-representations where backpropagation clusters semantically related categories together.
+representations where backpropagation clusters semantically related categories together <Cite id="guo2016entity" />.
 
 ### 3. Missing values: Masked indicators
 Deep neural nets cannot execute tensor contractions on `NaN`. Missing numerical values are typically imputed to zero or

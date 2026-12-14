@@ -6,7 +6,7 @@ tags: [data, feature-engineering, linear-models]
 aliases: [contrast coding, dummy coding, one-hot encoding, dummy variable trap, treatment coding]
 requires: [categorical-encoding]
 related: [feature-scaling, preprocessing-by-model-family]
-references: []
+references: [statsmodels-contrasts, sklearn-preprocessing]
 status: draft
 updated: 2026-10-11
 ---
@@ -56,12 +56,13 @@ This creates the **Dummy Variable Trap**:
 
 To guarantee that $X$ has full column rank, one degree of freedom must be removed by parameterizing the factor into
 $K - 1$ coded columns. The specific choice of coding matrix determines what each resulting regression coefficient
-represents.
+represents <Cite id="statsmodels-contrasts" />.
 
 ## Treatment coding (dummy coding)
 
-**Treatment coding** (implemented via `drop='first'` in scikit-learn's `OneHotEncoder`) designates one level
-$c_{\text{ref}}$ (by default the first level) as the reference category:
+**Treatment coding** (implemented via `drop='first'` in scikit-learn's `OneHotEncoder`
+<Cite id="sklearn-preprocessing" />) designates one level $c_{\text{ref}}$ (by default the first level) as the reference
+category:
 
 $$
 x_k = \mathbb{I}(x = c_k) \quad \text{for } k = 2, \dots, K

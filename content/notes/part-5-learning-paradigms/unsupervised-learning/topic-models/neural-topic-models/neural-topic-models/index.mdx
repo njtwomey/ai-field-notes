@@ -5,7 +5,7 @@ summary: 'Neural topic models fit topic models with neural networks. Most train 
 tags: [topic-models, unsupervised, nlp, deep-learning, variational-inference, latent-variable-models]
 aliases: [NTM, neural topic model, neural topic modelling, VAE topic models, autoencoding topic models]
 requires: [latent-dirichlet-allocation, variational-autoencoder]
-related: [amortised-inference, probabilistic-latent-semantic-analysis, word-embeddings, sentence-embeddings]
+related: [amortised-inference, probabilistic-latent-semantic-analysis, word-embeddings, sentence-embeddings, topic-modelling-with-large-language-models]
 references: [miao2016nvdm, srivastava2017prodlda, dieng2020etm, bianchi2021ctm, grootendorst2022bertopic, zhao2021ntmsurvey, wu2024ntmsurvey]
 status: draft
 updated: 2026-09-27
@@ -103,6 +103,9 @@ Each model has its own note, with its derivation.
   zero-shot cross-lingual topic inference <Cite id="bianchi2021ctm" />.
 - <NoteLink to="clustering-based-topic-models">Clustering-based topic models</NoteLink>: Top2Vec and BERTopic, which
   cluster document embeddings and describe each cluster by class-based TF-IDF <Cite id="grootendorst2022bertopic" />.
+- <NoteLink to="topic-modelling-with-large-language-models">Topic modelling with large language models</NoteLink>: a
+  language model names clusters of document embeddings, or reads documents one at a time to build and assign a topic
+  list, as in TopicGPT.
 - <NoteLink to="wasserstein-topic-models">Wasserstein topic models</NoteLink>: W-LDA replaces the <Gloss name="kl" />
   term by a <Gloss name="mmd">maximum mean discrepancy</Gloss> to a Dirichlet prior on the aggregate of all documents.
 - <NoteLink to="docnade">DocNADE</NoteLink>: an autoregressive neural model of the words in a document, with no

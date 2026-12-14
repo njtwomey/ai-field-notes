@@ -2188,6 +2188,18 @@ dimensionality-reduction:
   note: dimensionality-reduction
   definition: Mapping high-dimensional data to fewer dimensions while keeping the
     structure that matters, such as variance, distances or neighbourhoods.
+dino:
+  short: DINO
+  long: Self-Distillation with No Labels
+  kind: proper-name
+  aliases:
+    - self-distillation-with-no-labels
+  category: part-5-learning-paradigms/representation-learning/self-supervision
+  note: self-distillation-and-dino
+  definition: A self-supervised method for vision transformers in which a student
+    network learns to match the output distribution of a teacher, an exponential
+    moving average of the student, on different crops of the same image.
+    Centring and sharpening the teacher's outputs prevent collapse.
 dirichlet-distribution:
   long: Dirichlet Distribution
   kind: concept
@@ -2437,6 +2449,19 @@ ecoc:
   definition: 'A reduction of a K-class problem to binary ones: each class gets a
     codeword, one classifier is trained per code bit, and a prediction is
     decoded to the class whose codeword is nearest.'
+eeg:
+  short: EEG
+  long: Electroencephalogram
+  kind: acronym
+  aliases:
+    - electroencephalogram
+    - electroencephalography
+  category: part-3-data/data-by-modality/time-series-and-sequence-data/wearable-and-sensor-data
+  note: physiological-signals
+  definition: A recording of the brain's electrical activity from electrodes on the
+    scalp, sampled at hundreds of values per second on each channel. Its rhythms
+    are summarised by the power in frequency bands named delta, theta, alpha,
+    beta and gamma.
 effect-size:
   long: Effect Size
   kind: concept
@@ -2658,6 +2683,20 @@ err-metric:
   definition: 'A ranking metric under a cascade model of users: the expected
     reciprocal of the rank at which a user stops, each item stopping the user
     with a probability set by its relevance.'
+es:
+  short: ES
+  long: Evolution Strategy
+  longPlural: Evolution Strategies
+  kind: acronym
+  aliases:
+    - evolution-strategy
+    - evolution-strategies
+  category: part-1-mathematical-foundations/optimisation/derivative-free-optimisation
+  note: evolution-strategies-and-covariance-matrix-adaptation
+  definition: A derivative-free optimiser that samples candidate points from a
+    distribution, usually a Gaussian, evaluates the objective at each and moves
+    the distribution towards the best of them. CMA-ES also adapts the
+    covariance of the Gaussian.
 esmm:
   short: ESMM
   long: Entire Space Multi-Task Model
@@ -2681,6 +2720,17 @@ ess:
   definition: The number of independent samples that would give an estimate the
     same variance as a set of correlated or weighted samples. For a Markov chain
     it is the chain length divided by the integrated autocorrelation time.
+etl:
+  short: ETL
+  long: Extract, Transform, Load
+  kind: acronym
+  aliases:
+    - extract-transform-load
+  category: part-3-data/data-operations/formats-and-storage
+  definition: A batch data-integration process that extracts records from source
+    systems, transforms them (cleaning, joining, aggregating) and loads the
+    result into a target store such as a data warehouse. In ELT the raw records
+    are loaded first and transformed inside the target.
 ets:
   short: ETS
   long: Error, Trend, Seasonal Model
@@ -3281,6 +3331,22 @@ gaussian-integral:
   note: gaussian-integral
   definition: The integral $\int_{-\infty}^\infty e^{-x^2}\,dx = \sqrt\pi$, which
     fixes the normalising constant of the Gaussian distribution.
+gbdt:
+  short: GBDT
+  long: Gradient-Boosted Decision Tree
+  kind: acronym
+  aliases:
+    - gradient-boosted-decision-tree
+    - gradient-boosted-decision-trees
+  category: part-5-learning-paradigms/supervised-learning/trees-and-ensembles
+  note: gradient-boosting
+  see:
+    - xgboost-lightgbm-catboost
+    - histogram-gradient-boosting
+  definition: An ensemble of shallow regression trees built by gradient boosting,
+    each tree fitted to the negative gradient of the loss at the current
+    predictions. XGBoost, LightGBM and CatBoost implement it, and it is the
+    usual baseline on tabular data.
 gcn:
   short: GCN
   long: Graph Convolutional Network
@@ -3631,6 +3697,18 @@ gru4rec:
   definition: A session-based recommender that runs a gated recurrent unit over
     the items of a session to predict the next one, trained with ranking losses
     such as TOP1 and BPR over sampled negatives.
+gsm8k:
+  short: GSM8K
+  long: Grade School Math 8K
+  kind: proper-name
+  aliases:
+    - grade-school-math-8k
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - language-model-benchmarks
+  definition: A benchmark of about 8,500 grade-school maths word problems, 7,500
+    for training and 1,000 for testing, each solved in two to eight arithmetic
+    steps. A model is scored by the accuracy of its final numerical answer.
 hallucination:
   long: Hallucination
   kind: concept
@@ -3945,6 +4023,20 @@ icl:
   note: in-context-learning
   definition: A language model performing a task from demonstrations in its
     prompt, without any change to its weights.
+icu:
+  short: ICU
+  long: Intensive Care Unit
+  kind: acronym
+  aliases:
+    - intensive-care-unit
+  category: part-3-data/data-by-domain
+  see:
+    - clinical-and-health-data
+    - clinical-records-datasets
+  definition: A hospital ward for critically ill patients under continuous
+    monitoring. Its records hold dense time series of vital signs, laboratory
+    results and treatments, from patients who differ systematically from the
+    wider hospital population.
 idf:
   short: IDF
   long: Inverse Document Frequency
@@ -3990,6 +4082,18 @@ ilp:
   definition: Learning a logic program that, together with background knowledge,
     entails the positive examples and none of the negative ones. Hypotheses are
     first-order clauses, so one rule can relate any number of objects.
+jax:
+  short: JAX
+  long: JAX
+  kind: proper-name
+  category: part-1-mathematical-foundations/mathematics/calculus/automatic-differentiation
+  see:
+    - jacobian-vector-products-and-higher-order-derivatives
+    - static-and-dynamic-computation-graphs
+  definition: "A Python library from Google for composable transformations of
+    array programs written in the style of NumPy: grad for automatic
+    differentiation, jit for just-in-time compilation to accelerators and vmap
+    for vectorisation."
 ltn:
   short: LTN
   long: Logic Tensor Network
@@ -4003,6 +4107,43 @@ ltn:
     connectives and quantifiers of first-order logic into differentiable fuzzy
     operations, and trains the networks to maximise the satisfaction of a
     knowledge base of axioms.
+mar:
+  short: MAR
+  long: Missing at Random
+  kind: acronym
+  aliases:
+    - missing-at-random
+  category: part-3-data/data-preparation/data-quality/missing-data
+  note: missingness-mechanisms
+  definition: Missing data whose probability of being missing depends only on
+    observed values, not on the missing values themselves. Likelihood-based
+    inference can then ignore the missingness mechanism when its parameters are
+    distinct from those of the data model.
+mcar:
+  short: MCAR
+  long: Missing Completely at Random
+  kind: acronym
+  aliases:
+    - missing-completely-at-random
+  category: part-3-data/data-preparation/data-quality/missing-data
+  note: missingness-mechanisms
+  definition: Missing data whose probability of being missing depends on no value,
+    observed or missing. Analysing only the complete cases is then unbiased and
+    costs only sample size.
+mnar:
+  short: MNAR
+  long: Missing Not at Random
+  kind: acronym
+  aliases:
+    - missing-not-at-random
+  category: part-3-data/data-preparation/data-quality/missing-data
+  note: missingness-mechanisms
+  see:
+    - mnar-and-sensitivity-analysis
+  definition: Missing data whose probability of being missing depends on the
+    missing values themselves, even given the observed values. The mechanism
+    must be modelled, and the observed data alone cannot distinguish it from
+    MAR.
 ntp:
   short: NTP
   long: Neural Theorem Prover
@@ -5453,6 +5594,33 @@ mdp:
   note: markov-decision-process
   definition: A model of sequential decisions given by states, actions, transition
     probabilities $p(s' \mid s, a)$, rewards and a discount factor $\gamma$.
+ocr:
+  short: OCR
+  long: Optical Character Recognition
+  kind: acronym
+  aliases:
+    - optical-character-recognition
+  category: part-3-data/data-by-modality/document-data
+  note: ocr-and-layout
+  definition: Converting an image of printed or handwritten text into
+    machine-readable characters, usually with the position of each word or line
+    on the page. Its errors, such as reading "0" as "O", pass into every model
+    that consumes the text.
+pascal-voc:
+  short: PASCAL VOC
+  long: PASCAL Visual Object Classes
+  kind: proper-name
+  aliases:
+    - voc
+    - pascal-visual-object-classes
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - detection-and-segmentation-datasets
+    - mean-average-precision-for-detection
+  definition: An object recognition benchmark and annual challenge run from 2005
+    to 2012, with bounding boxes and segmentation masks for 20 object classes.
+    Detectors on its 2007 and 2012 sets are scored by average precision at an
+    intersection-over-union threshold of 0.5.
 pomdp:
   short: POMDP
   long: Partially Observable Markov Decision Process
@@ -7207,6 +7375,20 @@ qda:
   note: quadratic-discriminant-analysis
   definition: A generative classifier that models each class as a Gaussian with
     its own covariance, which makes the decision boundaries quadratic.
+qk:
+  short: QK
+  long: Query–Key
+  kind: acronym
+  aliases:
+    - query-key
+  category: part-6-neural-architectures/transformers/vanilla-transformer
+  see:
+    - scaled-dot-product-attention
+    - query-key-normalisation-and-logit-soft-capping
+  definition: The query and key projections of an attention head, whose dot
+    products give the attention logits and so decide where the head attends.
+    Query–key normalisation normalises both vectors before the product to bound
+    the logits.
 rda:
   short: RDA
   long: Regularised Discriminant Analysis
@@ -9081,7 +9263,6 @@ tpr:
   kind: acronym
   aliases:
     - true-positive-rate
-    - sensitivity
   category: part-4-principles-of-learning/evaluation-metrics/classification-metrics
   note: sensitivity-specificity-and-predictive-values
   definition: The fraction of positives predicted positive,
@@ -9232,6 +9413,19 @@ ucb:
   definition: "A bandit policy that plays the arm with the highest upper
     confidence bound on its mean, such as $\\hat\\mu_i + \\sqrt{2\\log t/N_i}$
     in UCB1: optimism in the face of uncertainty."
+uci:
+  short: UCI
+  long: UCI Machine Learning Repository
+  kind: proper-name
+  aliases:
+    - uci-machine-learning-repository
+  category: part-3-data/datasets/tabular-and-social-datasets
+  see:
+    - tabular-benchmark-datasets
+  definition: A public archive of datasets for machine learning, started in 1987
+    at the University of California, Irvine. Its small tables, such as Iris,
+    Adult and Wine, were the standard benchmarks of classical machine-learning
+    papers.
 uda:
   short: UDA
   long: Unsupervised Data Augmentation
@@ -9652,6 +9846,21 @@ wl:
     the multiset of its neighbours' colours until no class splits. Different
     colour histograms prove two graphs non-isomorphic; it bounds what message
     passing networks can distinguish.
+wmt:
+  short: WMT
+  long: Conference on Machine Translation
+  kind: proper-name
+  aliases:
+    - conference-on-machine-translation
+  category: part-7-application-domains/natural-language-processing/nlp-tasks
+  see:
+    - machine-translation
+    - nlp-benchmark-datasets
+  definition: An annual machine translation evaluation campaign, held since 2006
+    and run as the Workshop on Statistical Machine Translation until 2015, whose
+    shared tasks release parallel training data and test sets. Its 2014
+    English–German and English–French tasks are standard Transformer
+    benchmarks.
 word-embedding:
   long: Word Embedding
   kind: concept

@@ -6,7 +6,7 @@ tags: [data, feature-engineering]
 aliases: [row normalization, unit-norm scaling, L2 normalization, Normalizer]
 requires: [feature-scaling]
 related: [pairwise-distances-and-cosine-similarity, term-frequency-inverse-document-frequency]
-references: []
+references: [sklearn-preprocessing, manning2008]
 status: draft
 updated: 2026-10-11
 ---
@@ -27,7 +27,8 @@ $$
 
 Because the transformation depends exclusively on the elements of that single observation vector, row normalisation is
 **completely stateless**: it estimates no parameters from training distributions, avoids cross-validation leakage by
-construction, and can be applied seamlessly to streaming inference requests without storing reference statistics.
+construction, and can be applied seamlessly to streaming inference requests without storing reference statistics
+<Cite id="sklearn-preprocessing" />.
 
 import { RowNormalizationVisualizer } from './RowNormalizationVisualizer';
 
@@ -102,7 +103,7 @@ thousands of words naturally exhibit large component magnitudes, whereas brief o
 magnitudes.
 
 In un-normalised Euclidean space, a long article and a brief summary discussing the exact same topic would appear
-separated by an enormous Euclidean distance simply due to length disparity.
+separated by an enormous Euclidean distance simply due to length disparity <Cite id="manning2008" />.
 
 $L_2$ normalisation neutralizes document length bias:
 1. Two documents with identical relative word frequencies map to collinear rays from the origin.

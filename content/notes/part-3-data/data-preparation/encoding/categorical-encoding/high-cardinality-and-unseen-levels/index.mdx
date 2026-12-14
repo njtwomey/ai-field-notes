@@ -6,7 +6,7 @@ tags: [data, feature-engineering]
 aliases: [high cardinality, unseen levels, rare category pooling, categorical hierarchy, out-of-vocabulary categories]
 requires: [categorical-encoding]
 related: [mean-target-encoding, category-embeddings, feature-hashing]
-references: []
+references: [micci2001, sklearn-preprocessing, cerda2018]
 status: draft
 updated: 2026-10-11
 ---
@@ -57,7 +57,7 @@ $$
 $$
 
 This caps matrix width to $K + 1$ columns, prevents trees from overfitting singletons, and provides a designated
-fallback slot for production novelty.
+fallback slot for production novelty <Cite id="sklearn-preprocessing" />.
 
 ## Hierarchies of levels: Domain taxonomy backoff
 
@@ -77,7 +77,7 @@ $$
 If a user buys a brand-new, unseen running shoe model (`nike_pegasus_41`), the model does not guess blindly from a
 generic `__other__` bucket. It smoothly inherits the <Gloss name="cvr">conversion rate</Gloss> and price elasticity of
 the parent `"Running Shoes"` sub-category and `"Footwear"` department, preserving high predictive fidelity on novel
-items.
+items <Cite id="micci2001" />.
 
 ## Encodings that naturally handle novelty
 

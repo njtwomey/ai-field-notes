@@ -5,7 +5,7 @@ summary: 'The viscous Burgers equation $u_t+uu_x=\nu u_{xx}$ develops a steep fr
 tags: [scientific-machine-learning, differential-equations, worked-example]
 aliases: ['Burgers PINN', 'viscous Burgers equation', "Burgers' equation"]
 requires: [physics-informed-neural-networks, partial-differential-equations]
-related: [loss-balancing-for-physics-informed-networks, inverse-problems-with-physics-informed-networks, fourier-neural-operator, failure-modes-of-physics-informed-networks, hard-constraints-for-physics-informed-networks, transport-and-continuity-equations, heat-equation, physics-informed-network-for-the-heat-equation]
+related: [cole-hopf-transformation, loss-balancing-for-physics-informed-networks, inverse-problems-with-physics-informed-networks, fourier-neural-operator, failure-modes-of-physics-informed-networks, hard-constraints-for-physics-informed-networks, transport-and-continuity-equations, heat-equation, physics-informed-network-for-the-heat-equation]
 references: [raissi2019, hopf1950, cole1951, wu2023rad]
 status: draft
 updated: 2026-10-17
@@ -66,10 +66,10 @@ The front's width is about $2\nu / U$. At $t = 0.5$ the exact solution has $U \a
 the predicted slope is $-0.98^2 / (2 \times 0.00318) \approx -151$; the exact slope there is $-152$, against $-\pi$ at
 $t = 0$. The front is about $0.0065$ wide.
 
-**Cole-Hopf.** The substitution $u = -2\nu\, \phi_x / \phi$ turns Burgers' equation into the
-<NoteLink to="heat-equation">heat equation</NoteLink> $\phi_t = \nu \phi_{xx}$ <Cite id="hopf1950" />
-<Cite id="cole1951" />. The initial profile becomes $\phi(x, 0) = \exp\paren{-\cos(\pi x)/(2\pi\nu)}$ up to a constant
-factor, and convolving it with the heat kernel gives
+**<NoteLink to="cole-hopf-transformation">Cole–Hopf</NoteLink>.** The substitution $u = -2\nu\, \phi_x / \phi$ turns
+Burgers' equation into the <NoteLink to="heat-equation">heat equation</NoteLink> $\phi_t = \nu \phi_{xx}$
+<Cite id="hopf1950" /> <Cite id="cole1951" />. The initial profile becomes
+$\phi(x, 0) = \exp\paren{-\cos(\pi x)/(2\pi\nu)}$ up to a constant factor, and convolving it with the heat kernel gives
 
 $$
 u(x, t) = -\frac{\displaystyle\int \sin \pi(x - \eta)\, f(x - \eta)\, e^{-\eta^2 / 4\nu t}\, \mathrm{d}\eta}

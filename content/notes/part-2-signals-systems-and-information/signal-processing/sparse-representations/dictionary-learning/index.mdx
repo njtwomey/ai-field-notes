@@ -13,7 +13,7 @@ aliases:
   ]
 requires: [matching-pursuit, singular-value-decomposition]
 partOf: [sparse-approximation]
-related: [k-means, principal-component-analysis, non-negative-matrix-factorisation, independent-component-analysis]
+related: [k-means, principal-component-analysis, non-negative-matrix-factorisation, independent-component-analysis, convolutional-sparse-coding]
 references: [moody2001, goldberger2000, aharon2006, engan1999, olshausen1996, elad2006, elad2010, natarajan1995]
 status: draft
 updated: 2026-10-07
@@ -206,9 +206,9 @@ about one beat in five is a premature ventricular beat, wide and with no P wave.
 <HeartbeatDictionary />
 
 The windows start at every eighth sample, so the same wave appears at many positions within a window. A dictionary for
-windows has no notion of shift: it spends several atoms on one wave at different offsets. Convolutional sparse coding
-removes this redundancy by coding the whole signal as a sum of short atoms placed at any position, so one atom serves
-every shift.
+windows has no notion of shift: it spends several atoms on one wave at different offsets.
+<NoteLink to="convolutional-sparse-coding">Convolutional sparse coding</NoteLink> removes this redundancy by coding the
+whole signal as a sum of short atoms placed at any position, so one atom serves every shift.
 
 ## Assumptions
 

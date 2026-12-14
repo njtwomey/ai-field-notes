@@ -6,7 +6,7 @@ tags: [data, computer-vision, nlp]
 aliases: [structured target encoding, anchor box encoding, keypoint heatmap, BIO tagging, span encoding]
 requires: [encoding-targets]
 related: [image-annotation-formats, span-annotation-and-token-alignment]
-references: []
+references: [ren2015, newell2016, ratinov2009]
 status: draft
 updated: 2026-10-11
 ---
@@ -40,7 +40,7 @@ icon) carry far greater relative consequence than errors on large objects (a 5-p
 Furthermore, standard linear heads can predict negative widths or heights.
 
 Instead, targets are parameterized as **scale-invariant relative offsets against predefined anchor boxes**
-$(x_a, y_a, w_a, h_a)$:
+$(x_a, y_a, w_a, h_a)$ <Cite id="ren2015" />:
 
 $$
 t_x = \frac{x_c - x_a}{w_a}, \qquad t_y = \frac{y_c - y_a}{h_a}
@@ -84,7 +84,7 @@ discrete Cartesian joint coordinates $(x_k, y_k) \in \mathbb{R}^2$ for each join
 left wrist, right ankle).
 
 Direct regression of $(x_k, y_k)$ via mean squared error struggles with non-convex loss surfaces and multi-person
-occlusions. Modern architectures encode keypoints as **continuous 2D Gaussian heatmaps**:
+occlusions. Modern architectures encode keypoints as **continuous 2D Gaussian heatmaps** <Cite id="newell2016" />:
 
 $$
 H_k(x, y) = \exp\left( -\frac{(x - x_k)^2 + (y - y_k)^2}{2\sigma^2} \right) \in [0, 1]
@@ -112,7 +112,7 @@ spans are aligned to tokens using sequential tagging schemes:
 - `O`: **Outside** any entity.
 
 ### 2. The BILOU / BIOES scheme
-Provides finer boundary discriminability by differentiating single-token entities:
+Provides finer boundary discriminability by differentiating single-token entities <Cite id="ratinov2009" />:
 - `B-<TYPE>`: Beginning of a multi-token entity.
 - `I-<TYPE>`: Inside a multi-token entity.
 - `L-<TYPE>` (or `E`): **Last** (End) token of a multi-token entity.

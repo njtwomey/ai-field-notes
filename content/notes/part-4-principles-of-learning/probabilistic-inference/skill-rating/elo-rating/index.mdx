@@ -3,7 +3,7 @@ title: Elo rating
 kind: technique
 summary: 'Elo updates a player''s rating after each game by $R \leftarrow R + K(S - E)$, where $S$ is the score and $E = 1/(1 + 10^{-(R - R_{\text{opp}})/400})$ the expected score. It is one stochastic-gradient step on the Bradley–Terry log-loss, with $K$ as the learning rate.'
 tags: [skill-rating, paired-comparisons, online-learning, games, worked-example]
-aliases: [Elo system, Elo rating system, K-factor, expected score, rating inflation, rating deflation, chess rating]
+aliases: [Elo system, Elo rating system, K-factor, rating inflation, rating deflation, chess rating]
 requires: [paired-comparison-models, logistic-regression]
 partOf: [skill-rating]
 related: [online-gradient-descent, glicko-and-glicko-2, trueskill, item-response-theory, kalman-filter]
