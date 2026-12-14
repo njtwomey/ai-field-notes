@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { Paint } from 'omai-engine/scene'
 import { fromAscii } from 'omai-engine/worlds'
 import { cartesian, lines } from 'omai-render/charts'
@@ -8,10 +8,12 @@ import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   SceneView,
   SeedInput,
   useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -36,15 +38,21 @@ const TONES: Record<Learner, Paint> = { supervised: 'tab2', bandit: 'tab1', rl: 
  */
 export function FeedbackKinds() {
   const t = useTokens()
-  const { values, set } = useParams({ steps: 3000, alpha: 0.5, gamma: 0.95, seed: 1, shown: 1500 })
+  const { values, set } = useParams({ steps: 3000, alpha: 0.5, gamma: 0.95, seed: 1 })
   const { steps, alpha, gamma, seed } = values
   const result = useMemo(() => feedbackStudy({ steps, alpha, gamma, seed }), [steps, alpha, gamma, seed])
   const last = result.t[result.t.length - 1] ?? 0
-  const shown = Math.min(values.shown, last)
-  const index = Math.max(
-    0,
-    result.t.findIndex((x) => x >= shown),
-  )
+  // Two frames a checkpoint (about 120 checkpoints), so the stream plays in about four seconds.
+  const frames = Math.max(1, 2 * (result.t.length - 1) + 1)
+  const playback = usePlayback(frames, { fps: 60 })
+  const { pause, seek } = playback
+  // A new stream opens at its start.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [result, pause, seek])
+  const index = Math.min(Math.floor(playback.frame / 2), result.t.length - 1)
+  const shown = result.t[index] ?? 0
 
   const scenes = useMemo(
     () => LEARNERS.map((learner) => worldView(WORLD, { policy: rows(result.arrows[learner][index] ?? []) })),
@@ -82,8 +90,9 @@ export function FeedbackKinds() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Three kinds of feedback on the same experience"
-      caption="A 5 by 5 grid world: start S bottom left, goal G top right, a wall across the second row and one block below it, reward 1 on reaching the goal and 0 for every other step. A random walk generates one stream of transitions, restarting from S at the goal or after 200 steps. Three learners read the same stream. The supervised learner is told the optimal action in each state it visits and keeps the most frequent label. The bandit learner is Q-learning with discount 0: it learns only from the reward of each step. The reinforcement learner is Q-learning with discount $\gamma$: it also bootstraps from the value of the next state. Top: the share of the 20 open cells (goal excluded) whose unique greedy action is optimal. Bottom: each learner's greedy arrows at the chosen point; a cell without an arrow has no label yet or tied action values. Drag the vertical line to choose the point. Set $\gamma$ to 0 to turn the reinforcement learner into the bandit learner."
+      caption="A 5 by 5 grid world: start S bottom left, goal G top right, a wall across the second row and one block below it, reward 1 on reaching the goal and 0 for every other step. A random walk generates one stream of transitions, restarting from S at the goal or after 200 steps. Three learners read the same stream. The supervised learner is told the optimal action in each state it visits and keeps the most frequent label. The bandit learner is Q-learning with discount 0: it learns only from the reward of each step. The reinforcement learner is Q-learning with discount $\gamma$: it also bootstraps from the value of the next state. Top: the share of the 20 open cells (goal excluded) whose unique greedy action is optimal. Bottom: each learner's greedy arrows at the chosen point; a cell without an arrow has no label yet or tied action values. Play to watch the arrows fill in as the stream goes on, or drag the vertical line to choose the point. Set $\gamma$ to 0 to turn the reinforcement learner into the bandit learner."
       controls={
         <>
           <NumberField
@@ -115,6 +124,12 @@ export function FeedbackKinds() {
             ladder={[0, 0.5, 0.95]}
           />
           <SeedInput value={seed} onChange={(v) => set({ seed: v })} />
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(f) => `${result.t[Math.min(Math.floor(f / 2), result.t.length - 1)] ?? 0} transitions`}
+            />
+          </div>
         </>
       }
       readouts={[
@@ -135,7 +150,11 @@ export function FeedbackKinds() {
             <DraggableLine
               axis="x"
               value={shown}
-              onChange={(x) => set({ shown: Math.min(last, Math.max(0, Math.round(x))) })}
+              onChange={(x) => {
+                pause()
+                const i = result.t.findIndex((v) => v >= x)
+                seek(2 * (i < 0 ? result.t.length - 1 : i))
+              }}
               min={0}
               max={last}
               step={1}

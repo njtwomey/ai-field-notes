@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { adjustPriors, emPriorAdjustmentAlgorithm } from 'omai-engine/learn'
 import { Generator, keyFromPath } from 'omai-engine/random'
@@ -13,6 +13,9 @@ const N = 5000
 const ITERATIONS = 30
 const S = toFlat(linspace(-4, 6, 201))
 const ITS = Array.from({ length: ITERATIONS + 1 }, (_, i) => i)
+/** Eight frames an EM iteration, the estimate interpolated between iterations. */
+const PER_ITERATION = 8
+const FRAMES = ITERATIONS * PER_ITERATION + 1
 
 /** Two-class probability rows [1 − p, p]. */
 const rowsOf = (ps: readonly number[]) => ps.map((p) => [1 - p, p])
@@ -49,13 +52,29 @@ export function PriorShiftEm() {
     return { trace, est, naive, bbse, actual }
   }, [state.seed, state.piTrain, state.piNew, state.d])
 
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new sample opens at iteration 0, the training prior.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [result, pause, seek])
+  const u = playback.frame / PER_ITERATION
+  const k = Math.min(Math.floor(u), ITERATIONS)
+  const now = result.trace[k] + (u - k) * ((result.trace[Math.min(k + 1, ITERATIONS)] ?? 0) - result.trace[k])
+
   const buildTrace = useCallback(
     (fig: Figure) => {
       const flat = (v: number) => [v, v]
       return cartesian(
         [
           lines([
-            { name: 'EM estimate', x: ITS, y: result.trace, colour: tk.tab0 },
+            {
+              name: 'EM estimate',
+              x: [...ITS.slice(0, k + 1), u],
+              y: [...result.trace.slice(0, k + 1), now],
+              colour: tk.tab0,
+            },
             {
               name: 'mean of unadjusted posteriors',
               x: [0, ITERATIONS],
@@ -66,6 +85,7 @@ export function PriorShiftEm() {
             { name: 'BBSE estimate', x: [0, ITERATIONS], y: flat(result.bbse), colour: tk.tab3, dash: 'dashed' },
             { name: 'true deployment prior', x: [0, ITERATIONS], y: flat(state.piNew), colour: tk.fg, dash: 'dashed' },
           ]),
+          points([{ name: 'current estimate', x: [u], y: [now], colour: tk.fg, symbol: 'diamond', size: 9 }]),
         ],
         {
           figure: fig,
@@ -74,14 +94,14 @@ export function PriorShiftEm() {
         },
       )
     },
-    [result, state.piNew, tk],
+    [result, state.piNew, k, u, now, tk],
   )
 
   const buildPosterior = useCallback(
     (fig: Figure) => {
       const training = S.map((v) => posterior(v, state.piTrain, state.d))
       const adjusted = toFlat(
-        adjustPriors(rowsOf(training), [1 - state.piTrain, state.piTrain], [1 - result.est, result.est]),
+        adjustPriors(rowsOf(training), [1 - state.piTrain, state.piTrain], [1 - now, now]),
       ).filter((_, i) => i % 2 === 1)
       return cartesian(
         [
@@ -100,15 +120,16 @@ export function PriorShiftEm() {
         { figure: fig, x: { label: 'score s', limits: [-4, 6] }, y: { label: 'P(y = 1 | s)', limits: [0, 1] } },
       )
     },
-    [state.piTrain, state.piNew, state.d, result.est, tk],
+    [state.piTrain, state.piNew, state.d, now, tk],
   )
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Estimating the deployment prior"
-      caption={`A classifier is calibrated for the training prior. It scores ${N} unlabelled deployment cases drawn at a different prior. The mean of its posteriors is pulled towards the training prior. EM alternates between adjusting every posterior to the current estimate and averaging them, and converges to the maximum-likelihood prior. BBSE inverts the classifier's true- and false-positive rates. Right: the posterior before and after adjustment.`}
+      caption={`A classifier is calibrated for the training prior. It scores ${N} unlabelled deployment cases drawn at a different prior. The mean of its posteriors is pulled towards the training prior. EM alternates between adjusting every posterior to the current estimate and averaging them, and converges to the maximum-likelihood prior. BBSE inverts the classifier's true- and false-positive rates. Right: the posterior before and after adjustment to the current EM estimate. Play to watch EM move the estimate (diamond) and the adjusted posterior iteration by iteration.`}
       controls={
         <>
           <NumberField
@@ -136,11 +157,17 @@ export function PriorShiftEm() {
             step={0.1}
           />
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(f) => `EM iteration ${Math.min(Math.floor(f / PER_ITERATION), ITERATIONS)}`}
+            />
+          </div>
         </>
       }
       readouts={[
         { label: 'positives in sample', value: formatNumber(result.actual) },
-        { label: 'EM', value: formatNumber(result.est) },
+        { label: 'EM (current iteration)', value: formatNumber(now) },
         { label: 'BBSE', value: formatNumber(result.bbse) },
         { label: 'mean unadjusted posterior', value: formatNumber(result.naive) },
       ]}

@@ -1,12 +1,14 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -24,6 +26,8 @@ const CORNERS: [number, number][] = [
 ]
 const CENTRE = toTriangle([1 / 3, 1 / 3, 1 / 3])
 const FLOOR = 1e-8
+/** Player frames for any number of rounds; a short run is interpolated between rounds. */
+const FRAMES = 240
 
 const DYNAMICS: { value: Dynamics; label: string }[] = [
   { value: 'hedge', label: 'Hedge' },
@@ -58,6 +62,17 @@ export function NoRegretDynamics() {
     [dynamics, eta, rounds, x1, y1, x2, y2],
   )
 
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new run opens at round 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [trace, pause, seek])
+  const roundAt = (f: number) => (f / (FRAMES - 1)) * rounds
+  const u = roundAt(playback.frame)
+  const k = Math.min(Math.floor(u), rounds)
+
   const paths = useMemo(() => {
     const path = (rows: number[][][], player: number) => {
       const pts = rows.map((r) => toTriangle(r[player] ?? []))
@@ -68,6 +83,19 @@ export function NoRegretDynamics() {
       average: [path(trace.average, 0), path(trace.average, 1)],
     }
   }, [trace])
+
+  const shown = useMemo(() => {
+    /** The path up to round k, then a head interpolated to the fractional round u. */
+    const upTo = (p: { x: number[]; y: number[] }) => {
+      const a = Math.min(k, p.x.length - 1)
+      const b = Math.min(a + 1, p.x.length - 1)
+      const s = u - a
+      const hx = (p.x[a] ?? 0) + s * ((p.x[b] ?? 0) - (p.x[a] ?? 0))
+      const hy = (p.y[a] ?? 0) + s * ((p.y[b] ?? 0) - (p.y[a] ?? 0))
+      return { x: [...p.x.slice(0, a + 1), hx], y: [...p.y.slice(0, a + 1), hy] }
+    }
+    return { current: paths.current.map(upTo), average: paths.average.map(upTo) }
+  }, [paths, k, u])
 
   const buildSimplex = useCallback(
     (fig: Figure) =>
@@ -82,6 +110,14 @@ export function NoRegretDynamics() {
               width: 1,
             },
             ...paths.current.map((p, i) => ({
+              name: `player ${i + 1}, whole run`,
+              x: p.x,
+              y: p.y,
+              colour: i === 0 ? tokens.tab0 : tokens.tab1,
+              width: 1,
+              opacity: 0.15,
+            })),
+            ...shown.current.map((p, i) => ({
               name: `player ${i + 1}, strategy`,
               x: p.x,
               y: p.y,
@@ -89,7 +125,7 @@ export function NoRegretDynamics() {
               width: 1,
               opacity: 0.6,
             })),
-            ...paths.average.map((p, i) => ({
+            ...shown.average.map((p, i) => ({
               name: `player ${i + 1}, average`,
               x: p.x,
               y: p.y,
@@ -99,6 +135,13 @@ export function NoRegretDynamics() {
           ]),
           points([
             { name: 'equilibrium', x: [CENTRE[0]], y: [CENTRE[1]], colour: tokens.fg, symbol: 'diamond', size: 9 },
+            ...shown.current.map((p, i) => ({
+              name: `player ${i + 1}, now`,
+              x: [p.x[p.x.length - 1] ?? 0],
+              y: [p.y[p.y.length - 1] ?? 0],
+              colour: i === 0 ? tokens.tab0 : tokens.tab1,
+              size: 7,
+            })),
             {
               name: 'actions',
               x: [0, 1, 0.5],
@@ -117,17 +160,17 @@ export function NoRegretDynamics() {
           y: { show: false, splitLine: false, limits: [-0.12, 0.96] },
         },
       ),
-    [paths, tokens],
+    [paths, shown, tokens],
   )
 
   const gaps = useMemo(() => {
-    const xs = Array.from({ length: rounds }, (_, t) => t + 1)
+    const xs = Array.from({ length: k }, (_, t) => t + 1)
     return {
       xs,
-      current: trace.gapCurrent.slice(1).map((g) => Math.max(g, FLOOR)),
-      average: trace.gapAverage.slice(1).map((g) => Math.max(g, FLOOR)),
+      current: trace.gapCurrent.slice(1, k + 1).map((g) => Math.max(g, FLOOR)),
+      average: trace.gapAverage.slice(1, k + 1).map((g) => Math.max(g, FLOOR)),
     }
-  }, [trace, rounds])
+  }, [trace, k])
 
   const buildGap = useCallback(
     (fig: Figure) =>
@@ -151,8 +194,9 @@ export function NoRegretDynamics() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="No-regret learners playing rock-paper-scissors"
-      caption="Two players repeat rock-paper-scissors (win 1, lose 1, draw 0), each running the chosen no-regret learner on the expected payoff of each action against the other's current strategy. Left: the probability simplex, with each player's strategy (thin) and its running average (thick); the diamond is the unique equilibrium, uniform play. Right: the NashConv, the sum of what the two players could gain by switching to a best response, for the current and the average strategies; it is zero only at equilibrium. Drag the two starting points. Hedge's strategies spiral outwards towards the edges while their averages close in on the centre. Optimistic Hedge counts the last round's payoffs twice, and its strategies themselves converge. Regret matching has no step size; its strategies run along the edges of the simplex, more than half the time on a single action, while the averages converge."
+      caption="Two players repeat rock-paper-scissors (win 1, lose 1, draw 0), each running the chosen no-regret learner on the expected payoff of each action against the other's current strategy. Left: the probability simplex, with each player's strategy (thin) and its running average (thick); the diamond is the unique equilibrium, uniform play. Right: the NashConv, the sum of what the two players could gain by switching to a best response, for the current and the average strategies; it is zero only at equilibrium. Drag the two starting points. Play to watch the strategies (dots) move round by round; the faint lines are the whole run. Hedge's strategies spiral outwards towards the edges while their averages close in on the centre. Optimistic Hedge counts the last round's payoffs twice, and its strategies themselves converge. Regret matching has no step size; its strategies run along the edges of the simplex, more than half the time on a single action, while the averages converge."
       controls={
         <>
           <Choice label="learner" value={dynamics} options={DYNAMICS} onChange={(v) => set({ dynamics: v })} />
@@ -175,11 +219,14 @@ export function NoRegretDynamics() {
             integer
             ladder={[100, 1000, 5000]}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `round $t$ = ${Math.min(Math.floor(roundAt(f)), rounds)}`} />
+          </div>
         </>
       }
       readouts={[
-        { label: 'NashConv, current', value: formatNumber(trace.gapCurrent[rounds] ?? 0) },
-        { label: 'NashConv, average', value: formatNumber(trace.gapAverage[rounds] ?? 0) },
+        { label: 'NashConv, current', value: formatNumber(trace.gapCurrent[k] ?? 0) },
+        { label: 'NashConv, average', value: formatNumber(trace.gapAverage[k] ?? 0) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[2fr_3fr]">

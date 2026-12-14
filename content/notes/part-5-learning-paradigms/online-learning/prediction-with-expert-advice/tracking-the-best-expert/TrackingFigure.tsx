@@ -1,11 +1,13 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
   Choice,
@@ -21,6 +23,9 @@ const ROUNDS = Array.from({ length: T }, (_, t) => t + 1)
 const { losses: LOSSES, planted: PLANTED } = switchingLosses()
 const PROBLEM = { losses: LOSSES }
 const M_SWITCHES = SWITCH_SCHEDULE.length - 1
+/** Player frames: five rounds a frame, frame f showing rounds 1 to 5(f + 1). */
+const FRAMES = 200
+const roundAt = (f: number) => Math.round(((f + 1) * T) / FRAMES)
 
 /** The planted switching sequence's cumulative loss after each round: the comparator of the tracking regret. */
 const COMPARATOR = (() => {
@@ -55,7 +60,7 @@ const SHOWN: { value: Shown; label: string }[] = [
 /** Cumulative regret against a switching best expert for FTL, Hedge and fixed share, with the weights over time. */
 export function TrackingFigure() {
   const tokens = useTokens()
-  const { values, set } = useParams({ round: T, eta: 0.3, alpha: M_SWITCHES / (T - 1), shown: 'share' as Shown })
+  const { values, set } = useParams({ eta: 0.3, alpha: M_SWITCHES / (T - 1), shown: 'share' as Shown })
   const { eta, alpha } = values
   const hedge = useMemo(() => {
     const run = traceExperts(hedgeRule(eta), PROBLEM)
@@ -65,7 +70,14 @@ export function TrackingFigure() {
     const run = traceExperts(fixedShare({ eta, alpha: engineShareRate(alpha, N) }), PROBLEM)
     return { regret: trackingRegret(run.learnerLoss), weights: run.probabilities }
   }, [eta, alpha])
-  const t = values.round
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // New learning or share rates give new runs, which open at the first rounds.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [hedge, share, pause, seek])
+  const t = roundAt(playback.frame)
   const xs = useMemo(() => ROUNDS.slice(0, t), [t])
   const run = values.shown === 'share' ? share : hedge
 
@@ -117,19 +129,11 @@ export function TrackingFigure() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Tracking a best expert that switches"
-      caption="Four experts with 0/1 losses. In each quarter of the 1000 rounds one expert errs with probability 0.2 and the others with 0.6; the good expert goes 1, 2, 3, then back to 1. Left: cumulative loss minus the loss of that switching sequence. Right: the weights of fixed share or Hedge, as chosen. Hedge's weight on a once-poor expert decays exponentially, so after each switch it needs longer to move; fixed share keeps every weight above $\alpha/N$ and moves after a few dozen rounds. Follow the leader waits until the new expert's total overtakes the old one's. Move the round $t$ to watch the weights move; a larger $\alpha$ tracks faster but pays more on every stationary stretch."
+      caption="Four experts with 0/1 losses. In each quarter of the 1000 rounds one expert errs with probability 0.2 and the others with 0.6; the good expert goes 1, 2, 3, then back to 1. Left: cumulative loss minus the loss of that switching sequence. Right: the weights of fixed share or Hedge, as chosen. Hedge's weight on a once-poor expert decays exponentially, so after each switch it needs longer to move; fixed share keeps every weight above $\alpha/N$ and moves after a few dozen rounds. Follow the leader waits until the new expert's total overtakes the old one's. Play to watch the regret curves and the weights unfold round by round; a larger $\alpha$ tracks faster but pays more on every stationary stretch."
       controls={
         <>
-          <NumberField
-            label="round $t$"
-            value={t}
-            onChange={(v) => set({ round: v })}
-            min={10}
-            max={T}
-            step={10}
-            integer
-          />
           <NumberField
             label="learning rate $\eta$"
             value={eta}
@@ -148,6 +152,9 @@ export function TrackingFigure() {
             log
           />
           <Choice label="weights of" value={values.shown} options={SHOWN} onChange={(v) => set({ shown: v })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `round $t$ = ${roundAt(f)}`} />
+          </div>
         </>
       }
       readouts={[

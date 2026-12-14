@@ -58,6 +58,8 @@ export interface RegretChartOptions {
   readonly logRounds?: boolean
   readonly yLimits: Range
   readonly yLabel?: string
+  /** The last round on the axis (default the longest curve's length), so a curve growing during playback fits. */
+  readonly rounds?: number
 }
 
 /**
@@ -69,7 +71,7 @@ export interface RegretChartOptions {
  * @returns The chart.
  */
 export function regretChart(fig: Figure, curves: readonly RegretCurve[], options: RegretChartOptions) {
-  const n = Math.max(1, ...curves.map((c) => c.regret.length))
+  const n = options.rounds ?? Math.max(1, ...curves.map((c) => c.regret.length))
   const shown = curves.filter((c) => c.regret.length > 0)
   return cartesian(
     shown.length > 0

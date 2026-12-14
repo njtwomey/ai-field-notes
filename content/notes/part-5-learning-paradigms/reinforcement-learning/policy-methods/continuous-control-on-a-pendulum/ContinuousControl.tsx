@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -6,10 +6,12 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   Toggle,
   useJob,
   useParams,
+  usePlayback,
   useTokens,
   type JobStage,
 } from 'omai-render/react'
@@ -19,6 +21,7 @@ import { contentStage } from '@/workers/stage'
 import { meanCurve } from '../_shared/learning-curves'
 import {
   classicalPolicies,
+  HORIZON,
   meanReturn,
   phaseCurve,
   policyFromJson,
@@ -119,25 +122,69 @@ export function ContinuousControl() {
     }
   }, [classical, learned, theta0, omega0])
 
+  // One frame a step of 0.05 s: the states at steps 0..HORIZON.
+  const playback = usePlayback(HORIZON + 1, { fps: 60 })
+  const { pause, seek } = playback
+  // A new start or newly trained policies open at step 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [paths, pause, seek])
+  const now = playback.frame
+
   const buildPhase = useCallback(
     (fig: Figure) => {
-      const swing = phaseCurve(paths.swingUp.theta, paths.swingUp.omega)
-      const lqr = phaseCurve(paths.lqr.theta, paths.lqr.omega)
+      const upTo = (p: { theta: readonly number[]; omega: readonly number[] }) =>
+        phaseCurve(p.theta.slice(0, now + 1), p.omega.slice(0, now + 1))
+      const head = (p: { theta: readonly number[]; omega: readonly number[] }) => {
+        const k = Math.min(now, p.theta.length - 1)
+        return { x: [p.theta[k] ?? 0], y: [p.omega[k] ?? 0] }
+      }
+      const shownLearned = paths.learned.filter((l) => values[l.key])
+      const whole = { width: 1, opacity: 0.2 }
       return cartesian(
         [
           lines([
-            { name: 'energy swing-up + LQR', ...swing, colour: t.fg, dash: 'dashed', width: 1.5 },
-            { name: 'LQR alone', ...lqr, colour: t.muted, dash: 'dotted', width: 1.5 },
-            ...paths.learned
-              .filter((l) => values[l.key])
-              .map((l) => ({
-                name: labelOf(l.key),
-                ...phaseCurve(l.path.theta, l.path.omega),
-                colour: colour[l.key],
-                width: 1.8,
-              })),
+            {
+              name: 'energy swing-up + LQR, whole episode',
+              ...phaseCurve(paths.swingUp.theta, paths.swingUp.omega),
+              colour: t.fg,
+              dash: 'dashed',
+              ...whole,
+            },
+            {
+              name: 'LQR alone, whole episode',
+              ...phaseCurve(paths.lqr.theta, paths.lqr.omega),
+              colour: t.muted,
+              dash: 'dotted',
+              ...whole,
+            },
+            ...shownLearned.map((l) => ({
+              name: `${labelOf(l.key)}, whole episode`,
+              ...phaseCurve(l.path.theta, l.path.omega),
+              colour: colour[l.key],
+              ...whole,
+            })),
+            { name: 'energy swing-up + LQR', ...upTo(paths.swingUp), colour: t.fg, dash: 'dashed', width: 1.5 },
+            { name: 'LQR alone', ...upTo(paths.lqr), colour: t.muted, dash: 'dotted', width: 1.5 },
+            ...shownLearned.map((l) => ({
+              name: labelOf(l.key),
+              ...upTo(l.path),
+              colour: colour[l.key],
+              width: 1.8,
+            })),
           ]),
           points([{ name: 'upright at rest', x: [0], y: [0], colour: t.fg, symbol: 'diamond', size: 12 }]),
+          points([
+            { name: 'swing-up + LQR now', ...head(paths.swingUp), colour: t.fg, size: 7 },
+            { name: 'LQR alone now', ...head(paths.lqr), colour: t.muted, size: 7 },
+            ...shownLearned.map((l) => ({
+              name: `${labelOf(l.key)} now`,
+              ...head(l.path),
+              colour: colour[l.key],
+              size: 7,
+            })),
+          ]),
           points([
             { x: [theta0], y: [omega0], colour: t.fg, symbol: 'none', labels: ['start'], labelOffset: [8, -12] },
           ]),
@@ -150,7 +197,7 @@ export function ContinuousControl() {
         },
       )
     },
-    [paths, values, theta0, omega0, colour, t],
+    [paths, values, theta0, omega0, colour, now, t],
   )
 
   const curves = useMemo(
@@ -218,8 +265,9 @@ export function ContinuousControl() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Swinging up a pendulum: three actor-critics and two controllers"
-      caption={`Pendulum-v1: a pole driven by a torque $u$ in $[-2, 2]$ must swing up from hanging and balance upright; each of the 200 steps of an episode costs $\\theta^2 + 0.1 \\dot{\\theta}^2 + 0.001 u^2$, so the return is at most 0. Left: the path in the $(\\theta, \\dot{\\theta})$ plane of each policy from the start, which can be dragged; $\\theta = \\pm\\pi$ is hanging down. The dashed path is the hand-designed controller that pumps energy into the swing and hands over to LQR near upright; the dotted path is LQR alone, which saturates and fails from far below. Press Train to train DDPG, TD3 and SAC (actors and critics of two hidden layers of 32 units) in the site worker, one method after another; 6,000 steps of all three take about 40 s on a laptop (${running ? `training: ${Math.round(job.progress * 100)}%` : shown.settings ? 'done' : 'not started'}). Right: the mean episode return over seeds during training, with a 95% bootstrap band, against the swing-up controller's mean return over ten seeded starts (dashed). The readouts give each final greedy policy's mean return over those starts.`}
+      caption={`Pendulum-v1: a pole driven by a torque $u$ in $[-2, 2]$ must swing up from hanging and balance upright; each of the 200 steps of an episode costs $\\theta^2 + 0.1 \\dot{\\theta}^2 + 0.001 u^2$, so the return is at most 0. Left: the path in the $(\\theta, \\dot{\\theta})$ plane of each policy from the start, which can be dragged; $\\theta = \\pm\\pi$ is hanging down. The dashed path is the hand-designed controller that pumps energy into the swing and hands over to LQR near upright; the dotted path is LQR alone, which saturates and fails from far below. Play to watch each policy's state (dots) travel its path over the 10 s episode, with the whole paths faint. Press Train to train DDPG, TD3 and SAC (actors and critics of two hidden layers of 32 units) in the site worker, one method after another; 6,000 steps of all three take about 40 s on a laptop (${running ? `training: ${Math.round(job.progress * 100)}%` : shown.settings ? 'done' : 'not started'}). Right: the mean episode return over seeds during training, with a 95% bootstrap band, against the swing-up controller's mean return over ten seeded starts (dashed). The readouts give each final greedy policy's mean return over those starts.`}
       controls={
         <>
           <NumberField
@@ -244,6 +292,9 @@ export function ContinuousControl() {
           <Button size="sm" disabled={running} onClick={() => setTrained({ steps, seeds, seed })}>
             {running ? 'Training…' : 'Train'}
           </Button>
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${(f * 0.05).toFixed(2)} s`} />
+          </div>
           {METHODS.map(({ key, label: name }) => (
             <Toggle
               key={key}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -6,9 +6,11 @@ import {
   FigureFrame,
   inBox,
   NumberField,
+  Player,
   ResponsiveChart,
   useJob,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
   Choice,
@@ -31,6 +33,8 @@ const SCENARIOS: { value: Scenario; label: string }[] = [
 
 const CIRCLE = Array.from({ length: 121 }, (_, k) => (2 * Math.PI * k) / 120)
 const BOX: [number, number] = [-0.6, 0.6]
+/** Player frames for any number of rounds; a short run is interpolated between rounds. */
+const FRAMES = 240
 const snap = (v: number) => Math.round(Math.min(BOX[1], Math.max(BOX[0], v)) * 20) / 20
 
 /**
@@ -76,6 +80,40 @@ export function OgdRegret() {
   const run = useLastResult<OgdResult | null>(job.phase === 'done' ? job.result : undefined, null)
   const stale = job.phase === 'running'
 
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new run opens at round 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const total = run?.constantRegret.length ?? rounds
+  const roundAt = (f: number) => (f / (FRAMES - 1)) * total
+  const u = roundAt(playback.frame)
+  const k = Math.min(Math.floor(u), total)
+
+  /** Plays up to round k, then a head interpolated to the fractional round u. */
+  const shown = useMemo(() => {
+    const upTo = (plays: readonly number[][]) => {
+      if (plays.length === 0) return { x: [] as number[], y: [] as number[] }
+      const a = Math.min(k, plays.length - 1)
+      const b = Math.min(a + 1, plays.length - 1)
+      const s = u - a
+      const pa = plays[a] ?? [0, 0]
+      const pb = plays[b] ?? [0, 0]
+      const head = [(pa[0] ?? 0) + s * ((pb[0] ?? 0) - (pa[0] ?? 0)), (pa[1] ?? 0) + s * ((pb[1] ?? 0) - (pa[1] ?? 0))]
+      const path = [...plays.slice(0, a + 1), head]
+      return { x: path.map((p) => p[0] ?? 0), y: path.map((p) => p[1] ?? 0) }
+    }
+    return run
+      ? {
+          constant: upTo(run.constantPlays),
+          anytime: upTo(run.anytimePlays),
+          targets: run.targets.slice(0, k),
+        }
+      : null
+  }, [run, k, u])
+
   const bounds = useMemo(() => {
     const ts = roundsOf(run?.constantRegret.length ?? 0)
     return {
@@ -99,17 +137,33 @@ export function OgdRegret() {
             ...(run
               ? [
                   {
-                    name: 'anytime steps',
+                    name: 'anytime steps, whole run',
                     x: run.anytimePlays.map((p) => p[0] ?? 0),
                     y: run.anytimePlays.map((p) => p[1] ?? 0),
+                    colour: t.tab1,
+                    width: 1,
+                    opacity: 0.15,
+                  },
+                  {
+                    name: 'constant step, whole run',
+                    x: run.constantPlays.map((p) => p[0] ?? 0),
+                    y: run.constantPlays.map((p) => p[1] ?? 0),
+                    colour: learnerColour(t, 'ogd'),
+                    width: 1,
+                    opacity: 0.15,
+                  },
+                  {
+                    name: 'anytime steps',
+                    x: shown?.anytime.x ?? [],
+                    y: shown?.anytime.y ?? [],
                     colour: t.tab1,
                     width: 1.2,
                     opacity: stale ? 0.4 : 0.9,
                   },
                   {
                     name: 'constant step',
-                    x: run.constantPlays.map((p) => p[0] ?? 0),
-                    y: run.constantPlays.map((p) => p[1] ?? 0),
+                    x: shown?.constant.x ?? [],
+                    y: shown?.constant.y ?? [],
                     colour: learnerColour(t, 'ogd'),
                     width: 1.5,
                     opacity: stale ? 0.4 : 1,
@@ -120,14 +174,18 @@ export function OgdRegret() {
           ...(run
             ? [
                 points([
-                  {
-                    name: 'targets $z_t$',
-                    x: run.targets.map((z) => z[0] ?? 0),
-                    y: run.targets.map((z) => z[1] ?? 0),
-                    colour: t.muted,
-                    size: 3,
-                    opacity: 0.35,
-                  },
+                  ...(shown && shown.targets.length > 0
+                    ? [
+                        {
+                          name: 'targets $z_t$',
+                          x: shown.targets.map((z) => z[0] ?? 0),
+                          y: shown.targets.map((z) => z[1] ?? 0),
+                          colour: t.muted,
+                          size: 3,
+                          opacity: 0.35,
+                        },
+                      ]
+                    : []),
                   // The cloud centres under transparent drag handles, below the diamond.
                   {
                     name: scenario === 'one' ? 'cloud centre' : 'cloud centres',
@@ -145,6 +203,23 @@ export function OgdRegret() {
                     symbol: 'diamond',
                     size: 12,
                   },
+                  ...(shown && shown.constant.x.length > 0
+                    ? [
+                        {
+                          name: 'current plays',
+                          x: [
+                            shown.constant.x[shown.constant.x.length - 1] ?? 0,
+                            shown.anytime.x[shown.anytime.x.length - 1] ?? 0,
+                          ],
+                          y: [
+                            shown.constant.y[shown.constant.y.length - 1] ?? 0,
+                            shown.anytime.y[shown.anytime.y.length - 1] ?? 0,
+                          ],
+                          colour: t.fg,
+                          size: 6,
+                        },
+                      ]
+                    : []),
                 ]),
               ]
             : []),
@@ -156,7 +231,7 @@ export function OgdRegret() {
           y: { label: 'w₂', limits: [-1.6, 1.6] },
         },
       ),
-    [run, stale, t, scenario, ax, ay, bx, by],
+    [run, shown, stale, t, scenario, ax, ay, bx, by],
   )
 
   const buildRegret = useCallback(
@@ -165,8 +240,8 @@ export function OgdRegret() {
         fig,
         run
           ? [
-              { name: 'constant step', regret: run.constantRegret, colour: learnerColour(t, 'ogd') },
-              { name: 'anytime steps $2/\\sqrt{t}$', regret: run.anytimeRegret, colour: t.tab1 },
+              { name: 'constant step', regret: run.constantRegret.slice(0, k), colour: learnerColour(t, 'ogd') },
+              { name: 'anytime steps $2/\\sqrt{t}$', regret: run.anytimeRegret.slice(0, k), colour: t.tab1 },
               {
                 name: 'bound $D^2/(2\\eta) + \\eta G^2 t/2$',
                 regret: bounds.constant,
@@ -176,9 +251,9 @@ export function OgdRegret() {
               { name: 'bound $(3/2) D G \\sqrt{t}$', regret: bounds.anytime, colour: t.tab1, dash: 'dashed' },
             ]
           : [],
-        { yLimits },
+        { yLimits, rounds: total },
       ),
-    [run, bounds, yLimits, t],
+    [run, bounds, yLimits, t, k, total],
   )
 
   const handles: [number, number][] =
@@ -194,8 +269,9 @@ export function OgdRegret() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Online gradient descent on the unit disc"
-      caption="Each round a target $z_t$ arrives from a cloud of standard deviation 0.3 and the loss is the distance $f_t(w) = \|w - z_t\|$, convex with gradients of norm $G = 1$ on the unit disc (diameter $D = 2$). Left: the plays of a constant step $\eta$ (blue) and of the anytime steps $\eta_t = D/(G\sqrt{t})$ (orange); the ink diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres (the faint ink discs). Right: regret against that point, with each rule's bound dashed. A tiny $\eta$ crawls towards the median and pays $D^2/(2\eta)$ on the way; a large $\eta$ keeps jumping after each target and pays $\eta G^2/2$ per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
+      caption="Each round a target $z_t$ arrives from a cloud of standard deviation 0.3 and the loss is the distance $f_t(w) = \|w - z_t\|$, convex with gradients of norm $G = 1$ on the unit disc (diameter $D = 2$). Left: the plays of a constant step $\eta$ (blue) and of the anytime steps $\eta_t = D/(G\sqrt{t})$ (orange); the ink diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres (the faint ink discs). Play to watch the targets arrive and the two plays (ink dots) move round by round; the faint lines are the whole run. Right: regret against that point, with each rule's bound dashed. A tiny $\eta$ crawls towards the median and pays $D^2/(2\eta)$ on the way; a large $\eta$ keeps jumping after each target and pays $\eta G^2/2$ per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
       controls={
         <>
           <NumberField
@@ -219,15 +295,18 @@ export function OgdRegret() {
           />
           <Choice label="targets" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} step={1} integer />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `round $t$ = ${Math.min(Math.floor(roundAt(f)), total)}`} />
+          </div>
         </>
       }
       readouts={[
-        { label: 'regret, constant $\\eta$', value: last(run?.constantRegret) },
+        { label: 'regret, constant $\\eta$', value: last(run?.constantRegret.slice(0, Math.max(k, 1))) },
         {
           label: 'bound $D^2/(2\\eta) + \\eta G^2 T/2$',
           value: formatNumber((D * D) / (2 * eta) + (eta * G * G * rounds) / 2),
         },
-        { label: 'regret, anytime steps', value: last(run?.anytimeRegret) },
+        { label: 'regret, anytime steps', value: last(run?.anytimeRegret.slice(0, Math.max(k, 1))) },
         { label: 'tuned constant $\\eta = D/(G\\sqrt{T})$', value: formatNumber(D / (G * Math.sqrt(rounds))) },
       ]}
     >

@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { item, linspace, toFlat } from 'omai-engine/tensor'
@@ -18,6 +18,9 @@ const TRUE: [(x: number) => number, (x: number) => number] = [
   (x) => 4 * (x - 0.5) ** 2 - 1 / 3,
 ]
 const GRID = toFlat(linspace(0, 1, 101))
+/** Player frames over rounds 1..ROUNDS on a log scale, so the early rounds, where the shapes change most, play slowly. */
+const FRAMES = 240
+const roundAt = (f: number) => Math.min(ROUNDS, Math.max(1, Math.round(ROUNDS ** (f / (FRAMES - 1)))))
 const bin = (x: number) => Math.min(BINS - 1, Math.floor(x * BINS))
 
 type Sample = { bins: [number[], number[]]; y: number[] }
@@ -71,7 +74,7 @@ function boost(train: Sample, test: Sample, nu: number) {
 }
 
 export function EbmShapes() {
-  const { values, set } = useParams({ rounds: 100, nu: 0.01, seed: 2 })
+  const { values, set } = useParams({ nu: 0.01, seed: 2 })
   const { nu, seed } = values
   const tk = useTokens()
 
@@ -80,7 +83,14 @@ export function EbmShapes() {
     return { train: sample(r, N), test: sample(r, N_TEST) }
   }, [seed])
   const run = useMemo(() => boost(samples.train, samples.test, nu), [samples, nu])
-  const rounds = Math.min(ROUNDS, Math.max(1, Math.round(values.rounds)))
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  // A new boosting run opens at round 1.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const rounds = roundAt(playback.frame)
   const current = run.history[rounds - 1]
   const bestTest = run.history.reduce((b, h, i) => (h.testRmse < run.history[b].testRmse ? i : b), 0)
 
@@ -121,20 +131,11 @@ export function EbmShapes() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Cyclic boosting builds an additive model of step functions"
-      caption="Five hundred points from $y = \sin(2\pi x_1) + 4(x_2 - \tfrac{1}{2})^2$ plus noise with standard deviation 0.4. Each feature is cut into 32 bins. Every round fits a two-leaf tree to the residuals on $x_1$ alone, adds it with learning rate $\nu$, then does the same for $x_2$. Each shape function is the running sum of these steps. With $\nu = 0.01$ the shapes grow slowly and the round order hardly matters; with $\nu = 1$ each tree takes its full step and the shapes become ragged sooner. The test error is measured on a thousand fresh points; its floor is the noise, 0.4."
+      caption="Five hundred points from $y = \sin(2\pi x_1) + 4(x_2 - \tfrac{1}{2})^2$ plus noise with standard deviation 0.4. Each feature is cut into 32 bins. Every round fits a two-leaf tree to the residuals on $x_1$ alone, adds it with learning rate $\nu$, then does the same for $x_2$. Each shape function is the running sum of these steps. With $\nu = 0.01$ the shapes grow slowly and the round order hardly matters; with $\nu = 1$ each tree takes its full step and the shapes become ragged sooner. The test error is measured on a thousand fresh points; its floor is the noise, 0.4. Play to watch the shapes grow over rounds 1 to 3000, on a log scale of rounds."
       controls={
         <>
-          <NumberField
-            label="rounds"
-            value={values.rounds}
-            onChange={(v) => set({ rounds: v })}
-            min={1}
-            max={ROUNDS}
-            integer
-            log
-            ladder={[1, 10, 100, 1000, ROUNDS]}
-          />
           <NumberField
             label="learning rate ν"
             value={nu}
@@ -145,6 +146,9 @@ export function EbmShapes() {
             ladder={[0.01, 0.1, 1]}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} integer />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `round ${roundAt(f)} of ${ROUNDS}`} />
+          </div>
         </>
       }
       readouts={[

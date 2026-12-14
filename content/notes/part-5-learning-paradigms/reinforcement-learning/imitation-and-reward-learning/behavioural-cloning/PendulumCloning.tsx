@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -8,9 +8,11 @@ import {
   inBox,
   NumberField,
   onGrid,
+  Player,
   ResponsiveChart,
   useJob,
   useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -55,10 +57,26 @@ export function PendulumCloning() {
   const clone = study?.grid[j * GRID_THETA.length + i]
   const expert = useMemo(() => rollout(expertPolicy, [start[0], start[1]] as PendulumState), [start])
 
+  // One frame a step of 0.05 s: the states at steps 0..HORIZON.
+  const playback = usePlayback(HORIZON + 1, { fps: 60 })
+  const { pause, seek } = playback
+  // A new start or a new clone opens at step 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [expert, clone, pause, seek])
+  const now = playback.frame
+
   const buildPhase = useCallback(
     (fig: Figure) => {
       const e = phasePath(expert.theta, expert.omega)
       const c = clone ? phasePath(clone.theta, clone.omega) : { x: [], y: [] }
+      const eNow = phasePath(expert.theta.slice(0, now + 1), expert.omega.slice(0, now + 1))
+      const cNow = clone ? phasePath(clone.theta.slice(0, now + 1), clone.omega.slice(0, now + 1)) : { x: [], y: [] }
+      const head = (p: { theta: number[]; omega: number[] }) => {
+        const k = Math.min(now, p.theta.length - 1)
+        return { x: [p.theta[k] ?? 0], y: [p.omega[k] ?? 0] }
+      }
       const ok = study ? study.gridUp.flatMap((u, k) => (u === 1 ? [k] : [])) : []
       const bad = study ? study.gridUp.flatMap((u, k) => (u === 0 ? [k] : [])) : []
       const gx = (k: number) => GRID_THETA[k % GRID_THETA.length]
@@ -87,8 +105,14 @@ export function PendulumCloning() {
             ? [points([{ name: 'clone fails', x: bad.map(gx), y: bad.map(gy), colour: t.tab7, size: 6 }])]
             : []),
           lines([
-            { name: 'expert', ...e, colour: t.tab0, width: 2 },
-            { name: 'clone', ...c, colour: t.tab1, width: 2 },
+            { name: 'expert, whole episode', ...e, colour: t.tab0, width: 1, opacity: 0.25 },
+            { name: 'clone, whole episode', ...c, colour: t.tab1, width: 1, opacity: 0.25 },
+            { name: 'expert', ...eNow, colour: t.tab0, width: 2 },
+            { name: 'clone', ...cNow, colour: t.tab1, width: 2 },
+          ]),
+          points([
+            { name: 'expert now', ...head(expert), colour: t.tab0, symbol: 'diamond', size: 9 },
+            ...(clone ? [{ name: 'clone now', ...head(clone), colour: t.tab1, symbol: 'diamond', size: 9 }] : []),
           ]),
         ],
         {
@@ -98,7 +122,7 @@ export function PendulumCloning() {
         },
       )
     },
-    [study, clone, expert, t],
+    [study, clone, expert, now, t],
   )
 
   const buildCost = useCallback(
@@ -126,8 +150,9 @@ export function PendulumCloning() {
     <FigureFrame
       width="fill"
       height="auto"
+      playback={playback}
       title="Behavioural cloning of a pendulum swing-up"
-      caption={`Left: the phase plane of Pendulum-v1 (angle and angular velocity). Grey dots are the states of the expert's demonstrations; each labels one state with the expert's torque. An MLP with 64 ReLU units is fitted to these labels by Adam on squared error, then run on its own. Drag the start (the dot on the grid of starts): the blue path is the expert's episode and the orange path the clone's, over ${HORIZON} steps of 0.05 s. Green grid starts end balanced under the clone, red ones do not. Right: the mean cumulative cost over ${TESTS} test starts drawn as Pendulum-v1 draws its starts. The clone follows the expert for about a second, then leaves the states it was trained on and the gap keeps growing.`}
+      caption={`Left: the phase plane of Pendulum-v1 (angle and angular velocity). Grey dots are the states of the expert's demonstrations; each labels one state with the expert's torque. An MLP with 64 ReLU units is fitted to these labels by Adam on squared error, then run on its own. Drag the start (the dot on the grid of starts): the blue path is the expert's episode and the orange path the clone's, over ${HORIZON} steps of 0.05 s; play to watch both pendulum states (diamonds) travel their paths, with the whole episodes faint. Green grid starts end balanced under the clone, red ones do not. Right: the mean cumulative cost over ${TESTS} test starts drawn as Pendulum-v1 draws its starts. The clone follows the expert for about a second, then leaves the states it was trained on and the gap keeps growing.`}
       controls={
         <>
           <NumberField
@@ -160,6 +185,9 @@ export function PendulumCloning() {
             ladder={[0.003, 0.01, 0.03]}
           />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} step={1} integer />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${(f * 0.05).toFixed(2)} s`} />
+          </div>
           <span className="text-xs text-muted-foreground">
             {running ? `training: ${Math.round(job.progress * 100)}%` : ''}
           </span>
