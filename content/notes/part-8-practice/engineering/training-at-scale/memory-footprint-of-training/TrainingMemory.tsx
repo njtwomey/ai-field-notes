@@ -82,7 +82,7 @@ export function TrainingMemory() {
         ],
         {
           figure: fig,
-          x: { label: 'sequence length s (tokens)', limits: [LENGTHS[0], MAX_S] },
+          x: { label: 'sequence length $s$ (tokens)', limits: [LENGTHS[0], MAX_S] },
           y: { label: 'GB per device', scale: 'log', limits: yRange },
         },
       ),
@@ -100,9 +100,9 @@ export function TrainingMemory() {
       controls={
         <>
           <Choice label="model" value={values.preset} options={PRESETS} onChange={(v) => set({ preset: v })} />
-          <Choice label="tensor-parallel degree t" value={values.tp} options={TPS} onChange={(v) => set({ tp: v })} />
+          <Choice label="tensor-parallel degree $t$" value={values.tp} options={TPS} onChange={(v) => set({ tp: v })} />
           <NumberField
-            label="micro-batch size b"
+            label="micro-batch size $b$"
             value={values.batch}
             onChange={(v) => set({ batch: v })}
             min={1}
@@ -111,7 +111,7 @@ export function TrainingMemory() {
             integer
           />
           <NumberField
-            label="sequence length s"
+            label="sequence length $s$"
             value={values.len}
             onChange={(v) => set({ len: v })}
             min={256}
@@ -128,7 +128,7 @@ export function TrainingMemory() {
         { label: 'full recompute', value: `${formatNumber(now.recompute / GB)} GB` },
         { label: '5as/h against 34', value: formatNumber((5 * a * values.len) / h) },
       ]}
-      caption="Model state is fixed by the parameter count. Stored activations grow linearly in sequence length s from the 34sbh term and quadratically from the 5as²b attention term. Selective recomputation drops the quadratic term; full recomputation keeps only each layer's input. Tensor parallelism with sequence parallelism divides everything by t. Drag the vertical line to read the values at a length."
+      caption="Model state is fixed by the parameter count. Stored activations grow linearly in sequence length $s$ from the $34sbh$ term and quadratically from the $5as^2b$ attention term. Selective recomputation drops the quadratic term; full recomputation keeps only each layer's input. Tensor parallelism with sequence parallelism divides everything by $t$. Drag the vertical line to read the values at a length."
     >
       <ResponsiveChart
         aspect={720 / 320}

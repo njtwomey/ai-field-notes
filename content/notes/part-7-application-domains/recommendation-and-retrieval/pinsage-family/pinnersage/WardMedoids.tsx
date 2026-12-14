@@ -164,7 +164,7 @@ export function WardMedoids() {
       controls={
         <>
           <NumberField
-            label="merge threshold α (index into merge distances)"
+            label="merge threshold $\alpha$"
             value={values.step}
             onChange={(v) => set({ step: Math.min(HEIGHTS.length - 1, Math.max(FIRST, Math.round(v))) })}
             min={FIRST}
@@ -178,7 +178,7 @@ export function WardMedoids() {
             }}
           />
           <Choice
-            label="decay λ per day"
+            label="decay $\lambda$ per day"
             value={values.lambda}
             options={LAMBDAS}
             onChange={(v) => set({ lambda: v })}
@@ -197,7 +197,7 @@ export function WardMedoids() {
         },
       ]}
       caption={
-        <MathText text="Points are one user's action pins in a two-dimensional stand-in for the embedding space: a recent interest on the left, an old one on the right, a mixed one below and three strays. Step the threshold $\alpha$ through the merge distances with the arrows. The clusters are the largest groups merged at distance at most $\alpha$; large ink points are their medoids. As in the published algorithm, a pin that merges only above $\alpha$ joins no cluster (grey). Importance sums $e^{-\lambda \cdot \mathrm{age}}$ over a cluster's pins, with age in days." />
+        <MathText text="Points are one user's action pins in a two-dimensional stand-in for the embedding space: a recent interest on the left, an old one on the right, a mixed one below and three strays. Step the threshold $\alpha$ through the merge distances with the arrows. The clusters are the largest groups merged at distance at most $\alpha$; ink diamonds mark their medoids. As in the published algorithm, a pin that merges only above $\alpha$ joins no cluster (grey). Importance sums $e^{-\lambda \cdot \mathrm{age}}$ over a cluster's pins, with age in days." />
       }
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.1} build={build} />

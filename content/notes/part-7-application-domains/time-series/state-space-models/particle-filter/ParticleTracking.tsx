@@ -123,18 +123,18 @@ export function ParticleTracking() {
         ],
         {
           figure: fig,
-          x: { label: 'step t', limits: [0.5, STEPS + 0.5] },
-          y: { label: 'state z', limits: [-30.5, 30.5] },
+          x: { label: 'step $t$', limits: [0.5, STEPS + 0.5] },
+          y: { label: 'state $z$', limits: [-30.5, 30.5] },
         },
       ),
     [surface, paths, world, pf, ekf, t],
   )
   const buildEss = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 'effective sample size / N', x: T, y: pf.ess, colour: t.tab0 }])], {
+      cartesian([lines([{ name: 'effective sample size / $N$', x: T, y: pf.ess, colour: t.tab0 }])], {
         figure: fig,
-        x: { label: 'step t', limits: [0.5, STEPS + 0.5] },
-        y: { label: 'ESS / N', limits: [0, 1] },
+        x: { label: 'step $t$', limits: [0.5, STEPS + 0.5] },
+        y: { label: 'ESS / $N$', limits: [0, 1] },
       }),
     [pf, t],
   )
@@ -146,7 +146,7 @@ export function ParticleTracking() {
       title="Particles tracking a nonlinear state"
       controls={
         <>
-          <Choice label="particles N" value={values.n} options={PARTICLES} onChange={(v) => set({ n: v })} />
+          <Choice label="particles $N$" value={values.n} options={PARTICLES} onChange={(v) => set({ n: v })} />
           <Choice label="resample" value={values.when} options={WHEN} onChange={(v) => set({ when: v })} />
           <Choice
             label="resampling scheme"
@@ -179,7 +179,7 @@ export function ParticleTracking() {
         { label: 'RMSE, EKF', value: formatNumber(rmse(ekf, world.truth)) },
         { label: 'mean ESS / N', value: formatNumber(pf.ess.reduce((a, b) => a + b, 0) / pf.ess.length) },
       ]}
-      caption="The state follows strongly nonlinear dynamics and is observed through z²/20 plus noise, so each observation fits both z and −z. The shading is the particle filter's estimate of the filtering distribution at each step (each column scaled to a maximum of 1). It is often bimodal, with modes at ±z, and the filter keeps both until the dynamics break the tie. The extended Kalman filter keeps one Gaussian and frequently locks onto the wrong sign. Without resampling, the weights collapse onto a few particles within a few steps. The light lines are the ancestral lineages of particles spread evenly through the final population, traced back through the resampling steps; the lineages slider sets how many are drawn (at most N). With resampling at every step they coalesce into one or a few ancestors a few steps back: this is path degeneracy."
+      caption="The state follows strongly nonlinear dynamics and is observed through $z^2/20$ plus noise, so each observation fits both $z$ and $-z$. The shading is the particle filter's estimate of the filtering distribution at each step (each column scaled to a maximum of 1). It is often bimodal, with modes at $\pm z$, and the filter keeps both until the dynamics break the tie. The extended Kalman filter keeps one Gaussian and frequently locks onto the wrong sign. Without resampling, the weights collapse onto a few particles within a few steps. The light lines are the ancestral lineages of particles spread evenly through the final population, traced back through the resampling steps; the lineages slider sets how many are drawn (at most $N$). With resampling at every step they coalesce into one or a few ancestors a few steps back: this is path degeneracy."
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={buildState} />

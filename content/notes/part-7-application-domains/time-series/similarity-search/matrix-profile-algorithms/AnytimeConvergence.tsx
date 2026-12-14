@@ -78,8 +78,8 @@ export function AnytimeConvergence() {
         curves.push({ name: `after ${Math.round(percent)}% of rows`, x: run.idx, y: approx, colour: tk.tab0, width: 2 })
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'subsequence start i', limits: [0, run.n - 1] },
-        y: { label: 'P[i]', limits: pRange },
+        x: { label: 'subsequence start $i$', limits: [0, run.n - 1] },
+        y: { label: '$P[i]$', limits: pRange },
       })
     },
     [run, rows, percent, approx, tk, pRange],
@@ -97,7 +97,7 @@ export function AnytimeConvergence() {
               width: 2,
             },
             {
-              name: 'predicted, 1 − (1 − r)²',
+              name: 'predicted, $1 - (1 - r)^2$',
               x: PCTS,
               y: PCTS.map((k) => 1 - (1 - k / 100) ** 2),
               colour: tk.muted,
@@ -105,7 +105,7 @@ export function AnytimeConvergence() {
               opacity: 0.7,
               dash: 'dashed',
             },
-            { name: 'mean excess / 2√m', x: run.pct, y: run.excess.slice(1), colour: tk.tab2, width: 2 },
+            { name: 'mean excess / $2\\sqrt{m}$', x: run.pct, y: run.excess.slice(1), colour: tk.tab2, width: 2 },
           ]),
           ...(rows > 0
             ? [points([{ name: 'now', x: [percent], y: [run.exactShare[rows]], colour: tk.fg, size: 9 }])]
@@ -121,7 +121,7 @@ export function AnytimeConvergence() {
       width="fill"
       height="auto"
       title="STAMP converges fast in random row order"
-      caption={`A heartbeat-like series of ${N} samples with one abnormal beat, m = ${M}. Top: the exact matrix profile (grey) and the anytime approximation after a share r of distance-matrix rows, taken in random order; play to process the rows one at a time. Each processed row i sets P[i] exactly and lowers every other P[j] to at most the distance to i, so the approximation is an upper bound that only falls. Bottom: the share of entries that are already exact follows 1 − (1 − r)², because entry i is exact once row i or the row of its nearest neighbour has been processed. The mean excess falls faster than that share rises, because a near neighbour almost as close as the nearest one also brings P[i] close.`}
+      caption={`A heartbeat-like series of ${N} samples with one abnormal beat, $m$ = ${M}. Top: the exact matrix profile (grey) and the anytime approximation (blue) after a share $r$ of distance-matrix rows, taken in random order; play to process the rows one at a time. Each processed row $i$ sets $P[i]$ exactly and lowers every other $P[j]$ to at most the distance to $i$, so the approximation is an upper bound that only falls. Bottom: the share of entries that are already exact (orange) follows $1 - (1 - r)^2$ (dashed grey), because entry $i$ is exact once row $i$ or the row of its nearest neighbour has been processed. The mean excess (green) falls faster than that share rises, because a near neighbour almost as close as the nearest one also brings $P[i]$ close.`}
       controls={
         <>
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />

@@ -72,8 +72,8 @@ export function LocalVsParametric() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-5, 7] },
-          y: { label: 'x₂', limits: [-5, 7] },
+          x: { label: '$x_1$', limits: [-5, 7] },
+          y: { label: '$x_2$', limits: [-5, 7] },
         },
       )
     },
@@ -86,11 +86,11 @@ export function LocalVsParametric() {
       height="auto"
       title="Parametric and local tests on asymmetric XOR"
       purpose="Compare a parametric and a local test for class-conditional label noise on data that a linear model cannot fit."
-      caption="Class 1 is a mixture of Gaussians at (4, 4) and (−2, −2), class 0 at (−1, 1) and (1, −1). The anchors lie on the true boundary (grey), where the posterior is 1/2. A straight logistic-regression boundary cannot follow it, so the parametric test rejects even with clean labels (set α = β = 0). The local fit follows the boundary; its p-values stay larger under the null and fall as β − α grows. Very small bandwidths leave anchors with few neighbours; large ones bias the local fit towards a global one."
+      caption="Class 1 is a mixture of Gaussians at (4, 4) and (−2, −2), class 0 at (−1, 1) and (1, −1). The anchors lie on the true boundary (grey), where the posterior is 1/2. A straight logistic-regression boundary cannot follow it, so the parametric test rejects even with clean labels (set $\alpha = \beta = 0$). The local fit follows the boundary; its p-values stay larger under the null and fall as $\beta - \alpha$ grows. Very small bandwidths leave anchors with few neighbours; large ones bias the local fit towards a global one."
       controls={
         <>
           <NumberField
-            label="α = P(flip | y = 1)"
+            label="$\alpha = P(\text{flip} \mid y = 1)$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -98,7 +98,7 @@ export function LocalVsParametric() {
             step={0.01}
           />
           <NumberField
-            label="β = P(flip | y = 0)"
+            label="$\beta = P(\text{flip} \mid y = 0)$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0}
@@ -106,7 +106,7 @@ export function LocalVsParametric() {
             step={0.01}
           />
           <NumberField
-            label="training points N"
+            label="training points $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={200}
@@ -114,8 +114,23 @@ export function LocalVsParametric() {
             step={100}
             integer
           />
-          <NumberField label="anchors k" value={k} onChange={(v) => set({ k: v })} min={1} max={16} step={1} integer />
-          <NumberField label="bandwidth h" value={h} onChange={(v) => set({ h: v })} min={0.3} max={2.5} step={0.05} />
+          <NumberField
+            label="anchors $k$"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={16}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="bandwidth $h$"
+            value={h}
+            onChange={(v) => set({ h: v })}
+            min={0.3}
+            max={2.5}
+            step={0.05}
+          />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }

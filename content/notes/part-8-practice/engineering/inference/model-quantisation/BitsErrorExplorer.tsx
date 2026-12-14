@@ -61,7 +61,7 @@ const VARIANTS = [
 
 const KIND_OPTIONS = [
   { value: 'gaussian', label: 'Gaussian' },
-  { value: 'heavy', label: 'heavy-tailed (Student t₃)' },
+  { value: 'heavy', label: 'heavy-tailed (Student $t_3$)' },
   { value: 'rows', label: 'channels on different scales' },
 ]
 const SCHEME_OPTIONS: { value: 'symmetric' | 'affine'; label: string }[] = [
@@ -186,8 +186,8 @@ export function BitsErrorExplorer() {
         ],
         {
           figure: fig,
-          title: 'SQNR (dB) vs bit width b',
-          x: { label: 'bits b', limits: [1.5, 8.5], ticks: { interval: 1 } },
+          title: 'SQNR (dB) against bit width $b$',
+          x: { label: 'bits $b$', limits: [1.5, 8.5], ticks: { interval: 1 } },
           y: { label: 'SQNR (dB)', limits: sqnrRange },
         },
       ),
@@ -217,7 +217,7 @@ export function BitsErrorExplorer() {
           </ControlPanel>
           <ControlPanel title="2 · Quantiser settings">
             <NumberField
-              label="bit width b"
+              label="bit width $b$"
               value={bits}
               onChange={setBits}
               min={2}
@@ -239,7 +239,7 @@ export function BitsErrorExplorer() {
         { label: 'SQNR', value: `${fmt(err.sqnr)} dB` },
         { label: 'clipped fraction', value: `${(100 * (err.clipped ?? 0)).toFixed(2)}%` },
       ]}
-      caption="Left: Histogram of all weights (blue) and output channel 0 (red). Discrete vertical tick marks depict the active quantisation levels for channel 0. Notice that when channels operate on different scales, a per-tensor scale compresses small-channel weights into just 1 or 2 levels, causing severe SQNR degradation. Right: SQNR (in decibels) versus bit width b showing the theoretical ~6.02 dB/bit slope across per-tensor, per-channel, and stochastic rounding schemes."
+      caption="Left: histogram of all weights (blue) and of output channel 0 (orange), with the quantisation levels for channel 0 as green vertical lines. When channels have different scales, a per-tensor scale compresses small-channel weights into 1 or 2 levels and the SQNR drops sharply. Right: SQNR (in decibels) against bit width $b$ for per-tensor, per-channel and stochastic rounding, with the theoretical slope of about 6.02 dB per bit; the ink dot marks the chosen bit width."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={350 / 280} build={buildHistogram} />

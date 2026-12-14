@@ -119,7 +119,7 @@ export function PipelineSchedule() {
         <>
           <Choice label="schedule" value={values.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
           <NumberField
-            label="stages p"
+            label="stages $p$"
             value={values.p}
             onChange={(v) => set({ p: v })}
             min={2}
@@ -128,7 +128,7 @@ export function PipelineSchedule() {
             integer
           />
           <NumberField
-            label="micro-batches m"
+            label="micro-batches $m$"
             value={values.m}
             onChange={(v) => set({ m: v })}
             min={1}
@@ -144,7 +144,7 @@ export function PipelineSchedule() {
         { label: '(p − 1)/(m + p − 1)', value: formatNumber((values.p - 1) / (values.m + values.p - 1)) },
         { label: 'activations held by stage 1', value: `${peak} micro-batches` },
       ]}
-      caption="Each row is one pipeline stage and each column one forward-pass time. Red cells are forward passes and blue cells backward passes, which take twice as long. Grey cells are the bubble, where a stage waits for its neighbour. GPipe and 1F1B have the same bubble, (p − 1)/(m + p − 1) of the time, but 1F1B starts backward passes early, so each stage holds the activations of at most p micro-batches instead of m."
+      caption="Each row is one pipeline stage and each column one forward-pass time. Red cells are forward passes and blue cells backward passes, which take twice as long. Grey cells are the bubble, where a stage waits for its neighbour. GPipe and 1F1B have the same bubble, $(p - 1)/(m + p - 1)$ of the time, but 1F1B starts backward passes early, so each stage holds the activations of at most $p$ micro-batches instead of $m$."
     >
       <ResponsiveChart aspect={720 / (60 + 32 * values.p)} narrowAspect={720 / (90 + 40 * values.p)} build={build} />
     </FigureFrame>

@@ -56,10 +56,10 @@ export function FgsmLinear() {
               y: [w[0] * 2 * R, -w[0] * 2 * R],
               colour: tk.fg,
             },
-            { name: 'ℓ∞ ball', x: b.x, y: b.y, colour: tk.tab0 },
+            { name: '$\\ell_\\infty$ ball', x: b.x, y: b.y, colour: tk.tab0 },
           ]),
           points([
-            { name: 'input x', x: [px], y: [py], colour: tk.fg, size: 8 },
+            { name: 'input $\\mathbf{x}$', x: [px], y: [py], colour: tk.fg, size: 8 },
             { name: 'FGSM point', x: [adv[0]], y: [adv[1]], colour: tk.tab1, size: 8 },
           ]),
           vectorField([{ from: [px, py], to: adv, magnitude: 1 }], { colour: tk.fg, width: 1.5, head: 8 }),
@@ -67,8 +67,8 @@ export function FgsmLinear() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-R, R] },
-          y: { label: 'x₂', limits: [-R, R] },
+          x: { label: '$x_1$', limits: [-R, R] },
+          y: { label: '$x_2$', limits: [-R, R] },
         },
       )
     },
@@ -81,12 +81,19 @@ export function FgsmLinear() {
       height="auto"
       title="FGSM on a linear classifier"
       purpose="Drag the input and change ε and the weight angle to see where the fast gradient sign step moves it and whether the label flips."
-      caption="The line is the decision boundary of the score s(x) = w·x, with w at the chosen angle. Drag the input; the square is the ℓ∞ ball of radius ε around it. FGSM moves to the corner in the direction −y·sgn(w), which lowers the margin by ε‖w‖₁, the most any point in the square can. The prediction flips once ε exceeds the ℓ∞ distance |s|/‖w‖₁, which is smaller than the Euclidean distance |s|/‖w‖₂ unless w lies along an axis."
+      caption="The ink line is the decision boundary of the score $s(\mathbf{x}) = \mathbf{w}^\top \mathbf{x}$, with $\mathbf{w}$ at the chosen angle. Drag the input; the blue square is the $\ell_\infty$ ball of radius $\varepsilon$ around it. FGSM moves to the corner in the direction $-y \operatorname{sgn}(\mathbf{w})$ (orange point), which lowers the margin by $\varepsilon \lVert \mathbf{w} \rVert_1$, the most any point in the square can. The prediction flips once $\varepsilon$ exceeds the $\ell_\infty$ distance $|s| / \lVert \mathbf{w} \rVert_1$, which is smaller than the Euclidean distance $|s| / \lVert \mathbf{w} \rVert_2$ unless $\mathbf{w}$ lies along an axis."
       controls={
         <>
-          <NumberField label="ε" value={eps} onChange={(v) => set({ eps: v })} min={0} max={1.5} step={0.01} />
           <NumberField
-            label="angle of w (degrees)"
+            label="$\varepsilon$"
+            value={eps}
+            onChange={(v) => set({ eps: v })}
+            min={0}
+            max={1.5}
+            step={0.01}
+          />
+          <NumberField
+            label="angle of $\mathbf{w}$ (degrees)"
             value={angle}
             onChange={(v) => set({ angle: v })}
             min={0}

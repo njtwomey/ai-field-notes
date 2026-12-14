@@ -175,7 +175,7 @@ export function MatrixProfileFigureExplorer() {
       controls={
         <>
           <NumberField
-            label="Series length n"
+            label="series length $n$"
             value={n}
             onChange={(val) => {
               setN(val)
@@ -188,7 +188,7 @@ export function MatrixProfileFigureExplorer() {
             integer
           />
           <NumberField
-            label="Subsequence length m"
+            label="subsequence length $m$"
             value={mRaw}
             onChange={(val) => {
               setMRaw(val)
@@ -201,7 +201,7 @@ export function MatrixProfileFigureExplorer() {
             integer
           />
           <NumberField
-            label="Probe window start"
+            label="probe window start"
             value={p}
             onChange={setProbe}
             min={0}
@@ -220,7 +220,7 @@ export function MatrixProfileFigureExplorer() {
         { label: 'Top discord', value: odd ? `[${odd.at}] (dist: ${fmt(odd.distance)})` : '—' },
         { label: 'SCRIMP++ progress', value: `${Math.round((100 * at) / Math.max(1, run.steps.length - 1))}%` },
       ]}
-      caption="Top: synthetic time series with planted motifs (highlighted in color) and anomaly discord, plus dashed movable probe subsequence. Middle: exact STOMP matrix profile (dashed) against anytime SCRIMP++ profile. Bottom: MASS distance profile showing distances from the probe window across all time offsets."
+      caption="Top: a random walk with one shape planted twice and a fast oscillation planted once, with the top motif pair (blue and orange) and the top discord (red) of the current profile highlighted. Drag the dashed ink probe window. Middle: the exact STOMP matrix profile (dashed ink) against the SCRIMP++ profile computed so far (green); play to add random diagonals until the two agree. Bottom: the MASS distance profile (amber) from the probe window to every offset, with its nearest match."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart

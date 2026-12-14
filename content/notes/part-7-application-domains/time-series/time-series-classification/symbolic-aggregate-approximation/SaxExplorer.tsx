@@ -55,7 +55,7 @@ export function SaxExplorer() {
             })),
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: xRange }, y: { label: 'z', limits: yRange } },
+        { figure: fig, x: { label: '$t$', limits: xRange }, y: { label: '$z$', limits: yRange } },
       ),
     [r, steps, t, xRange, yRange],
   )
@@ -67,9 +67,17 @@ export function SaxExplorer() {
       title="From a series to a word"
       controls={
         <>
-          <NumberField label="segments w" value={w} onChange={(v) => set({ w: v })} min={2} max={16} step={1} integer />
           <NumberField
-            label="alphabet size a"
+            label="segments $w$"
+            value={w}
+            onChange={(v) => set({ w: v })}
+            min={2}
+            max={16}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="alphabet size $a$"
             value={alphabet}
             onChange={(v) => set({ alphabet: v })}
             min={2}
@@ -87,7 +95,7 @@ export function SaxExplorer() {
         { label: 'PAA distance', value: formatNumber(r.paaDist) },
         { label: 'Euclidean distance', value: formatNumber(r.euclid) },
       ]}
-      caption="The series is z-normalised (grey), averaged over w segments of equal or near-equal length (PAA, blue steps), and each segment mean is mapped to a letter by the breakpoints (dashed) that cut the standard normal into a equally likely regions. The readouts compare a second random series with this one: the distance between their SAX words (MINDIST) never exceeds the distance between their PAA representations, which never exceeds the Euclidean distance between the series. That ordering is the lower-bounding property that makes SAX safe for search."
+      caption="The series is z-normalised (grey), averaged over $w$ segments of equal or near-equal length (PAA, blue steps), and each segment mean is mapped to a letter by the breakpoints (dashed) that cut the standard normal into $a$ equally likely regions. The readouts compare a second random series with this one: the distance between their SAX words (MINDIST) never exceeds the distance between their PAA representations, which never exceeds the Euclidean distance between the series. That ordering is the lower-bounding property that makes SAX safe for search."
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.6} build={build} />
     </FigureFrame>

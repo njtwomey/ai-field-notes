@@ -83,11 +83,11 @@ export function PinballExplorer() {
       cartesian(
         [
           lines([{ name: 'expected pinball loss', x: Q_GRID, y: curve, colour: t.tab0, width: 2 }]),
-          points([{ name: 'minimum: the τ-quantile', x: [best], y: [lossAtBest], colour: t.fg, size: 9 }]),
+          points([{ name: 'minimum: the $\\tau$-quantile', x: [best], y: [lossAtBest], colour: t.fg, size: 9 }]),
         ],
         {
           figure: fig,
-          x: { label: 'forecast q', limits: [2, 26] },
+          x: { label: 'forecast $q$', limits: [2, 26] },
           y: { label: 'expected loss', limits: [0, lossTop * 1.05] },
         },
       ),
@@ -97,7 +97,7 @@ export function PinballExplorer() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'density of Y', x: Y_GRID, y: density, colour: t.tab1, width: 2 }]),
+          lines([{ name: 'density of $Y$', x: Y_GRID, y: density, colour: t.tab1, width: 2 }]),
           band([
             {
               name: 'P(Y ≤ q)',
@@ -109,7 +109,7 @@ export function PinballExplorer() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'y', limits: [2, 26] }, y: { label: 'density', limits: [0, densityTop * 1.05] } },
+        { figure: fig, x: { label: '$y$', limits: [2, 26] }, y: { label: 'density', limits: [0, densityTop * 1.05] } },
       ),
     [density, below, t, densityTop],
   )
@@ -119,11 +119,11 @@ export function PinballExplorer() {
       width="fill"
       height="auto"
       title="The pinball loss is minimised at the quantile"
-      caption="The outcome Y has the distribution in the lower panel (both choices have median 10). The upper panel shows the expected pinball loss of a forecast q at level τ. Drag the vertical line or use the slider to move q. The loss is lowest where the shaded probability below q equals τ, that is, at the τ-quantile of Y. For the skewed distribution the quantiles above the median lie further out than below it."
+      caption="The outcome $Y$ has the distribution in the lower panel (both choices have median 10). The upper panel shows the expected pinball loss of a forecast $q$ at level $\tau$. Drag the vertical line or use the slider to move $q$. The loss is lowest where the shaded probability below $q$ equals $\tau$, that is, at the $\tau$-quantile of $Y$ (ink point). For the skewed distribution the quantiles above the median lie further out than below it."
       controls={
         <>
           <NumberField
-            label="quantile level τ"
+            label="quantile level $\tau$"
             value={tau}
             onChange={(v) => set({ tau: v })}
             min={0.05}
@@ -132,7 +132,7 @@ export function PinballExplorer() {
             format={(v) => v.toFixed(2)}
           />
           <NumberField
-            label="forecast q"
+            label="forecast $q$"
             value={q}
             onChange={(v) => set({ q: v })}
             min={2}

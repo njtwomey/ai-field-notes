@@ -117,8 +117,8 @@ export function SmootherTracking() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [r.cx - r.half, r.cx + r.half] },
-          y: { label: 'y', limits: [r.cy - r.half, r.cy + r.half] },
+          x: { label: '$x$', limits: [r.cx - r.half, r.cx + r.half] },
+          y: { label: '$y$', limits: [r.cy - r.half, r.cy + r.half] },
         },
       )
     },
@@ -144,7 +144,7 @@ export function SmootherTracking() {
             { name: 'smoother', x: time, y: spread.smoother, colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'step t', limits: tRange }, y: { label: 'sd of x-position', limits: sdRange } },
+        { figure: fig, x: { label: 'step $t$', limits: tRange }, y: { label: 'sd of $x$-position', limits: sdRange } },
       ),
     [time, spread, t, tRange, sdRange],
   )
@@ -157,7 +157,7 @@ export function SmootherTracking() {
       controls={
         <>
           <NumberField
-            label="measurement noise r"
+            label="measurement noise $r$"
             value={10 ** values.logR}
             onChange={(v) => set({ logR: Math.round(Math.log10(v) * 10) / 10 })}
             min={0.1}
@@ -181,7 +181,7 @@ export function SmootherTracking() {
         { label: 'RMSE, filter', value: formatNumber(r.rmse.filter) },
         { label: 'RMSE, smoother', value: formatNumber(r.rmse.smoother) },
       ]}
-      caption="The same constant-velocity track as in the Kalman filter note, with the filter's noise settings equal to the true ones. The filter estimates each position from the measurements up to that time. The smoother uses all of them. Dashed contours are 2σ regions every fifth step. The lower chart gives the posterior standard deviation of the x-position: the smoother's is smaller everywhere except at the last step, where the two coincide, and it is largest near the ends, which have data on one side only."
+      caption="The same constant-velocity track as in the Kalman filter note, with the filter's noise settings equal to the true ones. The filter estimates each position from the measurements up to that time. The smoother uses all of them. Dashed contours are $2\sigma$ regions every fifth step. The lower chart gives the posterior standard deviation of the $x$-position: the smoother's is smaller everywhere except at the last step, where the two coincide, and it is largest near the ends, which have data on one side only."
     >
       <div className="space-y-4">
         <div className="mx-auto w-full max-w-xl">

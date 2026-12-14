@@ -70,11 +70,11 @@ export function RingAllReduce() {
       height="auto"
       title="Ring all-reduce, one step at a time"
       purpose="Step through ring all-reduce and see each worker's chunks summed in reduce-scatter and copied in all-gather."
-      caption="Each worker's gradient is split into N chunks. In every step, each worker sends one chunk to its right-hand neighbour. During reduce-scatter the neighbour adds the chunk to its own copy; after N − 1 steps each worker holds one chunk summed over all N workers. During all-gather the finished chunks travel round the ring and are copied. Colour counts the workers summed into each copy."
+      caption="Each worker's gradient is split into $N$ chunks. In every step, each worker sends one chunk to its right-hand neighbour. During reduce-scatter the neighbour adds the chunk to its own copy; after $N - 1$ steps each worker holds one chunk summed over all $N$ workers. During all-gather the finished chunks travel round the ring and are copied. Colour counts the workers summed into each copy."
       playback={playback}
       controls={
         <>
-          <NumberField label="workers N" value={n} onChange={(v) => set({ n: v })} min={2} max={8} step={1} integer />
+          <NumberField label="workers $N$" value={n} onChange={(v) => set({ n: v })} min={2} max={8} step={1} integer />
           <div className="w-full">
             <Player controller={playback} stamp={(k) => `step ${Math.min(k, total)} of ${total}`} />
           </div>

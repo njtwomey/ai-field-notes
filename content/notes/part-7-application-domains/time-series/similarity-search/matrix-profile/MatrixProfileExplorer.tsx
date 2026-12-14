@@ -114,7 +114,7 @@ export function MatrixProfileExplorer() {
             { name: 'discord', ...windows(r.x, [r.discord], state.m), colour: tk.tab2, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: 'x', limits: yRange } },
+        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: '$x$', limits: yRange } },
       ),
     [r, state.m, tk, yRange],
   )
@@ -134,7 +134,11 @@ export function MatrixProfileExplorer() {
             { name: 'discord (maximum)', x: [r.discord], y: [r.profile[r.discord]], colour: tk.tab2, size: 9 },
           ]),
         ],
-        { figure: fig, x: { label: 'subsequence start i', limits: [0, N - 1] }, y: { label: 'P[i]', limits: pRange } },
+        {
+          figure: fig,
+          x: { label: 'subsequence start $i$', limits: [0, N - 1] },
+          y: { label: '$P[i]$', limits: pRange },
+        },
       ),
     [r, tk, pRange],
   )
@@ -143,12 +147,12 @@ export function MatrixProfileExplorer() {
       width="fill"
       height="auto"
       title="Motifs and discords from one profile"
-      caption="Top: a time series. Bottom: its matrix profile, the distance from each length-m subsequence to its nearest non-overlapping neighbour after z-normalisation. With a pattern planted twice in noise, the two lowest points of the profile find the pair: the top motif. With a repeating heartbeat-like signal, every normal beat has a close neighbour, so the one abnormal beat is the highest point: the top discord. The window may land a few samples off the planted start when the pattern has quiet edges. Change m: too short and chance fragments match, far too long and the pattern is diluted."
+      caption="Top: a time series. Bottom: its matrix profile, the distance from each length-$m$ subsequence to its nearest non-overlapping neighbour after z-normalisation. With a pattern planted twice in noise, the two lowest points of the profile find the pair: the top motif. With a repeating heartbeat-like signal, every normal beat has a close neighbour, so the one abnormal beat is the highest point: the top discord. The window may land a few samples off the planted start when the pattern has quiet edges. Change $m$: too short and chance fragments match, far too long and the pattern is diluted."
       controls={
         <>
           <Select label="series" value={state.scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
           <NumberField
-            label="subsequence length m"
+            label="subsequence length $m$"
             value={state.m}
             onChange={(v) => set({ m: v })}
             min={8}

@@ -97,7 +97,7 @@ export function BasisFit() {
             { name: 'backcast + forecast', x: STEPS, y: r.total, colour: tk.fg, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time step n', limits: X_LIMITS }, y: { label: 'y', limits: dataRange } },
+        { figure: fig, x: { label: 'time step $n$', limits: X_LIMITS }, y: { label: '$y$', limits: dataRange } },
       ),
     [r, tk, dataRange],
   )
@@ -110,7 +110,7 @@ export function BasisFit() {
             { name: 'seasonality stack', x: STEPS, y: r.season, colour: tk.tab2, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time step n', limits: X_LIMITS }, y: { label: 'component', limits: partRange } },
+        { figure: fig, x: { label: 'time step $n$', limits: X_LIMITS }, y: { label: 'component', limits: partRange } },
       ),
     [r, tk, partRange],
   )
@@ -119,11 +119,11 @@ export function BasisFit() {
       width="fill"
       height="auto"
       title="Trend and seasonality bases"
-      caption="A series of 48 steps: a look-back window of L = 36 steps (n < 0) and a forecast window of H = 12 (n ≥ 0), on the N-BEATS grid t = n / H. The trend stack fits a polynomial of degree p in t to the look-back window by least squares; the seasonality stack fits K Fourier harmonics of period H/i to what the trend leaves. Each basis is then evaluated over the forecast window, and the forecast is the sum of the two partial forecasts. In N-BEATS the coefficients come from fully connected networks; here they come from least squares, so the figure shows only what the bases can express. A high polynomial degree fits the look-back window more closely and extrapolates wildly. Too few harmonics leave seasonal shape in the residual."
+      caption="A series of 48 steps: a look-back window of $L = 36$ steps ($n < 0$) and a forecast window of $H = 12$ ($n \geq 0$), on the N-BEATS grid $t = n / H$. The trend stack fits a polynomial of degree $p$ in $t$ to the look-back window by least squares; the seasonality stack fits $K$ Fourier harmonics of period $H/i$ to what the trend leaves. Each basis is then evaluated over the forecast window, and the forecast is the sum of the two partial forecasts. In N-BEATS the coefficients come from fully connected networks; here they come from least squares, so the figure shows only what the bases can express. A high polynomial degree fits the look-back window more closely and extrapolates wildly. Too few harmonics leave seasonal shape in the residual."
       controls={
         <>
           <NumberField
-            label="polynomial degree p"
+            label="polynomial degree $p$"
             value={state.degree}
             onChange={(v) => set({ degree: v })}
             min={0}
@@ -132,7 +132,7 @@ export function BasisFit() {
             integer
           />
           <NumberField
-            label="harmonics K"
+            label="harmonics $K$"
             value={state.harmonics}
             onChange={(v) => set({ harmonics: v })}
             min={0}

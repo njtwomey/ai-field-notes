@@ -76,7 +76,7 @@ export function ChainFigure() {
       cartesian([lines(seriesCurves)], {
         figure: fig,
         x: { label: 'time', limits: [0, N - 1] },
-        y: { label: 'x', limits: yRange },
+        y: { label: '$x$', limits: yRange },
       }),
     [seriesCurves, yRange],
   )
@@ -95,7 +95,7 @@ export function ChainFigure() {
       width="fill"
       height="auto"
       title="A chain follows a drifting pattern"
-      caption={`Top: smooth noise with one pattern planted ${r.starts.length} times. Each copy has a second bump that grows from nothing to the height of the first, so each copy resembles its neighbours in time while the first and last copies differ. The highlighted windows (m = ${M}) are the longest time-series chain: each member's nearest neighbour to the right is the next member, and that member's nearest neighbour to the left points back. Bottom: the chain members z-normalised and overlaid; the shape evolves from the first member to the last. Chain members may start a few samples before each planted copy, because every window includes the same stretch of background before it.`}
+      caption={`Top: smooth noise with one pattern planted ${r.starts.length} times. Each copy has a second bump that grows from nothing to the height of the first, so each copy resembles its neighbours in time while the first and last copies differ. The highlighted windows ($m$ = ${M}) are the longest time-series chain: each member's nearest neighbour to the right is the next member, and that member's nearest neighbour to the left points back. Bottom: the chain members z-normalised and overlaid; the shape evolves from the first member to the last. Chain members may start a few samples before each planted copy, because every window includes the same stretch of background before it.`}
       controls={
         <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
       }

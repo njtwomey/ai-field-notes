@@ -124,7 +124,7 @@ export function InductiveSampling() {
         {
           figure: fig,
           title: 'accuracy on the unseen graph',
-          x: { label: 'neighbours sampled per node and layer, S', limits: [0, MAX_FANOUT + 1] },
+          x: { label: 'neighbours sampled per node and layer, $S$', limits: [0, MAX_FANOUT + 1] },
           y: { label: 'test accuracy', limits: [0.5, 1] },
         },
       )
@@ -164,7 +164,7 @@ export function InductiveSampling() {
         {
           figure: fig,
           title: 'sampling noise in the predictions',
-          x: { label: 'neighbours sampled per node and layer, S', limits: [0, MAX_FANOUT + 1] },
+          x: { label: 'neighbours sampled per node and layer, $S$', limits: [0, MAX_FANOUT + 1] },
           y: { label: 'share of nodes', limits: [0, 0.5] },
         },
       ),
@@ -182,7 +182,7 @@ export function InductiveSampling() {
       width="fill"
       height="auto"
       title="GraphSAGE on a graph it never saw"
-      caption={`Two graphs are drawn from the same contextual block model: two communities of ${BLOCK} nodes, an edge within a community with the first probability and across communities with the second, and ${FEATURES} node features whose community mean has length μ, plus unit Gaussian noise. A two-layer GraphSAGE network (mean aggregator, ${HIDDEN} hidden units, Adam on the cross-entropy of every node) trains on the first graph, drawing a fresh sample of S neighbours per node and layer at every step, in your browser's worker. It then classifies the nodes of the second graph without retraining. Left: test accuracy as a function of the number of neighbours sampled at test time (mean and range over 8 draws), against the same network aggregating every neighbour and a perceptron of the same width on the features alone. Right: the share of test nodes whose predicted class changes from one draw to the next; the diamond marks the mean degree. Drag the vertical line to set the training fan-out. At the defaults the graph lifts accuracy from about 0.64 to 0.84, a test fan-out of 5 comes within 0.04 of the full neighbourhood, and one sampled neighbour flips about a third of the predictions. With equal edge probabilities the graph carries no class information and GraphSAGE falls to or below the perceptron's level.${status}`}
+      caption={`Two graphs are drawn from the same contextual block model: two communities of ${BLOCK} nodes, an edge within a community with the first probability and across communities with the second, and ${FEATURES} node features whose community mean has length $\\mu$, plus unit Gaussian noise. A two-layer GraphSAGE network (mean aggregator, ${HIDDEN} hidden units, Adam on the cross-entropy of every node) trains on the first graph, drawing a fresh sample of $S$ neighbours per node and layer at every step, in your browser's worker. It then classifies the nodes of the second graph without retraining. Left: test accuracy as a function of the number of neighbours sampled at test time (mean and range over 8 draws), against the same network aggregating every neighbour and a perceptron of the same width on the features alone. Right: the share of test nodes whose predicted class changes from one draw to the next; the diamond marks the mean degree. Drag the vertical line to set the training fan-out. At the defaults the graph lifts accuracy from about 0.64 to 0.84, a test fan-out of 5 comes within 0.04 of the full neighbourhood, and one sampled neighbour flips about a third of the predictions. With equal edge probabilities the graph carries no class information and GraphSAGE falls to or below the perceptron's level.${status}`}
       controls={
         <>
           <NumberField
@@ -202,7 +202,7 @@ export function InductiveSampling() {
             step={0.01}
           />
           <NumberField
-            label="feature signal μ"
+            label="feature signal $\mu$"
             value={signal}
             onChange={(v) => set({ signal: v })}
             min={0}
@@ -210,7 +210,7 @@ export function InductiveSampling() {
             step={0.1}
           />
           <NumberField
-            label="training fan-out S"
+            label="training fan-out $S$"
             value={trainFanout}
             onChange={(v) => set({ trainFanout: v })}
             min={1}

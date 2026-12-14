@@ -63,8 +63,8 @@ export function NoisyBoundary({ withTest = false }: { withTest?: boolean }) {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-4.5, 4.5] },
-          y: { label: 'x₂', limits: [-4.5, 4.5] },
+          x: { label: '$x_1$', limits: [-4.5, 4.5] },
+          y: { label: '$x_2$', limits: [-4.5, 4.5] },
         },
       ),
     [shown, noisyLine, fitted, anchorXY, withTest, t],
@@ -78,13 +78,13 @@ export function NoisyBoundary({ withTest = false }: { withTest?: boolean }) {
       purpose="Change the label-flip rates and see how the noisy Bayes boundary and a fitted logistic regression move away from the clean boundary."
       caption={
         withTest
-          ? 'Logistic regression is fitted to labels flipped with rates α (positives) and β (negatives). The anchors lie on the clean boundary, where the true posterior is 1/2. Under uniform noise (α = β) the fitted posterior there stays near 1/2; under class-conditional noise it moves towards (1 − α + β)/2 (further, in this example, because the logistic model is misspecified under noise), and the z-score grows with the number of points, the number of anchors and |α − β|. Tie β to α to see the null hold.'
-          : 'Labels are flipped with rate α for positives and β for negatives. Under uniform noise (tie β to α) the noisy Bayes boundary, where the noisy posterior is 1/2, stays on the clean one and so does the fitted logistic regression. Under class-conditional noise both move into the region of the class whose labels are flipped more. The fitted line moves further than the noisy Bayes boundary, because the noisy posterior is no longer a logistic function of a linear score and the model is misspecified.'
+          ? 'Logistic regression (ink line) is fitted to labels flipped with rates $\\alpha$ (positives) and $\\beta$ (negatives). The anchors (ink circles) lie on the clean boundary, where the true posterior is 1/2. Under uniform noise ($\\alpha = \\beta$) the fitted posterior there stays near 1/2; under class-conditional noise it moves towards $(1 - \\alpha + \\beta)/2$ (further, in this example, because the logistic model is misspecified under noise), and the $z$-score grows with the number of points, the number of anchors and $|\\alpha - \\beta|$. Tie $\\beta$ to $\\alpha$ to see the null hold.'
+          : 'Labels are flipped with rate $\\alpha$ for positives and $\\beta$ for negatives. Under uniform noise (tie $\\beta$ to $\\alpha$) the noisy Bayes boundary (dashed green), where the noisy posterior is 1/2, stays on the clean one (dashed grey) and so does the fitted logistic regression (ink). Under class-conditional noise both move into the region of the class whose labels are flipped more. The fitted line moves further than the noisy Bayes boundary, because the noisy posterior is no longer a logistic function of a linear score and the model is misspecified.'
       }
       controls={
         <>
           <NumberField
-            label="α = P(flip | y = 1)"
+            label="$\alpha = P(\text{flip} \mid y = 1)$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0}
@@ -94,7 +94,7 @@ export function NoisyBoundary({ withTest = false }: { withTest?: boolean }) {
           {/* Hidden while β is tied to α: the readouts and the boundaries then use α for both. */}
           {!tied && (
             <NumberField
-              label="β = P(flip | y = 0)"
+              label="$\beta = P(\text{flip} \mid y = 0)$"
               value={beta}
               onChange={(v) => set({ beta: v })}
               min={0}
@@ -102,9 +102,9 @@ export function NoisyBoundary({ withTest = false }: { withTest?: boolean }) {
               step={0.01}
             />
           )}
-          <Toggle label="uniform noise (β = α)" value={tied} onChange={(v) => set({ tied: v })} />
+          <Toggle label="uniform noise ($\beta = \alpha$)" value={tied} onChange={(v) => set({ tied: v })} />
           <NumberField
-            label="training points N"
+            label="training points $N$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={200}
@@ -114,7 +114,7 @@ export function NoisyBoundary({ withTest = false }: { withTest?: boolean }) {
           />
           {withTest && (
             <NumberField
-              label="anchors k"
+              label="anchors $k$"
               value={k}
               onChange={(v) => set({ k: v })}
               min={1}

@@ -55,7 +55,7 @@ export function ArcCurveFigure() {
             { name: 'regime B', x: TIMES.slice(change), y: r.x.slice(change), colour: tk.tab1, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: 'x', limits: yRange } },
+        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: '$x$', limits: yRange } },
       ),
     [r, change, tk, yRange],
   )
@@ -78,8 +78,8 @@ export function ArcCurveFigure() {
         ],
         {
           figure: fig,
-          x: { label: 'position i', limits: [0, N - 1] },
-          y: { label: 'arcs over i', limits: [0, arcRange[1]] },
+          x: { label: 'position $i$', limits: [0, N - 1] },
+          y: { label: 'arcs over $i$', limits: [0, arcRange[1]] },
         },
       ),
     [r, tk, arcRange],
@@ -91,7 +91,7 @@ export function ArcCurveFigure() {
           lines([{ name: 'corrected arc curve CAC', x: r.idx, y: r.cac, colour: tk.tab2, width: 2 }]),
           points([{ name: 'minimum', x: [r.best], y: [r.cac[r.best]], colour: tk.fg, size: 9 }]),
         ],
-        { figure: fig, x: { label: 'position i', limits: [0, N - 1] }, y: { label: 'CAC', limits: [0, 1] } },
+        { figure: fig, x: { label: 'position $i$', limits: [0, N - 1] }, y: { label: 'CAC', limits: [0, 1] } },
       ),
     [r, tk],
   )
@@ -102,12 +102,12 @@ export function ArcCurveFigure() {
       width="fill"
       height="auto"
       title="The arc curve dips at a regime change"
-      caption="Top: normal heartbeat-like beats, then beats of a different shape from the change point on (drag it). Every length-m subsequence draws an arc to its nearest neighbour in the matrix profile index. Middle: the number of arcs passing over each position, against the parabola expected when neighbours are placed at random. Bottom: the corrected arc curve, the ratio of the two capped at 1, with the first and last m positions set to 1. Subsequences within one regime point inside that regime, so almost no arc crosses the boundary and the curve falls to about 0 there. The minimum lands within one subsequence length before the change, at the subsequences that straddle it."
+      caption="Top: normal heartbeat-like beats, then beats of a different shape from the change point on (drag it). Every length-$m$ subsequence draws an arc to its nearest neighbour in the matrix profile index. Middle: the number of arcs passing over each position, against the parabola expected when neighbours are placed at random. Bottom: the corrected arc curve, the ratio of the two capped at 1, with the first and last $m$ positions set to 1. Subsequences within one regime point inside that regime, so almost no arc crosses the boundary and the curve falls to about 0 there. The minimum lands within one subsequence length before the change, at the subsequences that straddle it."
       controls={
         <>
           <NumberField label="change point" value={change} onChange={setChange} min={120} max={480} step={1} integer />
           <NumberField
-            label="subsequence length m"
+            label="subsequence length $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={16}

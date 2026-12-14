@@ -89,7 +89,7 @@ export function PtqComparison() {
         ],
         {
           figure: fig,
-          x: { label: 'bits b', limits: [1.5, 8.5], ticks: { interval: 1 } },
+          x: { label: 'bits $b$', limits: [1.5, 8.5], ticks: { interval: 1 } },
           y: { label: 'output SNR on held-out inputs (dB)', limits: range },
         },
       )
@@ -110,7 +110,7 @@ export function PtqComparison() {
       height="auto"
       title="Round to nearest, GPTQ and AWQ on one linear layer"
       purpose="Compare how far each post-training method keeps a quantised layer's output from the original, bit width by bit width."
-      caption="A 32 × 128 linear layer is quantised on a per-row grid by round to nearest, GPTQ and AWQ, each fitted on the calibration inputs and scored on 256-sample held-out inputs from the same distribution. The inputs share 8 latent factors, so their channels are correlated, and the first 4 of the 128 input channels carry activations scaled by the salient-channel factor. GPTQ uses the correlations through the Hessian of the output error; AWQ gains only when a few channels have large activations. Every extra bit adds about 6 dB for all three methods."
+      caption="A $32 \times 128$ linear layer is quantised on a per-row grid by round to nearest, GPTQ and AWQ, each fitted on the calibration inputs and scored on 256-sample held-out inputs from the same distribution. The inputs share 8 latent factors, so their channels are correlated, and the first 4 of the 128 input channels carry activations scaled by the salient-channel factor. GPTQ uses the correlations through the Hessian of the output error; AWQ gains only when a few channels have large activations. Every extra bit adds about 6 dB for all three methods."
       controls={
         <>
           <NumberField
@@ -133,7 +133,7 @@ export function PtqComparison() {
             ladder={[64, 128, 256, 1024]}
           />
           <NumberField
-            label="bits b"
+            label="bits $b$"
             value={values.bits}
             onChange={(v) => set({ bits: v })}
             min={2}

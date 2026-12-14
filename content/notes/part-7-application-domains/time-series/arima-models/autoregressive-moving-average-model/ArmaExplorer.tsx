@@ -110,7 +110,7 @@ export function ArmaExplorer() {
           value: `${Number.isFinite(maModulus) ? formatNumber(maModulus) : '∞'} (${invertible ? 'invertible' : 'not invertible'})`,
         },
       ]}
-      caption="The sliders set $x_t = \phi_1 x_{t-1} + \phi_2 x_{t-2} + \varepsilon_t + \theta_1 \varepsilon_{t-1} + \theta_2 \varepsilon_{t-2}$ with unit-variance Gaussian noise. Bars are the sample ACF and PACF of the simulated path; dots are the model's theoretical values; dashed lines are the $\pm 1.96/\sqrt{n}$ band for white noise. With $\theta_1 = \theta_2 = 0$ (pure AR) the PACF cuts off after the last non-zero $\phi$. With $\phi_1 = \phi_2 = 0$ (pure MA) the ACF cuts off after the last non-zero $\theta$. A mixed model tails off in both. Outside the stationarity region the path explodes and the theoretical values are undefined."
+      caption="The sliders set $x_t = \phi_1 x_{t-1} + \phi_2 x_{t-2} + \varepsilon_t + \theta_1 \varepsilon_{t-1} + \theta_2 \varepsilon_{t-2}$ with unit-variance Gaussian noise. Bars are the sample ACF and PACF of the simulated path; ink diamonds are the model's theoretical values; dashed lines are the $\pm 1.96/\sqrt{n}$ band for white noise. With $\theta_1 = \theta_2 = 0$ (pure AR) the PACF cuts off after the last non-zero $\phi$. With $\phi_1 = \phi_2 = 0$ (pure MA) the ACF cuts off after the last non-zero $\theta$. A mixed model tails off in both. Outside the stationarity region the path explodes and the theoretical values are undefined."
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildPath} />

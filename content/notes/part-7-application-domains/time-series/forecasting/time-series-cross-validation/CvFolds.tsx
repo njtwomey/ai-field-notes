@@ -63,7 +63,7 @@ export function CvFolds() {
             { name: 'test', ...layout.test, colour: t.tab2, size: 6 },
           ]),
         ],
-        { figure: fig, x: { label: 'time t', limits: [0, T + 1] }, y: { label: 'fold', limits: yRange } },
+        { figure: fig, x: { label: 'time $t$', limits: [0, T + 1] }, y: { label: 'fold', limits: yRange } },
       ),
     [layout, t, yRange],
   )
@@ -73,7 +73,7 @@ export function CvFolds() {
       width="fill"
       height="auto"
       title="Rolling-origin folds"
-      caption={`Each row is one fold over a series of ${T} observations. The model is trained on the training points and forecasts the test points, which always lie after them. An expanding window keeps all past data; a sliding window keeps only the most recent observations, as many as the initial size. A gap between training and test data leaves out observations whose features or targets would overlap the test period. Every fold contributes one forecast at each horizon from 1 to h.`}
+      caption={`Each row is one fold over a series of ${T} observations. The model is trained on the training points and forecasts the test points, which always lie after them. An expanding window keeps all past data; a sliding window keeps only the most recent observations, as many as the initial size. A gap between training and test data leaves out observations whose features or targets would overlap the test period. Every fold contributes one forecast at each horizon from 1 to $h$.`}
       controls={
         <>
           <Choice
@@ -92,7 +92,7 @@ export function CvFolds() {
             integer
           />
           <NumberField
-            label="forecast horizon h"
+            label="forecast horizon $h$"
             value={horizon}
             onChange={(v) => set({ horizon: v })}
             min={1}

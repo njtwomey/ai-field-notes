@@ -124,7 +124,7 @@ export function SmoothingCertificate() {
       height="auto"
       title="Randomised smoothing certificate"
       purpose="Drag the input and change the noise σ to see the certified radius that randomised smoothing gives at that point."
-      caption={`The base classifier $f$ says A inside the three-lobed curve, except in the small circular pocket, and B elsewhere. Drag the input. The smoothed classifier $g$ votes over ${N} copies of the input with Gaussian noise of standard deviation $\\sigma$ (${SHOWN} shown, shaped by $f$'s label). The circle is the certified $\\ell_2$ radius $\\sigma \\Phi^{-1}(p_A)$, with $p_A$ the one-sided Clopper–Pearson lower bound at $\\alpha$ = ${ALPHA}. Near the pocket $f$ can be flipped by a tiny perturbation, but $g$ cannot: its certificate covers the pocket when $\\sigma$ is large enough. Larger $\\sigma$ certifies larger radii far from the boundary and loses accuracy near it.`}
+      caption={`The base classifier $f$ says A inside the three-lobed curve, except in the small circular pocket, and B elsewhere. Drag the input. The smoothed classifier $g$ votes over ${N} copies of the input with Gaussian noise of standard deviation $\\sigma$ (${SHOWN} shown, coloured by $f$'s label: blue A, orange B). The green circle is the certified $\\ell_2$ radius $\\sigma \\Phi^{-1}(p_A)$, with $p_A$ the one-sided Clopper–Pearson lower bound at $\\alpha$ = ${ALPHA}. Near the pocket $f$ can be flipped by a tiny perturbation, but $g$ cannot: its certificate covers the pocket when $\\sigma$ is large enough. Larger $\\sigma$ certifies larger radii far from the boundary and loses accuracy near it.`}
       controls={
         <NumberField
           label="noise $\sigma$"

@@ -38,7 +38,7 @@ export function CanarySizing() {
         [lines([{ name: 'detectable increase (percentage points)', x: FRACTIONS, y: curve, colour: t.tab0 }])],
         {
           figure: fig,
-          x: { label: 'canary share f', limits: [0, 0.5] },
+          x: { label: 'canary share $f$', limits: [0, 0.5] },
           y: { label: 'detectable increase (pp)', limits: yRange },
         },
       ),
@@ -71,7 +71,7 @@ export function CanarySizing() {
             integer
           />
           <NumberField
-            label="canary share f"
+            label="canary share $f$"
             value={values.frac}
             onChange={(v) => set({ frac: v })}
             min={0.005}
@@ -85,7 +85,7 @@ export function CanarySizing() {
         { label: 'canary error rate detectable', value: `${formatNumber(100 * (p + d))}%` },
         { label: 'requests on the canary', value: formatNumber(values.frac * n) },
       ]}
-      caption="The smallest increase in error rate that a two-sided 5% test detects with 80% power, when a fraction f of the requests in the evaluation window goes to the canary and the rest to the control. Precision improves quickly up to a few per cent of traffic and slowly after that, while the number of requests exposed to a bad release grows in proportion to f. Drag the vertical line to change f."
+      caption="The smallest increase in error rate that a two-sided 5% test detects with 80% power, when a fraction $f$ of the requests in the evaluation window goes to the canary and the rest to the control. Precision improves quickly up to a few per cent of traffic and slowly after that, while the number of requests exposed to a bad release grows in proportion to $f$. Drag the vertical line to change $f$."
     >
       <ResponsiveChart
         aspect={720 / 280}

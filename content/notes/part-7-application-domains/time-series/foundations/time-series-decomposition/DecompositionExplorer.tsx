@@ -78,7 +78,7 @@ export function DecompositionExplorer() {
         [
           lines([
             { name: 'data $y_t$', x: TIMES, y: r.y, colour: tk.tab0, width: 2 },
-            { name: 'trend (2×12 moving average)', x: INNER, y: r.trend, colour: tk.fg, width: 2 },
+            { name: 'trend ($2 \\times 12$ moving average)', x: INNER, y: r.trend, colour: tk.fg, width: 2 },
           ]),
         ],
         { figure: fig, x: { label: 'month $t$', limits: X_LIMITS }, y: { label: '$y_t$', limits: dataRange } },
@@ -108,7 +108,7 @@ export function DecompositionExplorer() {
       width="fill"
       height="auto"
       title="Classical decomposition"
-      caption="Monthly data over eight years: a rising trend with a slow wave, an annual seasonal pattern, and Gaussian noise. The data are generated with additive seasonality (a fixed swing) or multiplicative seasonality (a swing proportional to the level). The decomposition estimates the trend with a centred 2×12 moving average, then averages the detrended values month by month. Fitting an additive decomposition to multiplicative data forces one average swing on every year. The remainder then holds a seasonal pattern of its own, large at both ends of the series where the true swing is furthest from the average, and its lag-12 autocorrelation is high. The matching form leaves only noise."
+      caption="Monthly data over eight years: a rising trend with a slow wave, an annual seasonal pattern, and Gaussian noise. The data are generated with additive seasonality (a fixed swing) or multiplicative seasonality (a swing proportional to the level). The decomposition estimates the trend with a centred $2 \times 12$ moving average, then averages the detrended values month by month. Fitting an additive decomposition to multiplicative data forces one average swing on every year. The remainder then holds a seasonal pattern of its own, large at both ends of the series where the true swing is furthest from the average, and its lag-12 autocorrelation is high. The matching form leaves only noise."
       controls={
         <>
           <Choice label="data generated as" value={state.truth} options={FORMS} onChange={(v) => set({ truth: v })} />

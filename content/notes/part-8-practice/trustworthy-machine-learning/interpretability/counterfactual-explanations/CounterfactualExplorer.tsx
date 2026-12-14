@@ -593,7 +593,7 @@ export function CounterfactualExplorer() {
             </ControlPanel>
           </div>
         }
-        caption="Feasibility dataset: class 0 (left blob) and class 1 (right blob) joined by a high-density data corridor along the lower arc; the central gap is completely empty (off-manifold). Background: fitted MLP probability $P(y = 1)$ with decision boundary at 0.5. Thin contour: relative KDE density threshold $t_d$. Drag the circular query handle or click any point to set $x$. Wachter minimises prediction error plus L1 distance, cutting directly across the empty gap. DiCE discovers 3 diverse alternatives, also in the empty space. FACE (Poyiadzi et al., 2020) navigates exclusively through observed data along high-density graph paths via Dijkstra's algorithm. Turn on '$x_2$ may only rise' to forbid moving through the downward corridor."
+        caption="Feasibility dataset: class 0 (left blob) and class 1 (right blob) joined by a high-density data corridor along the lower arc; the central gap is completely empty (off-manifold). Background: fitted MLP probability $P(y = 1)$ with the decision boundary at 0.5 (ink contour). Thin grey contour: relative KDE density threshold $t_d$. Drag the circular query handle or click any point to set $x$. Wachter minimises prediction error plus $L_1$ distance, cutting directly across the empty gap. DiCE discovers 3 diverse alternatives, also in the empty space. FACE (Poyiadzi et al., 2020) navigates exclusively through observed data along high-density graph paths via Dijkstra's algorithm. Turn on '$x_2$ May Only Rise' to forbid moving through the downward corridor."
       >
         <ResponsiveChart
           aspect={1.3}
@@ -674,7 +674,7 @@ export function CounterfactualExplorer() {
             </ControlPanel>
           </div>
         }
-        caption="Growing Spheres evaluates concentric shells of thickness $\eta$ growing outward from $x$. When enemies are found inside the initial radius, it halves $\eta$; otherwise it increments shell radiuses until opposite-class instances are found. At the final shell, the nearest enemy is projected onto coordinate axes to test whether individual feature changes can be dropped (sparse enemy)."
+        caption="Growing Spheres evaluates concentric shells of thickness $\eta$ growing outward from $x$. When enemies are found inside the initial radius, it halves $\eta$; otherwise it increases the shell radii until opposite-class instances are found. At the final shell, the nearest enemy is projected onto coordinate axes to test whether individual feature changes can be dropped (sparse enemy)."
       >
         <ResponsiveChart aspect={1.3} build={buildSpheres} />
       </FigureFrame>

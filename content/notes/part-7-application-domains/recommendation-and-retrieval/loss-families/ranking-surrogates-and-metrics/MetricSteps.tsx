@@ -71,7 +71,7 @@ export function MetricSteps() {
             { name: 'reciprocal rank', x: GRID, y: rows.map((r) => r.rr), colour: t.tab1 },
             { name: 'ApproxNDCG', x: GRID, y: rows.map((r) => r.approxNdcg), colour: t.tab2 },
             {
-              name: 'exp(−softmax CE), a lower bound',
+              name: '$\\exp(-L)$, softmax cross-entropy bound',
               x: GRID,
               y: rows.map((r) => r.bound),
               colour: t.tab3,
@@ -101,7 +101,7 @@ export function MetricSteps() {
             step={0.01}
           />
           <NumberField
-            label="ApproxNDCG temperature T"
+            label="ApproxNDCG temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.05}
@@ -119,7 +119,7 @@ export function MetricSteps() {
         { label: 'exp(−L)', value: formatNumber(now.bound) },
         { label: 'ApproxNDCG', value: formatNumber(now.approxNdcg) },
       ]}
-      caption="Five items; item 1 is relevant and the grey marks show the fixed scores of the other four. Drag the vertical line (or use the slider) to move item 1's score. NDCG and reciprocal rank change only when item 1 passes another item, so their gradient is zero between the jumps. The softmax cross-entropy bound exp(−L) rises smoothly and stays below both metrics. ApproxNDCG replaces each rank indicator by a sigmoid: a small temperature tracks NDCG closely but flattens between the jumps, a large one is smooth but biased."
+      caption="Five items; item 1 is relevant and the grey marks show the fixed scores of the other four. Drag the vertical line (or use the slider) to move item 1's score. NDCG and reciprocal rank change only when item 1 passes another item, so their gradient is zero between the jumps. The softmax cross-entropy bound $\exp(-L)$ (dashed) rises smoothly and stays below both metrics. ApproxNDCG replaces each rank indicator by a sigmoid: a small temperature tracks NDCG closely but flattens between the jumps, a large one is smooth but biased."
     >
       <ResponsiveChart
         aspect={720 / 320}

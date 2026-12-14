@@ -59,7 +59,7 @@ export function DistanceProfileExplorer() {
             { name: 'nearest match', ...windows(data.x, [r.best], m), colour: tk.tab2, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: 'x', limits: yRange } },
+        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: '$x$', limits: yRange } },
       ),
     [data, r, m, tk, yRange],
   )
@@ -72,7 +72,7 @@ export function DistanceProfileExplorer() {
         ],
         {
           figure: fig,
-          x: { label: 'subsequence start i', limits: [0, N - 1] },
+          x: { label: 'subsequence start $i$', limits: [0, N - 1] },
           y: { label: 'distance', limits: [0, dRange[1]] },
         },
       ),
@@ -89,7 +89,7 @@ export function DistanceProfileExplorer() {
       controls={
         <>
           <NumberField
-            label="subsequence length m"
+            label="subsequence length $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={8}
@@ -99,7 +99,7 @@ export function DistanceProfileExplorer() {
             integer
           />
           <NumberField
-            label="query start q (at most N − m)"
+            label="query start $q$ (at most $N - m$)"
             value={values.q}
             onChange={setQuery}
             min={0}

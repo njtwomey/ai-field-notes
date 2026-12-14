@@ -25,8 +25,8 @@ const clamp = (v: number) => Math.min(KICK, Math.max(-KICK, Math.round(v / 0.01)
 const circle = Array.from({ length: 181 }, (_, i) => (2 * Math.PI * i) / 180)
 
 const POTENTIALS: { value: Potential; label: string }[] = [
-  { value: 'kepler', label: 'point mass, Φ = −1/r (Kepler)' },
-  { value: 'flat', label: 'flat rotation curve, Φ = ln r' },
+  { value: 'kepler', label: 'point mass, $\\Phi = -1/r$ (Kepler)' },
+  { value: 'flat', label: 'flat rotation curve, $\\Phi = \\ln r$' },
 ]
 
 /**
@@ -87,7 +87,7 @@ export function EpicycleKick() {
       cartesian(
         [
           lines([
-            { name: 'r = 1', x: circle.map(Math.cos), y: circle.map(Math.sin), colour: tk.muted },
+            { name: '$r = 1$', x: circle.map(Math.cos), y: circle.map(Math.sin), colour: tk.muted },
             { name: 'orbit (whole run)', x: r.x, y: r.y, colour: tk.muted, width: 1 },
             { name: 'orbit', x: upTo(r.x), y: upTo(r.y), colour: tk.tab0 },
           ]),
@@ -100,8 +100,8 @@ export function EpicycleKick() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [-1.7, 1.7] },
-          y: { label: 'y', limits: [-1.7, 1.7] },
+          x: { label: '$x$', limits: [-1.7, 1.7] },
+          y: { label: '$y$', limits: [-1.7, 1.7] },
         },
       ),
     [r, i, tip[0], tip[1], tk],
@@ -120,8 +120,8 @@ export function EpicycleKick() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'η, azimuthal offset (behind ← → ahead)', limits: range.eta },
-          y: { label: 'ξ = r − 1', limits: range.xi },
+          x: { label: '$\\eta$, azimuthal offset (behind ← → ahead)', limits: range.eta },
+          y: { label: '$\\xi = r - 1$', limits: range.xi },
         },
       ),
     [r, i, range, tk],
@@ -190,19 +190,7 @@ export function EpicycleKick() {
           </div>
         </div>
       }
-      caption={
-        <>
-          Units G = M = 1. The particle starts at (1, 0) with the circular velocity plus a kick of u₀ outwards and v₀
-          along the orbit. Drag the arrow tip in the left panel to set the kick (drawn {ARROW} times its length). Left:
-          the orbit in the inertial frame, with the circle r = 1. Right: the same motion in the frame rotating with the
-          circular orbit, with ξ = r − 1 and η = φ − t (arc length along r = 1), on equal axes; the dashed curve is
-          Hill&apos;s linear solution. For a point mass κ = Ω, so the radial oscillation takes exactly one orbit, the
-          azimuth swept between pericentres is 360° and the orbit closes into an ellipse. In the rotating frame the
-          particle runs backwards round an ellipse twice as long as it is wide. An azimuthal kick moves the guiding
-          centre outwards, where the shear carries it backwards. For the flat rotation curve κ = √2 Ω and the orbit does
-          not close.
-        </>
-      }
+      caption={`Units $G = M = 1$. The particle starts at $(1, 0)$ with the circular velocity plus a kick of $u_0$ outwards and $v_0$ along the orbit. Drag the orange arrow tip in the left panel to set the kick (drawn ${ARROW} times its length). Left: the orbit in the inertial frame, with the circle $r = 1$ (grey). Right: the same motion in the frame rotating with the circular orbit, with $\\xi = r - 1$ and $\\eta = \\phi - t$ (arc length along $r = 1$), on equal axes; the dashed ink curve is Hill's linear solution. For a point mass $\\kappa = \\Omega$, so the radial oscillation takes exactly one orbit, the azimuth swept between pericentres is 360° and the orbit closes into an ellipse. In the rotating frame the particle runs backwards round an ellipse twice as long as it is wide. An azimuthal kick moves the guiding centre outwards, where the shear carries it backwards. For the flat rotation curve $\\kappa = \\sqrt{2}\\,\\Omega$ and the orbit does not close.`}
     >
       <div className="flex flex-col gap-3">
         <div className="grid items-start gap-3 md:grid-cols-[1fr_1.3fr]">

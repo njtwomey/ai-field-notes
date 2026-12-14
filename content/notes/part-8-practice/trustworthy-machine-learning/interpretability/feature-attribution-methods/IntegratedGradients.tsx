@@ -58,7 +58,7 @@ export function IntegratedGradients() {
   const delta = f(x1, x2) - f(b1, b2)
 
   const surface = useMemo(
-    () => heatmap(GRID, { x: AXIS, y: AXIS, ramp: palette.sequential, range: [0, 1], label: 'f(x)' }),
+    () => heatmap(GRID, { x: AXIS, y: AXIS, ramp: palette.sequential, range: [0, 1], label: '$f(\\mathbf{x})$' }),
     [],
   )
   const build = useCallback(
@@ -72,8 +72,8 @@ export function IntegratedGradients() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [LO, HI] },
-          y: { label: 'x₂', limits: [LO, HI] },
+          x: { label: '$x_1$', limits: [LO, HI] },
+          y: { label: '$x_2$', limits: [LO, HI] },
         },
       ),
     [surface, b1, b2, x1, x2, ig, t],
@@ -85,11 +85,11 @@ export function IntegratedGradients() {
       height="auto"
       title="Integrated gradients on a two-feature model"
       purpose="Drag the input and the baseline and change the number of Riemann steps to see how integrated gradients split the change in output between the two features."
-      caption="The background is the model output f(x) = σ(2x₁ + x₂ + 1.5x₁x₂ − 1). Drag the input and the baseline. Integrated gradients average the gradient at the Riemann points along the straight path and multiply by the displacement. Their sum approaches f(x) − f(baseline) as the number of steps grows. Gradient × (x − baseline) uses only the gradient at the input, so it misses most of the change when the input sits where the sigmoid has flattened."
+      caption="The background is the model output $f(\mathbf{x}) = \sigma(2x_1 + x_2 + 1.5x_1x_2 - 1)$. Drag the input (ink) and the baseline $\mathbf{x}'$ (grey). Integrated gradients average the gradient at the Riemann points (orange) along the straight path (blue) and multiply by the displacement. Their sum approaches $f(\mathbf{x}) - f(\mathbf{x}')$ as the number of steps $m$ grows. Gradient $\times\, (\mathbf{x} - \mathbf{x}')$ uses only the gradient at the input, so it misses most of the change when the input sits where the sigmoid has flattened."
       controls={
         <>
           <NumberField
-            label="Riemann steps m"
+            label="Riemann steps $m$"
             value={steps}
             onChange={(v) => set({ steps: v })}
             min={1}
@@ -97,10 +97,24 @@ export function IntegratedGradients() {
             step={1}
             integer
           />
-          <NumberField label="input x₁" value={x1} onChange={(v) => set({ x1: v })} min={LO} max={HI} step={STEP} />
-          <NumberField label="input x₂" value={x2} onChange={(v) => set({ x2: v })} min={LO} max={HI} step={STEP} />
-          <NumberField label="baseline x′₁" value={b1} onChange={(v) => set({ b1: v })} min={LO} max={HI} step={STEP} />
-          <NumberField label="baseline x′₂" value={b2} onChange={(v) => set({ b2: v })} min={LO} max={HI} step={STEP} />
+          <NumberField label="input $x_1$" value={x1} onChange={(v) => set({ x1: v })} min={LO} max={HI} step={STEP} />
+          <NumberField label="input $x_2$" value={x2} onChange={(v) => set({ x2: v })} min={LO} max={HI} step={STEP} />
+          <NumberField
+            label="baseline $x'_1$"
+            value={b1}
+            onChange={(v) => set({ b1: v })}
+            min={LO}
+            max={HI}
+            step={STEP}
+          />
+          <NumberField
+            label="baseline $x'_2$"
+            value={b2}
+            onChange={(v) => set({ b2: v })}
+            min={LO}
+            max={HI}
+            step={STEP}
+          />
         </>
       }
       readouts={[

@@ -96,8 +96,8 @@ export function FlashAttentionTiling() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'key index j', limits: [-0.5, FT - 0.5] },
-          y: { label: 'query index i', limits: [-0.5, FT - 0.5], inverse: true },
+          x: { label: 'key index $j$', limits: [-0.5, FT - 0.5] },
+          y: { label: 'query index $i$', limits: [-0.5, FT - 0.5], inverse: true },
         },
       )
     },
@@ -126,7 +126,7 @@ export function FlashAttentionTiling() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'query index i', limits: [-0.6, FT - 0.4] },
+          x: { label: 'query index $i$', limits: [-0.6, FT - 0.4] },
           y: { label: '$|a_i/\\ell_i - \\text{exact output}|$', scale: 'log', limits: [FLOOR, 10] },
         },
       )
@@ -179,7 +179,7 @@ export function FlashAttentionTiling() {
         },
         { label: 'max error so far', value: worst > 0 ? worst.toExponential(2) : '0.00' },
       ]}
-      caption="Step through the FlashAttention execution. Left: The $N \times N$ attention score grid coloured by the step number at which each block is loaded and merged into SRAM (unshaded tiles have not yet been evaluated; lower right triangle is omitted when causal masking is active). The outline highlights the current block. Right: The absolute discrepancy between the online accumulator ratio $a_i / \ell_i$ and standard scaled dot-product attention. Each query row drops to machine precision once its final block has been processed."
+      caption="Step through the FlashAttention execution. Left: The $N \times N$ attention score grid coloured by the step number at which each block is loaded and merged into SRAM (unshaded tiles have not yet been evaluated; the upper right triangle, keys after their query, is omitted when causal masking is active). The ink outline highlights the current block. Right: The absolute discrepancy between the online accumulator ratio $a_i / \ell_i$ and standard scaled dot-product attention. Each query row drops to machine precision once its final block has been processed."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildTiles} />

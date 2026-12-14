@@ -123,7 +123,18 @@ export function RankingLossLab({
     (fig: Figure) =>
       cartesian(
         // Columns, not a weighted histogram: a negative push hangs below zero.
-        [columns([{ x: RANKS, height: push, width: 0.8, name: '−∂L/∂s at each rank', colour: t.tab2, opacity: 1 }])],
+        [
+          columns([
+            {
+              x: RANKS,
+              height: push,
+              width: 0.8,
+              name: '$-\\partial L / \\partial s$ at each rank',
+              colour: t.tab2,
+              opacity: 1,
+            },
+          ]),
+        ],
         {
           figure: fig,
           x: { label: 'rank position (1 = top)', limits: RANK_RANGE, format: whole },
@@ -138,7 +149,7 @@ export function RankingLossLab({
       width="fill"
       height="auto"
       title="Where each ranking loss pushes the scores"
-      caption="Six items for one user or query, with relevance labels shown by colour (blue 0, orange 1, green 2, amber 3). Drag any item's score up or down. The arrows show −∂L/∂s for the chosen loss, the direction one gradient step moves each score, scaled so the longest arrow is one unit. The lower panel shows the same push by rank position, top first. Pointwise losses push every item towards its own label, wherever it is ranked. Pairwise losses push each misordered pair apart. Listwise losses and LambdaRank concentrate the push near the top of the list, where the ranking metrics are decided."
+      caption="Six items for one user or query, with relevance labels shown by colour (blue 0, orange 1, green 2, amber 3). Drag any item's score up or down. The ink arrows show $-\partial L / \partial s$ for the chosen loss, the direction one gradient step moves each score, scaled so the longest arrow is one unit. The lower panel shows the same push by rank position, top first. Pointwise losses push every item towards its own label, wherever it is ranked. Pairwise losses push each misordered pair apart. Listwise losses and LambdaRank concentrate the push near the top of the list, where the ranking metrics are decided."
       controls={
         <>
           <Select label="loss" width="auto" value={loss} options={lossOptions} onChange={(v) => set({ loss: v })} />

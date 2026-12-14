@@ -87,13 +87,13 @@ export function NegativeSubsamplingCalibration() {
             { name: 'true click probability', x: GRID, y: logistic(intercept, SLOPE, GRID), colour: t.fg },
             { name: 'fit on subsampled data', x: GRID, y: rawCurve, colour: t.tab0 },
             {
-              name: 'recalibrated q / (q + (1 − q)/w)',
+              name: 'recalibrated $q / (q + (1 - q)/w)$',
               x: GRID,
               y: rawCurve.map((q) => recalibrate(q, keep)),
               colour: t.tab1,
             },
             {
-              name: 'refit with negatives weighted 1/w',
+              name: 'refit with negatives weighted $1/w$',
               x: GRID,
               y: logistic(weighted[0], weighted[1], GRID),
               colour: t.tab2,
@@ -103,8 +103,8 @@ export function NegativeSubsamplingCalibration() {
         ],
         {
           figure: fig,
-          x: { label: 'feature x', limits: X_RANGE },
-          y: { label: 'P(click | x)', limits: Y_RANGE, scale: 'log' },
+          x: { label: 'feature $x$', limits: X_RANGE },
+          y: { label: '$P(\\text{click} \\mid x)$', limits: Y_RANGE, scale: 'log' },
         },
       )
     },
@@ -119,7 +119,7 @@ export function NegativeSubsamplingCalibration() {
       controls={
         <>
           <NumberField
-            label="fraction of non-clicks kept, w"
+            label="fraction of non-clicks kept, $w$"
             value={keep}
             onChange={(v) => set({ keep: v })}
             min={0.01}
@@ -141,7 +141,7 @@ export function NegativeSubsamplingCalibration() {
           value: `${(raw[0] - weighted[0]).toFixed(2)} (−ln w = ${(-Math.log(keep)).toFixed(2)})`,
         },
       ]}
-      caption="Twenty thousand simulated impressions with one feature x and a known logistic click model (ink). A logistic regression is fit to every click and a fraction w of the non-clicks. Its predictions are too high by a factor of about 1/w in the odds. The recalibration formula maps them back onto the true curve without refitting. Refitting with each kept non-click weighted by 1/w also recovers the curve, but its estimate is noisier at small w. The y-axis is logarithmic."
+      caption="Twenty thousand simulated impressions with one feature $x$ and a known logistic click model (ink). A logistic regression is fit to every click and a fraction $w$ of the non-clicks (blue). Its predictions are too high by a factor of about $1/w$ in the odds. The recalibration formula (orange) maps them back onto the true curve without refitting. Refitting with each kept non-click weighted by $1/w$ (dashed green) also recovers the curve, but its estimate is noisier at small $w$. The y-axis is logarithmic."
     >
       <ResponsiveChart aspect={720 / 320} narrowAspect={1.3} build={build} />
     </FigureFrame>

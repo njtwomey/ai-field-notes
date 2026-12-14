@@ -111,7 +111,7 @@ export function PostProcessing() {
       height="auto"
       title="Equalised odds by post-processing"
       purpose="Choose a target (FPR, TPR) pair and see the randomised thresholds that give both groups that operating point."
-      caption="Scores in each group are binormal with separation d, and group B's scores run 0.5 lower than group A's. A randomised threshold rule can reach any (FPR, TPR) pair between the diagonal and its group's ROC curve, so both groups can share an operating point only below the dashed ink edge, the lower of the two curves. Drag the common operating point (or use the sliders); it is kept inside the shared region. The readout gives, per group, the threshold τ and the probability λ of applying it; otherwise the rule predicts positive at random with probability equal to the target FPR. The ink dot is the linear-program optimum for accuracy with equal group sizes."
+      caption="Scores in each group are binormal with separation $d$, and group B's scores run 0.5 lower than group A's. A randomised threshold rule can reach any (FPR, TPR) pair between the diagonal and its group's ROC curve, so both groups can share an operating point only below the dashed ink edge, the lower of the two curves. Drag the common operating point (or use the sliders); it is kept inside the shared region. The readout gives, per group, the threshold $\tau$ and the probability $\lambda$ of applying it; otherwise the rule predicts positive at random with probability equal to the target FPR. The ink dot is the linear-program optimum for accuracy with equal group sizes."
       controls={
         <>
           {field('dA', 'separation d, group A', 0.3, 3.5, 0.1)}

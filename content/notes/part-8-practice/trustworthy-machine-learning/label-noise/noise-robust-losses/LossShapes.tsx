@@ -40,7 +40,7 @@ export function LossShapes() {
     return [
       { name: 'cross-entropy', x: P, y: P.map(f.ce), colour: t.tab0 },
       { name: 'MAE', x: P, y: P.map(f.mae), colour: t.tab1 },
-      { name: `GCE, q = ${formatNumber(q)}`, x: P, y: P.map(f.gce), colour: t.tab2 },
+      { name: `GCE, $q$ = ${formatNumber(q)}`, x: P, y: P.map(f.gce), colour: t.tab2 },
     ]
   }, [view, q, t])
 
@@ -48,7 +48,7 @@ export function LossShapes() {
     (fig: Figure) =>
       cartesian([lines(series)], {
         figure: fig,
-        x: { label: 'probability of the observed label, p', limits: [0, 1] },
+        x: { label: 'probability of the observed label, $p$', limits: [0, 1] },
         y: { label: view === 'loss' ? 'loss' : 'weight on −∇p', limits: [0, view === 'loss' ? 5 : 25] },
       }),
     [series, view],
@@ -60,19 +60,26 @@ export function LossShapes() {
       height="auto"
       title="How much a doubtful label pulls"
       purpose="Compare how cross-entropy, mean absolute error and generalised cross-entropy weight an example whose observed label the model doubts."
-      caption="The horizontal axis is the probability p the model gives to the observed label. A mislabelled example that the model fits well under its true class has small p. Cross-entropy's loss and gradient weight 1/p grow without bound there, so such examples dominate training. MAE weights every example equally and generalised cross-entropy (GCE) weights by p to the power q − 1, between the two. Drag the vertical line to read off values at one p."
+      caption="The horizontal axis is the probability $p$ the model gives to the observed label. A mislabelled example that the model fits well under its true class has small $p$. Cross-entropy's loss and gradient weight $1/p$ grow without bound there, so such examples dominate training. MAE weights every example equally and generalised cross-entropy (GCE) weights by $p^{q-1}$, between the two. Drag the vertical line to read off values at one $p$."
       controls={
         <>
           <Choice label="show" value={view} options={VIEW} onChange={(v) => set({ view: v })} />
           <NumberField
-            label="GCE exponent q"
+            label="GCE exponent $q$"
             value={q}
             onChange={(v) => set({ q: v })}
             min={0.05}
             max={1}
             step={0.05}
           />
-          <NumberField label="p for readout" value={p} onChange={(v) => set({ p: v })} min={0.01} max={1} step={0.01} />
+          <NumberField
+            label="$p$ for readout"
+            value={p}
+            onChange={(v) => set({ p: v })}
+            min={0.01}
+            max={1}
+            step={0.01}
+          />
         </>
       }
       readouts={[

@@ -19,7 +19,7 @@ const DEVICE_GB = 80
 
 /** Bytes per parameter on one device for mixed-precision Adam (2 + 2 + 12) under each ZeRO stage, with N devices. */
 const STAGES = [
-  { name: 'data parallel (16Ψ)', bytes: () => 16 },
+  { name: 'data parallel ($16\\Psi$)', bytes: () => 16 },
   { name: 'stage 1: optimiser states', bytes: (n: number) => 4 + 12 / n },
   { name: 'stage 2: + gradients', bytes: (n: number) => 2 + 14 / n },
   { name: 'stage 3: + parameters', bytes: (n: number) => 16 / n },
@@ -58,7 +58,7 @@ export function ZeroMemory() {
         ],
         {
           figure: fig,
-          x: { label: 'data-parallel devices N', limits: [1, MAX_N] },
+          x: { label: 'data-parallel devices $N$', limits: [1, MAX_N] },
           y: { label: 'GB per device', scale: 'log', limits: memoryRange },
         },
       ),
@@ -76,7 +76,7 @@ export function ZeroMemory() {
       controls={
         <>
           <NumberField
-            label="parameters Ψ (billions)"
+            label="parameters $\Psi$ (billions)"
             value={values.billions}
             onChange={(v) => set({ billions: v })}
             min={0.5}
@@ -84,7 +84,7 @@ export function ZeroMemory() {
             step={0.5}
           />
           <NumberField
-            label="data-parallel devices N"
+            label="data-parallel devices $N$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={1}
@@ -100,7 +100,7 @@ export function ZeroMemory() {
         { label: 'stage 2', value: at(2) },
         { label: 'stage 3', value: at(3) },
       ]}
-      caption="Mixed-precision Adam keeps 16 bytes per parameter: 2 for 16-bit weights, 2 for 16-bit gradients and 12 for the 32-bit master weights and two moments. Each ZeRO stage shards one more of these across the N data-parallel devices. Only stage 3 keeps falling as 1/N. Activations are not included. Drag the vertical line to change N."
+      caption="Mixed-precision Adam keeps 16 bytes per parameter: 2 for 16-bit weights, 2 for 16-bit gradients and 12 for the 32-bit master weights and two moments. Each ZeRO stage shards one more of these across the $N$ data-parallel devices. Only stage 3 keeps falling as $1/N$. Activations are not included. Drag the vertical line to change $N$."
     >
       <ResponsiveChart
         aspect={720 / 320}

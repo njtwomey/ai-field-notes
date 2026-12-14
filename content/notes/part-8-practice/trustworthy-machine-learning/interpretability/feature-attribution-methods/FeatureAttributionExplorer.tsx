@@ -16,7 +16,7 @@ const BAR_EDGES = BAR_INDICES.flatMap((k) => [k - 0.3, k + 0.3])
 const SAMPLES = Array.from({ length: 8 }, (_, i) => ({ value: i, label: `Sample point #${i + 1}` }))
 
 const METHODS: { value: Method; label: string }[] = [
-  { value: 'exactshap', label: 'Exact Shapley (all 2⁶ coalitions)' },
+  { value: 'exactshap', label: 'Exact Shapley (all $2^6$ coalitions)' },
   { value: 'kernelshap', label: 'KernelSHAP (sampled linear surrogate)' },
   { value: 'lime', label: 'LIME (local exponential kernel surrogate)' },
 ]
@@ -126,10 +126,10 @@ export function FeatureAttributionExplorer() {
     (fig: Figure) =>
       cartesian([histogram(BAR_INDICES, { bins: BAR_EDGES, weights: attributions, colour: t.tab0, opacity: 1 })], {
         figure: fig,
-        title: `Local attribution φ for sample #${sampleIdx + 1}`,
+        title: `Local attribution $\\phi$ for sample #${sampleIdx + 1}`,
         legend: false,
         x: { label: 'Feature Index (0 to 5)', limits: [-0.5, 5.5] },
-        y: { label: 'Attribution φⱼ', limits: [-0.4, 0.4] },
+        y: { label: 'attribution $\\phi_j$', limits: [-0.4, 0.4] },
       }),
     [attributions, sampleIdx, t],
   )
@@ -152,7 +152,7 @@ export function FeatureAttributionExplorer() {
       title="Feature Attribution: Exact Shapley, KernelSHAP & LIME"
       purpose="Compare local feature attribution fidelity, non-linear feature interaction capture, and sampling variance across Shapley and surrogate methods."
       caption={
-        'Interactive Feature Attribution comparison (Lundberg et al., 2020; Ribeiro et al., 2016). Features x₁ and x₂ have direct main effects, x₃ and x₄ interact nonlinearly (x₃ · x₄), while x₅ and x₆ are pure noise features. Exact Shapley and KernelSHAP cleanly identify the true signal features and assign minimal attribution to noise, satisfying exact completeness (Σ φⱼ = f(x) - E[f(x)]).'
+        'Interactive Feature Attribution comparison (Lundberg et al., 2020; Ribeiro et al., 2016). Features $x_1$ and $x_2$ have direct main effects, $x_3$ and $x_4$ interact nonlinearly ($x_3 x_4$), while $x_5$ and $x_6$ are pure noise features. Exact Shapley and KernelSHAP identify the true signal features and assign little attribution to noise, satisfying completeness ($\\sum_j \\phi_j = f(\\mathbf{x}) - \\mathbb{E}[f(\\mathbf{x})]$).'
       }
       controls={
         <>

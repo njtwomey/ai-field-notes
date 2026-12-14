@@ -165,7 +165,7 @@ export function TcnForecast() {
       controls={
         <>
           <NumberField
-            label="kernel size k"
+            label="kernel size $k$"
             value={kernel}
             onChange={(v) => set({ kernel: v })}
             min={2}
@@ -175,7 +175,7 @@ export function TcnForecast() {
             ladder={[2, 3]}
           />
           <NumberField
-            label="residual blocks n"
+            label="residual blocks $n$"
             value={blocks}
             onChange={(v) => set({ blocks: v })}
             min={1}

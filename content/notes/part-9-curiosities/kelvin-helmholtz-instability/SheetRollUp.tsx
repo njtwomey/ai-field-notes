@@ -194,7 +194,7 @@ export function SheetRollUp() {
           </div>
         </div>
       }
-      caption="One period of a vortex sheet carrying unit circulation, discretised by $N$ blobs (dots) and started on the growing mode with amplitude $\varepsilon$. The flow above the sheet moves left at ½ and the flow below moves right at ½. Play the time: the wave grows, steepens and rolls up into a spiral around $x = 1/2$. The lower chart compares the measured amplitude (half the height of the sheet) with the linear law $\varepsilon e^{\sigma t}$. Set $\delta$ to 0 for Rosenhead's point vortices: the shortest waves then grow fastest, they amplify rounding errors, and the sheet turns ragged by about $t = 0.3$. Larger $\delta$ slows the roll-up and gives fewer, fatter turns."
+      caption="One period of a vortex sheet carrying unit circulation, discretised by $N$ blobs (dots) and started on the growing mode with amplitude $\varepsilon$. The flow above the sheet moves left at $1/2$ and the flow below moves right at $1/2$. Play the time: the wave grows, steepens and rolls up into a spiral around $x = 1/2$. The lower chart compares the measured amplitude (half the height of the sheet) with the linear law $\varepsilon e^{\sigma t}$. Set $\delta$ to 0 for Rosenhead's point vortices: the shortest waves then grow fastest, they amplify rounding errors, and the sheet turns ragged by about $t = 0.3$. Larger $\delta$ slows the roll-up and gives fewer, fatter turns."
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={buildSheet} />

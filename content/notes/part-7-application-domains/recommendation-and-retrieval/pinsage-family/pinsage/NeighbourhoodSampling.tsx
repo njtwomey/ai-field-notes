@@ -123,7 +123,7 @@ export function NeighbourhoodSampling() {
             integer
           />
           <NumberField
-            label="neighbourhood size T"
+            label="neighbourhood size $T$"
             value={T}
             onChange={(v) => set({ top: v })}
             min={1}

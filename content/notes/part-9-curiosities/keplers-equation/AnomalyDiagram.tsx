@@ -93,8 +93,8 @@ export function AnomalyDiagram() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x / a', limits: [-1.25, 1.25] },
-          y: { label: 'y / a', limits: [-1.25, 1.25] },
+          x: { label: '$x / a$', limits: [-1.25, 1.25] },
+          y: { label: '$y / a$', limits: [-1.25, 1.25] },
         },
       ),
     [swept, ellipse, construction, focus, P, Q, mean, e, tk],
@@ -118,7 +118,7 @@ export function AnomalyDiagram() {
       controls={
         <div className="flex w-full flex-col gap-3">
           <NumberField
-            label="eccentricity e"
+            label="eccentricity $e$"
             value={e}
             onChange={(v) => set({ e: v })}
             min={0}
@@ -131,7 +131,7 @@ export function AnomalyDiagram() {
           </div>
         </div>
       }
-      caption="An ellipse with semi-major axis a = 1 and eccentricity e, its auxiliary circle (dashed) and the attracting mass at the focus F. Play to move time on; the mean point M runs round the circle at a constant rate, and dragging it sets the time. The eccentric point Q is on the circle directly above or below the body P. The true anomaly ν is the angle at the focus from pericentre (the right end of the major axis) to P. The shaded area swept from F grows in proportion to time, so its share of the ellipse equals M/2π, which is Kepler's equation."
+      caption="An ellipse with semi-major axis $a = 1$ and eccentricity $e$, its auxiliary circle (dashed) and the attracting mass at the focus F. Play to move time on; the mean point M runs round the circle at a constant rate, and dragging it sets the time. The eccentric point Q (orange) is on the circle directly above or below the body P (blue). The true anomaly $\nu$ is the angle at the focus from pericentre (the right end of the major axis) to P. The shaded area swept from F grows in proportion to time, so its share of the ellipse equals $M/2\pi$, which is Kepler's equation."
     >
       <div className="flex flex-col gap-3">
         <div className="mx-auto w-full max-w-xl">

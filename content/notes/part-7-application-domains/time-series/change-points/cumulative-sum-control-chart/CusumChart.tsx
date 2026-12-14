@@ -74,7 +74,7 @@ export function CusumChart() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'n', limits: [1, T] }, y: { label: 'xₙ', limits: yRange } },
+        { figure: fig, x: { label: '$n$', limits: [1, T] }, y: { label: '$x_n$', limits: yRange } },
       ),
     [r, t, shiftAt, delta, yRange],
   )
@@ -82,12 +82,12 @@ export function CusumChart() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'CUSUM statistic Sₙ', x: TIMES, y: r.s, colour: t.tab1, width: 2 }]),
+          lines([{ name: 'CUSUM statistic $S_n$', x: TIMES, y: r.s, colour: t.tab1, width: 2 }]),
           ...(alarmAt === null
             ? []
             : [points([{ name: 'alarm', x: [alarmAt], y: [r.s[alarmAt - 1]], colour: t.fg, size: 9 }])]),
         ],
-        { figure: fig, x: { label: 'n', limits: [1, T] }, y: { label: 'Sₙ', limits: [0, Math.ceil(top)] } },
+        { figure: fig, x: { label: '$n$', limits: [1, T] }, y: { label: '$S_n$', limits: [0, Math.ceil(top)] } },
       ),
     [r, t, alarmAt, top],
   )
@@ -97,7 +97,7 @@ export function CusumChart() {
       width="fill"
       height="auto"
       title="CUSUM on a mean shift"
-      caption="Top: a stream whose mean jumps from 0 to δ at the dashed step. Bottom: the one-sided CUSUM statistic Sₙ = max(0, Sₙ₋₁ + xₙ − δ/2). Before the shift it hovers near zero, pulled down by the −δ/2 drift; after it, it climbs at about δ/2 per step. Drag the threshold h: a lower h detects the shift sooner but raises false alarms before it, as the average run lengths in the readout show."
+      caption="Top: a stream whose mean jumps from 0 to $\delta$ at the dashed step. Bottom: the one-sided CUSUM statistic $S_n = \max(0, S_{n-1} + x_n - \delta/2)$. Before the shift it hovers near zero, pulled down by the $-\delta/2$ drift; after it, it climbs at about $\delta/2$ per step. Drag the threshold $h$: a lower $h$ detects the shift sooner but raises false alarms before it, as the average run lengths in the readout show."
       controls={
         <>
           <NumberField
@@ -110,14 +110,14 @@ export function CusumChart() {
             integer
           />
           <NumberField
-            label="shift size δ (in σ)"
+            label="shift size $\delta$ (in $\sigma$)"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0.25}
             max={3}
             step={0.05}
           />
-          <NumberField label="threshold h" value={h} onChange={(v) => set({ h: v })} min={0.5} max={15} step={0.1} />
+          <NumberField label="threshold $h$" value={h} onChange={(v) => set({ h: v })} min={0.5} max={15} step={0.1} />
           <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={40} step={1} integer />
         </>
       }

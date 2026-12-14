@@ -234,7 +234,7 @@ export function DtwAlignmentExplorer() {
         { label: 'LB_Kim', value: fmt(lbKim(x, yv)) },
         { label: 'Optimal path length', value: String(result.path.length) },
       ]}
-      caption="Left: $\log_{10}(1 + D)$ accumulated cost table, constrained within the Sakoe–Chiba band $|i - j| \le w$, and the optimal warping path. Right: original series $x$ (top) and nonlinearly warped series $y$ (offset downwards) joined by alignment segments, alongside $y$'s envelope used by LB_Keogh."
+      caption="Left: the accumulated cost table $\log_{10}(1 + D)$, constrained within the Sakoe–Chiba band $|i - j| \le w$ (dashed ink edges). Play to fill the table one row at a time; once it is full the optimal warping path (blue) appears. Right: the original series $x$ (top) and the nonlinearly warped series $y$ (offset downwards), with $y$'s envelope (dashed grey) used by LB_Keogh; when the table is full, ink segments join aligned points."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={buildTable} />

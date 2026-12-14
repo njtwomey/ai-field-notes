@@ -84,7 +84,7 @@ export function DistillationDiagram() {
       exportFormats={[]}
       title="The distillation loss"
       purpose="Trace how the teacher's and the student's logits combine into the distillation loss."
-      caption="The teacher and the student see the same input. Both sets of logits are softened by the temperature T; the soft term compares the teacher's softened distribution p(T) with the student's q(T). The hard term compares the student's ordinary softmax q(1) with the true label. Only the student's weights are trained, and it runs at T = 1 when deployed."
+      caption="The teacher and the student see the same input. Both sets of logits are softened by the temperature $T$; the soft term compares the teacher's softened distribution $\mathbf{p}(T)$ with the student's $\mathbf{q}(T)$. The hard term compares the student's ordinary softmax $\mathbf{q}(1)$ with the true label. Only the student's weights are trained, and it runs at $T = 1$ when deployed."
     >
       <Diagram
         spec={spec}

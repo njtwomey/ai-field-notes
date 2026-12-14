@@ -60,7 +60,7 @@ export function OverconfidenceLab() {
         [
           lines([
             {
-              name: 'calibrated, q = p',
+              name: 'calibrated, $q = p$',
               x: LOG_P,
               y: curves.ps,
               colour: tk.muted,
@@ -68,12 +68,12 @@ export function OverconfidenceLab() {
               opacity: 0.7,
               dash: 'dashed',
             },
-            { name: 'BCE (t = 0)', x: LOG_P, y: curves.bce, colour: tk.tab0 },
+            { name: 'BCE ($t = 0$)', x: LOG_P, y: curves.bce, colour: tk.tab0 },
             { name: 'gBCE', x: LOG_P, y: curves.gbce, colour: tk.tab1 },
           ]),
           points([
             {
-              name: 'at p',
+              name: 'at $p$',
               x: [logP, logP],
               y: [predicted(p, alpha, 1), predicted(p, alpha, beta)],
               colour: tk.fg,
@@ -85,8 +85,8 @@ export function OverconfidenceLab() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ true probability p', limits: X_RANGE },
-          y: { label: 'predicted probability q', limits: Y_RANGE },
+          x: { label: '$\\log_{10}$ true probability $p$', limits: X_RANGE },
+          y: { label: 'predicted probability $q$', limits: Y_RANGE },
         },
       ),
     [curves, logP, p, alpha, beta, logAlpha, tk],
@@ -100,7 +100,7 @@ export function OverconfidenceLab() {
       controls={
         <>
           <NumberField
-            label="catalogue size |I|"
+            label="catalogue size $|I|$"
             value={logN}
             onChange={(v) => set({ logN: v })}
             min={2}
@@ -110,7 +110,7 @@ export function OverconfidenceLab() {
             parse={parseVia(Math.log10)}
           />
           <NumberField
-            label="negatives per positive k"
+            label="negatives per positive $k$"
             value={logK}
             onChange={(v) => set({ logK: v })}
             min={0}
@@ -120,9 +120,9 @@ export function OverconfidenceLab() {
             format={(v) => String(2 ** v)}
             parse={parseVia((v) => Math.round(Math.log2(v)))}
           />
-          <NumberField label="calibration t" value={t} onChange={(v) => set({ t: v })} min={0} max={1} step={0.01} />
+          <NumberField label="calibration $t$" value={t} onChange={(v) => set({ t: v })} min={0} max={1} step={0.01} />
           <NumberField
-            label="true probability p"
+            label="true probability $p$"
             value={logP}
             onChange={(v) => set({ logP: v })}
             min={X_MIN}
@@ -141,7 +141,7 @@ export function OverconfidenceLab() {
         { label: 'Zipf Σq (BCE)', value: formatNumber(sums[0]) },
         { label: 'Zipf Σq (gBCE)', value: formatNumber(sums[1]) },
       ]}
-      caption="Each curve is the probability q that a model converges to for an item, against the item's true next-item probability p (log scale), when trained with binary cross-entropy on one positive and k negatives drawn uniformly from the other items. The sampling rate is α = k / (|I| − 1), marked by the thin vertical line. Plain BCE gives q = p / (p + α(1 − p)), which is close to 1 for every item with p well above α. gBCE raises the positive's sigmoid to the power β = 1 − t(1 − α); at t = 1 (β = α) the model is calibrated. Drag the vertical handle to move p. The Zipf readouts sum q over a catalogue whose true probabilities fall as 1/rank; a calibrated model sums to 1."
+      caption="Each curve is the probability $q$ that a model converges to for an item, against the item's true next-item probability $p$ (log scale), when trained with binary cross-entropy on one positive and $k$ negatives drawn uniformly from the other items. The sampling rate is $\alpha = k / (|I| - 1)$, marked by the thin ink vertical line. Plain BCE (blue) gives $q = p / (p + \alpha(1 - p))$, which is close to 1 for every item with $p$ well above $\alpha$. gBCE (orange) raises the positive's sigmoid to the power $\beta = 1 - t(1 - \alpha)$; at $t = 1$ ($\beta = \alpha$) the model is calibrated and its curve meets the dashed grey diagonal $q = p$. Drag the vertical handle to move $p$; ink diamonds mark both models' $q$ there. The Zipf readouts sum $q$ over a catalogue whose true probabilities fall as $1/\text{rank}$; a calibrated model sums to 1."
     >
       <ResponsiveChart
         aspect={720 / 280}

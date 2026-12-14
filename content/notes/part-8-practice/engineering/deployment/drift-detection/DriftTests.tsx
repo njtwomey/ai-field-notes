@@ -66,7 +66,7 @@ export function DriftTests() {
       controls={
         <>
           <NumberField
-            label="mean shift μ"
+            label="mean shift $\mu$"
             value={values.shift}
             onChange={(v) => set({ shift: v })}
             min={-1}
@@ -74,7 +74,7 @@ export function DriftTests() {
             step={0.01}
           />
           <NumberField
-            label="scale σ"
+            label="scale $\sigma$"
             value={values.scale}
             onChange={(v) => set({ scale: v })}
             min={0.5}
@@ -82,7 +82,7 @@ export function DriftTests() {
             step={0.01}
           />
           <NumberField
-            label="window size n (each)"
+            label="window size $n$ (each)"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={50}
@@ -99,7 +99,7 @@ export function DriftTests() {
         { label: 'PSI (10 bins)', value: formatNumber(r.psi) },
         { label: 'PSI χ² p-value', value: formatNumber(r.pPsi) },
       ]}
-      caption="Empirical cdfs of a reference window drawn from N(0, 1) and a current window drawn from N(μ, σ²). The KS statistic D is the largest vertical gap, marked by the arrow. With large windows, both tests flag shifts too small to matter, while the PSI rule of thumb of 0.1 stays silent; with small windows, a real shift can pass unnoticed."
+      caption="Empirical cdfs of a reference window drawn from $\mathcal{N}(0, 1)$ (blue) and a current window drawn from $\mathcal{N}(\mu, \sigma^2)$ (orange). The KS statistic $D$ is the largest vertical gap, marked by the ink arrow. With large windows, both tests flag shifts too small to matter, while the PSI rule of thumb of 0.1 stays silent; with small windows, a real shift can pass unnoticed."
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.6} build={build} />
     </FigureFrame>

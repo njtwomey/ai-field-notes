@@ -34,11 +34,11 @@ export function SoftTargets() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Teacher probabilities at temperature T"
+      title="Teacher probabilities at temperature $T$"
       purpose="Raise the temperature to see the teacher's probabilities on the other classes appear."
       controls={
         <NumberField
-          label="temperature T"
+          label="temperature $T$"
           value={values.temp}
           onChange={(v) => set({ temp: v })}
           min={0.5}
@@ -53,7 +53,7 @@ export function SoftTargets() {
         { label: 'entropy', value: `${formatNumber(bits)} bits` },
         { label: 'soft-target gradient scale 1/T²', value: formatNumber(1 / values.temp ** 2) },
       ]}
-      caption="At T = 1 the teacher puts almost all probability on 7, and the student learns little beyond the hard label. Raising T divides every logit by T before the softmax, which reveals that this 7 resembles a 2 and a 1 far more than a 6. The largest class stays the same at every T."
+      caption="At $T = 1$ the teacher puts almost all probability on 7, and the student learns little beyond the hard label. Raising $T$ divides every logit by $T$ before the softmax, which reveals that this 7 resembles a 2 and a 1 far more than a 6. The largest class stays the same at every $T$."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.6} build={build} />
     </FigureFrame>

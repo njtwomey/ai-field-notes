@@ -128,8 +128,8 @@ export function TestParticle() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x (rotating frame)', limits: [-1.5, 1.5] },
-          y: { label: 'y', limits: [-1.5, 1.5] },
+          x: { label: '$x$ (rotating frame)', limits: [-1.5, 1.5] },
+          y: { label: '$y$', limits: [-1.5, 1.5] },
         },
       ),
     [mask, grid, c, settled.mu, lagrange, tx, ty, run, step, stale, tk],
@@ -141,12 +141,12 @@ export function TestParticle() {
       width="fill"
       height="auto"
       playback={playback}
-      caption={`A massless particle in the rotating frame of two masses with ratio μ (separation 1, G = 1, one orbit of the masses every 2π). Drag the start point; the start velocity is in the rotating frame. The particle is integrated by Dormand–Prince with the Coriolis terms. Shaded: the forbidden region 2Ω < C, bounded by the zero-velocity curve of the particle's Jacobi constant C, which the particle can touch only at rest. Started at rest at (0, 1), 30° from L4, it librates on a tadpole round L4. Started at rest at L3, (−1, 0), it traces a horseshoe that wraps round L4, L3 and L5 and turns back short of m₂.${run.failure ? ` The run ${run.failure}.` : ''}`}
+      caption={`A massless particle in the rotating frame of two masses with ratio $\\mu$ (separation 1, $G = 1$, one orbit of the masses every $2\\pi$). Drag the start point (blue); the start velocity is in the rotating frame. The particle is integrated by Dormand–Prince with the Coriolis terms. Shaded: the forbidden region $2\\Omega < C$, bounded by the zero-velocity curve (ink) of the particle's Jacobi constant $C$, which the particle can touch only at rest. Started at rest at (0, 1), 30° from L4, it librates on a tadpole round L4. Started at rest at L3, (−1, 0), it traces a horseshoe that wraps round L4, L3 and L5 and turns back short of $m_2$.${run.failure ? ` The run ${run.failure}.` : ''}`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="mass ratio μ"
+              label="mass ratio $\mu$"
               value={mu}
               onChange={(v) => set({ mu: v })}
               min={0.0001}
@@ -154,7 +154,7 @@ export function TestParticle() {
               step={0.0001}
             />
             <NumberField
-              label="start velocity ẋ (rotating frame)"
+              label="start velocity $\dot{x}$ (rotating frame)"
               value={vx0}
               onChange={(v) => set({ vx0: v })}
               min={-0.5}
@@ -162,7 +162,7 @@ export function TestParticle() {
               ladder={[-0.01, 0, 0.01]}
             />
             <NumberField
-              label="start velocity ẏ (rotating frame)"
+              label="start velocity $\dot{y}$ (rotating frame)"
               value={vy0}
               onChange={(v) => set({ vy0: v })}
               min={-0.5}
@@ -170,7 +170,7 @@ export function TestParticle() {
               ladder={[-0.01, 0, 0.01]}
             />
             <NumberField
-              label="end time t (2π per orbit of the masses)"
+              label="end time $t$ ($2\pi$ per orbit of the masses)"
               value={tEnd}
               onChange={(v) => set({ tEnd: v })}
               min={10}

@@ -19,14 +19,14 @@ import { asTensor, toFlat } from 'omai-engine/tensor'
 type Fn = 'sin' | 'square' | 'exp'
 
 const FUNCTIONS: Record<Fn, { g: (z: number) => number; dg: (z: number) => number; label: string }> = {
-  sin: { g: Math.sin, dg: Math.cos, label: 'g(z) = sin z' },
-  square: { g: (z) => z * z, dg: (z) => 2 * z, label: 'g(z) = z²' },
-  exp: { g: Math.exp, dg: Math.exp, label: 'g(z) = exp z' },
+  sin: { g: Math.sin, dg: Math.cos, label: '$g(z) = \\sin z$' },
+  square: { g: (z) => z * z, dg: (z) => 2 * z, label: '$g(z) = z^2$' },
+  exp: { g: Math.exp, dg: Math.exp, label: '$g(z) = \\exp z$' },
 }
 const FN_OPTIONS: { value: Fn; label: string }[] = [
-  { value: 'sin', label: 'sin z' },
-  { value: 'square', label: 'z²' },
-  { value: 'exp', label: 'exp z' },
+  { value: 'sin', label: '$\\sin z$' },
+  { value: 'square', label: '$z^2$' },
+  { value: 'exp', label: '$\\exp z$' },
 ]
 
 const GRID = 4001
@@ -108,7 +108,7 @@ export function UnscentedTransform() {
           lines([
             { name: FUNCTIONS[values.fn].label, x: zAxis, y: gz, colour: t.fg },
             {
-              name: 'tangent at μ (EKF)',
+              name: 'tangent at $\\mu$ (EKF)',
               x: zAxis,
               y: zAxis.map((z) => r.g(m) + r.dg(m) * (z - m)),
               colour: t.tab0,
@@ -117,7 +117,7 @@ export function UnscentedTransform() {
           ]),
           points([{ name: 'sigma points (UKF)', x: r.points, y: r.images, colour: t.tab1, size: 9 }]),
         ],
-        { figure: fig, x: { label: 'z', limits: zRange }, y: { label: 'g(z)', limits: gRange } },
+        { figure: fig, x: { label: '$z$', limits: zRange }, y: { label: '$g(z)$', limits: gRange } },
       ),
     [values.fn, zAxis, gz, r, m, t, zRange, gRange],
   )
@@ -143,7 +143,7 @@ export function UnscentedTransform() {
         [
           columns([
             {
-              name: 'true density of y',
+              name: 'true density of $y$',
               x: r.centres,
               height: r.density,
               width: r.width,
@@ -157,7 +157,7 @@ export function UnscentedTransform() {
             curve('Gaussian with the true moments', r.exact, t.tab2),
           ]),
         ],
-        { figure: fig, x: { label: 'y', limits: yRange }, y: { label: 'density', limits: [0, yMax] } },
+        { figure: fig, x: { label: '$y$', limits: yRange }, y: { label: 'density', limits: [0, yMax] } },
       )
     },
     [r, ys, peak, yMax, t, yRange],
@@ -175,7 +175,7 @@ export function UnscentedTransform() {
         <>
           <Choice label="function" value={values.fn} options={FN_OPTIONS} onChange={(v) => set({ fn: v })} />
           <NumberField
-            label="input mean μ"
+            label="input mean $\mu$"
             value={values.mu}
             onChange={(v) => set({ mu: v })}
             min={-2}
@@ -183,7 +183,7 @@ export function UnscentedTransform() {
             step={0.05}
           />
           <NumberField
-            label="input sd σ"
+            label="input sd $\sigma$"
             value={values.sigma}
             onChange={(v) => set({ sigma: v })}
             min={0.05}
@@ -197,7 +197,7 @@ export function UnscentedTransform() {
         { label: 'linearised', value: fmt(r.ekf) },
         { label: 'unscented', value: fmt(r.ut) },
       ]}
-      caption="Top: the function g, its tangent at the input mean (what the extended Kalman filter uses) and the three sigma points of the unscented transform. Bottom: the exact distribution of y = g(z) for z ~ N(μ, σ²), with three Gaussian approximations. At μ = π/2 the sine has zero slope, so linearisation reports no uncertainty at all, while the sigma points see the curvature. For g(z) = z² the unscented transform is exact."
+      caption="Top: the function $g$ (ink), its tangent at the input mean (dashed blue, what the extended Kalman filter uses) and the three sigma points of the unscented transform (orange). Bottom: the exact distribution of $y = g(z)$ for $z \sim \mathcal{N}(\mu, \sigma^2)$ (grey bars), with three Gaussian approximations. At $\mu = \pi/2$ the sine has zero slope, so linearisation reports no uncertainty at all, while the sigma points see the curvature. For $g(z) = z^2$ the unscented transform is exact."
     >
       <div className="space-y-4">
         <ResponsiveChart aspect={720 / 240} narrowAspect={1.8} build={buildTop} />

@@ -64,7 +64,7 @@ export function LeftDiscordFigure() {
             { name: 'abnormal beat', ...windows(r.x, r.twins, M), colour: tk.tab2, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time', limits: xRange }, y: { label: 'x', limits: yRange } },
+        { figure: fig, x: { label: 'time', limits: xRange }, y: { label: '$x$', limits: yRange } },
       ),
     [r, tk, xRange, yRange],
   )
@@ -88,7 +88,7 @@ export function LeftDiscordFigure() {
         ],
         {
           figure: fig,
-          x: { label: 'subsequence start i', limits: xRange },
+          x: { label: 'subsequence start $i$', limits: xRange },
           y: { label: 'distance', limits: [0, dRange[1]] },
         },
       ),
@@ -100,7 +100,7 @@ export function LeftDiscordFigure() {
       width="fill"
       height="auto"
       title="The left matrix profile catches twin anomalies"
-      caption={`Top: heartbeat-like beats in which the same abnormal beat occurs twice. Bottom: the matrix profile and the left matrix profile for m = ${M}, after a training prefix of ${PREFIX} samples. The two abnormal beats match each other, so the full matrix profile is low at both and its maximum falls elsewhere. The left matrix profile compares each subsequence only with earlier ones. The first abnormal beat has no earlier match, so the left profile peaks there. The second one matches the first and stays low: once an anomaly has been seen, a repeat of it is no longer new.`}
+      caption={`Top: heartbeat-like beats in which the same abnormal beat occurs twice. Bottom: the matrix profile and the left matrix profile for $m$ = ${M}, after a training prefix of ${PREFIX} samples. The two abnormal beats match each other, so the full matrix profile is low at both and its maximum falls elsewhere. The left matrix profile compares each subsequence only with earlier ones. The first abnormal beat has no earlier match, so the left profile peaks there. The second one matches the first and stays low: once an anomaly has been seen, a repeat of it is no longer new.`}
       controls={
         <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
       }

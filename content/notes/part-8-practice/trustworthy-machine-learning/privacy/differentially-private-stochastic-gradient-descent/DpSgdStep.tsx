@@ -80,7 +80,7 @@ export function DpSgdStep() {
       exportFormats={[]}
       title="One step of DP-SGD"
       purpose="Follow one DP-SGD step: sampling a lot, clipping each gradient, adding Gaussian noise and averaging."
-      caption="Each example joins the lot independently with probability q. Its gradient is computed on its own and clipped to norm at most C, which bounds how much any one example can move the sum. Gaussian noise with standard deviation σC is added to the sum, which is divided by the expected lot size L and used for an ordinary gradient step. The accountant turns q, σ and the number of steps T into the privacy guarantee (ε, δ)."
+      caption="Each example joins the lot independently with probability $q$. Its gradient is computed on its own and clipped to norm at most $C$, which bounds how much any one example can move the sum. Gaussian noise with standard deviation $\sigma C$ is added to the sum, which is divided by the expected lot size $L$ and used for an ordinary gradient step. The accountant turns $q$, $\sigma$ and the number of steps $T$ into the privacy guarantee $(\varepsilon, \delta)$."
     >
       <Diagram
         spec={spec}

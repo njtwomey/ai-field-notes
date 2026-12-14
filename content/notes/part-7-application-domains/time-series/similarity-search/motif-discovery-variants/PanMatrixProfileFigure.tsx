@@ -52,7 +52,7 @@ export function PanMatrixProfileFigure() {
         smooth: 'cells',
         ramp: [...palette.sequential].reverse(),
         range: [0, CAP],
-        label: 'P / 2√m',
+        label: '$P / 2\\sqrt{m}$',
       }),
     [r.z],
   )
@@ -67,7 +67,7 @@ export function PanMatrixProfileFigure() {
             { name: 'long pattern (length 72)', ...windows(r.x, r.long, 72), colour: tk.tab2, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: 'x', limits: yRange } },
+        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: '$x$', limits: yRange } },
       ),
     [r, tk, yRange],
   )
@@ -82,8 +82,8 @@ export function PanMatrixProfileFigure() {
         ],
         {
           figure: fig,
-          x: { label: 'subsequence start i', limits: [-0.5, N - 0.5] },
-          y: { label: 'length m', limits: [LENGTHS[0] - 2, LENGTHS[LENGTHS.length - 1] + 2] },
+          x: { label: 'subsequence start $i$', limits: [-0.5, N - 0.5] },
+          y: { label: 'length $m$', limits: [LENGTHS[0] - 2, LENGTHS[LENGTHS.length - 1] + 2] },
         },
       ),
     [surface, r.best, tk],
@@ -94,7 +94,7 @@ export function PanMatrixProfileFigure() {
       width="fill"
       height="auto"
       title="Motifs at every length"
-      caption="Top: smooth noise with a short sawtooth planted twice (length 20) and a long wave planted twice (length 72). Bottom: the pan matrix profile. Row m is the matrix profile for subsequence length m, divided by 2√m so that every row lies between 0 and 1 (values above 0.5 are drawn at 0.5, as are positions too late to start a subsequence of that length). Dark cells are subsequences with a close match at that length. Diamonds mark the top motif of each row. The sawtooth is darkest at short lengths; the long wave darkens only as m approaches its own length. A single fixed m would show only one of the two."
+      caption="Top: smooth noise with a short sawtooth planted twice (length 20) and a long wave planted twice (length 72). Bottom: the pan matrix profile. Row $m$ is the matrix profile for subsequence length $m$, divided by $2\sqrt{m}$ so that every row lies between 0 and 1 (values above 0.5 are drawn at 0.5, as are positions too late to start a subsequence of that length). Dark cells are subsequences with a close match at that length. Ink diamonds mark the top motif of each row. The sawtooth is darkest at short lengths; the long wave darkens only as $m$ approaches its own length. A single fixed $m$ would show only one of the two."
       controls={
         <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
       }
