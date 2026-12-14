@@ -105,45 +105,81 @@ MLX: software framework
 MP3: audio file format
 MRI: everyday medical term
 MS: Microsoft name prefix (MS MARCO, MS COCO, MS-Celeb)
+MV: two local senses (majority vote in weak-supervision tables, motion vectors and minority value in maths)
+NASA: government agency
+NC: licence and method-name suffix (CC-BY-NC, SMOTE-NC)
+NG: name suffix (RecSim NG)
+NIH: government agency (US National Institutes of Health)
+NIPS: conference name
 NIST: standards body
+NV: name prefix (NV-Embed)
 NVIDIA: company name
+NYC: place name
+OGC: standards body (Open Geospatial Consortium)
 ONNX: model file format
 OOM: computing term (out of memory)
 OR: logic word in capitals
+ORC: file format (Apache ORC)
+OS: computing term (operating system)
 PA: several local senses (posteroanterior, point adjustment, passive-aggressive)
+PER: two local senses (named-entity tag for persons, phone error rate)
 PI: several local senses (PI controller, probability of improvement, position interpolation)
+PLE: two local senses (piecewise linear embeddings, progressive layered extraction)
 PNG: file format
+POSIX: computing standard
 RAM: computing term
+REM: everyday term (REM sleep)
+RFC: internet standards documents (Request for Comments)
 RGB: colour model
 RNA: everyday science term
+RNG: two local senses (random number generator, relative neighbourhood graph)
+ROAR: two local senses (random online aggressive racing in SMAC, remove and retrain)
+ROI: two everyday senses (return on investment, region of interest)
+RP: two local senses (complexity class RP, random projection trees)
+RPC: computing term (remote procedure call)
+RR: name parts (RR intervals, RR Lyrae)
 SA: name parts (CC-BY-SA, SA-1B)
+SAS: two local senses (side-angle-side, synthetic accessibility score)
 SD: several local senses (standard deviation, subgroup discovery, sifting criterion)
+SDC: two local senses (statistical disclosure control, symmetric distance computation)
 SDK: computing term
 SEO: everyday web term
 SHA: hash function family
 SIMD: computing term
 SLA: service-level agreement, business term
+SNAP: two local senses (US food-assistance programme, Stanford network analysis library)
 SP: suffix in method names (L2-SP, SP-TAN)
+SPADE: two local senses (anomaly detection by patch distances, spatially-adaptive normalisation)
 SQL: computing term
+SR: two local senses (synonym replacement, SR-GNN)
+SSN: everyday term (US Social Security Number)
 ST: several local senses (ST segment, ST-MoE)
+STEM: everyday term (science, technology, engineering and mathematics) and a recommender model name
 TB: unit
+TC: two local senses (tumour core, temporary change)
 TFLOP: unit
 TIFF: file format
 TSV: file format
 TTL: computing term (time to live)
 UAD: local setting name and benchmark suffix (TSB-UAD)
 UC: University of California
+UCSD: university name
 UI: computing term
 UK: country
 URL: web term
 US: country
+USA: country
 USB: computing term
 USD: currency
 UTC: time standard
 UTF: text encoding
 UUID: computing term
 VL: name suffix (Qwen2-VL)
+VR: everyday term (virtual reality)
+VRAM: computing term (GPU memory)
+WARC: file format (Web ARChive)
 WARNING: callout keyword
+WWW: conference name (The Web Conference)
 XL: size suffix in names (PTB-XL)
 XML: file format
 XXL: size suffix in names (T5-XXL)
