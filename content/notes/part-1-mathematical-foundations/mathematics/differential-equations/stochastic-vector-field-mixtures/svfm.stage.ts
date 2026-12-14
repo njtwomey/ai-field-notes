@@ -7,8 +7,11 @@
  * transitions Ψ (eqs. 3 to 5), the component states moment-matched. The states are integrated by `odeSolver` (RK4, one
  * step per grid interval) with gradients through the steps, and the objective is the mixture density loss of the end
  * targets (eq. 10; the squared error for one component) plus 0.1 TLoss (eq. 8) or 0.1 VLoss (eq. 9) when chosen,
- * minimised by Adam (`adam` after `clipByGlobalNorm(1)`) on minibatches of 50. The trained model's mean paths (each
- * point follows its most probable component) are solved by Dormand–Prince (`solveIvp` RK45) for the animation.
+ * minimised by Adam (`adam` after `clipByGlobalNorm(1)`) on minibatches of 50. For the animation each point draws its
+ * component from π(t₀) (seeded), and under forward filtering draws the next one at each grid time from the row of Ψ for
+ * the component it is in, weighted by ψ; its path under that sequence of fields is solved by Dormand–Prince
+ * (`solveIvp` RK45). Taking the most probable component instead sends every point of a split down one branch, since
+ * the starts are nearly equal and so are their π(t₀).
  */
 import { valueAndGrad } from 'omai-engine/autodiff'
 import { odeSolver, solveIvp } from 'omai-engine/dynamics/ode'
@@ -347,44 +350,67 @@ export function trainSvfm(input: SvfmInput, progress: (fraction: number) => void
     if (step % 5 === 0) progress((0.9 * (step + 1)) / input.steps)
   }
 
-  // Mean paths: each point follows its most probable component, re-chosen after forward filtering at each grid time.
+  // Sampled paths: each point draws its component from π(t₀), and under forward filtering redraws it at each grid time
+  // from the filtered weights given the component it was in.
   const P = N
   const F = GRID * FRAMES_PER_INTERVAL
   const frameTimes = Array.from({ length: F + 1 }, (_, f) => f / F)
-  const argmaxRows = (w: number[]) =>
+  const draws = toFlat(uniform(foldIn(root, 2), [GRID + 1, P]))
+  const sampleRows = (w: number[], i: number) =>
     Array.from({ length: P }, (_, b) => {
-      let best = 0
-      for (let k = 1; k < K; k++) if ((w[b * K + k] ?? 0) > (w[b * K + best] ?? 0)) best = k
-      return best
+      const u = draws[i * P + b] ?? 0
+      let c = 0
+      for (let k = 0; k < K; k++) {
+        c += w[b * K + k] ?? 0
+        if (u < c) return k
+      }
+      return K - 1
     })
   let h = [...data.x]
   let pi = Array.from(toFlat(exp(model.prior(params, reshape(tensor(h), [P, 1])))))
   const weights = [...pi]
   const paths = [...h]
-  let comps = argmaxRows(pi)
+  let comps = sampleRows(pi, 0)
+  const filtering = input.selection === 'forward-filtering' && K > 1
+  const oneHot = (ks: number[]) => tensor(ks.map((k) => Array.from({ length: K }, (_, j) => (j === k ? 1 : 0)))) // [P, K]
+  // Forward filtering moves every component's state, as in training: [K, P, 1] after the update at each grid time.
+  let states = mul(ones([K, 1, 1]), reshape(tensor(h), [1, P, 1]))
+  let spread: Value = zeros([K, P])
+  let logW = log(maximum(reshape(tensor(pi), [P, K]), 1e-300))
   for (let i = 0; i < GRID; i++) {
-    const chosen = tensor(comps.map((k) => Array.from({ length: K }, (_, j) => (j === k ? 1 : 0)))) // [P, K]
-    // The realised field of each point: its component's output, picked by a one-hot sum over the K fields.
-    const rhs = (t: number, z: Value): Value => {
-      const all = model.field(params, t, mul(ones([K, 1, 1]), expandDims(reshape(z, [P, 1]), 0))) // [K, P, 1]
-      return sum(mul(transpose(reshape(all, [K, P]), [1, 0]), chosen), -1)
-    }
     const t0 = i / GRID
     const t1 = (i + 1) / GRID
     const ts = Array.from({ length: FRAMES_PER_INTERVAL + 1 }, (_, f) => t0 + (f * (t1 - t0)) / FRAMES_PER_INTERVAL)
-    const sol = solveIvp(rhs, [t0, t1], tensor(h), { method: 'RK45', rtol: 1e-4, atol: 1e-6, tEval: ts })
-    const ys = toArray(sol.y) as number[][]
-    for (let f = 1; f < ys.length; f++) paths.push(...(ys[f] ?? []))
-    h = ys[ys.length - 1] ?? h
-    if (input.selection === 'forward-filtering' && K > 1) {
-      // Every component taken to be at the point's state: ψ and Ψ evaluated on the path itself.
-      const states = mul(ones([K, 1, 1]), reshape(tensor(h), [1, P, 1]))
-      const logPi = log(maximum(reshape(tensor(pi), [P, K]), 1e-300))
-      const f = model.filter(params, t1, logPi, states, zeros([K, P]))
-      pi = Array.from(toFlat(exp(f.logW)))
-      comps = argmaxRows(pi)
+    if (!filtering) {
+      // Pick and stick: each point follows the field of the component it drew, from its own state.
+      const chosen = oneHot(comps)
+      const rhs = (t: number, z: Value): Value => {
+        const all = model.field(params, t, mul(ones([K, 1, 1]), expandDims(reshape(z, [P, 1]), 0))) // [K, P, 1]
+        return sum(mul(transpose(reshape(all, [K, P]), [1, 0]), chosen), -1)
+      }
+      const sol = solveIvp(rhs, [t0, t1], tensor(h), { method: 'RK45', rtol: 1e-4, atol: 1e-6, tEval: ts })
+      const ys = toArray(sol.y) as number[][]
+      for (let f = 1; f < ys.length; f++) paths.push(...(ys[f] ?? []))
+      h = ys[ys.length - 1] ?? h
+      weights.push(...pi)
+      continue
     }
+    // Forward filtering: every component's moment-matched state is carried along its own field over the interval, and
+    // a point draws the path of the component it is in. At the grid time the filter mixes the states (eq. 5) and the
+    // point draws its next component from its row of Ψ weighted by ψ.
+    const rhs = (t: number, z: Value): Value => reshape(model.field(params, t, reshape(z, [K, P, 1])), [K * P])
+    const sol = solveIvp(rhs, [t0, t1], reshape(states, [K * P]), { method: 'RK45', rtol: 1e-4, atol: 1e-6, tEval: ts })
+    const ys = toArray(sol.y) as number[][] // [frames, K * P]
+    for (let f = 1; f < ys.length; f++) paths.push(...comps.map((k, b) => ys[f]?.[k * P + b] ?? Number.NaN))
+    const arrived = reshape(tensor(ys[ys.length - 1] ?? []), [K, P, 1])
+    const marginal = model.filter(params, t1, logW, arrived, spread)
+    const given = model.filter(params, t1, log(maximum(oneHot(comps), 1e-300)), arrived, spread)
+    logW = marginal.logW
+    states = marginal.states
+    spread = marginal.spread
+    pi = Array.from(toFlat(exp(logW)))
     weights.push(...pi)
+    comps = sampleRows(Array.from(toFlat(exp(given.logW))), i + 1)
   }
   progress(1)
   return {
