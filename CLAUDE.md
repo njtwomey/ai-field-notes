@@ -37,6 +37,7 @@ make doctor SCOPE="<taxonomy path | slug> ..."   # compile + check only those no
 make stubs SCOPE="<taxonomy path> ..."         # list placeholder notes (status: stub); ARGS="--count"
 make links SCOPE="<slug>"                  # report unmarked glossary/note mentions; ARGS="--apply" to write
 make links ARGS="--term <key|slug>"        # scan the whole tree for one new entry or note
+make acronyms                              # acronyms used in 2+ notes with no glossary entry (generic ones: content/glossary-ignore.yaml)
 make wrap SCOPE="<slug>"                   # reflow note prose to 120 columns; ARGS="--check" to report
 make maths SCOPE="<slug>"                  # put display-maths $$ fences on their own lines (one-line $$…$$ is inline)
 make refs ARGS="search --title '<words>' --author <name>"   # fuzzy-search references.yaml (also --key, --year, --url)
