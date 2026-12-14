@@ -11,6 +11,34 @@
   definition: The item response model $\sigma(a_i(\theta_p - b_i))$ with a
     discrimination $a_i$ and difficulty $b_i$ per item. The 3PL and 4PL models
     add a guessing floor and a ceiling.
+a2c:
+  short: A2C
+  long: Advantage Actor–Critic
+  kind: acronym
+  aliases:
+    - advantage-actor-critic
+  category: part-5-learning-paradigms/reinforcement-learning/policy-methods
+  see:
+    - actor-critic
+    - policy-gradient-methods-on-cart-pole
+  definition: 'The synchronous form of A3C: parallel workers collect short
+    rollouts, and one update moves the policy along the log-probability gradient
+    weighted by an $n$-step advantage estimate and fits the critic to the $n$-step
+    returns.'
+a3c:
+  short: A3C
+  long: Asynchronous Advantage Actor–Critic
+  kind: acronym
+  aliases:
+    - asynchronous-advantage-actor-critic
+  category: part-5-learning-paradigms/reinforcement-learning/policy-methods
+  see:
+    - actor-critic
+    - n-step-bootstrapping
+  definition: An actor–critic method in which parallel workers each run a copy
+    of the environment, compute $n$-step advantage gradients and apply them to
+    shared parameters without locking. The parallel workers decorrelate the
+    updates without a replay buffer.
 aa-test:
   short: A/A test
   long: A/A Test
@@ -63,6 +91,19 @@ acf:
   note: autocorrelation-and-partial-autocorrelation
   definition: The correlation $\rho(h)$ between a stationary series and itself
     shifted by lag $h$.
+acic:
+  short: ACIC
+  long: American Causal Inference Conference
+  kind: proper-name
+  aliases:
+    - atlantic-causal-inference-conference
+  category: part-3-data/datasets/tabular-and-social-datasets
+  see:
+    - causal-inference-datasets
+  definition: An annual causal inference conference, formerly the Atlantic
+    Causal Inference Conference, whose data challenges release semi-synthetic
+    datasets (real covariates with simulated treatments and outcomes) on which
+    treatment-effect estimators are compared against known truths.
 activation-function:
   long: Activation Function
   kind: concept
@@ -135,6 +176,20 @@ adamw:
   definition: Adam with weight decay applied directly to the weights, $\thetavec
     \leftarrow \thetavec - \eta\lambda\thetavec$, instead of as an L2 penalty
     whose gradient Adam would rescale.
+adc:
+  short: ADC
+  long: Asymmetric Distance Computation
+  kind: acronym
+  aliases:
+    - asymmetric-distance-computation
+  category: part-5-learning-paradigms/supervised-learning/nearest-neighbours/approximate-nearest-neighbours
+  see:
+    - product-quantisation
+    - inverted-file-index
+  definition: 'Distance estimation in product quantisation that compares the
+    uncompressed query with each database code: the query''s distances to every
+    sub-codeword are tabulated once, and each code''s distance is a sum of table
+    lookups. It is more accurate than comparing two codes.'
 additive-quantisation:
   short: AQ
   long: Additive Quantisation
@@ -144,6 +199,26 @@ additive-quantisation:
   definition: Compressing a vector as a sum of $M$ codewords, one from each of $M$
     full-dimensional codebooks, chosen jointly. It generalises product
     quantisation, whose codebooks act on disjoint sub-vectors.
+ade20k:
+  short: ADE20K
+  long: ADE20K
+  kind: proper-name
+  category: part-7-application-domains/computer-vision/recognition
+  see:
+    - semantic-segmentation
+    - detection-and-segmentation-datasets
+  definition: A scene-parsing dataset of about 25,000 images annotated with
+    objects and object parts. Its benchmark uses 150 semantic classes.
+adifor:
+  short: ADIFOR
+  long: Automatic Differentiation of Fortran
+  kind: proper-name
+  category: part-1-mathematical-foundations/mathematics/calculus/automatic-differentiation
+  see:
+    - source-transformation-autodiff
+    - history-of-automatic-differentiation
+  definition: A 1992 tool that differentiated Fortran 77 programs by source
+    transformation, generating forward-mode derivative code.
 adjacent-category-model:
   long: Adjacent-Category Model
   kind: concept
@@ -169,6 +244,17 @@ admm:
     subject to a linear coupling constraint. It alternates minimisation of the
     augmented Lagrangian over $\xvec$ and over $\zvec$, then takes a dual ascent
     step on the multipliers.
+adol-c:
+  short: ADOL-C
+  long: Automatic Differentiation by Overloading in C++
+  kind: proper-name
+  category: part-1-mathematical-foundations/mathematics/calculus/automatic-differentiation
+  see:
+    - operator-overloading-and-tapes
+    - history-of-automatic-differentiation
+  definition: 'A library that differentiates C and C++ code by operator
+    overloading: operations on its active type are recorded on a tape that forward
+    and reverse sweeps replay.'
 adversarial-example:
   long: Adversarial Example
   kind: concept
@@ -176,6 +262,19 @@ adversarial-example:
   note: adversarial-examples
   definition: An input changed by a small, often imperceptible, perturbation
     chosen to make a model predict wrongly.
+advi:
+  short: ADVI
+  long: Automatic Differentiation Variational Inference
+  kind: acronym
+  aliases:
+    - automatic-differentiation-variational-inference
+  category: part-4-principles-of-learning/probabilistic-inference/variational-inference
+  see:
+    - black-box-variational-inference
+  definition: Variational inference that maps every constrained parameter to the
+    real line and fits a Gaussian approximation there by stochastic gradient
+    ascent on the evidence lower bound with reparameterised samples. It needs only
+    the model's log density and its gradient.
 adwin:
   short: ADWIN
   long: Adaptive Windowing
@@ -189,6 +288,29 @@ adwin:
   definition: A change detector that keeps a window of recent values and drops its
     older part whenever the means of two subwindows differ by more than a
     Hoeffding-style bound, so the window length adapts to the rate of change.
+aft:
+  short: AFT
+  long: Accelerated Failure Time Model
+  kind: acronym
+  aliases:
+    - accelerated-failure-time-model
+  category: part-1-mathematical-foundations/statistics/survival-analysis
+  see:
+    - parametric-survival-models
+  definition: 'A survival model in which covariates rescale time: $T =
+    e^{\betavec^\top\xvec} T_0$ for a baseline survival time $T_0$, so $\log T$ is
+    linear in $\xvec$ plus noise. The Weibull model is both an accelerated failure
+    time and a proportional hazards model.'
+ag-news:
+  short: AG News
+  long: AG News
+  kind: proper-name
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - nlp-benchmark-datasets
+  definition: A topic classification dataset of news titles and descriptions in
+    four classes (world, sports, business, science and technology), with 120,000
+    training and 7,600 test examples, drawn from the AG corpus of news articles.
 aic:
   short: AIC
   long: Akaike Information Criterion
@@ -225,6 +347,29 @@ aime:
     integers from 0 to 999. Its yearly problem sets, such as AIME 2024,
     benchmark the reasoning of language models, usually by pass@1 averaged over
     samples.
+albert:
+  short: ALBERT
+  long: A Lite BERT
+  kind: proper-name
+  category: part-6-neural-architectures/transformers/architecture-families
+  see:
+    - looped-and-universal-transformers
+  definition: A BERT variant that shares all parameters across layers,
+    factorises the token embedding into a small embedding and a projection, and
+    replaces next-sentence prediction with sentence-order prediction, cutting the
+    parameter count by an order of magnitude.
+ale:
+  short: ALE
+  long: Arcade Learning Environment
+  kind: proper-name
+  aliases:
+    - arcade-learning-environment
+  category: part-3-data/environments
+  see:
+    - arcade-and-video-game-environments
+  definition: A platform that exposes Atari 2600 games, through an emulator, as
+    reinforcement learning environments with screen pixels as observations and the
+    game score as reward. Its suite of games is the Atari benchmark.
 aleatoric-uncertainty:
   long: Aleatoric Uncertainty
   kind: concept
@@ -273,6 +418,16 @@ all-threshold-loss:
     on the wrong side of the score. With the hinge it bounds the absolute error;
     the immediate-threshold loss keeps only the two thresholds around the true
     class.
+aloha:
+  short: ALOHA
+  long: A Low-Cost Open-Source Hardware System for Bimanual Teleoperation
+  kind: proper-name
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - robot-learning-datasets
+  definition: A low-cost bimanual robot system in which an operator moves two
+    small leader arms that two follower arms copy, used to record demonstrations
+    for imitation learning.
 als:
   short: ALS
   long: Alternating Least Squares
@@ -283,6 +438,30 @@ als:
   note: alternating-least-squares
   definition: Fitting a matrix factorisation by fixing the item factors and
     solving one ridge regression per user, then the reverse, until convergence.
+ami:
+  short: AMI
+  long: Adjusted Mutual Information
+  kind: acronym
+  aliases:
+    - adjusted-mutual-information
+  category: part-4-principles-of-learning/evaluation-metrics/clustering-metrics
+  see:
+    - information-theoretic-clustering-metrics
+  definition: 'Mutual information between two clusterings corrected for chance:
+    $(I - \expect[I])/(\bar H - \expect[I])$, where $I$ is the mutual information,
+    $\bar H$ a mean of the two clusterings'' entropies, and the expectation is
+    over random clusterings with the same cluster sizes.'
+amise:
+  short: AMISE
+  long: Asymptotic Mean Integrated Squared Error
+  kind: acronym
+  category: part-5-learning-paradigms/unsupervised-learning/density-estimation
+  see:
+    - bandwidth-selection
+  definition: 'The leading terms of the mean integrated squared error of a
+    kernel density estimate as the sample grows: a squared-bias term rising as
+    $h^4$ and a variance term falling as $1/(nh)$ in the bandwidth $h$. Minimising
+    it gives an optimal bandwidth of order $n^{-1/5}$.'
 amortised-inference:
   long: Amortised Inference
   kind: concept
@@ -292,6 +471,29 @@ amortised-inference:
     of its approximate posterior, $q_\phi(z \mid x)$, instead of optimising a
     separate approximation for every observation. The encoder of a variational
     autoencoder is an example.
+amr:
+  short: AMR
+  long: Adaptive Mesh Refinement
+  kind: acronym
+  aliases:
+    - adaptive-mesh-refinement
+  category: part-3-data/datasets/earth-and-physical-science-datasets
+  see:
+    - physics-and-astronomy-datasets
+  definition: A simulation technique that refines the computational grid where
+    the solution varies quickly and coarsens it elsewhere, so the cells of one
+    simulation have different sizes that change over time.
+amt:
+  short: AMT
+  long: Automatic Music Transcription
+  kind: acronym
+  aliases:
+    - automatic-music-transcription
+  category: part-3-data/data-by-modality/audio-data
+  see:
+    - symbolic-music-data
+  definition: Converting a music recording into a symbolic score or piano roll
+    by estimating the pitch, onset and offset of every note.
 ance:
   short: ANCE
   long: Approximate Nearest Neighbour Negative Contrastive Estimation
@@ -342,6 +544,27 @@ anova:
   definition: A test of whether several group means are equal, by comparing the
     variance between groups with the variance within groups through an $F$
     statistic.
+aode:
+  short: AODE
+  long: Averaged One-Dependence Estimators
+  kind: acronym
+  category: part-5-learning-paradigms/supervised-learning/generative-classifiers
+  note: averaged-one-dependence-estimators
+  definition: A classifier that averages, over the features $x_s$ with enough
+    training support, the one-dependence models $p(y, x_s)\prod_i p(x_i \mid y,
+    x_s)$ in which every feature depends on the class and on $x_s$. It relaxes
+    naive Bayes without a structure search.
+aopcr:
+  short: AOPCR
+  long: Area Over the Perturbation Curve to Random
+  kind: acronym
+  category: part-8-practice/trustworthy-machine-learning/interpretability
+  see:
+    - evaluating-explanations
+  definition: 'A faithfulness score for an attribution: the average drop in the
+    model output as features are removed in order of attributed importance, minus
+    the same quantity for random removal orders. It needs no ground-truth
+    explanation.'
 ap:
   short: AP
   long: Average Precision
@@ -352,6 +575,30 @@ ap:
   note: precision-recall-curve-and-average-precision
   definition: The mean of the precision at the rank of each relevant item, a
     step-wise area under the precision–recall curve.
+apache:
+  short: APACHE
+  long: Acute Physiology and Chronic Health Evaluation
+  kind: acronym
+  category: part-3-data/datasets/health-and-life-science-datasets
+  see:
+    - clinical-records-datasets
+  definition: A severity-of-disease score for intensive-care patients, computed
+    from physiological measurements, age and chronic conditions in the first day
+    of admission and used to predict hospital mortality. Versions II to IV differ
+    in their variables and weights.
+appnp:
+  short: APPNP
+  long: Approximate Personalised Propagation of Neural Predictions
+  kind: acronym
+  category: part-5-learning-paradigms/semi-supervised-learning/graph-based-semi-supervised-learning
+  see:
+    - semi-supervised-node-classification
+    - residual-and-jumping-knowledge-graph-networks
+  definition: A node classifier that predicts from each node's features with a
+    multilayer perceptron and then spreads the predictions over the graph by $K$
+    steps of personalised PageRank, $\Hmat \leftarrow (1 - \alpha)\hat{\Amat}\Hmat
+    + \alpha\Hmat^{(0)}$. The restart keeps each node's own prediction, so many
+    steps do not oversmooth.
 approxndcg:
   short: ApproxNDCG
   long: ApproxNDCG
@@ -363,6 +610,16 @@ approxndcg:
   definition: A listwise loss that replaces each item's rank in NDCG by a smooth
     approximation, one plus a sum of sigmoids of score differences, and
     maximises the resulting differentiable NDCG.
+apps:
+  short: APPS
+  long: Automated Programming Progress Standard
+  kind: proper-name
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - code-datasets
+  definition: A code generation benchmark of 10,000 programming problems from
+    competitive programming sites, from introductory to competition level, each
+    judged by running the generated program against test cases.
 ar:
   short: AR
   long: Autoregressive Model
@@ -398,6 +655,18 @@ ard:
   definition: Giving each input dimension, or weight, its own prior scale and
     fitting the scales by maximising the marginal likelihood. Irrelevant inputs
     get scales that shrink toward zero.
+ari:
+  short: ARI
+  long: Adjusted Rand Index
+  kind: acronym
+  aliases:
+    - adjusted-rand-index
+  category: part-4-principles-of-learning/evaluation-metrics/clustering-metrics
+  note: rand-index-and-adjusted-rand-index
+  definition: The Rand index of two clusterings corrected for chance,
+    $(\mathrm{RI} - \expect[\mathrm{RI}])/(\max\mathrm{RI} -
+    \expect[\mathrm{RI}])$ under random partitions with the same cluster sizes. It
+    is 1 for identical partitions, about 0 for random ones, and can be negative.
 arima:
   short: ARIMA
   long: Autoregressive Integrated Moving Average Model
@@ -420,6 +689,16 @@ arma:
   definition: A model that combines autoregressive and moving-average terms,
     $\phi(B)x_t = c + \theta(B)\varepsilon_t$ with the backshift operator $B$.
     Few parameters describe long autocorrelation.
+arx:
+  short: ARX
+  long: Autoregressive Model with Exogenous Input
+  kind: acronym
+  category: part-2-signals-systems-and-information/control-theory/system-identification
+  note: autoregressive-exogenous-models-and-prediction-error-methods
+  definition: A linear dynamic model $y_t = \sum_{i=1}^{n_a} a_i y_{t-i} +
+    \sum_{j=1}^{n_b} b_j u_{t-j} + e_t$ whose output $y_t$ depends on its own past
+    and on past inputs $u_t$, with noise $e_t$. Its one-step predictor is linear
+    in the parameters, so least squares identifies it.
 asha:
   short: ASHA
   long: Asynchronous Successive Halving Algorithm
@@ -621,6 +900,37 @@ autoregressive-generative-model:
   definition: A generative model that factorises a joint distribution by the chain
     rule, $p(\xvec) = \prod_i p(x_i \mid x_{<i})$, with each conditional given
     by a network.
+ava:
+  short: AVA
+  long: Atomic Visual Actions
+  kind: acronym
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - video-datasets
+  definition: A spatio-temporal action detection dataset of 15-minute movie
+    clips in which each person is boxed once per second and labelled with one or
+    more of 80 atomic actions.
+avitm:
+  short: AVITM
+  long: Autoencoding Variational Inference for Topic Models
+  kind: acronym
+  category: part-5-learning-paradigms/unsupervised-learning/topic-models/neural-topic-models
+  note: prodlda
+  definition: 'Amortised variational inference for latent Dirichlet allocation:
+    an encoder maps a document''s bag of words to a logistic-normal posterior over
+    topic proportions, with a Laplace approximation to the Dirichlet prior, and
+    the evidence lower bound is maximised with reparameterised samples.'
+awq:
+  short: AWQ
+  long: Activation-Aware Weight Quantisation
+  kind: acronym
+  category: part-8-practice/engineering/inference
+  see:
+    - model-quantisation
+  definition: A post-training weight quantisation method that finds the small
+    fraction of weight channels with large input activations and scales them up
+    before rounding, and the activations down to compensate. It protects the
+    salient weights at 4 bits without mixed precision.
 b-spline:
   short: B-spline
   long: Basis Spline
@@ -659,6 +969,17 @@ bagging:
   note: bagging
   definition: Training copies of a model on bootstrap samples of the data and
     averaging their predictions, which reduces variance.
+bald:
+  short: BALD
+  long: Bayesian Active Learning by Disagreement
+  kind: acronym
+  category: part-5-learning-paradigms/transfer-and-meta-learning/active-transfer-learning
+  see:
+    - bayesian-active-learning
+  definition: 'An acquisition rule that queries the input whose label has the
+    largest mutual information with the model parameters: the entropy of the
+    predictive distribution minus the expected entropy under the posterior. It
+    favours inputs on which posterior samples disagree.'
 bart:
   short: BART
   long: Bayesian Additive Regression Trees
@@ -775,6 +1096,19 @@ bch-code:
   definition: A family of cyclic error-correcting codes over a finite field whose
     minimum distance can be designed in advance; binary BCH codes are one source
     of codewords for error-correcting output codes.
+bcq:
+  short: BCQ
+  long: Batch-Constrained Q-Learning
+  kind: acronym
+  aliases:
+    - batch-constrained-q-learning
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  see:
+    - offline-reinforcement-learning
+  definition: An offline reinforcement learning method that chooses actions only
+    among candidates sampled from a generative model of the dataset's actions,
+    slightly perturbed and ranked by the learnt Q-function, so the value estimate
+    is never queried far from the data.
 beam-search:
   long: Beam Search
   kind: concept
@@ -786,6 +1120,17 @@ beam-search:
   definition: Approximate search for the most probable output sequence that keeps
     the $B$ highest-scoring partial sequences at each step and extends each by
     every token.
+bear:
+  short: BEAR
+  long: Bootstrapping Error Accumulation Reduction
+  kind: acronym
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  see:
+    - offline-reinforcement-learning
+  definition: An offline actor–critic method that keeps the policy within the
+    support of the behaviour policy by bounding the maximum mean discrepancy
+    between their action samples, which limits the bootstrapping error from
+    out-of-distribution actions.
 beir:
   short: BEIR
   long: BEIR
@@ -851,6 +1196,19 @@ beta-distribution:
   definition: The distribution $\Beta(\alpha, \beta)$ on $[0, 1]$ with density
     proportional to $x^{\alpha - 1}(1 - x)^{\beta - 1}$. It is the conjugate
     prior for a Bernoulli or binomial probability.
+bev:
+  short: BEV
+  long: Bird's-Eye View
+  kind: acronym
+  aliases:
+    - birds-eye-view
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - three-dimensional-and-driving-datasets
+    - driving-and-robotics-data
+  definition: A top-down grid of the ground around a vehicle onto which camera
+    and lidar features are projected, so detection, mapping and planning share one
+    metric frame.
 bfgs:
   short: BFGS
   long: Broyden–Fletcher–Goldfarb–Shanno
@@ -966,6 +1324,19 @@ bio-tagging:
   definition: "A scheme that turns labelled spans into one label per token: B-PER
     marks the first token of a person span, I-PER a later token of it and O a
     token outside every span."
+bioes:
+  short: BIOES
+  long: Begin–Inside–Outside–End–Single Tagging
+  kind: acronym
+  aliases:
+    - bilou
+  category: part-3-data/data-by-modality/text-data/text-annotation
+  see:
+    - span-annotation-and-token-alignment
+    - sequence-labelling
+  definition: A span-tagging scheme that extends BIO with an end tag for the
+    last token of a multi-token span and a single tag for a one-token span. BILOU
+    is the same scheme with the letters L (last) and U (unit).
 bleu:
   short: BLEU
   long: Bilingual Evaluation Understudy
@@ -1205,6 +1576,16 @@ c2st:
   note: classifier-two-sample-test
   definition: A two-sample test that trains a classifier to tell the two samples
     apart and rejects when its held-out accuracy is too high to be chance.
+c3d:
+  short: C3D
+  long: Convolutional 3D Network
+  kind: acronym
+  category: part-6-neural-architectures/convolutional-networks/convolution-beyond-images
+  see:
+    - video-and-three-dimensional-convolution
+  definition: A video network of 3-D convolutions with $3 \times 3 \times 3$
+    kernels over time and space, trained on Sports-1M, whose activations served as
+    generic clip features.
 calibration:
   long: Calibration
   kind: concept
@@ -1231,6 +1612,16 @@ canary-release:
   note: shadow-deployment-and-canary-releases
   definition: Deploying a new model to a small fraction of traffic first, and
     widening it only if its metrics hold.
+carla:
+  short: CARLA
+  long: Car Learning to Act
+  kind: proper-name
+  category: part-3-data/data-centric-learning/augmentation-and-synthetic-data/simulation-and-domain-randomisation
+  see:
+    - simulation-and-domain-randomisation
+  definition: An open-source simulator for autonomous driving research, built on
+    Unreal Engine, that renders urban scenes with traffic and pedestrians and
+    provides camera, lidar and ground-truth outputs.
 cash:
   short: CASH
   long: Combined Algorithm Selection and Hyperparameter Optimisation
@@ -1242,6 +1633,17 @@ cash:
   definition: The problem of choosing a learning algorithm and its
     hyperparameters together to minimise a validation loss, posed as one search
     over a space whose root is the choice of algorithm.
+casp:
+  short: CASP
+  long: Critical Assessment of Protein Structure Prediction
+  kind: acronym
+  category: part-3-data/datasets/health-and-life-science-datasets
+  see:
+    - protein-and-genomics-datasets
+    - protein-structure-prediction
+  definition: A biennial blind competition, run since 1994, in which groups
+    predict protein structures that have been solved experimentally but not yet
+    released, and are scored against them.
 categorical-distribution:
   long: Categorical Distribution
   kind: concept
@@ -1306,6 +1708,19 @@ cccp:
     function. Each step replaces the concave part by its tangent at the current
     point and minimises the resulting convex function, so the objective never
     increases.
+cde:
+  short: CDE
+  long: Controlled Differential Equation
+  kind: acronym
+  aliases:
+    - controlled-differential-equation
+  category: part-6-neural-architectures/scientific-machine-learning/structured-dynamics
+  see:
+    - neural-stochastic-and-controlled-differential-equations
+  definition: An equation $d\zvec_t = f(\zvec_t)\, d\xvec_t$ in which the state
+    is driven by a path $\xvec_t$ rather than by time alone. A neural CDE
+    parametrises $f$ with a network and reads an irregularly sampled series
+    through an interpolated control path.
 cdf:
   short: CDF
   long: Cumulative Distribution Function
@@ -1324,6 +1739,17 @@ cayley-hamilton-theorem:
   definition: Every square matrix satisfies its own characteristic equation,
     $p_{\Amat}(\Amat) = \zeros$, so $\Amat^n$ is a combination of lower powers
     of $\Amat$.
+cer:
+  short: CER
+  long: Character Error Rate
+  kind: acronym
+  aliases:
+    - character-error-rate
+  category: part-4-principles-of-learning/evaluation-metrics/text-metrics
+  note: word-and-character-error-rates
+  definition: The edit distance between a hypothesis and a reference transcript
+    counted in characters, $(S + D + I)/N$ for $S$ substitutions, $D$ deletions
+    and $I$ insertions over $N$ reference characters. It can exceed 1.
 cg:
   short: CG
   long: Conjugate Gradient
@@ -1422,6 +1848,17 @@ cka:
     normalised Hilbert-Schmidt independence criterion of their centred kernel
     matrices. Linear CKA is unchanged by rotations and isotropic scaling of either
     representation.
+clap:
+  short: CLAP
+  long: Contrastive Language–Audio Pretraining
+  kind: acronym
+  category: part-5-learning-paradigms/representation-learning/text-and-sequence-representations
+  see:
+    - audio-and-speech-representations
+  definition: An audio encoder and a text encoder trained, as in CLIP, with a
+    contrastive loss that pulls together the embeddings of audio clips and their
+    captions. The shared space supports zero-shot audio classification and
+    text-to-audio retrieval.
 class-imbalance:
   long: Class Imbalance
   kind: concept
@@ -1440,6 +1877,16 @@ classifier-free-guidance:
   definition: Steering a conditional diffusion model by extrapolating from its
     unconditional prediction toward its conditional one by a guidance scale,
     trading diversity for fidelity to the condition.
+cld3:
+  short: CLD3
+  long: Compact Language Detector 3
+  kind: proper-name
+  category: part-3-data/data-by-modality/text-data/text-cleaning
+  see:
+    - text-cleaning
+  definition: Google's neural language identifier, which classifies text into
+    about 100 languages from embeddings of character $n$-grams fed to a small
+    feed-forward network.
 click-through-rate:
   short: CTR
   long: Click-Through Rate
@@ -1572,6 +2019,8 @@ cold-start:
 collaborative-filtering:
   long: Collaborative Filtering
   kind: concept
+  aliases:
+    - cf
   category: part-7-application-domains/recommendation-and-retrieval/collaborative-filtering
   note: collaborative-filtering
   see:
@@ -1778,6 +2227,26 @@ convolutional-layer:
     with one set of weights shared across positions. With kernel $k$, padding
     $p$ and stride $s$, an input of width $n$ gives an output of width $\lfloor
     (n + 2p - k)/s \rfloor + 1$.
+copod:
+  short: COPOD
+  long: Copula-Based Outlier Detection
+  kind: acronym
+  category: part-5-learning-paradigms/anomaly-detection/statistical-methods
+  note: histogram-based-and-copula-outlier-scores
+  definition: An outlier score that fits the empirical distribution function of
+    each feature and sums the negative log tail probabilities of a point across
+    features, an empirical-copula estimate of how extreme the point is. It has no
+    parameters to tune.
+cord:
+  short: CORD
+  long: Consolidated Receipt Dataset
+  kind: proper-name
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - document-understanding-datasets
+  definition: A dataset of about 1,000 Indonesian receipt images with OCR boxes
+    and labelled key fields such as menu items, prices and totals, used to
+    benchmark document information extraction.
 corn:
   short: CORN
   long: Conditional Ordinal Regression for Neural Networks
@@ -1892,6 +2361,19 @@ cpu:
   category: part-8-practice/engineering
   definition: A general-purpose processor with a few fast cores, optimised for
     low-latency sequential code rather than bulk parallel arithmetic.
+cql:
+  short: CQL
+  long: Conservative Q-Learning
+  kind: acronym
+  aliases:
+    - conservative-q-learning
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  see:
+    - offline-reinforcement-learning
+  definition: An offline reinforcement learning method that adds to the Bellman
+    error a penalty raising Q-values on the dataset's actions and lowering them on
+    other actions. The learnt value is a lower bound, so the policy avoids actions
+    the data does not support.
 cqr:
   short: CQR
   long: Conformalised Quantile Regression
@@ -1953,6 +2435,17 @@ crps:
   definition: The score $\int (F(z) - \indicator\set{y \le z})^2\,dz$ of a
     predictive distribution $F$ against an outcome $y$, in the units of the
     data. It reduces to absolute error for a point forecast.
+csam:
+  short: CSAM
+  long: Child Sexual Abuse Material
+  kind: acronym
+  category: part-3-data/datasets/data-problem-datasets
+  see:
+    - known-dataset-defects
+    - image-text-datasets
+  definition: Images and videos depicting the sexual abuse of children.
+    Possessing and distributing it is illegal, so web-scraped datasets are
+    screened for it by hash matching against lists of known material.
 ctc:
   short: CTC
   long: Connectionist Temporal Classification
@@ -1964,6 +2457,18 @@ ctc:
   definition: A loss for labelling an unsegmented input sequence, such as audio frames, with a shorter label sequence;
     it adds a blank symbol and sums the probability of every frame-level path that collapses to the labels, computed by
     a forward recursion.
+cub-200:
+  short: CUB-200
+  long: Caltech–University of California San Diego Birds 200
+  kind: proper-name
+  category: part-4-principles-of-learning/loss-functions/representation-losses
+  see:
+    - triplet-and-margin-losses
+    - distribution-shift-datasets
+  definition: A fine-grained image dataset of 200 bird species; its 2011 version
+    has 11,788 images with part locations and attribute labels. It is a standard
+    benchmark for fine-grained classification, metric learning and zero-shot
+    learning.
 cuped:
   short: CUPED
   long: Controlled Experiments Using Pre-Experiment Data
@@ -2121,6 +2626,17 @@ dc:
   category: part-2-signals-systems-and-information/signal-processing/filters
   definition: The zero-frequency component of a signal, equal to its mean. A
     filter's DC gain is its frequency response at frequency zero.
+dcat:
+  short: DCAT
+  long: Deduplicated Cross-Attention Transformer
+  kind: acronym
+  category: part-7-application-domains/recommendation-and-retrieval/pinsage-family
+  see:
+    - pinfm
+  definition: PinFM's serving architecture, which runs the user-history
+    transformer once per unique sequence in a batch to build a key–value cache and
+    lets every candidate item attend to it by cross-attention, so the history is
+    not recomputed per candidate.
 dcg:
   short: DCG
   long: Discounted Cumulative Gain
@@ -2207,6 +2723,17 @@ deep-belief-network:
   definition: A generative model built by training restricted Boltzmann machines
     one layer at a time, each on the hidden activities of the one below, with an
     undirected top layer over directed layers.
+deep-sad:
+  short: Deep SAD
+  long: Deep Semi-Supervised Anomaly Detection
+  kind: acronym
+  aliases:
+    - deep-semi-supervised-anomaly-detection
+  category: part-5-learning-paradigms/anomaly-detection/deep-one-class-methods
+  note: deep-semi-supervised-anomaly-detection
+  definition: 'An extension of Deep SVDD to a few labelled examples: unlabelled
+    points and labelled normal points are mapped close to a fixed centre, and
+    labelled anomalies are pushed away by an inverse-distance term.'
 deep-svdd:
   short: Deep SVDD
   long: Deep Support Vector Data Description
@@ -2303,6 +2830,17 @@ dft:
   definition: The map $X[k] = \sum_{n=0}^{N-1} x[n]e^{-i2\pi kn/N}$ from $N$
     samples to $N$ frequency coefficients, treating the input as one period of a
     periodic sequence.
+dgcnn:
+  short: DGCNN
+  long: Dynamic Graph Convolutional Neural Network
+  kind: acronym
+  category: part-6-neural-architectures/geometric-deep-learning
+  see:
+    - point-cloud-networks
+  definition: A point cloud network whose EdgeConv layers build a
+    $k$-nearest-neighbour graph in the current feature space and apply a shared
+    function to each point and its differences from its neighbours. The graph is
+    rebuilt at every layer.
 difference-quotient:
   long: Difference Quotient
   kind: concept
@@ -2412,6 +2950,20 @@ dlrm:
     passes dense features through an MLP, takes dot products between all pairs
     of the resulting vectors and feeds them to a top MLP that predicts the click
     probability."
+dlt:
+  short: DLT
+  long: Direct Linear Transform
+  kind: acronym
+  aliases:
+    - direct-linear-transform
+  category: part-7-application-domains/computer-vision/geometry
+  see:
+    - homography
+    - camera-calibration
+  definition: A method that estimates a projective transformation, such as a
+    homography or a camera matrix, by stacking the linear constraints from point
+    correspondences into $\Amat\hvec = \zeros$ and taking the right singular
+    vector of $\Amat$ with the smallest singular value.
 dmd:
   short: DMD
   long: Dynamic Mode Decomposition
@@ -2459,6 +3011,17 @@ doubly-robust:
   definition: An off-policy estimator that adds an inverse-propensity-weighted
     correction of a reward model's residuals to the model's prediction. It is
     unbiased if either the propensities or the reward model is correct.
+dpm-solver:
+  short: DPM-Solver
+  long: Diffusion Probabilistic Model Solver
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/flow-matching-and-fast-sampling
+  see:
+    - higher-order-diffusion-samplers
+  definition: A high-order solver for the probability-flow ODE of a diffusion
+    model that integrates the linear part exactly and approximates the network
+    term by a Taylor expansion in the log signal-to-noise ratio. It gives good
+    samples in 10 to 20 steps.
 dsl:
   short: DSL
   long: Domain-Specific Language
@@ -2891,6 +3454,31 @@ epsilon-greedy:
   note: epsilon-greedy
   definition: A policy that takes the action with the highest estimated value,
     except with probability $\varepsilon$ a uniformly random action.
+era5:
+  short: ERA5
+  long: European Centre for Medium-Range Weather Forecasts Reanalysis 5
+  kind: proper-name
+  category: part-3-data/datasets/earth-and-physical-science-datasets
+  see:
+    - weather-and-climate-datasets
+  definition: 'The fifth global atmospheric reanalysis of the European Centre
+    for Medium-Range Weather Forecasts: hourly estimates of atmospheric, land and
+    ocean variables on a $0.25^\circ$ grid from 1940 onward, made by assimilating
+    observations into a numerical weather model.'
+erb:
+  short: ERB
+  long: Equivalent Rectangular Bandwidth
+  kind: acronym
+  aliases:
+    - equivalent-rectangular-bandwidth
+  category: part-2-signals-systems-and-information/signal-processing/audio
+  see:
+    - auditory-scales
+    - gammatone-filter-bank
+  definition: The bandwidth of a rectangular filter that passes the same power
+    as the auditory filter centred at frequency $f$, about $24.7(4.37f + 1)$ Hz
+    for $f$ in kHz. The ERB-number scale counts how many such bandwidths lie below
+    a frequency.
 erm:
   short: ERM
   long: Empirical Risk Minimisation
@@ -2929,6 +3517,16 @@ es:
     distribution, usually a Gaussian, evaluates the objective at each and moves
     the distribution towards the best of them. CMA-ES also adapts the
     covariance of the Gaussian.
+esm:
+  short: ESM
+  long: Evolutionary Scale Modeling
+  kind: proper-name
+  category: part-6-neural-architectures/scientific-machine-learning/applications-of-scientific-machine-learning
+  see:
+    - protein-structure-prediction
+  definition: Meta AI's family of transformer protein language models, trained
+    by masked-token prediction on hundreds of millions of protein sequences. ESM-2
+    representations predict structure (ESMFold) and the effects of mutations.
 esmm:
   short: ESMM
   long: Entire Space Multi-Task Model
@@ -3179,6 +3777,17 @@ fcn:
   definition: A network of convolutions, pooling and pointwise nonlinearities only,
     with a classifier's fully connected layers rewritten as convolutions, so it
     takes images of any size and outputs a grid of class scores.
+fcos:
+  short: FCOS
+  long: Fully Convolutional One-Stage Object Detection
+  kind: acronym
+  category: part-7-application-domains/computer-vision/recognition
+  see:
+    - object-detection
+  definition: An anchor-free one-stage detector that, at each feature-map
+    location inside an object, predicts the class, the four distances to the box
+    edges and a centre-ness score that down-weights boxes predicted far from the
+    object centre.
 fdr:
   short: FDR
   long: False Discovery Rate
@@ -3477,6 +4086,19 @@ frequency-response:
   definition: 'The gain and phase shift a linear time-invariant system applies to
     a sinusoid at each frequency: the Fourier transform of its impulse
     response.'
+fsdp:
+  short: FSDP
+  long: Fully Sharded Data Parallel
+  kind: acronym
+  aliases:
+    - fully-sharded-data-parallel
+  category: part-8-practice/engineering/training-at-scale
+  see:
+    - zero-and-sharded-optimisers
+  definition: 'PyTorch''s implementation of ZeRO stage 3: each data-parallel
+    worker stores a shard of the parameters, gradients and optimiser state,
+    gathers a layer''s full parameters just before using them and reduce-scatters
+    the gradients afterwards.'
 ftrl:
   short: FTRL
   long: Follow the Regularised Leader
@@ -3487,6 +4109,16 @@ ftrl:
   note: follow-the-regularised-leader
   definition: Online learning that plays, each round, the minimiser of the sum of
     all past losses plus a regulariser.
+funsd:
+  short: FUNSD
+  long: Form Understanding in Noisy Scanned Documents
+  kind: proper-name
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - document-understanding-datasets
+  definition: A dataset of 199 scanned forms annotated with words, entities
+    labelled header, question, answer or other, and links between questions and
+    their answers.
 fwer:
   short: FWER
   long: Family-Wise Error Rate
@@ -3618,6 +4250,16 @@ gbdt:
     each tree fitted to the negative gradient of the loss at the current
     predictions. XGBoost, LightGBM and CatBoost implement it, and it is the
     usual baseline on tabular data.
+gbsg2:
+  short: GBSG2
+  long: German Breast Cancer Study Group 2
+  kind: proper-name
+  category: part-3-data/datasets/tabular-and-social-datasets
+  see:
+    - survival-datasets
+  definition: A survival dataset of 686 breast cancer patients from a German
+    trial, with recurrence-free survival times, right censoring, hormonal therapy
+    status and tumour covariates.
 gcn:
   short: GCN
   long: Graph Convolutional Network
@@ -3698,6 +4340,16 @@ gin:
     $(1 + \epsilon)\hvec_v$ plus the sum of the neighbours' vectors. Sum
     aggregation with an injective update makes it as discriminative as the
     Weisfeiler-Leman test.
+gine:
+  short: GINE
+  long: Graph Isomorphism Network with Edge Features
+  kind: acronym
+  category: part-6-neural-architectures/graph-neural-networks/expressiveness-of-graph-neural-networks
+  see:
+    - graph-isomorphism-network
+  definition: A variant of the graph isomorphism network layer that adds an
+    embedding of each edge's features to the neighbour's vector, applies a ReLU,
+    and sums the results before the update MLP.
 gla:
   short: GLA
   long: Gated Linear Attention
@@ -3865,6 +4517,17 @@ gpt-3:
     - autoregressive-transformer-language-model
   definition: OpenAI's 2020 decoder-only transformer language model with 175
     billion parameters, known for few-shot learning from examples in the prompt.
+gptq:
+  short: GPTQ
+  long: GPTQ
+  kind: proper-name
+  category: part-8-practice/engineering/inference
+  see:
+    - model-quantisation
+  definition: A post-training weight quantisation method that rounds one column
+    of a weight matrix at a time and updates the remaining columns to compensate,
+    using second-order information from a small calibration set. It quantises
+    models with billions of parameters to 3 or 4 bits in a few GPU hours.
 gpu:
   short: GPU
   long: Graphics Processing Unit
@@ -4013,6 +4676,28 @@ hallucination:
   definition: Fluent generated text that is unsupported by its source or by fact.
     Intrinsic hallucinations contradict the source; extrinsic ones add content
     that cannot be verified from it.
+han:
+  short: HAN
+  long: Heterogeneous Graph Attention Network
+  kind: acronym
+  category: part-6-neural-architectures/graph-neural-networks/scalable-heterogeneous-and-dynamic-graphs
+  see:
+    - heterogeneous-graph-networks
+  definition: A graph network for heterogeneous graphs that attends over each
+    node's neighbours along every chosen meta-path and then attends over the
+    meta-paths to combine the resulting embeddings.
+hbm:
+  short: HBM
+  long: High-Bandwidth Memory
+  kind: acronym
+  aliases:
+    - high-bandwidth-memory
+  category: part-8-practice/engineering/inference
+  see:
+    - flash-attention
+  definition: 'The stacked DRAM beside a GPU or accelerator that serves as its
+    main memory: tens of gigabytes at a few terabytes per second. It is slower
+    than on-chip SRAM, so kernels that move less data through it run faster.'
 hbos:
   short: HBOS
   long: Histogram-Based Outlier Score
@@ -4089,6 +4774,16 @@ hgp:
   definition: A Gaussian process model in which each series is a shared
     group-level function plus its own deviation, both Gaussian processes, so
     related series borrow strength.
+hgt:
+  short: HGT
+  long: Heterogeneous Graph Transformer
+  kind: acronym
+  category: part-6-neural-architectures/graph-neural-networks/scalable-heterogeneous-and-dynamic-graphs
+  see:
+    - heterogeneous-graph-networks
+  definition: A transformer for heterogeneous graphs whose attention uses key,
+    query and value projections chosen by the types of the source and target nodes
+    and a matrix chosen by the edge type.
 hierarchical-clustering:
   long: Hierarchical Clustering
   kind: concept
@@ -4149,6 +4844,17 @@ hippo:
   definition: Linear systems whose state holds the coefficients of the best
     Legendre-polynomial approximation of the input history, over a sliding
     window (LegT) or the whole past (LegS). Their matrices initialise S4.
+hive-cote:
+  short: HIVE-COTE
+  long: Hierarchical Vote Collective of Transformation-Based Ensembles
+  kind: acronym
+  category: part-7-application-domains/time-series/time-series-classification
+  see:
+    - time-series-classification-benchmarks
+  definition: A time series classifier that combines separately trained modules,
+    each built on one representation such as shapelets, intervals, dictionaries or
+    spectra, and weights each module's class probabilities by its estimated
+    accuracy.
 hjb:
   short: HJB
   long: Hamilton–Jacobi–Bellman Equation
@@ -4264,6 +4970,17 @@ hstu:
   definition: A sequential architecture for recommendation, a transformer variant
     with pointwise aggregated attention, used to train generative retrieval and
     ranking models on sequences of user actions.
+htk:
+  short: HTK
+  long: Hidden Markov Model Toolkit
+  kind: proper-name
+  category: part-2-signals-systems-and-information/signal-processing/audio
+  see:
+    - mel-filter-bank
+  definition: A Cambridge University toolkit for building hidden Markov model
+    speech recognisers. Its feature conventions, such as the mel formula
+    $2595\log_{10}(1 + f/700)$ and peak-normalised mel filters, are defaults in
+    many audio libraries.
 hubert:
   short: HuBERT
   long: Hidden-Unit BERT
@@ -4369,6 +5086,19 @@ icl:
   note: in-context-learning
   definition: A language model performing a task from demonstrations in its
     prompt, without any change to its weights.
+icm:
+  short: ICM
+  long: Intrinsic Coregionalisation Model
+  kind: acronym
+  aliases:
+    - intrinsic-coregionalisation-model
+  category: part-5-learning-paradigms/supervised-learning/gaussian-processes
+  see:
+    - multi-output-gaussian-processes
+  definition: 'A multi-output Gaussian process whose covariance factorises as
+    $\cov[f_i(x), f_j(x'')] = B_{ij}\,k(x, x'')$: every output shares one input
+    kernel $k$, and a positive semi-definite matrix $\Bmat$ sets how the outputs
+    covary.'
 icu:
   short: ICU
   long: Intensive Care Unit
@@ -4428,6 +5158,30 @@ ilp:
   definition: Learning a logic program that, together with background knowledge,
     entails the positive examples and none of the negative ones. Hypotheses are
     first-order clauses, so one rule can relate any number of objects.
+ilsvrc:
+  short: ILSVRC
+  long: ImageNet Large Scale Visual Recognition Challenge
+  kind: acronym
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - image-classification-datasets
+  definition: The annual ImageNet competition held from 2010 to 2017. Its
+    classification task on 1000 classes with about 1.28 million training images
+    was the standard benchmark for image classifiers.
+irm:
+  short: IRM
+  long: Invariant Risk Minimisation
+  kind: acronym
+  aliases:
+    - invariant-risk-minimisation
+  category: part-5-learning-paradigms/transfer-and-meta-learning/domain-adaptation
+  see:
+    - domain-generalisation
+    - subpopulation-shift-and-shortcuts
+  definition: A training objective that seeks a representation on which one
+    classifier is optimal in every training environment at once. Its practical
+    form adds to the summed risk a penalty on the gradient of each environment's
+    risk with respect to a fixed scalar classifier.
 jax:
   short: JAX
   long: JAX
@@ -4440,6 +5194,50 @@ jax:
     array programs written in the style of NumPy: grad for automatic
     differentiation, jit for just-in-time compilation to accelerators and vmap
     for vectorisation."
+lars:
+  short: LARS
+  long: Least-Angle Regression
+  kind: acronym
+  aliases:
+    - least-angle-regression
+  category: part-5-learning-paradigms/supervised-learning/regression/linear
+  note: least-angle-regression
+  definition: A forward selection method that moves the coefficients along the
+    direction equiangular to the predictors most correlated with the residual,
+    adding a predictor when its correlation ties. With a small modification it
+    traces the whole lasso path.
+libsvm:
+  short: LIBSVM
+  long: Library for Support Vector Machines
+  kind: proper-name
+  category: part-5-learning-paradigms/supervised-learning/kernel-methods
+  see:
+    - solving-support-vector-machines
+  definition: Chang and Lin's open-source library for support vector
+    classification, regression and one-class problems. It solves the dual with an
+    SMO-type decomposition method and is the solver behind many other toolkits.
+lmsys:
+  short: LMSYS
+  long: Large Model Systems Organization
+  kind: proper-name
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - language-model-benchmarks
+    - instruction-and-dialogue-datasets
+  definition: A research organisation founded at UC Berkeley that runs Chatbot
+    Arena, which ranks language models from crowdsourced pairwise votes, and
+    released LMSYS-Chat-1M, a dataset of one million real conversations with
+    chatbots.
+lotsa:
+  short: LOTSA
+  long: Large-Scale Open Time Series Archive
+  kind: proper-name
+  category: part-7-application-domains/time-series/neural-forecasting
+  see:
+    - forecasting-foundation-models
+  definition: A collection of about 27 billion observations from open time
+    series datasets across nine domains, assembled to pretrain the Moirai
+    forecasting foundation model.
 ltn:
   short: LTN
   long: Logic Tensor Network
@@ -4453,6 +5251,41 @@ ltn:
     connectives and quantifiers of first-order logic into differentiable fuzzy
     operations, and trains the networks to maximise the satisfaction of a
     knowledge base of axioms.
+lvis:
+  short: LVIS
+  long: Large Vocabulary Instance Segmentation
+  kind: acronym
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - detection-and-segmentation-datasets
+    - long-tailed-recognition
+  definition: An instance segmentation dataset that annotates COCO images with
+    masks for about 1,200 categories, most of them rare, and is a benchmark for
+    long-tailed detection.
+mad:
+  short: MAD
+  long: Median Absolute Deviation
+  kind: acronym
+  aliases:
+    - median-absolute-deviation
+  category: part-5-learning-paradigms/anomaly-detection/statistical-methods
+  see:
+    - z-score-and-robust-outlier-detection
+  definition: The median of the absolute deviations from the median,
+    $\operatorname{med}_i \abs{x_i - \operatorname{med}_j x_j}$, a robust estimate
+    of scale. Multiplied by 1.4826 it estimates the standard deviation of a normal
+    distribution.
+magvit:
+  short: MAGVIT
+  long: Masked Generative Video Transformer
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/autoregressive-generative-models
+  see:
+    - masked-generative-image-transformers
+  definition: A video generator that tokenises clips with a 3-D vector-quantised
+    autoencoder and produces the tokens by masked parallel decoding. MAGVIT-v2
+    replaced the codebook with lookup-free quantisation, which keeps the sign of
+    each latent dimension.
 mar:
   short: MAR
   long: Missing at Random
@@ -4465,6 +5298,18 @@ mar:
     observed values, not on the missing values themselves. Likelihood-based
     inference can then ignore the missingness mechanism when its parameters are
     distinct from those of the data model.
+mc-sat:
+  short: MC-SAT
+  long: MC-SAT
+  kind: proper-name
+  category: part-5-learning-paradigms/logic-and-rule-learning/statistical-relational-learning
+  see:
+    - markov-logic-networks
+  definition: A Markov chain Monte Carlo sampler for Markov logic networks. At
+    each step it keeps each satisfied ground clause of weight $w$ with probability
+    $1 - e^{-w}$ and samples nearly uniformly, with a satisfiability solver, from
+    the states that satisfy the kept clauses; this slice sampling moves between
+    modes that Gibbs sampling cannot cross.
 mcar:
   short: MCAR
   long: Missing Completely at Random
@@ -4476,6 +5321,45 @@ mcar:
   definition: Missing data whose probability of being missing depends on no value,
     observed or missing. Analysing only the complete cases is then unbiased and
     costs only sample size.
+mdi:
+  short: MDI
+  long: Mean Decrease in Impurity
+  kind: acronym
+  aliases:
+    - mean-decrease-in-impurity
+  category: part-5-learning-paradigms/supervised-learning/trees-and-ensembles
+  see:
+    - random-forest-importance-and-out-of-bag-estimates
+    - feature-importance-measures
+  definition: 'A tree-ensemble feature importance: the impurity decrease of
+    every split on a feature, weighted by the fraction of samples reaching the
+    split, summed over a tree and averaged over the trees. It is computed on
+    training data and favours features with many split points.'
+merlin:
+  short: MERLIN
+  long: MERLIN
+  kind: proper-name
+  category: part-7-application-domains/time-series/similarity-search
+  see:
+    - discord-discovery-at-scale
+  definition: An algorithm that finds the time series discords, the subsequences
+    farthest from their nearest neighbours, for every subsequence length in a
+    range, by a pruned search that reuses each length's distance threshold to
+    start the next.
+mia:
+  short: MIA
+  long: Missing Incorporated in Attributes
+  kind: acronym
+  aliases:
+    - missing-incorporated-in-attributes
+  category: part-5-learning-paradigms/supervised-learning/trees-and-ensembles
+  see:
+    - missing-values-and-categorical-splits-in-trees
+    - encoding-missingness
+  definition: 'A way for decision trees to use missing values: at each candidate
+    split the missing rows are sent left, sent right or split off on their own,
+    whichever gives the larger impurity decrease, so missingness itself can carry
+    information.'
 mnar:
   short: MNAR
   long: Missing Not at Random
@@ -4490,6 +5374,83 @@ mnar:
     missing values themselves, even given the observed values. The mechanism
     must be modelled, and the observed data alone cannot distinguish it from
     MAR.
+mos:
+  short: MOS
+  long: Mean Opinion Score
+  kind: acronym
+  aliases:
+    - mean-opinion-score
+  category: part-4-principles-of-learning/evaluation-metrics/audio-metrics
+  see:
+    - learned-speech-quality-metrics
+  definition: The average of listeners' ratings of audio quality on a five-point
+    scale from 1 (bad) to 5 (excellent), the reference that objective speech
+    quality metrics are built to predict.
+mrpc:
+  short: MRPC
+  long: Microsoft Research Paraphrase Corpus
+  kind: proper-name
+  category: part-3-data/datasets/language-and-code-datasets
+  see:
+    - nlp-benchmark-datasets
+  definition: About 5,800 sentence pairs from news articles, each labelled by
+    annotators as paraphrases or not. It is one of the GLUE tasks and is scored by
+    accuracy and F1.
+nci1:
+  short: NCI1
+  long: NCI1
+  kind: proper-name
+  category: part-3-data/datasets/graph-and-knowledge-datasets
+  see:
+    - graph-benchmark-datasets
+  definition: A graph classification dataset of 4,110 chemical compounds from
+    the US National Cancer Institute, labelled by whether they inhibit the growth
+    of non-small cell lung cancer cells. It is part of the TUDatasets collection.
+nfkd:
+  short: NFKD
+  long: Normalisation Form Compatibility Decomposition
+  kind: acronym
+  category: part-7-application-domains/natural-language-processing/text-representation
+  see:
+    - text-normalisation
+  definition: The Unicode normalisation form that applies compatibility
+    decomposition without recomposing, so ligatures and full-width letters become
+    plain characters and accented letters become a base letter followed by
+    combining marks.
+ngcf:
+  short: NGCF
+  long: Neural Graph Collaborative Filtering
+  kind: acronym
+  category: part-7-application-domains/recommendation-and-retrieval/graph-recommenders
+  see:
+    - graph-collaborative-filtering
+  definition: A recommender that refines user and item embeddings by message
+    passing on the user–item interaction graph, with weight matrices,
+    nonlinearities and an element-wise interaction term in each layer. LightGCN
+    later showed that the weights and nonlinearities can be dropped.
+nir:
+  short: NIR
+  long: Near-Infrared
+  kind: acronym
+  aliases:
+    - near-infrared
+  category: part-3-data/data-by-modality/geospatial-data/remote-sensing-imagery
+  see:
+    - remote-sensing-imagery
+  definition: Light of wavelengths from about 700 to 1,400 nm, just beyond red.
+    Healthy leaves reflect it strongly, so near-infrared satellite bands separate
+    vegetation from soil and water.
+nsg:
+  short: NSG
+  long: Navigating Spreading-Out Graph
+  kind: acronym
+  category: part-5-learning-paradigms/supervised-learning/nearest-neighbours/approximate-nearest-neighbours
+  see:
+    - graph-based-approximate-nearest-neighbours
+  definition: A graph index for approximate nearest-neighbour search that prunes
+    each node's candidate neighbours with a monotonic relative-neighbourhood rule
+    and starts every search from one navigating node near the centroid of the
+    data.
 ntp:
   short: NTP
   long: Neural Theorem Prover
@@ -5134,6 +6095,8 @@ lambdarank:
 language-model:
   long: Language Model
   kind: concept
+  aliases:
+    - lm
   category: part-7-application-domains/natural-language-processing/language-models
   see:
     - autoregressive-transformer-language-model
@@ -6111,6 +7074,16 @@ ocr:
     machine-readable characters, usually with the position of each word or line
     on the page. Its errors, such as reading "0" as "O", pass into every model
     that consumes the text.
+openml-cc18:
+  short: OpenML-CC18
+  long: OpenML Curated Classification Benchmark 2018
+  kind: proper-name
+  category: part-3-data/datasets/tabular-and-social-datasets
+  see:
+    - tabular-benchmark-datasets
+  definition: A benchmark suite of 72 classification datasets on OpenML, chosen
+    in 2018 to have between 500 and 100,000 rows, at most 5,000 features and no
+    near-trivial tasks.
 pascal-voc:
   short: PASCAL VOC
   long: PASCAL Visual Object Classes
@@ -6126,6 +7099,30 @@ pascal-voc:
     to 2012, with bounding boxes and segmentation masks for 20 object classes.
     Detectors on its 2007 and 2012 sets are scored by average precision at an
     intersection-over-union threshold of 0.5.
+pcm:
+  short: PCM
+  long: Pulse-Code Modulation
+  kind: acronym
+  aliases:
+    - pulse-code-modulation
+  category: part-3-data/data-by-modality/audio-data/digital-audio
+  see:
+    - digital-audio
+  definition: 'The plain digital representation of a signal: amplitude samples
+    taken at a fixed rate, each quantised to a fixed number of bits, such as
+    16-bit samples at 44.1 kHz for CD audio.'
+poi:
+  short: POI
+  long: Point of Interest
+  kind: acronym
+  aliases:
+    - point-of-interest
+  category: part-3-data/data-by-modality/geospatial-data
+  see:
+    - trajectory-data
+  definition: A named place that people visit, such as a shop, station or
+    restaurant, recorded with a location and a category. Mobility data are often
+    mapped to points of interest to predict where people go next.
 pomdp:
   short: POMDP
   long: Partially Observable Markov Decision Process
@@ -7769,6 +8766,7 @@ positive-definite:
   kind: concept
   aliases:
     - positive-definite-matrix
+    - spd
   category: part-1-mathematical-foundations/mathematics/linear-algebra
   note: positive-definite-matrices
   definition: A symmetric matrix $\Amat$ with $\xvec^\top\Amat\xvec > 0$ for every
@@ -7838,6 +8836,19 @@ ppca:
   definition: A linear-Gaussian latent variable model $\xvec = \Wmat\zvec + \muvec
     + \epsilonvec$ with isotropic noise, whose maximum-likelihood $\Wmat$ spans
     the principal subspace.
+ppg:
+  short: PPG
+  long: Photoplethysmogram
+  kind: acronym
+  aliases:
+    - photoplethysmogram
+    - photoplethysmography
+  category: part-3-data/data-by-modality/time-series-and-sequence-data/wearable-and-sensor-data
+  see:
+    - physiological-signals
+  definition: An optical recording of blood volume in the skin, measured from
+    the light the tissue absorbs or reflects as the heart beats. Wrist wearables
+    use it to estimate heart rate and blood oxygen.
 ppo:
   short: PPO
   long: Proximal Policy Optimisation
@@ -7906,6 +8917,18 @@ prediction-interval:
   definition: An interval that contains a future observation with a stated
     probability. It is wider than a confidence interval for the mean because it
     includes the observation's own noise.
+press:
+  short: PRESS
+  long: Predicted Residual Sum of Squares
+  kind: acronym
+  aliases:
+    - prediction-sum-of-squares
+  category: part-4-principles-of-learning/model-selection/cross-validation
+  see:
+    - leave-one-out-cross-validation
+  definition: The sum of squared leave-one-out residuals of a regression. For a
+    linear smoother with hat matrix $\Smat$ one fit gives it, since the
+    leave-one-out residual is $(y_i - \hat y_i)/(1 - S_{ii})$.
 prior:
   long: Prior Distribution
   kind: concept
@@ -8027,6 +9050,20 @@ pseudoinverse:
     singular value decomposition by inverting the non-zero singular values.
     $\Amat^+\bvec$ is the minimum-norm least-squares solution of $\Amat\xvec =
     \bvec$.
+psi:
+  short: PSI
+  long: Population Stability Index
+  kind: acronym
+  aliases:
+    - population-stability-index
+  category: part-8-practice/engineering/deployment
+  see:
+    - drift-detection
+    - training-serving-skew
+  definition: A drift score that bins a variable and sums $(p_k - q_k)\ln(p_k /
+    q_k)$ over the bins, where $p_k$ and $q_k$ are the fractions of the current
+    and the reference data in bin $k$. It is a symmetrised Kullback–Leibler
+    divergence; values above about 0.25 are conventionally read as a large shift.
 psnr:
   short: PSNR
   long: Peak Signal-To-Noise Ratio
@@ -8131,6 +9168,18 @@ qm9:
     heavy atoms (C, N, O, F) and quantum-chemical properties computed by density
     functional theory. It is a standard benchmark for molecular property
     prediction.
+qmix:
+  short: QMIX
+  long: QMIX
+  kind: proper-name
+  category: part-5-learning-paradigms/reinforcement-learning/multi-agent
+  see:
+    - value-decomposition-for-cooperative-agents
+  definition: A cooperative multi-agent value method that combines per-agent
+    utilities into a team value with a mixing network whose non-negative weights
+    are produced from the global state by hypernetworks. The team value is
+    monotonic in each utility, so each agent's greedy action is the team's greedy
+    action.
 rda:
   short: RDA
   long: Regularised Discriminant Analysis
@@ -8469,6 +9518,16 @@ representer-theorem:
   definition: The result that the minimiser of a regularised loss over a
     reproducing kernel Hilbert space is a weighted sum of kernels centred on the
     training points, $f(\xvec) = \sum_i \alpha_i k(\xvec_i, \xvec)$.
+rescal:
+  short: RESCAL
+  long: RESCAL
+  kind: proper-name
+  category: part-5-learning-paradigms/representation-learning/embeddings-of-structured-data
+  see:
+    - bilinear-and-tensor-factorisation-knowledge-graph-models
+  definition: A knowledge-graph model that scores a triple $(h, r, t)$ by the
+    bilinear form $\evec_h^\top \Wmat_r \evec_t$ with a full matrix per relation,
+    a factorisation of the graph's adjacency tensor.
 residual-connection:
   long: Residual Connection
   kind: concept
@@ -8542,6 +9601,17 @@ ripper:
   definition: A sequential covering rule learner (Cohen, 1995) that grows each rule
     on part of the data, prunes it on the rest, stops by description length and
     then revises the rule set in an optimisation pass.
+rocket:
+  short: ROCKET
+  long: Random Convolutional Kernel Transform
+  kind: acronym
+  category: part-7-application-domains/time-series/time-series-classification
+  see:
+    - time-series-classification-benchmarks
+  definition: A time series classifier that convolves each series with 10,000
+    random kernels of random length, dilation, padding and bias, keeps the maximum
+    and the proportion of positive values of each output, and fits a linear
+    classifier to the 20,000 features.
 rpca:
   short: RPCA
   long: Robust Principal Component Analysis
@@ -8554,6 +9624,18 @@ rpca:
   definition: 'Splitting a data matrix into a low-rank part and a sparse part by
     minimising the nuclear norm of the first plus a multiple of the $\ell_1$ norm
     of the second, so gross errors in a few entries do not bend the subspace.'
+rss:
+  short: RSS
+  long: Residual Sum of Squares
+  kind: acronym
+  aliases:
+    - residual-sum-of-squares
+  category: part-1-mathematical-foundations/statistics/regression-analysis
+  see:
+    - ordinary-least-squares-inference
+  definition: The sum of squared residuals $\sum_i (y_i - \hat y_i)^2$ of a
+    fitted regression, the quantity least squares minimises. Its differences
+    between nested models give $F$-tests.
 rulefit:
   short: RuleFit
   long: RuleFit
@@ -8897,6 +9979,43 @@ sag:
     last gradient of each loss and steps along their average, refreshing one
     stored gradient per iteration. It converges linearly on strongly convex
     problems.
+saga:
+  short: SAGA
+  long: SAGA
+  kind: proper-name
+  category: part-1-mathematical-foundations/optimisation/stochastic-optimisation
+  see:
+    - variance-reduction
+  definition: A variance-reduced stochastic gradient method for finite sums that
+    stores the last gradient of each example and steps along a sampled example's
+    new gradient minus its stored gradient plus the average of all stored
+    gradients. Unlike SAG its step is unbiased, and it allows proximal steps for
+    non-smooth regularisers.
+saint:
+  short: SAINT
+  long: Self-Attention and Intersample Attention Transformer
+  kind: acronym
+  category: part-8-practice/case-studies/benchmark-studies
+  see:
+    - gradient-boosting-vs-deep-learning-on-tabular-data
+    - tabular-benchmark-datasets
+  definition: A transformer for tabular data that embeds each feature and
+    alternates attention across the features of one row with attention across the
+    rows of a batch. It is pretrained with contrastive and denoising objectives.
+sam:
+  short: SAM
+  long: Spectral Angle Mapper
+  kind: acronym
+  aliases:
+    - spectral-angle-mapper
+  category: part-4-principles-of-learning/evaluation-metrics/image-quality-metrics
+  see:
+    - remote-sensing-image-metrics
+    - image-quality-metrics
+  definition: The angle $\arccos\big(\xvec^\top\hat{\xvec} /
+    (\norm{\xvec}\,\norm{\hat{\xvec}})\big)$ between the spectrum $\xvec$ of a
+    pixel across bands and its reconstruction $\hat{\xvec}$, averaged over pixels.
+    It measures spectral distortion and ignores a uniform change of brightness.
 sample-ratio-mismatch:
   short: SRM
   long: Sample Ratio Mismatch
@@ -9186,6 +10305,17 @@ sft:
   definition: Fine-tuning a pretrained language model by maximising the likelihood
     of demonstration responses given prompts, which turns a text continuer into
     an instruction follower.
+sgc:
+  short: SGC
+  long: Simple Graph Convolution
+  kind: acronym
+  category: part-6-neural-architectures/graph-neural-networks/scalable-heterogeneous-and-dynamic-graphs
+  see:
+    - neighbour-sampling-and-scalable-graph-networks
+  definition: 'A graph convolutional network with the nonlinearities removed:
+    the features are multiplied once by the $K$-th power of the normalised
+    adjacency matrix, $\hat{\Amat}^K\Xmat$, and a logistic regression is fitted to
+    the result.'
 sgd:
   short: SGD
   long: Stochastic Gradient Descent
@@ -9354,6 +10484,30 @@ sinusoid:
   definition: A function $A\sin(\omega t + \varphi) + c$ with amplitude $A$,
     angular frequency $\omega$, phase $\varphi$ and offset $c$. Its period is
     $2\pi/\omega$.
+siren:
+  short: SIREN
+  long: Sinusoidal Representation Network
+  kind: acronym
+  category: part-6-neural-architectures/feedforward-networks/foundations
+  see:
+    - implicit-neural-representation
+  definition: A multilayer perceptron with sine activations
+    $\sin(\omega_0(\Wmat\xvec + \bvec))$ and an initialisation scaled to keep the
+    activations well distributed. It fits fine detail in implicit neural
+    representations, and its derivatives are again sine networks.
+sku:
+  short: SKU
+  long: Stock Keeping Unit
+  kind: acronym
+  aliases:
+    - stock-keeping-unit
+  category: part-3-data/data-by-domain
+  see:
+    - retail-and-demand-data
+    - intermittent-and-censored-series
+  definition: A retailer's identifier for one distinct product variant, such as
+    one size and colour of one item. Stock and demand are recorded and forecast
+    per stock keeping unit.
 sld-resolution:
   short: SLD
   long: Selective Linear Definite Clause Resolution
@@ -9373,6 +10527,17 @@ smac:
   definition: Bayesian optimisation with a random-forest surrogate, which handles
     categorical and conditional hyperparameters, and an intensification step
     that compares configurations on growing numbers of problem instances.
+smiles:
+  short: SMILES
+  long: Simplified Molecular-Input Line-Entry System
+  kind: acronym
+  category: part-3-data/data-by-modality/chemistry-and-biology-data
+  see:
+    - molecular-representations
+  definition: A line notation that writes a molecule as a string of atoms,
+    bonds, branches in parentheses and ring-closure digits, such as CCO for
+    ethanol. One molecule has many valid strings, so canonical SMILES fixes one
+    per molecule.
 smo:
   short: SMO
   long: Sequential Minimal Optimisation
@@ -9493,6 +10658,18 @@ speculative-decoding:
   definition: Generating several tokens with a small draft model and verifying
     them with one parallel pass of the large model, accepting or resampling so
     that the output is distributed exactly as the large model's.
+sphere:
+  short: SPHERE
+  long: Sensor Platform for Healthcare in a Residential Environment
+  kind: proper-name
+  category: part-5-learning-paradigms/unsupervised-learning/topic-models/applications
+  see:
+    - smart-home-activity-discovery
+    - activity-recognition-datasets
+  definition: A UK research project that fitted homes with wearable
+    accelerometers, depth cameras and environmental sensors to monitor health. Its
+    activity recognition challenge released labelled multimodal recordings from a
+    smart home.
 spin-glass:
   long: Spin Glass
   kind: concept
@@ -9520,6 +10697,18 @@ squad:
   definition: An extractive reading-comprehension dataset of questions on
     Wikipedia paragraphs whose answers are spans of the paragraph, scored by
     exact match and token F1.
+ssa:
+  short: SSA
+  long: Static Single Assignment
+  kind: acronym
+  aliases:
+    - static-single-assignment
+  category: part-1-mathematical-foundations/mathematics/calculus/automatic-differentiation
+  see:
+    - source-transformation-autodiff
+  definition: A compiler intermediate form in which every variable is assigned
+    exactly once, with merge functions where control-flow paths join.
+    Source-transformation differentiators such as Zygote work on it.
 ssim:
   short: SSIM
   long: Structural Similarity Index
@@ -9894,6 +11083,17 @@ swiglu:
   definition: A gated feed-forward layer $(\operatorname{SiLU}(\xvec\Wmat) \odot
     \xvec\Vmat)\Wmat_2$. With three matrices instead of two, a hidden width of
     $8d/3$ keeps the parameter count of a standard $4d$ layer.
+swir:
+  short: SWIR
+  long: Short-Wave Infrared
+  kind: acronym
+  aliases:
+    - short-wave-infrared
+  category: part-3-data/data-by-modality/geospatial-data/remote-sensing-imagery
+  see:
+    - remote-sensing-imagery
+  definition: Light of wavelengths from about 1,400 to 3,000 nm. Satellite bands
+    in this range respond to the water content of leaves and soil and to minerals.
 t-sne:
   short: t-SNE
   long: t-Distributed Stochastic Neighbour Embedding
@@ -10096,6 +11296,17 @@ tiger:
   definition: A generative retrieval recommender that gives each item a semantic
     identifier from an RQ-VAE and trains a sequence-to-sequence transformer to
     generate the next item's identifier tokens.
+timit:
+  short: TIMIT
+  long: TIMIT Acoustic-Phonetic Continuous Speech Corpus
+  kind: proper-name
+  category: part-3-data/datasets/audio-and-speech-datasets
+  see:
+    - speech-datasets
+  definition: A corpus of read English speech from 630 speakers of eight US
+    dialect regions with time-aligned phonetic transcriptions, the standard
+    benchmark for phoneme recognition. The name joins Texas Instruments and MIT,
+    which recorded and transcribed it.
 tn:
   short: TN
   long: True Negative
@@ -10211,6 +11422,20 @@ transformer:
     feed-forward layers with residual connections and normalisation. The
     original is an encoder–decoder for translation; most language models are its
     decoder alone.
+trec:
+  short: TREC
+  long: Text Retrieval Conference
+  kind: acronym
+  aliases:
+    - text-retrieval-conference
+  category: part-3-data/datasets/recommendation-and-retrieval-datasets
+  see:
+    - retrieval-datasets
+    - evaluating-retrieval-systems
+  definition: An annual evaluation campaign run by the US National Institute of
+    Standards and Technology since 1992. Its tracks release queries, document
+    collections and pooled relevance judgements that serve as information
+    retrieval benchmarks.
 trl:
   short: TRL
   long: Transformer Reinforcement Learning
@@ -10325,6 +11550,15 @@ ucb:
   definition: "A bandit policy that plays the arm with the highest upper
     confidence bound on its mean, such as $\\hat\\mu_i + \\sqrt{2\\log t/N_i}$
     in UCB1: optimism in the face of uncertainty."
+ucf101:
+  short: UCF101
+  long: UCF101
+  kind: proper-name
+  category: part-3-data/datasets/vision-datasets
+  see:
+    - video-datasets
+  definition: An action recognition dataset of 13,320 YouTube video clips in 101
+    human action classes, released by the University of Central Florida in 2012.
 uci:
   short: UCI
   long: UCI Machine Learning Repository
@@ -10338,6 +11572,18 @@ uci:
     at the University of California, Irvine. Its small tables, such as Iris,
     Adult and Wine, were the standard benchmarks of classical machine-learning
     papers.
+ucrl2:
+  short: UCRL2
+  long: Upper Confidence Reinforcement Learning 2
+  kind: acronym
+  category: part-5-learning-paradigms/reinforcement-learning/exploration
+  see:
+    - optimistic-exploration-in-markov-decision-processes
+  definition: An optimistic exploration algorithm that, in each episode, picks
+    the Markov decision process with the highest average reward within confidence
+    sets around the estimated transitions and rewards, and follows its optimal
+    policy until some state–action count doubles. With $S$ states, $A$ actions and
+    diameter $D$, its regret after $T$ steps is $\tilde O(DS\sqrt{AT})$.
 uda:
   short: UDA
   long: Unsupervised Data Augmentation
@@ -10373,6 +11619,18 @@ ude:
     mechanistic terms with a neural network for the unknown part, trained so
     that its solutions match data; sparse regression on the trained network can
     turn the learned part into a formula.
+uea-archive:
+  short: UEA
+  long: UEA Multivariate Time Series Classification Archive
+  kind: proper-name
+  aliases:
+    - uea
+  category: part-3-data/datasets/time-series-and-sensor-datasets
+  see:
+    - time-series-classification-datasets
+  definition: A collection of 30 multivariate time series classification
+    datasets released in 2018 by the University of East Anglia, the multivariate
+    companion of the UCR archive.
 ukf:
   short: UKF
   long: Unscented Kalman Filter
@@ -10384,6 +11642,17 @@ ukf:
   definition: A Kalman filter for nonlinear models that propagates a small set of
     deterministically chosen sigma points through the nonlinear functions and
     refits a Gaussian to them.
+ul2:
+  short: UL2
+  long: Unifying Language Learning Paradigms
+  kind: acronym
+  category: part-6-neural-architectures/transformers/architecture-families
+  see:
+    - prefix-language-models-and-unified-models
+  definition: A pretraining objective that mixes three denoising tasks
+    (short-span corruption, long or dense corruption and prefix language
+    modelling) and tells the model which task it faces with a mode token. One
+    model trained this way serves both fine-tuning and few-shot prompting.
 ulsif:
   short: uLSIF
   long: Unconstrained Least-Squares Importance Fitting
@@ -10516,6 +11785,19 @@ vc-dimension:
   definition: The largest number of points that a hypothesis class can label in
     every possible way. It measures the capacity of the class and enters bounds
     on its generalisation error.
+vdn:
+  short: VDN
+  long: Value Decomposition Network
+  kind: acronym
+  aliases:
+    - value-decomposition-network
+  category: part-5-learning-paradigms/reinforcement-learning/multi-agent
+  see:
+    - value-decomposition-for-cooperative-agents
+  definition: A cooperative multi-agent method that writes the team's action
+    value as the sum of per-agent utilities, each conditioned on the agent's own
+    observations, and trains the sum on the team reward. Each agent then acts
+    greedily on its own utility.
 vgg:
   short: VGG
   long: Visual Geometry Group Network
@@ -10537,6 +11819,19 @@ vi:
   definition: Approximate Bayesian inference that picks, from a tractable family,
     the distribution $q$ closest to the posterior in $\KL(q \,\|\, p)$, by
     maximising the evidence lower bound.
+vif:
+  short: VIF
+  long: Variance Inflation Factor
+  kind: acronym
+  aliases:
+    - variance-inflation-factor
+  category: part-1-mathematical-foundations/statistics/regression-analysis
+  see:
+    - multicollinearity
+  definition: The factor $1/(1 - R_j^2)$ by which collinearity inflates the
+    variance of the least-squares coefficient of predictor $j$, where $R_j^2$
+    comes from regressing that predictor on the others. Values above 5 or 10 are
+    conventional warnings.
 vit:
   short: ViT
   long: Vision Transformer
@@ -10594,6 +11889,20 @@ vlm:
     - vision-language-connectors
   definition: A language model that also reads images, usually a pretrained image
     encoder joined to a pretrained language model by a trained connector.
+vp-sde:
+  short: VP
+  long: Variance-Preserving Stochastic Differential Equation
+  kind: acronym
+  aliases:
+    - variance-preserving-sde
+  category: part-6-neural-architectures/generative-models/diffusion-models
+  see:
+    - score-based-generative-models
+    - diffusion-models-as-stochastic-differential-equations
+  definition: The forward diffusion $d\xvec = -\tfrac12\beta(t)\xvec\,dt +
+    \sqrt{\beta(t)}\,d\wvec$, which shrinks the data as it adds noise so that the
+    variance stays bounded and the marginal tends to a standard normal.
+    Discretised, it is the forward process of DDPM.
 vq-vae:
   short: VQ-VAE
   long: Vector-Quantised Variational Autoencoder
@@ -10687,6 +11996,16 @@ weight-initialisation:
     a variance that keeps signals at a constant scale through depth:
     $2/(n_{\\text{in}} + n_{\\text{out}})$ for Xavier, $2/n_{\\text{in}}$ for He
     with ReLU."
+weka:
+  short: WEKA
+  long: Waikato Environment for Knowledge Analysis
+  kind: proper-name
+  category: part-4-principles-of-learning/model-selection/hyperparameter-optimisation
+  see:
+    - automated-machine-learning
+  definition: An open-source Java machine learning workbench from the University
+    of Waikato with classifiers, filters and evaluation tools. Auto-WEKA searched
+    its algorithms and their hyperparameters jointly.
 wer:
   short: WER
   long: Word Error Rate
@@ -10784,6 +12103,18 @@ wmt:
     shared tasks release parallel training data and test sets. Its 2014
     English–German and English–French tasks are standard Transformer
     benchmarks.
+wn18:
+  short: WN18
+  long: WN18
+  kind: proper-name
+  aliases:
+    - wn18rr
+  category: part-3-data/datasets/graph-and-knowledge-datasets
+  see:
+    - knowledge-graph-datasets
+  definition: A knowledge-graph completion benchmark of 40,943 WordNet synsets
+    linked by 18 lexical relations. Many of its test triples are inverses of
+    training triples, so WN18RR removes the inverse relations and keeps 11.
 word-embedding:
   long: Word Embedding
   kind: concept
@@ -10886,6 +12217,18 @@ z-transform:
   definition: The transform $X(z) = \sum_n x[n]z^{-n}$ of a sequence, which turns
     convolution into multiplication and difference equations into rational
     functions. On the unit circle it is the discrete-time Fourier transform.
+zca:
+  short: ZCA
+  long: Zero-Phase Component Analysis
+  kind: acronym
+  aliases:
+    - zca-whitening
+  category: part-3-data/data-preparation/scaling-and-transforms/whitening-and-decorrelation
+  see:
+    - whitening-and-decorrelation
+  definition: 'Whitening by $\Sigmamat^{-1/2}$: rotate onto the principal axes,
+    rescale to unit variance and rotate back. Of all whitening transforms it keeps
+    the data closest to the original in squared error.'
 zero:
   short: ZeRO
   long: Zero Redundancy Optimiser
@@ -11874,3 +13217,15 @@ mcp:
   definition: An open protocol, published in 2024, by which servers offer tools,
     resources and prompts to language-model applications as JSON-RPC messages, so
     one tool server works with every host that speaks the protocol.
+zinc:
+  short: ZINC
+  long: ZINC
+  kind: proper-name
+  category: part-3-data/datasets/earth-and-physical-science-datasets
+  see:
+    - chemistry-and-materials-datasets
+    - graph-learning-benchmarks
+  definition: A free database of hundreds of millions of commercially available
+    compounds for virtual screening. Its 250,000-molecule subset is a benchmark
+    for molecular generation, and a 12,000-graph subset with constrained
+    solubility targets is a graph regression benchmark.

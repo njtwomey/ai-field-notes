@@ -10,64 +10,108 @@ IX: Roman numeral
 XI: Roman numeral
 XII: Roman numeral
 AAC: audio codec name
+ABC: letter labels (factor interactions, category subsets, beam-search strings)
 AC: letter pairs (factor labels, k-mers) and the AC coefficient; not one acronym
 ACC: local metric symbols (average accuracy, anomaly correlation coefficient)
+ACID: database term
+AGPL: software licence
+AL: several local senses (adjustment loss, a stemming suffix)
 API: computing term
 ASCII: text encoding
 AST: two local senses (abstract syntax tree, Audio Spectrogram Transformer)
+AV1: video codec
+AVIF: image file format
 AWS: company name
+BA: letter pairs and a local balanced-accuracy symbol
 BC: letter labels in tables and the TD3+BC method name
+BD: letter pairs in tables
+BSD: software licence
 CAD: computer-aided design, everyday term
+CAUTION: callout keyword
+CB: several local senses (class-balanced loss, CommitmentBank, class balance)
 CC: Creative Commons licence prefix and Common Crawl
+CIE: colour standards body (CIE Lab)
+CL: several local senses (calibration loss, class likelihood, country code)
+COVID: everyday term
 CSV: file format
 CT: computed tomography, everyday term
+CUDA: computing platform
 DARE: three unrelated local senses (Riccati equation, difficulty–ability model, drop-and-rescale merging)
 DICOM: medical image file format
+DN: several local senses (digital numbers, a product of symbols)
 DNA: everyday science term
 EB: local name parts (MBIE-EB, EB Garamond)
+EU: political union
 GB: unit
+GDP: everyday economics term
 GFLOP: unit
+GIS: everyday term (geographic information system)
 GPL: software licence
 GPS: everyday term
 HDF5: file format
+HIT: name parts (CD-HIT, HIT@k)
 HTML: web term
 HTTP: web term
 IEEE: standards body
 INLS: course code in a credit line
 IO: several local senses (IO tagging, innovational outlier, input/output)
+IP: computing term (IP address)
 ISO: standards body
 JPEG: file format
+JSONL: file format
 KB: unit
+LD: name parts (JSON-LD, SpecAugment policy LD)
 LGBTQ: everyday term
+MAC: several local senses (MAC address, memory as context, multiply-accumulate)
+MATLAB: software product
 MB: unit
 MIDI: music file format
 MIT: institution name (MIT rule, MIT licence); MIT-BIH has its own entry
 ML: the field itself
+MP3: audio file format
 MRI: everyday medical term
 MS: Microsoft name prefix (MS MARCO, MS COCO, MS-Celeb)
+NIST: standards body
 NVIDIA: company name
 ONNX: model file format
 OOM: computing term (out of memory)
 OR: logic word in capitals
 PA: several local senses (posteroanterior, point adjustment, passive-aggressive)
+PI: several local senses (PI controller, probability of improvement, position interpolation)
 PNG: file format
 RAM: computing term
 RGB: colour model
 RNA: everyday science term
+SA: name parts (CC-BY-SA, SA-1B)
+SD: several local senses (standard deviation, subgroup discovery, sifting criterion)
+SDK: computing term
+SEO: everyday web term
 SHA: hash function family
 SIMD: computing term
 SLA: service-level agreement, business term
 SP: suffix in method names (L2-SP, SP-TAN)
 SQL: computing term
+ST: several local senses (ST segment, ST-MoE)
 TB: unit
+TFLOP: unit
+TIFF: file format
+TSV: file format
+TTL: computing term (time to live)
+UAD: local setting name and benchmark suffix (TSB-UAD)
 UC: University of California
 UI: computing term
+UK: country
 URL: web term
 US: country
 USB: computing term
 USD: currency
 UTC: time standard
 UTF: text encoding
+UUID: computing term
+VL: name suffix (Qwen2-VL)
+WARNING: callout keyword
 XL: size suffix in names (PTB-XL)
 XML: file format
+XXL: size suffix in names (T5-XXL)
+XY: several local senses (XY-cut, XY spin model)
 ZIP: archive format and postcode
