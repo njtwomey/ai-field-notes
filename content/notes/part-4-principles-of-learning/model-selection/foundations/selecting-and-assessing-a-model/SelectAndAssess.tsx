@@ -108,12 +108,16 @@ function study(seed: number, fresh: SineSample) {
  * standard errors, the one-standard-error choice, the optimism of the best score against the true error, nested
  * cross-validation and a held-out test set. Every number comes from engine calls; a Player walks the six steps.
  */
+/** Frames each step is shown for while playing. */
+const HOLD = 60
+
 export function SelectAndAssess() {
   const t = useTokens()
   const { values, set } = useParams({ seed: 56 })
   const { seed } = values
-  const playback = usePlayback(STEPS.length, { fps: 1 })
-  const step = playback.frame
+  /** Each of the six steps holds for a second at 60 fps, so playing reads as a slide show, not a flash. */
+  const playback = usePlayback((STEPS.length - 1) * HOLD + 1, { fps: 60 })
+  const step = Math.min(STEPS.length - 1, Math.floor(playback.frame / HOLD))
   const fresh = useMemo(() => freshSineSample(['selecting-and-assessing'], NOISE, FRESH), [])
   const settled = useSettled(seed)
   const stale = settled !== seed
@@ -292,7 +296,10 @@ export function SelectAndAssess() {
             ladder={[56, 1, 2, 3]}
           />
           <div className="w-full">
-            <Player controller={playback} stamp={(k) => `step ${k + 1} of ${STEPS.length}`} />
+            <Player
+              controller={playback}
+              stamp={(k) => `step ${Math.min(STEPS.length - 1, Math.floor(k / HOLD)) + 1} of ${STEPS.length}`}
+            />
           </div>
         </>
       }

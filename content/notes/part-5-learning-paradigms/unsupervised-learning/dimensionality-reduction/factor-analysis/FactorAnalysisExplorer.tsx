@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points, referenceLines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -7,6 +7,7 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
+  useParams,
   usePlayback,
   useTokens,
   useHeldRange,
@@ -32,9 +33,8 @@ const communality = (components: readonly (readonly number[])[]) =>
   Array.from({ length: D }, (_, i) => components.reduce((s, w) => s + w[i] ** 2, 0))
 
 export function FactorAnalysisExplorer() {
-  const [n, setN] = useState(400)
-  const [spread, setSpread] = useState(2.0)
-  const [seed, setSeed] = useState(0)
+  const { values, set } = useParams({ n: 400, spread: 2.0, seed: 0 })
+  const { n, spread, seed } = values
   const tk = useTokens()
 
   const run = useMemo(() => {
@@ -60,15 +60,13 @@ export function FactorAnalysisExplorer() {
     }
   }, [n, spread, seed])
 
-  // The walk-through opens on the last EM iteration, as before.
+  // Every new run opens on iteration 0.
   const walk = usePlayback(run.steps.length, { fps: 60 })
-  const { seek } = walk
-  const opened = useRef(false)
+  const { pause, seek } = walk
   useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    seek(ITERATIONS)
-  }, [seek])
+    pause()
+    seek(0)
+  }, [run, pause, seek])
   const currentStep = Math.min(walk.frame, run.steps.length - 1)
   const now = run.steps[currentStep]
 
@@ -155,7 +153,7 @@ export function FactorAnalysisExplorer() {
             <NumberField
               label="largest noise variance $\psi_d$"
               value={spread}
-              onChange={setSpread}
+              onChange={(v) => set({ spread: v })}
               min={0.1}
               max={4.0}
               step={0.1}
@@ -164,7 +162,7 @@ export function FactorAnalysisExplorer() {
             <NumberField
               label="sample count $n$"
               value={n}
-              onChange={setN}
+              onChange={(v) => set({ n: v })}
               min={50}
               max={1500}
               step={50}
@@ -174,7 +172,7 @@ export function FactorAnalysisExplorer() {
             <NumberField
               label="seed"
               value={seed}
-              onChange={setSeed}
+              onChange={(v) => set({ seed: v })}
               min={0}
               max={20}
               step={1}
@@ -193,7 +191,7 @@ export function FactorAnalysisExplorer() {
         { label: 'PPCA closed-form maximum', value: run.ppcaLl.toFixed(4) },
         { label: 'PPCA shared noise $\\sigma^2$', value: run.ppcaNoise.toFixed(3) },
       ]}
-      caption="Eight features generated from two latent factors. The noise variances grow geometrically from 0.05 (feature 1) to the largest noise variance $\psi_d$ set in the controls (feature 8). Top: the noise variance of each feature: the truth (ink), factor analysis at the current iteration (blue) and the shared isotropic $\sigma^2$ of PPCA (orange). Middle: the communality of each feature, the variance its factors explain, in the same colours. Bottom: the factor-analysis log-likelihood per row over omai's SVD-based maximum-likelihood iterations (blue, the current iteration an ink diamond), which rises above the maximum of the constrained PPCA model (grey, dashed). Play or scrub to step through the iterations; the figure opens on the last one."
+      caption="Eight features generated from two latent factors. The noise variances grow geometrically from 0.05 (feature 1) to the largest noise variance $\psi_d$ set in the controls (feature 8). Top: the noise variance of each feature: the truth (ink), factor analysis at the current iteration (blue) and the shared isotropic $\sigma^2$ of PPCA (orange). Middle: the communality of each feature, the variance its factors explain, in the same colours. Bottom: the factor-analysis log-likelihood per row over omai's SVD-based maximum-likelihood iterations (blue, the current iteration an ink diamond), which rises above the maximum of the constrained PPCA model (grey, dashed). Play or scrub to step through the iterations; the figure opens on iteration 0."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildNoise} />

@@ -135,7 +135,7 @@ export function RunLengthPosterior() {
   const N = obs.length
 
   // ── Playback: extend the trace as the player advances; a new model or hazard retraces to the current position ──
-  const playback = usePlayback(N + 1, { fps: 15 })
+  const playback = usePlayback(N + 1, { fps: 60 })
   const { seek: seekFrame } = playback
   // A change of dataset brings its natural model and starts again; the reader can then pick any model that fits the
   // data's type (the Poisson model only for counts).

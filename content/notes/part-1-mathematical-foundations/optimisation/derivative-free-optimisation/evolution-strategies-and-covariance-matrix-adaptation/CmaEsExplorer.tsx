@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { rastrigin, type TestFunction } from 'omai-engine/datasets'
 import { cmaesAlgorithm } from 'omai-engine/optim'
@@ -69,13 +69,20 @@ export function CmaEsExplorer() {
     return {
       xBox: ends(s.x),
       yBox: ends(s.y),
-      layer: heatmap(s.z, { x: s.x, y: s.y, ramp: palette.sequential, label: 'log₁₀(1 + f)' }),
+      layer: heatmap(s.z, { x: s.x, y: s.y, ramp: palette.sequential, label: '$\\log_{10}(1 + f)$' }),
     }
   }, [])
   const run = useMemo(() => runCmaEs(state.sigma, state.seed), [state.sigma, state.seed])
 
   const totalSteps = run.length
-  const playback = usePlayback(totalSteps)
+  const playback = usePlayback(totalSteps, { fps: 60 })
+  const { pause, seek } = playback
+
+  // A new run (sigma or seed changed) opens at generation 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
   const currentStep = Math.min(playback.frame, totalSteps - 1)
   const current = run[currentStep]
 

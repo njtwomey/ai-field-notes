@@ -40,7 +40,7 @@ export function KliepAscent() {
   }, [seed, n, shift, centresB, sigma, steps])
 
   // The walk-through restarts at step 0 whenever the run changes.
-  const pb = usePlayback(run.tr.alphas.length)
+  const pb = usePlayback(run.tr.alphas.length, { fps: 60 })
   const { pause, seek } = pb
   useEffect(() => {
     pause()

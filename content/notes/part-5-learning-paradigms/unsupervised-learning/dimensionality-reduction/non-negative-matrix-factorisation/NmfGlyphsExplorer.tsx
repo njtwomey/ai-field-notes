@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, type Layer, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -8,6 +8,7 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
+  useParams,
   usePlayback,
   useTokens,
   useHeldRange,
@@ -80,12 +81,15 @@ function decades(values: readonly number[]): [number, number] {
 }
 
 export function NmfGlyphsExplorer() {
-  const [p, setP] = useState(0.3)
-  const [noise, setNoise] = useState(0.05)
-  const [seed, setSeed] = useState(0)
-  const [solverKey, setSolverKey] = useState<SolverKey>('mu-f')
-  const [rank, setRank] = useState(8)
-  const [sweeps, setSweeps] = useState(150)
+  const { values, set } = useParams({
+    p: 0.3,
+    noise: 0.05,
+    seed: 0,
+    solverKey: 'mu-f' as SolverKey,
+    rank: 8,
+    sweeps: 150,
+  })
+  const { p, noise, seed, solverKey, rank, sweeps } = values
   const tk = useTokens()
 
   const run = useMemo(() => {
@@ -106,15 +110,13 @@ export function NmfGlyphsExplorer() {
     return { steps, examples: x.slice(0, 6).flat(), pca: Float64Array.from(P.flat()) }
   }, [p, noise, seed, solverKey, rank, sweeps])
 
-  // The walk-through opens on the last sweep, and goes there again when the number of sweeps changes.
+  // Every new run opens on sweep 0.
   const walk = usePlayback(run.steps.length, { fps: 60 })
-  const { seek } = walk
-  const sweepsSeen = useRef(-1)
+  const { pause, seek } = walk
   useEffect(() => {
-    if (sweepsSeen.current === sweeps) return
-    sweepsSeen.current = sweeps
-    seek(sweeps)
-  }, [sweeps, seek])
+    pause()
+    seek(0)
+  }, [run, pause, seek])
   const currentStep = Math.min(walk.frame, run.steps.length - 1)
   const now = run.steps[currentStep]
 
@@ -215,7 +217,7 @@ export function NmfGlyphsExplorer() {
             <NumberField
               label="stroke probability $p$"
               value={p}
-              onChange={setP}
+              onChange={(v) => set({ p: v })}
               min={0.1}
               max={0.7}
               step={0.05}
@@ -224,7 +226,7 @@ export function NmfGlyphsExplorer() {
             <NumberField
               label="noise sd"
               value={noise}
-              onChange={setNoise}
+              onChange={(v) => set({ noise: v })}
               min={0}
               max={0.2}
               step={0.02}
@@ -233,7 +235,7 @@ export function NmfGlyphsExplorer() {
             <NumberField
               label="seed"
               value={seed}
-              onChange={setSeed}
+              onChange={(v) => set({ seed: v })}
               min={0}
               max={20}
               step={1}
@@ -242,11 +244,16 @@ export function NmfGlyphsExplorer() {
             />
           </ControlPanel>
           <ControlPanel title="2 · Factorisation model" columns={3}>
-            <Select label="solver algorithm" value={solverKey} onChange={setSolverKey} options={SOLVER_OPTIONS} />
+            <Select
+              label="solver algorithm"
+              value={solverKey}
+              onChange={(v) => set({ solverKey: v })}
+              options={SOLVER_OPTIONS}
+            />
             <NumberField
               label="rank $k$ (number of parts)"
               value={rank}
-              onChange={setRank}
+              onChange={(v) => set({ rank: v })}
               min={2}
               max={16}
               step={1}
@@ -256,7 +263,7 @@ export function NmfGlyphsExplorer() {
             <NumberField
               label="sweeps"
               value={sweeps}
-              onChange={setSweeps}
+              onChange={(v) => set({ sweeps: v })}
               min={20}
               max={500}
               step={20}
@@ -275,7 +282,7 @@ export function NmfGlyphsExplorer() {
         { label: 'basis rank k', value: String(rank) },
         { label: 'solver', value: solverKey },
       ]}
-      caption="Row 1: six synthetic glyphs made of horizontal, vertical and diagonal strokes on a $7 \times 7$ pixel grid. Row 2: the parts (rows of $H$) NMF has found at the current sweep, up to eight; the figure opens on the last sweep, and playing from sweep 0 shows diffuse noise sharpen into single strokes. Row 3: the principal components of PCA (red positive, blue negative), which overlay opposing strokes to minimise the squared error over the whole image. Bottom: the factorisation objective over the sweeps on a log axis (blue), which decreases at every sweep, with the current sweep as an ink diamond."
+      caption="Row 1: six synthetic glyphs made of horizontal, vertical and diagonal strokes on a $7 \times 7$ pixel grid. Row 2: the parts (rows of $H$) NMF has found at the current sweep, up to eight; the figure opens on sweep 0, and playing shows diffuse noise sharpen into single strokes. Row 3: the principal components of PCA (red positive, blue negative), which overlay opposing strokes to minimise the squared error over the whole image. Bottom: the factorisation objective over the sweeps on a log axis (blue), which decreases at every sweep, with the current sweep as an ink diamond."
     >
       <div className="flex flex-col gap-1">
         <ResponsiveChart aspect={(PANELS * PITCH) / (SIZE + 1.6)} build={buildGlyphs} />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -7,6 +7,7 @@ import {
   NumberField,
   Player,
   ResponsiveChart,
+  useParams,
   usePlayback,
   useTokens,
   useHeldRange,
@@ -58,9 +59,8 @@ function align(estimates: number[][], truth: number[][]) {
 const SOURCE_NAMES = ['sine wave', 'square wave', 'sawtooth']
 
 export function CocktailPartyExplorer() {
-  const [n, setN] = useState(400)
-  const [noise, setNoise] = useState(0.0)
-  const [seed, setSeed] = useState(0)
+  const { values, set } = useParams({ n: 400, noise: 0.0, seed: 0 })
+  const { n, noise, seed } = values
   const maxIterations = 30
   const tk = useTokens()
 
@@ -99,15 +99,13 @@ export function CocktailPartyExplorer() {
     }
   }, [n, noise, seed])
 
-  // The walk-through opens at iteration 25, as before: the unmixing has converged there.
+  // Every new run opens at iteration 0, the random start.
   const walk = usePlayback(run.steps.length, { fps: 60 })
-  const { seek } = walk
-  const opened = useRef(false)
+  const { pause, seek } = walk
   useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    seek(25)
-  }, [seek])
+    pause()
+    seek(0)
+  }, [run, pause, seek])
   const currentStep = Math.min(walk.frame, run.steps.length - 1)
   const now = run.steps[currentStep]
 
@@ -204,7 +202,7 @@ export function CocktailPartyExplorer() {
             <NumberField
               label="sample count $n$"
               value={n}
-              onChange={setN}
+              onChange={(v) => set({ n: v })}
               min={100}
               max={1500}
               step={50}
@@ -214,7 +212,7 @@ export function CocktailPartyExplorer() {
             <NumberField
               label="sensor noise sd"
               value={noise}
-              onChange={setNoise}
+              onChange={(v) => set({ noise: v })}
               min={0}
               max={0.4}
               step={0.02}
@@ -223,7 +221,7 @@ export function CocktailPartyExplorer() {
             <NumberField
               label="mixing seed"
               value={seed}
-              onChange={setSeed}
+              onChange={(v) => set({ seed: v })}
               min={0}
               max={20}
               step={1}
@@ -241,7 +239,7 @@ export function CocktailPartyExplorer() {
         ...now.aligned.map((a) => ({ label: `FastICA |corr| with ${SOURCE_NAMES[a.source]}`, value: a.r.toFixed(3) })),
         ...run.principal.map((a) => ({ label: `PCA |corr| with ${SOURCE_NAMES[a.source]}`, value: a.r.toFixed(3) })),
       ]}
-      caption="Top: three microphone signals $x_1(t)$, $x_2(t)$, $x_3(t)$ (yellow, pink, dark green), each a random linear combination of three independent sources (a sine, a square wave and a sawtooth) with optional sensor noise. Middle: the FastICA outputs $y(t)$ (solid) over the true sources (dashed), each in its source's colour (sine blue, square orange, sawtooth green). Play or scrub the iterations to watch the unmixing matrix turn from a random start until each output isolates one voice; the figure opens at iteration 25, where it has converged. Bottom: the PCA outputs $z(t)$, which remain mixtures of the sources, because uncorrelated directions of maximum variance do not unmix non-Gaussian sources."
+      caption="Top: three microphone signals $x_1(t)$, $x_2(t)$, $x_3(t)$ (yellow, pink, dark green), each a random linear combination of three independent sources (a sine, a square wave and a sawtooth) with optional sensor noise. Middle: the FastICA outputs $y(t)$ (solid) over the true sources (dashed), each in its source's colour (sine blue, square orange, sawtooth green). Play or scrub the iterations to watch the unmixing matrix turn from a random start until each output isolates one voice; the figure opens at iteration 0, the random start, and has converged by about iteration 25. Bottom: the PCA outputs $z(t)$, which remain mixtures of the sources, because uncorrelated directions of maximum variance do not unmix non-Gaussian sources."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildMics} />

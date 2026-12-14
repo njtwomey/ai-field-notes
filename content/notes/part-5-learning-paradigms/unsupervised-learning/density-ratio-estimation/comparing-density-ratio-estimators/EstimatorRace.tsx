@@ -70,7 +70,7 @@ export function EstimatorRace() {
   const stale = job.phase === 'running'
 
   // The walk-through restarts at the smallest sample whenever the race is recomputed.
-  const pb = usePlayback(Math.max(frames.length, 1))
+  const pb = usePlayback(Math.max(frames.length, 1), { fps: 60 })
   const { pause, seek } = pb
   useEffect(() => {
     pause()

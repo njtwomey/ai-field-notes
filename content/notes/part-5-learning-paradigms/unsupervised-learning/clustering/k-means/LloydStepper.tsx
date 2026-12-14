@@ -51,7 +51,7 @@ export function LloydStepper() {
   const states = useMemo(() => trace(points, start), [points, start])
 
   // Every new run (new settings or a dragged centroid) opens at step 0.
-  const pb = usePlayback(states.length)
+  const pb = usePlayback(states.length, { fps: 60 })
   const { pause, seek } = pb
   useEffect(() => {
     pause()

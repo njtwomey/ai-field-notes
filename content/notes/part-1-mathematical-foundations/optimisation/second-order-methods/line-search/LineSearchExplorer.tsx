@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { rosenbrock, type TestFunction } from 'omai-engine/datasets'
 import {
@@ -71,7 +71,11 @@ export function LineSearchExplorer() {
 
   const surface = useMemo(() => {
     const s = surfaceOf(ROSEN, LO, HI)
-    return { x: s.x, y: s.y, layer: heatmap(s.z, { x: s.x, y: s.y, ramp: palette.sequential, label: 'log₁₀(1 + f)' }) }
+    return {
+      x: s.x,
+      y: s.y,
+      layer: heatmap(s.z, { x: s.x, y: s.y, ramp: palette.sequential, label: '$\\log_{10}(1 + f)$' }),
+    }
   }, [])
 
   // Every state of the run, from the start: x, f(x), the gradient and the step's line search.
@@ -84,7 +88,14 @@ export function LineSearchExplorer() {
   }, [kind, alpha0])
 
   const totalSteps = states.length
-  const playback = usePlayback(totalSteps)
+  const playback = usePlayback(totalSteps, { fps: 60 })
+  const { pause, seek } = playback
+
+  // A new run (rule or alpha0 changed) opens at iteration 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [states, pause, seek])
   const currentStep = Math.min(playback.frame, totalSteps - 1)
   const currentState = states[currentStep]
   const previousState = currentStep > 0 ? states[currentStep - 1] : null

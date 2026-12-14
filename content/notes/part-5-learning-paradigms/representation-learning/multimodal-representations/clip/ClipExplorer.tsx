@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -7,6 +7,7 @@ import {
   Player,
   ResponsiveChart,
   useJob,
+  useParams,
   usePlayback,
   useTokens,
   Select,
@@ -31,8 +32,8 @@ const NONE: ClipCheckpoint[] = []
 
 export function ClipExplorer() {
   const t = useTokens()
-  const [tempChoice, setTempChoice] = useState<TemperatureChoice>('learned')
-  const [steps, setSteps] = useState(200)
+  const { values, set } = useParams({ tempChoice: 'learned' as TemperatureChoice, steps: 200 })
+  const { tempChoice, steps } = values
 
   // Synthetic image–caption pairs and a tiny CLIP, trained in the stage worker.
   const input = useMemo<ClipInput>(
@@ -52,7 +53,7 @@ export function ClipExplorer() {
   )
   const job = useJob<ClipCheckpoint[]>({ stages, inputs: [input] })
   const checkpoints = job.phase === 'done' && job.result ? job.result : NONE
-  const playback = usePlayback(Math.max(1, checkpoints.length))
+  const playback = usePlayback(Math.max(1, checkpoints.length), { fps: 60 })
   const { pause, seek } = playback
   useEffect(() => {
     pause()
@@ -146,12 +147,12 @@ export function ClipExplorer() {
             label="Temperature parameter"
             value={tempChoice}
             options={TEMPERATURE_MODES}
-            onChange={setTempChoice}
+            onChange={(v) => set({ tempChoice: v })}
           />
           <NumberField
             label="Training steps"
             value={steps}
-            onChange={setSteps}
+            onChange={(v) => set({ steps: v })}
             min={20}
             max={1000}
             integer

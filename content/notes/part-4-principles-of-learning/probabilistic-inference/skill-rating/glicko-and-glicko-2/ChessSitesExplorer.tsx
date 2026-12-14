@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { band, cartesian, histogram, lines, points, type Band, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -120,15 +120,13 @@ export function ChessSitesExplorer() {
   const P = pop.players
   const rows = pop.rounds.length + 1
 
-  // The simulation day is the player's frame; it opens on day 60.
+  // The simulation day is the player's frame; every new simulation opens on day 0.
   const pb = usePlayback(rows, { fps: 60 })
-  const { seek } = pb
-  const opened = useRef(false)
+  const { pause, seek } = pb
   useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    seek(60)
-  }, [seek])
+    pause()
+    seek(0)
+  }, [sim, pause, seek])
   const effectiveDay = Math.min(pb.frame, rows - 1)
 
   const medianPlayer = useMemo(() => {
@@ -242,6 +240,20 @@ export function ChessSitesExplorer() {
     [series, slots, focus, maxGames],
   )
 
+  /** The tallest bar on this day: on day 0 every Lichess newcomer sits at 1500, one bar of the whole pool. */
+  const peak = useMemo(() => {
+    let top = 0
+    for (const r of now) {
+      const counts = new Array<number>(EDGES.length - 1).fill(0)
+      for (const v of inBins(r)) {
+        const j = Math.floor(v / 100)
+        if (j >= 0 && j < counts.length) counts[j] += 1
+      }
+      top = Math.max(top, ...counts)
+    }
+    return Math.ceil(top * 1.05)
+  }, [now])
+
   const buildDistribution = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -250,10 +262,10 @@ export function ChessSitesExplorer() {
           figure: fig,
           title: `ratings on day ${effectiveDay}`,
           x: { label: 'rating', limits: [200, 2800] },
-          y: { label: 'players', limits: [0, Math.max(5, Math.ceil(P / 4.5))] },
+          y: { label: 'players', limits: [0, Math.max(5, Math.ceil(P / 4.5), peak)] },
         },
       ),
-    [now, slots, effectiveDay, P],
+    [now, slots, effectiveDay, P, peak],
   )
 
   const buildCompare = useCallback(
@@ -270,32 +282,36 @@ export function ChessSitesExplorer() {
               width: 1,
             },
           ]),
-          points([
-            { name: SHORT[1], x: Array.from(now[0]), y: Array.from(now[1]), colour: tk.tab1, size: 4 },
-            {
-              name: SHORT[2],
-              x: Array.from(now[0]).filter((_, p) => Number.isFinite(now[2][p])),
-              y: Array.from(now[2]).filter(Number.isFinite),
-              colour: tk.tab2,
-              size: 4,
-            },
-          ]),
-          lines([
-            {
-              name: SHORT[1],
-              x: [200, 2800],
-              y: [maps[0].intercept + 200 * maps[0].slope, maps[0].intercept + 2800 * maps[0].slope],
-              colour: tk.tab1,
-              width: 1,
-            },
-            {
-              name: SHORT[2],
-              x: [200, 2800],
-              y: [maps[1].intercept + 200 * maps[1].slope, maps[1].intercept + 2800 * maps[1].slope],
-              colour: tk.tab2,
-              width: 1,
-            },
-          ]),
+          points(
+            [
+              { name: SHORT[1], x: Array.from(now[0]), y: Array.from(now[1]), colour: tk.tab1, size: 4 },
+              {
+                name: SHORT[2],
+                x: Array.from(now[0]).filter((_, p) => Number.isFinite(now[2][p])),
+                y: Array.from(now[2]).filter(Number.isFinite),
+                colour: tk.tab2,
+                size: 4,
+              },
+            ].filter((set) => set.x.length > 0),
+          ),
+          lines(
+            [
+              {
+                name: SHORT[1],
+                x: [200, 2800],
+                y: [maps[0].intercept + 200 * maps[0].slope, maps[0].intercept + 2800 * maps[0].slope],
+                colour: tk.tab1,
+                width: 1,
+              },
+              {
+                name: SHORT[2],
+                x: [200, 2800],
+                y: [maps[1].intercept + 200 * maps[1].slope, maps[1].intercept + 2800 * maps[1].slope],
+                colour: tk.tab2,
+                width: 1,
+              },
+            ].filter((line) => line.y.every(Number.isFinite)),
+          ),
           points([
             {
               name: `player ${focus}`,
@@ -421,11 +437,11 @@ export function ChessSitesExplorer() {
               { label: 'FIDE − chess.com', value: `${fmt(maps[1].offset, 3)} ± ${fmt(maps[1].spread, 2)}` },
               {
                 label: 'chess.com fit',
-                value: `a ${fmt(truthMaps[0].intercept, 4)}, b ${fmt(truthMaps[0].slope, 2)}`,
+                value: `a ${fmt(truthMaps[0].intercept, 4)}, b ${fmt(Math.abs(truthMaps[0].slope) < 1e-9 ? 0 : truthMaps[0].slope, 2)}`,
               },
               {
                 label: 'Lichess fit',
-                value: `a ${fmt(truthMaps[1].intercept, 4)}, b ${fmt(truthMaps[1].slope, 2)}`,
+                value: `a ${fmt(truthMaps[1].intercept, 4)}, b ${fmt(Math.abs(truthMaps[1].slope) < 1e-9 ? 0 : truthMaps[1].slope, 2)}`,
               },
             ],
           },
@@ -516,7 +532,7 @@ export function ChessSitesExplorer() {
       }
       caption={
         view === 'trajectories'
-          ? `One population of ${players} players with latent skills $\\sim \\Gauss(0, ${spread}^2)$ plays ${perDay} games daily under Bradley–Terry probabilities; chess.com rates them with Glicko-1, Lichess with Glicko-2 and FIDE with Elo. Left: the focal player's rating trajectory with $\\pm 2$ RD credible intervals for Glicko-1 and Glicko-2; FIDE Elo enters after 5 unrated games. Middle: rating distributions across the pool on day ${effectiveDay}. Right: player ratings on Lichess and FIDE plotted against chess.com, with linear calibration lines. Because Lichess anchors newcomers at $1500 \\pm 500$ whereas chess.com uses self-declared starting tiers (average about 1200), ratings remain shifted by about 250–300 points while ranking order is preserved.`
+          ? `One population of ${players} players with latent skills $\\sim \\mathcal{N}(0, ${spread}^2)$ plays ${perDay} games daily under Bradley–Terry probabilities; chess.com rates them with Glicko-1, Lichess with Glicko-2 and FIDE with Elo. Left: the focal player's rating trajectory with $\\pm 2$ RD credible intervals for Glicko-1 and Glicko-2; FIDE Elo enters after 5 unrated games. Middle: rating distributions across the pool on day ${effectiveDay}. Right: player ratings on Lichess and FIDE plotted against chess.com, with linear calibration lines. Because Lichess anchors newcomers at $1500 \\pm 500$ whereas chess.com uses self-declared starting tiers (average about 1200), ratings remain shifted by about 250–300 points while ranking order is preserved.`
           : `Uncertainty dynamics: Left: rating deviation (RD) decay as games accumulate. Chess.com starts at RD 350 and drifts by $c = ${cDrift}$ per day; Lichess starts at RD 500 and updates volatility $\\tau = 0.75$ across rating periods. The grey dashed lines at RD 110 and RD 75 mark Lichess's provisional and established cutoffs. Right: histogram of games required before each player's rating settles within $\\pm ${tolerance}$ points of its true asymptote for ${hold} consecutive days.`
       }
     >

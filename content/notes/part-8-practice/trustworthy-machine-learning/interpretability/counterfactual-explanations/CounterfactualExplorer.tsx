@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
 import { type ActionConstraints, medianAbsoluteDeviations } from 'omai-engine/explain'
 import { expit } from 'omai-engine/numerics/special'
@@ -252,7 +252,13 @@ export function CounterfactualExplorer() {
   }, [net, query, gsRadius, gsSamples, constraints])
 
   const gsLayers = gsResult.layers
-  const gsPlayback = usePlayback(Math.max(1, gsLayers.length))
+  const gsPlayback = usePlayback(Math.max(1, gsLayers.length), { fps: 60 })
+  const { pause: gsPause, seek: gsSeek } = gsPlayback
+  // A new Growing Spheres run (query, radius, samples or constraints changed) opens at its first shell.
+  useEffect(() => {
+    gsPause()
+    gsSeek(0)
+  }, [gsResult, gsPause, gsSeek])
   const activeGsStep = Math.min(gsPlayback.frame, Math.max(0, gsLayers.length - 1))
   const lastGsLayer = gsLayers[activeGsStep]
   const isFinalGsStep = activeGsStep === gsLayers.length - 1

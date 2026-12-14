@@ -116,11 +116,12 @@ export function MazeExplorer() {
   const count = run?.returns.length ?? 0
   const episode = run && picked?.run === run ? picked.episode : count - 1
   const path = run && episode >= 0 ? run.paths[episode] : undefined
-  const playback = usePlayback(Math.max(1, path?.length ?? 1), { fps: 20 })
+  // Each newly chosen episode opens at its first step.
+  const playback = usePlayback(Math.max(1, path?.length ?? 1), { fps: 60 })
   const { pause, seek } = playback
   useEffect(() => {
     pause()
-    seek(Math.max(0, (path?.length ?? 1) - 1))
+    seek(0)
   }, [path, pause, seek])
   const at = Math.min(playback.frame, Math.max(0, (path?.length ?? 1) - 1))
 
@@ -262,7 +263,7 @@ export function MazeExplorer() {
       height="auto"
       title="Solving a maze"
       purpose="Q-learning and SARSA learn a maze from sampled steps; the values and the greedy policy spread back from the goal one visited cell at a time."
-      caption="Each move pays −1, entering the goal pays +10 and ends the episode, and entering a trap pays −20 and returns the agent to the start. With slip, a move goes sideways with that probability. Colour is $\max_a Q(s, a)$ after the chosen episode and arrows are the greedy policy; cells without an arrow have not been updated yet. The orange path is the chosen episode up to the player's step, one arrow per move, counted when a move repeats, and the orange dot is the agent. Below: the return and the number of steps of each episode; drag the vertical line to choose the episode (the last by default). Click a cell to add or remove a wall; a changed maze or setting is trained from $Q = 0$ when Train is pressed again."
+      caption="Each move pays −1, entering the goal pays +10 and ends the episode, and entering a trap pays −20 and returns the agent to the start. With slip, a move goes sideways with that probability. Colour is $\max_a Q(s, a)$ after the chosen episode and arrows are the greedy policy; cells without an arrow have not been updated yet. The orange path is the chosen episode up to the player's step, one arrow per move, counted when a move repeats, and the orange dot is the agent; each chosen episode opens at its first step and play walks it. Below: the return and the number of steps of each episode; drag the vertical line to choose the episode (the last by default). Click a cell to add or remove a wall; a changed maze or setting is trained from $Q = 0$ when Train is pressed again."
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">

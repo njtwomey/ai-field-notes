@@ -141,7 +141,7 @@ export function GmmEmExplorer() {
   }, [points, start, covariance])
 
   // Every new run (k, covariance or a dragged start) opens at step 0.
-  const pb = usePlayback(run.steps.length)
+  const pb = usePlayback(run.steps.length, { fps: 60 })
   const { pause, seek } = pb
   useEffect(() => {
     pause()

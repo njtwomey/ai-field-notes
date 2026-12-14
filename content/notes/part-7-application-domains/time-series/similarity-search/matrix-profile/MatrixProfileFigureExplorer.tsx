@@ -66,7 +66,7 @@ export function MatrixProfileFigureExplorer() {
       steps: Array.from(iterate(alg, { key: keyFromPath(0, 'content/scrimp'), maxSteps: 100000 }), (x) => x.state),
     }
   }, [series, m])
-  const playback = usePlayback(run.steps.length, { fps: 10 })
+  const playback = usePlayback(run.steps.length, { fps: 60 })
 
   const exact = useMemo(() => stump(series, m, { batch: n }), [series, m, n])
 
