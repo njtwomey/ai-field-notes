@@ -17,6 +17,7 @@ const ERROR = SVM_TABLES.tasks.map((t) => t.error.map((row) => [...row]))
 const CONFIGS = LOG_C.flatMap((c) => LOG_GAMMA.map((g) => [c, g]))
 const TABLE = CONFIGS.map((_, k) => ERROR.map((e) => e[Math.floor(k / LOG_GAMMA.length)][k % LOG_GAMMA.length]))
 /** The mean error over the tasks at each grid point. */
+const SIDES: LabelSide[] = ['right', 'top', 'bottom', 'left']
 const MEAN_ERROR = LOG_C.map((_, i) => LOG_GAMMA.map((_, j) => ERROR.reduce((a, t) => a + t[i][j], 0) / TASKS.length))
 /** Each task's lowest error, and the configuration that reaches it. */
 const TASK_BEST = TASKS.map((_, t) => {
@@ -39,6 +40,37 @@ const HELD_OUT: { value: HeldOut; label: string }[] = [
  * A greedy portfolio of SVM configurations chosen on seven tuning tables: its mean best error on the tasks that chose
  * it, on each task left out in turn, and the average-rank ordering it is set against.
  */
+type LabelSide = 'right' | 'top' | 'bottom' | 'left'
+
+/**
+ * A side for each numbered point whose label box (in data units of the map, about 38 px a unit) misses the other
+ * points and the labels already placed: neighbouring grid cells are a quarter unit apart, so labels to the right
+ * collide.
+ */
+function labelSides(xy: readonly (readonly [number, number])[], labels: readonly string[]): LabelSide[] {
+  const R = 0.12 // a point's half-size
+  const H = 0.16 // half the label height
+  const boxes: [number, number, number, number][] = xy.map(([x, y]) => [x - R, y - R, x + R, y + R])
+  const placed: [number, number, number, number][] = []
+  const hit = (a: [number, number, number, number], b: [number, number, number, number]) =>
+    a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+  return xy.map(([x, y], i) => {
+    const w = 0.11 * labels[i].length
+    const options: [LabelSide, [number, number, number, number]][] = [
+      ['right', [x + R, y - H, x + R + 2 * w, y + H]],
+      ['top', [x - w, y + R, x + w, y + R + 2 * H]],
+      ['bottom', [x - w, y - R - 2 * H, x + w, y - R]],
+      ['left', [x - R - 2 * w, y - H, x - R, y + H]],
+    ]
+    const free = options.find(
+      ([, box]) => !boxes.some((b, j) => j !== i && hit(box, b)) && !placed.some((b) => hit(box, b)),
+    )
+    const [side, box] = free ?? options[0]
+    placed.push(box)
+    return side
+  })
+}
+
 export function PortfolioAcrossTasks() {
   const t = useTokens()
   const { values, set } = useParams({ size: 8, heldOut: 'none' as HeldOut })
@@ -64,6 +96,14 @@ export function PortfolioAcrossTasks() {
   const field = task < 0 ? MEAN_ERROR : ERROR[task]
   const last = size - 1
 
+  const sides = useMemo(
+    () =>
+      labelSides(
+        members.map((c) => [CONFIGS[c][1], CONFIGS[c][0]] as const),
+        members.map((_, s) => String(s + 1)),
+      ),
+    [members],
+  )
   const buildMap = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -77,14 +117,19 @@ export function PortfolioAcrossTasks() {
             label: 'validation error',
           }),
           points([
-            {
-              name: 'portfolio member',
-              x: members.map((c) => CONFIGS[c][1]),
-              y: members.map((c) => CONFIGS[c][0]),
-              labels: members.map((_, s) => String(s + 1)),
-              labelColour: t.fg,
-              colour: t.fg,
-            },
+            // One set per label side, empty sides skipped; the first carries the legend name.
+            ...SIDES.map((side) => members.map((_, s) => s).filter((s) => sides[s] === side))
+              .map((at, k) => ({ side: SIDES[k], at }))
+              .filter(({ at }) => at.length > 0)
+              .map(({ side, at }, k) => ({
+                ...(k === 0 ? { name: 'portfolio member' } : {}),
+                x: at.map((s) => CONFIGS[members[s]][1]),
+                y: at.map((s) => CONFIGS[members[s]][0]),
+                labels: at.map((s) => String(s + 1)),
+                labelPosition: side,
+                labelColour: t.fg,
+                colour: t.fg,
+              })),
             ...(task >= 0
               ? [
                   {
@@ -102,11 +147,13 @@ export function PortfolioAcrossTasks() {
           figure: fig,
           title: task < 0 ? 'mean error, all tasks' : `error on ${heldOut}`,
           aspect: 'equal',
+          // Shrink the box to the grid rather than widen the C range past it (the colour bar narrows the plot).
+          adjustable: 'box',
           x: { label: 'log₁₀ γ', limits: [-3.125, 2.125] },
           y: { label: 'log₁₀ C', limits: [-2.125, 3.125] },
         },
       ),
-    [field, members, task, heldOut, t],
+    [field, members, sides, task, heldOut, t],
   )
   const buildCurves = useCallback(
     (fig: Figure) =>
@@ -125,10 +172,19 @@ export function PortfolioAcrossTasks() {
               markers: true,
             },
           ]),
-          referenceLines(
-            { y: [{ value: ORACLE, label: 'each task’s own best' }] },
-            { colour: t.muted, dash: 'dashed' },
-          ),
+          referenceLines({ y: [ORACLE] }, { colour: t.muted, dash: 'dashed' }),
+          // Labelled below the line at its left end: every curve runs above it.
+          points([
+            {
+              x: [0.5],
+              y: [ORACLE],
+              labels: ['each task’s own best'],
+              labelColour: t.muted,
+              labelPosition: 'right',
+              labelOffset: [4, 9],
+              symbol: 'none',
+            },
+          ]),
         ],
         {
           figure: fig,

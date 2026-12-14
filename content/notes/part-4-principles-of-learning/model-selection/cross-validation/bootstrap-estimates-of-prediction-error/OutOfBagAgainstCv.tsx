@@ -59,8 +59,11 @@ export function OutOfBagAgainstCv() {
     const all = rows.flatMap((r) => [r.truth, r.oob, r.cv])
     const lo = Math.min(...all)
     const hi = Math.max(...all)
+    const pad = Math.max(0.01, 0.08 * (hi - lo))
     return {
       diag: [lo, hi],
+      // One range for both axes, so with an equal aspect the box shrinks to a square instead of widening x below zero.
+      range: [Math.max(0, lo - pad), Math.min(1, hi + pad)] as [number, number],
       truth: rows.map((r) => r.truth),
       oob: rows.map((r) => r.oob),
       cv: rows.map((r) => r.cv),
@@ -79,8 +82,9 @@ export function OutOfBagAgainstCv() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'true error (fresh test set)' },
-          y: { label: 'estimated error' },
+          adjustable: 'box',
+          x: { label: 'true error (fresh test set)', limits: view.range },
+          y: { label: 'estimated error', limits: view.range },
         },
       ),
     [view, t, opacity],

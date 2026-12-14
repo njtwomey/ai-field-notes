@@ -141,7 +141,9 @@ export function SkillsPosterior() {
 }
 
 function graph(p: number[], answers: boolean[], nq: number): DiagramSpec {
-  const qx = [0, 1.6, 3.2, 4.8]
+  // Each single-skill question sits under its skill, outside; the two-skill questions sit between the skills, so no
+  // edge from a skill to a question runs through another question's AND factor or its label.
+  const qx = [-0.2, 5, 1.8, 3]
   const nodes: DiagramNode[] = [
     factor('p0', 0.8, 0, ''),
     factor('p1', 4, 0, ''),

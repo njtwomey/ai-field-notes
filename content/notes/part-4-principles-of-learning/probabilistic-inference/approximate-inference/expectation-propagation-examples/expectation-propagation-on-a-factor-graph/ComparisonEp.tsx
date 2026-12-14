@@ -20,6 +20,9 @@ const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2, t.
 const G = grid(-5, 5, 61)
 
 /** Exact marginals of the three skills, by summing the joint over a 61³ grid. */
+/** A number for a readout, with round-off (|v| < 1e-9, e.g. B's exact mean, 0 by symmetry) shown as 0. */
+const fmt = (v: number) => formatNumber(Math.abs(v) < 1e-9 ? 0 : v)
+
 function exactMarginals(noiseVar: number) {
   const s = Math.sqrt(noiseVar)
   const marg = [0, 1, 2].map(() => new Array<number>(G.length).fill(0))
@@ -125,13 +128,13 @@ export function ComparisonEp() {
           ? [
               {
                 label: 'messages sent',
-                value: `to ${NAMES[g.winner]}: N(${formatNumber(msg[0].mean)}, ${formatNumber(msg[0].variance)}); to ${NAMES[g.loser]}: N(${formatNumber(msg[1].mean)}, ${formatNumber(msg[1].variance)})`,
+                value: `to ${NAMES[g.winner]}: N(${fmt(msg[0].mean)}, ${fmt(msg[0].variance)}); to ${NAMES[g.loser]}: N(${fmt(msg[1].mean)}, ${fmt(msg[1].variance)})`,
               },
             ]
           : []),
         ...marginals.map((m, j) => ({
           label: `$s_${NAMES[j]}$ EP / exact`,
-          value: `${formatNumber(m.mean)} ± ${formatNumber(Math.sqrt(m.variance))} / ${formatNumber(r.exact[j].mean)} ± ${formatNumber(Math.sqrt(r.exact[j].variance))}`,
+          value: `${fmt(m.mean)} ± ${fmt(Math.sqrt(m.variance))} / ${fmt(r.exact[j].mean)} ± ${fmt(Math.sqrt(r.exact[j].variance))}`,
         })),
       ]}
     >

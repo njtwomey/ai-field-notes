@@ -44,7 +44,7 @@ export function TextFieldsInTablesVisualizer() {
             ? 'Severe feature dilution: High-dimensional text embeddings drown out structured numerical signals in tree split search'
             : 'Balanced representation: Structured features retain sufficient split candidate exposure',
         axisXLabel: 'Text Feature Representation Dimensionality ($D_{\\mathrm{text}}$)',
-        axisYLabel: 'Probability of Selecting Native Tabular Column (%)',
+        axisYLabel: 'Tabular Split Probability (%)',
         xRange: [10, 800] as [number, number],
         yRange: [0, 100] as [number, number],
       }
@@ -71,7 +71,7 @@ export function TextFieldsInTablesVisualizer() {
             ? 'Production serving bottleneck: End-to-end neural text encoding exceeds real-time tabular SLAs (< 5 ms)'
             : 'Real-time compatible: Sub-millisecond vectorization fits high-throughput tabular scoring loops',
         axisXLabel: 'Representation Pipeline (1=Hash, 3=TFIDF, 5=SBERT, 6=Full BERT)',
-        axisYLabel: 'Inference Latency per Row (ms)',
+        axisYLabel: 'Latency per Row (ms)',
         xRange: [0.8, 6.2] as [number, number],
         yRange: [0, 52] as [number, number],
       }
@@ -104,7 +104,7 @@ export function TextFieldsInTablesVisualizer() {
             ? 'High hash collision rate: Semantically distinct tokens map to identical feature bins, adding gradient noise'
             : 'Acceptable collision rate: Feature hashing preserves token differentiation within compact memory',
         axisXLabel: 'Hash Table Address Space (Bits B)',
-        axisYLabel: 'Expected Feature Hash Collision Rate (%)',
+        axisYLabel: 'Hash Collision Rate (%)',
         xRange: [7.5, 18.5] as [number, number],
         yRange: [0, 105] as [number, number],
       }

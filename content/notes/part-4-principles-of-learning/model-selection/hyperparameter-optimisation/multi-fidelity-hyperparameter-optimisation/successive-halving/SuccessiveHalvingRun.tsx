@@ -235,7 +235,14 @@ export function SuccessiveHalvingRun() {
         ],
         {
           figure: fig,
-          x: { label: 'budget (epochs)', scale: 'log', limits: [1, maxBudget] },
+          // A margin left of budget 1 keeps the first rung's label inside the plot, off the y tick labels; the
+          // margin's own end (0.85) gets no tick label.
+          x: {
+            label: 'budget (epochs)',
+            scale: 'log',
+            limits: [0.85, maxBudget],
+            format: (v) => (Number.isInteger(v) ? String(v) : ''),
+          },
           y: { label: 'validation loss', limits: [0, 1.05] },
         },
       ),

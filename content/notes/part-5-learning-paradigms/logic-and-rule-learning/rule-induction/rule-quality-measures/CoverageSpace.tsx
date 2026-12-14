@@ -1,6 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
-import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
+import {
+  cartesian,
+  contours,
+  heatmap,
+  lines,
+  plotRectOf,
+  points,
+  type Layer,
+  type PlotOptions,
+} from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
@@ -54,6 +63,47 @@ type Target = 0 | 1
  * Coverage space of the Titanic data: every rule of at most two conditions as a point (negatives covered, positives
  * covered), the chosen measure as a field with its isometrics, and a draggable rule.
  */
+type Side = 'right' | 'left' | 'top' | 'bottom'
+const SIDES: Side[] = ['right', 'left', 'top', 'bottom']
+
+/**
+ * Places point labels in the plot's pixels: each label (in order) takes the first side whose box stays inside the plot
+ * and misses every marker and every label already placed; a label with no free side is dropped. Sizes are estimates
+ * for 10 px text (5.6 px a character, 13 px tall) and markers of radius 5.
+ */
+function placeLabels(
+  marks: readonly { x: number; y: number }[],
+  wanted: readonly { x: number; y: number; text: string }[],
+  size: { width: number; height: number },
+): { x: number; y: number; text: string; side: Side }[] {
+  type Box = [number, number, number, number]
+  const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+  const markBoxes: Box[] = marks.map(({ x, y }) => [x - 5, y - 5, x + 5, y + 5])
+  const placed: Box[] = []
+  const out: { x: number; y: number; text: string; side: Side }[] = []
+  for (const w of wanted) {
+    const tw = 5.6 * [...w.text].length
+    const th = 13
+    const gap = 7
+    const boxes: Record<Side, Box> = {
+      right: [w.x + gap, w.y - th / 2, w.x + gap + tw, w.y + th / 2],
+      left: [w.x - gap - tw, w.y - th / 2, w.x - gap, w.y + th / 2],
+      top: [w.x - tw / 2, w.y + gap, w.x + tw / 2, w.y + gap + th],
+      bottom: [w.x - tw / 2, w.y - gap - th, w.x + tw / 2, w.y - gap],
+    }
+    const side = SIDES.find((k) => {
+      const b = boxes[k]
+      const inside = b[0] >= 0 && b[2] <= size.width && b[1] >= 0 && b[3] <= size.height
+      const own = (m: Box) => Math.abs((m[0] + m[2]) / 2 - w.x) < 0.5 && Math.abs((m[1] + m[3]) / 2 - w.y) < 0.5
+      return inside && !markBoxes.some((m) => !own(m) && hit(b, m)) && !placed.some((m) => hit(b, m))
+    })
+    if (side === undefined) continue
+    placed.push(boxes[side])
+    out.push({ ...w, side })
+  }
+  return out
+}
+
 export function CoverageSpace() {
   const tokens = useTokens()
   const { values, set } = useParams({ measure: 'laplace' as RuleMeasure, m: 10, target: 1 as Target })
@@ -135,50 +185,63 @@ export function CoverageSpace() {
       const best = ranked.slice(0, 3)
       const shownBest = new Set(best.map((r) => r.text))
       const rest = rules.filter((r) => !shownBest.has(r.text))
-      // The six largest rules carry their text, standing in for the largest of the overlapping labels.
-      const labelled = new Set(
-        [...rest]
-          .sort((a, b) => b.p + b.n - (a.p + a.n))
-          .slice(0, 6)
-          .map((r) => r.text),
+      const options: PlotOptions = {
+        figure: fig,
+        x: { label: 'negatives covered n', limits: [0, N] },
+        y: { label: 'positives covered p', limits: [0, P] },
+      }
+      const base: Layer[] = [
+        ...surface,
+        lines([{ name: 'precision = prior', x: [0, N], y: [0, P], colour: tokens.muted, dash: 'dashed' }]),
+        points([
+          ...(rest.length > 0
+            ? [{ name: 'rules', x: rest.map((r) => r.n), y: rest.map((r) => r.p), colour: tokens.tab0 }]
+            : []),
+          ...(best.length > 0
+            ? [{ name: 'best three', x: best.map((r) => r.n), y: best.map((r) => r.p), colour: tokens.fg, size: 10 }]
+            : []),
+        ]),
+      ]
+      // Labels placed in pixels so none crosses a point, another label or the plot's edge: the best three carry
+      // their rank (the readouts spell them out), then the largest other rules their text where it fits.
+      const { rect } = plotRectOf(base, options)
+      const px = (r: { n: number; p: number }) => ({ x: (r.n / N) * rect.width, y: (r.p / P) * rect.height })
+      const placed = placeLabels(
+        rules.map(px),
+        [
+          ...best.map((r, k) => ({ ...px(r), text: String(k + 1) })),
+          ...[...rest]
+            .sort((a, b) => b.p + b.n - (a.p + a.n))
+            .slice(0, 6)
+            .map((r) => ({ ...px(r), text: r.text })),
+        ],
+        rect,
       )
+      const ranks = new Set(best.map((_, k) => String(k + 1)))
+      const labelSets = SIDES.flatMap((side) =>
+        [true, false].map((ink) => placed.filter((l) => l.side === side && ranks.has(l.text) === ink)),
+      ).filter((set) => set.length > 0)
       return cartesian(
         [
-          ...surface,
-          lines([{ name: 'precision = prior', x: [0, N], y: [0, P], colour: tokens.muted, dash: 'dashed' }]),
-          points([
-            ...(rest.length > 0
-              ? [
-                  {
-                    name: 'rules',
-                    x: rest.map((r) => r.n),
-                    y: rest.map((r) => r.p),
-                    labels: rest.map((r) => (labelled.has(r.text) ? r.text : '')),
-                    labelSize: 10,
-                    colour: tokens.tab0,
-                  },
-                ]
-              : []),
-            ...(best.length > 0
-              ? [
-                  {
-                    name: 'best three',
-                    x: best.map((r) => r.n),
-                    y: best.map((r) => r.p),
-                    labels: best.map((r) => r.text),
-                    labelSize: 10,
-                    colour: tokens.fg,
-                    size: 10,
-                  },
-                ]
-              : []),
-          ]),
+          ...base,
+          ...labelSets.map((set) => {
+            const ink = ranks.has(set[0].text)
+            return points([
+              {
+                x: set.map((l) => (l.x / rect.width) * N),
+                y: set.map((l) => (l.y / rect.height) * P),
+                labels: set.map((l) => l.text),
+                labelSize: ink ? 11 : 10,
+                labelColour: ink ? tokens.fg : undefined,
+                labelWeight: ink ? 'bold' : 'normal',
+                labelPosition: set[0].side,
+                labelOffset: set[0].side === 'right' ? [2, 0] : set[0].side === 'left' ? [-2, 0] : [0, 0],
+                symbol: 'none',
+              },
+            ])
+          }),
         ],
-        {
-          figure: fig,
-          x: { label: 'negatives covered n', limits: [0, N] },
-          y: { label: 'positives covered p', limits: [0, P] },
-        },
+        options,
       )
     },
     [surface, rules, ranked, P, N, tokens],
@@ -202,7 +265,7 @@ export function CoverageSpace() {
       width="fill"
       height="auto"
       title="Rule quality measures in coverage space"
-      caption={`Coverage space of the Titanic data with "${target === 1 ? 'survived' : 'died'}" as the positive class: P = ${P} positives and N = ${N} negatives. Each point is one rule of at most two conditions (class, sex, age), placed at the negatives n and positives p it covers; the three best under the chosen measure are in ink. The shading is the measure over the whole space and the curves are its isometrics, the rules it scores equally. The dashed diagonal holds rules whose precision equals the prior P/(P + N). Precision's isometrics are lines through the origin, so a rule covering a few positives and no negatives beats every larger rule; the Laplace and m-estimates pivot their lines about a point below and left of the origin, which favours coverage; rule accuracy's isometrics are the 45° lines p − n = constant, and weighted relative accuracy's are parallel to the diagonal, so it weighs a positive by N and a negative by P; the m-estimate turns from precision at m = 0 towards weighted relative accuracy as m grows. Drag the ink point to read every measure for a hypothetical rule.`}
+      caption={`Coverage space of the Titanic data with "${target === 1 ? 'survived' : 'died'}" as the positive class: P = ${P} positives and N = ${N} negatives. Each point is one rule of at most two conditions (class, sex, age), placed at the negatives n and positives p it covers; the three best under the chosen measure are in ink, numbered by rank as in the readouts, and the largest other rules carry their text where it fits. The shading is the measure over the whole space and the curves are its isometrics, the rules it scores equally. The dashed diagonal holds rules whose precision equals the prior P/(P + N). Precision's isometrics are lines through the origin, so a rule covering a few positives and no negatives beats every larger rule; the Laplace and m-estimates pivot their lines about a point below and left of the origin, which favours coverage; rule accuracy's isometrics are the 45° lines p − n = constant, and weighted relative accuracy's are parallel to the diagonal, so it weighs a positive by N and a negative by P; the m-estimate turns from precision at m = 0 towards weighted relative accuracy as m grows. Drag the ink point to read every measure for a hypothetical rule.`}
       controls={
         <>
           <Select label="measure" value={measure} options={MEASURE_OPTIONS} onChange={(v) => set({ measure: v })} />

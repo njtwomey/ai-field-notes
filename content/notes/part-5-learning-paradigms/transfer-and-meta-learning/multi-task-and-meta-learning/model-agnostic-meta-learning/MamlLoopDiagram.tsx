@@ -37,6 +37,18 @@ const spec: DiagramSpec = {
     { id: 'q2', x: 7.6, y: 3, w: 2.2, h: 0.9, label: "$L^{\\text{val}}_2(\\thetavec_2')$", tone: 1 },
     { id: 'q3', x: 7.6, y: 5, w: 2.2, h: 0.9, label: "$L^{\\text{val}}_B(\\thetavec_B')$", tone: 1 },
     { id: 'sum', x: 10.4, y: 3, shape: 'op', label: '$\\Sigma$' },
+    // The backward edge's label, as text in the gap between the last task row and the outer loop, beside the dashed
+    // line down from the sum (as the edge's own label it was set level across the task-B loss box).
+    {
+      id: 'backprop',
+      x: 8.5,
+      y: 6.05,
+      shape: 'text',
+      w: 3.5,
+      h: 0.8,
+      small: true,
+      label: 'backpropagate through\nthe inner step',
+    },
     {
       id: 'outer',
       x: 5.2,
@@ -77,8 +89,6 @@ const spec: DiagramSpec = {
       to: 'outer:e',
       via: [[10.4, 7.1]],
       dashed: true,
-      label: 'backpropagate through the inner step',
-      labelSide: 'right',
     },
     { from: 'outer:w', to: 'theta:s', via: [[0, 7.1]], dashed: true },
   ],

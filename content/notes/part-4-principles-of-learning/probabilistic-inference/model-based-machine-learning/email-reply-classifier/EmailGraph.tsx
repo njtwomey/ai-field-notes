@@ -16,7 +16,7 @@ const SPEC: DiagramSpec = {
     variable('s', 5.8, 0.8, '$s_n$'),
     factor('noise', 7.2, 0.8, '$\\Gauss(s_n, \\sigma^2)$', 's'),
     variable('sn', 8.6, 0.8, '$\\tilde s_n$'),
-    factor('pt', 8.6, -1.6, '$\\Gauss(0, 10)$', 'e'),
+    factor('pt', 8.6, -1.6, '$\\Gauss(0, 10)$', 'n'),
     variable('t', 10, -1.6, '$\\theta$'),
     factor('gt', 10, 0.8, '$>$', 'n'),
     variable('r', 11.4, 0.8, '$r_n$', { filled: true }),

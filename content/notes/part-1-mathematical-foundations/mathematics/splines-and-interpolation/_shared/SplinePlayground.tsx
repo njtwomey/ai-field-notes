@@ -558,6 +558,12 @@ export function SplinePlayground({
     setSelectedKnot(j)
     setKnots(next)
   }
+  // Coincident knots draw their handles on one spot: label only the last of each group (drawn on top), naming all.
+  const knotLabel = (j: number) => {
+    const group = knotIndices.filter((i) => knots[i] === knots[j])
+    if (j !== group[group.length - 1]) return undefined
+    return group.length > 1 ? `knots ${group[0]}–${j}` : `knot ${j}`
+  }
   const activeKnot =
     selectedKnot !== null && knotIndices.includes(selectedKnot)
       ? selectedKnot
@@ -927,7 +933,7 @@ export function SplinePlayground({
                       min={lo}
                       max={hi}
                       colour={tokens.muted}
-                      label={`knot ${j}`}
+                      label={knotLabel(j)}
                     />
                   ))}
                 </>

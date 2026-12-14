@@ -67,7 +67,9 @@ export function HeadPatterns() {
                 ramp: palette.sequential,
                 range: [0, 1],
                 format: (v) => (v < 0.05 ? '' : formatNumber(v, { digits: 2 })),
-                label: view === 'weights' ? 'attention weight' : 'share of the output norm',
+                // No colour bar: every cell prints its value, and a bar beside each half-width panel left the
+                // matrix a narrow strip whose cell values ran together.
+                colourBar: false,
               }),
             ]
           : [],

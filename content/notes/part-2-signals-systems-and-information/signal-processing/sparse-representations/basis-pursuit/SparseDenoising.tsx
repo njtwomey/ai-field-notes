@@ -157,7 +157,8 @@ export function SparseDenoising() {
         ],
         {
           figure: fig,
-          x: { label: 'atom j (cosines, then spikes)', limits: [-1, K] },
+          // Room past the last atom for the λ handle and its label, clear of the bars.
+          x: { label: 'atom j (cosines, then spikes)', limits: [-1, K + 12] },
           y: { label: '|dⱼᵀy|', limits: [0, 6] },
         },
       ),
@@ -178,7 +179,20 @@ export function SparseDenoising() {
               opacity: sweptStale ? 0.4 : 1,
             },
           ]),
-          ...guideLine(errorX, [r.noise, r.noise], 'the noise: error of y itself', tk.muted),
+          // The noise level: labelled above the line at the left end for λ (where the error curve runs below it),
+          // at the right end for s (where it does).
+          lines([{ x: [...errorX], y: [r.noise, r.noise], colour: tk.muted, width: 1, dash: 'dashed' }]),
+          points([
+            {
+              x: [method === 'iht' ? errorX[1] : errorX[0]],
+              y: [r.noise],
+              labels: ['the noise: error of y itself'],
+              labelColour: tk.muted,
+              labelPosition: method === 'iht' ? 'left' : 'right',
+              labelOffset: [0, -9],
+              symbol: 'none',
+            },
+          ]),
           method === 'bp'
             ? points([
                 {
@@ -186,6 +200,7 @@ export function SparseDenoising() {
                   y: [r.error],
                   labels: ['basis pursuit: the limit λ → 0'],
                   labelColour: tk.fg,
+                  labelOffset: [0, -24],
                   colour: tk.fg,
                   size: 6,
                 },
@@ -262,6 +277,7 @@ export function SparseDenoising() {
             method === 'lasso' ? (
               <DraggableLine
                 axis="y"
+                span={[-1, K + 12]}
                 value={lambda}
                 onChange={(v) => set({ lambda: v })}
                 min={LAMBDA.min}

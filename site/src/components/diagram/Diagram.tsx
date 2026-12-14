@@ -259,6 +259,24 @@ function labelLines(text: string, colour: string): ReactNode {
   )
 }
 
+/**
+ * The box (grid units) of a label set beside its node rather than inside it (factors and dots by default): the drawn
+ * box, 1.8 by 0.5 units a line and 4 px from the node, widened to the label's estimated length. None for a label inside.
+ */
+function outsideLabelBox(n: DiagramNode, u: number): Box | undefined {
+  const side = n.labelSide ?? (n.shape === 'factor' || n.shape === 'dot' ? 'n' : undefined)
+  if (!side || !n.label) return undefined
+  const b = extent(n)
+  const gap = 4 / u
+  const lines = n.label.split('\n')
+  const lh = 0.5 * lines.length
+  const lw = Math.max(1.8, ...lines.map((l) => labelLength(l, n.small ? 11 : 13) / u))
+  if (side === 'n') return { x0: n.x - lw / 2, y0: b.y0 - gap - lh, x1: n.x + lw / 2, y1: b.y0 }
+  if (side === 's') return { x0: n.x - lw / 2, y0: b.y1, x1: n.x + lw / 2, y1: b.y1 + gap + lh }
+  if (side === 'e') return { x0: b.x1, y0: n.y - lh / 2, x1: b.x1 + gap + lw, y1: n.y + lh / 2 }
+  return { x0: b.x0 - gap - lw, y0: n.y - lh / 2, x1: b.x0, y1: n.y + lh / 2 }
+}
+
 function groupBox(g: DiagramGroup, byId: Map<string, DiagramNode>): Box {
   if (g.rect) return { x0: g.rect.x, y0: g.rect.y, x1: g.rect.x + g.rect.w, y1: g.rect.y + g.rect.h }
   const pad = g.pad ?? 0.35
@@ -376,8 +394,52 @@ export function Diagram({
       const half = (e.bend ?? 0.6) / 2
       return [{ x: (p.x + q.x) / 2 - ((q.y - p.y) / len) * half, y: (p.y + q.y) / 2 + ((q.x - p.x) / len) * half }]
     }
+    // A label set beside its node (factors and dots by default) lies outside the node's extent; the view must hold it
+    // too, or it spills over the figure's title or caption.
+    const outsideLabels: Box[] = spec.nodes.flatMap((n) => outsideLabelBox(n, u) ?? [])
+    // Edge labels likewise (a label below a loop-back path along the bottom ran over the caption): an estimate of the
+    // drawn box, from the same anchor as the drawing (the middle of the longest run, or the curve's apex, offset to
+    // the label's side), its estimated length and 0.6 units of height.
+    const edgeLabels: Box[] = edges.flatMap(({ e, pts, loop }) => {
+      if (!e.label || loop || pts.length < 2) return []
+      let k = 1
+      for (let m = 2; m < pts.length; m++)
+        if (
+          Math.hypot(pts[m].x - pts[m - 1].x, pts[m].y - pts[m - 1].y) >
+          Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y)
+        )
+          k = m
+      const [a, b] = [pts[k - 1], pts[k]]
+      const run = Math.hypot(b.x - a.x, b.y - a.y)
+      const angle = Math.atan2(b.y - a.y, b.x - a.x)
+      const bow = apex({ e, pts })[0]
+      const mid = bow ?? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      const side = e.labelSide === 'right' ? -1 : 1
+      const gap = (e.labelOffset ?? 0.12) + (11 * 0.75) / u
+      const nx = Math.sin(angle) * side
+      const ny = -Math.cos(angle) * side
+      const len = labelLength(e.label, 11) / u
+      const rotate = e.labelRotate ?? len < run - 12 / u
+      const steep = Math.abs(Math.sin(angle)) > 0.7
+      const h = 0.3
+      if (rotate) {
+        const centre = { x: mid.x + nx * gap, y: mid.y + ny * gap }
+        const hx = Math.abs(Math.cos(angle)) * (len / 2) + Math.abs(Math.sin(angle)) * h
+        const hy = Math.abs(Math.sin(angle)) * (len / 2) + Math.abs(Math.cos(angle)) * h
+        return [{ x0: centre.x - hx, y0: centre.y - hy, x1: centre.x + hx, y1: centre.y + hy }]
+      }
+      if (steep) {
+        const x = mid.x + nx * (6 / u)
+        const y = mid.y + ny * gap
+        return [{ x0: nx < 0 ? x - len : x, y0: y - h, x1: nx < 0 ? x : x + len, y1: y + h }]
+      }
+      const centre = { x: mid.x + nx * gap, y: mid.y + ny * gap }
+      return [{ x0: centre.x - len / 2, y0: centre.y - h, x1: centre.x + len / 2, y1: centre.y + h }]
+    })
     const all: Box[] = [
       ...spec.nodes.map(extent),
+      ...outsideLabels,
+      ...edgeLabels,
       ...groups.map((g) => g.box),
       ...edges.flatMap((edge) => [...edge.pts, ...apex(edge)].map((p) => ({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }))),
     ]
@@ -389,7 +451,7 @@ export function Diagram({
       y1: Math.max(...all.map((b) => b.y1)) + margin,
     }
     return { byId, groups, edges, view }
-  }, [spec])
+  }, [spec, u])
   const c = chromeOf(tokens)
   // The colour of an active element: its tone, or the accent colour when it has none.
   const activeColour = (tone: Tone | undefined) =>

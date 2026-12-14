@@ -191,11 +191,28 @@ export function Deblurring() {
             { name: 'singular value $s_i$', x: index, y: sFloor, colour: t.tab2, opacity },
             { name: 'data coefficient $|u_i^\\top b|$', x: index, y: betaFloor, colour: t.tab1, opacity },
           ]),
-          referenceLines(
-            { y: [{ value: Math.sqrt(LAMBDAS[j]), label: '$\\sqrt{\\lambda}$' }] },
-            { colour: t.fg, dash: 'dashed' },
+          referenceLines({ y: [Math.sqrt(LAMBDAS[j])] }, { colour: t.fg, dash: 'dashed' }),
+          referenceLines({ y: [noise] }, { colour: t.fg, dash: 'solid' }),
+          // The two lines' labels at the left end, where the coefficients are still far above both: the higher line's
+          // label above it, the lower one's below, so they never stack.
+          ...(
+            [
+              [Math.sqrt(LAMBDAS[j]), '$\\sqrt{\\lambda}$'],
+              [noise, '$\\sigma$'],
+            ] as const
+          ).map(([y, label]) =>
+            points([
+              {
+                x: [0],
+                y: [y],
+                labels: [label],
+                labelColour: t.fg,
+                labelPosition: 'right',
+                labelOffset: [2, y >= Math.max(Math.sqrt(LAMBDAS[j]), noise) ? -9 : 9],
+                symbol: 'none',
+              },
+            ]),
           ),
-          referenceLines({ y: [{ value: noise, label: '$\\sigma$' }] }, { colour: t.fg, dash: 'solid' }),
         ],
         {
           figure: fig,

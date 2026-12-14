@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines, points, segments } from 'omai-render/charts'
+import { cartesian, lines, plotRectOf, points, segments, type Layer, type PlotOptions } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggablePoints,
@@ -11,6 +11,7 @@ import {
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { ringSpots } from '../_shared/label-ring'
 import { type Point, twoDensities, umapView } from '../_shared/neighbourhoods'
 
 const X_RANGE: [number, number] = [-4, 6]
@@ -33,42 +34,73 @@ export function FuzzyMembership() {
       })
       const nb = view.neighbours
       const spokes = nb.map((v) => ({ from: query, to: data.points[v.j] }))
+      const options: PlotOptions = {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'x₁', limits: X_RANGE },
+        y: { label: 'x₂', limits: Y_RANGE },
+      }
+      const base: Layer[] = [
+        lines([
+          { name: 'ρ', ...ring(view.rho), colour: tk.fg, width: 1 },
+          { name: 'ρ + σ', ...ring(view.rho + view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
+        ]),
+        segments(spokes, { name: 'edges to the k − 1 neighbours', colour: tk.tab2, width: 1 }),
+        points([
+          {
+            name: 'dense group',
+            x: data.points.slice(0, 30).map((p) => p[0]),
+            y: data.points.slice(0, 30).map((p) => p[1]),
+            colour: tk.tab0,
+            size: 6,
+          },
+          {
+            name: 'sparse group',
+            x: data.points.slice(30).map((p) => p[0]),
+            y: data.points.slice(30).map((p) => p[1]),
+            colour: tk.tab1,
+            size: 6,
+          },
+        ]),
+      ]
+      // The neighbours of a point in the dense group lie within a few pixels of one another, so their memberships
+      // are printed apart on a ring about point i, just outside the farthest neighbour, each joined to its point by a
+      // faint leader. Label boxes in data units from the plot's scale (11 px text, 6.2 px a character).
+      const { rect, ranges } = plotRectOf(base, options)
+      const perUnit = rect.width / ((ranges.x?.[1] ?? 1) - (ranges.x?.[0] ?? 0))
+      const texts = nb.map((v) => formatNumber(v.forward))
+      const width = (6.2 * Math.max(1, ...texts.map((t) => t.length)) + 6) / perUnit
+      const height = 15 / perUnit
+      const far = Math.max(0, ...nb.map((v) => v.distance))
+      const radius = Math.max(far + height * 1.5, (nb.length * (width + height)) / 2 / (2 * Math.PI))
+      const spots = ringSpots(
+        query,
+        nb.map((v) => data.points[v.j]),
+        radius,
+        width,
+        height,
+      )
       return cartesian(
         [
-          lines([
-            { name: 'ρ', ...ring(view.rho), colour: tk.fg, width: 1 },
-            { name: 'ρ + σ', ...ring(view.rho + view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
-          ]),
-          segments(spokes, { name: 'edges to the k − 1 neighbours', colour: tk.tab2, width: 1 }),
-          points([
-            {
-              name: 'dense group',
-              x: data.points.slice(0, 30).map((p) => p[0]),
-              y: data.points.slice(0, 30).map((p) => p[1]),
-              colour: tk.tab0,
-              size: 6,
-            },
-            {
-              name: 'sparse group',
-              x: data.points.slice(30).map((p) => p[0]),
-              y: data.points.slice(30).map((p) => p[1]),
-              colour: tk.tab1,
-              size: 6,
-            },
-          ]),
+          ...base,
+          segments(
+            nb.map((v, a) => ({ from: data.points[v.j], to: spots[a] })),
+            { colour: tk.muted, width: 0.5, opacity: 0.6 },
+          ),
           points([
             {
               name: 'w(j | i)',
-              x: nb.map((v) => data.points[v.j][0]),
-              y: nb.map((v) => data.points[v.j][1]),
-              labels: nb.map((v) => formatNumber(v.forward)),
+              x: spots.map((p) => p[0]),
+              y: spots.map((p) => p[1]),
+              labels: texts,
               symbol: 'none',
-              labelPosition: 'top',
+              labelPosition: 'inside',
+              labelColour: tk.fg,
             },
             { name: 'point i', x: [query[0]], y: [query[1]], colour: tk.fg, symbol: 'diamond', size: 12 },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        options,
       )
     },
     [data, view, query, tk],
@@ -156,7 +188,9 @@ export function FuzzyMembership() {
                 const p = pts[0]
                 if (p) setQuery([p[0], p[1]])
               }}
-              colour={tk.fg}
+              // Transparent and wider than the diamond, so point i shows through its handle.
+              colour="transparent"
+              radius={10}
               labels={['point i']}
             />
           }

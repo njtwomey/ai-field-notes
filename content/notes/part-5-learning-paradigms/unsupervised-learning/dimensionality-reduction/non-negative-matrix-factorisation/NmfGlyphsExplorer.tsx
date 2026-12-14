@@ -156,7 +156,9 @@ export function NmfGlyphsExplorer() {
   const buildRow = useCallback(
     (layers: Layer[]) => (fig: Figure) =>
       cartesian(layers, {
-        figure: fig,
+        // No axes are drawn, so the figure keeps no padding for them: the images fill the chart (with the axis
+        // padding the plot box was a strip a few pixels tall and each image about 20 px across).
+        figure: { ...fig, padding: { top: 0, right: 0, bottom: 0, left: 0 } },
         aspect: 'equal',
         legend: false,
         tooltip: false,

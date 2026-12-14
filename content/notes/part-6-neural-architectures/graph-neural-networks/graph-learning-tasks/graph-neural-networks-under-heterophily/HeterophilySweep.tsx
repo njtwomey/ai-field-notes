@@ -28,6 +28,12 @@ import {
 
 /** Panels 280 px high at a half-page width. */
 const ASPECT = 352 / 280
+/** Short legend names, so the legend takes one row above the plot (the readouts give the full names). */
+const LEGEND_NAMES: Record<(typeof VIEWS)[number], string> = {
+  features: 'features only',
+  gcn: 'GCN',
+  'ego-neighbour': 'H2GCN',
+}
 const BLOCK = 100
 const GRID = Array.from({ length: 11 }, (_, i) => i / 10)
 const FINE = Array.from({ length: 101 }, (_, i) => i / 100)
@@ -114,15 +120,15 @@ export function HeterophilySweep() {
         [
           lines([
             ...VIEWS.map((v, k) => ({
-              name: VIEW_NAMES[v],
+              name: LEGEND_NAMES[v],
               x: GRID,
               y: sweep[v],
               colour: slotColour(t, k),
               markers: true,
               opacity: stale ? 0.4 : 1,
             })),
+            // The formulas share their model's colour, dashed (the caption says so), and stay out of the legend.
             ...VIEWS.map((v, k) => ({
-              name: `${VIEW_NAMES[v]}, formula`,
               x: FINE,
               y: idealAccuracies(v, FINE, { degree, signal }),
               colour: slotColour(t, k),

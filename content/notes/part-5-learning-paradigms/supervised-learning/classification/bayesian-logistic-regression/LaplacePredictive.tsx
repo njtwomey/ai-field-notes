@@ -97,7 +97,19 @@ export function LaplacePredictive() {
       return cartesian(
         [
           heatmap(z, { x: G, y: G, ramp, range: [-0.5, 0.5], centre: 0, colourBar: false, opacity: 0.45 }),
-          contours(pz, { x: G, y: G, levels: LEVELS, colour: t.fg, width: 1, labels: true }),
+          // One layer per level, each label at its own place along the line: the plug-in contours are close
+          // parallel lines, and labels at the middle of each printed over one another.
+          ...LEVELS.map((level, k) =>
+            contours(pz, {
+              x: G,
+              y: G,
+              levels: [level],
+              colour: t.fg,
+              width: 1,
+              labels: true,
+              labelAt: 0.2 + (0.6 * k) / (LEVELS.length - 1),
+            }),
+          ),
           ...(withDraws && lineDraws.length > 0
             ? [
                 lines(

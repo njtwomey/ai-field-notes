@@ -17,7 +17,6 @@ import {
 
 const XS = grid(-5, 6, 441)
 const X_RANGE: [number, number] = [-5, 6]
-const Y_LIMITS = { kind: 'auto', includeZero: true } as const
 /** A dragged threshold snapped to the field's 0.05 step. */
 const snap = (v: number) => Number((Math.round(v / 0.05) * 0.05).toFixed(2))
 const PRIOR = { mean: 0, variance: 4 }
@@ -50,6 +49,13 @@ export function AdfOrder() {
     return { ab: run([0, 1]), ba: run([1, 0]), exact }
   }, [state.above, state.below])
 
+  // The highest density any step reaches, held across the steps; the axis runs 35% above it so the two handles'
+  // labels at the top sit clear of the peaks.
+  const top = useMemo(() => {
+    const peak = (v: number) => 1 / Math.sqrt(2 * Math.PI * v)
+    const qs = [...runs.ab, ...runs.ba].map((st) => toMoments(st.q).variance)
+    return 1.35 * Math.max(peak(PRIOR.variance), ...runs.exact.density, ...qs.map(peak))
+  }, [runs])
   const at = (steps: typeof runs.ab) => (state.step === 0 ? PRIOR : toMoments(steps[state.step - 1].q))
   const qa = at(runs.ab)
   const qb = at(runs.ba)
@@ -70,9 +76,9 @@ export function AdfOrder() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'θ', limits: X_RANGE }, y: { label: 'density', limits: Y_LIMITS } },
+        { figure: fig, x: { label: 'θ', limits: X_RANGE }, y: { label: 'density', limits: [0, top] } },
       ),
-    [runs.exact.density, qa, qb, t],
+    [runs.exact.density, qa, qb, top, t],
   )
   const phase =
     state.step === 0 ? 'prior' : state.step <= 2 ? 'ADF (first pass)' : `EP sweep ${Math.ceil(state.step / 2)}`

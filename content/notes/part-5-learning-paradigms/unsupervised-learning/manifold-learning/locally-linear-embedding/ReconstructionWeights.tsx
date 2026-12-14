@@ -18,6 +18,7 @@ import { barycentreWeights, locallyLinearEmbedding } from 'omai-engine/manifold'
 import { pearson } from 'omai-engine/stats'
 import { arcSample, type Sampling } from '../_shared/curves'
 import { componentCount, neighbourGraph } from '../_shared/graphs'
+import { ringSpots } from '../_shared/label-ring'
 
 type Vec2 = [number, number]
 
@@ -28,6 +29,9 @@ const SAMPLING_OPTIONS: { value: Sampling; label: string }[] = [
   { value: 'random', label: 'uniform at random' },
   { value: 'denser', label: 'denser at one end' },
 ]
+
+/** Radius of the ring inside the arc on which the weights are printed. */
+const LABEL_RING = 1.55
 
 export function ReconstructionWeights() {
   const tk = useTokens()
@@ -64,21 +68,28 @@ export function ReconstructionWeights() {
   const buildPlane = useCallback(
     (fig: Figure) => {
       const nb = local.order.map((j) => data.x[j])
+      // The neighbours sit close together on the arc, so their weights are printed apart on a ring inside it, each
+      // joined to its point by a faint leader.
+      const spots = ringSpots([0, 0], nb, LABEL_RING, 0.75, 0.3)
       return cartesian(
         [
           segments(
             nb.map((p) => ({ from: query, to: [p[0], p[1]] as Vec2 })),
             { name: 'neighbours of the point', colour: tk.muted, width: 1 },
           ),
+          segments(
+            nb.map((p, a) => ({ from: [p[0], p[1]] as Vec2, to: spots[a] })),
+            { colour: tk.muted, width: 0.5, opacity: 0.6 },
+          ),
           points([
             { name: 'sample', x: data.x.map((p) => p[0]), y: data.x.map((p) => p[1]), colour: tk.tab0, size: 6 },
             {
               name: 'weights',
-              x: nb.map((p) => p[0]),
-              y: nb.map((p) => p[1]),
+              x: spots.map((p) => p[0]),
+              y: spots.map((p) => p[1]),
               labels: local.w.map((v) => formatNumber(v)),
               symbol: 'none',
-              labelPosition: 'right',
+              labelPosition: 'inside',
             },
             { name: 'point', x: [query[0]], y: [query[1]], colour: tk.fg, size: 10 },
             {
@@ -140,7 +151,7 @@ export function ReconstructionWeights() {
           />
         </>
       }
-      caption="Left: 40 points on an arc of radius 2. Drag the black point: its k nearest sample points carry the weights printed beside them (engine barycentreWeights, regularised by ε times the trace of the local Gram matrix), and the orange diamond is their weighted sum. With more neighbours than the 2 dimensions need, many weight vectors rebuild the point exactly, and ε picks the smallest; a large ε flattens the weights toward 1/k and the reconstruction drifts. Right: the one-dimensional LLE coordinate of every sample point against its arc length. Sampled at random, the points fall into clumps: with k = 5 the neighbour graph splits into 3 pieces and the coordinate jumps (correlation 0.77); k = 8 joins them (0.9996). Evenly spaced points embed correctly from k = 3."
+      caption="Left: 40 points on an arc of radius 2. Drag the ink point: its k nearest sample points carry the weights printed inside the arc and joined to them by faint lines (engine barycentreWeights, regularised by ε times the trace of the local Gram matrix), and the orange diamond is their weighted sum. With more neighbours than the 2 dimensions need, many weight vectors rebuild the point exactly, and ε picks the smallest; a large ε flattens the weights toward 1/k and the reconstruction drifts. Right: the one-dimensional LLE coordinate of every sample point against its arc length. Sampled at random, the points fall into clumps: with k = 5 the neighbour graph splits into 3 pieces and the coordinate jumps between them (correlation below 0.8); k = 8 joins them (0.9996). Evenly spaced points embed correctly from k = 3."
       readouts={[
         { label: 'reconstruction error', value: formatNumber(local.error) },
         { label: 'Σ wⱼ', value: formatNumber(local.w.reduce((s, v) => s + v, 0)) },

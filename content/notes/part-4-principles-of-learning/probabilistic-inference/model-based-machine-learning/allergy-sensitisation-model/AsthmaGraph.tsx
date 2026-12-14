@@ -11,8 +11,8 @@ const nodes: DiagramNode[] = [
   factor('pz', -1.2, -2.4, '$\\Cat$', 'w'),
   { id: 'gdot', x: 0.2, y: -0.6, shape: 'dot', w: 0.18, h: 0.18 },
   variable('chain', 4.9, -2.2, '$\\thetavec_{a z}$', { w: 1.1, h: 1.1 }),
-  variable('tskin', 2.3, 6.6, '$\\phivec_{\\text{skin}}$', { w: 1.1, h: 1.1 }),
-  variable('tige', 7.5, 6.6, '$\\phivec_{\\text{IgE}}$', { w: 1.1, h: 1.1 }),
+  variable('tskin', 2.3, 7.4, '$\\phivec_{\\text{skin}}$', { w: 1.1, h: 1.1 }),
+  variable('tige', 7.5, 7.4, '$\\phivec_{\\text{IgE}}$', { w: 1.1, h: 1.1 }),
 ]
 const edges: DiagramEdge[] = [line('pz', 'cls'), line('cls', 'gdot')]
 AGES.forEach((a, i) => {
@@ -50,12 +50,13 @@ const SPEC: DiagramSpec = {
       pad: 0.6,
       labelAt: 'bottom-right',
     },
+    // An explicit rectangle: padded around its nodes, the plate's top ran through θ_az and its bottom through the
+    // φ nodes, which are shared by every child and sit outside it (θ_az inside the allergen plate only).
     {
       id: 'N',
       label: 'children $n$',
       tone: 'ink',
-      around: ['cls', 's0', 's3', 'k0', 'g3', 'gdot'],
-      pad: 0.9,
+      rect: { x: -2.5, y: -1.45, w: 13.05, h: 7.65 },
       labelAt: 'bottom-left',
     },
   ],

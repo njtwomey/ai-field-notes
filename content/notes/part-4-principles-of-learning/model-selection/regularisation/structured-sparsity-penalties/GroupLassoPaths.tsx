@@ -20,7 +20,8 @@ import { add, matmul, tensor, zeros } from 'omai-engine/tensor'
 
 // Three groups: a three-column factor with signal, a two-column group of noise, and a two-column group with weak signal.
 const GROUPS = [0, 0, 0, 1, 1, 2, 2]
-const GROUP_NAMES = ['group A (signal, 3 columns)', 'group B (noise, 2 columns)', 'group C (weak, 2 columns)']
+// Short, so the legend takes one row above the plot (the caption gives the groups' sizes and coefficients).
+const GROUP_NAMES = ['A (signal)', 'B (noise)', 'C (weak)']
 const TRUE_W = [1, -0.8, 0.4, 0, 0, 0.5, 0.2]
 const LOG_ALPHAS = Array.from({ length: 71 }, (_, i) => -3 + i * 0.05)
 const ALPHAS = LOG_ALPHAS.map((l) => 10 ** l)

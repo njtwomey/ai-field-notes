@@ -26,7 +26,17 @@ const SPEC: DiagramSpec = {
     line('t', 'gt', '$\\mu_{> \\to t}$'),
     line('gt', 'y'),
   ],
-  groups: [{ id: 'A', label: 'active $i$', tone: 'ink', around: ['prior', 'w'], pad: 0.45, labelAt: 'bottom-right' }],
+  // An explicit rectangle that also holds the prior's label above its factor (a group around nodes encloses their
+  // shapes only, and its top border ran through the label).
+  groups: [
+    {
+      id: 'A',
+      label: 'active $i$',
+      tone: 'ink',
+      rect: { x: -1.15, y: -1.05, w: 2.3, h: 3.87 },
+      labelAt: 'bottom-right',
+    },
+  ],
 }
 
 const STEPS: GraphStep[] = [

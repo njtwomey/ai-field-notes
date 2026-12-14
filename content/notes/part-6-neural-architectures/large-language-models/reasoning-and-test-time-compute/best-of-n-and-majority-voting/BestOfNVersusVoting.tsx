@@ -54,10 +54,11 @@ export function BestOfNVersusVoting() {
     (fig: Figure) =>
       cartesian(
         [
+          // Short names, so the legend fits two rows above the plot instead of running into it.
           lines([
-            { name: 'best-of-N (reward model picks)', x: NS, y: best.accuracy, colour: t.tab0, width: 2 },
-            { name: `majority vote (${m} wrong answers)`, x: VOTE_NS, y: vote, colour: t.tab1, width: 2 },
-            { name: 'coverage (perfect picker)', x: NS, y: cover, colour: t.muted, width: 1.5, dash: 'dotted' },
+            { name: 'best-of-N', x: NS, y: best.accuracy, colour: t.tab0, width: 2 },
+            { name: 'majority vote', x: VOTE_NS, y: vote, colour: t.tab1, width: 2 },
+            { name: 'perfect picker', x: NS, y: cover, colour: t.muted, width: 1.5, dash: 'dotted' },
             { name: 'one sample', x: [1, N_MAX], y: [p, p], colour: t.muted, width: 1.5, dash: 'dashed' },
           ]),
         ],
@@ -68,7 +69,7 @@ export function BestOfNVersusVoting() {
           y: { label: 'P(returned answer is correct)', limits: [0, 1.02] },
         },
       ),
-    [best, vote, cover, p, m, t],
+    [best, vote, cover, p, t],
   )
 
   const pick = atN.score[0] ?? 0

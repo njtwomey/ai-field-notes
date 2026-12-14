@@ -70,14 +70,14 @@ export function EvidenceAgainstDegree() {
       cartesian(
         [
           lines([
-            { name: 'best-fit log likelihood', x: DEGREES, y: pick('fit'), colour: tk.tab0, opacity },
-            { name: 'log Occam factor', x: DEGREES, y: pick('occam'), colour: tk.tab1, opacity },
-            { name: 'log evidence', x: DEGREES, y: pick('evidence'), colour: tk.fg, width: 3, opacity },
+            { name: 'best fit', x: DEGREES, y: pick('fit'), colour: tk.tab0, opacity },
+            { name: 'Occam factor', x: DEGREES, y: pick('occam'), colour: tk.tab1, opacity },
+            { name: 'evidence', x: DEGREES, y: pick('evidence'), colour: tk.fg, width: 3, opacity },
           ]),
         ],
         {
           figure: fig,
-          title: 'evidence = best fit + Occam factor',
+          title: 'evidence = fit + Occam',
           x: { label: 'polynomial degree', limits: [-0.3, 9.3] },
           y: { label: 'log density (nats)', limits: splitRange },
         },

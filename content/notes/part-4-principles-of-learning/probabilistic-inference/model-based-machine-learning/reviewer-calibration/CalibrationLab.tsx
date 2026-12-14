@@ -60,8 +60,9 @@ export function CalibrationLab() {
       cartesian(
         [
           points([
-            { name: 'true bias', x: REVIEWERS, y: bias, colour: t.tab0 },
+            // The larger diamonds first, so a true bias that the model recovers shows as a dot inside its diamond.
             { name: 'inferred bias', x: REVIEWERS, y: cal.bias, colour: t.fg, symbol: 'diamond', size: 12 },
+            { name: 'true bias', x: REVIEWERS, y: bias, colour: t.tab0 },
           ]),
         ],
         {
@@ -121,7 +122,9 @@ export function CalibrationLab() {
               points={bias.map((b, r) => [r + 1, b] as const)}
               constrainEach={(r) => chain(alongAxis('y', r + 1), inBox([0.5, 6.5], [-2.5, 2.5]))}
               onChange={(pts) => setBias((old) => old.map((v, j) => (pts[j] ? round(pts[j][1]) : v)))}
-              colour={t.tab0}
+              // Transparent: the true-bias dots and the diamonds are drawn by the chart and show through the handles.
+              colour="transparent"
+              radius={9}
               labels={bias.map((_, r) => `reviewer ${r + 1}`)}
             />
           }

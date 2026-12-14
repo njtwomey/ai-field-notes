@@ -162,16 +162,54 @@ export function SpatialBlocks() {
                 { name: 'blocked CV', x: SIDES, y: result.blocked, colour: t.tab1, markers: true, opacity },
                 { name: 'buffered LOO', x: RADII, y: result.buffered, colour: t.tab2, markers: true, opacity },
               ]),
-              referenceLines({ y: [{ value: result.random, label: 'random CV' }] }, { colour: t.tab0, dash: 'dashed' }),
-              referenceLines({ y: [{ value: result.same, label: 'same square' }] }, { colour: t.fg }),
-              referenceLines({ y: [{ value: result.fresh, label: 'new region' }] }, { colour: t.fg, dash: 'dashed' }),
+              referenceLines({ y: [result.random] }, { colour: t.tab0, dash: 'dashed' }),
+              referenceLines({ y: [result.same] }, { colour: t.fg }),
+              referenceLines({ y: [result.fresh] }, { colour: t.fg, dash: 'dashed' }),
+              // The lines' labels: random CV and the same-square truth lie close together, so they sit at the right end
+              // (where the curves are high), the upper one above its line and the lower one below; the new-region
+              // truth's label sits above its line at the left end, where the curves are still low.
+              ...(
+                [
+                  [result.random, 'random CV', t.tab0],
+                  [result.same, 'same square', t.fg],
+                ] as const
+              ).map(([y, label, colour]) =>
+                points([
+                  {
+                    x: [0.52],
+                    y: [y],
+                    labels: [label],
+                    labelColour: colour,
+                    labelPosition: 'left',
+                    labelOffset: [0, y >= Math.max(result.random, result.same) ? -9 : 9],
+                    symbol: 'none',
+                  },
+                ]),
+              ),
+              points([
+                {
+                  x: [0],
+                  y: [result.fresh],
+                  labels: ['new region'],
+                  labelColour: t.fg,
+                  labelPosition: 'right',
+                  labelOffset: [4, -9],
+                  symbol: 'none',
+                },
+              ]),
             ]
           : [],
         {
           figure: fig,
           title: 'estimates and truths',
           x: { label: 'block side b or buffer radius r (unit square = 1)', limits: [0, 0.52] },
-          y: { label: 'mean squared error', limits: { kind: 'auto', includeZero: true } },
+          // Headroom above the highest curve holds the map handle's label clear of the curves.
+          y: {
+            label: 'mean squared error',
+            limits: result
+              ? [0, 1.3 * Math.max(result.random, result.same, result.fresh, ...result.blocked, ...result.buffered)]
+              : { kind: 'auto', includeZero: true },
+          },
         },
       ),
     [result, t, opacity],

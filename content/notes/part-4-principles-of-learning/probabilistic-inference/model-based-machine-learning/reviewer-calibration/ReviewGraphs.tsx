@@ -42,6 +42,9 @@ export function LinearReviewGraph() {
   )
 }
 
+// Plates as explicit rectangles, each holding its nodes' outside labels, with the reviews plate below the papers and
+// expertise plates and left of the reviewers plate (around their nodes, its border ran through the papers label and
+// the score factor's label, and the reviewers plate through a Gamma label).
 const ORDINAL: DiagramSpec = {
   unit: 42,
   nodes: [
@@ -49,14 +52,14 @@ const ORDINAL: DiagramSpec = {
     variable('q', 0, 1.4, '$q_p$'),
     factor('pl', 3, 0, '$\\GammaD$', 'e'),
     variable('lam', 3, 1.4, '$\\lambda_e$'),
-    factor('score', 1.5, 3, '$\\Gauss(u; q_p, 1/\\lambda_e)$', 'w'),
-    variable('u', 1.5, 4.4, '$u_n$'),
-    factor('pa', 7, 0, '$\\GammaD$', 'e'),
-    variable('a', 7, 1.4, '$a_r$'),
-    factor('pt', 5.5, 2.4, '$\\Gauss(\\theta_\\ell, 1/a_r)$', 'e'),
-    variable('th', 5.5, 3.7, '$\\theta_{r\\ell}$'),
-    factor('obs', 3.5, 5.6, 'between thresholds', 'e'),
-    variable('l', 3.5, 7, '$\\ell_n$', { filled: true }),
+    factor('score', 1.5, 3.3, '$\\Gauss(u; q_p, 1/\\lambda_e)$', 'w'),
+    variable('u', 1.5, 4.6, '$u_n$'),
+    factor('pa', 6, 0, '$\\GammaD$', 'e'),
+    variable('a', 6, 1.4, '$a_r$'),
+    factor('pt', 6, 2.6, '$\\Gauss(\\theta_\\ell, 1/a_r)$', 'e'),
+    variable('th', 6, 3.8, '$\\theta_{r\\ell}$'),
+    factor('obs', 1.5, 5.9, 'between thresholds', 'w'),
+    variable('l', 1.5, 7.2, '$\\ell_n$', { filled: true }),
   ],
   edges: [
     line('pq', 'q'),
@@ -72,24 +75,22 @@ const ORDINAL: DiagramSpec = {
     line('obs', 'l'),
   ],
   groups: [
-    { id: 'P', label: 'papers $p$', tone: 'ink', around: ['pq', 'q'], pad: 0.45, labelAt: 'bottom-right' },
-    { id: 'E', label: 'expertise $e$', tone: 'ink', around: ['pl', 'lam'], pad: 0.45, labelAt: 'bottom-right' },
+    { id: 'P', label: 'papers $p$', tone: 'ink', rect: { x: -1.3, y: -0.6, w: 2.2, h: 3.4 }, labelAt: 'bottom-left' },
+    {
+      id: 'E',
+      label: 'expertise $e$',
+      tone: 'ink',
+      rect: { x: 2.1, y: -0.58, w: 2.4, h: 3.3 },
+      labelAt: 'bottom-right',
+    },
     {
       id: 'R',
       label: 'reviewers $r$',
       tone: 'ink',
-      around: ['pa', 'a', 'pt', 'th'],
-      pad: 0.55,
+      rect: { x: 5.0, y: -0.6, w: 3.6, h: 5.7 },
       labelAt: 'bottom-right',
     },
-    {
-      id: 'N',
-      label: 'reviews $n$',
-      tone: 'ink',
-      around: ['score', 'u', 'obs', 'l'],
-      pad: 0.55,
-      labelAt: 'bottom-right',
-    },
+    { id: 'N', label: 'reviews $n$', tone: 'ink', rect: { x: -2.1, y: 2.9, w: 5.3, h: 5.6 }, labelAt: 'bottom-right' },
   ],
 }
 

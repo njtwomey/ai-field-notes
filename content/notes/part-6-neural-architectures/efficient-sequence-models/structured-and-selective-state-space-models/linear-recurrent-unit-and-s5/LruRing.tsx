@@ -125,6 +125,30 @@ export function LruRing() {
             { name: 'ring', ...outer, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
           ]),
           points([{ name: 'eigenvalue $\\lambda$', x: model.ev.re, y: model.ev.im, colour: tk.tab0 }]),
+          // The two lines' labels, below their handles: r_min's to the left of its line and r_max's to the right, so
+          // the labels stay apart however close the radii (as the handles' own labels, both sat right and collided).
+          points([
+            {
+              x: [rMin],
+              y: [1.1],
+              labels: ['$r_{\\min}$'],
+              labelColour: tk.fg,
+              labelPosition: 'left',
+              labelOffset: [-4, 30],
+              symbol: 'none',
+            },
+          ]),
+          points([
+            {
+              x: [rMax],
+              y: [1.1],
+              labels: ['$r_{\\max}$'],
+              labelColour: tk.fg,
+              labelPosition: 'right',
+              labelOffset: [4, 30],
+              symbol: 'none',
+            },
+          ]),
         ],
         {
           figure: fig,
@@ -133,7 +157,7 @@ export function LruRing() {
           y: { label: '$\\mathrm{Im}\\,\\lambda$', limits: [-1.1, 1.1] },
         },
       ),
-    [unit, inner, outer, model.ev, tk],
+    [unit, inner, outer, model.ev, rMin, rMax, tk],
   )
   const buildResponses = useCallback(
     (fig: Figure) =>
@@ -227,7 +251,10 @@ export function LruRing() {
       readouts={[
         { label: 'median half-life $\\ln 0.5 / \\ln|\\lambda|$', value: `${formatNumber(median)} steps` },
         { label: 'mean white-noise state gain', value: formatNumber(model.gain) },
-        { label: 'max |scan − convolution|', value: model.error.toExponential(1) },
+        {
+          label: 'max |scan − convolution|',
+          value: model.error < 1e-9 ? '0 (round-off)' : model.error.toExponential(1),
+        },
       ]}
     >
       <div className="grid gap-2 md:grid-cols-2">
@@ -244,7 +271,6 @@ export function LruRing() {
                 min={0}
                 max={0.999}
                 step={0.001}
-                label="$r_{\min}$"
               />
               <DraggableLine
                 axis="x"
@@ -253,7 +279,6 @@ export function LruRing() {
                 min={0.01}
                 max={0.9999}
                 step={0.0001}
-                label="$r_{\max}$"
               />
             </>
           }

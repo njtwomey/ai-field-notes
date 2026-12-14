@@ -28,7 +28,7 @@ const spec: DiagramSpec = {
     box('mlp', 3, 1.9, 'pointwise feed-forward', 1, 2.8, 0.8),
     box('g2', 3, 0.95, 'scale $\\alphavec_2$', 3, 1.8),
     { id: 'p2', x: 3, y: 0.2, shape: 'op', label: '$\\oplus$' },
-    { id: 'out', x: 3, y: -0.6, shape: 'text', label: 'tokens to the next block' },
+    { id: 'out', x: 3, y: -1.6, shape: 'text', label: 'tokens to the next block' },
     { id: 'd2', x: 3, y: 4.25, shape: 'dot' },
     { id: 'cond', x: 8.6, y: 9.6, shape: 'text', label: 'timestep $t$, class $y$' },
     box('emb', 8.6, 8.6, 'embed and add: $\\cvec$', 'neutral', 2.4),
@@ -121,8 +121,9 @@ const spec: DiagramSpec = {
       id: 'block',
       label: 'DiT block × depth',
       tone: 0,
-      around: ['ln1', 'mod1', 'attn', 'g1', 'p1', 'ln2', 'mod2', 'mlp', 'g2', 'p2'],
-      pad: 0.45,
+      // An explicit rectangle, wide enough on the left for the label to end before the centre line, with the output
+      // text above it (inside the label band, the output text printed over the label).
+      rect: { x: -0.9, y: -0.92, w: 6.6, h: 10.02 },
     },
   ],
 }

@@ -132,7 +132,7 @@ export function PersonPeriod() {
       width="fill"
       height="auto"
       title="Person-period rows and a discrete-time hazard model"
-      caption={`Left: the four subjects of the worked example (A and D treated) expanded into one row per interval of width ${formatNumber(values.width)} that each enters; the target y is 1 only in the interval of an observed event, and a censored subject keeps the row of the interval it is censored in. Right: ${values.n} simulated subjects (Weibull shape 1.5, treatment group x₁ > 0, exponential censoring) expanded the same way and fitted with one ${values.link === 'logit' ? 'logit' : 'complementary log-log'} hazard per interval plus a treatment coefficient; the steps are the fitted survival per group, the dashed curves Kaplan–Meier. Widen the intervals to see the logit coefficient drift away from the Cox log hazard ratio while the complementary log-log coefficient stays near it.`}
+      caption={`Top: the four subjects of the worked example (A and D treated) expanded into one row per interval of width ${formatNumber(values.width)} that each enters; the target y is 1 only in the interval of an observed event, and a censored subject keeps the row of the interval it is censored in. Bottom: ${values.n} simulated subjects (Weibull shape 1.5, treatment group x₁ > 0, exponential censoring) expanded the same way and fitted with one ${values.link === 'logit' ? 'logit' : 'complementary log-log'} hazard per interval plus a treatment coefficient; the steps are the fitted survival per group, the dashed curves Kaplan–Meier. Widen the intervals to see the logit coefficient drift away from the Cox log hazard ratio while the complementary log-log coefficient stays near it.`}
       controls={
         <>
           <NumberField
@@ -166,8 +166,9 @@ export function PersonPeriod() {
         { label: 'Cox log hazard ratio', value: formatNumber(cohort.coxBeta, { digits: 3 }) },
       ]}
     >
-      <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
-        <div className="h-[300px] min-w-0 overflow-auto rounded border text-sm">
+      {/* The chart has its own row: beside the table it was drawn as a thumbnail. */}
+      <div className="flex flex-col gap-4">
+        <div className="h-[240px] min-w-0 overflow-auto rounded border text-sm">
           <table className="w-full text-left tabular-nums">
             <thead className="sticky top-0 bg-background">
               <tr>
@@ -195,7 +196,7 @@ export function PersonPeriod() {
             </tbody>
           </table>
         </div>
-        <ResponsiveChart className="min-w-0" aspect={420 / 300} build={build} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={1.3} build={build} />
       </div>
     </FigureFrame>
   )

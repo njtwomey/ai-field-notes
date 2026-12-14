@@ -90,7 +90,8 @@ export function RuleSpace() {
         {
           figure: fig,
           x: { label: 'support', limits: [0, 0.4] },
-          y: { label: 'confidence', limits: [0, 1] },
+          // Headroom above confidence 1 holds the support handle and its label clear of the rules.
+          y: { label: 'confidence', limits: [0, 1.3], format: (v) => (v > 1 ? '' : formatNumber(v)) },
         },
       )
     },

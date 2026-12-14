@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, polygons, referenceLines, type Polygon } from 'omai-render/charts'
+import { cartesian, histogram, lines, points, polygons, referenceLines, type Polygon } from 'omai-render/charts'
 import { niceRange, type Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useSettled } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -103,17 +103,25 @@ export function BootstrapEstimators() {
             ...barsAt([1], [r.estimates[4]], `${FOLDS}-fold CV`, t.tab1, opacity),
             ...barsAt([0], [r.truth], 'truth', t.fg, opacity),
           ]),
-          referenceLines(
-            { x: [{ value: r.noInformation, label: 'no information $\\gamma$' }] },
-            { colour: t.muted, dash: 'dashed' },
-          ),
+          referenceLines({ x: [r.noInformation] }, { colour: t.muted, dash: 'dashed' }),
+          // The line's label sits level, left of the line in a band above the top row, clear of the bars.
+          points([
+            {
+              x: [r.noInformation],
+              y: [ROWS.length - 0.1],
+              labels: ['no information $\\gamma$'],
+              labelColour: t.muted,
+              labelPosition: 'left',
+              symbol: 'none',
+            },
+          ]),
         ],
         {
           figure: fig,
           x: { label: 'error rate (0–1 loss)', limits: [0, 0.7] },
           y: {
             label: 'estimate',
-            limits: [-0.5, ROWS.length - 0.5],
+            limits: [-0.5, ROWS.length + 0.3],
             ticks: { interval: 1 },
             format: (y) => (Number.isInteger(y) ? (ROWS[y] ?? '') : ''),
           },
@@ -132,10 +140,17 @@ export function BootstrapEstimators() {
             colour: t.tab0,
             opacity,
           }),
-          referenceLines(
-            { y: [{ value: view.meanCount, label: `mean ${formatNumber(view.meanCount)}` }] },
-            { colour: t.fg, dash: 'dashed' },
-          ),
+          // Named in the legend rather than labelled on the line, where the label sat on the bars.
+          lines([
+            {
+              name: `mean ${formatNumber(view.meanCount)}`,
+              x: [-0.5, r.counts.length - 0.5],
+              y: [view.meanCount, view.meanCount],
+              colour: t.fg,
+              dash: 'dashed',
+              width: 1,
+            },
+          ]),
         ],
         {
           figure: fig,

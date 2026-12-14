@@ -261,7 +261,7 @@ export function InvariantFits() {
                 min={0.05}
                 max={S_MAX}
                 step={0.05}
-                label="environment 1"
+                label="env 1"
               />
               <DraggableLine
                 axis="x"
@@ -270,7 +270,7 @@ export function InvariantFits() {
                 min={0.05}
                 max={S_MAX}
                 step={0.05}
-                label="environment 2"
+                label="env 2"
               />
             </>
           }

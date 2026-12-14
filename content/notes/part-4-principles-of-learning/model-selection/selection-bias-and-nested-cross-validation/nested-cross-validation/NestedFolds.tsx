@@ -110,13 +110,7 @@ export function NestedFolds() {
     [buildGrid, grids, outerCount],
   )
   const buildInner = useMemo(
-    () =>
-      buildGrid(
-        grids?.inner,
-        innerCount,
-        `inner split of outer fold ${shown + 1}`,
-        `inner splits inside outer fold ${shown + 1}`,
-      ),
+    () => buildGrid(grids?.inner, innerCount, `inner split`, `inner splits inside outer fold ${shown + 1}`),
     [buildGrid, grids, innerCount, shown],
   )
   const buildScores = useCallback(

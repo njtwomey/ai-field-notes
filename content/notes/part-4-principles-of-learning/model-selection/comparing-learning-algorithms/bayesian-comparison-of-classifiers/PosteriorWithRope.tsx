@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { band, cartesian, lines, referenceLines } from 'omai-render/charts'
+import { band, cartesian, lines, points, referenceLines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
@@ -127,19 +127,34 @@ export function PosteriorWithRope() {
               ...(rope > 0
                 ? [
                     band([
+                      // Unnamed: a legend swatch is a line, and the caption names the shaded area.
                       {
-                        name: 'mass in the rope',
                         x: view.xs,
                         lower: view.xs.map(() => 0),
                         upper: view.ys,
                         colour: tk.tab0,
-                        opacity: 0.3,
+                        opacity: 0.5,
                       },
                     ]),
                   ]
                 : []),
               referenceLines({ x: [-rope] }, { colour: tk.muted, dash: 'dashed' }),
-              referenceLines({ x: [{ value: truth, label: 'truth' }] }, { colour: tk.fg, dash: 'solid' }),
+              referenceLines({ x: [truth] }, { colour: tk.fg, dash: 'solid' }),
+              // The truth's label sits beside its line at mid-height, clear of the rope handle and its label at the top.
+              ...(Number.isFinite(truth)
+                ? [
+                    points([
+                      {
+                        x: [truth],
+                        y: [view.peak * 0.55],
+                        labels: ['truth'],
+                        labelColour: tk.fg,
+                        labelOffset: [2, 0],
+                        symbol: 'none',
+                      },
+                    ]),
+                  ]
+                : []),
             ]
       return cartesian(layers, {
         figure: fig,

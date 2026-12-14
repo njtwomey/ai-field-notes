@@ -39,7 +39,12 @@ export function NoisyThreshold() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'score', limits: [-10, 10] }, y: { label: 'P(reply)', limits: [0, 1] } },
+        {
+          figure: fig,
+          x: { label: 'score', limits: [-10, 10] },
+          // A margin past 0 and 1, so the step's flat parts are not hidden under the plot's borders.
+          y: { label: 'P(reply)', limits: [-0.04, 1.04] },
+        },
       ),
     [curves, t],
   )

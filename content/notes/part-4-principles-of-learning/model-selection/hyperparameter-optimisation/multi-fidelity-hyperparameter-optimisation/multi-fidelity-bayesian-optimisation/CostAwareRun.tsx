@@ -221,12 +221,27 @@ export function CostAwareRun() {
                   opacity,
                 },
               ]),
+              // The current incumbent as a point of its own: a line of one point (step 0) draws nothing.
+              ...(progress.cost.length > 0
+                ? [
+                    points([
+                      {
+                        x: progress.cost.slice(-1),
+                        y: progress.best.slice(-1),
+                        colour: t.tab2,
+                        size: 7,
+                        opacity,
+                      },
+                    ]),
+                  ]
+                : []),
             ],
         {
           figure: fig,
           title: 'progress',
           x: { label: 'cost spent', limits: [first, Math.max(last, first + 1)] },
-          y: { label: 'best full-fidelity loss', limits: [-6.5, 0] },
+          // Short: a rotated title longer than the plot runs up into the panel title (the legend names the curve).
+          y: { label: 'best loss', limits: [-6.5, 0] },
         },
       ),
     [run, progress, first, last, opacity, t],

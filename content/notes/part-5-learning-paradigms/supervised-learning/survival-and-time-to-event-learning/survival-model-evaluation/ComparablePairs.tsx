@@ -77,19 +77,19 @@ export function ComparablePairs() {
               symbol: 'cross',
               size: 10,
             },
-            {
-              x: time.map(() => 0),
-              y: time.map((_, i) => i + 1),
-              symbol: 'none',
-              labels: RISK.map((v, i) => `${i + 1}: r = ${v}`),
-              labelPosition: 'left',
-            },
           ]),
         ],
         {
           figure: fig,
           x: { label: 'follow-up time', limits: T_LIMITS },
-          y: { label: 'subject', limits: [0.3, 6.7] },
+          // The subjects and their risks are the tick labels (drawn as a label layer, they printed over the axis's
+          // own numbers and under its title).
+          y: {
+            label: 'subject',
+            limits: [0.3, 6.7],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) && v >= 1 && v <= RISK.length ? `${v}: r = ${RISK[v - 1]}` : ''),
+          },
         },
       )
     },
@@ -118,7 +118,9 @@ export function ComparablePairs() {
             points={ends}
             constrainEach={(i) => inBox([0.2, 7], [i + 1, i + 1])}
             onChange={(pts) => setEnds(pts.map((p) => [p[0], p[1]] as Vec2))}
-            colour={t.fg}
+            // Transparent and wider than the markers: the event diamonds and censoring crosses show through.
+            colour="transparent"
+            radius={9}
             labels={ends.map((_, i) => `end of follow-up of subject ${i + 1}`)}
           />
         }
