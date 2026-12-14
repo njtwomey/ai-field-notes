@@ -48,8 +48,8 @@ therefore needs at least two layers, and attention-only models with one layer do
 
 Use the notation of the <NoteLink to="residual-stream-view">residual stream view</NoteLink>: rows are tokens, $\tvec_j$
 is the one-hot vector of token $t_j$, $\Wmat_E$ and $\Wmat_U$ are the embedding and unembedding, and each head $h$ has a
-<Gloss name="qk" /> matrix $\Wmat_{QK}^h$ and an OV matrix $\Wmat_{OV}^h$. Ignore normalisation and positional terms in
-the second layer.
+<Gloss name="qk" /> matrix $\Wmat_{QK}^h$ and an <Gloss name="ov" /> matrix $\Wmat_{OV}^h$. Ignore normalisation and
+positional terms in the second layer.
 
 Let head $h_0$ in layer 0 be a previous-token head, with $A^{h_0}_{j, j-1} \approx 1$. After layer 0 the stream at $j$
 is
@@ -107,10 +107,10 @@ of the 32,000 edges of GPT-2 small for one task <Cite id="conmy2023" />.
 ## Worked example
 
 The figure below runs a two-layer transformer whose weights were set by hand to contain an induction circuit. Its stream
-has 32 coordinates in four groups: the current token (eight ordinary tokens A to H and a beginning-of-sequence token,
-BOS), a constant 1, the previous token, and the predicted token. It uses <NoteLink to="rotary-position-embedding">rotary
-position embeddings</NoteLink>. Take the prompt BOS A B C A, at positions 0 to 4, and follow the prediction at
-position 4.
+has 32 coordinates in four groups: the current token (eight ordinary tokens A to H and a
+<Gloss name="bos">beginning-of-sequence</Gloss> token, BOS), a constant 1, the previous token, and the predicted token.
+It uses <NoteLink to="rotary-position-embedding">rotary position embeddings</NoteLink>. Take the prompt BOS A B C A, at
+positions 0 to 4, and follow the prediction at position 4.
 
 1. **Layer 0, head 0 attends one position back.** Its query and key both read only the constant coordinate, rotated by
    the position. The key is turned so that the score from position $i$ to position $j$ is
@@ -143,8 +143,9 @@ to the circuit.
 - **A clean separation into subspaces.** The planted model writes each quantity into its own coordinates. A trained
   model writes into overlapping directions of the stream, so the $V \times V$ matrices of the derivation are
   approximately, not exactly, diagonal.
-- **Attention-only reasoning.** The derivation ignores feed-forward layers. In models with them, the evidence that
-  induction heads produce in-context learning is weaker than in attention-only models <Cite id="olsson2022" />.
+- **Attention-only reasoning.** The derivation ignores <Gloss name="ffn">feed-forward layers</Gloss>. In models with
+  them, the evidence that induction heads produce in-context learning is weaker than in attention-only models
+  <Cite id="olsson2022" />.
 
 ## Pitfalls
 

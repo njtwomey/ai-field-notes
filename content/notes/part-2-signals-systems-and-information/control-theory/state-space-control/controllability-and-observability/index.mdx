@@ -122,10 +122,10 @@ exactly when the system is observable.
 
 ## Mode by mode: the PBH test
 
-The Popov–Belevitch–Hautus test states controllability one eigenvalue at a time: $(\Amat, \Bmat)$ is controllable
-exactly when $\rank\begin{bmatrix} \lambda\eye - \Amat & \Bmat \end{bmatrix} = n$ for every eigenvalue $\lambda$ of
-$\Amat$. Equivalently, no left eigenvector $\wvec^\top\Amat = \lambda\wvec^\top$ satisfies $\wvec^\top\Bmat = \zeros$.
-Such a $\wvec$ would pick out a combination of states, $\wvec^\top\xvec$, that evolves as
+The <Gloss name="pbh">Popov–Belevitch–Hautus test</Gloss> states controllability one eigenvalue at a time:
+$(\Amat, \Bmat)$ is controllable exactly when $\rank\begin{bmatrix} \lambda\eye - \Amat & \Bmat \end{bmatrix} = n$ for
+every eigenvalue $\lambda$ of $\Amat$. Equivalently, no left eigenvector $\wvec^\top\Amat = \lambda\wvec^\top$ satisfies
+$\wvec^\top\Bmat = \zeros$. Such a $\wvec$ would pick out a combination of states, $\wvec^\top\xvec$, that evolves as
 $\frac{d}{dt}(\wvec^\top\xvec) = \lambda\,\wvec^\top\xvec$ regardless of the input. That combination is an
 uncontrollable mode. The dual test uses right eigenvectors with $\Cmat\vvec = \zeros$ for unobservable modes.
 

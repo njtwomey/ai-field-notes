@@ -59,7 +59,7 @@ Assessing the chosen model needs data the rule never saw.
 Throughout, write the singular value decomposition $\Xmat = \Umat\Dmat\Vmat^\top$ with singular values
 $d_1 \ge \dots \ge d_p$, and $z_j = \uvec_j^\top\yvec$ for the data's coordinate along the $j$-th left singular vector.
 The ridge fit keeps the fraction $\phi_j = d_j^2/(d_j^2 + \lambda)$ of each coordinate, the **filter factor**. Its
-residual sum of squares, degrees of freedom and coefficient norm are
+<Gloss name="rss">residual sum of squares</Gloss>, degrees of freedom and coefficient norm are
 
 $$
 \operatorname{RSS}(\lambda) = \sum_j (1 - \phi_j)^2 z_j^2 + \norm{\rvec_\perp}^2,

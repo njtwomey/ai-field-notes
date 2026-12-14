@@ -29,13 +29,14 @@ dependencies, and handling camera ego-motion versus scene motion.
 
 Video benchmarks evaluate models along distinct spatio-temporal axes:
 1. **Trimmed Action Classification**: Predicting a single action category for short pre-segmented video clips
-   ($3\text{--}10$ seconds), evaluated by Top-1 and Top-5 accuracy (UCF101, Kinetics) <Cite id="carreira2017" />.
+   ($3\text{--}10$ seconds), evaluated by Top-1 and Top-5 accuracy (<Gloss name="ucf101" />, Kinetics)
+   <Cite id="carreira2017" />.
 2. **Temporal Reasoning vs Scene Bias**: Distinguishing fine-grained physical transformations (e.g. *pushing something
    from left to right* vs *right to left*) where single static frames provide zero distinguishing signal
    (Something-Something v2).
 3. **Spatio-Temporal Action Localization (Action Tubes)**: Detecting bounding boxes across contiguous video frames and
-   classifying atomic human actions simultaneously, evaluated via Frame-mAP at $\text{IoU} \ge 0.5$ (AVA)
-   <Cite id="gu2018ava" />.
+   classifying atomic human actions simultaneously, evaluated via Frame-mAP at $\text{IoU} \ge 0.5$
+   (<Gloss name="ava" />) <Cite id="gu2018ava" />.
 4. **First-Person Egocentric Understanding**: Analyzing wearable camera video to predict episodic memory, hand-object
    manipulations, and future action forecasting from an embodied perspective (Ego4D) <Cite id="grauman2022ego4d" />.
 
@@ -62,9 +63,9 @@ Video benchmarks evaluate models along distinct spatio-temporal axes:
 Created by DeepMind (Carreira and Zisserman <Cite id="carreira2017" />):
 - **Scale and Evolution**: Began as Kinetics-400 (300k 10-second YouTube clips across 400 action classes) and expanded
   to Kinetics-600 and Kinetics-700.
-- **Impact**: Established standard 3D convolutional architectures (I3D, SlowFast, X3D) and video transformers
-  (TimeSformer, ViViT). Kinetics pretraining became the universal foundation for downstream video tasks, mirroring
-  <Gloss name="imagenet" />'s role in 2D vision.
+- **Impact**: Established standard 3D convolutional architectures (<Gloss name="i3d" />, SlowFast, <Gloss name="x3d" />)
+  and video transformers (TimeSformer, ViViT). Kinetics pretraining became the universal foundation for downstream video
+  tasks, mirroring <Gloss name="imagenet" />'s role in 2D vision.
 
 ### Something-Something v2: True Temporal Understanding (2017)
 

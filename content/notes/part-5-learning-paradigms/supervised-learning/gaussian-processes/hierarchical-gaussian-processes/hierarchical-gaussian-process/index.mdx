@@ -262,11 +262,11 @@ the summed log marginal likelihood of the clusters, and re-optimise the hyperpar
 ## Relation to multi-output Gaussian processes
 
 A multi-output Gaussian process models $n$ correlated functions jointly. The
-<NoteLink to="multi-output-gaussian-processes">intrinsic coregionalisation model</NoteLink> (ICM) takes
+<NoteLink to="multi-output-gaussian-processes">intrinsic coregionalisation model</NoteLink> (<Gloss name="icm" />) takes
 $\cov[f_i(x), f_j(x')] = B_{ij}\, c(x, x')$, with one correlation function $c$ and a
 <Gloss name="positive-semi-definite">positive semi-definite</Gloss> $n \times n$ coregionalisation matrix $\Bmat$
-<Cite id="bonilla2008" /> <Cite id="alvarez2012" />. The linear model of coregionalisation (LMC) is a sum of such terms,
-$\sum_q B^{(q)}_{ij}\, c_q(x, x')$.
+<Cite id="bonilla2008" /> <Cite id="alvarez2012" />. The <Gloss name="lmc">linear model of coregionalisation
+(LMC)</Gloss> is a sum of such terms, $\sum_q B^{(q)}_{ij}\, c_q(x, x')$.
 
 The HGP covariance is an LMC with two terms:
 

@@ -75,8 +75,9 @@ Raw text strings (e.g., job titles, error logs, product summaries) are passed th
 - **Visual encoders**: Images are processed using pretrained <Gloss name="vit">Vision Transformers (ViT)</Gloss> or
   contrastive vision-language backbones such as <Gloss name="clip" /> <Cite id="radford2021" />. The penultimate
   projection layer produces dense semantic vectors capturing object types, scene layout, and aesthetic style.
-- **Audio embeddings**: Raw waveforms or log-mel spectrograms are encoded using contrastive audio representations (CLAP)
-  or audio spectrogram transformers, yielding representations invariant to background noise and minor acoustic shifts.
+- **Audio embeddings**: Raw waveforms or log-mel spectrograms are encoded using contrastive audio representations
+  (<Gloss name="clap" />) or audio spectrogram transformers, yielding representations invariant to background noise and
+  minor acoustic shifts.
 
 ## Reducing embedding dimensionality for downstream models
 

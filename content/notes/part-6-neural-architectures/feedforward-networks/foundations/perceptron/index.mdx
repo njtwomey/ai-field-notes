@@ -108,10 +108,10 @@ most $(R/\gamma)^2 = 3 \times 17 = 51$ updates. The 18 observed updates are with
 
 ## XOR and the limits of one layer
 
-XOR labels $(0, 1)$ and $(1, 0)$ as $+1$ and $(0, 0)$ and $(1, 1)$ as $-1$. No line separates them. Suppose
-$w_1x_1 + w_2x_2 + b$ were positive at the first two points and negative at the last two. Adding the two positive
-inequalities gives $w_1 + w_2 + 2b > 0$. Adding the two negative ones gives $w_1 + w_2 + 2b < 0$. The contradiction
-shows that no perceptron computes XOR.
+<Gloss name="xor" /> labels $(0, 1)$ and $(1, 0)$ as $+1$ and $(0, 0)$ and $(1, 1)$ as $-1$. No line separates them.
+Suppose $w_1x_1 + w_2x_2 + b$ were positive at the first two points and negative at the last two. Adding the two
+positive inequalities gives $w_1 + w_2 + 2b > 0$. Adding the two negative ones gives $w_1 + w_2 + 2b < 0$. The
+contradiction shows that no perceptron computes XOR.
 
 On non-separable data the perceptron never stops. Its weight vector cycles through a bounded set, and the final iterate
 depends on when training is halted. Minsky and Papert catalogued such limits of single-layer perceptrons

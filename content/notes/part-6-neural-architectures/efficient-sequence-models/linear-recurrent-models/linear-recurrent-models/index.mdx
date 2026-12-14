@@ -53,8 +53,8 @@ parallel form, a masked attention-like product, beside its recurrent form.
 <NoteLink to="rwkv-and-retentive-networks">RetNet and RWKV</NoteLink> multiply it by a fixed factor per step.
 <NoteLink to="gated-linear-recurrence">Gated linear recurrences</NoteLink> compute the factor from the token, so filler
 is held through and important tokens overwrite the state. This is the step from <Gloss name="s4" /> to
-<Gloss name="mamba" />, made inside recurrent and attention-like layers (minGRU, HGRN, Griffin's RG-LRU, gated linear
-attention, RWKV-6) <Cite id="yang2024gla" />.
+<Gloss name="mamba" />, made inside recurrent and attention-like layers (minGRU, <Gloss name="hgrn" />, Griffin's
+<Gloss name="rg-lru" />, gated linear attention, RWKV-6) <Cite id="yang2024gla" />.
 
 **Gates with exponential weights.** <NoteLink to="xlstm">xLSTM</NoteLink> brings the LSTM into this family. Its
 exponential input gate lets a new token outweigh the stored past, a normaliser turns the state into a weighted average,
@@ -63,7 +63,8 @@ and a stabiliser keeps the exponentials finite. Its matrix-memory cell, the mLST
 **Writing by correction.** An additive memory blurs overlapping keys and cannot replace a value. The
 <NoteLink to="delta-rule-and-test-time-training">delta rule</NoteLink> writes only the difference between the new value
 and what the memory returns, one gradient step of online regression. Gated DeltaNet and RWKV-7 combine it with decay,
-and test-time-training layers and Titans replace the matrix by a small network trained as the sequence is read.
+and <Gloss name="test-time-training">test-time-training</Gloss> layers and Titans replace the matrix by a small network
+trained as the sequence is read.
 
 ## How the notes fit together
 

@@ -105,9 +105,9 @@ including a generalised <Gloss name="js">Jensen–Shannon divergence</Gloss> bet
 <Cite id="gu2024minillm" />. Thinking Machines described the simplest version: each sampled token's reward is
 $\log p(y_t \mid x, y_{<t}) - \log q_{\thetavec}(y_t \mid x, y_{<t})$, the negative of a one-sample estimate of the
 per-token reverse KL, optimised by a policy gradient with no credit passed to earlier tokens. In their report, on-policy
-distillation of a reasoning student reached 74.4% on AIME 2024 with 1,800 GPU-hours, where reinforcement learning of the
-same student reached 67.6% with 17,920 GPU-hours <Cite id="lu2025onpolicy" />. The teacher supplies a dense signal at
-every token, where a verifiable reward scores only the final answer.
+distillation of a reasoning student reached 74.4% on <Gloss name="aime" /> 2024 with 1,800 GPU-hours, where
+reinforcement learning of the same student reached 67.6% with 17,920 GPU-hours <Cite id="lu2025onpolicy" />. The teacher
+supplies a dense signal at every token, where a verifiable reward scores only the final answer.
 
 ### Which divergence
 
@@ -117,9 +117,10 @@ zero probability to a token the teacher uses, so the student **covers** every mo
 between modes. The reverse KL $\KL(q \,\|\, p)$ weighs each token by the student's probability and is large wherever the
 student puts mass the teacher does not, so the student **seeks** one mode and keeps its outputs where the teacher would
 also go. Wen et al. treat the choice in general as one of an $f$-divergence, a family that contains both KL directions,
-the Jensen–Shannon divergence and the total variation distance <Cite id="wen2023fdistill" />. DistiLLM uses a skew KL,
-the divergence from the teacher to a mixture of teacher and student, which stays finite and stable, together with
-student samples chosen adaptively, and trained up to 4.3 times faster than earlier methods <Cite id="ko2024distillm" />.
+the Jensen–Shannon divergence and the <Gloss name="total-variation-distance">total variation distance</Gloss>
+<Cite id="wen2023fdistill" />. DistiLLM uses a skew KL, the divergence from the teacher to a mixture of teacher and
+student, which stays finite and stable, together with student samples chosen adaptively, and trained up to 4.3 times
+faster than earlier methods <Cite id="ko2024distillm" />.
 
 <ForwardReverseStudent />
 

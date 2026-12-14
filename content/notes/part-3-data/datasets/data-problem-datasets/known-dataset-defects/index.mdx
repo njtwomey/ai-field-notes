@@ -59,9 +59,9 @@ Data scraping pipelines frequently ingest duplicated, slightly resized, cropped,
 splits:
 1. **Exact Duplicates**: Identical byte streams or identical feature vectors appearing in both training and test
    partitions.
-2. **Perceptual Near-Duplicates**: In <NoteLink to="language-model-corpora">web corpora</NoteLink> (e.g. C4, LAION-5B)
-   and vision benchmarks (CIFAR, ImageNet), images or text passages with minor formatting variations appear in both
-   splits <Cite id="dodge2021" />.
+2. **Perceptual Near-Duplicates**: In <NoteLink to="language-model-corpora">web corpora</NoteLink> (e.g. C4,
+   <Gloss name="laion">LAION-5B</Gloss>) and vision benchmarks (CIFAR, ImageNet), images or text passages with minor
+   formatting variations appear in both splits <Cite id="dodge2021" />.
 3. **Generalization Inflation**: Models that memorize training samples achieve artificially high validation metrics
    without learning underlying conceptual rules. Deduplication using MinHash <Gloss name="lsh" /> or perceptual hashing
    (pHash) often drops measured validation performance by $1\text{--}5\%$.
@@ -77,9 +77,9 @@ or privacy violations:
 | :--- | :--- | :--- | :--- |
 | **80 Million Tiny Images** | Vision ($32 \times 32$ images, MIT) | Contained thousands of racially derogatory labels, slurs, and non-consensual pornographic imagery <Cite id="birhane2021" /> | **Permanently retracted** in 2020 by MIT; researchers urged to delete all local copies. |
 | **MS-Celeb-1M** | Vision (10M face images, Microsoft) | Scraped public figures, journalists, and civilians without explicit consent or right-of-publicity agreements | **Taken down** in 2019 following privacy and surveillance ethics scrutiny. |
-| **DukeMTMC** | Surveillance Video (Duke University) | Recorded students on campus without consent for multi-target multi-camera pedestrian tracking | **Retracted** in 2019 due to IRB and human surveillance ethics violations. |
+| **DukeMTMC** | Surveillance Video (Duke University) | Recorded students on campus without consent for multi-target multi-camera pedestrian tracking | **Retracted** in 2019 due to <Gloss name="irb" /> and human surveillance ethics violations. |
 | **Stanford Brainwash** | Surveillance Video (Stanford University) | Secretly recorded patrons inside a college cafe without knowledge or consent | **Taken down** in 2019 by Stanford researchers. |
-| **LAION-5B** | 5.85B multimodal <NoteLink to="cross-modal-pairing">image-text pairs</NoteLink> | Audits identified non-trivial volumes of illegal CSAM URLs within Common Crawl scrape indices | **Temporarily taken down** in late 2023 for rigorous filtering and safety sanitization. |
+| **LAION-5B** | 5.85B multimodal <NoteLink to="cross-modal-pairing">image-text pairs</NoteLink> | Audits identified non-trivial volumes of illegal <Gloss name="csam" /> URLs within Common Crawl scrape indices | **Temporarily taken down** in late 2023 for rigorous filtering and safety sanitization. |
 
 ---
 

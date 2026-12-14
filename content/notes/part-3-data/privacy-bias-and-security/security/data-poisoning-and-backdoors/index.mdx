@@ -81,9 +81,9 @@ Triggers take diverse forms across modalities:
 ## Poisoning web-scale collections
 
 Modern <NoteLink to="foundation-models">foundation models</NoteLink> rely on multi-terabyte web crawls (such as
-<NoteLink to="language-model-corpora">Common Crawl</NoteLink>, LAION, and Wikipedia dumps). Nicholas Carlini et al.
-<Cite id="carlini2023poisoning" /> demonstrated that web-scale data ingestion introduces structural vulnerabilities that
-make poisoning economically and operationally practical:
+<NoteLink to="language-model-corpora">Common Crawl</NoteLink>, <Gloss name="laion" />, and Wikipedia dumps). Nicholas
+Carlini et al. <Cite id="carlini2023poisoning" /> demonstrated that web-scale data ingestion introduces structural
+vulnerabilities that make poisoning economically and operationally practical:
 
 1. **Split-view poisoning via expired domains:** Web scrape registries store URL pointers rather than raw image or
    document bytes. When web domains expire, an adversary can purchase them for minimal cost (often under 100 USD), host

@@ -66,7 +66,8 @@ post-norm</NoteLink>.
 ### Layer normalisation is RMSNorm after centring
 
 Write $\Pmat = \I - \frac1d\ones\ones^\tr$ for the projection that removes the mean. Ignoring the gains, shift and
-$\epsilon$, layer normalisation divides the centred vector $\Pmat\xvec$ by its root mean square:
+$\epsilon$, layer normalisation divides the centred vector $\Pmat\xvec$ by its <Gloss name="rms">root mean
+square</Gloss>:
 
 $$
 \operatorname{LN}(\xvec) = \frac{\Pmat\xvec}{\sqrt{\frac1d\norm{\Pmat\xvec}^2}} = \operatorname{RMSNorm}(\Pmat\xvec).
@@ -104,7 +105,7 @@ $$
 
 The gain can be multiplied into the rows of $\Wmat$ after training. The normalisation at inference then only divides
 by $r(\xvec)$. The same holds for the query, key and value projections and for both input matrices of a gated
-feed-forward layer, which share one normalised input.
+<Gloss name="ffn">feed-forward layer</Gloss>, which share one normalised input.
 
 ### Invariances
 

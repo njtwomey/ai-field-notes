@@ -190,9 +190,9 @@ sampling</NoteLink>, so that temporally correlated streams, such as the sorted s
 approximately balanced batches <Cite id="gong2022note" />. Niu et al. found that mixed shifts, small batches and
 imbalanced online <NoteLink to="label-shift-and-target-shift">label shift</NoteLink> make test-time adaptation unstable
 and that batch normalisation is a main cause; models with group or <NoteLink to="layer-normalisation">layer
-normalisation</NoteLink> are more stable, and their SAR method adapts them by entropy minimisation that drops samples
-with large gradients and seeks flat minima <Cite id="niu2023sar" />. Transformers use layer normalisation, which has no
-batch statistics to re-estimate; Tent-style methods there update the layer-normalisation scale and shift.
+normalisation</NoteLink> are more stable, and their SAR method adapts them by entropy minimisation that
+drops samples with large gradients and seeks flat minima <Cite id="niu2023sar" />. Transformers use layer normalisation,
+which has no batch statistics to re-estimate; Tent-style methods there update the layer-normalisation scale and shift.
 
 ## Cost
 

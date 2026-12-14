@@ -63,14 +63,14 @@ unproved, no $\mathrm{TC}^0$ circuit family computes it <Cite id="merrill2024ill
 ### Why a transformer is a constant-depth circuit
 
 Fix the depth $L$ and the width $d$. One layer computes, at each position, dot products of width $d$, a softmax over $n$
-scores, a weighted sum of $n$ value vectors, and a feed-forward layer of fixed size. With numbers of $O(\log n)$ bits,
-each of these is a sum of polynomially many terms followed by a fixed function. Iterated addition and division of such
-numbers are in $\mathrm{TC}^0$, so each layer is a $\mathrm{TC}^0$ circuit, and $L$ layers stacked are still of constant
-depth. Merrill and Sabharwal proved this with the further condition that the circuits can be built by a machine using
-logarithmic memory: log-precision transformers lie in uniform $\mathrm{TC}^0$ <Cite id="merrill2023parallelism" />. The
-consequence is conditional on complexity separations: unless they collapse, such a transformer cannot solve linear
-equalities or decide membership in an arbitrary context-free grammar, and cannot compose permutations of five
-elements.
+scores, a weighted sum of $n$ value vectors, and a <Gloss name="ffn">feed-forward layer</Gloss> of fixed size. With
+numbers of $O(\log n)$ bits, each of these is a sum of polynomially many terms followed by a fixed function. Iterated
+addition and division of such numbers are in $\mathrm{TC}^0$, so each layer is a $\mathrm{TC}^0$ circuit, and $L$ layers
+stacked are still of constant depth. Merrill and Sabharwal proved this with the further condition that the circuits can
+be built by a machine using logarithmic memory: log-precision transformers lie in uniform $\mathrm{TC}^0$
+<Cite id="merrill2023parallelism" />. The consequence is conditional on complexity separations: unless they collapse,
+such a transformer cannot solve linear equalities or decide membership in an arbitrary context-free grammar, and cannot
+compose permutations of five elements.
 
 With fewer resources the class shrinks. A transformer whose attention puts all its weight on one position, **hard
 attention**, lies in $\mathrm{AC}^0$ <Cite id="hao2022hard" />. So does a soft-attention transformer with a constant
@@ -127,9 +127,9 @@ training data, such as longer sequences <Cite id="liu2023shortcuts" />.
    any one bit changes that average by $1/8 = 0.125$ and flips the parity, so the layers after it must separate 9 nearby
    values of the average, $0, 1/8, \dots, 1$, into alternating classes. At $n = 1000$ the values are $0.001$ apart, and
    the alternation has 1,001 segments.
-2. **With a scratchpad.** Write $s_1 = x_1$ and $s_t = s_{t-1} \oplus x_t$, where $\oplus$ is exclusive or. The running
-   parities are $s = 1\,0\,0\,1\,1\,1\,0\,1$. Steps 2 to 8 each combine one new bit with the previous token: 7
-   scratchpad steps. The answer is $s_8 = 1$.
+2. **With a scratchpad.** Write $s_1 = x_1$ and $s_t = s_{t-1} \oplus x_t$, where $\oplus$ is
+   <Gloss name="xor">exclusive or</Gloss>. The running parities are $s = 1\,0\,0\,1\,1\,1\,0\,1$. Steps 2 to 8 each
+   combine one new bit with the previous token: 7 scratchpad steps. The answer is $s_8 = 1$.
 3. **What each step needs.** Writing $s_t$ needs the token just read and the token written before it, two positions at
    fixed offsets. One attention layer to fetch them and one feed-forward layer to compute their exclusive or suffice, at
    every length. The serial work grows with $n$ because the number of generated tokens does.

@@ -97,7 +97,8 @@ so at the maximum every item's observed wins equal its expected wins.
 
 Setting the gradient to zero and solving for $\pi_i$ with the other strengths held at their current values gives a
 fixed-point update. Zermelo proposed it in 1929 <Cite id="zermelo1929" />. Hunter showed that it is a
-**minorise–maximise** (MM) algorithm, which guarantees that the likelihood never decreases <Cite id="hunter2004" />.
+**<Gloss name="mm-algorithm">minorise–maximise</Gloss>** (MM) algorithm, which guarantees that the likelihood never
+decreases <Cite id="hunter2004" />.
 
 The difficult term is $-\log(\pi_i + \pi_j)$. For any $x, y > 0$, concavity of the logarithm gives
 $\log x \le \log y + (x - y)/y$, that is,

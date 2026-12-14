@@ -118,11 +118,11 @@ $$
 (u_2u_1, u_2v_1, u_2, v_2u_1, v_2v_1, v_2, u_1, v_1, 1) \cdot \fvec = 0.
 $$
 
-Eight or more correspondences stack into $\Amat\fvec = \zeros$. As in the homography DLT, the least-squares solution
-with $\norm{\fvec} = 1$ is the right singular vector of $\Amat$ for its smallest singular value. With noise the result
-has <NoteLink to="rank-and-null-space">full rank</NoteLink>, so its epipolar lines do not meet in a point. Replace it by
-the nearest rank-2 matrix in the <NoteLink to="matrix-norms">Frobenius norm</NoteLink>: take its <Gloss name="svd" />
-$\Umat\diag(s_1, s_2, s_3)\Vmat^\top$ and set $s_3 = 0$.
+Eight or more correspondences stack into $\Amat\fvec = \zeros$. As in the homography <Gloss name="dlt" />, the
+least-squares solution with $\norm{\fvec} = 1$ is the right singular vector of $\Amat$ for its smallest singular value.
+With noise the result has <NoteLink to="rank-and-null-space">full rank</NoteLink>, so its epipolar lines do not meet in
+a point. Replace it by the nearest rank-2 matrix in the <NoteLink to="matrix-norms">Frobenius norm</NoteLink>: take its
+<Gloss name="svd" /> $\Umat\diag(s_1, s_2, s_3)\Vmat^\top$ and set $s_3 = 0$.
 
 The coordinates must be normalised first, as for the homography: translate each image's points to zero mean and scale
 them to a mean distance of $\sqrt{2}$, estimate, then undo the transforms. Without this the products $u_2u_1$ are of

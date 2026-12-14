@@ -74,8 +74,8 @@ fields alongside $4 \times 4$ affine transformation matrices mapping voxel indic
 ## Multispectral and hyperspectral images
 
 Remote sensing satellites and airborne imaging spectrometers record surface electromagnetic radiation across discrete
-bands spanning ultraviolet, visible, near-infrared (NIR), and short-wave infrared (SWIR) spectra
-<Cite id="drusch2012" />.
+bands spanning ultraviolet, visible, <Gloss name="nir">near-infrared (NIR)</Gloss>, and <Gloss name="swir">short-wave
+infrared (SWIR)</Gloss> spectra <Cite id="drusch2012" />.
 
 Multispectral sensors (e.g., Sentinel-2 MSI, Landsat 8/9 OLI) capture $B \in [10, 15]$ discrete spectral bands, whereas
 hyperspectral sensors (e.g., AVIRIS, PRISMA, EnMAP) capture continuous spectral radiance curves across
@@ -85,9 +85,10 @@ $\mathbf{X} \in \mathbb{R}^{H \times W \times B}$.
 Critical characteristics in remote sensing pipelines include:
 
 1. **Reflectance Calibration**: Raw digital numbers (DN) measured by the sensor detector must be converted first to
-   Top-of-Atmosphere (TOA) radiance, and subsequently to Bottom-of-Atmosphere (BOA) surface reflectance
-   $\rho_\lambda \in [0, 1]$ via atmospheric radiative transfer modeling (e.g., Sen2Cor, 6S) to remove solar geometry,
-   ozone absorption, and Rayleigh aerosol scattering.
+   <Gloss name="toa">Top-of-Atmosphere (TOA)</Gloss> radiance, and subsequently to
+   <Gloss name="boa">Bottom-of-Atmosphere (BOA)</Gloss> surface reflectance $\rho_\lambda \in [0, 1]$ via atmospheric
+   radiative transfer modeling (e.g., Sen2Cor, 6S) to remove solar geometry, ozone absorption, and Rayleigh aerosol
+   scattering.
 2. **Band-Ratio Indices**: Because distinct Earth surface materials exhibit distinct absorption bands, non-linear band
    ratios isolate biophysical properties:
    - **Normalized Difference Vegetation Index (NDVI)**:
@@ -101,15 +102,16 @@ Critical characteristics in remote sensing pipelines include:
      \text{NDWI} = \frac{\rho_{\text{Green}} - \rho_{\text{NIR}}}{\rho_{\text{Green}} + \rho_{\text{NIR}}}
      $$
 3. **Cross-Band Resolution Heterogeneity**: Different spectral bands in a single satellite pass are acquired at
-   different ground sampling distances (GSD). In Sentinel-2, RGB and NIR bands are $10\,\text{m/pixel}$, vegetation red
-   edge and SWIR bands are $20\,\text{m/pixel}$, and atmospheric water-vapor bands are $60\,\text{m/pixel}$.
-   Preprocessing requires super-resolution or bicubic co-registration before tensor concatenation.
+   different <Gloss name="gsd">ground sampling distances (GSD)</Gloss>. In Sentinel-2, RGB and NIR bands are
+   $10\,\text{m/pixel}$, vegetation red edge and SWIR bands are $20\,\text{m/pixel}$, and atmospheric water-vapor bands
+   are $60\,\text{m/pixel}$. Preprocessing requires super-resolution or bicubic co-registration before tensor
+   concatenation.
 
 ## Whole-slide images
 
-In digital pathology, Whole-Slide Images (WSIs) are glass microscope slides digitized by slide scanners at optical
-magnifications of $20\times$ or $40\times$, resulting in gigapixel spatial footprints ($100{,}000 \times 100{,}000$
-pixels, often 2 to 10 gigabytes uncompressed per slide) <Cite id="macenko2009" />.
+In digital pathology, <Gloss name="wsi">Whole-Slide Images (WSIs)</Gloss> are glass microscope slides digitized by slide
+scanners at optical magnifications of $20\times$ or $40\times$, resulting in gigapixel spatial footprints
+($100{,}000 \times 100{,}000$ pixels, often 2 to 10 gigabytes uncompressed per slide) <Cite id="macenko2009" />.
 
 Handling WSIs necessitates specialized architectural and algorithmic conventions:
 

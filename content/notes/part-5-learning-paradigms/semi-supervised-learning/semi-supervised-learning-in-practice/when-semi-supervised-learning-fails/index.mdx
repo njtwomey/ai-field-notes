@@ -149,9 +149,9 @@ above the supervised learner's.
   are least-squares solutions for some soft labelling of the unlabelled points, and picks among them the one that fits
   the labelled data best. Krijthe and Loog prove that in one dimension it is never worse than the supervised least
   squares classifier in squared loss <Cite id="krijthe2017icls" />.
-- **Down-weight suspicious unlabelled points.** For unlabelled data from unseen classes, DS3L learns a weight for each
-  unlabelled point by bi-level optimisation, so that the model trained on the weighted data has a low labelled loss.
-  The weights can fall to zero, which recovers the supervised model <Cite id="guo2020safe" />.
+- **Down-weight suspicious unlabelled points.** For unlabelled data from unseen classes, <Gloss name="ds3l" /> learns a
+  weight for each unlabelled point by bi-level optimisation, so that the model trained on the weighted data has a low
+  labelled loss. The weights can fall to zero, which recovers the supervised model <Cite id="guo2020safe" />.
 
 The theory says when a guarantee is possible. Singh, Nowak and Zhu derived finite-sample error bounds under the cluster
 assumption and showed that unlabelled data help when the clusters are close enough that the labelled sample cannot tell

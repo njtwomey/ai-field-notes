@@ -56,17 +56,17 @@ eigenmaps</NoteLink>.
 **Self-supervised graph encoders.** <NoteLink to="self-supervised-learning-on-graphs" /> replaces the lookup table by a
 <Gloss name="gnn" /> that computes a node's vector from its features and its neighbourhood, so the encoder also embeds
 new nodes and new graphs. The encoder is pretrained without labels. Deep Graph Infomax contrasts node embeddings with a
-summary of the graph. GRACE and GraphCL contrast two augmented views of a graph. BGRL predicts one view from the other
-without negative pairs. GraphMAE reconstructs masked node features.
+summary of the graph. <Gloss name="grace" /> and GraphCL contrast two augmented views of a graph. <Gloss name="bgrl" />
+predicts one view from the other without negative pairs. GraphMAE reconstructs masked node features.
 
 **Knowledge-graph models.** <NoteLink to="knowledge-graph-embeddings" /> gives each entity a vector and each relation
 its own parameters, and scores a triple so that true triples outscore corrupted ones. Models are compared on link
 prediction by filtered <Gloss name="mrr" /> and Hits@k.
 <NoteLink to="translational-and-rotational-knowledge-graph-models" /> treats a relation as a translation (TransE) or as
 a rotation in the complex plane (RotatE). <NoteLink to="bilinear-and-tensor-factorisation-knowledge-graph-models" />
-scores a triple by a bilinear form (RESCAL, DistMult, ComplEx, TuckER), which amounts to a low-rank factorisation of the
-tensor of known triples. Each model family can express some relation patterns, such as symmetry, inversion and
-composition, and fails on others.
+scores a triple by a bilinear form (<Gloss name="rescal" />, DistMult, ComplEx, TuckER), which amounts to a low-rank
+factorisation of the tensor of known triples. Each model family can express some relation patterns, such as symmetry,
+inversion and composition, and fails on others.
 
 **Geometry.** <NoteLink to="hyperbolic-and-non-euclidean-embeddings" /> embeds hierarchies in hyperbolic space, where
 the room at radius $r$ grows like $e^r$, as the number of nodes in a tree grows with depth. A tree that needs many
@@ -101,6 +101,6 @@ greater length <Cite id="hamilton2020grl" />.
 <NoteLink to="graph-neural-networks" /> trains graph encoders end to end on labelled node, link and graph tasks.
 <NoteLink to="link-prediction-with-graph-neural-networks" /> pairs a graph neural network encoder with the decoders of
 this chapter. <NoteLink to="graph-based-recommendation" /> learns user and item embeddings on the bipartite graph of
-interactions. <NoteLink to="knowledge-graph-datasets" /> describes the Freebase, WordNet, YAGO and Wikidata benchmarks
-on which knowledge-graph models are compared. <NoteLink to="geometric-deep-learning" /> derives network layers from the
-symmetries of their inputs, of which a graph's node permutations are one case.
+interactions. <NoteLink to="knowledge-graph-datasets" /> describes the Freebase, WordNet, <Gloss name="yago" /> and
+Wikidata benchmarks on which knowledge-graph models are compared. <NoteLink to="geometric-deep-learning" /> derives
+network layers from the symmetries of their inputs, of which a graph's node permutations are one case.

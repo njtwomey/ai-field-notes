@@ -73,7 +73,7 @@ An index built by the factory is a pipeline of up to four parts <Cite id="douze2
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | `Flat`                               | exact search over float32 vectors                                                              |
 | `IVF4096,Flat`                       | 4096 k-means cells, full vectors in the lists                                                  |
-| `IVF4096,PQ64`                       | IVFADC: 4096 cells, residuals coded in 64 bytes                                                |
+| `IVF4096,PQ64`                       | <Gloss name="ivfadc" />: 4096 cells, residuals coded in 64 bytes                                                |
 | `HNSW32`                             | HNSW with 32 links per node, full vectors                                                      |
 | `IVF65536,SQ8`                       | 65 536 cells, one byte per dimension                                                           |
 | `OPQ16_64,IVF65536_HNSW32,PQ16x4fs`  | OPQ rotation to 64 dimensions, 65 536 cells found by HNSW, 16 four-bit codes scanned with SIMD |

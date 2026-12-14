@@ -118,8 +118,9 @@ longer.
 
 ## Variations
 
-- **A longer budget.** The ranking at 15,000 steps is not the ranking at convergence. With 40,000 steps, A2C ends at
-  500 on all three default seeds, while REINFORCE without a baseline is still swinging between about 300 and 480.
+- **A longer budget.** The ranking at 15,000 steps is not the ranking at convergence. With 40,000 steps,
+  <Gloss name="a2c" /> ends at 500 on all three default seeds, while REINFORCE without a baseline is still swinging
+  between about 300 and 480.
 - **Learning rates.** Each method's rate here is a common default, not a tuned value. Policy-gradient methods are
   sensitive to it; a fair comparison tunes each method separately on held-out seeds <Cite id="andrychowicz2021" />.
 - **A value-based method.** A <NoteLink to="deep-q-network">deep Q-network</NoteLink> also solves cart-pole, learning

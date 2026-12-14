@@ -153,9 +153,9 @@ a priori, but they are dependent given $A$, as the collider analysis predicts.
 
 Inference in a Bayesian network means computing a conditional such as $p(B \mid A = 1)$: sum the joint over the
 unobserved variables that are not queried, then normalise. <NoteLink to="exact-inference">Exact inference</NoteLink> is
-NP-hard in general <Cite id="cooper1990" />. Its cost is governed by the structure of the graph. For graphs whose moral
-graph is a tree, <NoteLink to="belief-propagation">belief propagation</NoteLink> computes every marginal in linear time;
-<NoteLink to="variable-elimination">variable elimination</NoteLink> and the
+<Gloss name="np">NP-hard</Gloss> in general <Cite id="cooper1990" />. Its cost is governed by the structure of the
+graph. For graphs whose moral graph is a tree, <NoteLink to="belief-propagation">belief propagation</NoteLink> computes
+every marginal in linear time; <NoteLink to="variable-elimination">variable elimination</NoteLink> and the
 <NoteLink to="junction-tree-algorithm">junction tree algorithm</NoteLink> handle general graphs at a cost exponential in
 their treewidth. Approximate methods include <NoteLink to="markov-chain-monte-carlo">Markov chain Monte Carlo</NoteLink>
 and <NoteLink to="variational-inference">variational inference</NoteLink>.

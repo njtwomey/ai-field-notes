@@ -61,12 +61,12 @@ The first general-purpose tools targeted Fortran and C simulation codes, where d
 sensitivity analysis, optimisation and data assimilation. Griewank and Walther's textbook collects the theory from this
 era <Cite id="griewank2008" />.
 
-- **ADIFOR** (1992) generated forward-mode derivative code for Fortran 77 by source transformation
+- **<Gloss name="adifor" />** (1992) generated forward-mode derivative code for Fortran 77 by source transformation
   <Cite id="bischof1992" />.
-- **ADOL-C** (1996) differentiated C and C++ by operator overloading, recording a tape at run time and supporting both
-  modes and higher derivatives <Cite id="griewank1996" />.
-- **TAF** and its predecessor TAMC generated adjoint (reverse-mode) Fortran code for large climate models
-  <Cite id="giering1998" />.
+- **<Gloss name="adol-c" />** (1996) differentiated C and C++ by operator overloading, recording a tape at run time and
+  supporting both modes and higher derivatives <Cite id="griewank1996" />.
+- **<Gloss name="taf" />** and its predecessor TAMC generated adjoint (reverse-mode) Fortran code for large climate
+  models <Cite id="giering1998" />.
 - **Tapenade**, descended from the earlier Odyssée tool at INRIA, transforms Fortran and C source in both modes
   <Cite id="hascoet2013" />.
 
@@ -92,7 +92,7 @@ Deep learning made reverse mode the default workload: one scalar loss, millions 
   <Cite id="vanmerrienboer2018" />.
 - **<Gloss name="jax" />** (2018) traces Python functions into an intermediate language, then applies composable
   transformations such as `grad`, `jvp`, `vmap` and `jit` <Cite id="bradbury2018" />.
-- **Zygote** (2018–19) differentiates Julia code by source transformation of the compiler's SSA form
+- **Zygote** (2018–19) differentiates Julia code by source transformation of the compiler's <Gloss name="ssa" /> form
   <Cite id="innes2018" />.
 - **Enzyme** (2020) differentiates LLVM intermediate representation after optimisation, so it works for any language
   that compiles to LLVM <Cite id="moses2020" />.

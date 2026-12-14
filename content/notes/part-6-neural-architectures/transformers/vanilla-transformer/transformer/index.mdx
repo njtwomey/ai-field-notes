@@ -36,11 +36,11 @@ import { TransformerDiagram } from './TransformerDiagram'
 
 <Definition>
 The transformer is a <Gloss name="seq2seq">sequence-to-sequence model</Gloss> built only from attention and
-position-wise feed-forward layers, with no recurrence and no convolution <Cite id="vaswani2017" />. An encoder of
-$N = 6$ identical blocks maps the $n$ source tokens to $n$ vectors in $\reals^{d}$, with $d = 512$ in the base model. A
-decoder of $N = 6$ blocks generates the target one token at a time. Each decoder block reads the target prefix through
-causally masked self-attention and the source through cross-attention. Every sublayer is wrapped as
-$\operatorname{LN}(\xvec + \operatorname{Sublayer}(\xvec))$.
+position-wise <Gloss name="ffn">feed-forward layers</Gloss>, with no recurrence and no convolution
+<Cite id="vaswani2017" />. An encoder of $N = 6$ identical blocks maps the $n$ source tokens to $n$ vectors in
+$\reals^{d}$, with $d = 512$ in the base model. A decoder of $N = 6$ blocks generates the target one token at a time.
+Each decoder block reads the target prefix through causally masked self-attention and the source through
+cross-attention. Every sublayer is wrapped as $\operatorname{LN}(\xvec + \operatorname{Sublayer}(\xvec))$.
 </Definition>
 
 This note describes the model exactly as published in 2017. Most later transformers change several of its parts.

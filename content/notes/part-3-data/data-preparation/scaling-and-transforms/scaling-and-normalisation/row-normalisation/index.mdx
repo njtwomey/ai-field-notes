@@ -127,9 +127,9 @@ unit-norm geometry on learned embeddings:
 
 ## Pitfalls and failure modes
 
-1. **Zero vectors:** If an instance contains all zeros (e.g. an out-of-vocabulary document with zero matched terms),
-   $\|x\|_p = 0$. Division by zero causes `NaN` or runtime crashes. Robust implementations (such as scikit-learn's
-   `Normalizer`) leave all-zero rows unchanged.
+1. **Zero vectors:** If an instance contains all zeros (e.g. an <Gloss name="oov">out-of-vocabulary</Gloss> document
+   with zero matched terms), $\|x\|_p = 0$. Division by zero causes `NaN` or runtime crashes. Robust implementations
+   (such as scikit-learn's `Normalizer`) leave all-zero rows unchanged.
 2. **Loss of magnitude information:** In applications where the absolute volume carries critical predictive signal (e.g.
    total customer transaction volume, total sensor energy, or raw financial portfolio size), row normalisation discards
    this scale. If total magnitude is important, retain $\|x\|_p$ as an explicit standalone scalar feature before

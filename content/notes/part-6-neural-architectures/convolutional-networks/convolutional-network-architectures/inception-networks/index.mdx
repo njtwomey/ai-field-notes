@@ -36,8 +36,8 @@ in different images. An Inception module does not choose. It runs several kernel
 layer weigh their outputs.
 
 The obvious version of this idea is expensive. A $5 \times 5$ convolution that reads all $C$ input channels costs 25
-times $C$ multiply-adds per output value, and concatenating a pooling branch passes all $C$ input channels on, so the
-width of the representation grows from module to module. GoogLeNet fixes both with
+times $C$ multiply-adds per output value, and concatenating a pooling branch passes all $C$
+input channels on, so the width of the representation grows from module to module. GoogLeNet fixes both with
 <NoteLink to="one-by-one-convolution">one-by-one convolutions</NoteLink>, the channel-mixing layers of Network in
 Network <Cite id="lin2014nin" />. A $1 \times 1$ layer first shrinks the channels that the $3 \times 3$ and $5 \times 5$
 convolutions read, and another $1 \times 1$ layer projects the pooled channels down. The large kernels then work on a
@@ -75,13 +75,14 @@ cost a fraction of what they did.
 
 ### GoogLeNet
 
-GoogLeNet (Inception v1) won the ILSVRC 2014 classification task with a top-5 error of 6.67% <Cite id="szegedy2015" />.
-It is 22 weight layers deep and has nine Inception modules in three groups, at $28 \times 28$, $14 \times 14$ and
-$7 \times 7$. A stem of ordinary convolutions and max pools reduces the $224 \times 224$ input to $28 \times 28$ with
-192 channels first. The network ends in <NoteLink to="pooling-and-strides">global average pooling</NoteLink> and a
-single dense layer, which removes the large dense layers of AlexNet. It was designed to a budget of 1.5 billion
-multiply-adds per image <Cite id="szegedy2015" />. Counted from its layer table without the auxiliary classifiers, it
-has about 7 million parameters against AlexNet's 61 million.
+GoogLeNet (Inception v1) won the <Gloss name="ilsvrc" /> 2014 classification task with a top-5 error of 6.67%
+<Cite id="szegedy2015" />. It is 22 weight layers deep and has nine Inception modules in three groups, at
+$28 \times 28$, $14 \times 14$ and $7 \times 7$. A stem of ordinary convolutions and max pools reduces the
+$224 \times 224$ input to $28 \times 28$ with 192 channels first. The network ends in
+<NoteLink to="pooling-and-strides">global average pooling</NoteLink> and a single dense layer, which removes the large
+dense layers of AlexNet. It was designed to a budget of 1.5 billion multiply-adds per image <Cite id="szegedy2015" />.
+Counted from its layer table without the auxiliary classifiers, it has about 7 million parameters against AlexNet's 61
+million.
 
 Two auxiliary classifiers sit on the outputs of modules 4a and 4d during training. Each is a small pooling, convolution
 and dense head whose loss is added to the main loss with weight 0.3, to push gradient into the middle of the network.

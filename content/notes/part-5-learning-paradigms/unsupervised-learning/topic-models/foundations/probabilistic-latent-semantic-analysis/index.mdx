@@ -218,7 +218,8 @@ components are shared across groups.
 - **Zero probabilities.** EM drives $P(w \mid z)$ to 0 for words a topic never explains in training, and the
   probability of a held-out word can then be 0. Smooth the topics, or evaluate with a prior as LDA does.
 - **Local maxima.** Different initialisations give different topics. Run several and keep the best likelihood, or
-  initialise from a deterministic factorisation such as non-negative double singular value decomposition (NNDSVD).
+  initialise from a deterministic factorisation such as <Gloss name="nndsvd">non-negative double singular value
+  decomposition (NNDSVD)</Gloss>.
 - **Topic labels.** Topics are identified only up to permutation. Comparing fits needs a matching, as in the figure.
 - **No generative model for new documents.** Folding in is a separate maximum-likelihood fit for each new document, not
   an inference under the trained model.

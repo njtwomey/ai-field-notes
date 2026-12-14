@@ -186,8 +186,9 @@ cost grows fast as $\lambda$ falls, because the prefix-length and support bounds
   three rules match the best accuracy attainable. Greedy covering scales to far larger antecedent sets.
 - **Against Bayesian rule lists.** BRL gives probabilities and uncertainty; CORELS gives a classifier and a proof.
   BRL's prior on length plays the role of $\lambda$ <Cite id="letham2015" />.
-- **Accuracy.** On recidivism data from Broward County, Florida, CORELS found rule lists of three rules on age, sex
-  and prior offences that were about as accurate as the proprietary COMPAS risk tool <Cite id="angelino2018" />.
+- **Accuracy.** On recidivism data from Broward County, Florida, CORELS found rule lists of three rules on age, sex and
+  prior offences that were about as accurate as the proprietary <Gloss name="compas" /> risk tool
+  <Cite id="angelino2018" />.
 - **Related methods.** Scalable Bayesian rule lists borrow CORELS-style bounds for sampling <Cite id="yang2017sbrl" />,
   and the same branch-and-bound recipe yields optimal sparse <NoteLink to="decision-tree">decision trees</NoteLink> and
   scoring systems <Cite id="rudin2022" />.

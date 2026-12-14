@@ -170,5 +170,6 @@ step and never stored.
 - **Finite difference in low precision.** With $\xi = 10^{-6}$ the gradient at $\xi\dvec$ is of order $\xi$ and can
   underflow in half precision. Larger $\xi$ in low-precision training trades exactness for a usable signal.
 - **One radius per dataset.** In Oliver et al.'s common re-implementation of the methods of its time, VAT with entropy
-  minimisation was the best method on CIFAR-10, but CIFAR-10 and SVHN needed different values of $\epsilon$ <Cite
+  minimisation was the best method on CIFAR-10, but CIFAR-10 and <Gloss name="svhn" /> needed different values of
+  $\epsilon$ <Cite
   id="oliver2018realistic" />. A radius tuned on one dataset does not transfer.

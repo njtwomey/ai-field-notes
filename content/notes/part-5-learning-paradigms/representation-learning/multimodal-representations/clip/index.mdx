@@ -107,12 +107,12 @@ At $\tau = 0.07$, the value at initialisation, the logits are 4.43, 3.71 and 3.1
 
 ## Variants
 
-ALIGN trains the same objective on 1.8 billion noisy image–alt-text pairs <Cite id="jia2021" />. SigLIP replaces the
-softmax with an independent sigmoid loss for every image–text pair, which needs no normalisation over the batch and
-works well at smaller <NoteLink to="minibatching-and-batch-size">batch sizes</NoteLink> <Cite id="zhai2023" />. These
-and other variants, which lock a pretrained image tower, mask image patches or add a captioning loss, are compared in
-<NoteLink to="contrastive-language-image-pretraining-variants">variants of contrastive language–image
-pretraining</NoteLink>.
+<Gloss name="align" /> trains the same objective on 1.8 billion noisy image–alt-text pairs <Cite id="jia2021" />. SigLIP
+replaces the softmax with an independent sigmoid loss for every image–text pair, which needs no normalisation over the
+batch and works well at smaller <NoteLink to="minibatching-and-batch-size">batch sizes</NoteLink>
+<Cite id="zhai2023" />. These and other variants, which lock a pretrained image tower, mask image patches or add a
+captioning loss, are compared in <NoteLink to="contrastive-language-image-pretraining-variants">variants of contrastive
+language–image pretraining</NoteLink>.
 
 ## Uses
 

@@ -38,7 +38,7 @@ every method in this family.
 
 | Model | Outcome model | Fitted by | Uncertainty | Teams | Draws | Skill over time |
 | --- | --- | --- | --- | --- | --- | --- |
-| <NoteLink to="paired-comparison-models">Bradley–Terry, Thurstone</NoteLink> | logit, probit | ML, MM | no | no | extensions | fixed |
+| <NoteLink to="paired-comparison-models">Bradley–Terry, Thurstone</NoteLink> | logit, probit | ML, <Gloss name="mm-algorithm" /> | no | no | extensions | fixed |
 | <NoteLink to="plackett-luce-model">Plackett–Luce</NoteLink> | sequential softmax | ML, MM | no | no | extensions | fixed |
 | <NoteLink to="elo-rating">Elo</NoteLink> | logit | <Gloss name="sgd" /> step | no | no | half point | fixed step $K$ |
 | <NoteLink to="glicko-and-glicko-2">Glicko</NoteLink> | logit | approx. Bayes | yes | no | half point | variance grows |
@@ -89,7 +89,8 @@ entirely by propagating information symmetrically across all matches.
   maximum-likelihood fit and ties.
 - <NoteLink to="plackett-luce-model">Plackett–Luce model</NoteLink>: rankings of several items.
 - <NoteLink to="elo-rating">Elo rating</NoteLink>: the online gradient step on Bradley–Terry.
-- <NoteLink to="glicko-and-glicko-2">Glicko and Glicko-2</NoteLink>: Elo with a rating deviation and a volatility.
+- <NoteLink to="glicko-and-glicko-2">Glicko and Glicko-2</NoteLink>: Elo with a <Gloss name="rating-deviation">rating
+  deviation</Gloss> and a volatility.
 - <NoteLink to="trueskill">TrueSkill</NoteLink>: a <NoteLink to="factor-graph">factor graph</NoteLink> for teams and
   rankings, solved by expectation propagation.
 - <NoteLink to="trueskill-through-time">TrueSkill Through Time</NoteLink>: smoothing skill trajectories over a whole

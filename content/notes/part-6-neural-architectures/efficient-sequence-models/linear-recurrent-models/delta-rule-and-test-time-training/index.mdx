@@ -70,9 +70,9 @@ returns for that key, $\Smat_{t-1}\kvec_t$, and stores the difference. This is t
 Schlag, Irie and Schmidhuber read the state as a **fast weight** matrix: a linear layer whose weights are programmed by
 the sequence, one key-value instruction at a time <Cite id="schlag2021" />.
 
-Test-time training takes the same view one step further. The state is a model, the sequence is its training set, and
-every token is one step of <NoteLink to="online-gradient-descent">online gradient descent</NoteLink>. The output reads
-the model as trained so far.
+<Gloss name="test-time-training">Test-time training</Gloss> takes the same view one step further. The state is a model,
+the sequence is its training set, and every token is one step of <NoteLink to="online-gradient-descent">online gradient
+descent</NoteLink>. The output reads the model as trained so far.
 
 ## Details
 
@@ -125,10 +125,11 @@ replaces.
 
 Yang et al. use the structure of the transitions instead <Cite id="yang2024deltanet" />. A product of $C$ matrices of
 the form $\eye - \beta\kvec\kvec^\tr$ equals $\eye - \Wmat\Kmat^\tr$, where $\Kmat$ holds the $C$ keys and $\Wmat$ is a
-$d_k \times C$ matrix computed by a short recurrence within the block (the WY representation of products of Householder
-matrices). Their chunkwise algorithm splits the sequence into chunks, forms $\Wmat$ for each chunk, computes the
-within-chunk outputs with matrix products and passes the state between chunks. A 1.3B-parameter DeltaNet trained on
-100B tokens this way outperforms Mamba and gated linear attention in perplexity and zero-shot evaluations.
+$d_k \times C$ matrix computed by a short recurrence within the block (the <Gloss name="wy-representation">WY
+representation</Gloss> of products of Householder matrices). Their chunkwise algorithm splits the sequence into chunks,
+forms $\Wmat$ for each chunk, computes the within-chunk outputs with matrix products and passes the state between
+chunks. A 1.3B-parameter DeltaNet trained on 100B tokens this way outperforms Mamba and gated linear attention in
+perplexity and zero-shot evaluations.
 
 ### Gated DeltaNet
 

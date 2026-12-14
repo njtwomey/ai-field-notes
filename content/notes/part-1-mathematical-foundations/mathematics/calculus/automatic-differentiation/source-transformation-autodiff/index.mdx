@@ -45,14 +45,15 @@ branches were taken. This bookkeeping, not the arithmetic, is the hard part of a
 
 ## Tools
 
-- **ADIFOR** (1992) generated forward-mode derivative code from Fortran 77 source <Cite id="bischof1992" />.
-- **TAF** and **Tapenade** generate forward and adjoint code for Fortran and C; Tapenade performs data-flow analyses to
-  decide which values must be saved for the reverse part <Cite id="hascoet2013" />.
+- **<Gloss name="adifor" />** (1992) generated forward-mode derivative code from Fortran 77 source
+  <Cite id="bischof1992" />.
+- **<Gloss name="taf" />** and **Tapenade** generate forward and adjoint code for Fortran and C; Tapenade performs
+  data-flow analyses to decide which values must be saved for the reverse part <Cite id="hascoet2013" />.
 - **Tangent** (2017) transformed the syntax trees of Python functions, producing readable derivative code that could be
   inspected and edited <Cite id="vanmerrienboer2018" />.
-- **Zygote** (2018–19) differentiates Julia by transforming the compiler's static single assignment (SSA) form. Working
-  on SSA rather than on source makes control flow and variable reuse explicit, and lets the Julia compiler optimise the
-  result <Cite id="innes2018" />.
+- **Zygote** (2018–19) differentiates Julia by transforming the compiler's <Gloss name="ssa">static single assignment
+  (SSA)</Gloss> form. Working on SSA rather than on source makes control flow and variable reuse explicit, and lets the
+  Julia compiler optimise the result <Cite id="innes2018" />.
 - **Enzyme** (2020) differentiates LLVM intermediate representation after the compiler has optimised it. The same tool
   then works for C, C++, Fortran, Julia, Rust and any other language that compiles to LLVM, and differentiating
   optimised code produces faster <NoteLink to="gradient">gradients</NoteLink> than differentiating before optimisation

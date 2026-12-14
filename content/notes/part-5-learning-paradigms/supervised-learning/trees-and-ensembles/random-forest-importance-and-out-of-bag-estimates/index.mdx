@@ -17,9 +17,9 @@ import { OutOfBagImportance } from './OutOfBagImportance'
 The **out-of-bag prediction** for a training row of a bagged ensemble averages only the trees whose
 <NoteLink to="bootstrap">bootstrap</NoteLink> sample did not contain that row. The **<NoteLink to="bagging">out-of-bag
 error</NoteLink>** is the loss of these predictions over the training rows, an estimate of test error that needs no
-held-out data and no refitting. **Impurity importance** (mean decrease in impurity, MDI) of a feature is the total
-impurity decrease of the splits on that feature, averaged over trees. **Permutation importance** of a feature is the
-rise in the error on out-of-bag or held-out rows when that feature's column is randomly shuffled.
+held-out data and no refitting. **Impurity importance** (<Gloss name="mdi">mean decrease in impurity</Gloss>, MDI) of a
+feature is the total impurity decrease of the splits on that feature, averaged over trees. **Permutation importance** of
+a feature is the rise in the error on out-of-bag or held-out rows when that feature's column is randomly shuffled.
 </Definition>
 
 ## Problem

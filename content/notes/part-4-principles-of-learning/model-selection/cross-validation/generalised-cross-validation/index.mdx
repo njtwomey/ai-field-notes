@@ -56,9 +56,9 @@ $$
 \operatorname{GCV}(\lambda) = \frac{\operatorname{RSS}(\lambda)/n}{\paren{1 - \operatorname{df}(\lambda)/n}^2},
 $$
 
-with $\operatorname{RSS}(\lambda) = \norm{\yvec - \hat\yvec}^2$ the residual sum of squares. The numerator is the
-training error. The denominator penalises the degrees of freedom used to achieve it. In use, GCV is computed for each
-candidate $\lambda$ from the residuals and the trace, and the minimiser is taken.
+with $\operatorname{RSS}(\lambda) = \norm{\yvec - \hat\yvec}^2$ the <Gloss name="rss">residual sum of squares</Gloss>.
+The numerator is the training error. The denominator penalises the degrees of freedom used to achieve it. In use, GCV is
+computed for each candidate $\lambda$ from the residuals and the trace, and the minimiser is taken.
 
 **Equality with leave-one-out.** When all the leverages are equal, GCV and leave-one-out coincide. That happens for
 evenly spaced inputs with a smoother that treats every position alike, such as a periodic spline on a regular grid.

@@ -58,10 +58,11 @@ the episode proceeds, the return-to-go falls by each reward received, so the mod
 still has to collect.
 
 **What the transformer adds.** The context of $K$ past steps lets the model infer things a single state does not show,
-such as velocities from frames or the identity of a task. On standard D4RL locomotion and navigation data, however, RvS,
-a <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> that reads only the current state and the
-return-to-go (or a goal), matched the decision transformer <Cite id="emmons2022" /> <Cite id="fu2020d4rl" />. The figure
-uses this smaller form, return-conditioned supervised learning without the transformer.
+such as velocities from frames or the identity of a task. On standard <Gloss name="d4rl" /> locomotion and navigation
+data, however, RvS, a <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> that reads only the current
+state and the return-to-go (or a goal), matched the decision transformer <Cite id="emmons2022" />
+<Cite id="fu2020d4rl" />. The figure uses this smaller form, return-conditioned supervised learning without the
+transformer.
 
 <TargetReturn />
 

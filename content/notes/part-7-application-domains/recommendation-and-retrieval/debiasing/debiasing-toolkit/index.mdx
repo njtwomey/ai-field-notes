@@ -43,8 +43,8 @@ for the inputs, $Y$ for the outcome and $Z$ for the biasing variable (position, 
 The potential-outcomes framework of Rubin, Rosenbaum and Imbens underlies propensity scoring. The structural causal
 model framework of Pearl represents assumptions as a <Gloss name="dag">directed acyclic graph</Gloss> and applies
 graphical rules such as the back-door adjustment. If popularity is a common cause of an item's score and the user's
-interaction, adjusting for it gives a deconfounded estimate of preference; PDA does this and can re-introduce a chosen
-amount of popularity at inference (see <NoteLink to="popularity-bias">popularity bias</NoteLink>)
+interaction, adjusting for it gives a deconfounded estimate of preference; <Gloss name="pda" /> does this and can
+re-introduce a chosen amount of popularity at inference (see <NoteLink to="popularity-bias">popularity bias</NoteLink>)
 <Cite id="zhang2021pda" />. The deconfounded recommender of Wang et al. handles unobserved confounders by fitting an
 exposure model and using its output as a substitute confounder <Cite id="wang2020deconfounded" />.
 

@@ -160,7 +160,8 @@ when 100 samples per problem were drawn and any sample passing the tests counted
 search: each sample is a draw from the model's distribution over programs, and the tests filter the draws. The metric
 for this regime is <Gloss name="pass-at-k" />, the probability that at least one of $k$ samples passes, whose estimation
 is covered in <NoteLink to="language-model-evaluation">language model evaluation</NoteLink>. Program synthesis from
-short descriptions with a few test cases, as in MBPP, is the same task at a smaller scale <Cite id="austin2021mbpp" />.
+short descriptions with a few test cases, as in <Gloss name="mbpp" />, is the same task at a smaller scale
+<Cite id="austin2021mbpp" />.
 
 AlphaCode turns sampling into a full search for competitive programming. It samples very many programs per problem,
 discards those that fail the example tests of the problem statement, groups the survivors by their outputs on new

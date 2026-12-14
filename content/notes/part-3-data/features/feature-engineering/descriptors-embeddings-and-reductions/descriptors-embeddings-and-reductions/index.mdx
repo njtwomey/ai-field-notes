@@ -31,10 +31,10 @@ hundred informative columns instead of the raw input.
 ## Main ideas
 
 **Descriptors encode a principle of the signal.** <NoteLink to="handcrafted-descriptors" /> covers <Gloss name="sift" />
-keypoint descriptors, which are invariant to scale and rotation <Cite id="lowe2004" />, histograms of oriented gradients
-for shape, <NoteLink to="mel-frequency-cepstral-coefficients" /> for the spectral envelope of speech, and curated
-time-series feature sets such as catch22. Descriptors need no training data and are easy to interpret. They remain the
-better choice when labelled data or compute are scarce.
+keypoint descriptors, which are invariant to scale and rotation <Cite id="lowe2004" />, <Gloss name="hog">histograms of
+oriented gradients</Gloss> for shape, <NoteLink to="mel-frequency-cepstral-coefficients" /> for the spectral envelope of
+speech, and curated time-series feature sets such as catch22. Descriptors need no training data and are easy to
+interpret. They remain the better choice when labelled data or compute are scarce.
 
 **Embeddings transfer a learned representation.** <NoteLink to="pretrained-embeddings-as-features" /> passes a text,
 image or audio column through a frozen encoder, such as a sentence encoder or <NoteLink to="clip" />

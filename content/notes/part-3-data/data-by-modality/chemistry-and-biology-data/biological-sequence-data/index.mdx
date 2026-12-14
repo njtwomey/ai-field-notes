@@ -139,8 +139,8 @@ by indexing short seed words (length 3 for proteins, 11 for DNA) and extending h
 ## Learned Embeddings (Protein Language Models)
 
 Scaling self-supervised masked language modelling to hundreds of millions of evolutionary sequences has yielded
-<NoteLink to="foundation-models">foundation models</NoteLink> for biology, most notably ESM (Evolutionary Scale
-Modeling) <Cite id="rives2021" /> and AlphaFold <Cite id="jumper2021" />.
+<NoteLink to="foundation-models">foundation models</NoteLink> for biology, most notably <Gloss name="esm" />
+(Evolutionary Scale Modeling) <Cite id="rives2021" /> and AlphaFold <Cite id="jumper2021" />.
 
 $$
 \mathbf{s} \in \Sigma^L \xrightarrow{\text{Transformer Encoder}} \mathbf{H} \in \mathbb{R}^{L \times d} \longrightarrow \begin{cases}
@@ -184,8 +184,8 @@ biophysics.
 
 ### Cluster-Based Homology Splitting
 
-Rigorous evaluation pipelines (e.g. CASP, DeepLoc, UniProt benchmarks) cluster sequences prior to partitioning using
-tools like **MMseqs2** or **CD-HIT**:
+Rigorous evaluation pipelines (e.g. <Gloss name="casp" />, DeepLoc, UniProt benchmarks) cluster sequences prior to
+partitioning using tools like **MMseqs2** or **CD-HIT**:
 1. Cluster all sequences into connected components such that no two sequences in different clusters share pairwise
    identity above a strict cutoff $\tau_{\text{id}}$ (typically $\tau_{\text{id}} = 30\%$ for proteins).
 2. Partition whole clusters into train, validation, and test splits.

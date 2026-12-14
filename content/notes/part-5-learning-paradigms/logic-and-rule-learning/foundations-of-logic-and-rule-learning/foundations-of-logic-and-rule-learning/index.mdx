@@ -41,9 +41,9 @@ whose meaning is its least Herbrand model, the facts obtained by applying the ru
 iterating the immediate-consequence operator and explains the closed-world reading of absent facts.
 
 **Proof by unification and resolution.** Answering one question against a program does not require the whole model.
-Unification matches a goal against a rule head with the least commitment, and SLD resolution chains rules backwards from
-the query to the facts. <NoteLink to="unification-and-resolution">Unification and resolution</NoteLink> runs both step
-by step and shows where Prolog's depth-first search fails to terminate.
+Unification matches a goal against a rule head with the least commitment, and <Gloss name="sld-resolution" /> resolution
+chains rules backwards from the query to the facts. <NoteLink to="unification-and-resolution">Unification and
+resolution</NoteLink> runs both step by step and shows where Prolog's depth-first search fails to terminate.
 
 **Learning as search through consistent hypotheses.** Concept learning keeps every hypothesis that agrees with the
 labelled examples. For conjunctions the version space is stored by its two boundaries and updated by candidate

@@ -13,11 +13,11 @@ updated: 2026-10-12
 
 <Definition>
 **Causal inference and uplift datasets** are empirical and semi-synthetic benchmark corpora structured to evaluate
-models estimating treatment effects—including the Average Treatment Effect ($\text{ATE}$) and Conditional Average
-Treatment Effect ($\text{CATE}$ or uplift). Because the fundamental problem of causal inference dictates that only one
-potential outcome ($Y(1)$ or $Y(0)$) is observed for any given unit, these benchmarks employ randomized controlled
-trials (<Gloss name="rct" plural />), synthetic counterfactual simulations, or natural twin twin-birth studies to
-provide ground truth <Cite id="rubin1974, lalonde1986" />.
+models estimating treatment effects—including the <Gloss name="ate">Average Treatment Effect</Gloss> ($\text{ATE}$) and
+Conditional Average Treatment Effect ($\text{CATE}$ or uplift). Because the fundamental problem of causal inference
+dictates that only one potential outcome ($Y(1)$ or $Y(0)$) is observed for any given unit, these benchmarks employ
+randomized controlled trials (<Gloss name="rct" plural />), synthetic counterfactual simulations, or natural twin
+twin-birth studies to provide ground truth <Cite id="rubin1974, lalonde1986" />.
 </Definition>
 
 Standard machine learning models optimize correlation rather than intervention. Causal benchmarks evaluate whether

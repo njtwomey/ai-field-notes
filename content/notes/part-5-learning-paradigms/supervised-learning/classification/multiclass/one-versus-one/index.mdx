@@ -148,12 +148,13 @@ p_i \leftarrow p_i \, \frac{\sum_{j \ne i} n_{ij}\, r_{ij}}{\sum_{j \ne i} n_{ij
 $$
 
 A fixed point of the update satisfies the stationarity condition. The update is Zermelo's iteration for Bradley–Terry
-strengths, a minorise–maximise algorithm whose objective increases at every step. If the $r_{ij}$ are exact,
-$\mu_{ij} = r_{ij}$ is attainable, $\ell = 0$, and coupling returns the true $\pvec$.
+strengths, a <Gloss name="mm-algorithm">minorise–maximise</Gloss> algorithm whose objective increases at every step. If
+the $r_{ij}$ are exact, $\mu_{ij} = r_{ij}$ is attainable, $\ell = 0$, and coupling returns the true $\pvec$.
 
-**The method used in LIBSVM.** Wu, Lin and Weng proposed two further criteria <Cite id="wu2004pairwise" />. The second
-starts from the identity that exact probabilities satisfy: $r_{ij} = p_i/(p_i + p_j)$ is equivalent to
-$r_{ji}\, p_i = r_{ij}\, p_j$. It minimises the squared violation of that identity,
+**The method used in <Gloss name="libsvm" />.** Wu, Lin and Weng proposed two further criteria
+<Cite id="wu2004pairwise" />. The second starts from the identity that exact probabilities satisfy:
+$r_{ij} = p_i/(p_i + p_j)$ is equivalent to $r_{ji}\, p_i = r_{ij}\, p_j$. It minimises the squared violation of that
+identity,
 
 $$
 \min_{\pvec} \sum_{i=1}^{K} \sum_{j \ne i} \left( r_{ji}\, p_i - r_{ij}\, p_j \right)^2

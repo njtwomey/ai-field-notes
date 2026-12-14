@@ -86,19 +86,19 @@ where $\sigma^2$ is the variance of the $d$ neighbour values. The factor $(d - S
 correction: a node with $d \le S$ keeps all its neighbours and has no sampling error.
 
 **Layer-wise sampling** draws one shared set of nodes per layer, instead of a sample per node, so the cost grows
-linearly in $L$. FastGCN draws each layer's nodes independently by
-<NoteLink to="importance-sampling">importance sampling</NoteLink> <Cite id="chen2018fastgcn" />. LADIES restricts the
-draw at each layer to neighbours of the nodes in the layer above, which keeps the sampled adjacency from being almost
-empty <Cite id="zou2019ladies" />.
+linearly in $L$. FastGCN draws each layer's nodes independently by <NoteLink to="importance-sampling">importance
+sampling</NoteLink> <Cite id="chen2018fastgcn" />. <Gloss name="ladies" /> restricts the draw at each layer to
+neighbours of the nodes in the layer above, which keeps the sampled adjacency from being almost empty
+<Cite id="zou2019ladies" />.
 
 ### Subgraph sampling
 
-**Cluster-GCN** partitions the graph once into $p$ clusters with a graph-clustering algorithm such as METIS, which
-keeps most edges inside clusters. Each step trains the full $L$-layer network on the subgraph induced by $q$ randomly
-chosen clusters, with the edges between the chosen clusters added back <Cite id="chiang2019clustergcn" />. Nothing
-outside the batch is touched, so memory is $O(bLF)$ for $b$ nodes per batch. The paper's ablation partitions Reddit into
-1,500 clusters and combines 5 per batch <Cite id="chiang2019clustergcn" />. Picking several small clusters at random
-reduces the bias of training on one community at a time.
+**Cluster-GCN** partitions the graph once into $p$ clusters with a graph-clustering algorithm such as
+<Gloss name="metis" />, which keeps most edges inside clusters. Each step trains the full $L$-layer network on the
+subgraph induced by $q$ randomly chosen clusters, with the edges between the chosen clusters added back
+<Cite id="chiang2019clustergcn" />. Nothing outside the batch is touched, so memory is $O(bLF)$ for $b$ nodes per batch.
+The paper's ablation partitions Reddit into 1,500 clusters and combines 5 per batch <Cite id="chiang2019clustergcn" />.
+Picking several small clusters at random reduces the bias of training on one community at a time.
 
 **GraphSAINT** samples a subgraph per step by random nodes, random edges or short <NoteLink to="random-walk">random
 walks</NoteLink>, and trains the full network on it <Cite id="zeng2020graphsaint" />. Nodes and edges in the sampled

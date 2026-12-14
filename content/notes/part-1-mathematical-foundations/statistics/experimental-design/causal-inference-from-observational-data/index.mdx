@@ -24,10 +24,10 @@ import { AdjustmentDag } from './AdjustmentDag'
 <Definition>
 **Causal inference from observational data** estimates the effect of a treatment $W$ on an outcome $Y$ when the
 treatment was not assigned at random. A **confounder** is a variable that affects both treatment and outcome. With
-potential outcomes $Y(1)$ and $Y(0)$, the average treatment effect $\tau = \expect[Y(1) - Y(0)]$ is identified from
-observational data under **consistency**, $Y = Y(W)$, if a set of measured covariates $X$ satisfies
-**unconfoundedness**, $(Y(0), Y(1)) \perp W \mid X$, and **positivity**, $0 < P(W = 1 \mid X = x) < 1$ for every $x$
-<Cite id="imbens2015" /> <Cite id="hernan2020" />.
+potential outcomes $Y(1)$ and $Y(0)$, the <Gloss name="ate">average treatment effect</Gloss>
+$\tau = \expect[Y(1) - Y(0)]$ is identified from observational data under **consistency**, $Y = Y(W)$, if a set of
+measured covariates $X$ satisfies **unconfoundedness**, $(Y(0), Y(1)) \perp W \mid X$, and **positivity**,
+$0 < P(W = 1 \mid X = x) < 1$ for every $x$ <Cite id="imbens2015" /> <Cite id="hernan2020" />.
 </Definition>
 
 ## Intuition

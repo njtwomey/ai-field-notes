@@ -50,7 +50,7 @@ the density is sloped. The squared bias integrated over one bin is
 $f'(c)^2\int_{-h/2}^{h/2}u^2\,du = f'(c)^2h^3/12$. Summed over bins, this approximates
 $\frac{h^2}{12}\int f'(x)^2\,dx = h^2R(f')/12$, with $R(f') = \int f'^2$.
 
-The asymptotic mean integrated squared error is the sum
+The <Gloss name="amise">asymptotic mean integrated squared error</Gloss> is the sum
 
 $$
 \operatorname{AMISE}(h) = \frac{1}{nh} + \frac{h^2R(f')}{12}.
@@ -71,7 +71,7 @@ order in $h$ instead of second order.
 - **Scott's rule.** For a Gaussian density with standard deviation $\sigma$, $R(f') = 1/(4\sqrt\pi\,\sigma^3)$. Then
   $h^* = (24\sqrt\pi)^{1/3}\sigma n^{-1/3} = 3.49\,\sigma n^{-1/3}$, with $\sigma$ estimated by the sample standard
   deviation <Cite id="scott1979" />.
-- **Freedman–Diaconis rule.** $h = 2\,\text{IQR}\,n^{-1/3}$, with IQR the interquartile range
+- **Freedman–Diaconis rule.** $h = 2\,\text{IQR}\,n^{-1/3}$, with <Gloss name="iqr" /> the interquartile range
   <Cite id="freedman1981" />. The IQR is not inflated by outliers or heavy tails, so the rule is more robust than
   Scott's. For a Gaussian, $\text{IQR} = 1.349\sigma$ and the rule gives $2.70\,\sigma n^{-1/3}$, somewhat narrower
   bins.

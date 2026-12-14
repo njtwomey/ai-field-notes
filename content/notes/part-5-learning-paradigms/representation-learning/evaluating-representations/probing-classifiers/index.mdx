@@ -165,8 +165,8 @@ $h_1$.
 1. A linear probe with the rule "predict 1 when $h_1 > 0.5$" classifies every token correctly. Its accuracy on the
    property is 1.
 2. The control task draws the labels $C(a) = 0$, $C(b) = 1$, $C(c) = 1$ and $C(d) = 0$. These labels are the
-   exclusive-or of the two coordinates. No line separates $\set{b, c}$ from $\set{a, d}$, and the best linear probe gets
-   three of the four types right. Its control accuracy is 0.75.
+   <Gloss name="xor">exclusive-or</Gloss> of the two coordinates. No line separates $\set{b, c}$ from $\set{a, d}$, and
+   the best linear probe gets three of the four types right. Its control accuracy is 0.75.
 3. The linear probe's selectivity is $1 - 0.75 = 0.25$.
 4. An MLP probe with two hidden units can represent exclusive-or. Its control accuracy is 1 and its selectivity is
    $1 - 1 = 0$. The representation is the same in both cases; only the probe changed.

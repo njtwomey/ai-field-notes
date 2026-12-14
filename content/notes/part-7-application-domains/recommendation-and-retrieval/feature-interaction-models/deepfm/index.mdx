@@ -18,8 +18,8 @@ import { DeepFmDiagram } from './DeepFmDiagram'
 **DeepFM** predicts a click probability as $\hat{y} = \sigma(y_{\text{FM}} + y_{\text{DNN}})$. Both terms read the same
 embedding $\evec_f$ of each input field $f$. $y_{\text{FM}}$ is a <NoteLink to="factorisation-machines">factorisation
 machine</NoteLink>: first-order weights plus <NoteLink to="dot-product">inner products</NoteLink> of pairs of
-embeddings. $y_{\text{DNN}}$ is a feed-forward network applied to the concatenated embeddings. The model is trained end
-to end <Cite id="guo2017deepfm" />.
+embeddings. $y_{\text{DNN}}$ is a feed-forward network applied to the concatenated embeddings.
+The model is trained end to end <Cite id="guo2017deepfm" />.
 </Definition>
 
 <DeepFmDiagram />

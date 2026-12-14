@@ -58,9 +58,9 @@ $f(x)$ and $g(y)$. Their cosine similarity $s(x, y) = f(x)^\top g(y)$, the quant
 <NoteLink to="clip-score">CLIPScore</NoteLink>, is high when the text describes the image. Filtering keeps the pairs
 with $s$ above a threshold, or the top fraction of the pool by $s$.
 
-- **LAION-5B** kept English pairs with similarity at least 0.28 under CLIP ViT-B/32, and other pairs with similarity at
-  least 0.26 under a multilingual CLIP. The filter removed about 90% of more than 50 billion candidates, leaving just
-  under 6 billion pairs <Cite id="schuhmann2022" />.
+- **<Gloss name="laion">LAION-5B</Gloss>** kept English pairs with similarity at least 0.28 under CLIP ViT-B/32, and
+  other pairs with similarity at least 0.26 under a multilingual CLIP. The filter removed about 90% of more than 50
+  billion candidates, leaving just under 6 billion pairs <Cite id="schuhmann2022" />.
 - **DataComp** found the top 30% by ViT-L/14 similarity to be the best single score filter. Intersecting it with an
   image-based filter, which clusters image embeddings into 100,000 groups and keeps the groups nearest to
   <Gloss name="imagenet" /> training images, gave DataComp-1B: 1.4 billion pairs on which a ViT-L/14 CLIP reaches 79.2%
@@ -112,9 +112,9 @@ not tested on it. The same problem for text corpora is treated in
 Filtering discards a pair whose caption is weak even when its image is useful. Rewriting keeps the image and improves
 the text. LaCLIP asks a <Gloss name="language-model">language model</Gloss> to rewrite each caption while keeping its
 key concepts and, during training, pairs each image at random with its original caption or a rewrite. Zero-shot ImageNet
-accuracy rose by 8.2 points when training on CC12M and by 2.4 points on LAION-400M <Cite id="fan2023laclip" />.
-Recap-DataComp-1B replaced the captions of 1.3 billion DataComp images with descriptions written by a
-<Gloss name="vlm">vision-language model</Gloss> built on LLaMA-3-8B <Cite id="li2024recap" />.
+accuracy rose by 8.2 points when training on <Gloss name="cc12m" /> and by 2.4 points on LAION-400M
+<Cite id="fan2023laclip" />. Recap-DataComp-1B replaced the captions of 1.3 billion DataComp images with descriptions
+written by a <Gloss name="vlm">vision-language model</Gloss> built on LLaMA-3-8B <Cite id="li2024recap" />.
 
 A captioning model writes what it sees in its own style and vocabulary. Its errors and hallucinations enter the training
 data, and its uniform style removes the variety of human captions; mixing original and rewritten captions keeps both.

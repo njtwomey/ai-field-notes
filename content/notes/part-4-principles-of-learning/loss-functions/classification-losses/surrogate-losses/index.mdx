@@ -26,9 +26,9 @@ score with the sign of the Bayes decision <Cite id="bartlett2006" />.
 
 The 0–1 risk is what a classifier should minimise, but its empirical version is a step function of the parameters. Its
 <NoteLink to="gradient">gradient</NoteLink> is zero almost everywhere, and minimising the number of training mistakes
-over linear classifiers is NP-hard in general <Cite id="shalevshwartz2014" />. A convex surrogate that decreases in the
-margin gives a problem that gradient methods solve reliably. It also rewards confident correct predictions and penalises
-confident wrong ones in proportion, which the 0–1 loss does not.
+over linear classifiers is <Gloss name="np">NP-hard</Gloss> in general <Cite id="shalevshwartz2014" />. A convex
+surrogate that decreases in the margin gives a problem that gradient methods solve reliably. It also rewards confident
+correct predictions and penalises confident wrong ones in proportion, which the 0–1 loss does not.
 
 Minimising $\expect[\phi(yf(\xvec))]$ over all
 functions $f$ should give a classifier whose 0–1 risk is the Bayes risk. Calibration checks this pointwise.

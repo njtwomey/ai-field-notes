@@ -125,8 +125,8 @@ variable $v$ (a pressure level counts as part of the variable), and $K$ is the n
 it half the weight. GraphCast scales each variable's error by the inverse variance of its 6-hour change, so that slowly
 varying fields count as much as fast ones <Cite id="lam2023graphcast" />.
 
-**Data.** GraphCast trains on ERA5 from 1979 to 2017 and is tested on 2018 onwards, so no test year was seen in
-training. Every input and output variable is standardised to zero mean and unit variance.
+**Data.** GraphCast trains on <Gloss name="era5" /> from 1979 to 2017 and is tested on 2018 onwards, so no test year was
+seen in training. Every input and output variable is standardised to zero mean and unit variance.
 
 **Rollout training.** A one-step model applied 40 times reads its own errors as inputs it never saw in training, and the
 errors grow. GraphCast is first trained with $K = 1$ and then fine-tuned with $K$ increased step by step to 12 (3 days),
@@ -152,11 +152,11 @@ three-variable model of convection.
 <EnsembleMeanBlur />
 
 GraphCast's forecasts lose small-scale detail as lead time grows for this reason, and the loss of detail improves its
-root-mean-square error. GenCast avoids it by modelling the distribution instead of its mean. Its ensembles are scored
-with the <NoteLink to="continuous-ranked-probability-score-and-interval-scores">continuous ranked probability
-score</NoteLink> (<Gloss name="crps" />), which rewards a forecast distribution for being both sharp and calibrated.
-GenCast had better skill than the ECMWF ensemble on 97.2% of 1,320 combinations of variable, level and lead time
-<Cite id="price2025gencast" />.
+<Gloss name="rms">root-mean-square</Gloss> error. GenCast avoids it by modelling the distribution instead of its mean.
+Its ensembles are scored with the <NoteLink to="continuous-ranked-probability-score-and-interval-scores">continuous
+ranked probability score</NoteLink> (<Gloss name="crps" />), which rewards a forecast distribution for being both sharp
+and calibrated. GenCast had better skill than the <Gloss name="ecmwf" /> ensemble on 97.2% of 1,320 combinations of
+variable, level and lead time <Cite id="price2025gencast" />.
 
 **The analysis still comes from physics.** Every model above starts from an analysis that a numerical system produced by
 data assimilation, and learns from a reanalysis made the same way. The learned model replaces the forecast step, not the
@@ -184,11 +184,12 @@ anomaly correlation against ERA5 or against each centre's own analysis; ensemble
 ensemble spread and ensemble-mean error. The details matter: a model verified against the analysis it was initialised
 from is favoured at short lead times, and a smooth forecast is favoured by root-mean-square error at long lead times.
 
-**Against the physics model.** Pangu-Weather reported lower latitude-weighted root-mean-square error than the IFS
-high-resolution forecast for its headline variables at lead times up to a week <Cite id="bi2023pangu" />. GraphCast
-outperformed it on 90% of 1,380 verification targets <Cite id="lam2023graphcast" />. FourCastNet matched it at short
-lead times for large-scale variables <Cite id="pathak2022fourcastnet" />. GenCast was the first learned ensemble to beat
-the operational physics ensemble <Cite id="price2025gencast" />.
+**Against the physics model.** Pangu-Weather reported lower latitude-weighted root-mean-square error than the
+<Gloss name="ifs" /> high-resolution forecast for its headline variables at lead times up to a week
+<Cite id="bi2023pangu" />. GraphCast outperformed it on 90% of 1,380 verification targets
+<Cite id="lam2023graphcast" />. FourCastNet matched it at short lead times for large-scale variables
+<Cite id="pathak2022fourcastnet" />. GenCast was the first learned ensemble to beat the operational physics ensemble
+<Cite id="price2025gencast" />.
 
 **Between processors.** The processors encode different assumptions about how information moves on the sphere.
 

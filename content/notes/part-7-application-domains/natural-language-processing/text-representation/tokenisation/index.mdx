@@ -75,9 +75,9 @@ The subword encoding is about three times shorter than the character encoding an
 
 Most tokenisers run two steps before the subword algorithm.
 
-- **Normalisation** rewrites the string: Unicode normal form (NFC or NFKC), optional lower-casing, removal of control
-  characters (see <NoteLink to="text-normalisation">text normalisation</NoteLink>). Normalisation that loses
-  information, such as lower-casing, makes the tokeniser lossy.
+- **Normalisation** rewrites the string: Unicode normal form (<Gloss name="nfc" /> or <Gloss name="nfkc" />), optional
+  lower-casing, removal of control characters (see <NoteLink to="text-normalisation">text normalisation</NoteLink>).
+  Normalisation that loses information, such as lower-casing, makes the tokeniser lossy.
 - **Pre-tokenisation** splits the text into chunks, usually at whitespace and punctuation, and the subword algorithm
   runs inside each chunk. A merge can then never cross a word boundary. SentencePiece skips this step: it treats the
   input as a raw character stream and encodes the space as an ordinary symbol, `▁` (U+2581), so that decoding is exact

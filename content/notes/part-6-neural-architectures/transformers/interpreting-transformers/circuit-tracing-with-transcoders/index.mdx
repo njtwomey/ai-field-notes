@@ -14,12 +14,13 @@ updated: 2026-12-05
 import { CircuitGraph } from './CircuitGraph'
 
 <Definition>
-A **transcoder** is a wide layer with sparse activations trained to imitate one feed-forward layer of a transformer: it
-reads the layer's input and is trained to write the layer's output <Cite id="dunefsky2024" />. **Circuit tracing**
-replaces the feed-forward layers of a model by transcoders, freezes the attention patterns on one prompt, and writes the
-computation on that prompt as an **attribution graph**. Its nodes are the token embeddings, the active transcoder
-features, error terms and the output logits. Each edge is the direct linear effect of one node on another, and pruning
-keeps the part of the graph that carries most of the effect on the output <Cite id="ameisen2025" />.
+A **transcoder** is a wide layer with sparse activations trained to imitate one <Gloss name="ffn">feed-forward
+layer</Gloss> of a transformer: it reads the layer's input and is trained to write the layer's output
+<Cite id="dunefsky2024" />. **Circuit tracing** replaces the feed-forward layers of a model by transcoders, freezes the
+attention patterns on one prompt, and writes the computation on that prompt as an **attribution graph**. Its nodes are
+the token embeddings, the active transcoder features, error terms and the output logits. Each edge is the direct linear
+effect of one node on another, and pruning keeps the part of the graph that carries most of the effect on the output
+<Cite id="ameisen2025" />.
 </Definition>
 
 ## Problem
@@ -90,8 +91,9 @@ virtual weight can be read once and reused on every prompt.
 A write at another position reaches $j$ through attention. With the attention pattern $\alpha^h_{ts}$ of head $h$ from
 target position $t$ to source position $s$ held fixed, the head is linear in its input, and the edge from feature $i$ at
 $s$ to feature $j$ at $t$ is $a_i\,\alpha^h_{ts}\,\dvec_i\transpose\Wmat_{OV}^h\evec_j$, with $\Wmat_{OV}^h$ the head's
-OV matrix <Cite id="dunefsky2024" />. The same holds for the normalisation layers once their scale factors are frozen.
-Summing over all sources gives back $z_j - b_j$ exactly, so the edges into a node decompose its pre-activation.
+<Gloss name="ov" /> matrix <Cite id="dunefsky2024" />. The same holds for the normalisation layers once their scale
+factors are frozen. Summing over all sources gives back $z_j - b_j$ exactly, so the edges into a node decompose its
+pre-activation.
 
 ### Error nodes and the local replacement model
 

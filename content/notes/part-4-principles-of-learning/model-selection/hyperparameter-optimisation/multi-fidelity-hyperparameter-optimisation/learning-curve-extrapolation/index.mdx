@@ -65,8 +65,8 @@ $$
 \hat a(c) = \bar y - \hat b(c)\,\bar\phi.
 $$
 
-Substituting back, the residual sum of squares at the best $a$ and $b$ is the part of $\sum_i (y_i - \bar y)^2$ that
-the regression does not explain:
+Substituting back, the <Gloss name="rss">residual sum of squares</Gloss> at the best $a$ and $b$ is the part of
+$\sum_i (y_i - \bar y)^2$ that the regression does not explain:
 
 $$
 \operatorname{RSS}(c) = \paren{1 - \rho(c)^2}\sum_{i}(y_i - \bar y)^2,
@@ -89,9 +89,9 @@ $$
 
 with $\delta = 0.05$ in their experiments: training stops when the model is 95% certain the run cannot win. On
 <NoteLink to="image-classification-datasets">image classification benchmarks</NoteLink> this predictive termination sped
-up SMAC and <Gloss name="tpe" /> by a factor of about two <Cite id="domhan2015" />. A rule that compares the point
-prediction $\hat y(R)$ with $y^\star$ is cheaper but ignores how uncertain the prediction is, and early in a run the
-uncertainty is large.
+up <Gloss name="smac" /> and <Gloss name="tpe" /> by a factor of about two <Cite id="domhan2015" />. A rule that
+compares the point prediction $\hat y(R)$ with $y^\star$ is cheaper but ignores how uncertain the prediction is, and
+early in a run the uncertainty is large.
 
 Model-based extrapolation contrasts with model-free rules. The
 **<NoteLink to="multi-fidelity-hyperparameter-optimisation">median stopping rule</NoteLink>** of Google Vizier stops a

@@ -28,9 +28,9 @@ Biological sequence and structural data span fundamental layers of molecular bio
   structure prediction, complex docking, and binding affinity estimation.
 - **Protein Sequence & Function:** Primary amino acid strings ($20$ standard letters) annotated with evolutionary
   families, catalytic active sites, post-translational modifications, and Gene Ontology (GO) functional hierarchies.
-- **Population Genomic Variation:** Variant call formats (VCF) mapping single nucleotide polymorphisms (SNPs), short
-  insertions/deletions (indels), and structural copy number variants (CNVs) across diverse human populations and
-  ancestral lineages.
+- **Population Genomic Variation:** Variant call formats (VCF) mapping <Gloss name="snp">single nucleotide polymorphisms
+  (SNPs)</Gloss>, short insertions/deletions (indels), and structural copy number variants (CNVs) across diverse human
+  populations and ancestral lineages.
 - **Multi-Omics Cancer Profiling:** Matched tumor-normal tissue sequencing capturing somatic mutations, copy number
   alterations, DNA methylation, and bulk RNA-seq transcript expression profiles linked to oncological survival.
 - **Single-Cell Transcriptomics:** High-dimensional sparse counts measuring gene expression across individual cells
@@ -47,7 +47,7 @@ The table below contrasts landmark open repositories in structural biology and g
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Protein Data Bank (PDB)** | Experimental 3D Macromolecular Structures | $215{,}000+$ structures (proteins, RNA, complexes) | Atomic coordinates $(x,y,z)$, B-factors, occupancy | 3D structure prediction, molecular docking, pocket detection | Open (wwPDB), mmCIF / PDB |
 | **CASP Benchmark** | Blind De Novo Structure Prediction Targets | $\sim 100$ unreleased protein targets every 2 years | Primary amino acid sequence $\to$ 3D coordinates | De novo structure prediction, template-free modeling, multimer assembly | Open Competition (CASP), PDB format |
-| **UniProt (Swiss-Prot / TrEMBL)** | <NoteLink to="biological-sequence-data">Protein Sequences</NoteLink> & Functional Annotations | 570,000 reviewed (Swiss-Prot), $250\text{M}+$ unreviewed (TrEMBL) | FASTA sequences + GO terms + catalytic sites | Protein language modeling (ESM, ProtBERT), zero-shot fitness prediction | Open (EMBL-EBI / SIB / PIR), FASTA / XML |
+| **UniProt (Swiss-Prot / TrEMBL)** | <NoteLink to="biological-sequence-data">Protein Sequences</NoteLink> & Functional Annotations | 570,000 reviewed (Swiss-Prot), $250\text{M}+$ unreviewed (TrEMBL) | FASTA sequences + GO terms + catalytic sites | Protein language modeling (<Gloss name="esm" />, ProtBERT), zero-shot fitness prediction | Open (EMBL-EBI / SIB / PIR), FASTA / XML |
 | **1000 Genomes Project** | Population Human Whole-Genome Variation | 2,504 individuals across 26 global populations | VCF format (88 million SNPs, 3.6 million indels) | Population genetics, haplotype phasing, variant imputation | Open (IGSR / Ensembl), VCF / BAM |
 | **TCGA (The Cancer Genome Atlas)** | Multi-Omics Tumor Profiling | 11,000 patients across 33 primary cancer types | WES, RNA-seq, copy number, methylation, clinical outcomes | Somatic mutation discovery, cancer subtype discovery, <NoteLink to="survival-analysis">survival analysis</NoteLink> | Open / Controlled (GDC Portal), BAM / TSV |
 | **Single-Cell Atlases (HCA / Tabula)** | Single-Cell RNA Sequencing (scRNA-seq) | Millions of single cells across hundreds of tissues | Sparse count matrices ($cells \times genes$) | Cell-type clustering, trajectory inference, batch correction | Open (CellxGene / GEO), AnnData / H5AD |

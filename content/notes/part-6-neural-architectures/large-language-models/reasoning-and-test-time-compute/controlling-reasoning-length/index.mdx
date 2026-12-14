@@ -125,8 +125,8 @@ maximum, the decoder appends the end-of-thinking delimiter when the trace reache
 "Final Answer:", and the model answers from what it has. To enforce a minimum, the decoder removes the delimiter
 whenever the model emits it early and appends "Wait", which tends to make the model re-check its work. Muennighoff et
 al. fine-tuned Qwen2.5-32B-Instruct on 1,000 reasoning traces to make s1-32B; budget forcing raised its accuracy on the
-AIME 2024 competition from 50.0% to 56.7% <Cite id="muennighoff2025s1" />. Extension stopped helping after about six
-forced continuations, and suppressing the delimiter too often sent the model into repetitive loops
+<Gloss name="aime" /> 2024 competition from 50.0% to 56.7% <Cite id="muennighoff2025s1" />. Extension stopped helping
+after about six forced continuations, and suppressing the delimiter too often sent the model into repetitive loops
 <Cite id="muennighoff2025s1" />. The same paper tried stating the budget in the prompt as a number of tokens or steps;
 the model kept to it in only 40% to 60% of cases, because a model cannot count its own tokens, while budget forcing
 keeps to it every time by construction.

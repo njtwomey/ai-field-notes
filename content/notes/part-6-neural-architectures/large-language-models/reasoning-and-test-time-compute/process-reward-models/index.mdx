@@ -52,7 +52,7 @@ learning</NoteLink>. A correct step keeps the value high. A wrong step drops it 
 solution recovers. Two definitions of a step label follow:
 
 - **Correctness.** The step is right or wrong as judged by a person who reads it. Lightman et al. collected 800,000 such
-  labels on solutions to MATH problems, released as PRM800K <Cite id="lightman2023" />.
+  labels on solutions to MATH problems, released as <Gloss name="prm800k" /> <Cite id="lightman2023" />.
 - **Value.** The step's label is $V^{\pi}(x, s_{\le t})$, or the indicator that it is above zero. It needs no person,
   only a checker of final answers and enough rollouts.
 
@@ -75,8 +75,8 @@ The soft label is an unbiased Monte Carlo estimate of $V^{\pi}$ with <NoteLink t
 error</NoteLink> $\sqrt{V(1 - V)/n}$. The hard label asks whether the prefix can still reach the answer. Both cost $n$
 completions per step, so $nT$ generations per trace. OmegaPRM cut that cost by binary search: it locates the first step
 whose rollouts never succeed, labelling a trace with about $\log_2 T$ rollout batches. It collected 1.5 million step
-annotations and raised Gemini Pro's accuracy on the MATH500 subset from 51% to 69.4% with search guided by the resulting
-PRM <Cite id="luo2024omegaprm" />.
+annotations and raised Gemini Pro's accuracy on the <Gloss name="math500" /> subset from 51% to 69.4% with search guided
+by the resulting PRM <Cite id="luo2024omegaprm" />.
 
 Rollout labels have two faults. A completer that sometimes recovers from an error gives a wrong step a value above zero,
 so a hard label calls it good. A trace with flawed steps but a correct answer has high values at every step, so its

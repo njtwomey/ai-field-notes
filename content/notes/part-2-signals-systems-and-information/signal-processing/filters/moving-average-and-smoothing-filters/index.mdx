@@ -35,10 +35,10 @@ $k = 1, \dots, L - 1$, so it removes exactly the sinusoids that complete a whole
 the zeros its sidelobes decay only as $1/\omega$: the first is about $-13$ dB for any reasonable $L$. As a low-pass
 filter it is poor, letting through a good deal of high-frequency energy.
 
-The moving average is nevertheless optimal for white noise: among filters with unit DC gain and $L$ taps, the
-equal-weight average gives the smallest output variance for white noise, $\sigma^2/L$, because $\sum_k h_k^2$ is
-minimised subject to $\sum_k h_k = 1$ by equal weights. It is the best filter for reducing random noise while keeping a
-step response as sharp as possible, not for separating frequency bands.
+The moving average is nevertheless optimal for white noise: among filters with unit <Gloss name="dc" /> gain and $L$
+taps, the equal-weight average gives the smallest output variance for white noise, $\sigma^2/L$, because $\sum_k h_k^2$
+is minimised subject to $\sum_k h_k = 1$ by equal weights. It is the best filter for reducing random noise while keeping
+a step response as sharp as possible, not for separating frequency bands.
 
 A running sum computes it in constant time per sample: $y[n] = y[n - 1] + (x[n] - x[n - L])/L$. Cascaded running sums
 are the basis of cascaded integrator–comb (CIC) decimators.

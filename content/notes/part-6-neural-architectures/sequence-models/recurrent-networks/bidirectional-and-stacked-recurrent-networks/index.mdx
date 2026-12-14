@@ -133,9 +133,9 @@ needs $\overleftarrow{h}_3$, which needs $x_5$, so no output is available before
 ## Practice
 
 Until about 2018 the bidirectional LSTM was the standard encoder for tagging and speech. A deep bidirectional LSTM
-trained end to end reached a 17.7% phoneme error rate on the TIMIT benchmark, the best reported at the time
-<Cite id="graves2013speech" />. A BiLSTM with a <Gloss name="crf" /> output layer was the standard named-entity tagger
-<Cite id="huang2015" /> <Cite id="lample2016" />, a design covered in
+trained end to end reached a 17.7% phoneme error rate on the <Gloss name="timit" /> benchmark, the best reported at the
+time <Cite id="graves2013speech" />. A BiLSTM with a <Gloss name="crf" /> output layer was the standard named-entity
+tagger <Cite id="huang2015" /> <Cite id="lample2016" />, a design covered in
 <NoteLink to="bidirectional-lstm-conditional-random-field" />. Since then
 <NoteLink to="encoder-only-transformers">encoder-only transformers</NoteLink> have taken this role: unmasked
 self-attention gives every position both left and right context in one layer, without the sequential pass. BiLSTMs

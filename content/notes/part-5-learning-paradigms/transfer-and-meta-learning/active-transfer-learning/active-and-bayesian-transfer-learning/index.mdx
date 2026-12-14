@@ -30,10 +30,10 @@ recommendation and per-site sensor networks, wherever many related domains each 
 ## Main ideas
 
 **Choose the most informative label.** <NoteLink to="bayesian-active-learning" /> keeps a posterior over model
-parameters and queries the input whose label has the greatest expected information gain about them. That gain equals
-the mutual information between label and parameters, which can be computed in label space as the predictive
-<NoteLink to="entropy">entropy</NoteLink> minus the expected entropy given the parameters, the form known as BALD
-<Cite id="houlsby2011bald" />. Evidence-based selection compares Bayes factors instead.
+parameters and queries the input whose label has the greatest expected information gain about them. That gain equals the
+mutual information between label and parameters, which can be computed in label space as the predictive
+<NoteLink to="entropy">entropy</NoteLink> minus the expected entropy given the parameters, the form known as
+<Gloss name="bald" /> <Cite id="houlsby2011bald" />. Evidence-based selection compares Bayes factors instead.
 
 **Start from the source, then query.** <NoteLink to="active-transfer-learning" /> initialises the target model with a
 prior learnt from other people or other homes, using a community Bayes point machine, and then queries labels where

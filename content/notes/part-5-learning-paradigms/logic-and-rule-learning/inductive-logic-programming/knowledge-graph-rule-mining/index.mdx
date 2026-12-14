@@ -119,8 +119,8 @@ rank</NoteLink>).
 Neural LP writes a path rule as a product of relation adjacency matrices, so that $M_s M_t$ counts the paths from $x$ to
 $y$ through $s$ then $t$. It learns soft attention weights over which relations to multiply, end to end by
 <NoteLink to="gradient-descent">gradient descent</NoteLink>, and reads rules off the weights
-<Cite id="yang2017neurallp" />. DRUM keeps the matrix view and adds low-rank, recurrent parameterisations that represent
-several rules for one head <Cite id="sadeghian2019drum" />. Both are forms of
+<Cite id="yang2017neurallp" />. <Gloss name="drum" /> keeps the matrix view and adds low-rank, recurrent
+parameterisations that represent several rules for one head <Cite id="sadeghian2019drum" />. Both are forms of
 <NoteLink to="differentiable-inductive-logic-programming">differentiable inductive logic programming</NoteLink>.
 
 ## Worked example

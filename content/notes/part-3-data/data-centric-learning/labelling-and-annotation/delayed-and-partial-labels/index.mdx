@@ -134,9 +134,9 @@ $$
 
 ### Selected completely at random (SCAR)
 
-Under the <NoteLink to="positive-unlabelled-learning">Selected Completely At Random</NoteLink> (SCAR) assumption, the
-probability of an example being labelled depends solely on its positive status, independent of its feature values
-$\mathbf{x}$ <Cite id="elkan2008" />:
+Under the <NoteLink to="positive-unlabelled-learning">Selected Completely At Random</NoteLink> (<Gloss name="scar" />)
+assumption, the probability of an example being labelled depends solely on its positive status, independent of its
+feature values $\mathbf{x}$ <Cite id="elkan2008" />:
 
 $$
 P(s=1 \mid y=1, \mathbf{x}) = P(s=1 \mid y=1) = c
@@ -172,9 +172,9 @@ $$
 ### Selected at random (SAR) and unbiased risk estimators
 
 When the probability of observation depends on observable covariates $\mathbf{x}$—such as search algorithms displaying
-higher-priced goods more frequently—the SCAR assumption is violated. Under Selected At Random (SAR), the propensity
-becomes covariate-dependent: $e_s(\mathbf{x}) = P(s=1 \mid y=1, \mathbf{x})$ <Cite id="bekker2020" />. Calibrating the
-posterior requires propensity score reweighting:
+higher-priced goods more frequently—the SCAR assumption is violated. Under <Gloss name="sar">Selected At Random
+(SAR)</Gloss>, the propensity becomes covariate-dependent: $e_s(\mathbf{x}) = P(s=1 \mid y=1, \mathbf{x})$
+<Cite id="bekker2020" />. Calibrating the posterior requires propensity score reweighting:
 
 $$
 P(y=1 \mid \mathbf{x}) = \frac{P(s=1 \mid \mathbf{x})}{e_s(\mathbf{x})}

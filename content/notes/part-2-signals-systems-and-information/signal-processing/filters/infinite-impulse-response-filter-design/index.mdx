@@ -94,9 +94,9 @@ Butterworth formula gives $N \ge 11.74$, so order 12. The required orders are:
 The elliptic filter needs about 9 multiplications per sample in <NoteLink to="difference-equations">direct
 form</NoteLink>, against about 46 for the FIR design.
 
-A fourth-order Butterworth filter with cutoff $0.3\pi$ is exactly $-3.01$ dB at $0.3\pi$ thanks to pre-warping.
-Its <NoteLink to="linear-phase-and-group-delay">group delay</NoteLink> is 2.56 samples at DC and rises to 4.66
-samples at $0.282\pi$, just below the cutoff. Without pre-warping, an analog cutoff of $0.3\pi$ rad/s would land at
+A fourth-order Butterworth filter with cutoff $0.3\pi$ is exactly $-3.01$ dB at $0.3\pi$ thanks to pre-warping. Its
+<NoteLink to="linear-phase-and-group-delay">group delay</NoteLink> is 2.56 samples at <Gloss name="dc" /> and rises to
+4.66 samples at $0.282\pi$, just below the cutoff. Without pre-warping, an analog cutoff of $0.3\pi$ rad/s would land at
 $0.280\pi$.
 
 ## Pitfalls

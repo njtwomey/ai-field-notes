@@ -16,12 +16,12 @@ import { VideoConvolutionCost } from './VideoConvolutionCost'
 
 <Definition>
 A three-dimensional <NoteLink to="convolutional-layer">convolutional layer</NoteLink> maps a clip with $C$ channels, $T$
-frames and $H \times W$ pixels, an array of shape $[C, T, H, W]$, to a clip with $C'$ channels. Each output value is a
-bias plus the weighted sum of a $k_t \times k \times k$ window of every input channel, spanning $k_t$ frames and
-$k \times k$ pixels, with weights shared across all positions in space and time. The layer has $k_t k^2 C C'$ weights
-and costs $k_t$ times as much as a two-dimensional layer applied to every frame. Video networks use full 3-D kernels
-(C3D), 3-D kernels inflated from a pretrained image network (I3D), a spatial convolution followed by a temporal one
-($(2{+}1)$-D), or two 2-D streams on frames and optical flow.
+frames and $H \times W$ pixels, an array of shape $[C, T, H, W]$, to a clip with $C'$ channels. Each
+output value is a bias plus the weighted sum of a $k_t \times k \times k$ window of every input
+channel, spanning $k_t$ frames and $k \times k$ pixels, with weights shared across all positions in space and time. The
+layer has $k_t k^2 C C'$ weights and costs $k_t$ times as much as a two-dimensional layer applied to every frame. Video
+networks use full 3-D kernels (C3D), 3-D kernels inflated from a pretrained image network (I3D), a spatial convolution
+followed by a temporal one ($(2{+}1)$-D), or two 2-D streams on frames and optical flow.
 </Definition>
 
 ## Intuition
@@ -126,14 +126,15 @@ and doubles the number of nonlinearities. It also made training easier: R(2+1)D 
 than 3-D networks of the same depth and size. S3D found that 3-D or separable temporal convolutions help most in the
 upper layers, and that the lower layers can stay 2-D at little loss in accuracy <Cite id="xie2018s3d" />.
 
-A channel-separated layer goes further and factorises across channels: a depthwise $k_t \times k \times k$
-convolution, one kernel per channel, followed by a $1 \times 1 \times 1$ convolution that mixes channels, as in
+A channel-separated layer goes further and factorises across channels: a depthwise $k_t \times k \times k$ convolution,
+one kernel per channel, followed by a $1 \times 1 \times 1$ convolution that mixes channels, as in
 <NoteLink to="depthwise-and-grouped-convolution">depthwise separable convolution</NoteLink> for images
-<Cite id="tran2019csn" />. X3D builds efficient video networks from such layers by expanding a small 2-D network one
-axis at a time, frames, frame rate, resolution, width or depth, keeping whichever step buys the most accuracy per unit
-of computation <Cite id="feichtenhofer2020x3d" />. SlowFast runs two pathways: a slow one at a low frame rate with many
-channels for appearance, and a fast one at 8 times the frame rate with an eighth of the channels for motion, joined by
-<NoteLink to="feature-pyramid-network">lateral connections</NoteLink> <Cite id="feichtenhofer2019" />.
+<Cite id="tran2019csn" />. <Gloss name="x3d" /> builds efficient video networks from such layers by expanding a small
+2-D network one axis at a time, frames, frame rate, resolution, width or depth, keeping whichever step buys the most
+accuracy per unit of computation <Cite id="feichtenhofer2020x3d" />. SlowFast runs two pathways: a slow one at a low
+frame rate with many channels for appearance, and a fast one at 8 times the frame rate with an eighth of the channels
+for motion, joined by <NoteLink to="feature-pyramid-network">lateral connections</NoteLink>
+<Cite id="feichtenhofer2019" />.
 
 <VideoConvolutionCost />
 

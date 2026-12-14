@@ -77,9 +77,9 @@ s_{ij} = \frac{\qvec_i^\tr\kvec_j}{\sqrt{d_k}} + b_{ij}, \qquad
 $$
 
 where $b_{ij}$ is a bias that depends on the pair and not on the features. Several heads run in parallel and a
-feed-forward network, <NoteLink to="residual-connections">residual connections</NoteLink> and normalisation follow, as
-in any transformer. Without the bias, the scores depend only on the features, and relabelling the nodes permutes the
-outputs in the same way.
+<Gloss name="ffn">feed-forward network</Gloss>, <NoteLink to="residual-connections">residual connections</NoteLink> and
+normalisation follow, as in any transformer. Without the bias, the scores depend only on the features, and relabelling
+the nodes permutes the outputs in the same way.
 
 ### Encodings on nodes
 

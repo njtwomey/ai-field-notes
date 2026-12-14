@@ -37,8 +37,9 @@ $$
 $$
 
 - **Advantages**: Preserves contiguous inter-frame motion vectors, optical flow vectors, and acceleration dynamics. It
-  is the primary sampling scheme for short-horizon 3D <Gloss name="cnn" plural /> (C3D, I3D) and fine-grained gesture
-  recognition where inter-frame phase transitions cannot tolerate missing intermediate steps <Cite id="tran2015c3d" />.
+  is the primary sampling scheme for short-horizon 3D <Gloss name="cnn" plural /> (<Gloss name="c3d" />,
+  <Gloss name="i3d" />) and fine-grained gesture recognition where inter-frame phase transitions cannot tolerate missing
+  intermediate steps <Cite id="tran2015c3d" />.
 - **Limitations**: The temporal receptive field covers only $\Delta T = \frac{T \cdot \tau}{f_s}$ seconds. For a
   16-frame clip at $30\,\text{FPS}$ with stride $\tau=2$, the model observes only $1.07$ seconds of video, rendering it
   blind to activities that evolve over tens of seconds.
@@ -121,8 +122,8 @@ errors.
 2. **Train/Test Sampling Discrepancy**: Training with stochastic segment sampling while testing with a single dense
    window causes severe evaluation domain shift. Multi-crop evaluation protocols (e.g., 3 spatial crops $\times$ 4
    temporal clips) are necessary to match train-time variability.
-3. **Overly Coarse Strides on Kinetic Tasks**: Evaluating sports datasets (Kinetics-400, UCF101) with stride
-   $\tau \ge 8$ discards crucial motion phase cues, reducing action recognition to static background scene
+3. **Overly Coarse Strides on Kinetic Tasks**: Evaluating sports datasets (Kinetics-400, <Gloss name="ucf101" />) with
+   stride $\tau \ge 8$ discards crucial motion phase cues, reducing action recognition to static background scene
    classification.
 4. **Neglecting Decoding Cost During Segment Sampling**: TSN and uniform sampling require seeking to $K$ widely
    separated timestamps across the file. As established in <NoteLink to="digital-video">digital video</NoteLink> codecs,

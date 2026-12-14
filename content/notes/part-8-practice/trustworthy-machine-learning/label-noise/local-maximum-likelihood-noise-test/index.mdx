@@ -54,9 +54,10 @@ The parametric test fits one logistic regression to the whole data set and relie
 maximum-likelihood estimate (see <NoteLink to="hypothesis-testing-for-class-conditional-label-noise">hypothesis testing
 for class-conditional label noise</NoteLink>). Its null distribution is correct only if the log-odds are linear in the
 inputs. When the true boundary is curved, the fitted line does not pass through the anchors, the fitted posterior there
-is not $1/2$ even without noise, and the test rejects clean data. Unless the data-generating process is known, the
-parametric test can therefore report noise that is not there <Cite id="yang2024" />. A local likelihood fit makes no
-global assumption about the shape of the log-odds, so it is less exposed to misspecification.
+is not $1/2$ even without noise, and the test rejects clean data. Unless the <Gloss name="dgp">data-generating
+process</Gloss> is known, the parametric test can therefore report noise that is not there <Cite id="yang2024" />. A
+local likelihood fit makes no global assumption about the shape of the log-odds, so it is less exposed to
+misspecification.
 
 ### Local logistic regression
 
@@ -81,8 +82,9 @@ with $\ell(y, \xi) = y\log g(\xi) + (1 - y)\log(1 - g(\xi))$ the Bernoulli log-l
 $h$ the **bandwidth**. With $\hat\betavec = \argmax_{\betavec}\ell_{\xvec}(\betavec)$, the estimate at $\xvec$ is the
 intercept's probability, $\hat r(\xvec) = e^{\hat\beta_0}/(1 + e^{\hat\beta_0})$, because every other basis function is
 zero at $\zvec =
-\xvec$. A fresh fit is made at each point of interest; nothing is assumed about $r$ far from $\xvec$. This is
-<NoteLink to="local-regression">local regression</NoteLink> with a Bernoulli likelihood in place of squared error.
+\xvec$. A fresh fit is made at each point of interest; nothing is assumed about $r$ far from
+$\xvec$. This is <NoteLink to="local-regression">local regression</NoteLink> with a Bernoulli likelihood in place of
+squared error.
 
 The bandwidth is chosen by leave-one-out cross-validated log-likelihood,
 $\sum_i \ell\big(Y_i, \hat\xi^{(-i)}(\xvec_i)\big)$, where $\hat\xi^{(-i)}$ is fitted without point $i$. Sub-sampling
@@ -189,7 +191,7 @@ Use the parametric test only when its linear log-odds assumption is known to hol
 <Cite id="yang2024" />. Whether a linear fit is adequate can itself be tested, for example with an F-test of
 $H_0\colon r(\xvec) = \beta_0 + \beta_1 x$ against a local fit <Cite id="wasserman2006" />.
 
-In the figure, two Gaussian mixtures, arranged as an asymmetric XOR, give a
+In the figure, two Gaussian mixtures, arranged as an asymmetric <Gloss name="xor" />, give a
 curved Bayes boundary, and the anchors lie on it. A linear fit cannot follow the boundary.
 
 <LocalVsParametric />

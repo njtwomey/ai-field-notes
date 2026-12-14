@@ -131,7 +131,8 @@ Document parsing errors directly corrupt downstream feature embeddings and langu
 1. **Relying on Native Python PDF Strings**: Using basic regex-based text extraction (`pypdf.extract_text()`) on complex
    academic or financial filings without layout analysis produces column interleaving on $>40\%$ of pages.
 2. **Ignoring Ligature Encodings**: Common typographical ligatures ("fi", "fl", "ffi") stored as single Unicode code
-   points (`\uFB01`) fail to match standard query tokens (`"fi"`) unless normalized via Unicode NFKD normalization.
+   points (`\uFB01`) fail to match standard query tokens (`"fi"`) unless normalized via Unicode <Gloss name="nfkd" />
+   normalization.
 3. **Treating Scanned PDFs as Native Digital PDFs**: Attempting character extraction on scanned documents without
    checking for digital text layers returns empty strings. Production parsers must check character density and
    seamlessly route scanned pages to <NoteLink to="ocr-and-layout">Optical Character Recognition</NoteLink> (OCR)

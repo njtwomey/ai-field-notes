@@ -21,9 +21,9 @@ compared.
 
 ## What it is for
 
-A reinforcement learning agent learns from its own interaction, so its data depend on the
-environment and on the agent itself. Comparing methods needs environments that everyone runs the same way. Gym fixed a
-common interface for this <Cite id="brockman2016" />, and the Arcade Learning Environment turned dozens of Atari 2600
+A reinforcement learning agent learns from its own interaction, so its data depend on the environment and on the agent
+itself. Comparing methods needs environments that everyone runs the same way. Gym fixed a common interface for this
+<Cite id="brockman2016" />, and the <Gloss name="ale">Arcade Learning Environment</Gloss> turned dozens of Atari 2600
 games into a benchmark <Cite id="bellemare2013" />. Each family of environments tests one difficulty: exact solution,
 perception from pixels, continuous control, generalisation to new levels, coordination among agents, acting through
 language, or learning without interaction <Cite id="fu2020d4rl" />. Environment versions matter. A change to sticky
@@ -44,12 +44,13 @@ Learning Environment and Crafter, which generate a new level for each episode an
 training.
 
 **Other agents and language change the setting.** <NoteLink to="multi-agent-environments" /> covers PettingZoo, the
-multi-agent particle environments, SMAC and Hanabi. <NoteLink to="agent-environments" /> covers WebArena, ALFWorld,
-OSWorld and Habitat, where <Gloss name="language-model">language-model</Gloss> and embodied agents act through browsers,
-operating systems, tools or simulated homes.
+multi-agent particle environments, SMAC and Hanabi. <NoteLink to="agent-environments" /> covers
+WebArena, ALFWorld, OSWorld and Habitat, where <Gloss name="language-model">language-model</Gloss> and embodied agents
+act through browsers, operating systems, tools or simulated homes.
 
-**Logs replace simulators offline.** <NoteLink to="offline-reinforcement-learning-datasets" /> covers D4RL, Minari, RL
-Unplugged and the Atari <Gloss name="dqn" /> replay data, whose quality ranges from random to expert behaviour.
+**Logs replace simulators offline.** <NoteLink to="offline-reinforcement-learning-datasets" /> covers
+<Gloss name="d4rl" />, Minari, RL Unplugged and the Atari <Gloss name="dqn" /> replay data, whose quality ranges from
+random to expert behaviour.
 
 ## How the notes fit together
 

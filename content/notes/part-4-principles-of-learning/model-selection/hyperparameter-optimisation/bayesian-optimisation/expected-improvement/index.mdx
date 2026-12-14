@@ -180,7 +180,7 @@ With noisy evaluations, the best observed value $f^\star_t$ is a minimum of nois
 <NoteLink to="overfitting-in-model-selection">overfitting in model selection</NoteLink>. EI against a lucky incumbent
 undervalues every candidate and can stall. The common fix replaces $f^\star_t$ by the smallest posterior mean at the
 evaluated points, $\min_{i \le t} \mu_t(\lambdavec_i)$, which shrinks lucky observations towards their neighbours
-<Cite id="frazier2018" /> <Cite id="garnett2023" />. The knowledge gradient (see
+<Cite id="frazier2018" /> <Cite id="garnett2023" />. The <Gloss name="kg">knowledge gradient</Gloss> (see
 <NoteLink to="acquisition-functions">acquisition functions</NoteLink>) handles noise more directly, at a higher
 computational cost.
 

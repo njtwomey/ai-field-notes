@@ -56,9 +56,10 @@ $$
 d_{\Hcal}(\Dcal, \Dcal') = 2 \sup_{h \in \Hcal} \abs{\pr_{\Dcal}\brack{h(\xvec) = 1} - \pr_{\Dcal'}\brack{h(\xvec) = 1}} .
 $$
 It is the largest difference in the mass that the two distributions give to a set of the form $\set{\xvec : h(\xvec) =
-1}$ <Cite id="kifer2004" />. It is never larger than the total variation distance. For a class of finite
-<NoteLink to="vapnik-chervonenkis-dimension">VC dimension</NoteLink> it can be estimated from samples: if $U$ and $U'$
-are samples of size $m$ and $d$ is the VC dimension of $\Hcal$, then with probability at least $1 - \delta$,
+1}$ <Cite id="kifer2004" />. It is never larger than the <Gloss name="total-variation-distance">total variation
+distance</Gloss>. For a class of finite <NoteLink to="vapnik-chervonenkis-dimension">VC dimension</NoteLink> it can be
+estimated from samples: if $U$ and $U'$ are samples of size $m$ and $d$ is the VC dimension of $\Hcal$, then with
+probability at least $1 - \delta$,
 $$
 d_{\Hcal}(\Dcal, \Dcal') \le \hat{d}_{\Hcal}(U, U') + 4 \sqrt{\frac{d \log(2m) + \log(2/\delta)}{m}}
 $$
@@ -80,8 +81,8 @@ $\Acal$-distance**; it approximates the divergence from below <Cite id="bendavid
 
 The bound needs a divergence for the class of <NoteLink to="stream-based-active-learning">disagreement
 regions</NoteLink>. The **symmetric difference hypothesis class** $\Hcal\Delta\Hcal$ contains
-$g(\xvec) = h(\xvec) \oplus h'(\xvec)$ for all $h, h' \in \Hcal$, where $\oplus$ is exclusive or: $g$ is $1$ exactly
-where $h$ and $h'$ disagree. Its divergence is therefore
+$g(\xvec) = h(\xvec) \oplus h'(\xvec)$ for all $h, h' \in \Hcal$, where $\oplus$ is <Gloss name="xor">exclusive
+or</Gloss>: $g$ is $1$ exactly where $h$ and $h'$ disagree. Its divergence is therefore
 $$
 d_{\Hcal\Delta\Hcal}(\Dcal_S, \Dcal_T) = 2 \sup_{h, h' \in \Hcal} \abs{R_S(h, h') - R_T(h, h')},
 $$

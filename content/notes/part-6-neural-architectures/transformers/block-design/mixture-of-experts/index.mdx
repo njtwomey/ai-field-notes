@@ -35,9 +35,10 @@ updated: 2026-12-05
 import { ExpertLoad } from './ExpertLoad'
 
 <Definition>
-A sparse mixture-of-experts (MoE) layer replaces one feed-forward network with $N$ expert networks $E_1, \dots, E_N$,
-usually <NoteLink to="gated-feed-forward-layers">gated feed-forward layers</NoteLink>, and a router. For an input token
-$\xvec$, the router computes a weight $g_i(\xvec)$ for each expert, keeps the $k$ largest, and the layer returns
+A sparse mixture-of-experts (MoE) layer replaces one <Gloss name="ffn">feed-forward network</Gloss> with $N$ expert
+networks $E_1, \dots, E_N$, usually <NoteLink to="gated-feed-forward-layers">gated feed-forward layers</NoteLink>, and a
+router. For an input token $\xvec$, the router computes a weight $g_i(\xvec)$ for each expert, keeps the $k$ largest,
+and the layer returns
 
 $$
 \yvec = \sum_{i \in \operatorname{TopK}(\xvec)} g_i(\xvec) \, E_i(\xvec).

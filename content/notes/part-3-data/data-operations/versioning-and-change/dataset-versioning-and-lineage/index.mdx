@@ -37,8 +37,8 @@ memory.
 
 ### Content-addressable storage (CAS)
 
-<NoteLink to="versioning-and-change">Data versioning</NoteLink> tools (such as DVC, Git LFS, and Pachyderm) decouple
-metadata tracking from bulk binary storage:
+<NoteLink to="versioning-and-change">Data versioning</NoteLink> tools (such as <Gloss name="dvc" />, Git LFS, and
+Pachyderm) decouple metadata tracking from bulk binary storage:
 
 1. **Content hashing:** The versioning system computes a cryptographic digest (typically a SHA-256 hash or Merkle tree)
    over all files within the dataset.
@@ -91,10 +91,10 @@ transformation to raw source logs <Cite id="zaharia2018" />:
 | **4. Model Training** | Serialized Model Weights & Checkpoints | Training execution script (PyTorch `v2.4`, seed `42`) | MLflow / W&B Run ID `99a14` |
 | **5. Production Serving** | Containerized Inference Microservice | Model registry promotion pipeline | OCI Docker Image Digest / Endpoint Serving `v3` |
 
-- **Auditability and compliance:** Regulations such as the EU AI Act and GDPR Article 22 mandate that organizations
-  explain and audit automated decisions. If a model generates a disputed credit rejection or medical recommendation,
-  engineers must be capable of reconstructing the exact training snapshot and feature inputs that shaped the model's
-  parameters.
+- **Auditability and compliance:** Regulations such as the EU AI Act and <Gloss name="gdpr" /> Article 22 mandate that
+  organizations explain and audit automated decisions. If a model generates a disputed credit rejection or medical
+  recommendation, engineers must be capable of reconstructing the exact training snapshot and feature inputs that shaped
+  the model's parameters.
 - **Experiment tracking metadata:** Metadata frameworks (such as MLflow, Weights & Biases, or Kubeflow Metadata) bind
   the training code Git commit, runtime container digest, dataset content hash, and hyperparameter configuration into an
   immutable experiment manifest.

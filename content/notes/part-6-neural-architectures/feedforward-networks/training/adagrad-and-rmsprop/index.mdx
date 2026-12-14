@@ -81,9 +81,9 @@ Tieleman and Hinton presented it as a mini-batch version of Rprop, which uses on
 <Cite id="tieleman2012" />.
 
 Because the step stays of order $\eta$, RMSProp with a fixed $\eta$ does not settle into a minimum. Near the minimum the
-gradient is small, but so is its running root mean square, and the ratio remains near 1 in size. The iterates hover at a
-distance set by $\eta$. A decreasing step size removes this; see <NoteLink to="learning-rate-schedules">learning-rate
-schedules</NoteLink>.
+gradient is small, but so is its running <Gloss name="rms">root mean square</Gloss>, and the ratio remains near 1 in
+size. The iterates hover at a distance set by $\eta$. A decreasing step size removes this; see
+<NoteLink to="learning-rate-schedules">learning-rate schedules</NoteLink>.
 
 Graves's **centred RMSProp** also keeps a moving average $\bar\gvec_t$ of the gradient and divides by
 $\sqrt{\svec_t - \bar\gvec_t \odot \bar\gvec_t + \epsilon}$, an estimate of the gradient's standard deviation rather

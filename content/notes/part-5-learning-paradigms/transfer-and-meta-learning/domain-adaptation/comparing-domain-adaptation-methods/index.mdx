@@ -122,6 +122,6 @@ The panels show one draw at a time; the table above averages five. At 30° the d
 - **Larger alignment weights.** Raising $\lambda$ to 1000 for CORAL or to 5 for MMD improves the 60° accuracy by up to
   0.10 in the same setting. The price is paid at small angles: MMD at $\lambda = 5$ falls to about 0.89 on an unrotated
   target, because the alignment term distorts features that needed no change.
-- **Real data.** <NoteLink to="distribution-shift-datasets" /> lists benchmarks (Office-31, VisDA, DomainNet, WILDS)
-  where the same comparison is run with pretrained image encoders. The ordering of methods there depends on the dataset
-  and on the selection rule.
+- **Real data.** <NoteLink to="distribution-shift-datasets" /> lists benchmarks (Office-31, VisDA, DomainNet,
+  <Gloss name="wilds" />) where the same comparison is run with pretrained image encoders. The ordering of methods there
+  depends on the dataset and on the selection rule.

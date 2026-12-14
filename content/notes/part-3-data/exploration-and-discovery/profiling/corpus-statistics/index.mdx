@@ -145,8 +145,8 @@ conversational, and factual prose <Cite id="brown2020" />.
 
 ## Language identification and source mix
 
-Multilingual corpus profiling uses fast identification models (such as FastText or CLD3) to classify the primary
-language $\ell \in \mathcal{L}$ of each document:
+Multilingual corpus profiling uses fast identification models (such as FastText or <Gloss name="cld3" />) to classify
+the primary language $\ell \in \mathcal{L}$ of each document:
 
 1. **Low-resource contamination**: Web crawls often misclassify gibberish, code snippets, or machine-translated junk as
    low-resource languages. Filtering by identification confidence score ($p(\ell) > 0.85$) prevents toxic synthetic

@@ -44,8 +44,9 @@ if the old policy gave the new policy's actions positive probability and recorde
 
 **Reweight logged rewards to evaluate a new policy.** <NoteLink to="off-policy-evaluation" /> estimates a target
 policy's value from the log. Inverse propensity scoring (IPS) reweights each reward by the ratio of the two policies'
-probabilities and is unbiased but high in variance. Self-normalised IPS reduces the variance, the direct method models
-the rewards, and the doubly robust estimator combines the two and stays consistent if either part is correct.
+probabilities and is unbiased but high in variance. Self-normalised IPS reduces the variance, the
+<Gloss name="direct-method">direct method</Gloss> models the rewards, and the doubly robust estimator combines the two
+and stays consistent if either part is correct.
 
 **Optimise the estimate with care.** <NoteLink to="off-policy-learning" /> selects the policy that maximises an
 off-policy value estimate. The maximum of a noisy estimate is optimistic, and IPS can favour policies that avoid the

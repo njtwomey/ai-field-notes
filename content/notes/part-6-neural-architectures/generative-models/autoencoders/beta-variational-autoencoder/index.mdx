@@ -152,10 +152,10 @@ Burgess et al. describe a second effect of a tight rate budget: under limited ca
 factor that gives the largest improvement in reconstruction, then the next, and leaves the remaining coordinates at the
 prior <Cite id="burgess2018" />. They proposed raising a target capacity $C$ during training, with objective
 $\expect_q\brack{\log p_{\thetavec}(\xvec \mid \zvec)} - \gamma\abs{\KL - C}$, so that factors are added one at a time
-<Cite id="burgess2018" />. FactorVAE and β-TCVAE penalise only the total correlation of the aggregate code rather than
-the whole KL term, which costs less reconstruction for the same independence <Cite id="kim2018factor" />
-<Cite id="chen2018isolating" />. The note on <NoteLink to="disentangled-representations">disentangled
-representations</NoteLink> compares these objectives.
+<Cite id="burgess2018" />. FactorVAE and <Gloss name="beta-tcvae" /> penalise only the total correlation of the
+aggregate code rather than the whole KL term, which costs less reconstruction for the same independence
+<Cite id="kim2018factor" /> <Cite id="chen2018isolating" />. The note on
+<NoteLink to="disentangled-representations">disentangled representations</NoteLink> compares these objectives.
 
 ## A β sweep on two known factors
 

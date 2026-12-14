@@ -31,7 +31,7 @@ sequence, and the gradients needed to fit parameters. It also defines what the a
 **Push sums inside products.** <NoteLink to="variable-elimination" /> computes a marginal by summing out one variable at
 a time. Each sum touches only the factors that mention the variable, and it produces a new factor over that variable's
 neighbours. The cost is $O(n k^{w+1})$, where $w$ is the induced width of the elimination order. Finding the order with
-the smallest width is itself NP-hard, so heuristics choose it.
+the smallest width is itself <Gloss name="np">NP-hard</Gloss>, so heuristics choose it.
 
 **Reuse the intermediate results as messages.** On a tree, the intermediate factors of variable elimination can be
 stored and shared between queries. <NoteLink to="belief-propagation" /> passes these messages along the edges of a

@@ -169,7 +169,7 @@ Consequently:
 | Missingness Mechanism | Impact on Complete Cases (Listwise Deletion) | Valid Remediation Strategies |
 | :--- | :--- | :--- |
 | **MCAR** | Loss of sample size and efficiency; parameter estimates remain unbiased. | Complete case deletion (if data volume is large); mean / median imputation; multiple imputation. |
-| **MAR** | Substantial selection bias; covariate distributions are distorted. | Multiple Imputation by Chained Equations (MICE); Full-Information Maximum Likelihood (FIML); <NoteLink to="reweighting-biased-samples">Inverse Probability Weighting</NoteLink> (IPW). |
+| **MAR** | Substantial selection bias; covariate distributions are distorted. | <Gloss name="mice">Multiple Imputation by Chained Equations (MICE)</Gloss>; Full-Information Maximum Likelihood (FIML); <NoteLink to="reweighting-biased-samples">Inverse Probability Weighting</NoteLink> (IPW). |
 | **MNAR** | Severe structural bias and truncation; conditional relationships are distorted. | Heckman selection models; pattern-mixture models; tipping-point sensitivity analysis. |
 
 In tree-based algorithms (such as <Gloss name="xgboost" />, LightGBM, and CatBoost), default handling routes missing

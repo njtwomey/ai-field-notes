@@ -112,12 +112,12 @@ blanket</Gloss>. A Gibbs sweep resamples every unobserved atom from this conditi
 vector of the pseudo-likelihood that <NoteLink to="learning-markov-logic-networks">learns the weights</NoteLink>.
 
 Gibbs sampling mixes slowly when weights are large, because flipping one atom then violates heavily weighted groundings,
-and it cannot cross between modes that hard formulas separate. MC-SAT replaces single-atom moves by slice sampling: at
-each step it keeps each currently satisfied ground formula as a hard constraint with probability $1 - e^{-w_i}$ and
-samples a new world nearly uniformly from the worlds that satisfy the kept constraints <Cite id="poon2006mcsat" />.
-Inference engines also ground lazily, building only the part of the network that the query and evidence connect, and
-lifted inference reasons about groups of interchangeable constants without grounding them one by one
-<Cite id="deraedt2016starai" />.
+and it cannot cross between modes that hard formulas separate. <Gloss name="mc-sat" /> replaces single-atom moves by
+slice sampling: at each step it keeps each currently satisfied ground formula as a hard constraint with probability
+$1 - e^{-w_i}$ and samples a new world nearly uniformly from the worlds that satisfy the kept constraints
+<Cite id="poon2006mcsat" />. Inference engines also ground lazily, building only the part of the network that the query
+and evidence connect, and lifted inference reasons about groups of interchangeable constants without grounding them one
+by one <Cite id="deraedt2016starai" />.
 
 ## Worked example
 

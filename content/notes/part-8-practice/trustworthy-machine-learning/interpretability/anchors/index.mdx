@@ -184,12 +184,12 @@ anchored features are redrawn from training values in the explained applicant's 
 <AnchorSearch />
 
 With the defaults, the forest of 50 trees rates 77% of the test applicants correctly, against 72% for always predicting
-good. Applicant 2 asks for 1361 DM over 6 months and is rated good. At length 1 the leading rule is "duration at most 12
-months", with precision 0.88 and bounds $[0.82, 0.93]$, covering 36% of the training applicants. Adding "amount at most
-1369 DM" raises the precision to 0.93 with bounds $[0.91, 0.95]$ and halves the coverage to 18%. Adding "instalment rate
-at most 2" gives precision 0.97 with lower bound 0.956, which certifies the anchor at $\tau = 0.95$. It covers 4.3% of
-the training applicants, and the whole search drew 17,280 perturbed applicants. Among the 300 test applicants, the
-anchor covers 14, and the forest rates all 14 good.
+good. Applicant 2 asks for 1361 <Gloss name="direct-method" /> over 6 months and is rated good. At length 1 the leading
+rule is "duration at most 12 months", with precision 0.88 and bounds $[0.82, 0.93]$, covering 36% of the training
+applicants. Adding "amount at most 1369 DM" raises the precision to 0.93 with bounds $[0.91, 0.95]$ and halves the
+coverage to 18%. Adding "instalment rate at most 2" gives precision 0.97 with lower bound 0.956, which certifies the
+anchor at $\tau = 0.95$. It covers 4.3% of the training applicants, and the whole search drew 17,280 perturbed
+applicants. Among the 300 test applicants, the anchor covers 14, and the forest rates all 14 good.
 
 The threshold sets the trade between precision and coverage. For applicant 2, $\tau = 0.8$ gives the one-predicate
 anchor with coverage 36%, $\tau = 0.9$ the two-predicate rule with 18%, and $\tau = 0.99$ a rule of seven predicates

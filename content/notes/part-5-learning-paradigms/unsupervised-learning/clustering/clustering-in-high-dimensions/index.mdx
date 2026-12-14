@@ -140,6 +140,7 @@ coordinate. One more coordinate is noise, and $p$ further noise coordinates make
   structure, or check stability under resampling.
 - **Too few points for principal components.** As $D/n$ grows, the leading sample components follow noise more and more.
   Keep $n$ well above $D$ or use fewer, selected features before projecting.
-- **Trusting <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>.** Neighbourhood
-  graphs for <NoteLink to="spectral-clustering">spectral clustering</NoteLink>, <Gloss name="dbscan" /> and
-  HDBSCAN inherit the concentration of distances; their neighbours in high dimension can be nearly arbitrary.
+- **Trusting <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>.** Neighbourhood graphs for
+  <NoteLink to="spectral-clustering">spectral clustering</NoteLink>, <Gloss name="dbscan" /> and
+  <Gloss name="hdbscan" /> inherit the concentration of distances; their neighbours in high dimension can be nearly
+  arbitrary.

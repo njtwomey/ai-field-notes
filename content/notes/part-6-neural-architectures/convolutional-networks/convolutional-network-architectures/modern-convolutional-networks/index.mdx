@@ -123,10 +123,10 @@ a higher <NoteLink to="shape-and-texture-bias">shape bias</NoteLink>, and accura
 Masked autoencoding, which drives <NoteLink to="masked-image-modelling">masked image modelling</NoteLink> for
 transformers, did not transfer directly: a convolution slides over the masked regions. ConvNeXt V2 treats the visible
 pixels as a sparse set and uses sparse convolutions during pretraining (a fully convolutional masked autoencoder, FCMAE)
-<Cite id="woo2023convnextv2" />. It also adds global response normalisation (GRN), which scales each channel by its
-spatial $L_2$ norm divided by the mean of that norm over all channels, to counter channels that collapse to similar
-features during masked pretraining. The family spans 3.7 million parameters (Atto) to 650 million (Huge), which reached
-88.9% top-1 on ImageNet with public data only <Cite id="woo2023convnextv2" />.
+<Cite id="woo2023convnextv2" />. It also adds global response normalisation (<Gloss name="grn" />), which scales each
+channel by its spatial $L_2$ norm divided by the mean of that norm over all channels, to counter channels that collapse
+to similar features during masked pretraining. The family spans 3.7 million parameters (Atto) to 650 million (Huge),
+which reached 88.9% top-1 on ImageNet with public data only <Cite id="woo2023convnextv2" />.
 
 ### Scale
 

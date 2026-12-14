@@ -38,7 +38,7 @@ the first <NoteLink to="deep-state-space-models">deep state-space models</NoteLi
 layer</NoteLink> (S4) discretises the continuous system with a learned step. Because its coefficients are the same at
 every position, the layer is a <NoteLink to="wavenet-and-causal-convolution">causal convolution</NoteLink> with kernel
 $\bar K_k = \Cmat\bar\Amat^k\bar\Bmat$, trained by FFT and run as a recurrence at generation. Diagonal state matrices
-(S4D) make the kernel a sum of damped oscillations and replace S4's normal-plus-low-rank algorithm.
+(<Gloss name="s4d" />) make the kernel a sum of damped oscillations and replace S4's normal-plus-low-rank algorithm.
 
 **A scan instead of a kernel.** <NoteLink to="linear-recurrent-unit-and-s5">S5 and the linear recurrent unit</NoteLink>
 evaluate the diagonal recurrence directly with a <NoteLink to="parallel-scan" />. S5 shares one multi-input state

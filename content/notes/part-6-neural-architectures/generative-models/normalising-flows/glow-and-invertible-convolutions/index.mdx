@@ -108,7 +108,7 @@ beside $\svec \odot \hvec_b + \tvec$, as in <NoteLink to="normalising-flow">Real
 channels only and drops RealNVP's spatial checkerboard masks, since the $1 \times 1$ convolutions already decide which
 information lands in each half. The last convolution of each network starts at zero, so every coupling layer starts as
 the identity, which Kingma and Dhariwal found helps train very deep flows <Cite id="kingma2018" />. With $\svec = \ones$
-the layer is the additive coupling of NICE, which preserves volume <Cite id="dinh2015" />.
+the layer is the additive coupling of <Gloss name="nice" />, which preserves volume <Cite id="dinh2015" />.
 
 ### The multi-scale architecture
 

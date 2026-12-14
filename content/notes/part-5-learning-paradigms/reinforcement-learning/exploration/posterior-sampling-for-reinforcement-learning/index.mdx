@@ -181,8 +181,8 @@ exact posterior for scale, and its exploration is only as good as its spread in 
 - **A prior that reflects the problem.** The guarantees are averages over the prior. A prior that puts little mass on
   the true MDP slows learning: on RiverSwim, $\alpha_0 = 1$ spreads belief over jumps to every state.
 - **Episodes.** PSRL resamples at episode boundaries. Without natural episodes, the agent must choose when to resample.
-  UCRL2 starts a new episode whenever the count of some pair doubles <Cite id="jaksch2010" />, and posterior sampling
-  can resample on the same schedule.
+  <Gloss name="ucrl2" /> starts a new episode whenever the count of some pair doubles <Cite id="jaksch2010" />, and
+  posterior sampling can resample on the same schedule.
 - **A solvable sampled MDP.** Each episode needs the optimal policy of $\tilde M_k$. For a table this is a backward
   induction; for large models it is itself approximate.
 - **Stationarity.** The posterior assumes fixed transitions and rewards. Under drift it concentrates on a stale model.

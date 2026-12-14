@@ -52,9 +52,9 @@ To recover unbiased demand estimates, industrial pipelines apply censoring-aware
   $P(D_t^* \ge I_t)$ whenever stock-outs occur.
 - **Expectation-Maximization (EM) Imputation:** Iteratively imputing unobserved demand during stock-out intervals
   conditioned on store traffic, day-of-week seasonality, and peer-item velocities.
-- **Intermittent Demand Models:** For slow-moving SKUs where demand occurs sporadically with long zero-demand gaps,
-  Croston's decomposition models the inter-arrival time $p$ between non-zero demand events separately from the
-  transaction size $z$ <Cite id="croston1972" />.
+- **Intermittent Demand Models:** For slow-moving <Gloss name="sku" plural /> where demand occurs sporadically with long
+  zero-demand gaps, Croston's decomposition models the inter-arrival time $p$ between non-zero demand events separately
+  from the transaction size $z$ <Cite id="croston1972" />.
 
 ## Promotions
 

@@ -102,8 +102,8 @@ Efficient storage formats combine structural encodings with fast block compressi
 1. **Lightweight encodings:**
    - **Dictionary encoding:** Replaces repetitive strings and categorical variables with compact integer keys, storing
      an index table per page.
-   - **Bit-packing and Run-Length Encoding (RLE):** Collapses repeated sequences of identical values (such as boolean
-     masks or sparse indicator columns) into count-value pairs.
+   - **Bit-packing and <Gloss name="rle">Run-Length Encoding (RLE)</Gloss>:** Collapses repeated sequences of identical
+     values (such as boolean masks or sparse indicator columns) into count-value pairs.
 2. **Block compressors:**
    - **Snappy and LZ4:** Prioritize decompression speed (>1.5 GB/s per core) over maximum compression ratio. Highly
      recommended for real-time training pipelines where CPU decompression must not bottleneck data loaders.
@@ -122,7 +122,7 @@ An efficient training data pipeline orchestrates multiple asynchronous stages to
 | **3. Parallel Workers** | Multi-core CPU Workers | Decompress, decode (JPEG/Protobuf), apply transforms | Distribute worker processes across CPU cores to bypass Python GIL |
 | **4. Shuffle Buffer** | Worker Memory | Windowed local pseudo-randomization | Bounds RAM footprint while breaking short-range sample correlations |
 | **5. Batch Collation** | Host RAM | Stack samples into dense tensors | Collate into pinned page-locked host memory (`pin_memory()`) |
-| **6. Device Transfer** | PCIe Bus $\to$ Accelerator HBM | Asynchronous Direct Memory Access (DMA) | Non-blocking transfers overlapped with compute kernel execution |
+| **6. Device Transfer** | PCIe Bus $\to$ Accelerator <Gloss name="hbm" /> | Asynchronous Direct Memory Access (DMA) | Non-blocking transfers overlapped with compute kernel execution |
 
 ### Prefetching and parallel decoding
 

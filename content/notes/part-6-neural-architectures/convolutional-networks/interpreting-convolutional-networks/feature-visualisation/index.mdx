@@ -82,10 +82,11 @@ $$
 x_{t+1} = x_t + \eta \left( \nabla_x f(x_t) - \lambda\, \nabla_x R(x_t) \right),
 $$
 
-with step size $\eta > 0$. Many implementations divide the step by the root mean square of the gradient, so that
-$\eta$ is in units of pixel values whatever the scale of the unit. Simonyan, Vedaldi and Zisserman applied the method to
-the class scores of an ImageNet network, before the softmax, with $R(x) = \norm{x}^2$ <Cite id="simonyan2014" />. The
-score before the softmax is used because the softmax probability can rise by lowering the other classes' scores.
+with step size $\eta > 0$. Many implementations divide the step by the <Gloss name="rms">root mean square</Gloss> of the
+gradient, so that $\eta$ is in units of pixel values whatever the scale of the unit. Simonyan, Vedaldi and Zisserman
+applied the method to the class scores of an ImageNet network, before the softmax, with $R(x) = \norm{x}^2$
+<Cite id="simonyan2014" />. The score before the softmax is used because the softmax probability can rise by lowering
+the other classes' scores.
 
 Without a regulariser, the ascent produces high-frequency noise that excites the unit strongly and looks like nothing.
 These images are close relatives of <NoteLink to="adversarial-examples">adversarial examples</NoteLink>: small,

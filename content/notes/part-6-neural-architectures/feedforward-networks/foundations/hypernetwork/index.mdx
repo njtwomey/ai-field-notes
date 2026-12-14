@@ -69,8 +69,8 @@ a low-dimensional part of the target, such as per-unit scales and shifts $\hvec'
   for the embeddings of earlier tasks fixed while new tasks are learned, which protects old tasks from being overwritten
   <Cite id="vonoswald2020hypernetworks" />.
 - **Families of functions.** An <NoteLink to="implicit-neural-representation">implicit neural representation</NoteLink>
-  stores one signal per network. A hypernetwork that maps a code of a signal to the weights of a SIREN represents a
-  whole family of signals with one model <Cite id="sitzmann2020" />.
+  stores one signal per network. A hypernetwork that maps a code of a signal to the weights of a <Gloss name="siren" />
+  represents a whole family of signals with one model <Cite id="sitzmann2020" />.
 - **Meta-learning.** In <NoteLink to="meta-learning">meta-learning</NoteLink>, a hypernetwork can map a few examples of
   a new task to the weights of a model for it, replacing gradient steps at test time by one forward pass.
 - **Operators.** A <NoteLink to="deeponet">DeepONet</NoteLink> computes $\sum_k b_k(u)\,t_k(\yvec)$: its branch network

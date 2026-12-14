@@ -105,8 +105,8 @@ Ranking features by their standalone validation performance reveals two critical
 ## Pitfalls
 
 - **Confusing Baseline Underfitting with Data Quality:** Concluding that features have no signal when a linear baseline
-  achieves poor performance, missing that the true relationship is strongly non-linear (e.g., XOR patterns or radial
-  clusters). Always complement linear probes with shallow decision trees.
+  achieves poor performance, missing that the true relationship is strongly non-linear (e.g., <Gloss name="xor" />
+  patterns or radial clusters). Always complement linear probes with shallow decision trees.
 - **Evaluating Single-Feature Probes on Cross-Correlated Sets:** Discarding a feature because its univariate probe
   performed poorly, ignoring that the feature has massive predictive power when interacted with another feature (e.g.,
   latitude and longitude individually have low predictive correlation with real estate price, but jointly specify

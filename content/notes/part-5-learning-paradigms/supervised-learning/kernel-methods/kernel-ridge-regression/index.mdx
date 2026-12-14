@@ -143,9 +143,9 @@ $k(x_i, x_j)\,y_j/(1 + \lambda)$ from the other point.
 
 The shortcut makes <Gloss name="loo">leave-one-out cross-validation</Gloss> as cheap as one fit. Refitting $N$ times
 costs $O(N^4)$; the formula needs only the diagonal of $\Pmat$ and $\Pmat\yvec$, which come out of the same $O(N^3)$
-factorisation as $\alphavec$. Summing the squared leave-one-out residuals gives the predicted residual sum of squares
-(PRESS) <Cite id="allen1974" />, and a sweep over $\lambda$ costs one eigendecomposition of $\Kmat$, after which every
-$\lambda$ is $O(N^2)$. Replacing each $H_{ii}$ by the average $\trace\Hmat/N$ gives
+factorisation as $\alphavec$. Summing the squared leave-one-out residuals gives the <Gloss name="press">predicted
+residual sum of squares (PRESS)</Gloss> <Cite id="allen1974" />, and a sweep over $\lambda$ costs one eigendecomposition
+of $\Kmat$, after which every $\lambda$ is $O(N^2)$. Replacing each $H_{ii}$ by the average $\trace\Hmat/N$ gives
 <NoteLink to="generalised-cross-validation">generalised cross-validation</NoteLink> <Cite id="golub1979" />.
 
 <LooShortcut />

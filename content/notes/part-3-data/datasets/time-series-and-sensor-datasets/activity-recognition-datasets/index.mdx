@@ -14,16 +14,17 @@ updated: 2026-10-12
 <Definition>
 **Activity recognition and wearable datasets** are multi-channel sensor benchmark collections capturing continuous
 body-worn inertial measurements—including triaxial accelerometers ($a_x, a_y, a_z$), gyroscopes
-($\omega_x, \omega_y, \omega_z$), magnetometers, and photoplethysmography (PPG) vitals—paired with annotated human
-physical activity classes. They benchmark ambulatory gait classification, posture transitions, sports analytics, and
-free-living daily activity tracking across varying body placements and sensor sampling
-rates <Cite id="anguita2013, reiss2012pamap2, bulling2014" />.
+($\omega_x, \omega_y, \omega_z$), magnetometers, and <Gloss name="ppg">photoplethysmography (PPG)</Gloss> vitals—paired
+with annotated human physical activity classes. They benchmark ambulatory gait classification, posture transitions,
+sports analytics, and free-living daily activity tracking across varying body placements and sensor sampling rates
+<Cite id="anguita2013, reiss2012pamap2, bulling2014" />.
 </Definition>
 
-<NoteLink to="wearable-sensor-data">Human Activity Recognition</NoteLink> (HAR) models must separate dynamic user motion
-from static gravitational acceleration vectors ($1g \approx 9.81\text{ m/s}^2$). Because human biomechanics vary across
-body builds, ages, and gait styles, evaluation mandates strict leave-one-subject-out (LOSO) cross-validation to test
-cross-person generalization rather than random sample shuffling <Cite id="chan2024capture24" />.
+<NoteLink to="wearable-sensor-data">Human Activity Recognition</NoteLink> (<Gloss name="har" />) models must separate
+dynamic user motion from static gravitational acceleration vectors ($1g \approx 9.81\text{ m/s}^2$). Because human
+biomechanics vary across body builds, ages, and gait styles, evaluation mandates strict leave-one-subject-out (LOSO)
+cross-validation to test cross-person generalization rather than random sample shuffling
+<Cite id="chan2024capture24" />.
 
 ---
 
@@ -38,7 +39,8 @@ challenges:
    between dominant wrist, waist, chest, ankle, or pocket locations (PAMAP2, Opportunity).
 3. **Laboratory Scripting vs Unconstrained Free Living**: Comparing clean laboratory protocols (where subjects perform
    activities on command in fixed order) against unscripted natural 24-hour free-living environments where activity
-   transitions are continuous and rare (Capture-24, SPHERE) <Cite id="chan2024capture24, twomey2016sphere" />.
+   transitions are continuous and rare (Capture-24, <Gloss name="sphere" />)
+   <Cite id="chan2024capture24, twomey2016sphere" />.
 4. **Primary Evaluation Metrics**: **Macro F1-score**, per-class sensitivity, and Leave-One-Subject-Out (LOSO)
    cross-validation accuracy.
 
@@ -50,7 +52,7 @@ challenges:
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **UCI HAR** | Waist (Samsung Galaxy S2 smartphone) | 30 subjects | 50 Hz | 6 basic activities (walking, stairs, sitting) | Anguita et al. <Cite id="anguita2013" /> |
 | **WISDM** | Pocket (Smartphone) / Wrist (Smartwatch) | 36 / 51 subjects | 20 Hz | 6 basic to 18 complex activities | Kwapisz et al. (2011) / Weiss et al. |
-| **PAMAP2** | 3 IMUs (wrist, chest, ankle) + Heart Rate | 9 subjects | 100 Hz (IMU) / 9 Hz (HR) | 18 domestic, work, and sports activities | Reiss & Stricker <Cite id="reiss2012pamap2" /> |
+| **PAMAP2** | 3 <Gloss name="imu" plural /> (wrist, chest, ankle) + Heart Rate | 9 subjects | 100 Hz (IMU) / 9 Hz (HR) | 18 domestic, work, and sports activities | Reiss & Stricker <Cite id="reiss2012pamap2" /> |
 | **Opportunity** | 72 ambient & wearable body sensors | 4 subjects | 30 Hz | Morning routine: gesture and kitchen manipulation | Chavarriaga et al. (2013) |
 | **SPHERE** | Wrist wearable + ambient smart home video | 100+ homes | Multi-modal | Free-living <NoteLink to="smart-home-activity-discovery">activities of daily living</NoteLink> in homes | Twomey et al. <Cite id="twomey2016sphere" /> |
 | **Capture-24** | Dominant wrist (Axivity AX3) | 151 participants | 100 Hz | 24-hour unscripted free living with wearable camera | Chan et al. <Cite id="chan2024capture24" /> |

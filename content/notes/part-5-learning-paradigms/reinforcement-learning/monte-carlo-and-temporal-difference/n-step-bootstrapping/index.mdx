@@ -142,10 +142,10 @@ Multi-step returns are standard in deep <Gloss name="rl">reinforcement learning<
   training than $n = 1$ or $n = 5$ <Cite id="hessel2018" />. <NoteLink to="deep-q-network-improvements">Deep Q-network
   improvements</NoteLink> describes the other components. These agents ignore the off-policy correction for the $n - 1$
   intermediate actions, which is a bias that a small $n$ keeps small.
-- **Actor-critic agents.** A3C computes $n$-step returns over short rollout segments, bootstrapping from the critic at
-  the end of each segment <Cite id="mnih2016" />. <NoteLink to="generalised-advantage-estimation">Generalised advantage
-  estimation</NoteLink> replaces the single $n$ by an exponential average over all $n$ within the segment
-  <Cite id="schulman2016" />.
+- **Actor-critic agents.** <Gloss name="a3c" /> computes $n$-step returns over short rollout segments, bootstrapping
+  from the critic at the end of each segment <Cite id="mnih2016" />.
+  <NoteLink to="generalised-advantage-estimation">Generalised advantage estimation</NoteLink> replaces the single $n$ by
+  an exponential average over all $n$ within the segment <Cite id="schulman2016" />.
 - **Choice between $n$ and $\lambda$.** An exponential average of all $n$-step returns is the $\lambda$-return of
   <NoteLink to="eligibility-traces">eligibility traces</NoteLink>. It needs no buffer of length $n$ when computed with
   traces. On the random walk its best error, 0.255 with true online TD($\lambda$), is slightly below the best $n$-step

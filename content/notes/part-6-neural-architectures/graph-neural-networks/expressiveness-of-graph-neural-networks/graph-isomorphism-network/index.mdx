@@ -139,10 +139,10 @@ to $K$. Summing instead of averaging over nodes keeps the readout injective on m
 Xu et al. compare GIN-$\epsilon$, which learns $\epsilon$, with GIN-0, which fixes $\epsilon = 0$. Both fit the training
 sets equally well, and GIN-0 generalised slightly better on their graph classification benchmarks <Cite id="xu2019" />.
 Their configuration, five layers counting the input layer, two-layer MLPs, <NoteLink to="batch-normalisation">batch
-normalisation</NoteLink> and 64 hidden units <Cite id="xu2019" />, became the standard one. GINE extends the layer to
-edge features by adding an embedding of each edge's features to the neighbour's vector before the sum
-<Cite id="hu2020pretraining" />. In 2024 to 2026, GIN and GINE remain standard baselines on molecular benchmarks, and
-GINE is one of the local message passing modules inside <NoteLink to="graph-transformer">GPS graph
+normalisation</NoteLink> and 64 hidden units <Cite id="xu2019" />, became the standard one. <Gloss name="gine" />
+extends the layer to edge features by adding an embedding of each edge's features to the neighbour's vector before the
+sum <Cite id="hu2020pretraining" />. In 2024 to 2026, GIN and GINE remain standard baselines on molecular benchmarks,
+and GINE is one of the local message passing modules inside <NoteLink to="graph-transformer">GPS graph
 transformers</NoteLink> <Cite id="rampasek2022gps" />.
 
 ## Worked example

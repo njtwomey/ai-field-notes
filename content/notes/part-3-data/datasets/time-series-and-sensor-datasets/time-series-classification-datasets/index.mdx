@@ -17,8 +17,8 @@ or multi-channel matrices $\mathbf{X} \in \mathbb{R}^{D \times T}$ with categori
 $Y \in \{1, \dots, K\}$. Anchored by the curated <Gloss name="ucr-archive" /> and UEA repositories, they formalize
 algorithmic evaluation across 1-Nearest-Neighbor <Gloss name="dtw">Dynamic Time Warping</Gloss> (1-NN DTW),
 <NoteLink to="shapelet-transform">shapelet transforms</NoteLink>, bag-of-patterns dictionaries, ensemble methods
-(HIVE-COTE), and deep <NoteLink to="convolutional-networks">convolutional networks</NoteLink> (InceptionTime)
-<Cite id="dau2019, bagnall2017, bagnall2018uea" />.
+(<Gloss name="hive-cote" />), and deep <NoteLink to="convolutional-networks">convolutional networks</NoteLink>
+(InceptionTime) <Cite id="dau2019, bagnall2017, bagnall2018uea" />.
 </Definition>
 
 Temporal sequence classification presents unique challenges distinct from static tabular or
@@ -40,8 +40,9 @@ Time-series classification benchmarks evaluate distinct algorithmic representati
    whose presence or absence dictates class membership.
 3. **Frequency & Dictionary Representations**: Discretizing continuous trajectories via <Gloss name="sax">Symbolic
    Aggregate ApproxiMation (SAX)</Gloss> and Bag-of-SFA-Symbols (BOSS) to evaluate word-frequency histograms.
-4. **Multivariate Inter-Channel Dependencies**: In UEA datasets, capturing synchronized cross-channel covariances across
-   triaxial accelerometers or multi-lead <Gloss name="ecg" /> sensors <Cite id="bagnall2018uea" />.
+4. **Multivariate Inter-Channel Dependencies**: In <Gloss name="uea-archive" /> datasets, capturing synchronized
+   cross-channel covariances across triaxial accelerometers or multi-lead <Gloss name="ecg" /> sensors
+   <Cite id="bagnall2018uea" />.
 
 ---
 
@@ -72,8 +73,8 @@ Curated by Eamonn Keogh and colleagues at UC Riverside, expanded to 128 datasets
     *Herring*).
   - *Sensor & Smart Meter Readings*: Telemetry, acoustic sensors, smart grid power consumption (e.g. *FordA*,
     *ElectricDevices*).
-  - *Motion & Physiological Signals*: Electrocardiograms, motion tracking, photoplethysmography (e.g. *ECG200*,
-    *GunPoint*).
+  - *Motion & Physiological Signals*: Electrocardiograms, motion tracking,
+    <Gloss name="ppg">photoplethysmography</Gloss> (e.g. *ECG200*, *GunPoint*).
 - **Standard Protocol**: Predefined, immutable train and test splits to ensure exact reproducibility across competing
   publications.
 

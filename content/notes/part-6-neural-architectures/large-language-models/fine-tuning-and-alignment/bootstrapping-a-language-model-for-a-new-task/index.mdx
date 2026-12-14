@@ -139,7 +139,7 @@ $\Bmat \in \reals^{d_{\text{out}} \times r}$ and $\Amat \in \reals^{r \times d_{
 | Rank $r$ | 16 | With adapters on all layers, rank had no clear effect on final performance <Cite id="dettmers2023" />; the dataset is small |
 | Scale $\alpha$ | 32 | The scaling $\alpha/r$ multiplies the update; $\alpha = 32$ follows <Cite id="schulman2025lora" /> |
 | Adapter <NoteLink to="dropout">dropout</NoteLink> | 0.05 | Helped at 7 and 13 billion parameters <Cite id="dettmers2023" /> |
-| <Gloss name="learning-rate">Learning rate</Gloss> | $1 \times 10^{-4}$, swept over $\{5 \times 10^{-5}, 10^{-4}, 2 \times 10^{-4}\}$ | About 10 times the full fine-tuning rate <Cite id="schulman2025lora" />; the TRL fine-tuning library suggests about $10^{-4}$ for adapters <Cite id="vonwerra2020" />; QLoRA used $2 \times 10^{-4}$ at 7B <Cite id="dettmers2023" /> |
+| <Gloss name="learning-rate">Learning rate</Gloss> | $1 \times 10^{-4}$, swept over $\{5 \times 10^{-5}, 10^{-4}, 2 \times 10^{-4}\}$ | About 10 times the full fine-tuning rate <Cite id="schulman2025lora" />; the <Gloss name="trl" /> fine-tuning library suggests about $10^{-4}$ for adapters <Cite id="vonwerra2020" />; QLoRA used $2 \times 10^{-4}$ at 7B <Cite id="dettmers2023" /> |
 | Schedule | linear decay, warm-up over the first 3% of steps | Warm-up avoids large first steps from an untuned optimiser state |
 | Effective batch | 16 sequences: 8 per micro-batch, 2 accumulation steps | QLoRA used 16 at 7B <Cite id="dettmers2023" />; low-rank adapters lose more than full fine-tuning at large batch sizes <Cite id="schulman2025lora" /> |
 | Epochs | 3, keeping the checkpoint with the best development EM | Each epoch has $4{,}000 / 16 = 250$ steps, 750 in total; the development set is scored every 50 steps |
@@ -257,10 +257,10 @@ length. A record has a fixed structure, so its length should not grow; growth me
 ### Step 7: deploy
 
 **Merge, then quantise.** The adapter is folded into the weights, $\Wmat = \Wmat_0 + \tfrac{\alpha}{r}\Bmat\Amat$, in
-bfloat16. The merged model can be served at 16 bits (16 GB) or <NoteLink to="model-quantisation">quantised</NoteLink>
-to 4 bits with AWQ or GPTQ (about 5 GB) <Cite id="lin2024" /> <Cite id="frantar2023" />. Merging into weights that are
-already quantised would round the update to the quantisation grid, so the order is merge, then quantise. The test set
-is scored again after each step.
+bfloat16. The merged model can be served at 16 bits (16 GB) or <NoteLink to="model-quantisation">quantised</NoteLink> to
+4 bits with <Gloss name="awq" /> or <Gloss name="gptq" /> (about 5 GB) <Cite id="lin2024" /> <Cite id="frantar2023" />.
+Merging into weights that are already quantised would round the update to the quantisation grid, so the order is merge,
+then quantise. The test set is scored again after each step.
 
 **Serve.** vLLM serves the model with outputs constrained to the JSON schema, and can serve the unmerged adapter
 alongside others on one base model <Cite id="vllm2023" />. The <Gloss name="kv-cache" /> of one token holds a key and a

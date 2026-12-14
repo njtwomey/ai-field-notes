@@ -73,8 +73,8 @@ $$
 - $\operatorname{SSM}_{\text{shift}}$ has a shift matrix as state matrix, so its state holds the last few inputs and
   the layer is a short convolution over $\kvec$. It lets the product with $\vvec_t$ see the key of the previous
   tokens.
-- $\operatorname{SSM}_{\text{diag}}$ is a diagonal state space (S4D), a long convolution that accumulates the products
-  over the whole sequence.
+- $\operatorname{SSM}_{\text{diag}}$ is a diagonal state space (<Gloss name="s4d" />), a long convolution that
+  accumulates the products over the whole sequence.
 - The final product with $\qvec_t$ reads the accumulated memory, as a query reads keys and values in
   <NoteLink to="linear-attention">linear attention</NoteLink>.
 

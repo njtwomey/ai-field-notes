@@ -55,7 +55,7 @@ Detection and segmentation benchmarks formalize several distinct spatial reasoni
 | **Pascal VOC 2012** | Detection & Semantic Seg. | 11,530 images / 27,450 objects | 20 | Bounding boxes, polygon masks | Everingham et al. <Cite id="everingham2010" /> |
 | **MS COCO** | Detection, Instance & Panoptic | 330k images / 1.5M object instances | 80 things, 91 stuff | Boxes, polygon instance masks, keypoints, captions | Lin et al. <Cite id="lin2014" /> |
 | **Cityscapes** | Urban Driving Scene Parsing | 5,000 finely annotated + 20k coarse | 30 (19 benchmarked) | Dense pixel-level semantic and instance masks | Cordts et al. <Cite id="cordts2016" /> |
-| **ADE20K** | Complex Scene Parsing | 25,000 images | 150 semantic concepts | Dense panoptic segmentations (open vocab) | Zhou et al. (2017) |
+| **<Gloss name="ade20k" />** | Complex Scene Parsing | 25,000 images | 150 semantic concepts | Dense panoptic segmentations (open vocab) | Zhou et al. (2017) |
 | **LVIS (Large Vocabulary)** | Long-Tailed Instance Seg. | 164k images / 2M instance masks | 1,203 categories | High-quality cross-validated boundary masks | Gupta et al. (2019) |
 | **Open Images V7** | Detection, Segmentation, Rel. | 9M images / 16M bounding boxes | 600 box / 300 mask classes | Bounding boxes, segmentation masks, relationship graphs | Kuznetsova et al. (2020) |
 | **SA-1B (Segment Anything)** | Foundation Model Promptable Seg. | 11M images / 1.1B masks | Class-agnostic masks | High-resolution automatic segmentation masks | Kirillov et al. (2023) |
@@ -82,7 +82,7 @@ community from isolated, canonical object portraits to complex everyday scenes:
   natural background interaction.
 - **Strict Metric Standard**: Introduced $\text{mAP}@[.50:.05:.95]$, averaging mAP across 10 IoU thresholds from $0.50$
   to $0.95$ in steps of $0.05$. This penalized loose bounding boxes and forced algorithms (<Gloss name="r-cnn">Faster
-  R-CNN</Gloss>, Mask R-CNN, DETR) to predict precise object boundaries.
+  R-CNN</Gloss>, Mask R-CNN, <Gloss name="detr" />) to predict precise object boundaries.
 - **Extensions**: Extended to panoptic segmentation (COCO-Panoptic), dense human keypoints (COCO-Keypoints), and dense
   captions.
 

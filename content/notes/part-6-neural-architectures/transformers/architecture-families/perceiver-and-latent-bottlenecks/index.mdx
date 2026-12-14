@@ -57,9 +57,9 @@ $$
 \qquad \Zmat' = \Zmat + \Amat \Xmat \Wmat_V ,
 $$
 
-with the softmax taken along each row, followed by a feed-forward layer with a residual connection, as in any
-transformer block. Row $i$ of $\Amat$ holds latent $i$'s weights over the $N$ inputs. The output $\Zmat'$ has $M$ rows
-whatever $N$ is.
+with the softmax taken along each row, followed by a <Gloss name="ffn">feed-forward layer</Gloss> with a residual
+connection, as in any transformer block. Row $i$ of $\Amat$ holds latent $i$'s weights over the $N$ inputs. The output
+$\Zmat'$ has $M$ rows whatever $N$ is.
 
 ### Cost
 

@@ -48,7 +48,7 @@ $$
 \text{SNR}_{\text{target}} = 10 \log_{10}\left( \frac{P_{\text{speech}}}{\alpha^2 P_{\text{noise}}} \right)
 $$
 
-where signal powers are computed as root-mean-square (RMS) energies:
+where signal powers are computed as <Gloss name="rms">root-mean-square (RMS)</Gloss> energies:
 
 $$
 \alpha = \sqrt{\frac{P_{\text{speech}}}{P_{\text{noise}}}} \cdot 10^{-\text{SNR}_{\text{target}} / 20}
@@ -68,8 +68,8 @@ Sound produced in an enclosed space propagates along direct line-of-sight paths 
 ceilings, and floors. This phenomenon—**reverberation**—smears acoustic energy forward in time, blurring phoneme
 boundaries and degrading <Gloss name="asr" /> accuracy.
 
-Reverberation is modeled mathematically as the discrete convolution of clean anechoic audio $x[n]$ with a **Room Impulse
-Response (RIR)** $h[n]$:
+Reverberation is modeled mathematically as the discrete convolution of clean anechoic audio $x[n]$ with a
+**<Gloss name="rir">Room Impulse Response (RIR)</Gloss>** $h[n]$:
 
 $$
 x_{\text{reverb}}[n] = (x * h)[n] = \sum_{k=0}^{L-1} x[n - k] h[k]
@@ -115,8 +115,8 @@ degradations:
 - **Bandwidth limiting:** Applying brickwall low-pass filters at 3.4 kHz to emulate legacy telephony channels (G.711
   $\mu$-law codec).
 - **Perceptual codec recompression:** Dynamically encoding and decoding training audio through lossy codecs (MP3, Opus,
-  AAC) at varying bitrates ($16\text{--}64\text{ kbps}$), exposing models to psychoacoustic quantization noise and MDCT
-  frame smearing.
+  AAC) at varying bitrates ($16\text{--}64\text{ kbps}$), exposing models to psychoacoustic quantization noise and
+  <Gloss name="mdct" /> frame smearing.
 - **Random equalization (Frequency masking):** Applying multi-band parametric equalizers that randomly boost or
   attenuate arbitrary frequency octaves by $\pm 6\text{ dB}$, preventing models from overfitting to specific microphone
   <NoteLink to="frequency-response">frequency response</NoteLink> curves.

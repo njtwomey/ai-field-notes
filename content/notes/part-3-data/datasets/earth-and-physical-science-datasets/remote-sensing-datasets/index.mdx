@@ -13,9 +13,9 @@ updated: 2026-10-12
 
 <Definition>
 **Remote-sensing and geospatial datasets** are georeferenced collections of satellite, aerial, and synthetic aperture
-radar (SAR) imagery—paired with categorical land-cover classes, vector GIS polygons (building footprints, road
-networks), or oriented bounding boxes—used to train <NoteLink to="computer-vision">computer vision</NoteLink> models for
-planetary-scale Earth observation.
+radar (SAR) imagery—paired with categorical land-cover classes, vector GIS polygons (building
+footprints, road networks), or oriented bounding boxes—used to train <NoteLink to="computer-vision">computer
+vision</NoteLink> models for planetary-scale Earth observation.
 </Definition>
 
 ## What these datasets measure
@@ -27,12 +27,12 @@ conventional photographic computer vision:
   reflectance signatures to ecological and anthropogenic terrain types (e.g., permanent crops, broadleaf forests, urban
   built environments, inland water bodies).
 - **Multispectral & Hyperspectral Bands:** Images extending far beyond red-green-blue (RGB) to include Red Edge,
-  Near-Infrared (NIR), and Short-Wave Infrared (SWIR) wavelengths at varying spatial resolutions ($10\text{ m}$,
-  $20\text{ m}$, $60\text{ m}$ per pixel), enabling direct computation of biophysical indices such as the Normalized
-  Difference Vegetation Index (NDVI).
+  <Gloss name="nir">Near-Infrared (NIR)</Gloss>, and <Gloss name="swir">Short-Wave Infrared (SWIR)</Gloss> wavelengths
+  at varying spatial resolutions ($10\text{ m}$, $20\text{ m}$, $60\text{ m}$ per pixel), enabling direct computation of
+  biophysical indices such as the Normalized Difference Vegetation Index (<Gloss name="ndvi" />).
 - **Sub-Meter Structural Extraction:** Very high resolution (VHR) aerial and commercial satellite imagery
-  ($0.3\text{--}0.5\text{ m}$ Ground Sample Distance [GSD]) evaluating polygon instance segmentation of complex building
-  footprints and topological graph extraction of road centerlines.
+  ($0.3\text{--}0.5\text{ m}$ Ground Sample Distance [<Gloss name="gsd" />]) evaluating polygon instance segmentation of
+  complex building footprints and topological graph extraction of road centerlines.
 - **Overhead <NoteLink to="object-detection">Object Detection</NoteLink>:** Detecting small, arbitrary-oriented target
   objects (vehicles, shipping containers, marine vessels, aircraft) viewed from nadir and off-nadir angles across vast
   spatial extents.

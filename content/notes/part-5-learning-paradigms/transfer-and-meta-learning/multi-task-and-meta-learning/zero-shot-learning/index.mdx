@@ -59,7 +59,7 @@ $$
 F(\xvec, \svec_c) = \theta(\xvec)\transpose \Wmat \, \svec_c ,
 $$
 where $\theta(\xvec) \in \reals^D$ is a feature vector of the input and $\Wmat \in \reals^{D \times m}$ is learnt on the
-seen classes. ALE trains $\Wmat$ with a ranking loss that puts the true class above the others
+seen classes. <Gloss name="ale" /> trains $\Wmat$ with a ranking loss that puts the true class above the others
 <Cite id="akata2016ale" />. DeViSE takes $\svec_c$ to be word embeddings of the class names, learnt from text alone, and
 trains a linear map from image features into that space with a hinge ranking loss <Cite id="frome2013devise" />. ESZSL
 uses a squared loss with two ridge penalties, which gives $\Wmat$ in closed form <Cite id="romeraparedes2015eszsl" />.

@@ -42,8 +42,8 @@ The Open Geospatial Consortium (OGC) Simple Features Access standard formalizes 
 ### Storage Formats
 
 Vector geometries are serialized in structured exchange standards:
-- **GeoJSON**: Text-based <Gloss name="json" /> serialization based on WGS84 coordinates. Human-readable but inefficient
-  for large datasets ($> 100\text{ MB}$).
+- **GeoJSON**: Text-based <Gloss name="json" /> serialization based on <Gloss name="wgs84" /> coordinates.
+  Human-readable but inefficient for large datasets ($> 100\text{ MB}$).
 - **Shapefile (ESRI)**: Legacy multi-file format (`.shp`, `.shx`, `.dbf`, `.prj`) limited to $2\text{ GB}$ file sizes,
   10-character field names, and no native datetime types.
 - **GeoPackage (`.gpkg`)**: Modern open SQLite-based container supporting <NoteLink to="spatial-features">spatial
@@ -67,9 +67,9 @@ $$
 \begin{pmatrix} x \\ y \end{pmatrix} = \begin{pmatrix} x_0 \\ y_0 \end{pmatrix} + \begin{pmatrix} a_{11} & a_{12} \\ a_{21} & a_{22} \end{pmatrix} \begin{pmatrix} c \\ r \end{pmatrix}
 $$
 
-where $(x_0, y_0)$ is the upper-left corner coordinate, $a_{11} = \Delta x$ is the pixel width (Ground Sampling
-Distance, GSD), $a_{22} = -\Delta y$ is the negative pixel height, and $a_{12}, a_{21}$ specify rotational shear
-(typically zero for north-up rasters).
+where $(x_0, y_0)$ is the upper-left corner coordinate, $a_{11} = \Delta x$ is the pixel width (<Gloss name="gsd">Ground
+Sampling Distance</Gloss>, GSD), $a_{22} = -\Delta y$ is the negative pixel height, and $a_{12}, a_{21}$ specify
+rotational shear (typically zero for north-up rasters).
 
 ### Cloud-Optimized GeoTIFF (COG)
 
@@ -153,6 +153,6 @@ polygon $A$:
 2. **Topological Invalidity in Union Operations**: Geometric operations (dissolves, buffers, difference) on
    floating-point coordinate boundaries often produce microscopic sliver polygons and self-intersecting bowtie rings
    that cause spatial joins to crash or drop records.
-3. **Unprojected Planar Area Calculations**: Executing polygon area calculations (`ST_Area`) on unprojected EPSG:4326
-   geometries computes area in meaningless square degrees $(\Delta^\circ)^2$ rather than square meters, skewing density
-   calculations by up to $100\%$ depending on latitude.
+3. **Unprojected Planar Area Calculations**: Executing polygon area calculations (`ST_Area`) on unprojected
+   <Gloss name="epsg" />:4326 geometries computes area in meaningless square degrees $(\Delta^\circ)^2$ rather than
+   square meters, skewing density calculations by up to $100\%$ depending on latitude.

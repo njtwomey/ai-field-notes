@@ -64,9 +64,9 @@ Q(\betavec) = \sum_{i=1}^h r_{(i)}^2(\betavec), \qquad r_{(1)}^2 \le r_{(2)}^2 \
 $$
 
 the sum of the $h$ smallest squared residuals. Equivalently it chooses the subset $H$ of $h$ points whose least-squares
-fit has the smallest residual sum of squares. It converges at the usual rate $n^{-1/2}$, but with $h \approx n/2$ its
-efficiency at Gaussian errors is only about 7% <Cite id="rousseeuw1987robust" />. Larger $h$ trades breakdown for
-efficiency: $h = 0.75n$ gives a 25% breakdown point and a higher efficiency.
+fit has the smallest <Gloss name="rss">residual sum of squares</Gloss>. It converges at the usual rate $n^{-1/2}$, but
+with $h \approx n/2$ its efficiency at Gaussian errors is only about 7% <Cite id="rousseeuw1987robust" />. Larger $h$
+trades breakdown for efficiency: $h = 0.75n$ gives a 25% breakdown point and a higher efficiency.
 
 ### Computing least trimmed squares: concentration steps
 

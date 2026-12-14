@@ -148,9 +148,9 @@ weight decay they become the templates, false alarms included, as the derivation
   each a convolution, <NoteLink to="batch-normalisation">batch normalisation</NoteLink> and a <Gloss name="relu" />,
   followed by global average pooling, was a strong baseline on the UCR archive <Cite id="wang2016fcn" />. InceptionTime
   ensembles five networks whose blocks run kernels of lengths 10, 20 and 40 in parallel <Cite id="ismailfawaz2020" />.
-  ROCKET skips training of the convolutions altogether: it applies 10,000 random kernels with random lengths and
-  dilations, keeps two numbers per kernel, the maximum and the proportion of positive outputs, and fits a linear
-  classifier on them <Cite id="dempster2020" />. See <NoteLink to="time-series-classification">time-series
+  <Gloss name="rocket" /> skips training of the convolutions altogether: it applies 10,000 random kernels with random
+  lengths and dilations, keeps two numbers per kernel, the maximum and the proportion of positive outputs, and fits a
+  linear classifier on them <Cite id="dempster2020" />. See <NoteLink to="time-series-classification">time-series
   classification</NoteLink>.
 - **Medical signals.** A deep one-dimensional network trained on 91,232 single-lead ECGs from 53,549 patients
   classified 12 rhythm classes with an average F1 score above that of the average cardiologist on a test set labelled

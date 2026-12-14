@@ -54,12 +54,13 @@ next-word prediction.
 
 ## Attention over history for a target item
 
-A different use of attention conditions the user representation on the candidate being scored. Alibaba's Deep Interest
-Network (DIN) weights each past behaviour by its relevance to the candidate ad, so a user with diverse interests gets a
-different vector for each candidate <Cite id="zhou2018din" />. DIEN adds a recurrent layer that models how interests
-evolve before applying the attention <Cite id="zhou2019dien" />. Related models include DSIN, which splits behaviour
-into sessions and attends across them; <Gloss name="stamp" />, which balances the last click against a longer-term
-memory; and SR-GNN, which models each session as a graph of item transitions.
+A different use of attention conditions the user representation on the candidate being scored. Alibaba's
+<Gloss name="din">Deep Interest Network (DIN)</Gloss> weights each past behaviour by its relevance to the candidate ad,
+so a user with diverse interests gets a different vector for each candidate <Cite id="zhou2018din" />. DIEN adds a
+recurrent layer that models how interests evolve before applying the attention <Cite id="zhou2019dien" />. Related
+models include DSIN, which splits behaviour into sessions and attends across them; <Gloss name="stamp" />, which
+balances the last click against a longer-term memory; and SR-GNN, which models each session as a graph of item
+transitions.
 
 ## Session cold start
 

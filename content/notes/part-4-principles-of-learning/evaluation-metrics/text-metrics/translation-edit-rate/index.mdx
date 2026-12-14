@@ -28,11 +28,11 @@ Word order differs legitimately between translations. <NoteLink to="word-and-cha
 rate</NoteLink> counts a moved phrase of $k$ words as up to $2k$ edits, a deletion and an insertion per word. TER
 charges one edit for the whole block, which matches how a human post-editor would fix it.
 
-Allowing arbitrary shifts makes finding the true minimum edit sequence NP-hard. TER therefore uses a greedy search:
-it repeatedly applies the shift that most reduces the Levenshtein distance of the remaining alignment, under
-constraints (the shifted words must match the reference at the destination and must not already be correctly
-aligned), then counts the remaining edits by dynamic programming <Cite id="snover2006" />. The result is an upper
-bound on the true minimum, and in practice close to it.
+Allowing arbitrary shifts makes finding the true minimum edit sequence <Gloss name="np">NP-hard</Gloss>. TER therefore
+uses a greedy search: it repeatedly applies the shift that most reduces the Levenshtein distance of the remaining
+alignment, under constraints (the shifted words must match the reference at the destination and must not already be
+correctly aligned), then counts the remaining edits by dynamic programming <Cite id="snover2006" />. The result is an
+upper bound on the true minimum, and in practice close to it.
 
 ## Worked example
 

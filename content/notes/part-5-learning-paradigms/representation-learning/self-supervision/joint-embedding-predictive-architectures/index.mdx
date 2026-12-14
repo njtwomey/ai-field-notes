@@ -218,8 +218,8 @@ first step.
   a decoder that reconstructs images; a JEPA has nothing to look at.
 - **Against view-invariance methods.** I-JEPA is competitive with DINO and iBOT on semantic tasks, which they win with
   hand-made augmentations: iBOT ViT-L/16 reaches 81.0% and DINO ViT-B/8 80.1% in the same table. It is better on
-  low-level tasks, where those augmentations remove the information: predicting object distances on CLEVR, I-JEPA
-  reached 72.4%, against 53.4% for DINO and 62.8% for iBOT <Cite id="assran2023" />.
+  low-level tasks, where those augmentations remove the information: predicting object distances on
+  <Gloss name="clevr" />, I-JEPA reached 72.4%, against 53.4% for DINO and 62.8% for iBOT <Cite id="assran2023" />.
 - **Relation to data2vec and iBOT.** data2vec predicts a moving-average teacher's features at masked positions, from an
   input with mask tokens, and averages the teacher's top layers into the target <Cite id="baevski2022" />. iBOT predicts
   the teacher's distribution over prototypes at masked patches <Cite id="zhou2022" />. All three predict a teacher's

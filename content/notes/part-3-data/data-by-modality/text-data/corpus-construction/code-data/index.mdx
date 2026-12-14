@@ -113,9 +113,9 @@ generated files.
 ## Pitfalls
 
 - **Evaluation <NoteLink to="benchmark-contamination">benchmark contamination</NoteLink>:** Prevalent coding benchmarks
-  like HumanEval and MBPP test standard algorithm prompts <Cite id="chen2021" />. Canonical test solutions uploaded to
-  public GitHub repositories leak directly into training sets, rendering reported pass@$k$ metrics invalid unless
-  decontaminated via strict $n$-gram or AST filtering.
+  like HumanEval and <Gloss name="mbpp" /> test standard algorithm prompts <Cite id="chen2021" />. Canonical test
+  solutions uploaded to public GitHub repositories leak directly into training sets, rendering reported pass@$k$ metrics
+  invalid unless decontaminated via strict $n$-gram or AST filtering.
 - **Stripping comments and docstrings:** Removing inline comments and docstrings destroys the alignment between natural
   language intent and implementation logic, which models rely on to perform text-to-code synthesis.
 - **Failing to pin repository states:** Scraping git repositories at active default branches (`main` or `master`)

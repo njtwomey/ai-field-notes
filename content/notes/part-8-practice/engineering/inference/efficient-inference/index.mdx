@@ -29,7 +29,8 @@ the standard means to these savings.
 
 **Store numbers in fewer bits.** <NoteLink to="model-quantisation" /> represents weights and activations as $b$-bit
 integers with a real scale and a zero-point. Each bit removed doubles the rounding step. Eight-bit integers rarely cost
-accuracy; four bits need finer-grained scales or error-correcting methods such as GPTQ <Cite id="nagel2021" />.
+accuracy; four bits need finer-grained scales or error-correcting methods such as <Gloss name="gptq" />
+<Cite id="nagel2021" />.
 
 **Remove weights.** <NoteLink to="pruning-and-sparsity" /> sets a fraction of a trained network's weights to zero,
 usually those of smallest magnitude, and fine-tunes the rest. Unstructured sparsity saves storage. Only structured

@@ -167,8 +167,8 @@ text dimensions to a single high-signal predictive scalar.
   Text encoder fine-tuning and out-of-fold logit generation must occur strictly inside cross-validation splits.
 - **Domain vocabulary drift:** Pretrained sentence encoders trained on general-domain
   <NoteLink to="language-model-corpora">web corpora</NoteLink> (Wikipedia, Reddit) frequently produce degenerate or
-  uniform embeddings when applied to highly specialized domain tokens, such as medical ICD codes, financial accounting
-  memos, or software error traces.
+  uniform embeddings when applied to highly specialized domain tokens, such as medical <Gloss name="icd" /> codes,
+  financial accounting memos, or software error traces.
 - **Conflation of missing text semantics:** An unpopulated text column can indicate an empty string (`""`), a true null
   value (`NaN`), or a generic placeholder (`"N/A"`, `"none"`, `"no description provided"`). Collapsing all three cases
   into a uniform zero vector discards meaningful behavioral signals regarding the reporting agent.

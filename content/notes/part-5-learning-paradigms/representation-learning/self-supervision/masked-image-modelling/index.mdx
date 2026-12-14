@@ -122,10 +122,10 @@ AvgDist.
   transformers, whose windowed attention cannot drop patches as a plain ViT can. SimMIM reaches 83.8% ImageNet accuracy
   with ViT-B <Cite id="xie2022" />.
 - **Discrete tokens.** BEiT first tokenises each patch with the discrete <Gloss name="vae">variational
-  autoencoder</Gloss> of DALL-E, a vocabulary of 8,192 visual tokens. It masks about 40% of the patches, at most 75 of
-  196, in blocks of at least 16 patches with aspect ratios between 0.3 and $1/0.3$. Mask embeddings replace the masked
-  patches inside the encoder, and a softmax predicts each masked patch's token, as <Gloss name="bert" /> predicts words
-  <Cite id="devlin2019" />. BEiT-B reaches 83.2% <Cite id="bao2022" />.
+  autoencoder</Gloss> of <Gloss name="dall-e" />, a vocabulary of 8,192 visual tokens. It masks about 40% of the
+  patches, at most 75 of 196, in blocks of at least 16 patches with aspect ratios between 0.3 and $1/0.3$. Mask
+  embeddings replace the masked patches inside the encoder, and a softmax predicts each masked patch's token, as
+  <Gloss name="bert" /> predicts words <Cite id="devlin2019" />. BEiT-B reaches 83.2% <Cite id="bao2022" />.
 - **Teacher features.** data2vec predicts, at masked positions, the average of the top 6 blocks' outputs of a
   moving-average teacher that sees the whole image. The targets are layer-normalised, the loss is a smooth $\ell_1$
   loss, and 60% of patches are masked in blocks. ViT-B reaches 84.2% and ViT-L 86.6% <Cite id="baevski2022" />. iBOT
@@ -161,9 +161,9 @@ A $224 \times 224$ image with $16 \times 16$ patches feeds ViT-L ($d = 1024$) at
 2. **Attention shrinks by 16.** Each attention score matrix has $196^2 = 38{,}416$ entries on the full image and
    $49^2 = 2{,}401$ on the visible patches.
 3. **Linear layers shrink by 4.** They process 49 rows instead of 196.
-4. **Weigh the two.** Per block and per token, the query, key, value and output projections cost $4 d^2$
-   multiply-adds and the two-layer feed-forward network with hidden width $4d$ costs $8 d^2$, so $a = 12$. The scores
-   and the weighted sum cost $2 n d$, so $b = 2$. Dividing both terms by $N d$, the full image costs
+4. **Weigh the two.** Per block and per token, the query, key, value and output projections cost $4 d^2$ multiply-adds
+   and the two-layer <Gloss name="ffn">feed-forward network</Gloss> with hidden width $4d$ costs $8 d^2$, so $a = 12$.
+   The scores and the weighted sum cost $2 n d$, so $b = 2$. Dividing both terms by $N d$, the full image costs
    $12 d + 2 N = 12{,}288 + 392 = 12{,}680$ units, and attention is 3.1% of the total.
 5. **Apply the mask.** The visible patches cost $12{,}288 \times 0.25 + 392 \times 0.0625$ units, which is
    $3{,}072 + 24.5 = 3{,}096.5$. The ratio to the full image is $3{,}096.5 / 12{,}680 = 0.244$, so the encoder does 4.1

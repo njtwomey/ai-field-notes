@@ -14,12 +14,12 @@ updated: 2026-10-11
 import { ActivityChainDiagram } from './ActivityChainDiagram'
 
 <Definition>
-**Wearable sensors** are worn on the body: accelerometers, gyroscopes and magnetometers, together an inertial
-measurement unit (IMU), and physiological sensors such as optical heart-rate sensors. **Ambient sensors** are fixed in
-the environment: motion detectors, door contacts, power meters, environmental sensors and radio receivers that locate
-a wearable. Both produce multichannel streams that must be calibrated, oriented, filtered, aligned and fused before a
-model can learn from them, most often to recognise what a person is doing <Cite id="bulling2014" />,
-<Cite id="lara2013" />.
+**Wearable sensors** are worn on the body: accelerometers, gyroscopes and magnetometers, together an
+<Gloss name="imu">inertial measurement unit (IMU)</Gloss>, and physiological sensors such as optical heart-rate sensors.
+**Ambient sensors** are fixed in the environment: motion detectors, door contacts, power meters, environmental sensors
+and radio receivers that locate a wearable. Both produce multichannel streams that must be calibrated, oriented,
+filtered, aligned and fused before a model can learn from them, most often to recognise what a person is doing
+<Cite id="bulling2014" />, <Cite id="lara2013" />.
 </Definition>
 
 ## Intuition
@@ -99,8 +99,8 @@ levels.
 - **Decision fusion** trains a model per sensor and combines their predictions, which tolerates a sensor that is
   missing or broken.
 
-The SPHERE challenge asked for <NoteLink to="smart-home-activity-discovery">activities of daily living</NoteLink> in a
-home to be recognised from a wrist-worn accelerometer, video and environmental sensors together
+The <Gloss name="sphere" /> challenge asked for <NoteLink to="smart-home-activity-discovery">activities of daily
+living</NoteLink> in a home to be recognised from a wrist-worn accelerometer, video and environmental sensors together
 <Cite id="twomey2016sphere" />. Ambient sensors in homes differ from home to home, which makes transfer between homes
 its own problem; see <NoteLink to="context-modulation-and-sensor-transfer">context modulation and sensor
 topologies</NoteLink> <Cite id="twomey2017topologies" />.

@@ -50,8 +50,8 @@ group is labelled. Neither step is a likelihood, so there is no generative story
 2. **Reduce.** <NoteLink to="uniform-manifold-approximation-and-projection">UMAP</NoteLink> maps the embeddings to a
    handful of dimensions <Cite id="mcinnes2018" />. Density-based clustering degrades in hundreds of dimensions, where
    distances concentrate, and UMAP preserves local neighbourhoods well enough for clusters to survive.
-3. **Cluster.** HDBSCAN finds clusters of varying density and labels documents in sparse regions as outliers rather than
-   forcing them into a topic <Cite id="campello2013" />. The number of topics is the
+3. **Cluster.** <Gloss name="hdbscan" /> finds clusters of varying density and labels documents in sparse regions as
+   outliers rather than forcing them into a topic <Cite id="campello2013" />. The number of topics is the
    <NoteLink to="choosing-the-number-of-clusters">number of clusters</NoteLink> found, not a parameter. See
    <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> for the density-based idea it extends.
 4. **Describe.** Top2Vec computes each cluster's **topic vector**, the centroid of its documents' embeddings in the

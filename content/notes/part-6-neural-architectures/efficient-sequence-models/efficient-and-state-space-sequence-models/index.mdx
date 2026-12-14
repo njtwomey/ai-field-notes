@@ -65,9 +65,9 @@ decay from each token, so the layer keeps or discards tokens by content.
 **How the state is written.** Linear attention adds each new key–value pair to the state, so overlapping keys blur and
 no stored value can be replaced. <NoteLink to="xlstm" /> scales the write by exponential input gates and divides by a
 normaliser. The <NoteLink to="delta-rule-and-test-time-training">delta rule</NoteLink> writes only the difference
-between the new value and what the state returns for its key, one gradient step of online regression. Gated DeltaNet
-and RWKV-7 combine the delta rule with decay; test-time-training layers replace the matrix state by a small network
-trained as the sequence is read.
+between the new value and what the state returns for its key, one gradient step of online regression. Gated DeltaNet and
+RWKV-7 combine the delta rule with decay; <Gloss name="test-time-training">test-time-training</Gloss> layers replace the
+matrix state by a small network trained as the sequence is read.
 
 **What a fixed state loses, and hybrids.** A state of fixed size cannot store every token, and a $d \times d$ linear
 memory holds at most $d$ exact key–value associations. <NoteLink to="long-range-and-recall-benchmarks" /> show the

@@ -30,11 +30,11 @@ testing misses, such as features that track a spurious correlate of the label <C
 
 ## Main ideas
 
-**The residual stream is a shared channel.** Each attention head and feed-forward layer reads the stream through a
-linear map and adds its output back. A head reduces to a <Gloss name="qk" /> matrix, which decides where it looks, and
-an OV matrix, which decides what it writes, and components communicate through subspaces of the stream
-<Cite id="elhage2021" />. This view, in <NoteLink to="residual-stream-view">residual stream view</NoteLink>, is the
-notation the other notes use.
+**The residual stream is a shared channel.** Each attention head and <Gloss name="ffn">feed-forward layer</Gloss> reads
+the stream through a linear map and adds its output back. A head reduces to a <Gloss name="qk" /> matrix, which decides
+where it looks, and an OV matrix, which decides what it writes, and components communicate through subspaces of the
+stream <Cite id="elhage2021" />. This view, in <NoteLink to="residual-stream-view">residual stream view</NoteLink>, is
+the notation the other notes use.
 
 **Activations can be read directly.** <NoteLink to="attention-head-analysis">Attention head analysis</NoteLink> inspects
 what each head attends to, and why a large attention weight is not the same as a large contribution. The

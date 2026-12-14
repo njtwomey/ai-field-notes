@@ -79,9 +79,9 @@ uniformly from 0 to 24 hours and every action in $(t_{\mathrm{request}} - T, t_{
 is not used at inference <Cite id="xia2023transact" />.
 
 **Output compression.** The encoder output $\Omat \in \reals^{\abs{S} \times d}$ is too large to cross with other
-features in DCN V2, whose cost grows quadratically with input size. TransAct keeps the first $K$ rows, which correspond
-to the most recent actions because the sequence is sorted newest first, and appends an element-wise max over all
-rows, which summarises the whole window:
+features in <Gloss name="dcn" /> V2, whose cost grows quadratically with input size. TransAct keeps the first $K$ rows,
+which correspond to the most recent actions because the sequence is sorted newest first, and appends an element-wise max
+over all rows, which summarises the whole window:
 
 $$
 \zvec = \operatorname{flatten}\paren{[\ovec_0, \dots, \ovec_{K-1}, \operatorname{maxpool}(\Omat)]} \in \reals^{(K+1)d}.

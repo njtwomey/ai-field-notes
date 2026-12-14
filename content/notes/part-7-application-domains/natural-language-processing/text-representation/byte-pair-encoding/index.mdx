@@ -26,8 +26,8 @@ symbol $ab$. The vocabulary is the base symbols plus one new symbol per merge <C
 BPE began as a data-compression scheme: replace the most frequent pair of bytes in a file by an unused byte, and repeat
 <Cite id="gage1994" />. Sennrich, Haddow and Birch applied the same greedy step to the characters of words to build a
 subword vocabulary for <NoteLink to="machine-translation">neural machine translation</NoteLink>. Frequent words end up
-as single symbols, and rare words split into frequent pieces, so the translation model needs no out-of-vocabulary token
-<Cite id="sennrich2016" />.
+as single symbols, and rare words split into frequent pieces, so the translation model needs no
+<Gloss name="oov">out-of-vocabulary</Gloss> token <Cite id="sennrich2016" />.
 
 ## The learning algorithm
 

@@ -41,8 +41,8 @@ as the geometric mean of pairwise precision and recall.
 **Comparing partitions by information.** <NoteLink to="information-theoretic-clustering-metrics" /> treats the two
 cluster labels of an item as two <NoteLink to="random-variable">random variables</NoteLink> and measures their mutual
 information. Normalised mutual information (NMI) divides it by a mean of the two entropies, and V-measure is the
-harmonic mean of homogeneity and completeness. Adjusted mutual information (AMI) subtracts the value expected by chance,
-which otherwise grows with the number of clusters <Cite id="vinh2010" />.
+harmonic mean of homogeneity and completeness. <Gloss name="ami">Adjusted mutual information (AMI)</Gloss> subtracts the
+value expected by chance, which otherwise grows with the number of clusters <Cite id="vinh2010" />.
 
 **Chance correction.** Unadjusted external scores increase with the number of clusters even for random partitions.
 Comparisons across different numbers of clusters should use the adjusted Rand index or AMI.

@@ -17,10 +17,10 @@ class frequencies follow a severe power-law or Pareto distribution: a small subs
 instances, while the overwhelming majority of "tail" classes have very few examples.
 </Definition>
 
-In real-world visual datasets (e.g., iNaturalist, LVIS, ImageNet-LT), natural frequency distributions exhibit extreme
-skew. Unlike synthetic or curated benchmarks where classes are artificially balanced, long-tailed distributions exhibit
-<NoteLink to="class-imbalance">imbalance ratios</NoteLink> $\rho = N_{\max} / N_{\min}$ ranging from $100$ to
-$10{,}000$.
+In real-world visual datasets (e.g., iNaturalist, <Gloss name="lvis" />, ImageNet-LT), natural frequency distributions
+exhibit extreme skew. Unlike synthetic or curated benchmarks where classes are artificially balanced, long-tailed
+distributions exhibit <NoteLink to="class-imbalance">imbalance ratios</NoteLink> $\rho = N_{\max} / N_{\min}$ ranging
+from $100$ to $10{,}000$.
 
 Under standard Empirical Risk Minimization (<Gloss name="erm" />) with cross-entropy loss, deep neural networks achieve
 high aggregate accuracy by excelling on head classes while suffering near-zero recall on tail classes. Furthermore, the

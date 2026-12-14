@@ -55,12 +55,12 @@ precision matrix by an $\ell_1$-penalised likelihood, and its zeros form a graph
 **Factor structure.** Asset returns and many other data have a few common drivers, which make the covariance dense with
 a few large eigenvalues. <NoteLink to="factor-model-covariance-estimation">Factor-model covariance
 estimation</NoteLink> writes $\Sigmamat$ as a low-rank part plus a diagonal or sparse residual, estimated by principal
-components and thresholding (POET).
+components and thresholding (<Gloss name="poet" />).
 
 **Robustness.** A few outliers can rotate the sample covariance and hide themselves from
 <NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink>. <NoteLink to="robust-covariance-estimation">Robust
-covariance estimation</NoteLink> uses the minimum covariance determinant, M-estimators and Tyler's estimator, and
-measures their resistance by the breakdown point.
+covariance estimation</NoteLink> uses the <Gloss name="mcd">minimum covariance determinant</Gloss>, M-estimators and
+Tyler's estimator, and measures their resistance by the breakdown point.
 
 ## How the notes fit together
 

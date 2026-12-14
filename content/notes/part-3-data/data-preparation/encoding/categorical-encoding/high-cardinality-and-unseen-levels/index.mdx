@@ -13,15 +13,16 @@ updated: 2026-10-11
 
 <Definition>
 **High-cardinality features** are categorical variables containing thousands to millions of distinct unique levels (e.g.
-postal codes, product SKUs, IP subnets, medical diagnosis codes) where the overwhelming majority of levels appear
-rarely, and where brand-new, previously **unseen levels** emerge continuously during production deployment.
+postal codes, product <Gloss name="sku" plural />, IP subnets, medical diagnosis codes) where the overwhelming majority
+of levels appear rarely, and where brand-new, previously **unseen levels** emerge continuously during production
+deployment.
 </Definition>
 
 Standard <NoteLink to="categorical-encoding">one-hot encoding</NoteLink> fails catastrophically on high-cardinality
 features: expanding $50{,}000$ distinct merchant codes creates $50{,}000$ sparse binary columns, exhausting RAM and
 forcing <NoteLink to="decision-tree">decision trees</NoteLink> to perform deep, fragmenting splits. Furthermore, when an
-unseen category appears in test or inference data, unconfigured one-hot models crash with out-of-vocabulary exceptions
-or silently misalign column indices.
+unseen category appears in test or inference data, unconfigured one-hot models crash with
+<Gloss name="oov">out-of-vocabulary</Gloss> exceptions or silently misalign column indices.
 
 Managing high cardinality requires pooling rare tails, exploiting structured taxonomies, and deploying encodings
 designed for novelty.

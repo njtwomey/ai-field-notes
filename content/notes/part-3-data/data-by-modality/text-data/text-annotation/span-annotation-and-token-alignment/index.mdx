@@ -16,9 +16,9 @@ import { SpanAlignmentInspector } from './SpanAlignmentInspector'
 <Definition>
 A **span annotation** pairs a half-open character slice $[s, e)$ of a text document with a categorical type label
 $y \in \mathcal{Y}$. In sequence labelling, span annotations are converted into token-level indicators via tagging
-schemes such as **BIO** (Begin, Inside, Outside) or **BILOU** (Begin, Inside, Last, Outside, Unit). **Token alignment**
-maps character-level spans onto model vocabulary units (words or subword tokens), determining which subwords receive
-loss supervision and how predicted token tags are projected back to raw text offsets.
+schemes such as **<Gloss name="bio-tagging" />** (Begin, Inside, Outside) or **BILOU** (Begin, Inside, Last, Outside,
+Unit). **Token alignment** maps character-level spans onto model vocabulary units (words or subword tokens), determining
+which subwords receive loss supervision and how predicted token tags are projected back to raw text offsets.
 </Definition>
 
 ## Character offsets and span representations
@@ -145,5 +145,6 @@ Evaluating span annotations requires choosing an agreement criterion:
   512 tokens) cut entity spans in half, creating artificial label boundaries and corrupting sequence transition
   probabilities.
 - **Tokeniser inconsistency across environments:** Using different tokeniser configurations, lowercasing normalisations,
-  or Unicode normalisation forms (NFC versus NFKC) between training <NoteLink to="data-preparation">data
-  preparation</NoteLink> and deployment alters token boundaries, shifting character indices out of alignment.
+  or Unicode normalisation forms (<Gloss name="nfc" /> versus <Gloss name="nfkc" />) between training
+  <NoteLink to="data-preparation">data preparation</NoteLink> and deployment alters token boundaries, shifting character
+  indices out of alignment.

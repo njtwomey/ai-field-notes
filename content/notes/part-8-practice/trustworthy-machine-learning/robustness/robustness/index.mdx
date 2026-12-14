@@ -30,9 +30,9 @@ to notice, which matters wherever an attacker controls the input.
 **Natural distribution shift.** <NoteLink to="robustness-to-distribution-shift" /> covers the setting where the test
 distribution differs from the training one <Cite id="quinonero2009" />. <NoteLink to="domain-adaptation">Domain
 adaptation</NoteLink> bounds the error on a target domain by the error on the source, a divergence between the two
-domains and the best joint error. <NoteLink to="domain-generalisation">Domain generalisation</NoteLink>, invariant risk
-minimisation and group distributionally robust optimisation train for domains or groups never seen, or for the worst
-case among known groups.
+domains and the best joint error. <NoteLink to="domain-generalisation">Domain generalisation</NoteLink>,
+<Gloss name="irm">invariant risk minimisation</Gloss> and group <Gloss name="dro">distributionally robust
+optimisation</Gloss> train for domains or groups never seen, or for the worst case among known groups.
 
 **Adversarial examples.** <NoteLink to="adversarial-examples" /> are inputs $\xvec + \deltavec$ with a small
 perturbation, such as $\norm{\deltavec}_\infty \le \epsilon$, that change a prediction. The fast gradient sign method

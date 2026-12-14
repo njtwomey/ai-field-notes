@@ -40,7 +40,7 @@ space, and its distribution over words is a log-linear function of where each wo
 the embedding space, which are words used in similar contexts, receive similar probabilities under every topic. A rare
 word inherits a sensible probability from its neighbours.
 
-The ETM's likelihood is the continuous bag-of-words (CBOW) model of
+The ETM's likelihood is the <Gloss name="cbow">continuous bag-of-words (CBOW)</Gloss> model of
 <NoteLink to="word-embeddings">word embeddings</NoteLink> with a different context. CBOW draws a word from
 $\operatorname{softmax}(\rhovec^\top\alphavec)$ with $\alphavec$ the sum of the embeddings of the surrounding words
 <Cite id="mikolov2013" />. The ETM draws it with $\alphavec$ the embedding of the word's topic, chosen from the

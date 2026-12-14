@@ -49,7 +49,7 @@ uninterrupted strings of ideographs; Thai, Lao, and Khmer write unbroken sequenc
 delimiters:
 
 - **Rule-based and maximal matching:** Early segmenters used greedy longest-dictionary-match lookups. These fail on
-  out-of-vocabulary compounds, proper nouns, and ambiguous segmentation boundaries.
+  <Gloss name="oov">out-of-vocabulary</Gloss> compounds, proper nouns, and ambiguous segmentation boundaries.
 - **Statistical and morphological models:** Tools like Jieba (Chinese), MeCab/Sudachi (Japanese), and PyThaiNLP (Thai)
   apply <Gloss name="crf">conditional random fields</Gloss> or lattice-based <Gloss name="hmm">hidden Markov
   models</Gloss> to find optimal word boundaries.
@@ -86,8 +86,8 @@ Code-switching is prevalent in multilingual communities and social media across 
 America, and North Africa.
 
 Standard text processing pipelines break on code-switched text:
-- **Language identification failure:** Monolingual language classifiers (such as fastText or CLD3) force a single
-  categorical decision per document, misclassifying code-switched text or reporting near-zero confidence
+- **Language identification failure:** Monolingual language classifiers (such as fastText or <Gloss name="cld3" />)
+  force a single categorical decision per document, misclassifying code-switched text or reporting near-zero confidence
   <Cite id="wenzek2020" />.
 - **Vocabulary fragmentation:** Subwords optimized for monolingual benchmarks fragment romanised loanwords into isolated
   subword fragments, sharply increasing sequence length.
@@ -100,7 +100,7 @@ average number of subword tokens required to represent a single semantic word or
 In the standard UTF-8 encoding:
 - ASCII characters (Latin alphabet) require exactly 1 byte per character.
 - Cyrillic, Greek, Arabic, and Hebrew characters require 2 bytes per character.
-- Devanagari, Indic scripts, and CJK ideographs require 3 bytes per character.
+- Devanagari, Indic scripts, and <Gloss name="cjk" /> ideographs require 3 bytes per character.
 - Rare historic scripts and emoji require 4 bytes per character.
 
 When tokenisers are trained with a fixed vocabulary budget (such as 32,000 or 128,000 subword tokens) on corpora

@@ -47,7 +47,7 @@ In continuous state spaces the model is usually a <NoteLink to="multilayer-perce
 that predicts the change $s' - s$ and the reward. A Gaussian output head with a learned variance captures noise in the
 environment, the **aleatoric** uncertainty. An ensemble of networks trained from different initialisations captures
 uncertainty about the model itself, the **epistemic** uncertainty: the members agree where data is dense and disagree
-where it is not. PETS combines both and plans with sampled members <Cite id="chua2018" />.
+where it is not. <Gloss name="pets" /> combines both and plans with sampled members <Cite id="chua2018" />.
 
 The model is trained for one-step accuracy but used over many steps. Its training loss counts every prediction error
 equally, while the return depends only on the errors that change decisions. This **objective mismatch** means a lower

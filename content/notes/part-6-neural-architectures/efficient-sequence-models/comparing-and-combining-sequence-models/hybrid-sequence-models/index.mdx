@@ -155,10 +155,11 @@ The figure draws the stack and one stretch of each model.
   global attention; the rest use sliding windows. Adjacent layers share one KV cache, and 128 learned meta tokens are
   prepended to every input. The 1.5B model reports a cache 11.67 times smaller and 3.49 times the throughput of
   Llama-3.2-3B with higher average accuracy <Cite id="dong2024hymba" />.
-- **Nemotron-H.** About 8% of the layers are attention, spread evenly; the rest split equally between Mamba-2 and FFN
-  layers. The 8B model has 52 layers: 24 Mamba-2, 4 attention and 24 FFN; the 56B model has 118 layers with 10
-  attention layers. The first layer is Mamba-2, and every attention layer is followed by an FFN layer. The models
-  infer up to 3 times faster than transformers of similar size and accuracy <Cite id="nvidia2025nemotronh" />.
+- **Nemotron-H.** About 8% of the layers are attention, spread evenly; the rest split equally between Mamba-2 and
+  <Gloss name="ffn" /> layers. The 8B model has 52 layers: 24 Mamba-2, 4 attention and 24 FFN; the 56B model has 118
+  layers with 10 attention layers. The first layer is Mamba-2, and every attention layer is followed by an FFN layer.
+  The models infer up to 3 times faster than transformers of similar size and accuracy
+  <Cite id="nvidia2025nemotronh" />.
 
 ### Linear and full attention mixes
 
@@ -191,10 +192,10 @@ the KV cache small at long contexts <Cite id="gemmateam2025" />.
 - **Global or windowed attention.** Windowed attention bounds the cache, at the cost of exact recall beyond the window:
   Griffin's phone-book accuracy fell at its window length. A few global layers among windowed ones keep long-range
   lookup at a fraction of the cost.
-- **Kind of recurrent layer.** Mamba, Mamba-2, RG-LRU, lightning attention and gated delta rules have all been used.
-  The 2025 models with a 1:3 ratio use gated delta rules, which edit one association of the state at a time instead of
-  only decaying it. Mamba-2's duality with masked attention makes the two kinds of layer share much of their
-  implementation <Cite id="dao2024" />.
+- **Kind of recurrent layer.** Mamba, Mamba-2, <Gloss name="rg-lru" />, lightning attention and gated delta rules have
+  all been used. The 2025 models with a 1:3 ratio use gated delta rules, which edit one association of the state at a
+  time instead of only decaying it. Mamba-2's duality with masked attention makes the two kinds of layer share much of
+  their implementation <Cite id="dao2024" />.
 - **Positions.** With recurrent layers below them, attention layers can drop positional encodings (Jamba, Kimi Linear).
 
 ## Worked example

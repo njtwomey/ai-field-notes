@@ -47,13 +47,13 @@ The table below contrasts standard link prediction and knowledge completion benc
 | Benchmark | Source Knowledge Base | Number of Entities ($|\mathcal{E}|$) | Relation Types ($|\mathcal{R}|$) | Number
 of Triples (Train / Valid / Test) | Dominant Relational Patterns | Typical Baselines | | :--- | :--- | :--- | :--- |
 :--- | :--- | :--- | | **FB15k-237** | Freebase | 14,541 | 237 | 272,115 / 17,535 / 20,466 | Composition, 1-to-$N$,
-$N$-to-$N$, antisymmetric | RotatE, ComplEx, TuckER, CompGCN | | **WN18RR** | WordNet | 40,943 | 11 | 86,835 / 3,034 /
-3,134 | Hierarchical trees, hypernym / hyponym, strict acyclic | RotatE, MurP, BoxE, ATTH | | **YAGO3-10** | YAGO3
-(Wikipedia + GeoNames) | 123,182 | 37 | 1,079,040 / 5,000 / 5,000 | Multi-relational encyclopedic, high entity degree
-($>10$) | TransE, ComplEx, ConvE | | **Wikidata5M** | Wikidata | 4,594,485 | 822 | 20,614,279 / 5,163 / 5,133 |
-Web-scale open knowledge, text descriptions | KEPLER, SimKGC, BLP | | **ConceptNet** | Common-sense knowledge graph |
-$\sim 8\text{M}$ concepts | 34 relations | Tens of millions of assertions | Common sense (`IsA`, `UsedFor`, `CapableOf`)
-| TransE, ConceptNet-Numberbatch |
+$N$-to-$N$, antisymmetric | RotatE, ComplEx, TuckER, CompGCN | | **<Gloss name="wn18">WN18RR</Gloss>** | WordNet |
+40,943 | 11 | 86,835 / 3,034 / 3,134 | Hierarchical trees, hypernym / hyponym, strict acyclic | RotatE, MurP, BoxE, ATTH
+| | **<Gloss name="yago">YAGO3-10</Gloss>** | YAGO3 (Wikipedia + GeoNames) | 123,182 | 37 | 1,079,040 / 5,000 / 5,000 |
+Multi-relational encyclopedic, high entity degree ($>10$) | TransE, ComplEx, ConvE | | **Wikidata5M** | Wikidata |
+4,594,485 | 822 | 20,614,279 / 5,163 / 5,133 | Web-scale open knowledge, text descriptions | KEPLER, SimKGC, BLP | |
+**ConceptNet** | Common-sense knowledge graph | $\sim 8\text{M}$ concepts | 34 relations | Tens of millions of
+assertions | Common sense (`IsA`, `UsedFor`, `CapableOf`) | TransE, ConceptNet-Numberbatch |
 
 ---
 

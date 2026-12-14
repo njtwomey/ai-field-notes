@@ -16,8 +16,9 @@ updated: 2026-10-12
 born-digital PDFs, forms, receipts, and scientific preprints pairing pixel page images
 $I \in \mathbb{R}^{H \times W \times C}$ with <NoteLink to="ocr-and-layout">optical character recognition</NoteLink>
 (OCR) bounding box geometries $b_i = (x_0, y_0, x_1, y_1)$ and semantic entity annotations. They benchmark document
-layout analysis, structured form key-value linking, document classification, and visually rich document
-<Gloss name="qa">question answering</Gloss> (DocVQA) <Cite id="jaume2019funsd, mathew2021docvqa, zhong2019publaynet" />.
+layout analysis, structured form key-value linking, document classification, and <Gloss name="vrd">visually rich
+document</Gloss> <Gloss name="qa">question answering</Gloss> (DocVQA)
+<Cite id="jaume2019funsd, mathew2021docvqa, zhong2019publaynet" />.
 </Definition>
 
 Standard <Gloss name="language-model">language models</Gloss> operate strictly on 1D textual streams, assuming
@@ -52,7 +53,7 @@ Document AI benchmarks evaluate models along distinct structural dimensions:
 | **DocVQA** | 12,767 document images | Industry documents, memos, reports | 50,000 question-answer pairs with bounding boxes | Visual document question answering | Mathew et al. <Cite id="mathew2021docvqa" /> |
 | **PubLayNet** | 360,000 PDF document pages | PubMed Central scientific articles | Automatic XML ground-truth polygon layout masks | Document layout analysis (DLA) | Zhong et al. <Cite id="zhong2019publaynet" /> |
 | **RVL-CDIP** | 400,000 grayscale images | Tobacco litigation scanned documents | 16 administrative categories (25k per class) | Multi-class document classification | Harley et al. (2015) |
-| **CORD** | 1,000 receipt images | Real Indonesian retail & restaurant receipts | Multi-level hierarchical key-value pairs | Receipt information extraction | Park et al. (2019) |
+| **<Gloss name="cord" />** | 1,000 receipt images | Real Indonesian retail & restaurant receipts | Multi-level hierarchical key-value pairs | Receipt information extraction | Park et al. (2019) |
 | **DocBank** | 500,000 document pages | Scientific papers (arXiv LaTeX dumps) | Token-level fine-grained bounding boxes & labels | Token-level layout understanding | Li et al. (2020) |
 
 ---

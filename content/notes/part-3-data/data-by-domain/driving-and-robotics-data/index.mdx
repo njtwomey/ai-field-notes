@@ -17,9 +17,9 @@ import { DrivingRoboticsVisualizer } from './DrivingRoboticsVisualizer'
 **Driving and robotics data** comprises the multimodal perception streams, state telemetry, and actuation trajectories
 collected by physical embodied agents operating in open-world environments. This data combines high-bandwidth
 exteroceptive sensors (surround cameras, LiDAR <NoteLink to="three-dimensional-data">point clouds</NoteLink>, radar,
-ultrasonics) with proprioceptive measurements (IMUs, wheel encoders, joint torques). It is characterized by strict
-spatiotemporal calibration requirements, long-tailed safety-critical corner cases, and heavy reliance on offline
-auto-labeling and teleoperated demonstrations <Cite id="caesar2020nuscenes, sun2020waymo" />.
+ultrasonics) with proprioceptive measurements (<Gloss name="imu" plural />, wheel encoders, joint torques). It is
+characterized by strict spatiotemporal calibration requirements, long-tailed safety-critical corner cases, and heavy
+reliance on offline auto-labeling and teleoperated demonstrations <Cite id="caesar2020nuscenes, sun2020waymo" />.
 </Definition>
 
 Unlike web text or static image datasets, robotics and autonomous driving data captures dynamic physical interactions
@@ -54,7 +54,7 @@ understanding:
 
 ### Spatiotemporal calibration
 
-Cross-modal sensor fusion models—such as Bird's-Eye-View (BEV) perception
+Cross-modal sensor fusion models—such as <Gloss name="bev">Bird's-Eye-View (BEV)</Gloss> perception
 transformers—require exact spatial and temporal alignment:
 
 1. **Camera intrinsics ($K$):** Models lens focal lengths $(f_x, f_y)$, principal optical centers $(c_x, c_y)$, and
@@ -81,9 +81,9 @@ In real-world deployment, physical environments are governed by extreme long-tai
   terabytes of routine footage back to cloud servers, onboard compute continuously analyzes prediction entropy, tracking
   residuals, emergency braking interventions, and driver takeover disengagements, transmitting only anomalous event
   windows to engineering data lakes.
-- **Closed-loop synthetic generation:** High-fidelity simulation platforms (such as CARLA or NVIDIA Isaac Sim)
-  reconstruct mined real-world incidents, synthetically varying lighting, weather, pedestrian trajectories, and braking
-  latencies to expand the density of rare scenarios in training sets.
+- **Closed-loop synthetic generation:** High-fidelity simulation platforms (such as <Gloss name="carla" /> or NVIDIA
+  Isaac Sim) reconstruct mined real-world incidents, synthetically varying lighting, weather, pedestrian trajectories,
+  and braking latencies to expand the density of rare scenarios in training sets.
 
 ## Automatic labelling
 
@@ -108,7 +108,7 @@ In embodied robotic manipulation (such as bimanual assembly or
 household chores), collecting training data relies on **human teleoperation**:
 
 - **Demonstration collection:** Human operators control robotic arms and grippers using VR controllers, 3D space-mice,
-  or bilateral master-slave leader arms (such as ALOHA).
+  or bilateral master-slave leader arms (such as <Gloss name="aloha" />).
 - **Trajectory logging:** Pipelines log continuous state-action trajectories
   $\tau = (s_0, a_0, s_1, a_1, \dots, s_T, a_T)$ at 20 Hz to 50 Hz, capturing multi-view camera feeds, joint angles,
   end-effector poses, and continuous gripper opening widths.

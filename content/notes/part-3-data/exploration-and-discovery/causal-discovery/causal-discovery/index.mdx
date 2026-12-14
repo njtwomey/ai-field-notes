@@ -188,7 +188,7 @@ To execute causal discovery on real-world observational datasets:
 
 1. **Verify causal sufficiency assumptions**: Explicitly audit whether unmeasured confounders (e.g., user wealth,
    geographical weather) influence both treatment and outcome; if unmeasured confounding is plausible, use FCI rather
-   than standard PC <Cite id="spirtes2000" />.
+   than standard <Gloss name="pc-algorithm" /> <Cite id="spirtes2000" />.
 2. **Test for non-Gaussian noise**: Compute kurtosis and skewness of feature residuals. If distributions deviate
    significantly from normality, deploy LiNGAM to orient undirected Markov equivalence edges uniquely
    <Cite id="shimizu2006" />.

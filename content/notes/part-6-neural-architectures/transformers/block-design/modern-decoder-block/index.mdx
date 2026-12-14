@@ -59,8 +59,9 @@ Llama 3 models <Cite id="touvron2023" /> <Cite id="grattafiori2024" />.
 ## Components
 
 The block keeps the skeleton of the 2017 <NoteLink to="transformer">transformer</NoteLink> decoder: a
-<NoteLink to="residual-connections">residual stream</NoteLink>, causal self-attention and a position-wise feed-forward
-network. It drops cross-attention, since there is no encoder, and replaces almost every part.
+<NoteLink to="residual-connections">residual stream</NoteLink>, causal self-attention and a position-wise
+<Gloss name="ffn">feed-forward network</Gloss>. It drops cross-attention, since there is no encoder, and replaces almost
+every part.
 
 | Part            | 2017 transformer                                 | Modern decoder block                                                            | Note                                                                                           |
 | --------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |

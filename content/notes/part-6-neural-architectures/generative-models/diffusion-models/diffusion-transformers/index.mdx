@@ -44,8 +44,8 @@ needed at all, and how a transformer denoiser's quality scales with its compute 
 two-dimensional sine-cosine positional embeddings tell each token where its patch sits.
 
 **The block.** Each block is a pre-normalisation transformer block: <NoteLink to="multi-head-attention">multi-head
-self-attention</NoteLink> over all $N$ tokens, then a pointwise feed-forward network, each wrapped in a residual
-connection. The token matrix $\Hmat \in \reals^{N \times d}$ is updated as
+self-attention</NoteLink> over all $N$ tokens, then a pointwise <Gloss name="ffn">feed-forward network</Gloss>, each
+wrapped in a residual connection. The token matrix $\Hmat \in \reals^{N \times d}$ is updated as
 
 $$
 \begin{aligned}

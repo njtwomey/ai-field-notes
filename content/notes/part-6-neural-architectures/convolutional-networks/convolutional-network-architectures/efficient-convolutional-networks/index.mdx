@@ -56,9 +56,10 @@ a budget.
 ## Intuition
 
 A $3 \times 3$ convolution from $C$ to $C$ channels costs $9C^2$ multiply-adds per pixel. Almost all of this is the
-channel term: at $C = 256$, the layer does 2,304 multiplications per output value, and only 9 of them are about where
-the pixels are. The rest is a dense mixing of channels repeated for each of the nine kernel positions. A phone with a
-budget of a few hundred million multiply-adds per image cannot afford many such layers at useful widths.
+channel term: at $C = 256$, the layer does 2,304 multiplications per output value, and only 9
+of them are about where the pixels are. The rest is a dense mixing of channels repeated for each of the nine kernel
+positions. A phone with a budget of a few hundred million multiply-adds per image cannot afford many such layers at
+useful widths.
 
 The fix is to do the two jobs separately. A <NoteLink to="depthwise-and-grouped-convolution">depthwise
 convolution</NoteLink> filters each channel on its own, at $9C$ multiply-adds per pixel. A

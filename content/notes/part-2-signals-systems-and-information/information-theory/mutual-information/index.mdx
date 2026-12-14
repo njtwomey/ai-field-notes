@@ -106,8 +106,8 @@ variables every region is non-negative and the picture is exact.
 For three or more variables the picture is only a mnemonic. The central region, the interaction information
 $I(X; Y; Z) = I(X; Y) - I(X; Y \mid Z)$, can be negative, and a region with negative area has no Venn diagram.
 
-**Example.** Let $X$ and $Y$ be independent fair bits and $Z = X \oplus Y$ their exclusive or. Then $I(X; Y) = 0$.
-Given $Z$, however, $Y$ is determined by $X$, so $I(X; Y \mid Z) = \entropy(Y \mid Z) - \entropy(Y \mid X, Z) = 1 - 0
+**Example.** Let $X$ and $Y$ be independent fair bits and $Z = X \oplus Y$ their <Gloss name="xor">exclusive or</Gloss>.
+Then $I(X; Y) = 0$. Given $Z$, however, $Y$ is determined by $X$, so $I(X; Y \mid Z) = \entropy(Y \mid Z) - \entropy(Y \mid X, Z) = 1 - 0
 = 1$ bit, and $I(X; Y; Z) = 0 - 1 = -1$ bit. Two variables that are independent can become dependent once a third is
 known.
 

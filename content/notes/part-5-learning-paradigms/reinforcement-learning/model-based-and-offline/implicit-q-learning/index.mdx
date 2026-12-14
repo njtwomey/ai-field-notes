@@ -89,9 +89,9 @@ the weights are clipped, at 100 in the original implementation, to keep the regr
 
 **The algorithm.** Each gradient step samples a minibatch from $\Dcal$ and takes a step on $L_V$, on $L_Q$ (with $Q$ in
 $L_V$ from a slowly updated target copy), and on the policy loss. The policy loss does not feed back into $Q$ or $V$, so
-the policy can be trained after the values or alongside them. On the D4RL benchmarks the original paper used
-$\tau = 0.7$ for locomotion and $\tau = 0.9$ for the AntMaze navigation tasks, where trajectories have to be stitched
-together <Cite id="kostrikov2022" /> <Cite id="fu2020d4rl" />.
+the policy can be trained after the values or alongside them. On the <Gloss name="d4rl" /> benchmarks the original paper
+used $\tau = 0.7$ for locomotion and $\tau = 0.9$ for the AntMaze navigation tasks, where trajectories have to be
+stitched together <Cite id="kostrikov2022" /> <Cite id="fu2020d4rl" />.
 
 <OfflineBridge />
 
@@ -127,8 +127,8 @@ averages $-28.6$, naive offline value iteration $-43.2$, and the behaviour polic
 
 IQL costs about as much as an off-policy actor-critic step per minibatch: one forward and backward pass each for $V$,
 $Q$ (usually two Q-networks, taking the smaller) and the policy, with no sampling of actions from the policy inside the
-value updates. It is cheaper than conservative Q-learning, which needs the log-sum-exp of $Q$ over sampled actions, and
-simpler than methods that train a generative model of the behaviour policy.
+value updates. It is cheaper than <Gloss name="cql">conservative Q-learning</Gloss>, which needs the log-sum-exp of $Q$
+over sampled actions, and simpler than methods that train a generative model of the behaviour policy.
 
 ## Trade-offs
 

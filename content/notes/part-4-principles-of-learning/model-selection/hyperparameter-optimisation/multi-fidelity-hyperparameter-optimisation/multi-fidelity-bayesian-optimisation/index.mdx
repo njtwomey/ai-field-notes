@@ -184,7 +184,8 @@ likelihood.
    A kernel with free hyperparameters can explain three points by the discrepancy as easily as by the scale, so the
    data do not pin $\rho$ down. The model's mean is lowest at $x = 0.485$, where $f = 0.80$.
 2. **Four expensive evaluations**, at $x = 0, \tfrac13, \tfrac23, 1$, give $\rho = 1.91$. The model's mean is within
-   $0.15$ of $f$ in root-mean-square over $[0, 1]$ and is lowest at $x = 0.755$, where $f = -6.018$.
+   $0.15$ of $f$ in <Gloss name="rms">root-mean-square</Gloss> over $[0, 1]$ and is lowest at $x = 0.755$, where
+   $f = -6.018$.
 3. **The expensive evaluations alone.** A Gaussian process fitted to the same four expensive evaluations, without the
    cheap ones, has a root-mean-square error of $1.99$. Its mean is lowest at $x = 0.665$, where $f = -2.945$. The cheap
    evaluations located the narrow minimum; the four expensive ones calibrated the relation.

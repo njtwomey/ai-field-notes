@@ -262,11 +262,12 @@ lets a large pretrained image model be made equivariant while keeping its accura
 
 **Frame averaging of existing networks.** On normal estimation for point clouds sampled from CAD models, a
 <NoteLink to="point-cloud-networks">DGCNN</NoteLink> trained and tested on upright shapes had an error of 0.070, which
-rose to 0.193 on rotated test shapes and to 0.121 when it was trained with rotations. The frame-averaged DGCNN had
-0.067, 0.069 and 0.071 in the same three settings <Cite id="puny2022frame" />. Augmentation spent capacity on learning
-the rotations; frame averaging kept the upright accuracy at every rotation. FAENet, a graph network for materials,
-samples one of the 8 frame elements per input at each forward pass, which costs no more than a plain network. The
-sampled model is nearly invariant, and averaging over all 8 elements makes it exactly so <Cite id="duval2023faenet" />.
+rose to 0.193 on rotated test shapes and to 0.121 when it was trained with rotations. The frame-averaged
+<Gloss name="dgcnn" /> had 0.067, 0.069 and 0.071 in the same three settings <Cite id="puny2022frame" />. Augmentation
+spent capacity on learning the rotations; frame averaging kept the upright accuracy at every rotation. FAENet, a graph
+network for materials, samples one of the 8 frame elements per input at each forward pass, which costs no more than a
+plain network. The sampled model is nearly invariant, and averaging over all 8 elements makes it exactly so
+<Cite id="duval2023faenet" />.
 
 **Other groups.** For the $n!$ permutations of a set, Janossy pooling averages a permutation-sensitive network over
 sampled orderings during training, or sorts the elements into a canonical order <Cite id="murphy2019janossy" />. Sorting

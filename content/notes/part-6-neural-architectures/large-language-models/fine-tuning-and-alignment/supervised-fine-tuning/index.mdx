@@ -132,15 +132,15 @@ is masked. The end-of-turn token is part of the target, because predicting it is
 
 The template used in training must be the template used at inference, token for token. The model learns to begin an
 answer after the exact token sequence that opens an assistant turn. A different marker, a missing newline or a
-duplicated beginning-of-sequence token puts the prompt off the training distribution. Models fine-tuned from the same
-base with different templates perform much worse when given the wrong one <Cite id="hf2026chattemplates" />. A
-template applied as text and then tokenised with the tokeniser's default special tokens adds a second
-beginning-of-sequence token <Cite id="hf2026chattemplates" />.
+duplicated <Gloss name="bos">beginning-of-sequence</Gloss> token puts the prompt off the training distribution. Models
+fine-tuned from the same base with different templates perform much worse when given the wrong one
+<Cite id="hf2026chattemplates" />. A template applied as text and then tokenised with the tokeniser's default special
+tokens adds a second beginning-of-sequence token <Cite id="hf2026chattemplates" />.
 
-Fine-tuning a base model into a chat model often adds new special tokens. Their embedding rows are new and untrained,
-so they must be trainable, and the embedding and output matrices must be resized to the new vocabulary. LIMA added a
-dedicated end-of-turn token rather than reusing the end-of-sequence token, to avoid the meaning the pretrained model
-attached to the old one <Cite id="zhou2023lima" />.
+Fine-tuning a base model into a chat model often adds new special tokens. Their embedding rows are new and untrained, so
+they must be trainable, and the embedding and output matrices must be resized to the new vocabulary.
+<Gloss name="lima" /> added a dedicated end-of-turn token rather than reusing the end-of-sequence token, to avoid the
+meaning the pretrained model attached to the old one <Cite id="zhou2023lima" />.
 
 ### Padding, truncation and packing
 

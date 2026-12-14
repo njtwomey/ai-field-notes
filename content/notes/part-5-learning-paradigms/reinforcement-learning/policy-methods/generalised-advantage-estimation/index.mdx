@@ -90,8 +90,8 @@ $\gamma\lambda$ per step.
 itself: it biases the gradient relative to the undiscounted return whatever the critic. $\lambda$ trades bias for
 variance only through the critic's errors. Schulman et al. found the best $\lambda$ well below the best $\gamma$, with
 $\gamma$ in $[0.96, 0.99]$ and $\lambda$ in $[0.92, 0.99]$ on cart-pole <Cite id="schulman2016" />. $\lambda = 0.95$ is
-the usual default in <NoteLink to="proximal-policy-optimisation">PPO</NoteLink>, and the $n$-step advantage of A3C is
-the special case of a fixed $k$ <Cite id="mnih2016" />.
+the usual default in <NoteLink to="proximal-policy-optimisation">PPO</NoteLink>, and the $n$-step advantage of
+<Gloss name="a3c" /> is the special case of a fixed $k$ <Cite id="mnih2016" />.
 
 <GaeBiasVariance />
 

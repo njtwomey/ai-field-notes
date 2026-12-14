@@ -32,10 +32,11 @@ GPT-J introduced the form <Cite id="wang2021gptj" />; GPT-NeoX-20B and <Gloss na
 
 ## Problem
 
-In a serial block the feed-forward network cannot start until attention has finished and its output has been added to
-the stream. Each layer is two dependent steps. Both sublayers begin with <NoteLink to="matrix-multiplication">matrix
-products</NoteLink> of a normalised token vector: the query, key and value projections for attention and the input
-projection of the feed-forward network. In a serial block these read different vectors, so they are separate products.
+In a serial block the <Gloss name="ffn">feed-forward network</Gloss> cannot start until attention has finished and its
+output has been added to the stream. Each layer is two dependent steps. Both sublayers begin with
+<NoteLink to="matrix-multiplication">matrix products</NoteLink> of a normalised token vector: the query, key and value
+projections for attention and the input projection of the feed-forward network. In a serial block these read different
+vectors, so they are separate products.
 
 ## Mechanism
 

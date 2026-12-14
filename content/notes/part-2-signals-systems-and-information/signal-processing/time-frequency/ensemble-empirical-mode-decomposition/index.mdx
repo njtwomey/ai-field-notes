@@ -87,11 +87,11 @@ stopping rule that could stop different copies at different points.
 
 **Worked example.** Take the slow sine $\sin(2\pi \cdot 0.01\, n)$ with bursts $0.3\sin(2\pi \cdot 0.2\, n)$ on samples
 151 to 249 and 381 to 419, for $n = 0, \ldots, 511$; the signal's standard deviation is $\sigma_x = 0.709$. Plain EMD
-gives three IMFs. Its first IMF has a root-mean-square value of 0.46 outside the bursts, where it should be zero, and no
-IMF comes within 100% relative error of the bursts. EEMD with $\varepsilon = 0.2$ and $I = 100$ copies puts the bursts
-in the first IMF with a relative error of 21%, and that IMF has an RMS value of 0.016 outside the bursts. The slow sine
-lands in the fourth IMF with an error of 12%. The reconstruction error has an RMS of 0.0137, against the predicted
-$0.2 \times 0.709/\sqrt{100} = 0.0142$.
+gives three IMFs. Its first IMF has a <Gloss name="rms">root-mean-square</Gloss> value of 0.46 outside the bursts, where
+it should be zero, and no IMF comes within 100% relative error of the bursts. EEMD with $\varepsilon = 0.2$ and
+$I = 100$ copies puts the bursts in the first IMF with a relative error of 21%, and that IMF has an RMS value of 0.016
+outside the bursts. The slow sine lands in the fourth IMF with an error of 12%. The reconstruction error has an RMS of
+0.0137, against the predicted $0.2 \times 0.709/\sqrt{100} = 0.0142$.
 
 <EnsembleExplorer />
 

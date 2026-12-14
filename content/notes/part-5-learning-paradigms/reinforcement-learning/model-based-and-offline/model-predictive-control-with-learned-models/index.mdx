@@ -126,10 +126,10 @@ rather than planning online, and its cost grows quickly with the amount of data.
 ### Planning or a policy
 
 MPC spends computation at every step. A policy network can **amortise** the planner: trained once on imagined
-experience, it chooses an action in a single forward pass. MBPO trains a soft actor-critic on short model rollouts
-branched from real states <Cite id="janner2019" />. <NoteLink to="world-models-and-dreamer">Dreamer</NoteLink> trains an
-actor on trajectories imagined in a latent model. TD-MPC does both: it learns a policy, and uses it to propose
-candidates for MPPI and its value as the terminal term.
+experience, it chooses an action in a single forward pass. <Gloss name="mbpo" /> trains a soft actor-critic on short
+model rollouts branched from real states <Cite id="janner2019" />.
+<NoteLink to="world-models-and-dreamer">Dreamer</NoteLink> trains an actor on trajectories imagined in a latent model.
+TD-MPC does both: it learns a policy, and uses it to propose candidates for MPPI and its value as the terminal term.
 
 ## Worked example
 

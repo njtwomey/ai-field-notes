@@ -86,9 +86,9 @@ Consistency distillation uses a pretrained diffusion model as the teacher. One t
 The target network $\thetavec^-$ is an <Gloss name="ema" /> of $\thetavec$,
 $\thetavec^- \leftarrow \mu\thetavec^- + (1 - \mu)\thetavec$, and no gradient flows through it. The lower level's output
 is the target because it is closer to the boundary, where the output is fixed; information about the clean end flows up
-the levels one step at a time. Song et al. measured the distance with LPIPS, a perceptual distance between images, on
-images, and reported one-step <Gloss name="fid" /> scores of 3.55 on <Gloss name="cifar-10" /> and 6.20 on
-<Gloss name="imagenet" /> $64 \times 64$ <Cite id="song2023consistency" />.
+the levels one step at a time. Song et al. measured the distance with <Gloss name="lpips" />, a perceptual distance
+between images, on images, and reported one-step <Gloss name="fid" /> scores of 3.55 on <Gloss name="cifar-10" /> and
+6.20 on <Gloss name="imagenet" /> $64 \times 64$ <Cite id="song2023consistency" />.
 
 ### Consistency training without a teacher
 

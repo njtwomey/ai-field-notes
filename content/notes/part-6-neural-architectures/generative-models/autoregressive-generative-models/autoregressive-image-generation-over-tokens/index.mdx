@@ -99,11 +99,11 @@ whole image, larger ones lost too much detail <Cite id="esser2021" />.
 Later tokenisers improved the codebook. ViT-VQGAN replaced the convolutions by <Gloss name="vit">vision
 transformers</Gloss> and looked up codes in a low-dimensional, normalised space, which raised codebook usage
 <Cite id="yu2022vitvqgan" />. Residual quantisation stacks several codes per position
-(<NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink>) <Cite id="lee2022rqvae" />. Finite scalar
-quantisation (FSQ) drops the learnt codebook: it projects each position to a few dimensions and rounds each to a few
-levels, so the codebook is the grid of level combinations and cannot collapse <Cite id="mentzer2024fsq" />. MAGVIT-v2's
-lookup-free quantisation takes the sign of each of 18 dimensions, a vocabulary of $2^{18}$ codes
-<Cite id="yu2024magvit2" />.
+(<NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink>) <Cite id="lee2022rqvae" />.
+<Gloss name="fsq">Finite scalar quantisation (FSQ)</Gloss> drops the learnt codebook: it projects each position to a few
+dimensions and rounds each to a few levels, so the codebook is the grid of level combinations and cannot collapse
+<Cite id="mentzer2024fsq" />. MAGVIT-v2's lookup-free quantisation takes the sign of each of 18 dimensions, a vocabulary
+of $2^{18}$ codes <Cite id="yu2024magvit2" />.
 
 ### The sequence model
 
@@ -120,8 +120,9 @@ its left and upper neighbours, the context a raster-order model always has. Each
 
 ### Systems
 
-- **DALL-E** encoded $256 \times 256$ images as $32 \times 32$ grids from 8192 codes and trained a 12-billion-parameter
-  sparse transformer on up to 256 caption tokens followed by the 1024 image tokens <Cite id="ramesh2021dalle" />.
+- **<Gloss name="dall-e" />** encoded $256 \times 256$ images as $32 \times 32$ grids from 8192 codes and trained a
+  12-billion-parameter sparse transformer on up to 256 caption tokens followed by the 1024 image tokens
+  <Cite id="ramesh2021dalle" />.
 - **Parti** scaled the same recipe to 20 billion parameters on ViT-VQGAN tokens, with an encoder-decoder transformer
   that reads the caption with the encoder <Cite id="yu2022parti" />.
 - **LlamaGen** used an unmodified Llama-style language model, from 111 million to 3.1 billion parameters, on tokens from

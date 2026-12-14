@@ -104,9 +104,9 @@ places first and the other ignores. A chunk missing from a retriever's candidate
 
 A **cross-encoder** reads the query and one chunk together in a single transformer and outputs a relevance score. Every
 query token can attend to every chunk token, which a two-tower model cannot do, so the scores are more accurate. The
-price is one forward pass per pair, so the reranker is applied only to
-the top 20 to 100 fused candidates. Fine-tuning <Gloss name="bert" /> as a reranker improved the previous state of the
-art on the MS MARCO passage task by 27% relative in <Gloss name="mrr" /> at 10 <Cite id="nogueira2019" />.
+price is one forward pass per pair, so the reranker is applied only to the top 20 to 100 fused candidates. Fine-tuning
+<Gloss name="bert" /> as a reranker improved the previous state of the art on the <Gloss name="ms-marco" /> passage task
+by 27% relative in <Gloss name="mrr" /> at 10 <Cite id="nogueira2019" />.
 
 ### Query rewriting
 

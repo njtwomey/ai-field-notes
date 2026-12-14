@@ -26,9 +26,9 @@ The same parameters are used at every step <Cite id="elman1990" />.
 
 ## Intuition
 
-A feed-forward network takes an input of fixed size. Text, speech and sensor readings arrive as sequences of varying
-length, and their meaning depends on order. An RNN handles them with a loop. At each step it combines the new input with
-a state vector that carries information from earlier steps.
+A feed-forward network takes an input of fixed size. Text, speech and sensor readings arrive
+as sequences of varying length, and their meaning depends on order. An RNN handles them with a loop. At each step it
+combines the new input with a state vector that carries information from earlier steps.
 
 Because the weights are shared across steps, the number of parameters does not depend on $T$. What the network learns
 about a pattern at one position applies at every position. This is the same idea as weight sharing in a

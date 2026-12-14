@@ -223,8 +223,8 @@ by an inference engine such as vLLM <Cite id="kwon2023" />.
 | LLaMA-Factory <Cite id="zheng2024llamafactory" /> | Unified fine-tuning of many open model families from a command line or a web interface. |
 | torchtune <Cite id="torchtune2024" /> | PyTorch-native fine-tuning recipes. Its repository states that development wound down in 2025. |
 | OpenRLHF <Cite id="hu2024openrlhf" /> | Distributed RLHF framework on Ray, vLLM and DeepSpeed, for PPO, GRPO and related methods across many GPUs. |
-| verl <Cite id="sheng2025" /> | Reinforcement-learning library for language models implementing HybridFlow, with vLLM or SGLang rollouts and FSDP or Megatron training. |
-| mergekit <Cite id="goddard2024mergekit" /> | Merges models fine-tuned from one parent by averaging, task arithmetic, TIES, DARE, SLERP and other methods, one tensor at a time, on a <Gloss name="cpu" /> or a GPU. |
+| verl <Cite id="sheng2025" /> | Reinforcement-learning library for language models implementing HybridFlow, with vLLM or SGLang rollouts and <Gloss name="fsdp" /> or Megatron training. |
+| mergekit <Cite id="goddard2024mergekit" /> | Merges models fine-tuned from one parent by averaging, task arithmetic, <Gloss name="ties-merging" />, DARE, <Gloss name="slerp" /> and other methods, one tensor at a time, on a <Gloss name="cpu" /> or a GPU. |
 | vLLM <Cite id="kwon2023" /> <Cite id="vllm2023" /> | Inference engine with <NoteLink to="paged-attention">paged attention</NoteLink> memory. It generates rollouts for RL, serves many LoRA adapters on one base model, and constrains outputs to a JSON schema. |
 
 The tools divide by scale. One task on one GPU fits TRL with PEFT, or Unsloth. Repeatable multi-GPU runs from a config

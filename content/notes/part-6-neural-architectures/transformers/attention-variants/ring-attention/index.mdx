@@ -32,10 +32,10 @@ devices does not help, because the problem is the length of one sequence, not th
 size of the weights.
 
 Splitting the sequence across devices helps every part of a transformer layer except attention. The projections,
-normalisation and feed-forward network act on each token separately, so each device can process its own $c$ tokens.
-Attention mixes tokens: the queries on device $i$ need the keys and values of every other device. Gathering all keys and
-values on every device would bring back the memory that splitting saved. Ring attention moves them through the devices
-one block at a time instead.
+normalisation and <Gloss name="ffn">feed-forward network</Gloss> act on each token separately, so each device can
+process its own $c$ tokens. Attention mixes tokens: the queries on device $i$ need the keys and values of every other
+device. Gathering all keys and values on every device would bring back the memory that splitting saved. Ring attention
+moves them through the devices one block at a time instead.
 
 ## Mechanism
 

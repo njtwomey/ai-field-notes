@@ -153,10 +153,10 @@ penalty $\lambda\indicator[\theta \neq 0]$.
 
 The $L^0$ penalty counts non-zero coefficients. Penalising or constraining it is
 <NoteLink to="best-subset-and-stepwise-selection">best-subset selection</NoteLink>: for each size $k$, find the $k$
-features whose least-squares fit has the smallest residual sum of squares. In general this is NP-hard
-<Cite id="natarajan1995" />, and exhaustive search over $2^p$ subsets is limited to a few dozen features. With an
-orthonormal design it is easy: the best subset of size $k$ keeps the $k$ largest $\abs{z_j}$, and the penalised form is
-hard thresholding.
+features whose least-squares fit has the smallest <Gloss name="rss">residual sum of squares</Gloss>. In general this is
+<Gloss name="np">NP-hard</Gloss> <Cite id="natarajan1995" />, and exhaustive search over $2^p$ subsets is limited to a
+few dozen features. With an orthonormal design it is easy: the best subset of size $k$ keeps the $k$ largest
+$\abs{z_j}$, and the penalised form is hard thresholding.
 
 The $L^1$ norm is the tightest convex function below the $L^0$ count on the box $\norm{\wvec}_\infty \le 1$, its convex
 envelope. Replacing $L^0$ by $L^1$ turns a combinatorial search into a convex problem with a global minimum, a

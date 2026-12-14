@@ -30,9 +30,9 @@ nearest-neighbour search</Gloss> at scale.
 
 **A learned distance is a fixed distance after a learned map.** <NoteLink to="metric-learning" /> starts from a
 Mahalanobis distance $d_{\Mmat}(\xvec, \xvec') = \sqrt{(\xvec - \xvec')^\top \Mmat (\xvec - \xvec')}$ with $\Mmat =
-\Lmat^\top \Lmat$, which is Euclidean distance after the linear map $\Lmat$. Neighbourhood components analysis and large
-margin nearest neighbour learn $\Lmat$ from labelled data <Cite id="weinberger2009b" />. Deep metric learning replaces
-$\Lmat$ by a neural network.
+\Lmat^\top \Lmat$, which is Euclidean distance after the linear map $\Lmat$. <Gloss name="nca">Neighbourhood components
+analysis</Gloss> and <Gloss name="lmnn">large margin nearest neighbour</Gloss> learn $\Lmat$ from labelled data
+<Cite id="weinberger2009b" />. Deep metric learning replaces $\Lmat$ by a neural network.
 
 **Margins prevent collapse.** A loss that only pulls matching pairs together is minimised by mapping everything to one
 point. <NoteLink to="triplet-and-margin-losses" /> covers the pair loss, which also pushes non-matching pairs beyond a

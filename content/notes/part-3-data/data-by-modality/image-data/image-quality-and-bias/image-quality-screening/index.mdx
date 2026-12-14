@@ -171,8 +171,8 @@ Near-duplicate screening utilizes **Perceptual Hashing (pHash)** based on the 2D
    $$
    D(u, v) = \frac{2}{\sqrt{MN}} C(u) C(v) \sum_{x=0}^{M-1} \sum_{y=0}^{N-1} I(x, y) \cos\left( \frac{(2x+1)u\pi}{2M} \right) \cos\left( \frac{(2y+1)v\pi}{2N} \right)
    $$
-3. **Retain Low Frequencies**: Extract the top-left $8 \times 8$ sub-matrix (excluding the DC coefficient at $(0,0)$),
-   capturing 64 coefficients corresponding to gross structural topography.
+3. **Retain Low Frequencies**: Extract the top-left $8 \times 8$ sub-matrix (excluding the <Gloss name="dc" />
+   coefficient at $(0,0)$), capturing 64 coefficients corresponding to gross structural topography.
 4. **Binarize Against Median**: Compute median frequency energy $M = \text{median}(\{D(u,v)\})$, generating a 64-bit
    binary hash $h \in \{0, 1\}^{64}$:
    $$

@@ -40,9 +40,10 @@ count with any signal that is large on unfamiliar inputs and small on familiar o
 ## Counts and the bonus
 
 In a table, count each state (or each state-action pair, or each next state) and pay $b = \beta/\sqrt{N}$ on entering
-it. Model-based interval estimation with exploration bonus (MBIE-EB) plans in the estimated model with this bonus added
-to every reward, and finds a near-optimal policy in a number of steps polynomial in the size of the <Gloss name="mdp" />
-<Cite id="strehl2008" />. The model-free version adds the bonus to the reward that Q-learning learns from.
+it. <Gloss name="mbie-eb">Model-based interval estimation with exploration bonus (MBIE-EB)</Gloss> plans in the
+estimated model with this bonus added to every reward, and finds a near-optimal policy in a number of steps polynomial
+in the size of the <Gloss name="mdp" /> <Cite id="strehl2008" />. The model-free version adds the bonus to the reward
+that Q-learning learns from.
 
 The model-free version has a trap. Q-learning starts with every value at 0. The first time the agent takes action $a_1$
 in state $s$, it collects a positive bonus, and $Q(s, a_1)$ rises above 0. Every untried action keeps the value 0. A

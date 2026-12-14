@@ -82,8 +82,8 @@ Two families of models implement the hypothesis.
 - **Count models** build a word–context matrix, reweight it (PPMI, <Gloss name="tf-idf" />), and optionally reduce its
   dimension with an <Gloss name="svd" />. Latent semantic analysis (LSA) and PPMI–SVD are count models.
 - **Predict models** learn a vector per word by training it to predict its contexts, or the reverse. Word2vec's
-  skip-gram and CBOW are predict models <Cite id="mikolov2013" />; see <NoteLink to="word-embeddings">word
-  embeddings</NoteLink>.
+  skip-gram and <Gloss name="cbow" /> are predict models <Cite id="mikolov2013" />; see
+  <NoteLink to="word-embeddings">word embeddings</NoteLink>.
 
 Baroni, Dinu and Kruszewski compared the two across many lexical semantics tasks and parameter settings, and reported
 "a thorough and resounding victory" for the predict models <Cite id="baroni2014" />. Levy and

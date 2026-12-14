@@ -49,10 +49,10 @@ that the points it produces feel smaller forces.
 
 ## Parametric t-SNE
 
-Van der Maaten trained a feed-forward network with layers of $784 - 500 - 500 - 2000 - m$ units on
-<Gloss name="mnist" />, first pretrained as a stack of <Gloss name="restricted-boltzmann-machine">restricted Boltzmann
-machines</Gloss> and then fine-tuned on the t-SNE loss <Cite id="vandermaaten2009" />. The input affinities $p_{ij}$ are
-computed within each mini-batch. The number of pairs grows quadratically with the
+Van der Maaten trained a feed-forward network with layers of $784 - 500 - 500 - 2000 - m$
+units on <Gloss name="mnist" />, first pretrained as a stack of <Gloss name="restricted-boltzmann-machine">restricted
+Boltzmann machines</Gloss> and then fine-tuned on the t-SNE loss <Cite id="vandermaaten2009" />. The input affinities
+$p_{ij}$ are computed within each mini-batch. The number of pairs grows quadratically with the
 <NoteLink to="minibatching-and-batch-size">batch size</NoteLink>, so batches hold a few thousand points.
 
 The embedding kernel is a <NoteLink to="student-t-distribution">Student-t distribution</NoteLink> with $\alpha$ degrees

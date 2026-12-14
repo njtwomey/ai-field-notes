@@ -14,8 +14,8 @@ updated: 2026-12-06
 <Definition>
 A **transformer** is a neural network that processes a set or sequence of tokens with a stack of identical blocks. Each
 block lets every token gather information from the others by self-attention, then transforms each token separately with
-a feed-forward layer; residual connections and normalisation wrap both. Order enters only through positional encodings,
-and masks decide which tokens may attend to which <Cite id="vaswani2017" />.
+a <Gloss name="ffn">feed-forward layer</Gloss>; residual connections and normalisation wrap both. Order enters only
+through positional encodings, and masks decide which tokens may attend to which <Cite id="vaswani2017" />.
 </Definition>
 
 ## What it is for

@@ -116,8 +116,8 @@ Audio files in machine learning datasets are stored across diverse containers an
 
 ### Uncompressed and lossless formats
 
-- **WAV (Waveform Audio File Format):** Uncompressed RIFF container encapsulating raw linear PCM samples. Fast,
-  zero-overhead disk loading, but large storage footprint.
+- **WAV (Waveform Audio File Format):** Uncompressed RIFF container encapsulating raw linear <Gloss name="pcm" />
+  samples. Fast, zero-overhead disk loading, but large storage footprint.
 - **FLAC (Free Lossless Audio Codec):** Lossless compression utilizing <NoteLink to="linear-prediction">linear
   predictive coding</NoteLink> (LPC) and Golomb-Rice entropy coding. Reduces file size by $40\text{--}60\%$ with
   bit-for-bit mathematical reconstruction.
@@ -130,9 +130,9 @@ frequency masking and temporal masking.
 However, lossy codecs introduce specific artifacts that impair machine learning:
 - **High-frequency brickwall truncation:** To meet low bitrates (e.g., 64 kbps), encoders sharply low-pass filter
   frequencies above $12\text{--}16\text{ kHz}$.
-- **Pre-echo artifacts:** In <NoteLink to="perceptual-audio-coding">MDCT</NoteLink> (Modified Discrete Cosine Transform)
-  filterbanks, sharp percussive transients (e.g., castanets, drum rimshots) smear backward in time, creating ringing
-  artifacts prior to acoustic onsets.
+- **Pre-echo artifacts:** In <NoteLink to="perceptual-audio-coding">MDCT</NoteLink> (<Gloss name="mdct">Modified
+  Discrete Cosine Transform</Gloss>) filterbanks, sharp percussive transients (e.g., castanets, drum rimshots) smear
+  backward in time, creating ringing artifacts prior to acoustic onsets.
 - **Phase distortion:** Non-linear phase shifts and spectral quantization noise alter high-resolution acoustic
   embeddings.
 
@@ -156,9 +156,10 @@ Nyquist frequency to fold back into the speech band, causing severe degradation 
 
 ## Pitfalls
 
-- **Silent DC offset:** Electrical bias in analog-to-digital converters introduces a non-zero mean ($\bar{x} \ne 0$)
-  into the waveform. DC bias distorts RMS energy calculations, skews zero-crossing rates, and causes sharp audible
-  clicks when slicing audio segments. DC offsets must be removed via high-pass filtering (cutoff at 10–20 Hz).
+- **Silent <Gloss name="dc" /> offset:** Electrical bias in analog-to-digital converters introduces a non-zero mean
+  ($\bar{x} \ne 0$) into the waveform. DC bias distorts <Gloss name="rms" /> energy calculations, skews
+  <Gloss name="zcr">zero-crossing rates</Gloss>, and causes sharp audible clicks when slicing audio segments. DC offsets
+  must be removed via high-pass filtering (cutoff at 10–20 Hz).
 - **Destructive stereo downmixing:** Averaging out-of-phase stereo channels destroys audio content through destructive
   interference. Channels must be checked for cross-correlation before mixing, or one channel isolated.
 - **Resampling on the fly without anti-aliasing:** Implementing naive indexing (`audio[::step]`) inside PyTorch dataset

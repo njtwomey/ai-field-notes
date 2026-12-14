@@ -158,10 +158,10 @@ the link explicit.
   <Cite id="wang2023internimage" />. InternImage scaled this operator to a backbone of about one billion parameters.
   **DCNv4** drops the softmax and reorganises memory access, for a <NoteLink to="multilayer-perceptron">forward
   pass</NoteLink> more than three times faster than DCNv3 <Cite id="xiong2024dcnv4" />.
-- **Deformable attention** in Deformable DETR lets each query in a transformer detector attend to a few sampled points
-  around a reference position, with offsets and weights predicted from the query <Cite id="zhu2021deformabledetr" />.
-  Its cost is linear in the number of points instead of quadratic in the number of pixels; see
-  <NoteLink to="object-detection" />.
+- **Deformable attention** in Deformable <Gloss name="detr" /> lets each query in a transformer detector attend to a few
+  sampled points around a reference position, with offsets and weights predicted from the query
+  <Cite id="zhu2021deformabledetr" />. Its cost is linear in the number of points instead of quadratic in the number of
+  pixels; see <NoteLink to="object-detection" />.
 
 <NoteLink to="scaled-dot-product-attention">Dense attention</NoteLink> sits at the other end: every query weights every
 key, and positions are not sampled at all.

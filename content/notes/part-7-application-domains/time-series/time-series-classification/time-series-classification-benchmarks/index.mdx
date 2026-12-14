@@ -89,16 +89,16 @@ $0.5$, are not significant. With so few datasets, even a consistent winner is ha
 
 ## HIVE-COTE
 
-The hierarchical vote collective of transformation-based ensembles (HIVE-COTE) <Cite id="lines2018" /> reorganised
-COTE. The flat version pooled 35 classifiers over four representations. HIVE-COTE builds one ensemble module per
-representation and combines the modules by a weighted vote of their class probabilities. Each module's weight is set
-from its accuracy estimated on the training data. It uses five representations.
+The <Gloss name="hive-cote">hierarchical vote collective of transformation-based ensembles (HIVE-COTE)</Gloss>
+<Cite id="lines2018" /> reorganised COTE. The flat version pooled 35 classifiers over four representations. HIVE-COTE
+builds one ensemble module per representation and combines the modules by a weighted vote of their class probabilities.
+Each module's weight is set from its accuracy estimated on the training data. It uses five representations.
 
 | Module                                | Representation         | What it captures                                           |
 | ------------------------------------- | ---------------------- | ---------------------------------------------------------- |
 | Elastic ensemble                      | Whole series           | Similarity under DTW and other elastic distances           |
 | <NoteLink to="shapelet-transform">Shapelet transform</NoteLink>                    | Shapelet distances     | Local shapes anywhere in the series                        |
-| Bag of SFA symbols (BOSS)             | Dictionary of words    | Frequency of short repeated patterns                       |
+| <Gloss name="boss">Bag of SFA symbols (BOSS)</Gloss>             | Dictionary of words    | Frequency of short repeated patterns                       |
 | Time series forest (TSF)              | Interval statistics    | Mean, spread and slope of fixed intervals                  |
 | Random interval spectral ensemble     | <NoteLink to="spectral-features">Spectral features</NoteLink>      | Frequency content of random intervals                      |
 

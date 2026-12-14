@@ -23,10 +23,11 @@ maximise the covariance of $\tvec_m$ with $\yvec$. With $k = p$ both equal ordin
 
 ## Intuition
 
-Collinear inputs carry fewer independent pieces of information than they have columns. Fifty near-infrared absorbances
-of one sample, or ten blood measurements that all track body size, vary along a few directions and barely along the
-rest. <NoteLink to="linear-regression">Least squares</NoteLink> still estimates one coefficient per column, and the
-coefficients along the barely varying directions have huge variance (<NoteLink to="multicollinearity" />).
+Collinear inputs carry fewer independent pieces of information than they have columns. Fifty
+<Gloss name="nir">near-infrared</Gloss> absorbances of one sample, or ten blood measurements that all track body size,
+vary along a few directions and barely along the rest. <NoteLink to="linear-regression">Least squares</NoteLink> still
+estimates one coefficient per column, and the coefficients along the barely varying directions have huge variance
+(<NoteLink to="multicollinearity" />).
 
 One remedy is to regress on fewer, better-chosen inputs. Replace the $p$ columns by $k$ combinations of them, fit
 least squares on those, and translate the result back into a coefficient vector for the original columns. The methods

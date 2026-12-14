@@ -228,7 +228,8 @@ $\hat V_{\text{DM}} = \frac1n\sum_i\sum_a \pi(a \mid x_i)\,\hat\mu(x_i, a)$. It 
 variance. The model is fitted on production's impressions, so it extrapolates on exactly the items the new recommender
 adds, and its error there is a bias that more data does not remove.
 
-The **doubly robust** (DR) estimator adds the weighted residuals of the model to DM <Cite id="dudik2011" />:
+The **doubly robust** (DR) estimator adds the weighted residuals of the model to <Gloss name="direct-method" />
+<Cite id="dudik2011" />:
 
 $$
 \hat V_{\text{DR}}(\pi) = \frac1n\sum_{i=1}^{n}\brack{\sum_a \pi(a \mid x_i)\,\hat\mu(x_i, a) + w_i\paren{r_i - \hat\mu(x_i, a_i)}}.

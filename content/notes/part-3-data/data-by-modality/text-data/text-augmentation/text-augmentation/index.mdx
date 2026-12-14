@@ -40,7 +40,8 @@ operations parametrised by mutation rate $\alpha \in (0, 1)$:
    arbitrary position in the sentence, repeated $n$ times.
 3. **Random Swap (RS):** Randomly chooses two words in the sentence and swaps their positions, repeated $n$ times. This
    simulates word-order variations and minor disfluencies.
-4. **Random Deletion (RD):** Independently deletes each word in the sentence with probability $p = \alpha$.
+4. **Random Deletion (RD):** Independently deletes each word in the sentence with
+   probability $p = \alpha$.
 
 Empirical studies show that setting $\alpha \approx 0.1$ delivers significant accuracy gains on small training sets
 (under 5,000 examples) by preventing overfitting on specific lexical cues.

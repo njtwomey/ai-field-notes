@@ -147,8 +147,8 @@ $\mathcal{U}(t_0)$ comprises exactly those entities active and observable at $t_
   <Cite id="lopezdeprado2018" />.
 - **Publication lag neglect:** Recording quarterly financial statements as effective on the quarter-end calendar date
   (e.g., December 31) when the SEC 10-K filing was not made public until mid-February.
-- **Global <NoteLink to="feature-selection">feature selection</NoteLink>:** Executing recursive feature elimination,
-  <NoteLink to="mutual-information">mutual information</NoteLink> screening, or
+- **Global <NoteLink to="feature-selection">feature selection</NoteLink>:** Executing <Gloss name="rfe">recursive
+  feature elimination</Gloss>, <NoteLink to="mutual-information">mutual information</NoteLink> screening, or
   <NoteLink to="embedded-feature-selection">tree-based feature selection</NoteLink> across the combined historical
   dataset prior to temporal splitting leaks target dependencies from future evaluation periods into model architecture.
 - **Leakage via backward-filled exogenous series:** Forward-filling missing gaps in exogenous variables is causal;

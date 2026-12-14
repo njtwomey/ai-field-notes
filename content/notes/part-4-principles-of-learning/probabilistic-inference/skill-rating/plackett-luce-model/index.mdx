@@ -73,8 +73,8 @@ $$
 
 a sum of log-softmax terms, concave in $\thetavec$ and invariant to adding a constant. Its
 <NoteLink to="gradient">gradient</NoteLink> is observed minus expected choice counts. The minorisation used for
-Bradley–Terry, $-\log x \ge 1 - \log y - x/y$ applied to each denominator, gives an MM update of the same form as
-Zermelo's iteration <Cite id="hunter2004" />:
+Bradley–Terry, $-\log x \ge 1 - \log y - x/y$ applied to each denominator, gives an <Gloss name="mm-algorithm" /> update
+of the same form as Zermelo's iteration <Cite id="hunter2004" />:
 
 $$
 \pi_i^{\text{new}} = \frac{w_i}{\sum_{r}\sum_{k} \delta_{irk} \big/ \sum_{m=k}^{n_r} \pi_{\rho^{(r)}_m}},

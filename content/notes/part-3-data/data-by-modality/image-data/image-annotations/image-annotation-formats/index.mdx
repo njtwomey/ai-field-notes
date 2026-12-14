@@ -84,9 +84,9 @@ requires segmentation masks:
 - **Vector polygons:** Outlines instance contours as sequences of vertex coordinates
   $[x_1, y_1, x_2, y_2, \dots, x_K, y_K]$. Highly compact for smooth geometric shapes, but inefficient for porous or
   amorphous objects (e.g., trees or crowds).
-- **Run-Length Encoding (RLE):** Compresses binary masks by storing alternating run counts of background (0) and
-  foreground (1) pixels. COCO RLE provides compact, lossless storage for arbitrary complex shapes without storing
-  full-resolution bitmaps.
+- **<Gloss name="rle">Run-Length Encoding (RLE)</Gloss>:** Compresses binary masks by storing alternating run counts of
+  background (0) and foreground (1) pixels. COCO RLE provides compact, lossless storage for arbitrary complex shapes
+  without storing full-resolution bitmaps.
 - **<NoteLink to="instance-and-panoptic-segmentation">Panoptic segmentation</NoteLink>:** Unifies semantic segmentation
   and instance segmentation by assigning every pixel both a semantic category and an instance identifier.
 

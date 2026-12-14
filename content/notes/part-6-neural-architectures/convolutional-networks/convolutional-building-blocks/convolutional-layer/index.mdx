@@ -100,8 +100,8 @@ from $C = 64$ to $C' = 128$ channels has $3 \cdot 3 \cdot 64 \cdot 128 + 128 = 7
 between the same feature maps at $56 \times 56$ would have $(56^2 \cdot 64)(56^2 \cdot 128) \approx 8.1 \times 10^{10}$
 weights.
 
-Each output value costs $k^2 C$ multiply-accumulates, one multiplication and one addition each. An output of shape
-$[C', H', W']$ therefore costs
+Each output value costs $k^2 C$ multiply-accumulates, one multiplication and one addition each.
+An output of shape $[C', H', W']$ therefore costs
 
 $$
 k^2\, C\, C'\, H' W'

@@ -125,8 +125,8 @@ the support set of each class and outputs a Gaussian over that class's classifie
 ### Prior-fitted networks
 
 The scoring-rule argument does not need a neural process. A transformer that reads a whole dataset as a sequence,
-trained on millions of synthetic datasets drawn from a chosen prior over data-generating processes, approximates the
-posterior predictive of that prior <Cite id="muller2022pfn" />.
+trained on millions of synthetic datasets drawn from a chosen prior over <Gloss name="dgp">data-generating
+processes</Gloss>, approximates the posterior predictive of that prior <Cite id="muller2022pfn" />.
 <NoteLink to="tabular-foundation-models">TabPFN</NoteLink> applies this to small tabular problems: its prior mixes
 <Gloss name="scm">structural causal models</Gloss> and simple functions, and at test time it predicts a new table's test
 rows in one forward pass, without gradient steps <Cite id="hollmann2023tabpfn" /> <Cite id="hollmann2025tabpfn" />. This

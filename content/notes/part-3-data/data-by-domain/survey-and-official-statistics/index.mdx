@@ -83,10 +83,10 @@ Random</NoteLink> (MAR) or Missing Not At Random (MNAR)
 <Cite id="little1988" />. Official statistical releases employ sophisticated imputation procedures:
 - **<NoteLink to="single-imputation">Hot-Deck Imputation</NoteLink>:** Replacing a missing value with the response from
   a randomly selected "donor" record that matches the recipient across fine demographic strata.
-- **<NoteLink to="multiple-imputation">Multiple Imputation</NoteLink> by Chained Equations (MICE):** Generating $M$
-  distinct completed datasets where missing values are drawn from predictive posterior distributions, allowing
-  downstream analysts to pool point estimates and calculate valid imputation variance via Rubin's combination rules
-  <Cite id="rubin1987, vanbuuren2011" />.
+- **<NoteLink to="multiple-imputation">Multiple Imputation</NoteLink> by Chained Equations (<Gloss name="mice" />):**
+  Generating $M$ distinct completed datasets where missing values are drawn from predictive posterior distributions,
+  allowing downstream analysts to pool point estimates and calculate valid imputation variance via Rubin's combination
+  rules <Cite id="rubin1987, vanbuuren2011" />.
 
 ## Mode effects
 
@@ -110,9 +110,9 @@ to avoid confounding survey administration transitions with real secular trends.
 
 ## Disclosure control
 
-To fulfill statutory confidentiality mandates (such as Title 13 in the United States or GDPR in Europe), agencies apply
-Statistical <NoteLink to="k-anonymity-and-disclosure-control">Disclosure Control</NoteLink> (SDC) before distributing
-Public Use Microdata Samples (PUMS):
+To fulfill statutory confidentiality mandates (such as Title 13 in the United States or <Gloss name="gdpr" /> in
+Europe), agencies apply Statistical <NoteLink to="k-anonymity-and-disclosure-control">Disclosure Control</NoteLink>
+(SDC) before distributing Public Use Microdata Samples (PUMS):
 
 - **Top-Coding and Bottom-Coding:** Extreme continuous values are truncated. For example, all annual incomes exceeding
   250,000 USD are replaced with a fixed constant or the state-level mean of the top percentile. Naive regression models

@@ -14,15 +14,15 @@ updated: 2026-09-27
 import { StarAnomaly } from './StarAnomaly'
 
 <Definition>
-The data are light curves of periodic variable stars from the Optical Gravitational Lensing Experiment (OGLE), as
-distributed by the UCR time-series archive <Cite id="dau2019" />: 1329 Cepheids (CEPH), 2580 eclipsing binaries (EB) and
-5326 RR Lyrae (RRL), each a single phase-folded period resampled to 1024 points <Cite id="twomey2019" />. Some curves
-may carry the wrong class label. The task is to rank the curves of a class so that curves that do not conform to the
-class come first. The method is to fit a <NoteLink to="hierarchical-gaussian-process">hierarchical Gaussian
-process</NoteLink> to training curves of the class and score each curve by its negative log
-<NoteLink to="law-of-total-probability">marginal likelihood</NoteLink> under that model <Cite id="twomey2019" />. With
-labels available, EB curves are planted as known anomalies among CEPH and RRL curves, and the ranking is scored by
-precision.
+The data are light curves of periodic variable stars from the <Gloss name="ogle">Optical Gravitational Lensing
+Experiment (OGLE)</Gloss>, as distributed by the UCR time-series archive <Cite id="dau2019" />: 1329 Cepheids (CEPH),
+2580 eclipsing binaries (EB) and 5326 RR Lyrae (RRL), each a single phase-folded period resampled to 1024 points
+<Cite id="twomey2019" />. Some curves may carry the wrong class label. The task is to rank the curves of a class so that
+curves that do not conform to the class come first. The method is to fit a
+<NoteLink to="hierarchical-gaussian-process">hierarchical Gaussian process</NoteLink> to training curves of the class
+and score each curve by its negative log <NoteLink to="law-of-total-probability">marginal likelihood</NoteLink> under
+that model <Cite id="twomey2019" />. With labels available, EB curves are planted as known anomalies among CEPH and RRL
+curves, and the ranking is scored by precision.
 </Definition>
 
 ## Setup

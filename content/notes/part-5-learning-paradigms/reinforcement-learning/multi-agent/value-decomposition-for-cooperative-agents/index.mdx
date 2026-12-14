@@ -74,10 +74,10 @@ Q_{\text{tot}}(\tau, \avec, s) &= f\paren{Q_1(\tau_1, a_1), \dots, Q_N(\tau_N, a
 $$
 
 The condition makes $Q_{\text{tot}}$ non-decreasing in every agent's utility, which is enough for IGM. The mixing
-network is a small feed-forward network whose weights come from **hypernetworks**, networks that take the global state
-$s$ and output the mixing weights. Taking the absolute value of those outputs keeps the weights non-negative and the
-mixing monotonic. The biases are unconstrained. The state enters only through the mixer, so it informs training without
-being needed at execution.
+network is a small feed-forward network whose weights come from **hypernetworks**, networks
+that take the global state $s$ and output the mixing weights. Taking the absolute value of those outputs keeps the
+weights non-negative and the mixing monotonic. The biases are unconstrained. The state enters only through the mixer, so
+it informs training without being needed at execution.
 
 <Derivation title="Monotonic mixing satisfies the individual-global-max condition">
 Let $a_i^* = \argmax_{a_i} Q_i(\tau_i, a_i)$ for each agent. For any joint action $\avec$, replace $a_1$ by $a_1^*$.

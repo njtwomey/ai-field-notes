@@ -122,10 +122,10 @@ train.
 
 Adam's update is $\Delta = \eta\,\hat m/(\sqrt{\hat v} + \epsilon)$, where $\hat m$ and $\hat v$ are the bias-corrected
 averages of the gradient and its square (see <NoteLink to="adam">Adam</NoteLink>). The division normalises the update to
-about $\eta$ per parameter when $\sqrt{\hat v} \gg \epsilon$. The root mean square of the gradient shrinks as models
-grow. When it approaches the default $\epsilon = 10^{-8}$, the denominator is dominated by $\epsilon$ and the update
-shrinks with the gradient. Wortsman et al. observed this in their largest models, and lowering $\epsilon$ to $10^{-15}$
-improved the loss of a 4.8B model <Cite id="wortsman2023" />.
+about $\eta$ per parameter when $\sqrt{\hat v} \gg \epsilon$. The <Gloss name="rms">root mean square</Gloss> of the
+gradient shrinks as models grow. When it approaches the default $\epsilon = 10^{-8}$, the denominator is dominated by
+$\epsilon$ and the update shrinks with the gradient. Wortsman et al. observed this in their largest models, and lowering
+$\epsilon$ to $10^{-15}$ improved the loss of a 4.8B model <Cite id="wortsman2023" />.
 
 ## Warmup, clipping and weight decay
 

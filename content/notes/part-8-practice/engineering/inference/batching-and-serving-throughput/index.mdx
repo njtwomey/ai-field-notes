@@ -39,7 +39,7 @@ per sequence per forward pass, using a <NoteLink to="key-value-cache">KV cache</
 server must answer many users at once, and it is judged by two numbers that pull against each other:
 
 - **Latency**: the time to the first token (TTFT), dominated by processing the prompt, and the time per output token
-  (TPOT) after that;
+  (<Gloss name="tpot" />) after that;
 - **Throughput**: the number of tokens generated per second across all users, which sets the cost per token.
 
 Batching raises throughput. How far it can go, and what it costs in latency, follows from what limits one decoding step.
@@ -134,9 +134,9 @@ frees up.
 
 Sequences in a continuous batch are at different positions and have different lengths, which a single padded tensor
 handles badly. Orca's **selective batching** flattens the tokens of all sequences into one matrix for the linear layers
-and the feed-forward network, which do not mix positions, and runs attention separately for each sequence. On a
-175-billion-parameter model Orca reported 36.9 times the throughput of NVIDIA FasterTransformer at the same latency
-<Cite id="yu2022" />.
+and the <Gloss name="ffn">feed-forward network</Gloss>, which do not mix positions, and runs attention separately for
+each sequence. On a 175-billion-parameter model Orca reported 36.9 times the throughput of NVIDIA FasterTransformer at
+the same latency <Cite id="yu2022" />.
 
 Continuous batching needs the cache of every sequence in the batch to be in memory at once. PagedAttention stores caches
 in fixed-size blocks allocated on demand, which removes the waste from reserving memory for the maximum length and

@@ -51,7 +51,7 @@ Take "The cats aren't chasing mice." through one common configuration.
 
 | Stage | Output |
 | --- | --- |
-| Normalise (NFKC, case fold, expand contractions) | "the cats are not chasing mice." |
+| Normalise (<Gloss name="nfkc" />, case fold, expand contractions) | "the cats are not chasing mice." |
 | Tokenise | the, cats, are, not, chasing, mice |
 | Remove stop words, keep negations | cats, not, chasing, mice |
 | Porter stems | cat, not, chase, mice |
@@ -85,8 +85,8 @@ $V$ is the vocabulary size, $L$ the document length and $d$ a chosen dense dimen
 | <Gloss name="svd" /> of PPMI or latent semantic analysis (LSA) | $d$ | dense | latent dimensions of usage or topic | interpretability; rare detail |
 | Topic proportions (latent Dirichlet allocation, LDA) | number of topics | dense, on the simplex | thematic mixture | everything below topic level |
 | Static word embedding | $d$ | dense | similarity between word types | polysemy |
-| Averaged or SIF document vector | $d$ | dense | overall content | order; detail in long texts |
-| Paragraph vector (doc2vec) | $d$ | dense | content, some local order | needs optimisation per new text |
+| Averaged or <Gloss name="sif" /> document vector | $d$ | dense | overall content | order; detail in long texts |
+| <Gloss name="paragraph-vector">Paragraph vector</Gloss> (doc2vec) | $d$ | dense | content, some local order | needs optimisation per new text |
 | Contextual token and sentence embeddings | $d$ per token or per text | dense | meaning in context | interpretability; cost |
 
 The rows run roughly from symbolic to learned. Sparse representations are

@@ -38,11 +38,11 @@ import { SplitVariance } from './SplitVariance'
 
 <Definition>
 A **graph learning benchmark** fixes a graph dataset, a prediction task at the level of nodes, edges or whole graphs, a
-split into training, validation and test parts, and a metric, so that methods can be compared on equal terms. The
-common suites are the Planetoid citation graphs (Cora, Citeseer, Pubmed), the Open Graph Benchmark (OGB), the
-TUDataset collection, ZINC and the other datasets of the Benchmarking-GNNs suite, and the Long Range Graph Benchmark
-(LRGB). A reported gain on a benchmark is evidence about a method only after accounting for the variance across
-splits, leakage between splits, the tuning given to baselines and the homophily of the graph.
+split into training, validation and test parts, and a metric, so that methods can be compared on equal terms. The common
+suites are the Planetoid citation graphs (Cora, Citeseer, Pubmed), the Open Graph Benchmark (OGB), the TUDataset
+collection, <Gloss name="zinc" /> and the other datasets of the Benchmarking-GNNs suite, and the Long Range Graph
+Benchmark (LRGB). A reported gain on a benchmark is evidence about a method only after accounting for the variance
+across splits, leakage between splits, the tuning given to baselines and the homophily of the graph.
 </Definition>
 
 ## Intuition
@@ -81,8 +81,9 @@ molecular tasks `ogbg-molhiv` and `ogbg-molpcba` by molecular scaffold, so the t
 molecules (<NoteLink to="scaffold-and-similarity-splits">scaffold and similarity splits</NoteLink>). Link tasks report
 Hits@$K$ or <Gloss name="mrr">mean reciprocal rank</Gloss> against fixed negative candidates.
 
-**TUDataset: small-graph classification.** A collection of over 120 datasets of small graphs, molecules (MUTAG, NCI1),
-proteins (PROTEINS, ENZYMES) and social ego networks (IMDB-BINARY, REDDIT-BINARY), each with a graph label
+**TUDataset: small-graph classification.** A collection of over 120 datasets of small graphs, molecules
+(<Gloss name="mutag" />, <Gloss name="nci1" />), proteins (<Gloss name="proteins-dataset" />, <Gloss name="enzymes" />)
+and social ego networks (IMDB-BINARY, <Gloss name="reddit-binary" />), each with a graph label
 <Cite id="morris2020tudataset" />. Most have a few hundred to a few thousand graphs and are evaluated by 10-fold
 cross-validation.
 

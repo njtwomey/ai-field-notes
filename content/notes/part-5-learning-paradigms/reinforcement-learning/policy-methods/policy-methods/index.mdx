@@ -78,16 +78,17 @@ The continuous-action line needs the <NoteLink to="deep-q-network">deep Q-networ
 then <NoteLink to="soft-actor-critic">soft actor-critic</NoteLink>.
 
 <NoteLink to="constrained-reinforcement-learning">Constrained reinforcement learning</NoteLink> needs
-<NoteLink to="lagrangian-duality">Lagrangian duality</NoteLink> and uses the trust-region notes for constrained policy
-optimisation. <NoteLink to="reinforcement-learning-from-human-feedback">RLHF</NoteLink> needs PPO. Its language-model
-side continues in the fine-tuning chapter: <NoteLink to="reward-models">reward models</NoteLink>,
+<NoteLink to="lagrangian-duality">Lagrangian duality</NoteLink> and uses the trust-region notes for
+<Gloss name="cpo">constrained policy optimisation</Gloss>.
+<NoteLink to="reinforcement-learning-from-human-feedback">RLHF</NoteLink> needs PPO. Its language-model side continues
+in the fine-tuning chapter: <NoteLink to="reward-models">reward models</NoteLink>,
 <NoteLink to="direct-preference-optimisation">direct preference optimisation</NoteLink>,
 <NoteLink to="group-relative-policy-optimisation">group relative policy optimisation</NoteLink>, which drops PPO's
 critic, and <NoteLink to="reinforcement-learning-with-verifiable-rewards">reinforcement learning with verifiable
 rewards</NoteLink>.
 
 Two worked examples close the topic. <NoteLink to="policy-gradient-methods-on-cart-pole">Policy-gradient methods on
-cart-pole</NoteLink> compares REINFORCE, REINFORCE with a baseline, A2C and PPO over seeds.
+cart-pole</NoteLink> compares REINFORCE, REINFORCE with a baseline, <Gloss name="a2c" /> and PPO over seeds.
 <NoteLink to="continuous-control-on-a-pendulum">Continuous control on a pendulum</NoteLink> compares DDPG, TD3 and soft
 actor-critic with a hand-designed swing-up controller.
 

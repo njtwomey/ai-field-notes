@@ -24,7 +24,7 @@ In data quality and statistical learning:
 
 - An **outlier** is an observation that deviates markedly from the main distribution of the data. An outlier may be a
   gross error, or it may be a genuine, uncorrupted realization from a heavy-tailed, skewed, or multimodal
-  data-generating process.
+  <Gloss name="dgp">data-generating process</Gloss>.
 </Definition>
 
 ## Conceptual taxonomy: errors versus genuine extremes
@@ -59,8 +59,8 @@ estimators.
 When physical boundaries are unknown, univariate statistical dispersion metrics flag candidate anomalies.
 
 ### Tukey's boxplot fences
-Tukey (1977) formulated non-parametric fences based on empirical quartiles $Q_1$ and $Q_3$, defining the interquartile
-range $\text{IQR} = Q_3 - Q_1$ <Cite id="tukey1977" />:
+Tukey (1977) formulated non-parametric fences based on empirical quartiles $Q_1$ and $Q_3$, defining the
+<Gloss name="iqr">interquartile range</Gloss> $\text{IQR} = Q_3 - Q_1$ <Cite id="tukey1977" />:
 
 $$
 \text{Inner fences} = [Q_1 - 1.5 \cdot \text{IQR},\; Q_3 + 1.5 \cdot \text{IQR}],
@@ -107,9 +107,9 @@ D_M(\xvec_i) = \sqrt{(\xvec_i - \muvec)^\top \Sigmamat^{-1} (\xvec_i - \muvec)}.
 $$
 
 Because sample covariance $\hat{\Sigmamat}$ is vulnerable to extreme points, robust multivariate detection computes
-distance using the **<NoteLink to="robust-covariance-estimation">Minimum Covariance Determinant</NoteLink>** (MCD)
-estimator (Rousseeuw 1984) <Cite id="rousseeuw1984" />, which finds the subset of $h < N$ observations whose sample
-covariance matrix has the minimal determinant.
+distance using the **<NoteLink to="robust-covariance-estimation">Minimum Covariance Determinant</NoteLink>**
+(<Gloss name="mcd" />) estimator (Rousseeuw 1984) <Cite id="rousseeuw1984" />, which finds the subset of $h < N$
+observations whose sample covariance matrix has the minimal determinant.
 
 ### Leverage versus residual outliers in regression
 In <NoteLink to="linear-models">linear models</NoteLink>, outliers partition into two distinct geometrical types:

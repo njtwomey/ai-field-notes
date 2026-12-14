@@ -40,7 +40,8 @@ Every dataset is a convenience sample drawn from an accessible sub-population ra
      geometries the vehicle will encounter in commercial fleet service.
 2. **The Accessible Population ($\mathcal{P}_{\text{accessible}}$):** The entities reachable through existing
    instrumentation and administrative channels:
-   - Academic medical centers with digital EHR infrastructures (excluding rural clinics and under-resourced hospitals).
+   - Academic medical centers with digital <Gloss name="ehr" /> infrastructures (excluding rural clinics and
+     under-resourced hospitals).
    - High-contrast, sunny daytime test drives in Phoenix, Arizona (excluding blizzards in Chicago).
 3. **The Target-Sample Gap:** When $\mathcal{P}_{\text{accessible}} \subset \mathcal{P}_{\text{target}}$, the training
    data suffers from *undercoverage*. If the probability distribution over covariates differs
@@ -96,7 +97,7 @@ specifications prior to dataset ingestion:
   non-ICU patients aged 18–65 in tertiary urban facilities").
 - **Target Distribution Assertions:** Embedding schema checks that compare real-time inference feature distributions
   against target population baselines using <Gloss name="mmd">Maximum Mean Discrepancy (MMD)</Gloss> or
-  <NoteLink to="drift-detection">Population Stability Index</NoteLink> (PSI).
+  <NoteLink to="drift-detection">Population Stability Index</NoteLink> (<Gloss name="psi" />).
 - **Out-of-Scope Fallbacks:** Equipping models with <NoteLink to="conformal-prediction">conformal prediction
   sets</NoteLink> or <Gloss name="ood">out-of-distribution</Gloss> detectors that trigger graceful rejection when an
   incoming query falls outside the validated target population boundary.

@@ -57,8 +57,8 @@ $\alpha \in [0.5, 0.95]$ with step $0.05$, rewarding models that delineate exact
 
 ## Tracks
 
-In Multi-Object Tracking (MOT) and spatio-temporal action detection (e.g., AVA dataset), objects and actors are
-annotated across space and time as continuous **spatio-temporal tubelets** <Cite id="gu2018ava" />:
+In Multi-Object Tracking (MOT) and spatio-temporal action detection (e.g., <Gloss name="ava" /> dataset), objects and
+actors are annotated across space and time as continuous **spatio-temporal tubelets** <Cite id="gu2018ava" />:
 
 $$
 \mathcal{T}_i = \left\{ \left( \mathbf{b}_t^{(i)}, \, \text{id}_i, \, c_i \right) : t \in [t_{\text{start}}^{(i)}, \, t_{\text{end}}^{(i)}] \right\}
@@ -89,9 +89,9 @@ Tracking accuracy is quantified using two standardized evaluation paradigms:
 
 Video datasets exhibit varying degrees of label granularity:
 
-- **Per-Clip (Video-Level) Labels**: Entire trimmed clips (e.g., 10-second snippets in Kinetics-400 or UCF101) receive a
-  single categorical label. This format is inexpensive to crowdsource, but models must infer temporal attention
-  implicitly, often relying on static background cues.
+- **Per-Clip (Video-Level) Labels**: Entire trimmed clips (e.g., 10-second snippets in Kinetics-400 or
+  <Gloss name="ucf101" />) receive a single categorical label. This format is inexpensive to crowdsource, but models
+  must infer temporal attention implicitly, often relying on static background cues.
 - **Per-Frame Dense Segmentation**: Every video frame receives a dense categorical label (e.g., Breakfast Actions,
   50Salads), modeling long-range grammar and action sequences.
 - **Multiple Instance Learning (MIL)**: In weakly supervised video localization, videos are modeled as bags of $M$

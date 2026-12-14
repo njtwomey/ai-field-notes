@@ -89,10 +89,10 @@ $$
 \chi = n\,\sigma^2\,\expect\brack{\phi'(a)^2},
 $$
 
-and after $L - \ell$ layers the root mean square of the gradient has been scaled by $\chi^{(L-\ell)/2}$. The gradient
-vanishes when $\chi < 1$ and explodes when $\chi > 1$. The factor $\chi$ has two parts: the weight scale $n\sigma^2$,
-which initialisation controls, and the mean squared slope $\expect[\phi'(a)^2]$, which the activation and the scale of
-its input control.
+and after $L - \ell$ layers the <Gloss name="rms">root mean square</Gloss> of the gradient has been scaled by
+$\chi^{(L-\ell)/2}$. The gradient vanishes when $\chi < 1$ and explodes when $\chi > 1$. The factor $\chi$ has two
+parts: the weight scale $n\sigma^2$, which initialisation controls, and the mean squared slope $\expect[\phi'(a)^2]$,
+which the activation and the scale of its input control.
 
 - **Linear units.** $\phi' = 1$, so $\chi = n\sigma^2$. Xavier initialisation, $\sigma^2 = 1/n$, gives $\chi = 1$.
 - **<Gloss name="relu" />.** $\phi'$ is 1 on half of the inputs and 0 on the other half, so $\expect[\phi'^2] = 1/2$ and

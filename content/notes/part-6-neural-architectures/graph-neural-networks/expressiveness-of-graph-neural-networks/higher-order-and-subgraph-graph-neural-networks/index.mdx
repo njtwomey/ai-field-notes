@@ -83,8 +83,8 @@ same nodes <Cite id="bevilacqua2022esan" />.
 
 - **Node-deleted:** one subgraph per node $v$, with $v$'s edges removed ($b = n$).
 - **Edge-deleted:** one subgraph per edge, with that edge removed ($b = m$).
-- **Ego network:** one subgraph per root $v$, keeping the edges within $r$ hops of $v$; in the marked variant (EGO+)
-  the root carries an extra feature ($b = n$).
+- **Ego network:** one subgraph per root $v$, keeping the edges within $r$ hops of $v$; in the marked variant
+  (EGO+) the root carries an extra feature ($b = n$).
 
 DS-GNN encodes each subgraph independently with a shared message passing network $E$ and pools the subgraph vectors with
 a set network, $f(G) = \rho\paren{\sum_{i} E(G_i)}$. DSS-GNN also passes information between corresponding nodes of

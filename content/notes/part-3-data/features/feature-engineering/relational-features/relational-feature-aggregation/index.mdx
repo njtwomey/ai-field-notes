@@ -66,11 +66,11 @@ a 30-day count is itself a useful feature. Recency and elapsed-time features are
 
 Aggregates can be stacked along a chain of relations. An order's total is the sum over its items; a customer's mean
 order total is the mean over orders of those sums; a region's median of customers' mean order totals goes one level
-higher. Values can also flow down: a customer row can carry its region's mean, and an order row its customer's count
-of earlier orders. **Deep feature synthesis** generates features by following every relation to a set depth and
-applying every aggregation and transform function on the way <Cite id="kanter2015" />. Its number of candidates grows
-with the number of tables, columns, functions, windows and the depth, which is why automated systems pair generation
-with selection; see <NoteLink to="automated-feature-engineering">automated feature discovery</NoteLink>.
+higher. Values can also flow down: a customer row can carry its region's mean, and an order row its customer's count of
+earlier orders. **<Gloss name="dfs">Deep feature synthesis</Gloss>** generates features by following every relation to a
+set depth and applying every aggregation and transform function on the way <Cite id="kanter2015" />. Its number of
+candidates grows with the number of tables, columns, functions, windows and the depth, which is why automated systems
+pair generation with selection; see <NoteLink to="automated-feature-engineering">automated feature discovery</NoteLink>.
 
 ### Learning on the table graph
 

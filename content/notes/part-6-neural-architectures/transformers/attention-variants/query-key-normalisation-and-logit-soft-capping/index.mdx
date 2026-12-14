@@ -79,8 +79,8 @@ every query and every key by a factor $\sigma > 0$, as growth of $\Wmat_Q$ and $
 multiplied by $\sigma^2$.
 
 - **Plain softmax.** As $\sigma$ grows, the largest logit pulls away from the rest and $H$ falls towards 0.
-- **QK normalisation.** Each query and key is divided by its root mean square before the product, so $\sigma$ cancels.
-  $H$ stays where the learned gains put it, whatever the scale of the projection weights.
+- **QK normalisation.** Each query and key is divided by its <Gloss name="rms">root mean square</Gloss> before the
+  product, so $\sigma$ cancels. $H$ stays where the learned gains put it, whatever the scale of the projection weights.
 - **Soft-capping.** While the logits are small compared with $c$, $c \tanh(s / c) \approx s$ and $H$ falls as for plain
   softmax. Once many logits exceed $c$, all of them are squashed towards $c$, they nearly tie, and the weight spreads
   over them. $H$ then rises again towards the logarithm of the number of keys with large positive logits. The cap

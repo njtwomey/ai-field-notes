@@ -62,7 +62,7 @@ no further training. The models are fine-tuned from one pretrained model, the **
 $\thetavec_0 \in \reals^d$. Fine-tuning on task $t$ gives weights $\thetavec_t$ and the **task vector**
 $\tauvec_t = \thetavec_t - \thetavec_0$, the change that fine-tuning made. Merging methods differ in how they combine
 the task vectors: average them, add them with a scale, or first remove small entries and entries whose sign disagrees
-with the others (TIES).
+with the others (<Gloss name="ties-merging" />).
 </Definition>
 
 ## Problem
@@ -199,10 +199,10 @@ or even 99% of the entries can be dropped while the fine-tuned abilities are kep
 preprocessing step: the sparse task vectors are then combined by task arithmetic or TIES, with fewer overlaps between
 them.
 
-**SLERP.** Spherical linear interpolation merges two models, $\thetavec_a$ and $\thetavec_b$, along the arc between them
-instead of the chord. With $\Omega$ the angle between the two weight vectors,
-$\cos\Omega = \thetavec_a\transpose\thetavec_b / (\norm{\thetavec_a} \norm{\thetavec_b})$, the merge at
-$t \in [0, 1]$ is
+**<Gloss name="slerp" />.** Spherical linear interpolation merges two models, $\thetavec_a$ and $\thetavec_b$, along the
+arc between them instead of the chord. With $\Omega$ the angle between the two weight vectors,
+$\cos\Omega = \thetavec_a\transpose\thetavec_b / (\norm{\thetavec_a} \norm{\thetavec_b})$, the merge at $t \in [0, 1]$
+is
 
 $$
 \thetavec(t) = \frac{\sin\big((1 - t)\Omega\big)}{\sin\Omega} \thetavec_a + \frac{\sin(t\Omega)}{\sin\Omega} \thetavec_b .

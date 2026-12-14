@@ -20,9 +20,9 @@ A topic model is **evaluated** along three axes, each with its own measures.
 - **Predictive fit.** Held-out **perplexity**, $\exp\paren{-\sum_d\log p(\wvec_d)/\sum_d N_d}$ over test documents
   $\wvec_d$ of lengths $N_d$: lower means the model assigns more probability to unseen text.
 - **Interpretability of each topic.** **Coherence** scores a topic by how often its top $M$ words co-occur in a
-  reference corpus, for example the mean normalised pointwise mutual information over pairs of top words. **Human
-  judgement** measures it directly, for example by whether people can spot an intruder word inserted among a topic's
-  top words.
+  reference corpus, for example the mean <Gloss name="npmi">normalised pointwise mutual information</Gloss> over pairs
+  of top words. **Human judgement** measures it directly, for example by whether people can spot an intruder word
+  inserted among a topic's top words.
 - **Coverage of the topic set.** **Topic diversity** is the fraction of distinct words among the top 25 words of all
   topics.
 

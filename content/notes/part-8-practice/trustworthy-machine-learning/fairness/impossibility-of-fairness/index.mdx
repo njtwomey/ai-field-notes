@@ -30,16 +30,16 @@ by <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink> through the base rate.
 flag carries more evidence of the outcome in that group. Keeping the positive predictive value equal then forces the
 error rates apart.
 
-The results were prompted by the debate over the COMPAS recidivism score, which was calibrated across racial groups but
-had unequal false-positive rates <Cite id="chouldechova2017" />.
+The results were prompted by the debate over the <Gloss name="compas" /> recidivism score, which was calibrated across
+racial groups but had unequal false-positive rates <Cite id="chouldechova2017" />.
 
 ## Binary predictions: Chouldechova's identity
 
 Fix one group with base rate $p$, and write $\text{TPR}$, $\text{FPR}$ and $\text{FNR} = 1 - \text{TPR}$ for its
-<Gloss name="tp">true-positive</Gloss>, <Gloss name="fp">false-positive</Gloss> and false-negative rates. The fraction
-of the group predicted positive and truly positive is $p\,\text{TPR}$; the fraction predicted positive and truly
-negative is $(1 - p)\,\text{FPR}$. The positive predictive value is the share of the first among all predicted
-positives:
+<Gloss name="tp">true-positive</Gloss>, <Gloss name="fp">false-positive</Gloss> and <Gloss name="fnr">false-negative
+rates</Gloss>. The fraction of the group predicted positive and truly positive is $p\,\text{TPR}$; the fraction
+predicted positive and truly negative is $(1 - p)\,\text{FPR}$. The positive predictive value is the share of the first
+among all predicted positives:
 
 $$
 \text{PPV} = \frac{p\,\text{TPR}}{p\,\text{TPR} + (1 - p)\,\text{FPR}}.

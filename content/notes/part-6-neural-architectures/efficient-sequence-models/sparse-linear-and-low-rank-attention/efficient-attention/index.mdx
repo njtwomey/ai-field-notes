@@ -94,12 +94,12 @@ multiply–adds. The product with $\Vmat$ costs another $n^2 d_v$. The softmax n
 every entry is needed before any output is final. Standard implementations store the $n \times n$ matrix, and keep it
 for the backward pass <Cite id="vaswani2017" />.
 
-Everything else in a transformer layer is linear in $n$: the projections and the feed-forward network act on each token
-separately. For a layer of width $d_{\text{model}}$ with a feed-forward hidden width of $4d_{\text{model}}$, the four
-projections cost $4nd_{\text{model}}^2$ multiply–adds and the feed-forward network $8nd_{\text{model}}^2$. The heads'
-two $n \times n$ products cost $2n^2 d_{\text{model}}$ summed over heads, since the head widths add up to
-$d_{\text{model}}$. The two costs are equal when $2n^2 d_{\text{model}} = 12 n d_{\text{model}}^2$, at
-$n = 6d_{\text{model}}$.
+Everything else in a transformer layer is linear in $n$: the projections and the <Gloss name="ffn">feed-forward
+network</Gloss> act on each token separately. For a layer of width $d_{\text{model}}$ with a feed-forward hidden width
+of $4d_{\text{model}}$, the four projections cost $4nd_{\text{model}}^2$ multiply–adds and the feed-forward network
+$8nd_{\text{model}}^2$. The heads' two $n \times n$ products cost $2n^2 d_{\text{model}}$ summed over heads, since the
+head widths add up to $d_{\text{model}}$. The two costs are equal when
+$2n^2 d_{\text{model}} = 12 n d_{\text{model}}^2$, at $n = 6d_{\text{model}}$.
 
 In 16-bit precision the score matrix of one head for one sequence takes 32 MiB at $n = 4096$, 2 GiB at
 $n = 32{,}768$ and 32 GiB at $n = 131{,}072$. At generation, a decoder reads its whole

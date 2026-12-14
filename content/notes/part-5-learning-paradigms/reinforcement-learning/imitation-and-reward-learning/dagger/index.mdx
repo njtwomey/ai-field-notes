@@ -57,7 +57,7 @@ $$
 $$
 
 where $d_{\pi_i}$ is the average distribution of states over the $T$ steps of an episode under $\pi_i$. Choosing
-$\hat\pi_{i+1}$ to minimise $\sum_{j \le i}\ell_j$ is the Follow-the-Leader rule of
+$\hat\pi_{i+1}$ to minimise $\sum_{j \le i}\ell_j$ is the <Gloss name="ftl">Follow-the-Leader</Gloss> rule of
 <NoteLink to="online-learning">online learning</NoteLink>, and for strongly convex losses it has no regret: the average
 of $\ell_i(\hat\pi_i)$ over the rounds approaches the loss of the best single policy in hindsight,
 $\varepsilon_N = \min_{\pi}\frac{1}{N}\sum_i \ell_i(\pi)$. Each $\ell_i$ is measured on states the policy itself
@@ -139,9 +139,9 @@ and labels drift when the labeller does not feel the consequences.
 - Executing the learner can be unsafe on a real system, because the learner is bad in early rounds. Human-gated variants
   such as HG-DAgger let the human expert take control only when the learner is about to fail, and label only those
   segments <Cite id="kelly2019" />.
-- Noise injection during demonstrations, as in DART, collects recovery data without running the learner. It needs one
-  interactive expert, not repeated rounds, and its recovery data match the learner's errors less closely
-  <Cite id="laskey2017" />.
+- Noise injection during demonstrations, as in <Gloss name="dart" />, collects recovery data without running the
+  learner. It needs one interactive expert, not repeated rounds, and its recovery data match the learner's errors less
+  closely <Cite id="laskey2017" />.
 
 ## Pitfalls
 

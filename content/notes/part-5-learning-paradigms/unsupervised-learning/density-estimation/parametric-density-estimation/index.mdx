@@ -29,10 +29,10 @@ The estimate of the density is $p_{\hat\thetavec}$ <Cite id="casella2002" />.
 
 A nonparametric estimate such as a <NoteLink to="histogram-density-estimation">histogram</NoteLink> or a
 <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> lets the data decide the shape, and pays for
-that freedom with a slow rate: its mean integrated squared error falls as $n^{-4/5}$ at best in one dimension. A
-parametric estimate fixes the shape up to a few numbers. If the family contains the true density, those few numbers
-are learned at the rate $n^{-1}$, and the whole curve, tails included, comes with them. If the family is wrong, the
-estimate converges to the wrong curve however large the sample.
+that freedom with a slow rate: its <Gloss name="mise">mean integrated squared error</Gloss> falls as $n^{-4/5}$ at best
+in one dimension. A parametric estimate fixes the shape up to a few numbers. If the family contains the true density,
+those few numbers are learned at the rate $n^{-1}$, and the whole curve, tails included, comes with them. If the family
+is wrong, the estimate converges to the wrong curve however large the sample.
 
 The choice of family is a modelling assumption that carries knowledge the sample does not. Waiting times are
 positive and skewed, so a <NoteLink to="gamma-distribution">gamma</NoteLink> or

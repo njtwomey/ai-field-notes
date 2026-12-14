@@ -20,12 +20,12 @@ stored, cleaned, augmented and labelled before a model sees it.
 
 ## What it is for
 
-Speech recognition, speaker identification, keyword spotting, sound-event detection and music transcription all start
-from recordings made on different devices, at different rates, in different rooms. A model trained on clean 16 kHz
-read speech fails on 8 kHz telephone audio with background noise. Preparation removes differences that do not matter,
-such as loudness and leading silence. Augmentation simulates the differences the model will meet, such as noise and
-reverberation. For speech, the text side needs the same care as the audio: the normalisation of a transcript changes
-the word error rate as much as many changes to the model.
+Speech recognition, speaker identification, keyword spotting, <Gloss name="sed">sound-event detection</Gloss> and music
+transcription all start from recordings made on different devices, at different rates, in different rooms. A model
+trained on clean 16 kHz read speech fails on 8 kHz telephone audio with background noise. Preparation removes
+differences that do not matter, such as loudness and leading silence. Augmentation simulates the differences the model
+will meet, such as noise and reverberation. For speech, the text side needs the same care as the audio: the
+normalisation of a transcript changes the word error rate as much as many changes to the model.
 
 ## Main ideas
 

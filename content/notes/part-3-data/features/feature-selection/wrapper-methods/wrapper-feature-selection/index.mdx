@@ -75,9 +75,9 @@ distinct cross-validated models.
 
 Because SFS is strictly monotonic ($S_0 \subset S_1 \subset \dots \subset S_m$), a feature selected in early iterations
 can never be removed later. Furthermore, SFS suffers from severe blindness to **synergistic interactions**: two features
-$X_A$ and $X_B$ that are collectively decisive (such as an XOR parity structure) but marginally uninformative will be
-evaluated as worthless in isolation at step 1, causing SFS to pick weak or redundant individual features over the
-synergistic pair.
+$X_A$ and $X_B$ that are collectively decisive (such as an <Gloss name="xor" /> parity structure) but marginally
+uninformative will be evaluated as worthless in isolation at step 1, causing SFS to pick weak or redundant individual
+features over the synergistic pair.
 
 ## Sequential backward elimination (SBS)
 

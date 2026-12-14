@@ -110,8 +110,8 @@ Each model has its own note, with its derivation.
   term by a <Gloss name="mmd">maximum mean discrepancy</Gloss> to a Dirichlet prior on the aggregate of all documents.
 - <NoteLink to="docnade">DocNADE</NoteLink>: an autoregressive neural model of the words in a document, with no
   explicit topic proportions.
-- <NoteLink to="topic-model-evaluation">Evaluating topic models</NoteLink>: perplexity, coherence (NPMI, $C_V$), topic
-  diversity and human judgement, and why they disagree.
+- <NoteLink to="topic-model-evaluation">Evaluating topic models</NoteLink>: perplexity, coherence
+  (<Gloss name="npmi" />, $C_V$), topic diversity and human judgement, and why they disagree.
 
 ## The family at a glance
 
@@ -121,7 +121,7 @@ Each model has its own note, with its derivation.
 | NVDM | $\hvec_d \in \reals^K$ | $\Gauss(\zeros, \Imat)$ | Gaussian reparameterisation | $\operatorname{softmax}(\Rmat^\top\hvec_d + \bvec)$ | rows of $\Rmat$ (logits) |
 | AVITM (LDA) | $\thetavec_d = \operatorname{softmax}(\hvec_d)$ | Laplace approximation of $\Dir(\alphavec)$ | Gaussian reparameterisation | $\thetavec_d^\top\Bmat$ | rows of $\Bmat$ on the simplex |
 | ProdLDA | as AVITM | as AVITM | Gaussian reparameterisation | $\operatorname{softmax}(\thetavec_d^\top\Bmat)$ | rows of $\Bmat$ (logits) |
-| Dirichlet VAE, WHAI | $\thetavec_d$ Dirichlet or gamma | $\Dir(\alphavec)$ or gamma | rejection, implicit or Weibull reparameterisation | $\thetavec_d^\top\Bmat$ or Poisson | rows of $\Bmat$ |
+| Dirichlet VAE, <Gloss name="whai" /> | $\thetavec_d$ Dirichlet or gamma | $\Dir(\alphavec)$ or gamma | rejection, implicit or Weibull reparameterisation | $\thetavec_d^\top\Bmat$ or Poisson | rows of $\Bmat$ |
 | ETM | $\thetavec_d = \operatorname{softmax}(\hvec_d)$ | $\Gauss(\zeros, \Imat)$ | Gaussian reparameterisation | $\sum_k\theta_{dk}\operatorname{softmax}(\rhovec^\top\tvec_k)$ | vectors $\tvec_k$ in embedding space |
 | CTM, ZeroShotTM | as ProdLDA | as ProdLDA | Gaussian reparameterisation | as ProdLDA | as ProdLDA; encoder also reads SBERT |
 | W-LDA | $\thetavec_d$, deterministic | $\Dir(\alphavec)$, matched on the aggregate | none needed: MMD on samples | $\operatorname{softmax}(\thetavec_d^\top\Bmat + \bvec^\top)$ | rows of $\Bmat$ (logits) |
@@ -140,8 +140,8 @@ A model of the variational family processes a minibatch of documents as follows.
 
 1. **Input.** Each document becomes a bag-of-words count vector $\wvec_d \in \set{0, 1, 2, \dots}^V$, sometimes
    normalised or concatenated with a sentence embedding of the raw text.
-2. **Encode.** A feed-forward network maps the input to a mean $\muvec_d$ and a log-variance $\log\sigmavec_d^2$, both
-   in $\reals^K$.
+2. **Encode.** A feed-forward network maps the input to a mean $\muvec_d$ and a log-variance
+   $\log\sigmavec_d^2$, both in $\reals^K$.
 3. **Sample.** Draw $\epsilonvec \sim \Gauss(\zeros, \Imat)$ and set $\hvec_d = \muvec_d + \sigmavec_d \odot
    \epsilonvec$, then $\thetavec_d = \operatorname{softmax}(\hvec_d)$.
 4. **Decode.** Map $\thetavec_d$ to a distribution $\hat\wvec_d$ over the vocabulary.

@@ -65,7 +65,8 @@ Cut to 256 dimensions, text-embedding-3-large still beat the full 1536-dimension
   float32. <NoteLink to="scalar-quantisation-and-binary-codes">Scalar quantisation and binary codes</NoteLink> covers
   the scale and zero-point choices.
 - **Sign bits.** Each coordinate is stored as one bit, its sign, so vectors take $1/32$ of the space. Two codes are
-  compared by Hamming distance, the number of differing bits, with an XOR and a population count per 64 bits.
+  compared by Hamming distance, the number of differing bits, with an <Gloss name="xor" /> and a population count per 64
+  bits.
 - **Rescoring.** A first pass ranks by the cheap codes and keeps a few times more candidates than needed. A second pass
   reranks those candidates by a more exact score. Shakir, Aarsen and Lee rescored with the dot product of the float
   query and each candidate's signs, so no float passage vectors need storing. On MTEB retrieval, sign bits kept about

@@ -69,10 +69,10 @@ $$
 b + \sum_{j \in L} w_j v_j + \sum_{j \notin L} \min(0, w_j) > 0.
 $$
 
-The **subset algorithm** (also called KT) searches the sets $L$ for those that satisfy the inequality and keeps the
-minimal ones, since a superset of a sufficient set adds nothing <Cite id="fu1994" />. The rules for each hidden unit are
-written in terms of the inputs. The rules for each output unit are written in terms of the hidden units. Substituting
-the hidden-unit rules into the output rules gives rules on the inputs.
+The **subset algorithm** (also called KT) searches the sets $L$ for those that satisfy the inequality
+and keeps the minimal ones, since a superset of a sufficient set adds nothing <Cite id="fu1994" />. The rules for each
+hidden unit are written in terms of the inputs. The rules for each output unit are written in terms of the hidden units.
+Substituting the hidden-unit rules into the output rules gives rules on the inputs.
 
 The search over subsets grows as $2^{d}$ for a unit with $d$ inputs, or $3^{d}$ when each input can appear positive,
 negated or not at all. **M-of-N** extraction shrinks it by clustering a unit's weights into groups of nearly equal value

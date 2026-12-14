@@ -59,10 +59,10 @@ $$
 
 where $\operatorname{MHA}$ is <NoteLink to="multi-head-attention">multi-head self-attention</NoteLink>,
 $\operatorname{LN}$ is <NoteLink to="layer-normalisation">layer normalisation</NoteLink>, the transition is a
-feed-forward layer or a convolution shared across positions and steps, and $\Pmat^{(t)} \in \reals^{n \times d}$ is a
-coordinate embedding: the sinusoidal encoding of each position plus that of the step $t$
-<Cite id="dehghani2019universal" />. The timestep embedding tells the shared block which step it is performing. The
-same $\operatorname{MHA}$ and transition weights serve every step.
+<Gloss name="ffn">feed-forward layer</Gloss> or a convolution shared across positions and steps, and
+$\Pmat^{(t)} \in \reals^{n \times d}$ is a coordinate embedding: the sinusoidal encoding of each position plus that of
+the step $t$ <Cite id="dehghani2019universal" />. The timestep embedding tells the shared block which step it is
+performing. The same $\operatorname{MHA}$ and transition weights serve every step.
 
 **Parameters and compute.** A looped model of depth $T$ holds the parameters of one block and computes as much per
 token as an untied stack of $T$ blocks. Looping does not save arithmetic; it saves weights. Its depth can also change

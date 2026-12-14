@@ -210,8 +210,8 @@ $1 - \omega d_j^2 = (0.1, 0.9, 0.991)$.
 - **The schedule changes the filter.** The filter factors above assume a constant step and a start at zero. A decaying
   step, momentum or an adaptive optimiser such as Adam gives different filters, and a nonzero start keeps its
   component in the null space of $\Xmat$.
-- **Conjugate gradients overshoot fast.** Because CGLS converges quickly, its semiconvergence minimum is sharp, and
-  running a few steps past it loses much of the benefit. A stopping rule matters more than for Landweber.
+- **Conjugate gradients overshoot fast.** Because <Gloss name="cgls" /> converges quickly, its semiconvergence minimum
+  is sharp, and running a few steps past it loses much of the benefit. A stopping rule matters more than for Landweber.
 - **Selection by validation is still selection.** Choosing the best of many iterates on a validation set makes that
   validation error optimistic for the chosen iterate (see
   <NoteLink to="overfitting-in-model-selection">overfitting in model selection</NoteLink>).

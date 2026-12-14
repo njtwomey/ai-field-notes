@@ -74,11 +74,12 @@ bits and <NoteLink to="product-quantisation">product quantisation</NoteLink> sto
 falls as coordinates and bits drop, and rescoring a shortlist recovers part of the loss.
 
 **Time and sound supply the pairs.** <NoteLink to="time-series-representation-learning">Time-series encoders</NoteLink>
-take neighbouring windows, augmented copies or overlapping crops as positive pairs, as TNC, TS-TCC and TS2Vec do, or
-reconstruct masked patches <Cite id="zhang2024tsssl" />. <NoteLink to="audio-and-speech-representations">Speech
-encoders</NoteLink> mask stretches of latent frames. <Gloss name="wav2vec" form="short" /> picks the true quantised
-frame under each mask from distractors, and <Gloss name="hubert" /> predicts the $k$-means cluster of each masked frame,
-as BERT predicts masked words <Cite id="mohamed2022speech" />. CLAP aligns audio clips with captions as
+take neighbouring windows, augmented copies or overlapping crops as positive pairs, as <Gloss name="tnc" />,
+<Gloss name="ts-tcc" /> and TS2Vec do, or reconstruct masked patches <Cite id="zhang2024tsssl" />.
+<NoteLink to="audio-and-speech-representations">Speech encoders</NoteLink> mask stretches of latent frames.
+<Gloss name="wav2vec" form="short" /> picks the true quantised frame under each mask from distractors, and
+<Gloss name="hubert" /> predicts the $k$-means cluster of each masked frame, as BERT predicts masked words
+<Cite id="mohamed2022speech" />. <Gloss name="clap" /> aligns audio clips with captions as
 <NoteLink to="clip">CLIP</NoteLink> aligns images.
 
 ## How the notes fit together

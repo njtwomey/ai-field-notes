@@ -52,7 +52,7 @@ points.
 **Leave-one-out and its closed forms.** <NoteLink to="leave-one-out-cross-validation">Leave-one-out</NoteLink> is the
 case $K = n$: the least biased scheme, and a high-variance one for unstable learners. For a linear smoother
 $\hat\yvec = \Smat\yvec$, the held-out residual is $(y_i - \hat y_i)/(1 - S_{ii})$, so one fit gives all $n$ and the
-PRESS statistic <Cite id="allen1974" />. <NoteLink to="generalised-cross-validation">Generalised
+<Gloss name="press" /> statistic <Cite id="allen1974" />. <NoteLink to="generalised-cross-validation">Generalised
 cross-validation</NoteLink> replaces each leverage $S_{ii}$ by the mean $\trace\Smat/n$. It needs only the residuals and
 the trace, and no estimate of the noise variance.
 

@@ -44,8 +44,8 @@ goal-reaching from logged data and in zero-shot transfer between tasks that shar
 
 - **Hierarchies of policies.** A high-level policy sets subgoals or picks skills every few steps, and low-level policies
   carry them out for an <NoteLink to="count-based-exploration-and-intrinsic-motivation">intrinsic reward</NoteLink>.
-  When both levels learn at once, the high level faces a non-stationary problem, which methods such as HIRO and
-  hierarchical actor-critic correct by relabelling stored subgoals
+  When both levels learn at once, the high level faces a non-stationary problem, which methods such as
+  <Gloss name="hiro" /> and hierarchical actor-critic correct by relabelling stored subgoals
   (<NoteLink to="hierarchical-reinforcement-learning">hierarchical reinforcement learning</NoteLink>).
 
 - **Goals as inputs.** A <Gloss name="uvfa">universal value function approximator</Gloss> $Q(s, a, g)$ generalises

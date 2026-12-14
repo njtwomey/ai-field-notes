@@ -117,14 +117,14 @@ A fixed number of sifts, about 10, is also common. It makes every IMF the output
 <NoteLink to="ensemble-empirical-mode-decomposition">ensemble EMD</NoteLink> relies on when it averages decompositions
 <Cite id="wu2009" />.
 
-**Worked example.** Take $x[n] = \cos(2\pi \cdot 0.06\, n) + 0.8\cos(2\pi \cdot 0.015\, n)$ for $n = 0, \ldots, 399$,
-a fast tone of period 16.7 samples riding on a slow tone of period 66.7 samples. Before the first sift, $\sigma(t)$
+**Worked example.** Take $x[n] = \cos(2\pi \cdot 0.06\, n) + 0.8\cos(2\pi \cdot 0.015\, n)$ for $n = 0, \ldots, 399$, a
+fast tone of period 16.7 samples riding on a slow tone of period 66.7 samples. Before the first sift, $\sigma(t)$
 exceeds 0.05 on 96% of the samples, with a maximum of 0.81, so the Rilling rule demands a sift. The first sift gives
 $\mathrm{SD}_1 = 0.38$ (as a ratio of sums), above the 0.2 threshold, and leaves a candidate with 47 extrema and 48 zero
-crossings. The candidate differs from the fast tone by 2.1% in relative root-mean-square error. The envelopes of that
-candidate have $\max_t \sigma(t) = 0.029$, so the Rilling rule stops after one sift. The second sift gives
-$\mathrm{SD}_2 = 3.6 \times 10^{-4}$, so the SD rule stops after two sifts, with an error of 0.9%. Eight more sifts
-reduce the error only to 0.8%, and most of what remains is at the ends.
+crossings. The candidate differs from the fast tone by 2.1% in relative <Gloss name="rms">root-mean-square</Gloss>
+error. The envelopes of that candidate have $\max_t \sigma(t) = 0.029$, so the Rilling rule stops after one sift. The
+second sift gives $\mathrm{SD}_2 = 3.6 \times 10^{-4}$, so the SD rule stops after two sifts, with an error of 0.9%.
+Eight more sifts reduce the error only to 0.8%, and most of what remains is at the ends.
 
 <SiftingExplorer />
 

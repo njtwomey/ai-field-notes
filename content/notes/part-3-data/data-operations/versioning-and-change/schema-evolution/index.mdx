@@ -75,8 +75,8 @@ non-linear activations into extreme saturation and destroying predictive validit
 Categorical features are typically mapped to integer indices or one-hot vectors via fixed vocabulary tables:
 
 - **New categorical levels:** When a business introduces a new payment type (e.g., adding `"CRYPTO"` or
-  `"BUY_NOW_PAY_LATER"`), encoders without dynamic handling map the token to an all-zero out-of-vocabulary (OOV) vector,
-  discarding the category's distinct predictive signal.
+  `"BUY_NOW_PAY_LATER"`), encoders without dynamic handling map the token to an all-zero
+  <Gloss name="oov">out-of-vocabulary (OOV)</Gloss> vector, discarding the category's distinct predictive signal.
 - **Casing and string format drift:** Subtle upstream formatting alterations (e.g., shifting from `"DE"` to `"Germany"`,
   or from `"ios"` to `"iOS"`) invalidate dictionary keys, silently converting legitimate categorical observations into
   unmapped <NoteLink to="encoding-missingness">missing tokens</NoteLink>.

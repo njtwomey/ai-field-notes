@@ -78,7 +78,7 @@ where $h_{ik}$ is entry $k$ of column $\hvec_i$. Each view contributes the two r
 $(\vvec_{11} - \vvec_{22})^\top$. Stacking $n$ views gives $\Vmat\bvec = \zeros$ with $\Vmat \in \reals^{2n \times 6}$.
 $\bvec$ is defined up to scale, so it has 5 unknowns and needs $n \ge 3$ views in general position. If the skew is
 known to be zero, adding the row $(0, 1, 0, 0, 0, 0)$ lets 2 views suffice. The solution is the right singular vector
-of $\Vmat$ for the smallest singular value, as in the DLT.
+of $\Vmat$ for the smallest singular value, as in the <Gloss name="dlt" />.
 
 $\Kmat^{-1}$ is upper triangular, so $\Bmat = (\Kmat^{-1})^\top\Kmat^{-1}$ is its Cholesky factorisation up to scale.
 Flip the sign of $\bvec$ if needed to make $\Bmat$ positive definite, compute the Cholesky factor

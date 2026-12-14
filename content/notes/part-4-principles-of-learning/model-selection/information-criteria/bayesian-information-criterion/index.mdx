@@ -179,8 +179,8 @@ accurate to three figures from $n = 1000$.
 
 - **Independent observations and a regular model.** The Laplace step needs a unique interior peak whose curvature grows
   linearly in $n$. Mixtures with an unknown number of components, <Gloss name="hmm">hidden Markov models</Gloss> and
-  neural networks are singular: their curvature is degenerate, and the penalty $p\ln n$ is too large. Watanabe's WBIC
-  replaces $p$ by a learning coefficient for such models (see
+  neural networks are singular: their curvature is degenerate, and the penalty $p\ln n$ is too large. Watanabe's
+  <Gloss name="wbic" /> replaces $p$ by a learning coefficient for such models (see
   <NoteLink to="widely-applicable-information-criterion">widely applicable information criterion</NoteLink>).
 - **A smooth, proper prior that does not depend on $n$.** BIC ignores the prior's shape, which is safe only when the
   prior is roughly as spread as the unit-information prior.

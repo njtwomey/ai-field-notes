@@ -94,15 +94,15 @@ $$
 
 Summed over the points, the right-hand side is a weighted sum of squared residuals plus a constant, and it equals the
 objective at the current fit. Step 2 minimises that upper bound, so the objective at the new fit is at most its value at
-the old one. IRLS is a majorise-minimise algorithm. For the convex Huber loss the objective has no spurious local
-minima, so IRLS reaches the global minimum from any start.
+the old one. IRLS is a <Gloss name="mm-algorithm">majorise-minimise algorithm</Gloss>. For the convex Huber loss the
+objective has no spurious local minima, so IRLS reaches the global minimum from any start.
 
 ### The scale
 
 The threshold $c$ is in units of $s$, so $s$ must be known or estimated. Changing the units of $y$ without rescaling $s$
 changes which points count as outliers. The usual estimate is the normalised
-**<NoteLink to="z-score-and-robust-outlier-detection">median absolute deviation</NoteLink>** (MAD) of the residuals of a
-robust starting fit,
+**<NoteLink to="z-score-and-robust-outlier-detection">median absolute deviation</NoteLink>** (<Gloss name="mad" />) of
+the residuals of a robust starting fit,
 
 $$
 s = 1.4826 \cdot \operatorname{median}_i \abs{r_i - \operatorname{median}_j r_j},

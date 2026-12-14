@@ -23,8 +23,8 @@ these series, outputting uninformative fractional trickles or underestimating un
 </Definition>
 
 In retail inventory management, aircraft spare parts logistics, maintenance engineering, and cloud compute capacity
-planning, the vast majority of stock keeping units (SKUs) exhibit intermittent demand: an item may sell zero units for
-eight consecutive weeks before a sudden customer order consumes twenty units. 
+planning, the vast majority of <Gloss name="sku">stock keeping units (SKUs)</Gloss> exhibit intermittent demand: an item
+may sell zero units for eight consecutive weeks before a sudden customer order consumes twenty units. 
 
 Furthermore, historical transaction databases record *observed sales*, not *true customer demand*. When inventory drops
 to zero, sales drop to zero regardless of customer intent. Disentangling true latent demand from supply constraints
@@ -150,8 +150,8 @@ intermittent SKUs. However, promotions interact dangerously with stock-out
 
 - **Evaluating intermittent models using MAPE or sMAPE:** Because zero appears frequently in the denominator, MAPE
   produces numerical singularities or wildly distorted percentages. Proper evaluation requires <Gloss name="mase">Mean
-  Absolute Scaled Error (MASE)</Gloss>, Root Mean Squared Scaled Error (RMSSE), or <Gloss name="crps">Continuous Ranked
-  Probability Score (CRPS)</Gloss>.
+  Absolute Scaled Error (MASE)</Gloss>, <Gloss name="rmsse">Root Mean Squared Scaled Error (RMSSE)</Gloss>, or
+  <Gloss name="crps">Continuous Ranked Probability Score (CRPS)</Gloss>.
 - **Ignoring on-hand stock indicators:** Training models on raw sales transactions without joining inventory
   availability tables directly injects stock-out censoring bias into <NoteLink to="feature-engineering">feature
   engineering</NoteLink>.

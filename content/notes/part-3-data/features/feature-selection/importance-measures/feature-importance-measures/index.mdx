@@ -28,8 +28,9 @@ differences upon feature omission, or cooperative game-theoretic attributions.
 
 ## Impurity-based importance (MDI)
 
-Mean Decrease in Impurity (MDI), commonly termed Gini importance in classification trees, aggregates the weighted
-reduction in node impurity achieved by every split that utilizes feature $X_j$ across an ensemble of $T$ decision trees:
+<Gloss name="mdi">Mean Decrease in Impurity (MDI)</Gloss>, commonly termed Gini importance in classification trees,
+aggregates the weighted reduction in node impurity achieved by every split that utilizes feature $X_j$ across an
+ensemble of $T$ decision trees:
 
 $$
 \text{MDI}(X_j) = \frac{1}{T} \sum_{t=1}^T \sum_{\tau \in \mathcal{T}_t : v(\tau) = j} p(\tau) \Delta i(\tau)

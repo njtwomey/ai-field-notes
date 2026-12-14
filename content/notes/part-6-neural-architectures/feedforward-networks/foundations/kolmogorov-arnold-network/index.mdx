@@ -114,12 +114,12 @@ $30 + 110 + 11 = 151$, as many as the KAN.
 
 **Fitting.** The figure fits a $[2, h, 1]$ KAN to 200 points of $f$ drawn uniformly from $[-1, 1]^2$ with 100 iterations
 of <Gloss name="l-bfgs" />, and fits the 151-parameter perceptron with tanh units the same way. With $h = 5$, $G = 5$
-and seed 0, the KAN reaches a root-mean-square error of 0.010 on the training points and 0.023 on 500 fresh points; the
-perceptron reaches 0.070 and 0.107. The strongest edge out of $x_1$ is matched best by a sine ($R^2 = 0.996$) and the
-strongest edge out of $x_2$ by a square ($R^2 = 0.996$), which recovers the inner functions of the exact representation.
-A grid of $G = 20$ has 375 parameters for 200 points: its training error falls to 0.007 while its test error rises to
-0.092. A $[2, 1, 1]$ KAN, the exact shape, stops at a training error of 0.57: the representation exists, but L-BFGS from
-a random start does not find it, which is why the authors start wide and prune.
+and seed 0, the KAN reaches a <Gloss name="rms">root-mean-square</Gloss> error of 0.010 on the training points and 0.023
+on 500 fresh points; the perceptron reaches 0.070 and 0.107. The strongest edge out of $x_1$ is matched best by a sine
+($R^2 = 0.996$) and the strongest edge out of $x_2$ by a square ($R^2 = 0.996$), which recovers the inner functions of
+the exact representation. A grid of $G = 20$ has 375 parameters for 200 points: its training error falls to 0.007 while
+its test error rises to 0.092. A $[2, 1, 1]$ KAN, the exact shape, stops at a training error of 0.57: the representation
+exists, but L-BFGS from a random start does not find it, which is why the authors start wide and prune.
 
 <KanEdges />
 

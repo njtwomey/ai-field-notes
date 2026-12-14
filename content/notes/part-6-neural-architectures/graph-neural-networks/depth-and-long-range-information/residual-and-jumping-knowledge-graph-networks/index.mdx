@@ -86,8 +86,8 @@ series is its Neumann expansion. The error after $L$ layers is
 $\Hmat^{(L)} - \Hmat^\ast = \paren{(1-\alpha)\hat\Amat}^L\paren{\Hmat^{(0)} - \Hmat^\ast}$, which shrinks by at least
 $1 - \alpha$ per layer. The limit is a weighted sum of all propagation depths, with weight $\alpha(1-\alpha)^k$ on $k$
 hops: personalised PageRank with restart probability $\alpha$. It depends on the input, so it is not oversmoothed. The
-APPNP model uses exactly this propagation, applied to the outputs of a <Gloss name="mlp">multilayer perceptron</Gloss>
-<Cite id="gasteiger2019appnp" />.
+<Gloss name="appnp" /> model uses exactly this propagation, applied to the outputs of a <Gloss name="mlp">multilayer
+perceptron</Gloss> <Cite id="gasteiger2019appnp" />.
 
 ### GCNII
 

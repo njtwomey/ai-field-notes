@@ -186,10 +186,11 @@ target posterior $(0.304, 0.380, 0.316)$, and the prediction changes to class 2.
 The figure trains a <NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> on three
 Gaussian classes with equal source shares and estimates the target shares three ways. At the defaults (means 2 standard
 deviations apart, target shares $0.7$, $0.2$ and $0.1$, 1000 source rows in each split), classify and count keeps an
-error of about $0.14$ at every target size, measured as the total-variation distance (half the sum of the absolute
-differences between estimated and true shares): its bias does not shrink with more data. BBSE and EM fall as the target
-sample grows and level off near $0.02$ to $0.03$. The floor comes from the source: the confusion matrix and the
-classifier are estimated once, and their errors do not average out over target samples.
+error of about $0.14$ at every target size, measured as the <Gloss name="total-variation-distance">total-variation
+distance</Gloss> (half the sum of the absolute differences between estimated and true shares): its bias does not shrink
+with more data. BBSE and EM fall as the target sample grows and level off near $0.02$ to $0.03$. The floor comes from
+the source: the confusion matrix and the classifier are estimated once, and their errors do not average out over target
+samples.
 
 Raising the temperature to $2.5$ flattens the probabilities without changing a single predicted label. BBSE is
 unchanged, while EM's error rises to about $0.24$, with the estimate driven towards class 1 alone. Recalibrating on the

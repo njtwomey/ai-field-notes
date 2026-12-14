@@ -86,8 +86,9 @@ error from 96% to 5.3% at $\beta = 30$ and from 75% to 1.0% at $\beta = 20$ <Cit
 Sequence-to-sequence training, or time-marching, splits $[0, T]$ into windows and trains one window at a time, each
 starting from the previous window's final profile <Cite id="krishnapriyan2021" />. Both reduce the problem the optimiser
 faces at any moment. The two last remedies are about the optimisation, not the model: the same network represents the
-solution in all cases. XPINN generalises the time windows to subdomains in space and time, each with its own network
-(<NoteLink to="variational-and-domain-decomposition-physics-informed-networks">domain decomposition</NoteLink>).
+solution in all cases. <Gloss name="xpinn" /> generalises the time windows to subdomains in space and time, each with
+its own network (<NoteLink to="variational-and-domain-decomposition-physics-informed-networks">domain
+decomposition</NoteLink>).
 
 ## Worked example
 

@@ -73,9 +73,10 @@ Introduced by Microsoft in 2016 from real Bing search logs (<Cite id="bajaj2016"
   Bing user queries.
 - **Labeling Mechanism:** Annotators were shown a search query and a set of candidate web snippets retrieved by Bing,
   marking the snippet that directly answered the user's information need and writing a natural language answer.
-- **De Facto Training Standard:** MS MARCO is the ubiquitous training corpus for modern neural retrieval models:
-  virtually all modern dense retrievers (DPR, ANCE, Contriever), learned sparse retrievers (SPLADE), and multi-vector
-  late-interaction architectures (ColBERT) pre-train or fine-tune their representations on MS MARCO passage pairs.
+- **De Facto Training Standard:** <Gloss name="ms-marco" /> is the ubiquitous training corpus for modern neural
+  retrieval models: virtually all modern dense retrievers (DPR, <Gloss name="ance" />, Contriever), learned sparse
+  retrievers (SPLADE), and multi-vector late-interaction architectures (ColBERT) pre-train or fine-tune their
+  representations on MS MARCO passage pairs.
 
 ### Natural Questions (NQ)
 
@@ -94,20 +95,20 @@ Introduced by Thakur et al. in 2021 to address the generalization crisis in neur
 - **Heterogeneous Diversity:** A unified benchmark evaluating 18 retrieval datasets across 9 distinct domains:
   - *Biomedical:* BioASQ, NFCorpus, TREC-COVID
   - *Financial & Legal:* FiQA-2018
-  - *Fact Checking & Science:* SciFact, FEVER, Climate-FEVER
+  - *Fact Checking & Science:* SciFact, <Gloss name="fever" />, Climate-FEVER
   - *Question Answering:* Quora Duplicate Questions, CQADupStack
   - *Argumentation & Web:* Touche-2020, DBPedia, Robust04
-- **Zero-Shot Transfer Focus:** Models are strictly evaluated zero-shot without fine-tuning on the target datasets. BEIR
-  established that traditional lexical search (BM25) frequently outperformed early dense neural models (DPR)
-  out-of-domain, driving modern dense embedding advancements.
+- **Zero-Shot Transfer Focus:** Models are strictly evaluated zero-shot without fine-tuning on the target datasets.
+  <Gloss name="beir" /> established that traditional lexical search (BM25) frequently outperformed early dense neural
+  models (DPR) out-of-domain, driving modern dense embedding advancements.
 
 ### MTEB (Massive Text Embedding Benchmark)
 
 Introduced by Muennighoff et al. in 2023:
 - **Unified <NoteLink to="embedding-evaluation">Embedding Evaluation</NoteLink>:** Evaluates
   <NoteLink to="text-representation-pipeline">text representation</NoteLink> models across eight distinct downstream
-  tasks: Retrieval, Re-ranking, Clustering, Pair Classification, Semantic Textual Similarity (STS), Classification,
-  Summarization, and Reranking.
+  tasks: Retrieval, Re-ranking, Clustering, Pair Classification, <Gloss name="sts">Semantic Textual Similarity
+  (STS)</Gloss>, Classification, Summarization, and Reranking.
 - **Global Leaderboard:** MTEB serves as the standard competitive benchmark for proprietary and open-source embedding
   models (OpenAI `text-embedding-3`, BAAI `bge-large`, Cohere `embed-v3`, Mistral `mistral-embed`).
 
@@ -121,7 +122,7 @@ Introduced by Muennighoff et al. in 2023:
 - **Evaluating zero-shot out-of-domain search performance?**:
   - BEIR Benchmark (18 datasets across 9 domains; Bio, Finance, Fact-checking)
 - **Evaluating deep, multi-graded ranking without false-negative bias?**:
-  - TREC Deep Learning Track (2019–2023 NIST deep-pooled assessments)
+  - <Gloss name="trec" /> Deep Learning Track (2019–2023 NIST deep-pooled assessments)
 - **Evaluating a general-purpose text embedding model across multiple tasks?**:
   - MTEB (Massive Text Embedding Benchmark, 8 tasks including retrieval)
 

@@ -127,7 +127,7 @@ Q-learning and reaches a short path in a handful of episodes instead of dozens.
   are needed.
 - **Tabular against learned models.** With function approximation, the model is a neural network and the planning
   updates train a value network or policy on its predictions.
-  Model-based policy optimisation follows the
+  <Gloss name="mbpo">Model-based policy optimisation</Gloss> follows the
   Dyna pattern with short model rollouts branched from real states, because errors of a learned model compound over long
   rollouts <Cite id="janner2019" />.
 

@@ -53,8 +53,9 @@ To purify UGC datasets, pipelines implement behavioral graph analysis alongside 
 
 ## Moderation labels
 
-Digital platforms employ multi-tier Trust and Safety infrastructures to enforce terms of service (combating CSAM,
-violent extremism, hate speech, harassment, and medical disinformation) <Cite id="gillespie2018" />:
+Digital platforms employ multi-tier Trust and Safety infrastructures to enforce terms of service (combating
+<Gloss name="csam" />, violent extremism, hate speech, harassment, and medical disinformation)
+<Cite id="gillespie2018" />:
 
 - **Multi-Stage Funnels:** Millions of inbound items pass through automated high-throughput classifiers (e.g.,
   Perspective API, <Gloss name="roberta" /> toxicity detectors) and perceptual hashing databases (PDQ, PhotoDNA).
@@ -74,15 +75,15 @@ Unlike formal news or encyclopedic corpora, UGC vocabulary evolves rapidly acros
 
 1. **Temporal Slang and Neologisms:** Internet vernacular undergoes rapid lexical innovation. Words emerge on short-form
    video networks, peak in cultural salience, and mutate within weeks. Models with static tokenizers suffer
-   out-of-vocabulary fragmentation on recent slang.
+   <Gloss name="oov">out-of-vocabulary</Gloss> fragmentation on recent slang.
 2. **"Algospeak" and Adversarial Evasion:** Users deliberately invent evasive orthographic substitutions (leetspeak,
    zero-width spaces, homoglyphs, emojis, phonetic respellings like "sewerslide" or "unalive") to bypass platform
    keyword blocklists and automated shadowbanning.
 3. **Community-Specific Pragmatics and In-Group Norms:** A lexical phrase that signifies severe toxicity in a general
    corporate environment may serve as affectionate in-group solidarity or reclaimed identity within specific subcultures
    (e.g., gaming Discord servers, LGBTQ+ forums, dialectal communities) <Cite id="sap2019" />. Context-free models
-   trained on generic toxicity rubrics penalize colloquial dialects and African American English (AAVE) at twice the
-   rate of Standard American English.
+   trained on generic toxicity rubrics penalize colloquial dialects and African American English (<Gloss name="aave" />)
+   at twice the rate of Standard American English.
 
 ## Pitfalls
 

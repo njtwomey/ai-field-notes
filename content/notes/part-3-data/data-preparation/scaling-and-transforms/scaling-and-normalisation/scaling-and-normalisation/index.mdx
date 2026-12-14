@@ -31,8 +31,8 @@ penalties shrink a coefficient by an amount that depends on its feature's units 
 
 **Affine column scaling.** <NoteLink to="feature-scaling" /> maps each feature $x_j$ to $(x_j - a_j)/b_j$.
 Standardisation uses the training mean and standard deviation, min-max scaling the minimum and range, and robust scaling
-the median and interquartile range. The map keeps the shape of each distribution. A skewed or outlier-ridden column
-stays skewed after it.
+the median and <Gloss name="iqr">interquartile range</Gloss>. The map keeps the shape of each distribution. A skewed or
+outlier-ridden column stays skewed after it.
 
 **Rank-based transforms.** <NoteLink to="quantile-and-rank-transforms" /> replace each value by its quantile under the
 training distribution, then optionally map it to a uniform or Gaussian scale. Outliers and skew vanish. Distances
@@ -54,9 +54,10 @@ gradients, distances and penalties, and lists the model families that do not nee
 <NoteLink to="quantile-and-rank-transforms" /> and <NoteLink to="row-normalisation" /> each build on it and can be read
 in either order.
 
-The two sibling sections of <NoteLink to="scaling-and-transforms" /> go further. Power and variance-stabilising
-transforms change the shape of a distribution, starting from <NoteLink to="power-transforms" />.
-<NoteLink to="whitening-and-decorrelation" /> removes correlations between features as well as differences in scale.
+The two sibling sections of <NoteLink to="scaling-and-transforms" /> go further. Power and
+<Gloss name="vst">variance-stabilising transforms</Gloss> change the shape of a distribution, starting from
+<NoteLink to="power-transforms" />. <NoteLink to="whitening-and-decorrelation" /> removes correlations between features
+as well as differences in scale.
 
 ## Prerequisites and next steps
 

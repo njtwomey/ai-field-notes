@@ -57,8 +57,8 @@ bound. The outlier pulls $\bar{x}$ towards itself and inflates $s$, and every $z
 $|z_i| \le (N - 1)/\sqrt{N}$. A sample of $N = 10$ can therefore never produce $|z_i| > 2.85$, so a $3\sigma$ rule flags
 nothing in it.
 
-Replacing the mean by the median and the standard deviation by the median absolute deviation (MAD) gives the robust
-$z$-score, whose location and scale both have a breakdown point of 50%:
+Replacing the mean by the median and the standard deviation by the <Gloss name="mad">median absolute deviation
+(MAD)</Gloss> gives the robust $z$-score, whose location and scale both have a breakdown point of 50%:
 
 $$
 \begin{aligned}
@@ -117,12 +117,12 @@ is a high quantile of $\chi^2_D$ (7.38 for $D = 2$ at level 0.975).
 <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance outliers</NoteLink> develops the test. With the sample
 mean and sample covariance plugged in, the outliers take part in estimating the ellipse that is meant to expose them.
 
-The **minimum covariance determinant** (MCD) estimator removes them from the estimate <Cite id="rousseeuw1984" />. It
-searches for the subset $H$ of $h$ rows, with $\lfloor (N + D + 1)/2 \rfloor \le h < N$, whose sample covariance
-$\Sigmamat_H$ has the smallest determinant, and takes the centre and covariance of that subset (rescaled for
-consistency and usually reweighted). The FastMCD algorithm finds the subset by concentration steps from many random
-starts <Cite id="rousseeuw1999" />. MCD tolerates a contaminated fraction up to $1 - h/N$, which reaches 50% at the
-smallest $h$. <NoteLink to="robust-covariance-estimation">Robust covariance estimation</NoteLink> derives the
+The **<Gloss name="mcd">minimum covariance determinant</Gloss>** (MCD) estimator removes them from the estimate
+<Cite id="rousseeuw1984" />. It searches for the subset $H$ of $h$ rows, with $\lfloor (N + D + 1)/2 \rfloor \le h < N$,
+whose sample covariance $\Sigmamat_H$ has the smallest determinant, and takes the centre and covariance of that subset
+(rescaled for consistency and usually reweighted). The FastMCD algorithm finds the subset by concentration steps from
+many random starts <Cite id="rousseeuw1999" />. MCD tolerates a contaminated fraction up to $1 - h/N$, which reaches 50%
+at the smallest $h$. <NoteLink to="robust-covariance-estimation">Robust covariance estimation</NoteLink> derives the
 concentration step and the other robust scatter estimators.
 
 ## Density and isolation scores

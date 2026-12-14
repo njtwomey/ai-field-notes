@@ -80,8 +80,8 @@ The residual $\rvec = \xvec - \cvec(\xvec)$ of a vector from its centroid has a 
 itself, because k-means has already removed the between-cluster variation. A product quantiser trained on residuals
 therefore reaches lower error for the same code size. The residual codebooks are shared by all lists.
 
-For a query probing list $j$, the ADC distance to a vector with coarse centroid $\cvec_j$ and residual reconstruction
-$\hat\rvec$ is
+For a query probing list $j$, the <Gloss name="adc" /> distance to a vector with coarse centroid $\cvec_j$ and residual
+reconstruction $\hat\rvec$ is
 
 $$
 \norm{\qvec - \cvec_j - \hat\rvec}^2 = \underbrace{\norm{\qvec - \cvec_j}^2}_{\text{coarse distance}}

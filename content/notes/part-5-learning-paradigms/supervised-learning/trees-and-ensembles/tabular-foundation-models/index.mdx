@@ -17,10 +17,10 @@ import { PosteriorPredictive } from './PosteriorPredictive'
 A **tabular foundation model** is a neural network, pretrained once, that takes a whole labelled training table and a
 set of unlabelled test rows as its input and returns predictions for the test rows, with no gradient steps on the new
 data. **TabPFN** is the main example: a <NoteLink to="transformer">transformer</NoteLink> trained as a **prior-data
-fitted network** (PFN) on millions of synthetic datasets drawn from a prior over data-generating processes. Its training
-objective makes its output approximate the **<NoteLink to="bayesian-inference">posterior predictive
-distribution</NoteLink>** $p(y \mid \xvec, \Dcal)$ of a test label given the training set $\Dcal$ under that prior
-<Cite id="muller2022pfn" /> <Cite id="hollmann2025tabpfn" />.
+fitted network** (PFN) on millions of synthetic datasets drawn from a prior over <Gloss name="dgp">data-generating
+processes</Gloss>. Its training objective makes its output approximate the **<NoteLink to="bayesian-inference">posterior
+predictive distribution</NoteLink>** $p(y \mid \xvec, \Dcal)$ of a test label given the training set $\Dcal$ under that
+prior <Cite id="muller2022pfn" /> <Cite id="hollmann2025tabpfn" />.
 </Definition>
 
 ## Intuition
@@ -106,11 +106,11 @@ relevant features or interactions of a particular kind, is what the trained netw
 ### Reported performance
 
 The first TabPFN handled up to 1000 training rows, 100 numerical features without missing values and 10 classes. On 18
-such datasets from OpenML-CC18 it outperformed boosted trees and matched <Gloss name="automl" /> systems, with up to 230
-times less time on a <Gloss name="cpu" /> <Cite id="hollmann2023tabpfn" />. The 2025 version supports regression,
-categorical features and missing values, and targets datasets of up to 10,000 rows and 500 features. On its benchmarks,
-TabPFN in 2.8 seconds outperformed an ensemble of the strongest baselines tuned for 4 hours in classification
-<Cite id="hollmann2025tabpfn" />. Later releases of the TabPFN family list larger supported tables
+such datasets from <Gloss name="openml-cc18" /> it outperformed boosted trees and matched <Gloss name="automl" />
+systems, with up to 230 times less time on a <Gloss name="cpu" /> <Cite id="hollmann2023tabpfn" />. The 2025 version
+supports regression, categorical features and missing values, and targets datasets of up to 10,000 rows and 500
+features. On its benchmarks, TabPFN in 2.8 seconds outperformed an ensemble of the strongest baselines tuned for 4 hours
+in classification <Cite id="hollmann2025tabpfn" />. Later releases of the TabPFN family list larger supported tables
 <Cite id="priorlabstabpfn" />.
 
 <PosteriorPredictive />

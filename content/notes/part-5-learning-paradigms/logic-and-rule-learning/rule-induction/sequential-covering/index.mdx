@@ -169,8 +169,8 @@ rule tests.
 ## Pitfalls
 
 - **Greedy conditions.** Top-down search adds one condition at a time and cannot see a pair of conditions that is
-  useless alone and decisive together, such as the two halves of an exclusive or. A wider beam reduces the risk;
-  only exhaustive or optimal methods remove it (see
+  useless alone and decisive together, such as the two halves of an <Gloss name="xor">exclusive or</Gloss>. A wider beam
+  reduces the risk; only exhaustive or optimal methods remove it (see
   <NoteLink to="certifiably-optimal-rule-lists">certifiably optimal rule lists</NoteLink>).
 - **Small disjuncts.** The last rules of a list are learned on few rows and are often pure by chance. A minimum
   coverage, a significance test or a description-length stop is needed.

@@ -42,10 +42,11 @@ entries are often numerous and in unknown places: occluded or saturated pixels, 
 a table, moving objects in front of a static scene.
 
 Earlier robust versions of PCA downweight whole observations: they estimate a
-<NoteLink to="robust-covariance-estimation">robust covariance</NoteLink> or, as ROBPCA does, discard the rows farthest
-from a robust subspace <Cite id="hubert2005" />. That works when a few rows are bad and the rest are clean. It fails
-when every row has a few bad entries, because then no row is clean. Robust PCA keeps the low-rank model of PCA and
-changes the error model: the error is no longer small and dense but large and sparse, and its support is unknown.
+<NoteLink to="robust-covariance-estimation">robust covariance</NoteLink> or, as <Gloss name="robpca" /> does, discard
+the rows farthest from a robust subspace <Cite id="hubert2005" />. That works when a few rows are bad and the rest are
+clean. It fails when every row has a few bad entries, because then no row is clean. Robust PCA keeps the low-rank model
+of PCA and changes the error model: the error is no longer small and dense but large and sparse, and its support is
+unknown.
 
 ## Mechanism
 

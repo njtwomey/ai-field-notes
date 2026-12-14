@@ -78,11 +78,11 @@ when it labels also hurts (84.4%): the pseudo-labels should come from the strong
 
 ### Filtering and balancing
 
-The unlabelled images (300M from JFT) were labelled by the teacher, and those whose top confidence was below 0.3 were
-dropped as probably out of domain. Each of the 1000 ImageNet classes then kept its 130,000 most confident images, and
-classes with fewer were filled by duplicating images, so the student saw $1000 \times 130{,}000 = 130$M images, 81M of
-them unique <Cite id="xie2020" />. Balancing keeps the pseudo-labelled set at the class proportions of the labelled
-one; it mattered most for small models.
+The unlabelled images (300M from <Gloss name="jft" />) were labelled by the teacher, and those whose top confidence was
+below 0.3 were dropped as probably out of domain. Each of the 1000 ImageNet classes then kept its 130,000 most confident
+images, and classes with fewer were filled by duplicating images, so the student saw $1000 \times 130{,}000 = 130$M
+images, 81M of them unique <Cite id="xie2020" />. Balancing keeps the pseudo-labelled set at the class proportions of
+the labelled one; it mattered most for small models.
 
 ### Soft or hard pseudo-labels
 

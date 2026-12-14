@@ -37,9 +37,9 @@ The same weights are used for every variable of a multivariate series.
 ## Direct versus recursive forecasting and order information
 
 Between 2019 and 2022, a series of transformer models for long-horizon forecasting (LogTrans, Informer, Autoformer,
-Pyraformer, FEDformer) each reported large gains over its predecessors on the same benchmarks: electricity transformer
-temperature (ETT), electricity load, traffic occupancy, weather, exchange rates and influenza-like illness, with
-horizons up to 720 steps <Cite id="zhou2021" /> <Cite id="wu2021b" />.
+Pyraformer, FEDformer) each reported large gains over its predecessors on the same benchmarks:
+<Gloss name="ett">electricity transformer temperature (ETT)</Gloss>, electricity load, traffic occupancy, weather,
+exchange rates and influenza-like illness, with horizons up to 720 steps <Cite id="zhou2021" /> <Cite id="wu2021b" />.
 
 Zeng et al. noticed that the non-transformer baselines in those comparisons forecast **recursively**: they predict one
 step, feed it back, and repeat, so errors accumulate over hundreds of steps. The transformers forecast **directly**,

@@ -117,10 +117,10 @@ literals.
 
 ### Practice
 
-Relational data in industry is usually flattened by hand-written aggregates or by deep feature synthesis
-(<NoteLink to="automated-feature-engineering">automated feature discovery</NoteLink>). Existential features of the RSD
-kind matter where the target depends on a combination of properties of one part, which aggregates of single columns
-miss. Lavrač, Škrlj and Robnik-Šikonja show that propositionalisation and
+Relational data in industry is usually flattened by hand-written aggregates or by <Gloss name="dfs">deep feature
+synthesis</Gloss> (<NoteLink to="automated-feature-engineering">automated feature discovery</NoteLink>). Existential
+features of the RSD kind matter where the target depends on a combination of properties of one part, which aggregates of
+single columns miss. Lavrač, Škrlj and Robnik-Šikonja show that propositionalisation and
 <NoteLink to="dimensionality-reduction">embedding methods</NoteLink> are two forms of one transformation into a table,
 and combine Wordification with learned embeddings <Cite id="lavrac2020embeddings" />. Relational deep learning goes
 further and trains a <NoteLink to="graph-neural-networks">graph neural network</NoteLink> on the database's row graph,

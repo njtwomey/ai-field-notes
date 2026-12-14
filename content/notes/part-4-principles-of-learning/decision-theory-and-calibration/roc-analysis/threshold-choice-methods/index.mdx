@@ -109,9 +109,10 @@ is the area under the lower envelope of the classifier's <NoteLink to="cost-curv
 Hernández-Orallo, Flach and Ferri showed that it equals the refinement loss of the scores after calibration along the
 <NoteLink to="receiver-operating-characteristic-convex-hull">ROC convex hull</NoteLink>
 <Cite id="hernandezorallo2012" />. Calibration along the hull is <NoteLink to="isotonic-calibration">isotonic
-calibration</NoteLink>, so $L_{\text{optimal}}$ is the Brier score of the scores after the pool adjacent violators
-algorithm has been applied to them on the same data. Hand's H measure is a rescaling of this optimal expected loss with
-a $\Beta(2, 2)$ weighting over cost proportions instead of a uniform one <Cite id="hand2009" />.
+calibration</NoteLink>, so $L_{\text{optimal}}$ is the Brier score of the scores after the <Gloss name="pav">pool
+adjacent violators algorithm</Gloss> has been applied to them on the same data. Hand's H measure is a rescaling of this
+optimal expected loss with a $\Beta(2, 2)$ weighting over cost proportions instead of a uniform one
+<Cite id="hand2009" />.
 
 Since the optimal method takes the least loss at every $c$, $L_{\text{optimal}}$ is at most each of the others. The
 gap $L_{\text{score-driven}} - L_{\text{optimal}}$ is the Brier score minus its hull refinement loss, a calibration loss

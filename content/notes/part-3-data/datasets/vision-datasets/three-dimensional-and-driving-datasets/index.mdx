@@ -14,8 +14,8 @@ updated: 2026-10-12
 <Definition>
 **3D and autonomous driving datasets** are benchmark sensory collections capturing spatial physical reality through
 explicit 3D representations—including synthetic polygonal CAD meshes, calibrated RGB-D indoor depth reconstructions, and
-mobile sensor rigs equipped with multi-beam LiDAR scanners, automotive radars, high-resolution cameras, and RTK GPS/IMU
-navigation units <Cite id="chang2015shapenet, geiger2012, caesar2020nuscenes" />.
+mobile sensor rigs equipped with multi-beam LiDAR scanners, automotive radars, high-resolution cameras, and RTK
+GPS/<Gloss name="imu" /> navigation units <Cite id="chang2015shapenet, geiger2012, caesar2020nuscenes" />.
 </Definition>
 
 Unlike 2D images which suffer from projective perspective distortion and depth ambiguity, 3D and driving benchmarks
@@ -72,9 +72,9 @@ Developed by Motional (Caesar et al. <Cite id="caesar2020nuscenes" />):
 - **Sensor Rig**: 6 synchronized cameras providing complete $360^\circ$ panoramic coverage, 1 roof-mounted 32-beam
   LiDAR, 5 automotive radars, and IMU/GPS.
 - **nuScenes Detection Score (NDS)**: Replaced isolated AP with a composite metric combining
-  <Gloss name="mean-average-precision">mean Average Precision</Gloss> (mAP) with Average Translation Error (ATE),
-  Average Scale Error (ASE), Average Orientation Error (AOE), Average Velocity Error (AVE), and Average Attribute Error
-  (AAE):
+  <Gloss name="mean-average-precision">mean Average Precision</Gloss> (mAP) with Average Translation Error
+  (ATE), Average Scale Error (ASE), Average Orientation Error (AOE), Average Velocity Error (AVE), and
+  Average Attribute Error (AAE):
   $$
   \text{NDS} = \frac{1}{10} \left[ 5 \cdot \text{mAP} + \sum_{\text{TP} \in \mathcal{E}} (1 - \min(1, \text{TP})) \right]
   $$

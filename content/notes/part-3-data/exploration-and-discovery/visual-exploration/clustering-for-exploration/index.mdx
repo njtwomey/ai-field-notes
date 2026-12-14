@@ -120,7 +120,7 @@ The choice of clustering algorithm dictates the exploratory insights revealed:
 | :--- | :--- | :--- | :--- |
 | **$k$-means** <Cite id="lloyd1982, arthur2007" /> | Spherical, convex clusters of equal variance | Forces every outlier into the nearest centroid | Good for broad, uniform partitioning; distorts irregular densities |
 | **<Gloss name="dbscan" />** <Cite id="ester1996" /> | Density-connected manifolds of fixed density $\varepsilon$ | Flags points below `minPts` as explicit noise | Captures non-linear shapes; struggles with multi-density hierarchies |
-| **HDBSCAN** <Cite id="campello2013" /> | Hierarchical density estimates across variable densities | Separates unclustered noise instances ($\text{label} = -1$) | **Premier choice for EDA**: naturally extracts rare dense clusters while isolating noise |
+| **<Gloss name="hdbscan" />** <Cite id="campello2013" /> | Hierarchical density estimates across variable densities | Separates unclustered noise instances ($\text{label} = -1$) | **Premier choice for EDA**: naturally extracts rare dense clusters while isolating noise |
 
 In exploratory auditing, **HDBSCAN** is uniquely powerful because it does not force every observation into a cluster.
 Points labeled as noise ($\text{label} = -1$) constitute a high-priority queue of unusual, corrupted, or exploratory

@@ -40,7 +40,7 @@ Real-time and batch input verification evaluates incoming inference payloads aga
    - Value range bounds: asserting that bounded features remain strictly within allowable physical intervals (e.g.
      percentage scores $\in [0, 100]$, normalized embeddings $\|x\|_2 \approx 1.0$).
    - Categorical set membership: verifying that incoming categorical tokens belong to the known vocabulary observed
-     during training, flagging spikes in unmapped or out-of-vocabulary (OOV) tokens.
+     during training, flagging spikes in unmapped or <Gloss name="oov">out-of-vocabulary (OOV)</Gloss> tokens.
 3. **Statistical fingerprinting:** Tracking moving averages, variances, and quantiles (p01, p50, p99) over rolling
    micro-batches, identifying sudden mean shifts or variance collapses.
 
@@ -79,8 +79,8 @@ evaluated in real time, **prediction distributions** serve as an immediate proxy
   hourly windows.
 - **Statistical drift distances:** Comparing the distribution of inference scores against the baseline training
   calibration curve using divergence metrics:
-  - **<NoteLink to="drift-detection">Population Stability Index</NoteLink> (PSI):** Quantifies bucketed probability
-    shift:
+  - **<NoteLink to="drift-detection">Population Stability Index</NoteLink> (<Gloss name="psi" />):** Quantifies bucketed
+    probability shift:
     $$
     \text{PSI} = \sum_{k=1}^K (P_k - Q_k) \ln\left(\frac{P_k}{Q_k}\right)
     $$

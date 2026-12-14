@@ -15,11 +15,12 @@ import { ClinicalHealthDataVisualizer } from './ClinicalHealthDataVisualizer'
 
 <Definition>
 **Clinical and health data** comprises the longitudinal observational records generated during medical care
-delivery—including Electronic Health Records (EHR), clinical trial registries, laboratory tests, prescription orders,
-medical imaging (DICOM), and high-frequency physiological telemetry <Cite id="johnson2016mimic" />. Rather than being
-designed for scientific experimentation, clinical datasets are artifacts of billing codes, clinical workflows, and
-administrative encounters, requiring careful management of <NoteLink to="time-series-sampling-and-alignment">irregular
-sampling</NoteLink>, phenotyping uncertainty, and epidemiological biases <Cite id="rajkomar2018" />.
+delivery—including <Gloss name="ehr">Electronic Health Records (EHR)</Gloss>, clinical trial registries, laboratory
+tests, prescription orders, medical imaging (DICOM), and high-frequency physiological telemetry
+<Cite id="johnson2016mimic" />. Rather than being designed for scientific experimentation, clinical datasets are
+artifacts of billing codes, clinical workflows, and administrative encounters, requiring careful management of
+<NoteLink to="time-series-sampling-and-alignment">irregular sampling</NoteLink>, phenotyping uncertainty, and
+epidemiological biases <Cite id="rajkomar2018" />.
 </Definition>
 
 Machine learning models applied to clinical data promise early diagnosis, personalized treatment planning, and hospital
@@ -34,12 +35,12 @@ physiological values.
 Clinical encounters are captured across structured transactional databases and unstructured clinician prose, organized
 through standardized medical terminologies:
 
-- **Diagnostic codes (ICD-9 / ICD-10 / ICD-11):** The International Classification of Diseases provides hierarchical
-  alphanumeric codes for patient diagnoses, injuries, and causes of death. Originally created for epidemiological
-  tracking and insurance reimbursement, ICD codes represent billing justifications rather than complete clinical
-  pathology.
-- **Procedural codes (CPT / HCPCS):** Current Procedural Terminology standardizes billable medical services, surgical
-  procedures, and diagnostic scans performed during an encounter.
+- **Diagnostic codes (ICD-9 / ICD-10 / ICD-11):** The <Gloss name="icd">International Classification of Diseases</Gloss>
+  provides hierarchical alphanumeric codes for patient diagnoses, injuries, and causes of death. Originally created for
+  epidemiological tracking and insurance reimbursement, ICD codes represent billing justifications rather than complete
+  clinical pathology.
+- **Procedural codes (<Gloss name="cpt" /> / HCPCS):** Current Procedural Terminology standardizes billable medical
+  services, surgical procedures, and diagnostic scans performed during an encounter.
 - **Clinical ontologies (SNOMED-CT):** Systematized Nomenclature of Medicine provides a comprehensive, poly-hierarchical
   concept network linking anatomy, symptoms, etiologies, and surgical findings across international healthcare systems.
 - **Laboratory tests (LOINC):** Logical Observation Identifiers Names and Codes standardizes laboratory measurements
@@ -126,17 +127,17 @@ Observational health studies are vulnerable to systematic structural biases that
 
 Healthcare data is governed by stringent legal protections:
 
-- **Regulatory frameworks:** The US Health Insurance Portability and Accountability Act (HIPAA) and EU General Data
-  Protection Regulation (GDPR) govern patient records.
+- **Regulatory frameworks:** The US <Gloss name="hipaa">Health Insurance Portability and Accountability Act
+  (HIPAA)</Gloss> and EU <Gloss name="gdpr">General Data Protection Regulation (GDPR)</Gloss> govern patient records.
 - **De-identification mechanisms:**
   - **HIPAA Safe Harbor:** Mandates the removal of 18 specific identifiers—including patient names, geographic divisions
     smaller than a state, all dates directly related to an individual (except year), telephone numbers, and ages over 89.
   - **Expert determination:** Statistical methodologies demonstrating that the risk of re-identification via
     <NoteLink to="personal-data-and-identifiability">linkage attacks</NoteLink> is vanishingly small.
-- **Open critical care benchmarks:** Benchmark databases—most prominently the Medical Information Mart for Intensive
-  Care (MIMIC-III and MIMIC-IV <Cite id="johnson2016mimic" />) developed by MIT and Beth Israel Deaconess Medical
-  Center—provide freely accessible, de-identified clinical telemetry, nursing notes, and vital signs for reproducible
-  critical care machine learning research.
+- **Open critical care benchmarks:** Benchmark databases—most prominently the <Gloss name="mimic">Medical Information
+  Mart for Intensive Care</Gloss> (MIMIC-III and MIMIC-IV <Cite id="johnson2016mimic" />) developed by MIT and Beth
+  Israel Deaconess Medical Center—provide freely accessible, de-identified clinical telemetry, nursing notes, and vital
+  signs for reproducible critical care machine learning research.
 
 ## Pitfalls
 

@@ -4622,10 +4622,9 @@ ffm:
     uses $j$'s vector for $k$'s field and $k$'s vector for $j$'s field.
 ffn:
   short: FFN
-  long: Feed-Forward Network
+  long: Position-Wise Feed-Forward Network
   kind: acronym
   aliases:
-    - feed-forward-network
     - feed-forward-layer
   category: part-6-neural-architectures/transformers/block-design
   see:
@@ -10389,8 +10388,6 @@ ov:
   short: OV
   long: Output–Value
   kind: acronym
-  aliases:
-    - output-value
   category: part-6-neural-architectures/transformers/vanilla-transformer
   see:
     - induction-heads-and-circuits

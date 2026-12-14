@@ -147,7 +147,7 @@ likelihood, which makes it the default for very large or non-Gaussian problems <
 | Structured kernel interpolation | $O(p(N + m\log m))$ | approximate kernel | 1 to 4 input dimensions |
 | State-space form | $O(Ns^3)$ for state size $s$ | yes, for Markov kernels | time series |
 | Random features | $O(ND^2)$ | approximate kernel | quick baselines |
-| Inducing points (SVGP) | $O(M^3)$ per minibatch | approximate posterior | any $N$, any likelihood |
+| Inducing points (<Gloss name="svgp" />) | $O(M^3)$ per minibatch | approximate posterior | any $N$, any likelihood |
 
 A common division of labour is exact GPs by blackbox matrix–matrix inference up to a few hundred thousand points on
 a GPU, the stochastic variational GP beyond that or for non-Gaussian likelihoods, and state-space solvers for long

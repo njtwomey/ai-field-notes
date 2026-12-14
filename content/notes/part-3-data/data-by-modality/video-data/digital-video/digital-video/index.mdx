@@ -21,8 +21,8 @@ of Pictures) where decoding cost and temporal seeking latencies dominate machine
 </Definition>
 
 In <NoteLink to="computer-vision">computer vision</NoteLink> pipelines, video models—such as 3D
-<NoteLink to="convolutional-networks">convolutional networks</NoteLink> (I3D, SlowFast) and spatio-temporal video
-transformers (TimeSformer, ViViT)—process 4D or 5D tensor batches $[B, C, T, H, W]$
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink> (<Gloss name="i3d" />, SlowFast) and
+spatio-temporal video transformers (TimeSformer, ViViT)—process 4D or 5D tensor batches $[B, C, T, H, W]$
 <Cite id="carreira2017, feichtenhofer2019" />. Because raw uncompressed video produces unsustainable bitrates (over 1
 gigabit per second for 1080p60), real-world datasets store video in lossy, highly compressed containers. Understanding
 codec compression structures, timestamp clocks, and container metadata is essential to avoid severe data loader
@@ -81,8 +81,8 @@ routinely set $N_{\text{GOP}} \in [120, 250]$ (4 to 8 seconds) to maximize compr
 A video file is a multimedia container multiplexing (muxing) interleaved elementary streams:
 
 - **Container Formats**: Standard formats include MP4 (ISO Base Media File Format, ISO/IEC 14496-12), Matroska (MKV),
-  and WebM. Containers store encoded video packets, audio bitstreams (AAC, Opus, PCM), subtitle tracks, and structural
-  index metadata.
+  and WebM. Containers store encoded video packets, audio bitstreams (AAC, Opus, <Gloss name="pcm" />), subtitle tracks,
+  and structural index metadata.
 - **Header Placement and the `moov` Atom**: In MP4 files, the `moov` box (atom) contains the sample duration indices,
   chunk offsets, and frame resolution tables required to interpret the `mdat` media payload. Standard software encoders
   write the `moov` atom at the very end of the file after encoding finishes. If an ML data loader attempts to read or

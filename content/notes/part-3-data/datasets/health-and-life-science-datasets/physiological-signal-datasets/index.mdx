@@ -14,8 +14,9 @@ updated: 2026-10-12
 <Definition>
 **Physiological signal datasets** are curated collections of continuous or episodic bio-potential and physiological
 time-series recordings—such as <Gloss name="ecg">electrocardiograms (ECG)</Gloss>,
-<Gloss name="eeg">electroencephalograms (EEG)</Gloss>, electromyograms (EMG), photoplethysmograms (PPG), and
-polysomnography (PSG)—annotated with clinical diagnoses, physiological states, or transient electrophysiological events.
+<Gloss name="eeg">electroencephalograms (EEG)</Gloss>, <Gloss name="emg">electromyograms (EMG)</Gloss>,
+<Gloss name="ppg">photoplethysmograms (PPG)</Gloss>, and polysomnography (PSG)—annotated with clinical diagnoses,
+physiological states, or transient electrophysiological events.
 </Definition>
 
 ## What these datasets measure
@@ -24,15 +25,16 @@ Physiological recordings capture time-varying voltage gradients and physiologica
 biological organs:
 
 - **Cardiac Electrophysiology (ECG):** Surface potential differences induced by myocardial depolarization and
-  repolarization (P-wave, QRS-complex, T-wave). Measurements focus on beat-level arrhythmia classification (premature
-  ventricular contractions, atrial fibrillation), rhythm-level disturbances, conduction blocks, and myocardial
-  infarction localization across single-lead wearable strips to standard 12-lead diagnostic montages.
+  repolarization (P-wave, <Gloss name="qrs">QRS-complex</Gloss>, T-wave). Measurements focus on beat-level arrhythmia
+  classification (premature ventricular contractions, atrial fibrillation), rhythm-level disturbances, conduction
+  blocks, and myocardial infarction localization across single-lead wearable strips to standard 12-lead diagnostic
+  montages.
 - **Cerebral Electrophysiology (EEG):** Microvolt-level scalp potential fluctuations reflecting synchronous pyramidal
   neuron activity. Tasks evaluate epileptic spike-wave discharge detection, seizure onset and termination boundary
   segmentation, sleep stage scoring, and encephalopathy screening across 10–20 international electrode montages.
-- **Polysomnography (PSG):** Multi-modal sleep monitoring combining multi-channel EEG, electrooculography (EOG),
-  submental EMG, respiratory airflow, and pulse oximetry ($SpO_2$) to score sleep architecture (Wake, N1, N2, N3, REM)
-  and detect obstructive sleep apnea events.
+- **Polysomnography (PSG):** Multi-modal sleep monitoring combining multi-channel EEG,
+  <Gloss name="eog">electrooculography (EOG)</Gloss>, submental EMG, respiratory airflow, and pulse oximetry ($SpO_2$)
+  to score sleep architecture (Wake, N1, N2, N3, REM) and detect obstructive sleep apnea events.
 - **Hemodynamics & Perfusion (PPG, Arterial Lines):** Optical and invasive blood pressure pulse waves measuring cardiac
   output, pulse transit time, beat-to-beat blood pressure estimation, and peripheral oxygen saturation.
 
@@ -46,7 +48,7 @@ processing</NoteLink>:
 | Benchmark | Modality / Channels | Scale / Subjects | Sampling Rate | Primary Tasks & Clinical Targets | Access & Format |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **MIT-BIH Arrhythmia** | 2-channel Holter ECG | 48 recordings (30 min each), 47 subjects | $360\text{ Hz}$ | Beat-level arrhythmia classification (AAMI classes: N, SVEB, VEB, F, Q) | Open (PhysioNet), WFDB |
-| **PTB-XL** | 12-lead diagnostic ECG | 21,837 clinical records, 18,885 patients | $500\text{ Hz}$ / $100\text{ Hz}$ | Multi-label cardiac diagnostic classification (5 superclasses, 71 subclasses) | Open (PhysioNet), WFDB / HDF5 |
+| **<Gloss name="ptb-xl" />** | 12-lead diagnostic ECG | 21,837 clinical records, 18,885 patients | $500\text{ Hz}$ / $100\text{ Hz}$ | Multi-label cardiac diagnostic classification (5 superclasses, 71 subclasses) | Open (PhysioNet), WFDB / HDF5 |
 | **PhysioNet Challenges** | Varied (ECG, PPG, Seizure EEG, <Gloss name="icu" /> vitals) | Cohorts varying from $1{,}000$ to $50{,}000+$ recordings | Variable ($100\text{--}1{,}000\text{ Hz}$) | Annual clinical benchmarks (early sepsis prediction, AF detection, mortality) | Open / Credentialed, WFDB |
 | **Sleep-EDF (Expanded)** | 2-channel EEG, EOG, chin EMG | 197 whole-night PSGs, 78 healthy subjects + 22 with sleep disorders | $100\text{ Hz}$ | Sleep stage scoring (30-second epochs: W, S1, S2, S3, S4, REM) | Open (PhysioNet), EDF |
 | **CHB-MIT** | 23-channel scalp EEG | 844 hours across 23 pediatric patients | $256\text{ Hz}$ | Intractable seizure detection and onset/offset temporal localization (198 events) | Open (PhysioNet), EDF |

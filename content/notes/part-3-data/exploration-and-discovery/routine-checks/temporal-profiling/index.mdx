@@ -69,7 +69,7 @@ $P(X \mid t)$ drifts <Cite id="gama2014" />.
 For each continuous feature $x$, compute rolling statistical summaries across rolling windows $W_t = [t - \tau, t]$:
 - Mean $\mu_t = \frac{1}{|W_t|} \sum_{i \in W_t} x_i$
 - Standard deviation $\sigma_t = \sqrt{\frac{1}{|W_t| - 1} \sum_{i \in W_t} (x_i - \mu_t)^2}$
-- Interquartile range $\text{IQR}_t = Q_{0.75}(W_t) - Q_{0.25}(W_t)$
+- <Gloss name="iqr">Interquartile range</Gloss> $\text{IQR}_t = Q_{0.75}(W_t) - Q_{0.25}(W_t)$
 - Missingness rate $m_t = \frac{1}{|W_t|} \sum_{i \in W_t} \mathbb{I}(x_i \text{ is null})$
 
 For categorical features, track the empirical frequency vector $\mathbf{p}_t = [p_t(c_1), \dots, p_t(c_K)]$. Sudden
@@ -85,7 +85,7 @@ $$
 \text{PSI}(P, Q) = \sum_{k=1}^K (P_k - Q_k) \ln \left( \frac{P_k}{Q_k} \right)
 $$
 
-| PSI Value | Diagnostic Interpretation | Recommended Action |
+| <Gloss name="psi" /> Value | Diagnostic Interpretation | Recommended Action |
 | :--- | :--- | :--- |
 | $< 0.10$ | Negligible shift | Distribution stable; proceed with modeling |
 | $0.10 - 0.20$ | Moderate drift | Minor population shift; monitor <NoteLink to="feature-importance-measures">feature importance</NoteLink> |
@@ -112,7 +112,7 @@ Temporal profiling highlights three prominent failure modes in operational datas
 | Drift Pattern | Trajectory Characteristics | Underlying Root Causes | Recommended Detection Probe |
 | :--- | :--- | :--- | :--- |
 | **Gradual Drift** | Continuous, smooth evolution over time intervals $[t_0, t_1]$ | Macroeconomic trends, seasonal consumer behavior, physical sensor wear | Rolling Wasserstein distance, Population Stability Index (PSI) |
-| **Step Shift** | Instantaneous discrete discontinuity at timestamp $t_2$ | Upstream schema change, unit mutation, instrumentation refactor | Sequential changepoint detection (<Gloss name="cusum" />, PELT) |
+| **Step Shift** | Instantaneous discrete discontinuity at timestamp $t_2$ | Upstream schema change, unit mutation, instrumentation refactor | Sequential changepoint detection (<Gloss name="cusum" />, <Gloss name="pelt" />) |
 
 ## Physical file order effects
 

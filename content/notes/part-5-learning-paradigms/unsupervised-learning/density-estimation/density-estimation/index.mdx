@@ -54,9 +54,9 @@ counts points in bins of width $h$, a <NoteLink to="kernel-density-estimation">k
 averages a bump of width $h$ centred on each point, and a
 <NoteLink to="k-nearest-neighbour-density-estimation">$k$-nearest-neighbour estimate</NoteLink> divides $k$ by the
 volume of the ball that holds $k$ points. A wide window averages many points and blurs the shape, so the bias grows; a
-narrow one averages few points, so the variance grows. Balancing the two gives a mean integrated squared error that
-falls as $n^{-2/3}$ for a histogram and $n^{-4/5}$ for a kernel estimate with a second-order kernel, slower than the
-parametric $1/n$.
+narrow one averages few points, so the variance grows. Balancing the two gives a <Gloss name="mise">mean integrated
+squared error</Gloss> that falls as $n^{-2/3}$ for a histogram and $n^{-4/5}$ for a kernel estimate with a second-order
+kernel, slower than the parametric $1/n$.
 
 **The smoothing parameter is chosen from the data.** <NoteLink to="bandwidth-selection">Bandwidth selection</NoteLink>
 uses a rule of thumb that assumes a normal density (Silverman's, Scott's), cross-validation of the integrated squared

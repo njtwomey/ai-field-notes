@@ -125,8 +125,8 @@ by $0.05$ needs $n = \ln(10^7)/(2 \cdot 0.05^2) = 3224$ examples. After $1000$ e
 The memory per leaf is $O(\text{attributes} \times \text{values} \times \text{classes})$, independent of $n$, and each
 example costs time proportional to the tree's depth.
 
-CVFDT extends the Hoeffding tree to drifting streams by keeping the counts over a sliding window and growing
-alternative subtrees when a split's statistics change <Cite id="hulten2001" />.
+<Gloss name="cvfdt" /> extends the Hoeffding tree to drifting streams by keeping the counts over a sliding window and
+growing alternative subtrees when a split's statistics change <Cite id="hulten2001" />.
 
 ## Assumptions
 

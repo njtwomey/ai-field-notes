@@ -300,8 +300,8 @@ terms are minimised by the same scores, $\sigma(s_i)$ equal to the click probabi
 
 - **One positive per list** (a click on a slate, the next item in a session): softmax cross-entropy bounds $-\ln$ MRR
   and $-\ln$ NDCG, and is NDCG-consistent.
-- **Graded labels, each query seen once:** softmax cross-entropy with gain targets, XE-NDCG or lambda gradients. All
-  weight the top of the list.
+- **Graded labels, each query seen once:** softmax cross-entropy with gain targets, <Gloss name="xe-ndcg" /> or lambda
+  gradients. All weight the top of the list.
 - **Several positives drawn from a noisy distribution:** gain targets normalised by the ideal DCG give NDCG-consistent
   losses; targets normalised by the total gain are not NDCG-consistent in general.
 - **The metric is AUC or the task is retrieval of all relevant items:** pairwise logistic loss or pointwise binary

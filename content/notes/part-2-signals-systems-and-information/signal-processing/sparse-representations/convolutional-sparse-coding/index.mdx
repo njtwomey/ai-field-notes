@@ -52,9 +52,9 @@ windows that start every 8 samples and coded with 3 atoms per window, uses about
 Convolutional sparse coding removes the offset from the atom. A filter is placed by an activation, and an activation can
 sit at any sample, so a wave needs one filter however it falls. On the same trace, with a quarter of its beats ectopic,
 3 filters of 48 samples and $\lambda = 0.2$ code the signal with 4 to 5 non-zero activations per beat, and the rebuild
-is closer to the clean trace than the window dictionary's: an RMS error of 0.049 to 0.053 against 0.054 to 0.059, over
-three random traces whose noise has RMS 0.079. With $\lambda = 0.4$ the code falls to about 2 activations per beat, at
-an RMS error of about 0.07. The filters are whole beats rather than copies of one wave at many offsets.
+is closer to the clean trace than the window dictionary's: an <Gloss name="rms" /> error of 0.049 to 0.053 against 0.054
+to 0.059, over three random traces whose noise has RMS 0.079. With $\lambda = 0.4$ the code falls to about 2 activations
+per beat, at an RMS error of about 0.07. The filters are whole beats rather than copies of one wave at many offsets.
 
 ## Details
 

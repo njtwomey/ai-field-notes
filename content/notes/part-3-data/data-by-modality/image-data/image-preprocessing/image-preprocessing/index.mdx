@@ -169,10 +169,10 @@ families use other constants, such as $\mu_c = \sigma_c = 0.5$, which maps $[0, 
 
 ## Tiling large images
 
-Some images are too large to resize without destroying the detail a model needs. A whole-slide image in
-histopathology can exceed $100{,}000 \times 100{,}000$ pixels, and the cells that carry the diagnosis are tens of
-pixels across. Shrinking such an image to 224 × 224 removes the cells. Such images are cut into tiles instead, each
-processed at full resolution.
+Some images are too large to resize without destroying the detail a model needs. A <Gloss name="wsi">whole-slide
+image</Gloss> in histopathology can exceed $100{,}000 \times 100{,}000$ pixels, and the cells that carry the diagnosis
+are tens of pixels across. Shrinking such an image to 224 × 224 removes the cells. Such images are cut into tiles
+instead, each processed at full resolution.
 
 Square tiles of side $p$ pixels are placed at a stride $s = p - o$, so neighbouring tiles share a band $o$ pixels wide,
 the overlap. Along an axis of $L > p$ pixels this takes

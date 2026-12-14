@@ -24,8 +24,8 @@ estimate the unknown term in the formula for the optimal $h$ <Cite id="jones1996
 ## Problem
 
 The bandwidth decides what a kernel density estimate shows. Too small an $h$ draws a bump on every point; too large an
-$h$ merges modes. The choice of kernel matters far less. The asymptotic mean integrated squared error of the estimate
-is
+$h$ merges modes. The choice of kernel matters far less. The <Gloss name="amise">asymptotic mean integrated squared
+error</Gloss> of the estimate is
 
 $$
 \operatorname{AMISE}(h) = \frac{h^4\mu_2^2R(f'')}{4} + \frac{R(K)}{nh},
@@ -46,12 +46,11 @@ the formula and estimates the error directly.
 ### Rules of thumb
 
 A rule of thumb takes $f$ to be a normal density with standard deviation $\sigma$, for which
-$R(f'') = 3/(8\sqrt\pi\,\sigma^5)$. With a Gaussian kernel ($\mu_2 = 1$,
-$R(K) = 1/(2\sqrt\pi)$) the formula gives the **normal reference rule** $h = 1.06\,\hat\sigma n^{-1/5}$. Two robust
-variants replace $\hat\sigma$ by $A = \min(\hat\sigma, \mathrm{IQR}/1.349)$, with IQR the interquartile range: the
-normal reference rule with $A$, often called Scott's rule,
-$h = 1.06\,A\,n^{-1/5}$, and **Silverman's rule of thumb**, $h = 0.9\,A\,n^{-1/5}$ <Cite id="silverman1986" />. The
-derivation is in <NoteLink to="kernel-density-estimation" />.
+$R(f'') = 3/(8\sqrt\pi\,\sigma^5)$. With a Gaussian kernel ($\mu_2 = 1$, $R(K) = 1/(2\sqrt\pi)$) the formula gives the
+**normal reference rule** $h = 1.06\,\hat\sigma n^{-1/5}$. Two robust variants replace $\hat\sigma$ by
+$A = \min(\hat\sigma, \mathrm{IQR}/1.349)$, with <Gloss name="iqr" /> the interquartile range: the normal reference rule
+with $A$, often called Scott's rule, $h = 1.06\,A\,n^{-1/5}$, and **Silverman's rule of thumb**, $h = 0.9\,A\,n^{-1/5}$
+<Cite id="silverman1986" />. The derivation is in <NoteLink to="kernel-density-estimation" />.
 
 A normal density is the smoothest unimodal shape with a given spread, so its $R(f'')$ is close to the smallest a
 density with that spread can have. A bimodal density with the same standard deviation has a much larger $R(f'')$.
@@ -75,10 +74,10 @@ $$
 \operatorname{LSCV}(h) = \int \hat f_h^2 - \frac2n\sum_{i=1}^n \hat f_{h,-i}(x_i) .
 $$
 
-Its expectation is the mean integrated squared error of an estimate from $n - 1$ points, minus the constant $R(f)$, so
-its minimiser estimates the MISE-optimal bandwidth without any assumption about the shape of $f$. Least-squares
-cross-validation is also called unbiased cross-validation for this reason. For a Gaussian kernel the first term has a
-closed form, because two Gaussian kernels of width $h$ convolve to one of width $\sqrt2 h$:
+Its expectation is the <Gloss name="mise">mean integrated squared error</Gloss> of an estimate from $n - 1$ points,
+minus the constant $R(f)$, so its minimiser estimates the MISE-optimal bandwidth without any assumption about the shape
+of $f$. Least-squares cross-validation is also called unbiased cross-validation for this reason. For a Gaussian kernel
+the first term has a closed form, because two Gaussian kernels of width $h$ convolve to one of width $\sqrt2 h$:
 
 $$
 \int \hat f_h^2 = \frac{1}{n^2}\sum_{i=1}^n\sum_{j=1}^n \phi_{\sqrt2 h}(x_i - x_j),

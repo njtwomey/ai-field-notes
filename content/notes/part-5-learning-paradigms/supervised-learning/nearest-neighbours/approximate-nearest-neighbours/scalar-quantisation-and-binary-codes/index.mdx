@@ -45,7 +45,7 @@ of the original vectors.
 Float32 vectors cost $4d$ bytes each, and computing their distances dominates search time. Two simple compressions are
 often enough. Rounding each coordinate to a byte keeps distances almost exact at a quarter of the memory. Going further,
 to a few bits per vector, requires codes whose distances can still rank neighbours, and binary codes are the cheapest
-to compare: on a 64-bit machine, two 64-bit codes are compared with one XOR and one population count.
+to compare: on a 64-bit machine, two 64-bit codes are compared with one <Gloss name="xor" /> and one population count.
 
 ## Mechanism
 
@@ -55,8 +55,8 @@ For coordinate $j$ with training range $[a_j, a_j + \Delta_j]$ and $2^b$ levels 
 the code is $q_j = \operatorname{round}\big((x_j - a_j)/s_j\big)$ and the reconstruction is $\hat x_j = a_j + s_j q_j$.
 When <NoteLink to="floating-point-arithmetic">rounding errors</NoteLink> are spread evenly over one step, each error is
 uniform on $[-s_j/2, s_j/2]$ with variance $s_j^2/12$, the same analysis as in <NoteLink to="model-quantisation">neural
-network quantisation</NoteLink>. With 8 bits the root-mean-square error per coordinate is $\Delta_j/(255\sqrt{12})$,
-about 0.11% of the range. Each bit removed doubles the step.
+network quantisation</NoteLink>. With 8 bits the <Gloss name="rms">root-mean-square</Gloss> error per coordinate is
+$\Delta_j/(255\sqrt{12})$, about 0.11% of the range. Each bit removed doubles the step.
 
 Distances are computed by decoding on the fly, or directly on the integer codes when all coordinates share one range.
 FAISS offers `SQ8`, `SQ6`, `SQ4` and `SQfp16`, with ranges per coordinate or shared, flat or inside an

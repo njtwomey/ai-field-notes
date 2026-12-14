@@ -152,7 +152,7 @@ many languages without fragmenting words <Cite id="chowdhery2022" />. Tokenisati
 For Llama 3 8B, each vocabulary matrix has $128{,}256 \times 4{,}096 = 525{,}336{,}576$ parameters, and the two together
 have $1{,}050{,}673{,}152$. The 32 blocks have $218{,}112{,}000$ parameters each: $2 \cdot 4096^2$ for the query and
 output projections, $2 \cdot 4096 \cdot 1024$ for grouped keys and values, $3 \cdot 4096 \cdot 14{,}336$ for the gated
-feed-forward layer and $2 \cdot 4096$ for the norms. The model total is
+<Gloss name="ffn">feed-forward layer</Gloss> and $2 \cdot 4096$ for the norms. The model total is
 $32 \times 218{,}112{,}000 + 1{,}050{,}673{,}152 + 4{,}096 = 8{,}030{,}261{,}248$. Tying would save 525M parameters,
 6.5% of the total. The head's forward cost is $2 \times 525.3\text{M} = 1.05$ GFLOPs per token, against
 $2 \times 6.98\text{B} = 14.0$ GFLOPs for the blocks at short context.

@@ -24,9 +24,9 @@ updated: 2026-10-13
 import { ThreeForms } from './ThreeForms'
 
 <Definition>
-Let $L(\wvec) \ge 0$ be a training loss, such as the residual sum of squares $\norm{\yvec - \Xmat\wvec}^2$, and let
-$\Omega(\wvec) \ge 0$ be a regulariser, such as $\norm{\wvec}_2^2$ or $\norm{\wvec}_1$. Regularisation can be posed in
-three forms:
+Let $L(\wvec) \ge 0$ be a training loss, such as the <Gloss name="rss">residual sum of squares</Gloss>
+$\norm{\yvec - \Xmat\wvec}^2$, and let $\Omega(\wvec) \ge 0$ be a regulariser, such as $\norm{\wvec}_2^2$ or
+$\norm{\wvec}_1$. Regularisation can be posed in three forms:
 
 - **Tikhonov (penalised) form:** minimise $L(\wvec) + \lambda\,\Omega(\wvec)$ for a penalty weight $\lambda \ge 0$;
 - **Ivanov (constrained) form:** minimise $L(\wvec)$ subject to $\Omega(\wvec) \le t$ for a budget $t \ge 0$;

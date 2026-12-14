@@ -230,7 +230,7 @@ variance, or choose $k$ by cross-validated reconstruction error on normal data.
 
 - **Outliers in the training data.** Classical PCA is as sensitive to outliers as the sample covariance. A few
   anomalies can rotate a component toward themselves, after which they have small $Q$. Robust PCA methods fit the
-  subspace to the clean core of the data. ROBPCA combines projection pursuit with a
+  subspace to the clean core of the data. <Gloss name="robpca" /> combines projection pursuit with a
   <NoteLink to="robust-covariance-estimation">robust covariance estimate</NoteLink> <Cite id="hubert2005" />. When the
   corruption is a sparse set of gross errors in individual entries,
   <NoteLink to="robust-principal-component-analysis">principal component pursuit</NoteLink> splits the data matrix into

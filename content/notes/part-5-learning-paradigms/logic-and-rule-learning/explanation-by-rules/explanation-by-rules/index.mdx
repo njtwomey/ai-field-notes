@@ -100,9 +100,10 @@ objective <Cite id="lakkaraju2019faithful" />.
 A global surrogate needs a sample of inputs labelled by the model, then any rule learner. A
 <NoteLink to="decision-tree">CART</NoteLink> tree read leaf by leaf, <Gloss name="ripper" /> and <Gloss name="cn2" />
 all apply. The sample can be the training inputs, fresh draws from the same distribution, or synthetic queries.
-Synthetic queries are the main tool when the training set is small, as in TREPAN, which grows a tree from network
-queries drawn under each node's constraints <Cite id="craven1996trepan" />. A model whose structure already consists of
-rules, such as a tree ensemble, lets the extractor read candidate rules directly from its trees instead of querying it.
+Synthetic queries are the main tool when the training set is small, as in <Gloss name="trepan" />, which grows a tree
+from network queries drawn under each node's constraints <Cite id="craven1996trepan" />. A model whose structure already
+consists of rules, such as a tree ensemble, lets the extractor read candidate rules directly from its trees instead of
+querying it.
 
 ### Local rules and anchors
 

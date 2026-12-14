@@ -378,10 +378,10 @@ $$
 
 The pair must have $i \in I_{\text{up}}$ and $j \in I_{\text{low}}$. This note uses the **maximal violating pair**: $i$
 minimises $E_t$ over $I_{\text{up}}$ and $j$ maximises $E_t$ over $I_{\text{low}}$, with ties broken by the lower index
-<Cite id="keerthi2001" />. SMO stops when $\max_{I_{\text{low}}}E_t \le \min_{I_{\text{up}}}E_t$. Then no pair can
-raise $D$, and this condition is equivalent to the KKT conditions of the dual. Platt's original heuristic chooses the
-first multiplier among KKT violators and the second to maximise $\abs{E_i - E_j}$ <Cite id="platt1998" />. LIBSVM
-chooses $j$ using the curvature $\eta$ as well <Cite id="fan2005" /> <Cite id="chang2011" />.
+<Cite id="keerthi2001" />. SMO stops when $\max_{I_{\text{low}}}E_t \le \min_{I_{\text{up}}}E_t$. Then no pair can raise
+$D$, and this condition is equivalent to the KKT conditions of the dual. Platt's original heuristic chooses the first
+multiplier among KKT violators and the second to maximise $\abs{E_i - E_j}$ <Cite id="platt1998" />.
+<Gloss name="libsvm" /> chooses $j$ using the curvature $\eta$ as well <Cite id="fan2005" /> <Cite id="chang2011" />.
 
 The maximal violating pair is the steepest ascent direction among the feasible moves of two multipliers. Every such move
 raises $D$ at the initial rate $E_j - E_i$ per unit of $s$, by the expansion of $D(s)$ below. The largest rate comes

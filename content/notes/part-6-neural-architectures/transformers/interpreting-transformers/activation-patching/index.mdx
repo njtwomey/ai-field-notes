@@ -109,10 +109,10 @@ subspaces for the current token, the previous token and the predicted token. Lay
 next position's previous-token subspace, and layer 1 head 0 attends to the position whose recorded predecessor matches
 the current token and copies that position's token.
 
-1. **Inputs.** The clean prompt is BOS B E H F D G B E H F, at positions 0 to 10, where BOS is a beginning-of-sequence
-   token. The last F matches the F at position 4, which was followed by D, so the model predicts D. The corrupted prompt
-   changes position 4 from F to A. Now no earlier position follows an F, the induction head rests on BOS, and the model
-   guesses uniformly.
+1. **Inputs.** The clean prompt is <Gloss name="bos" /> B E H F D G B E H F, at positions 0 to 10, where BOS is a
+   beginning-of-sequence token. The last F matches the F at position 4, which was followed by D, so the model predicts
+   D. The corrupted prompt changes position 4 from F to A. Now no earlier position follows an F, the induction head
+   rests on BOS, and the model guesses uniformly.
 2. **Metric.** $m$ is the logit of D minus the logit of A at position 10. The clean run gives $m_{\text{c}} = 8.48$ and
    the corrupted run gives $m_{\text{r}} = 0.00$, so the gap is $8.48$.
 3. **Denoise the embedding at position 4.** Restoring the embedding of F gives the corrupted run back its F, every later

@@ -151,15 +151,15 @@ Let the target and draft distributions over three tokens be $p = (0.5, 0.3, 0.2)
 methods draft from the target itself. Medusa adds $k$ feed-forward heads to the target's last hidden state, where head
 $i$ predicts the token $i + 1$ places ahead, and trains them on a frozen target or jointly with it
 <Cite id="cai2024medusa" />. Medusa combines the top candidates of each head into a tree of continuations and verifies
-every branch in one pass with a tree-shaped attention mask, keeping the longest accepted branch. EAGLE drafts one token
-at a time with a single small transformer layer that reads, at each position, the target's second-to-top-layer feature
-and the embedding of the token sampled from it, and reuses the target's output head. EAGLE reported 2.7 to 3.5 times
-lower latency for LLaMA2-Chat 70B with the output distribution unchanged <Cite id="li2024eagle" />. EAGLE-2 grows the
-draft tree where the draft model is confident, because its confidence tracks the acceptance rate
-<Cite id="li2024eagle2" />, and EAGLE-3 predicts tokens directly from features fused across several target layers
-<Cite id="li2025eagle3" />. <NoteLink to="multi-token-prediction" /> trains the extra heads during pretraining, so the
-model ships with its own draft. Text that copies its input needs no draft model at all: prompt lookup proposes the
-tokens that followed the latest match of the last few generated tokens in the prompt
+every branch in one pass with a tree-shaped attention mask, keeping the longest accepted branch. <Gloss name="eagle" />
+drafts one token at a time with a single small transformer layer that reads, at each position, the target's
+second-to-top-layer feature and the embedding of the token sampled from it, and reuses the target's output head. EAGLE
+reported 2.7 to 3.5 times lower latency for LLaMA2-Chat 70B with the output distribution unchanged
+<Cite id="li2024eagle" />. EAGLE-2 grows the draft tree where the draft model is confident, because its confidence
+tracks the acceptance rate <Cite id="li2024eagle2" />, and EAGLE-3 predicts tokens directly from features fused across
+several target layers <Cite id="li2025eagle3" />. <NoteLink to="multi-token-prediction" /> trains the extra heads during
+pretraining, so the model ships with its own draft. Text that copies its input needs no draft model at all: prompt
+lookup proposes the tokens that followed the latest match of the last few generated tokens in the prompt
 <Cite id="saxena2023promptlookup" />. Every one of these methods keeps the verification pass. With the accept-reject
 rule, extended to several candidates per position when the drafts form a tree, the output is still distributed as $p$.
 

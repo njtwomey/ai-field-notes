@@ -71,9 +71,9 @@ proposed now ship in <NoteLink to="faiss">FAISS</NoteLink>.
 inverted-file cell a short binary signature of its position within the cell, and discarded candidates whose signature
 was far in Hamming distance from the query's <Cite id="jegou2008" />. **<Gloss name="product-quantisation">Product
 quantisation</Gloss>** replaced the binary signature by a PQ code of the residual, and ranked with asymmetric distances
-computed from look-up tables: the IVFADC index <Cite id="jegou2011" />. **Re-ranking with source coding** added a
-second, finer code of what the first code missed, used to re-rank a short list, and introduced the BIGANN dataset of a
-billion <Gloss name="sift" /> descriptors, still a standard benchmark <Cite id="jegou2011b" />.
+computed from look-up tables: the <Gloss name="ivfadc" /> index <Cite id="jegou2011" />. **Re-ranking with source
+coding** added a second, finer code of what the first code missed, used to re-rank a short list, and introduced the
+BIGANN dataset of a billion <Gloss name="sift" /> descriptors, still a standard benchmark <Cite id="jegou2011b" />.
 
 ### Polysemous codes (2016)
 
@@ -160,5 +160,5 @@ trillion vectors <Cite id="douze2024" />.
 
 Other groups took different routes to the same problem: graph-first indexes such as <NoteLink to="hnsw">HNSW</NoteLink>
 and <NoteLink to="graph-based-approximate-nearest-neighbours">DiskANN</NoteLink>, and loss-aware quantisation in
-<NoteLink to="scann-and-anisotropic-quantisation">ScaNN</NoteLink>. FAISS includes HNSW and NSG <Cite id="douze2024" />,
-and its GPU build can use NVIDIA's CAGRA graph index, so the approaches meet in one library.
+<NoteLink to="scann-and-anisotropic-quantisation">ScaNN</NoteLink>. FAISS includes HNSW and <Gloss name="nsg" />
+<Cite id="douze2024" />, and its GPU build can use NVIDIA's CAGRA graph index, so the approaches meet in one library.

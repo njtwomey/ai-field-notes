@@ -15,11 +15,11 @@ import { SpatialFeaturesVisualizer } from './SpatialFeaturesVisualizer'
 
 <Definition>
 **Spatial features** quantify geographic context for tabular and machine learning models, derived from hierarchical
-Discrete Global Grid Systems (DGGS), continuous proximity fields to points of interest (POIs), and spatial lag operators
-$\mathbf{W}\mathbf{y}$ over neighboring observations. Because spatial phenomena obey Tobler's First Law—exhibiting
-non-zero **spatial autocorrelation** ($I \ne 0$)—spatial features violate the <Gloss name="iid">independent and
-identically distributed (i.i.d.)</Gloss> assumption, requiring spatial block and buffered cross-validation
-<Cite id="tobler1970, moran1950" />.
+Discrete Global Grid Systems (DGGS), continuous proximity fields to points of interest (<Gloss name="poi" plural />),
+and spatial lag operators $\mathbf{W}\mathbf{y}$ over neighboring observations. Because spatial phenomena obey Tobler's
+First Law—exhibiting non-zero **spatial autocorrelation** ($I \ne 0$)—spatial features violate the
+<Gloss name="iid">independent and identically distributed (i.i.d.)</Gloss> assumption, requiring spatial block and
+buffered cross-validation <Cite id="tobler1970, moran1950" />.
 </Definition>
 
 Directly passing raw latitude and longitude to tree-based models (such as <Gloss name="xgboost" /> or LightGBM)

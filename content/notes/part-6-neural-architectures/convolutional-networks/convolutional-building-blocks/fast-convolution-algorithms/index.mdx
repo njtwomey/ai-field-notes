@@ -81,8 +81,8 @@ convolution therefore wins for large kernels.
 The kernel transforms are the expensive part for small kernels: $C C'$ transforms of a padded $N_h \times N_w$ array for
 $k^2$ weights each. Mathieu, Henaff and LeCun made FFT training fast by reusing every transformed map many times, over
 the batch and over the channels it meets <Cite id="mathieu2014fft" />. A batch of $B$ images shares one set of kernel
-transforms among its $B C C'$ products. Vasilache et al. built GPU FFT kernels for this and analysed when the direct
-method beats the Fourier one <Cite id="vasilache2015fbfft" />.
+transforms among its $B C C'$ products. Vasilache et al. built GPU FFT kernels for this and analysed when the
+direct method beats the Fourier one <Cite id="vasilache2015fbfft" />.
 
 ### Winograd minimal filtering
 

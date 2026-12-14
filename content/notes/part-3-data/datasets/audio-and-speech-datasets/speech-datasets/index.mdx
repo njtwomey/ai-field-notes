@@ -14,15 +14,15 @@ updated: 2026-10-12
 <Definition>
 **Speech datasets** are audio benchmark collections pairing continuous pressure waveforms $x(t) \in \mathbb{R}$ with
 phonetic, lexical, speaker, or intent annotations. They formalize <Gloss name="asr">automatic speech recognition
-(ASR)</Gloss>, phonetic alignment, speaker identification and diarization, keyword spotting, and neural text-to-speech
-(TTS) synthesis across acoustic recording environments, microphone channels, and speaker demographics
-<Cite id="panayotov2015, ardila2020" />.
+(ASR)</Gloss>, phonetic alignment, speaker identification and diarization, keyword spotting, and neural
+<Gloss name="tts">text-to-speech (TTS)</Gloss> synthesis across acoustic recording environments, microphone channels,
+and speaker demographics <Cite id="panayotov2015, ardila2020" />.
 </Definition>
 
 Acoustic speech varies across speaker vocal tract physiology, regional accents, prosodic cadence, background noise, and
-reverberant room impulse responses (RIR). Speech benchmarks provide standardized audio splits and normalized transcripts
-to evaluate acoustic models and speech <NoteLink to="foundation-models">foundation models</NoteLink> (e.g. Whisper,
-<Gloss name="wav2vec" />).
+reverberant <Gloss name="rir">room impulse responses (RIR)</Gloss>. Speech benchmarks provide standardized audio splits
+and normalized transcripts to evaluate acoustic models and speech <NoteLink to="foundation-models">foundation
+models</NoteLink> (e.g. Whisper, <Gloss name="wav2vec" />).
 
 ---
 
@@ -35,14 +35,15 @@ Speech benchmarks formalize several distinct linguistic and acoustic evaluation 
    \text{WER} = \frac{S + D + I}{N} = \frac{\text{Substitutions} + \text{Deletions} + \text{Insertions}}{\text{Reference Word Count}}
    $$
 2. **Phonetic Recognition & Alignment**: Transcribing raw phones evaluated via Phone Error Rate (PER) on time-aligned
-   acoustic frames (TIMIT).
+   acoustic frames (<Gloss name="timit" />).
 3. **Speaker Verification & Identification**: Determining whether two spoken utterances belong to the same individual
    ($1:1$ verification), evaluated via <NoteLink to="operating-points-and-equal-error-rate">Equal Error Rate</NoteLink>
    (EER) under cosine similarity of speaker embeddings (VoxCeleb) <Cite id="nagrani2021" />.
 4. **Embedded Keyword Spotting (KWS)**: On-device wake-word detection under milliwatt power budgets and low latency
    (Speech Commands).
 5. **Text-to-Speech (TTS) Synthesis**: Generating natural human speech waveforms from text, evaluated via
-   <NoteLink to="learned-speech-quality-metrics">Mean Opinion Score</NoteLink> (MOS) and mel-cepstral distortion (MCD).
+   <NoteLink to="learned-speech-quality-metrics">Mean Opinion Score</NoteLink> (<Gloss name="mos" />) and mel-cepstral
+   distortion (MCD).
 
 ---
 

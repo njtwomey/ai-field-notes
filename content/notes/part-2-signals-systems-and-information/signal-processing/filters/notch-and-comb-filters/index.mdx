@@ -101,7 +101,7 @@ which is harmless for an ECG whose baseline is removed anyway, but wrong for sig
   across the notch, so components near $\omega_0$ are delayed and distorted. Apply the notch forward and backward when
   offline, or accept the distortion; see <NoteLink to="zero-phase-filtering">zero-phase filtering</NoteLink>.
 - **Notching removes signal too.** Any genuine content in the notch band is lost. For an ECG, a 50 Hz notch slightly
-  distorts the sharp QRS complex, whose spectrum reaches past 50 Hz.
+  distorts the sharp <Gloss name="qrs">QRS complex</Gloss>, whose spectrum reaches past 50 Hz.
 - **<NoteLink to="quantisation">Quantisation</NoteLink>.** With $r$ close to 1 the poles sit close to the unit circle,
   and coefficient rounding in fixed-point arithmetic can move them outside it. Implement in
   <NoteLink to="infinite-impulse-response-filters">second-order sections</NoteLink> and check the pole radius after

@@ -69,10 +69,10 @@ Three families direct exploration with a principled measure of what the agent do
 
 **Optimism.** Treat what is unknown as good, then plan. An optimistic agent goes where it is uncertain because it
 expects reward there, and either finds reward or learns that the region is poor. R-max sends every rarely tried pair to
-an imaginary state that pays the largest reward <Cite id="brafman2002" />; UCRL2 and UCB-VI plan with confidence bonuses
-and have regret that grows like $\sqrt T$ in the number of steps, the rate of the lower bound
-<Cite id="jaksch2010" /> <Cite id="azar2017" />. Initialising $Q$-values at their largest possible value is the
-simplest optimistic method <Cite id="sutton2018" />. See
+an imaginary state that pays the largest reward <Cite id="brafman2002" />; <Gloss name="ucrl2" /> and UCB-VI plan with
+confidence bonuses and have regret that grows like $\sqrt T$ in the number of steps, the rate of the lower bound
+<Cite id="jaksch2010" /> <Cite id="azar2017" />. Initialising $Q$-values at their largest possible value is the simplest
+optimistic method <Cite id="sutton2018" />. See
 <NoteLink to="optimistic-exploration-in-markov-decision-processes">optimistic exploration in MDPs</NoteLink>.
 
 **Count bonuses and intrinsic rewards.** Add a reward for novelty, $\beta/\sqrt{N(s)}$ for a state visited $N(s)$ times,

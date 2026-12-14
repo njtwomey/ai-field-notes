@@ -76,9 +76,9 @@ is covered in <NoteLink to="activation-functions">activation functions</NoteLink
 
 ## Worked example: XOR with two hidden units
 
-XOR maps $(0, 0)$ and $(1, 1)$ to 0 and $(0, 1)$ and $(1, 0)$ to 1. No single perceptron computes it, because no line
-separates the two classes. One hidden layer of two <Gloss name="relu" /> units, $\phi(a) = \max(0, a)$, followed by a
-linear output does <Cite id="goodfellow2016" />:
+<Gloss name="xor" /> maps $(0, 0)$ and $(1, 1)$ to 0 and $(0, 1)$ and $(1, 0)$ to 1. No single perceptron computes it,
+because no line separates the two classes. One hidden layer of two <Gloss name="relu" /> units, $\phi(a) = \max(0, a)$,
+followed by a linear output does <Cite id="goodfellow2016" />:
 
 $$
 \Wmat_1 = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}, \quad

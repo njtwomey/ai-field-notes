@@ -78,7 +78,7 @@ Models differ in the score function. The main families are
 | --- | --- | --- |
 | Translational | TransE <Cite id="bordes2013transe" /> | $-\norm{\evec_h + \rvec_r - \evec_t}$ |
 | Rotational | RotatE <Cite id="sun2019rotate" /> | $-\norm{\evec_h \circ \rvec_r - \evec_t}$, $\abs{r_i} = 1$, complex |
-| Bilinear | RESCAL <Cite id="nickel2011rescal" /> | $\evec_h\transpose \Wmat_r \evec_t$ |
+| Bilinear | <Gloss name="rescal" /> <Cite id="nickel2011rescal" /> | $\evec_h\transpose \Wmat_r \evec_t$ |
 | Diagonal bilinear | DistMult <Cite id="yang2015distmult" /> | $\sum_i e_{h,i}\, r_i\, e_{t,i}$ |
 | Complex bilinear | ComplEx <Cite id="trouillon2016complex" /> | $\operatorname{Re} \sum_i e_{h,i}\, r_i\, \overline{e_{t,i}}$ |
 | Neural | ConvE <Cite id="dettmers2018conve" /> | a convolution over the stacked $\evec_h$ and $\rvec_r$, then a dot product with $\evec_t$ |
@@ -115,9 +115,9 @@ false. Two losses are common:
   softmax or a logistic loss to each, so every entity is a negative <Cite id="dettmers2018conve, lacroix2018" />.
 
 Regularisation of the <NoteLink to="vector-norms">vector norms</NoteLink> matters as much as the loss. Lacroix et al.
-showed that the canonical polyadic decomposition, a tensor factorisation from the 1920s, trained with the full
-cross-entropy, a reversed copy of every relation and a nuclear 3-norm penalty, matches or beats newer models
-<Cite id="lacroix2018" />.
+showed that the <Gloss name="cp-decomposition">canonical polyadic decomposition</Gloss>, a tensor factorisation from the
+1920s, trained with the full cross-entropy, a reversed copy of every relation and a nuclear 3-norm penalty, matches or
+beats newer models <Cite id="lacroix2018" />.
 
 ### Evaluation
 
@@ -133,10 +133,10 @@ $$
 $$
 
 over the set $Q$ of test queries, with ranks from 1 (<NoteLink to="mean-average-precision-and-mean-reciprocal-rank">
-mean reciprocal rank</NoteLink>). The standard benchmarks are FB15k-237 and WN18RR, versions of older datasets with
-inverse relations removed, because a test triple whose inverse was in training could be answered by a lookup
-<Cite id="toutanova2015wn18rr, dettmers2018conve" /> (<NoteLink to="knowledge-graph-datasets">knowledge-graph
-datasets</NoteLink>).
+mean reciprocal rank</NoteLink>). The standard benchmarks are FB15k-237 and <Gloss name="wn18">WN18RR</Gloss>, versions
+of older datasets with inverse relations removed, because a test triple whose inverse was in training could be answered
+by a lookup <Cite id="toutanova2015wn18rr, dettmers2018conve" />
+(<NoteLink to="knowledge-graph-datasets">knowledge-graph datasets</NoteLink>).
 
 ### Practice
 

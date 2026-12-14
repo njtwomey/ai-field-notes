@@ -41,7 +41,7 @@ back into spans.
 | Scheme | Tags | Number of tags |
 | --- | --- | --- |
 | IO | `I-X` inside a span of type X, `O` outside | $E + 1$ |
-| BIO (IOB2) | `B-X` first token of a span, `I-X` any later token, `O` | $2E + 1$ |
+| <Gloss name="bio-tagging" /> (IOB2) | `B-X` first token of a span, `I-X` any later token, `O` | $2E + 1$ |
 | BIOES (IOBES, BILOU) | `B-X` begin, `I-X` inside, `E-X` end, `S-X` single-token span, `O` | $4E + 1$ |
 
 **IO is ambiguous.** Two adjacent spans of the same type produce an unbroken run of `I-X` tags, which reads as one span.
@@ -52,8 +52,8 @@ more labels. Lample et al. found BIOES slightly better than BIO for neural NER <
 
 ### Worked example
 
-Chunk "She gave the dog a bone" into noun phrases (NP) and verb phrases (VP): [NP She] [VP gave] [NP the dog] [NP a
-bone].
+Chunk "She gave the dog a bone" into noun phrases (NP) and verb phrases (VP): [NP
+She] [VP gave] [NP the dog] [NP a bone].
 
 | Token | IO | BIO | BIOES |
 | --- | --- | --- | --- |

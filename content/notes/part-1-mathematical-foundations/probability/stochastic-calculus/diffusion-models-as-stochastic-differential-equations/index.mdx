@@ -47,13 +47,13 @@ view explains their samplers, their training losses and their likelihoods with o
 Three forward processes are standard. Each has additive noise and a linear drift, so its transition law is Gaussian,
 $\xvec_t \mid \xvec_0 \sim \Gauss\paren{m(t)\,\xvec_0,\ s(t)^2\eye}$, and training can jump to any $t$ in one draw.
 
-- **Variance preserving (VP).** $d\xvec = -\tfrac12\beta(t)\,\xvec\,dt + \sqrt{\beta(t)}\,d\wvec$. This is an
-  <NoteLink to="ornstein-uhlenbeck-process">Ornstein–Uhlenbeck process</NoteLink> with time-varying rate. With
-  $B(t) = \int_0^t \beta(u)\,du$, the <NoteLink to="first-order-linear-odes">integrating factor</NoteLink> gives
+- **Variance preserving (<Gloss name="vp-sde" />).** $d\xvec = -\tfrac12\beta(t)\,\xvec\,dt + \sqrt{\beta(t)}\,d\wvec$.
+  This is an <NoteLink to="ornstein-uhlenbeck-process">Ornstein–Uhlenbeck process</NoteLink> with time-varying rate.
+  With $B(t) = \int_0^t \beta(u)\,du$, the <NoteLink to="first-order-linear-odes">integrating factor</NoteLink> gives
   $m = e^{-B/2}$ and $s^2 = 1 - e^{-B}$. If the data have unit variance, so does $\xvec_t$ at every time.
-- **Variance exploding (VE).** $d\xvec = \sqrt{d\sigma^2(t)/dt}\;d\wvec$. There is no drift, so $m = 1$, and the noise
-  variance accumulates to $s^2 = \sigma^2(t) - \sigma^2(0)$. The final noise $\sigma(T)$ must be larger than the spread
-  of the data.
+- **Variance exploding (<Gloss name="ve-sde" />).** $d\xvec = \sqrt{d\sigma^2(t)/dt}\;d\wvec$. There is no drift, so
+  $m = 1$, and the noise variance accumulates to $s^2 = \sigma^2(t) - \sigma^2(0)$. The final noise $\sigma(T)$ must be
+  larger than the spread of the data.
 - **Sub-VP.** $d\xvec = -\tfrac12\beta(t)\,\xvec\,dt + \sqrt{\beta(t)\paren{1 - e^{-2B(t)}}}\,d\wvec$. It has the VP
   mean and the smaller variance $s^2 = (1 - e^{-B})^2$, which Song et al. found gave better likelihoods.
 

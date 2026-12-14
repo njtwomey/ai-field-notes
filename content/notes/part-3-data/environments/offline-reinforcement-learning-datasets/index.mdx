@@ -46,10 +46,10 @@ where active trial-and-error exploration is prohibitively dangerous or expensive
    suboptimal trajectories. In maze navigation, if trajectory A travels from $S \to M$ and trajectory B travels from
    $M \to G$, an offline algorithm must synthesize the optimal trajectory $S \to G$ without ever having observed a
    complete start-to-goal run.
-3. **Conservative value estimation**: Algorithms like Conservative Q-Learning (CQL <Cite id="kumar2020" />) and
-   <Gloss name="iql">Implicit Q-Learning</Gloss> (IQL <Cite id="kostrikov2022" />) test mechanisms that mathematically
-   bound value overestimation by penalizing $Q$-values for out-of-distribution actions or avoiding out-of-sample action
-   queries entirely via expectile regression.
+3. **Conservative value estimation**: Algorithms like <Gloss name="cql">Conservative Q-Learning</Gloss> (CQL
+   <Cite id="kumar2020" />) and <Gloss name="iql">Implicit Q-Learning</Gloss> (IQL <Cite id="kostrikov2022" />) test
+   mechanisms that mathematically bound value overestimation by penalizing $Q$-values for out-of-distribution actions or
+   avoiding out-of-sample action queries entirely via expectile regression.
 
 ## Catalogue
 

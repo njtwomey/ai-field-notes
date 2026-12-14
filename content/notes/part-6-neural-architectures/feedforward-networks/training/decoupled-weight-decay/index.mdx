@@ -77,8 +77,8 @@ step size, so the two can be tuned separately, and that decoupled decay let Adam
 ## Worked example
 
 Take two weights, both equal to 1, in a model trained with Adam at $\alpha = 10^{-3}$ and $\lambda = 10^{-2}$. For
-AdamW, use the library convention in which the decay per step is $\alpha\lambda = 10^{-5}$.
-Suppose the running root mean square of the loss gradient is $\sqrt{\hat v_1} = 10$ for the first weight and
+AdamW, use the library convention in which the decay per step is $\alpha\lambda = 10^{-5}$. Suppose the running
+<Gloss name="rms">root mean square</Gloss> of the loss gradient is $\sqrt{\hat v_1} = 10$ for the first weight and
 $\sqrt{\hat v_2} = 0.01$ for the second, and that the penalty is too small to change these values.
 
 | Method              | Decay of weight 1 per step            | Decay of weight 2 per step               |

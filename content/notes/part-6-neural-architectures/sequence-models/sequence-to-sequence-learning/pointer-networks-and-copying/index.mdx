@@ -151,8 +151,8 @@ reference summaries, and the simple baseline of taking the article's first three
 
 **Subword vocabularies.** Since about 2016, translation and <Gloss name="language-model">language models</Gloss> split
 rare words into subword units, such as those of <NoteLink to="byte-pair-encoding">byte-pair encoding</NoteLink>, so
-every string is in the vocabulary. That removes the out-of-vocabulary problem that motivated copy mechanisms for text,
-and modern language models have no explicit copy gate. They still copy, through
+every string is in the vocabulary. That removes the <Gloss name="oov">out-of-vocabulary</Gloss> problem that motivated
+copy mechanisms for text, and modern language models have no explicit copy gate. They still copy, through
 <NoteLink to="induction-heads-and-circuits">induction heads</NoteLink> that find an earlier occurrence of the current
 context and predict what followed it, and <NoteLink to="retrieval-augmented-generation">retrieval-augmented
 generation</NoteLink> relies on that ability to quote retrieved passages.

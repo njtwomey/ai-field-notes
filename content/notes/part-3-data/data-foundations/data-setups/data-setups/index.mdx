@@ -41,9 +41,9 @@ sensor data, a user session. The **unit of prediction** is what a prediction is 
   deployed to label whole activities. Window accuracy and activity accuracy can differ widely.
 - A model may score individual transactions but be judged on how many fraudulent accounts it finds.
 
-Rows that share a unit are not independent. With $n$ rows in groups of $m$ rows each and an **intraclass
-correlation** $\rho$, the share of a row's variance that its group explains, the information in the data equals that
-of
+Rows that share a unit are not independent. With $n$ rows in groups of $m$ rows each and an
+**<Gloss name="icc">intraclass correlation</Gloss>** $\rho$, the share of a row's variance that its group explains, the
+information in the data equals that of
 
 $$
 n_{\text{eff}} = \frac{n}{1 + (m - 1)\rho}

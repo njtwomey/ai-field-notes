@@ -41,14 +41,15 @@ for average degree $d$, the neighbourhood explosion.
 <NoteLink to="neighbour-sampling-and-scalable-graph-networks">Neighbour sampling and scalable graph networks</NoteLink>
 compares the remedies. GraphSAGE samples a fixed number of neighbours per node and layer. Cluster-GCN trains on dense
 clusters of a partitioned graph <Cite id="chiang2019clustergcn" />. GraphSAINT samples subgraphs and reweights them to
-stay unbiased. SGC and SIGN precompute the graph products, so training is a <Gloss name="mlp">multilayer
-perceptron</Gloss> on node rows. The trade is between exact aggregation, memory, and the variance of the gradient.
+stay unbiased. <Gloss name="sgc" /> and <Gloss name="sign" /> precompute the graph products, so training is a
+<Gloss name="mlp">multilayer perceptron</Gloss> on node rows. The trade is between exact aggregation, memory, and the
+variance of the gradient.
 
 **Give each type its own parameters.** In a <NoteLink to="heterogeneous-graph-networks">heterogeneous graph
 network</NoteLink>, the edge type selects the message function. The relational graph convolution keeps one weight matrix
 per relation and shares them through a few basis matrices when relations are many <Cite id="schlichtkrull2018rgcn" />.
-HAN aggregates along hand-chosen meta-paths, typed paths such as author–paper–author, and HGT builds attention from
-projections chosen by the types of the two endpoints and the edge.
+<Gloss name="han" /> aggregates along hand-chosen meta-paths, typed paths such as author–paper–author, and
+<Gloss name="hgt" /> builds attention from projections chosen by the types of the two endpoints and the edge.
 
 **Let time order the messages.** A <NoteLink to="temporal-graph-networks">temporal graph network</NoteLink> keeps a
 memory per node, updated by a recurrent cell whenever the node takes part in an event, and computes embeddings at query

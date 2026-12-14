@@ -49,7 +49,8 @@ hyperparameter tuning or distribution assumptions.
        \tilde{\Ymat}_{\text{mis}, j}^{(t)} = \mathcal{M}_j\left(\tilde{\Ymat}_{\text{mis}, -j}^{(t)}\right).
        $$
 3. **Stopping criterion:** Convergence is assessed by measuring the change in imputed values between consecutive
-   iterations. For continuous variables, normalized root mean square error (NRMSE) is computed:
+   iterations. For continuous variables, normalized <Gloss name="rms">root mean square</Gloss> error (NRMSE) is
+   computed:
    
    $$
    \gamma_{\text{cont}} = \sqrt{\frac{\sum_{i \in \mathcal{S}_{\text{mis}}} \left(\tilde{Y}_{ij}^{(t)} - \tilde{Y}_{ij}^{(t-1)}\right)^2}{\sum_{i \in \mathcal{S}_{\text{mis}}} \left(\tilde{Y}_{ij}^{(t)}\right)^2}}.

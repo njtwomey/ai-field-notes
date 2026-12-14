@@ -21,11 +21,11 @@ spatial alignment determines semantic meaning.
 </Definition>
 
 Standard <Gloss name="language-model">language models</Gloss> operate strictly on 1D sequences of tokens, assuming
-left-to-right grammatical order. In visually rich documents (VRDs)—such as purchase orders, tax forms, insurance claims,
-and hospital admissions records—meaning is not conveyed by grammar alone, but by 2D spatial arrangement
-<Cite id="xu2020layoutlm, jaume2019funsd" />. For example, the meaning of a numerical value "$1,450.00" depends entirely
-on whether it aligns horizontally with "Total Due" or "Tax Deductible". Fusing Optical Character Recognition (OCR) with
-2D layout coordinates is the foundation of Document Artificial Intelligence (Document AI).
+left-to-right grammatical order. In <Gloss name="vrd">visually rich documents (VRDs)</Gloss>—such as purchase orders,
+tax forms, insurance claims, and hospital admissions records—meaning is not conveyed by grammar alone, but by 2D spatial
+arrangement <Cite id="xu2020layoutlm, jaume2019funsd" />. For example, the meaning of a numerical value "$1,450.00"
+depends entirely on whether it aligns horizontally with "Total Due" or "Tax Deductible". Fusing Optical Character
+Recognition (OCR) with 2D layout coordinates is the foundation of Document Artificial Intelligence (Document AI).
 
 <OcrAndLayoutVisualizer client:load />
 
@@ -102,8 +102,9 @@ distance penalties directly, capturing horizontal and vertical alignment across 
 
 ## Forms and key-value pairs
 
-Form understanding benchmarks (such as FUNSD and CORD) frame <NoteLink to="document-parsing">document parsing</NoteLink>
-as two coupled prediction tasks <Cite id="jaume2019funsd" />:
+Form understanding benchmarks (such as <Gloss name="funsd" /> and <Gloss name="cord" />) frame
+<NoteLink to="document-parsing">document parsing</NoteLink> as two coupled prediction tasks
+<Cite id="jaume2019funsd" />:
 
 1. **Semantic Entity Extraction (Sequence Labeling)**: Each token or bounding box is classified into semantic roles:
    - `Header`: Section headings and form categories (e.g., `"Billing Information"`).

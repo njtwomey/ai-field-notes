@@ -130,7 +130,7 @@ episodes and 1000 training steps, the clone balances from about 5% of the starts
 
 Behavioural cloning costs one supervised training run. It needs no simulator, no reward and no interaction with the
 environment, so it works offline on logged data. The demonstrations cost the most: each is an expert's time on the real
-system. RT-1 was trained on about 130,000 teleoperated episodes collected with 13 robots over 17 months
+system. <Gloss name="rt-1" /> was trained on about 130,000 teleoperated episodes collected with 13 robots over 17 months
 <Cite id="brohan2022rt1" />. The Open X-Embodiment collection pools more than a million episodes from 22 robot types
 <Cite id="padalkar2023" />.
 
@@ -143,9 +143,10 @@ system. RT-1 was trained on about 130,000 teleoperated episodes collected with 1
 - Compounding error depends on the task. A system that returns to the expert's states after a perturbation keeps the
   error near $T\varepsilon$. A system that diverges after one mistake reaches $T^2\varepsilon$.
 - The remedies attack the gap between the two state distributions. DAgger labels the learner's own states
-  <Cite id="ross2011" />. DART injects noise into the expert's actions during collection, so the demonstrations include
-  recoveries from small perturbations <Cite id="laskey2017" />. Predicting a short sequence of future actions at once,
-  called action chunking, reduces the number of decisions at which errors can enter <Cite id="zhao2023act" />.
+  <Cite id="ross2011" />. <Gloss name="dart" /> injects noise into the expert's actions during collection, so the
+  demonstrations include recoveries from small perturbations <Cite id="laskey2017" />. Predicting a short sequence of
+  future actions at once, called action chunking, reduces the number of decisions at which errors can enter
+  <Cite id="zhao2023act" />.
 - Expressive policy classes help when the expert's actions are multimodal. A squared-error fit averages two valid
   actions into an invalid one; <NoteLink to="diffusion-policies">diffusion policies</NoteLink> model the full action
   distribution instead <Cite id="chi2023" />.

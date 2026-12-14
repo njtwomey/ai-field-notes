@@ -115,10 +115,10 @@ amplitudes are 1, 0.5 and 0.25.
 | Fourier features, $\sigma = 50$ | 3169       | 0.27, 0.08, 0.06   | 0.803               |
 | SIREN, $\omega_0 = 30$          | 1153       | 1.00, 0.50, 0.25   | 0.008               |
 
-The error is the root-mean-square error against $s$ on 400 points of $[-1, 1]$. The parameter counts follow from the
-widths: the ReLU perceptron has $(1 \cdot 32 + 32) + (32 \cdot 32 + 32) + (32 + 1) = 1153$ parameters, and the Fourier
-network's first layer reads $2m = 64$ features, which adds $63 \times 32 = 2016$; the matrix $\Bmat$ is fixed and not
-counted.
+The error is the <Gloss name="rms">root-mean-square</Gloss> error against $s$ on 400 points of $[-1, 1]$. The parameter
+counts follow from the widths: the ReLU perceptron has $(1 \cdot 32 + 32) + (32 \cdot 32 + 32) + (32 + 1) = 1153$
+parameters, and the Fourier network's first layer reads $2m = 64$ features, which adds $63 \times 32 = 2016$; the matrix
+$\Bmat$ is fixed and not counted.
 
 The ReLU run shows spectral bias as it happens. After 65 steps its amplitudes are $(0.89, -0.01, -0.01)$: only the
 slowest component is present. After 260 steps they are $(1.00, 0.08, 0.01)$ and after 500 $(0.99, 0.31, 0.02)$. The

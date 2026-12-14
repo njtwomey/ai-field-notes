@@ -215,11 +215,11 @@ the same kind of log, with variance that grows with how far the policy departs f
 
 ## Practice
 
-Offline RL methods are compared on fixed benchmark datasets such as D4RL, which logs data of several qualities (random,
-medium, expert and mixtures) for the same locomotion and navigation tasks <Cite id="fu2020d4rl" />. TD3+BC, CQL and IQL
-are the usual baselines. The data's quality decides how much a method can gain: with expert data, behavioural cloning is
-hard to beat, and the <NoteLink to="value-based-methods">value-based methods</NoteLink> gain most on mixed or suboptimal
-data, where they can recombine the good parts of different trajectories.
+Offline RL methods are compared on fixed benchmark datasets such as <Gloss name="d4rl" />, which logs data of several
+qualities (random, medium, expert and mixtures) for the same locomotion and navigation tasks <Cite id="fu2020d4rl" />.
+TD3+BC, CQL and IQL are the usual baselines. The data's quality decides how much a method can gain: with expert data,
+behavioural cloning is hard to beat, and the <NoteLink to="value-based-methods">value-based methods</NoteLink> gain most
+on mixed or suboptimal data, where they can recombine the good parts of different trajectories.
 
 ## Pitfalls
 

@@ -123,9 +123,9 @@ Training needs, for every candidate, a label: positive (with a matched ground-tr
 Dense heads fire on several neighbouring anchors or cells for one object. Inference keeps candidates above a score
 threshold, decodes their boxes and runs non-maximum suppression per class; see the NMS explorer in
 <NoteLink to="object-detection" />. A head trained with one-to-one assignment, one positive per object, can skip NMS.
-DETR predicts a fixed set of boxes matched to the objects by the Hungarian algorithm <Cite id="carion2020" />, and
-YOLOv10 trains a one-to-many head and a one-to-one head together and uses only the one-to-one head at inference
-<Cite id="wang2024yolov10" />.
+<Gloss name="detr" /> predicts a fixed set of boxes matched to the objects by the Hungarian algorithm
+<Cite id="carion2020" />, and YOLOv10 trains a one-to-many head and a one-to-one head together and uses only the
+one-to-one head at inference <Cite id="wang2024yolov10" />.
 
 ### Practice
 

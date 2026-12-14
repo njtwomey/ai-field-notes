@@ -77,11 +77,12 @@ $$
 P(q) = P\paren{\bigvee_{k=1}^{r} \bigwedge_{f \in E_k} f}.
 $$
 
-The proofs are found by SLD resolution with tabling (<NoteLink to="unification-and-resolution">unification and
-resolution</NoteLink>), which also terminates on cyclic graphs. The probability of one proof is the product of its
-facts' probabilities, by independence. The probability of the disjunction is not the sum of the proofs' probabilities,
-because proofs share facts and several can hold in one world. In the figure, the three proofs of $\text{path}(a, d)$
-have probabilities $0.320$, $0.350$ and $0.336$, which sum to $1.006$, while $P(\text{path}(a, d)) = 0.659$.
+The proofs are found by <Gloss name="sld-resolution" /> resolution with tabling
+(<NoteLink to="unification-and-resolution">unification and resolution</NoteLink>), which also terminates on cyclic
+graphs. The probability of one proof is the product of its facts' probabilities, by independence. The probability of the
+disjunction is not the sum of the proofs' probabilities, because proofs share facts and several can hold in one world.
+In the figure, the three proofs of $\text{path}(a, d)$ have probabilities $0.320$, $0.350$ and $0.336$, which sum to
+$1.006$, while $P(\text{path}(a, d)) = 0.659$.
 
 ### Exact inference by weighted model counting
 

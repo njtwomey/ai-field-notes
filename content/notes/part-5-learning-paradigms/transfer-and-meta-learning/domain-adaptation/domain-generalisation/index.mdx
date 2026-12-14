@@ -40,8 +40,9 @@ not change, on the assumption that they will not change in the next environment 
 - **Invariant features.** Domain-invariant component analysis finds a kernel feature map that minimises the variance
   of the domains' distributions around their mean in the feature space, while keeping the information about the label
   <Cite id="muandet2013" />.
-- **Worst-case risk.** Distributionally robust optimisation minimises $\max_{e \in \Ecal_{\text{tr}}} R^e(f)$ rather
-  than the average; see <NoteLink to="robustness-to-distribution-shift" /> for group DRO <Cite id="sagawa2020" />.
+- **Worst-case risk.** <Gloss name="dro">Distributionally robust optimisation</Gloss> minimises
+  $\max_{e \in \Ecal_{\text{tr}}} R^e(f)$ rather than the average; see
+  <NoteLink to="robustness-to-distribution-shift" /> for group DRO <Cite id="sagawa2020" />.
 - **Meta-learning.** Split the training domains into meta-train and meta-test domains on each step, and update the
   parameters so that a step that lowers the meta-train loss also lowers the meta-test loss <Cite id="li2018mldg" />. See
   <NoteLink to="meta-learning" />.
@@ -89,8 +90,8 @@ $\var(X_2) = 2\sigma^2 + 1$, $\cov(X_1, Y) = \cov(X_1, X_2) = \sigma^2$ and $\co
 For $\sigma^2 = 1$ the regression on both features has coefficients $(0.5, 0.5)$; for $\sigma^2 = 3$ it has
 $(0.25, 0.75)$. The pooled least-squares fit uses $X_2$ heavily, because $X_2$ is the better predictor within each
 training environment. In an environment with $\sigma^2 = 100$ it is miscalibrated, and under an intervention that sets
-$X_2$ directly it is wrong. Only the regression on $X_1$ has the same coefficient everywhere, and it is the one IRM
-selects.
+$X_2$ directly it is wrong. Only the regression on $X_1$ has the same coefficient everywhere, and it is the one
+<Gloss name="irm" /> selects.
 
 ## Risk extrapolation and group DRO
 

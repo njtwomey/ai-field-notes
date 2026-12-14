@@ -114,8 +114,8 @@ the cost of one elimination run.
 
 ## Trade-offs
 
-- **Triangulation is the hard part.** Finding a triangulation with the smallest largest clique is NP-hard. Greedy
-  elimination heuristics, such as min-fill, are used in practice.
+- **Triangulation is the hard part.** Finding a triangulation with the smallest largest clique is
+  <Gloss name="np">NP-hard</Gloss>. Greedy elimination heuristics, such as min-fill, are used in practice.
 - **Large cliques are unavoidable for some graphs.** An $L \times L$ grid has treewidth $L$, so its clusters have at
   least $L + 1$ variables. When clusters are too large to tabulate, approximate methods such as
   <NoteLink to="loopy-belief-propagation">loopy belief propagation</NoteLink> are used instead.

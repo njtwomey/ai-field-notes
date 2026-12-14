@@ -25,7 +25,8 @@ kinds of context:
 
 - **Temporal:** time of day, day of week, season. Coffee in the morning, films on a Friday night.
 - **Spatial:** the user's location. Nearby restaurants, clothing for the local weather.
-- **Device:** mobile, desktop or television. Short videos on a phone, feature films on a TV.
+- **Device:** mobile, desktop or television. Short videos on a phone, feature films on a
+  TV.
 - **Social:** who the user is with. Family films when children are present.
 
 ## Three ways to use context
@@ -52,10 +53,10 @@ combined into one representation.
 - **Pooling.** Sum or average vectors of the same kind, such as the videos watched in a session. Cheap, and loses
   order and emphasis.
 - **Interaction-based fusion.** Take the dot product of every pair of embeddings and feed the matrix of interactions
-  onwards, as DLRM does (see <NoteLink to="deepfm">deep feature-interaction models</NoteLink>).
+  onwards, as <Gloss name="dlrm" /> does (see <NoteLink to="deepfm">deep feature-interaction models</NoteLink>).
 - **Attention-based fusion.** An attention network computes a weight for each embedding given the current request, and
   the fused vector is the weighted sum. On a Friday night it might weight the user's history of comedies and the "Friday
-  night" embedding highly. Alibaba's DIN attends over a user's past behaviours with the
+  night" embedding highly. Alibaba's <Gloss name="din" /> attends over a user's past behaviours with the
   candidate item as the query <Cite id="zhou2018din" />.
 
 Pre-filtering and simple concatenation combine information early, at the data level; post-filtering and attention

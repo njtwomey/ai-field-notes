@@ -15,9 +15,9 @@ import { CpPlot } from './CpPlot'
 
 <Definition>
 Let $\yvec = \fvec + \epsilonb$, with fixed inputs, mean vector $\fvec \in \reals^n$ and independent noise of variance
-$\sigma^2$. Fit a least-squares model with $p$ coefficients, and let $\operatorname{RSS}_p$ be its residual sum of
-squares and $\overline{\operatorname{err}} = \operatorname{RSS}_p/n$ its training error. With an estimate
-$\hat\sigma^2$ of the noise variance, **Mallows' $C_p$** is
+$\sigma^2$. Fit a least-squares model with $p$ coefficients, and let $\operatorname{RSS}_p$ be its
+<Gloss name="rss">residual sum of squares</Gloss> and $\overline{\operatorname{err}} = \operatorname{RSS}_p/n$ its
+training error. With an estimate $\hat\sigma^2$ of the noise variance, **Mallows' $C_p$** is
 
 $$
 C_p = \frac{\operatorname{RSS}_p}{\hat\sigma^2} - n + 2p

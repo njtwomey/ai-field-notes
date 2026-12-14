@@ -236,10 +236,11 @@ point per epoch, for 60 epochs. The exact minimisers of the same objectives are 
 
 - **Use an exact solver when the data fit in memory.** On data sets of thousands to a few million rows, `Ridge`, `Lasso`
   and `ElasticNet` are fast, exact and have fewer settings to tune.
-- **Use a variance-reduced method for large data in memory.** SAG and SAGA (scikit-learn's `solver="saga"`) converge to
-  the exact minimiser with a constant step. SAGA applies the L1 penalty by its proximal step and gives exact zeros
-  <Cite id="defazio2014" />. For a linear model each stored gradient is a scalar times $\xvec_i$, so the extra memory is
-  one number per sample (<NoteLink to="variance-reduction">variance reduction</NoteLink>).
+- **Use a variance-reduced method for large data in memory.** <Gloss name="sag" /> and <Gloss name="saga" />
+  (scikit-learn's `solver="saga"`) converge to the exact minimiser with a constant step. SAGA applies the L1 penalty by
+  its proximal step and gives exact zeros <Cite id="defazio2014" />. For a linear model each stored gradient is a scalar
+  times $\xvec_i$, so the extra memory is one number per sample (<NoteLink to="variance-reduction">variance
+  reduction</NoteLink>).
 - **Use SGD at scale or online.** For streaming data, or high-dimensional sparse features such as text, SGD is often the
   only practical option, and its approximation error is small next to the statistical error. FTRL-Proximal is the usual
   choice when the model must also be sparse. <NoteLink to="online-learning-for-linear-models">Online learning for linear

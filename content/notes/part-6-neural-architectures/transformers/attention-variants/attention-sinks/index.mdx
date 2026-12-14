@@ -71,13 +71,13 @@ by a marker. The target at each position is the letter that followed the most re
 layer learns to find that letter. Before the first marker it has nothing to find, and attending to any letter would
 copy that letter's identity into its output.
 
-With a beginning-of-sequence token at position 0, which is never a target and whose value the model can learn freely,
-the retrieval head parks an idle query's weight there. At the default settings it gives position 0 a mean weight of
-0.82 from query position 1, 0.41 from position 8 and 0.21 from position 15, against $1/(i + 1)$, that is 0.50, 0.11 and
-0.06, for uniform causal attention. Once a marker has been followed by a letter, the same head gives position 0 a mean
-weight of 0.03. Without the beginning token, position 0 holds an ordinary letter, and idle queries spread their weight
-close to uniformly over the letters seen so far. The model still solves the task, but no single position serves as the
-sink.
+With a <Gloss name="bos">beginning-of-sequence</Gloss> token at position 0, which is never a target and whose value the
+model can learn freely, the retrieval head parks an idle query's weight there. At the default settings it gives position
+0 a mean weight of 0.82 from query position 1, 0.41 from position 8 and 0.21 from position 15, against $1/(i + 1)$, that
+is 0.50, 0.11 and 0.06, for uniform causal attention. Once a marker has been followed by a letter, the same head gives
+position 0 a mean weight of 0.03. Without the beginning token, position 0 holds an ordinary letter, and idle queries
+spread their weight close to uniformly over the letters seen so far. The model still solves the task, but no single
+position serves as the sink.
 
 <SinkEmergence />
 
@@ -92,8 +92,8 @@ sharply. For Llama-2-13B with a 1024-token window, perplexity on the first book 
 **StreamingLLM keeps the sinks.** Xiao et al. keep the keys and values of the first four tokens permanently, plus a
 rolling window of recent tokens. With four sink tokens and 1020 recent ones, the same Llama-2-13B setting had perplexity
 5.40. Positions are assigned by place in the cache, not in the original text, so rotary or <Gloss name="alibi" />
-offsets stay within the trained range. Models including Llama-2, MPT, Falcon and Pythia then modelled streams of 4
-million tokens with stable perplexity, up to 22.2 times faster per token than recomputing a sliding window
+offsets stay within the trained range. Models including Llama-2, <Gloss name="mpt" />, Falcon and Pythia then modelled
+streams of 4 million tokens with stable perplexity, up to 22.2 times faster per token than recomputing a sliding window
 <Cite id="xiao2024" />.
 
 **One sink is enough if trained for.** Llama-2 prefixes documents before chunking, so a random token often sits at

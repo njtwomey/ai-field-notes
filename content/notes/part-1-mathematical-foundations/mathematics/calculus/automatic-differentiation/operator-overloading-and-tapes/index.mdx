@@ -100,8 +100,9 @@ gives the derivative of one side.
 
 ## In practice
 
-- **ADOL-C** (C and C++) overloads a special `adouble` type and records a tape that can be replayed for new inputs, in
-  forward or reverse mode, including higher derivatives <Cite id="griewank1996" />. CppAD works similarly.
+- **<Gloss name="adol-c" />** (C and C++) overloads a special `adouble` type and records a tape that can be replayed for
+  new inputs, in forward or reverse mode, including higher derivatives <Cite id="griewank1996" />. CppAD works
+  similarly.
 - **Autograd** wrapped NumPy so that ordinary array code recorded a tape, then exposed a single `grad` function
   <Cite id="maclaurin2015" />.
 - **PyTorch** records the graph as tensors are computed: every tensor produced by a differentiable operation holds a

@@ -97,9 +97,9 @@ The curation of alignment datasets relies on two complementary paradigms:
 - **Human expert annotation:** Human contractors write demonstration responses or rank paired outputs. While human
   supervision provides nuanced adherence to safety and conversational subtlety, it is financially expensive, difficult
   to scale beyond tens of thousands of examples, and prone to annotator noise.
-- **The LIMA principle (Less Is More for Alignment):** Zhou et al. demonstrated that training a strong base model on
-  just 1,000 meticulously curated, high-quality demonstration examples achieved alignment competitive with models
-  trained on 50,000 uncurated community dialogues <Cite id="zhou2023lima" />. Post-training acts primarily as a
+- **The <Gloss name="lima" /> principle (Less Is More for Alignment):** Zhou et al. demonstrated that training a strong
+  base model on just 1,000 meticulously curated, high-quality demonstration examples achieved alignment competitive with
+  models trained on 50,000 uncurated community dialogues <Cite id="zhou2023lima" />. Post-training acts primarily as a
   stylistic adapter that surfaces pre-existing capabilities.
 - **Model synthesis (Self-Instruct and <Gloss name="llmaaj" />):** Automated pipelines use frontier models to generate
   task prompts, synthesize alternative candidate completions, and evaluate rankings <Cite id="wang2023selfinstruct" />.

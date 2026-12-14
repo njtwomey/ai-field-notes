@@ -25,8 +25,8 @@ Meteorological and climatological benchmarks evaluate models across distinct phy
 - **Medium-Range Global Weather Forecasting:** Predicting 1-to-14-day global atmospheric states on spherical grids.
   Variables span geopotential height ($Z500$), temperature ($T850$), wind components ($U, V$), specific humidity ($Q$),
   mean sea-level pressure ($MSLP$), and 2-meter surface temperature ($T2M$). Performance is assessed via
-  latitude-weighted Root Mean Square Error (<Gloss name="rmse" />) and Anomaly Correlation Coefficient (ACC) against
-  <Gloss name="nwp">numerical weather prediction (NWP)</Gloss> baselines.
+  latitude-weighted <Gloss name="rms">Root Mean Square</Gloss> Error (<Gloss name="rmse" />) and Anomaly Correlation
+  Coefficient (ACC) against <Gloss name="nwp">numerical weather prediction (NWP)</Gloss> baselines.
 - **Atmospheric Reanalysis:** Harmonizing historical observations (weather stations, weather balloons, satellite
   sounders) with physics-based atmospheric models via 4D variational data assimilation (4D-Var) to produce continuous,
   physically consistent historical records.
@@ -45,10 +45,10 @@ The table below contrasts standard public datasets in weather forecasting and cl
 
 | Benchmark / Archive | Data Type & Source | Spatial Resolution & Coverage | Temporal Extent & Frequency | Primary Target Variables | Typical Baselines |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ERA5** | 4D-Var Atmospheric Reanalysis (ECMWF) | $0.25^\circ \times 0.25^\circ$ ($\sim 31\text{ km}$), global, 37 vertical pressure levels | 1940–present, hourly | Geopotential, wind ($U, V, W$), temperature, humidity, surface fluxes | Pangu-Weather, GraphCast, ClimaX, ECMWF IFS |
+| **<Gloss name="era5" />** | 4D-Var Atmospheric Reanalysis (<Gloss name="ecmwf" />) | $0.25^\circ \times 0.25^\circ$ ($\sim 31\text{ km}$), global, 37 vertical pressure levels | 1940–present, hourly | Geopotential, wind ($U, V, W$), temperature, humidity, surface fluxes | Pangu-Weather, GraphCast, ClimaX, ECMWF <Gloss name="ifs" /> |
 | **WeatherBench (1 & 2)** | Benchmark suite derived from ERA5 & IFS | $5.625^\circ$, $1.405^\circ$, down to $0.25^\circ$ global | 1979–present, 6-hourly to hourly | Standardized 1–14 day forecast targets ($Z500, T850, T2M, MSLP$) | GraphCast, FourCastNet, ClimaX, FuXi |
-| **CMIP6** | Coupled general circulation climate models | Variable grid ($100\text{--}250\text{ km}$), global atmosphere/ocean | 1850–2100 (historical + SSP1-2.6 to SSP5-8.5) | Carbon flux, radiative forcing, multi-decadal surface temperature | Earth system models, deep climate emulators |
-| **CAMELS** | Catchment hydrology & streamflow | 671 river catchments (continental US) + international | Decades of daily time series | Daily streamflow discharge, precipitation, potential evapotranspiration | SAC-SMA, HydroLSTM, EA-LSTM |
+| **<Gloss name="cmip6" />** | Coupled general circulation climate models | Variable grid ($100\text{--}250\text{ km}$), global atmosphere/ocean | 1850–2100 (historical + SSP1-2.6 to SSP5-8.5) | Carbon flux, radiative forcing, multi-decadal surface temperature | Earth system models, deep climate emulators |
+| **<Gloss name="camels" />** | Catchment hydrology & streamflow | 671 river catchments (continental US) + international | Decades of daily time series | Daily streamflow discharge, precipitation, potential evapotranspiration | SAC-SMA, HydroLSTM, EA-LSTM |
 
 ---
 

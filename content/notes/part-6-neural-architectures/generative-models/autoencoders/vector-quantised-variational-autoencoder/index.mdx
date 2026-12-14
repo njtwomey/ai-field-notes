@@ -246,10 +246,10 @@ cosine similarity <Cite id="yu2022vitvqgan" />. Lowering the lookup dimension fr
 in use from 4% to 96% in their ablation <Cite id="yu2022vitvqgan" />. Dead-code restarts or k-means initialisation are
 added when usage still falls.
 
-Two quantisers drop the learned codebook altogether. Finite scalar quantisation (FSQ) projects each position to a few
-dimensions and rounds each dimension to a few fixed levels, so the codebook is the grid of level combinations and
-cannot collapse <Cite id="mentzer2024fsq" />. Lookup-free quantisation in MAGVIT-v2 keeps only the sign of each
-dimension, so $d$ dimensions give $2^d$ codes <Cite id="yu2024magvit2" />. Both still pass gradients by the
+Two quantisers drop the learned codebook altogether. <Gloss name="fsq">Finite scalar quantisation (FSQ)</Gloss> projects
+each position to a few dimensions and rounds each dimension to a few fixed levels, so the codebook is the grid of level
+combinations and cannot collapse <Cite id="mentzer2024fsq" />. Lookup-free quantisation in MAGVIT-v2 keeps only the sign
+of each dimension, so $d$ dimensions give $2^d$ codes <Cite id="yu2024magvit2" />. Both still pass gradients by the
 straight-through estimator. Residual quantisation, which stacks several codebooks, is the standard choice for neural
 audio codecs and is covered in the <NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink> note.
 

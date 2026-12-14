@@ -56,7 +56,7 @@ $\hat f$ is the slope of the greatest convex minorant of these points <Cite id="
 
 ## Pool adjacent violators
 
-The pool-adjacent-violators algorithm (PAV) builds the blocks from left to right with a stack.
+The <Gloss name="pav">pool-adjacent-violators algorithm (PAV)</Gloss> builds the blocks from left to right with a stack.
 
 1. Push observation $i$ as a block with value $y_i$ and weight $w_i$.
 2. While the top block's value is below the value of the block beneath it, pop both and push one block holding their
@@ -81,8 +81,9 @@ Responses $\yvec = (2, 5, 3, 1, 6, 4)$ at increasing $x$, all with weight 1.
 | 6 | 4 | $6 > 4$: pool to (5, 2). Stack: (2, 1), (3, 3), (5, 2) |
 
 The fit is $\hat\fvec = (2, 3, 3, 3, 5, 5)$. Step 4 shows a cascade: the new observation first merges with the block
-$\set{5, 3}$, and the merged block is then checked against the block beneath it. The residual sum of squares is
-$0 + 4 + 0 + 4 + 1 + 1 = 10$. The fitted values sum to 21, the same as the responses: each block preserves its sum.
+$\set{5, 3}$, and the merged block is then checked against the block beneath it. The <Gloss name="rss">residual sum of
+squares</Gloss> is $0 + 4 + 0 + 4 + 1 + 1 = 10$. The fitted values sum to 21, the same as the responses: each block
+preserves its sum.
 
 <IsotonicPavAnimation />
 

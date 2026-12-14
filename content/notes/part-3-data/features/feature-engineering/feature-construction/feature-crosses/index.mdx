@@ -39,7 +39,7 @@ $$
 $$
 
 A strictly additive model cannot capture non-linear feature interactions without manual transformation. A classical
-failure is the non-linear XOR interaction:
+failure is the non-linear <Gloss name="xor" /> interaction:
 - Suppose $x_1 \in \{\text{Mobile}, \text{Desktop}\}$ and $x_2 \in \{\text{Day}, \text{Night}\}$.
 - If <Gloss name="cvr">conversion rates</Gloss> are high during `[Mobile, Night]` and `[Desktop, Day]`, but low during
   `[Mobile, Day]` and `[Desktop, Night]`, an additive model assigns independent marginal weights $w_{\text{Mobile}}$ and
@@ -127,7 +127,7 @@ $$
 
 ### Trade-offs of hashed crosses
 - **Pros:** Zero dictionary synchronization across distributed worker clusters, strictly bounded parameter memory, and
-  instant support for out-of-vocabulary combinations at inference time.
+  instant support for <Gloss name="oov">out-of-vocabulary</Gloss> combinations at inference time.
 - **Cons:** Hash collisions can map unrelated pairs (e.g. `[US, Shoes]` and `[JP, Electronics]`) to the same weight
   bucket, adding residual gradient noise that slightly degrades calibration.
 

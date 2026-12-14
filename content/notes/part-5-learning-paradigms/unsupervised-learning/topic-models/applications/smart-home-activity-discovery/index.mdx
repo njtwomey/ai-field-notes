@@ -26,11 +26,11 @@ single topic, which generates both the segment's events and the transitions betw
 
 ## Why topic models suit sensor homes
 
-Smart homes built for health monitoring, such as those of the SPHERE project <Cite id="twomey2016sphere" />, record
-motion sensors, door contacts, pressure mats and appliance switches. These sensors are cheap and less intrusive than
-cameras. Their events are discrete tokens, and an activity shows as a characteristic mix of them: cooking fires the
-fridge door, the hob and the kitchen motion sensor in some order and some proportion. That is the structure a topic
-model looks for: groups of tokens that co-occur within units.
+Smart homes built for health monitoring, such as those of the <Gloss name="sphere" /> project
+<Cite id="twomey2016sphere" />, record motion sensors, door contacts, pressure mats and appliance switches. These
+sensors are cheap and less intrusive than cameras. Their events are discrete tokens, and an activity shows as a
+characteristic mix of them: cooking fires the fridge door, the hob and the kitchen motion sensor in some order and some
+proportion. That is the structure a topic model looks for: groups of tokens that co-occur within units.
 
 Supervised activity recognition needs labelled data, which is costly to collect in a real home and never covers every
 activity a resident performs. A topic model needs no labels. It finds the recurring patterns, and a person names them

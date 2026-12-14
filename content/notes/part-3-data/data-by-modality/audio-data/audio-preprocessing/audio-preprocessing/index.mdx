@@ -58,8 +58,8 @@ $$
 \text{RMS} = \sqrt{\frac{1}{N} \sum_{n=1}^N x[n]^2}
 $$
 
-- **Limitation:** RMS normalisation is heavily skewed by silence duration. A file with 10 seconds of speech and 20
-  seconds of silence exhibits low RMS energy and gets boosted excessively, amplifying background noise.
+- **Limitation:** <Gloss name="rms" /> normalisation is heavily skewed by silence duration. A file with 10 seconds of
+  speech and 20 seconds of silence exhibits low RMS energy and gets boosted excessively, amplifying background noise.
 
 ### Integrated perceptual loudness (EBU R128 / ITU-R BS.1770)
 
@@ -116,9 +116,9 @@ Silence trimming algorithms:
 While silence trimming removes outer borders, continuous audio contains internal pauses, breathing breaks, and ambient
 noise. **Voice Activity Detection (VAD)** segments continuous audio into discrete speech chunks:
 
-- **Energy and Zero-Crossing Rate (ZCR):** Voiced speech exhibits high energy and low zero-crossing rates; unvoiced
-  speech exhibits moderate energy and high zero-crossing rates; background ambient noise exhibits low energy and low
-  zero-crossing rates.
+- **Energy and <Gloss name="zcr">Zero-Crossing Rate (ZCR)</Gloss>:** Voiced speech exhibits high energy and low
+  zero-crossing rates; unvoiced speech exhibits moderate energy and high zero-crossing rates; background ambient noise
+  exhibits low energy and low zero-crossing rates.
 - **Statistical VAD (Sohn model):** Evaluates Gaussian likelihood ratios in the frequency domain between speech-present
   and speech-absent hypotheses.
 - **Neural VAD (e.g., Silero VAD):** Compact recurrent or <Gloss name="cnn">convolutional neural networks</Gloss>
@@ -134,7 +134,8 @@ Because deep neural networks require batched tensor inputs of uniform dimensions
 segmented:
 
 - **Fixed-length chunking:** Audio is sliced into non-overlapping or overlapping windows of fixed duration (e.g.,
-  3-second or 10-second segments) for sound event detection (SED) and acoustic scene classification.
+  3-second or 10-second segments) for <Gloss name="sed">sound event detection (SED)</Gloss> and acoustic scene
+  classification.
 - **Utterance-level chunking:** In speech recognition, audio is split dynamically at natural acoustic pauses
   ($>400\text{ ms}$ of continuous silence detected by VAD), creating sentence-like segments of $5\text{--}30$ seconds.
 - **Padding and masking:** Utterances within a mini-batch are right-padded with zeros to the maximum sequence length,

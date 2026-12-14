@@ -132,9 +132,9 @@ attention head.
 ### Evaluating the interpretations
 
 A per-time-point interpretation is a ranking of time points, and it can be scored in two ways (see
-<NoteLink to="evaluating-explanations">evaluating explanations</NoteLink>). **AOPCR** removes time points in order of
-importance and measures how fast the class output falls, relative to random orderings; it needs no ground truth.
-**NDCG@n** compares the ranking with the $n$ time points known to be discriminatory; see
+<NoteLink to="evaluating-explanations">evaluating explanations</NoteLink>). **<Gloss name="aopcr" />** removes time
+points in order of importance and measures how fast the class output falls, relative to random orderings; it needs no
+ground truth. **NDCG@n** compares the ranking with the $n$ time points known to be discriminatory; see
 <NoteLink to="normalised-discounted-cumulative-gain" />. Real benchmarks such as the UCR archive <Cite id="dau2019" />
 have no time-point labels, so NDCG@n needs <NoteLink to="synthetic-data">synthetic data</NoteLink> in which the motifs
 are injected at known positions. Early et al. built such a data set, WebTraffic, with one class per kind of injected

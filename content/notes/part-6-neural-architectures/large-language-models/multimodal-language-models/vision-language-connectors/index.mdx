@@ -99,9 +99,9 @@ $$
 with $\Wmat_q \in \reals^{d_k \times d_q}$, $\Wmat_k \in \reals^{d_k \times d_v}$ and
 $\Wmat_v \in \reals^{d_q \times d_v}$. Each output row is a weighted average of the projected patch vectors, with
 weights set by how well the patch matches that query. Several such layers, with self-attention among the queries and
-feed-forward layers between them, form the module; a final linear map takes its $M$ outputs to width $d$. The number of
-visual tokens is $T = M$, fixed in advance and independent of $N$. This is the latent bottleneck of the
-<NoteLink to="perceiver-and-latent-bottlenecks">Perceiver</NoteLink>.
+<Gloss name="ffn">feed-forward layers</Gloss> between them, form the module; a final linear map takes its $M$ outputs to
+width $d$. The number of visual tokens is $T = M$, fixed in advance and independent of $N$. This is the latent
+bottleneck of the <NoteLink to="perceiver-and-latent-bottlenecks">Perceiver</NoteLink>.
 
 BLIP-2's Q-Former uses 32 queries of width 768 and has 188 million parameters, initialised from BERT-base. Its
 $32 \times 768$ output is much smaller than the $257 \times 1024$ features of a ViT-L/14 encoder

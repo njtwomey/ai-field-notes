@@ -108,9 +108,9 @@ distance, over 300 held-out views of 48 rays. A wall slice's height is proportio
 its distance draws a slice within about 10 % of the right height.
 
 **Distance regression.** The network outputs $\log d$ and is trained on the absolute error of $\log d$. The absolute
-error is minimised by the median of the targets near an input rather than their mean, which blurs an occlusion edge
-less than the squared error does, but a continuous network still cannot jump. The variants are the Fourier-feature MLP
-of the figure's own training mode, at 64 × 2 and 256 × 4 units; SIREN, whose sine activations represent high
+error is minimised by the median of the targets near an input rather than their mean, which blurs an occlusion edge less
+than the squared error does, but a continuous network still cannot jump. The variants are the Fourier-feature MLP of the
+figure's own training mode, at 64 × 2 and 256 × 4 units; <Gloss name="siren" />, whose sine activations represent high
 frequencies directly <Cite id="sitzmann2020" />; and a <NoteLink to="mixture-density-networks">mixture</NoteLink> of
 four candidate distances, trained by its likelihood <Cite id="bishop1994" />. The mixture predicts the most probable
 candidate, so near an edge it picks the near wall or the far wall instead of averaging them.

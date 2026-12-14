@@ -109,7 +109,7 @@ $$
 
 Applying standard Euclidean covariance to raw proportions induces spurious negative correlations because increasing one
 component forces others to decrease <Cite id="aitchison1982" />. Valid modeling requires log-ratio transformations, such
-as the Centered Log-Ratio (CLR) or Isometric Log-Ratio (ILR) mapped onto Aitchison geometry.
+as the Centered Log-Ratio (CLR) or <Gloss name="ilr">Isometric Log-Ratio (ILR)</Gloss> mapped onto Aitchison geometry.
 
 ### Durations and times
 
@@ -143,7 +143,7 @@ multi-dimensional vector embeddings.
 | Scale | Relation Preserved | Permissible Transformation | Central Tendency | Dispersion | Admissible Models |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Nominal** | Equality ($=, \neq$) | Permutation: $\pi(x)$ | Mode | Information Entropy | Tree splits, One-hot + linear, Embeddings |
-| **Ordinal** | Order ($<, >$) | Monotonic: $f'(x) > 0$ | Median | Interquartile Range (IQR) | <NoteLink to="decision-tree">Decision trees</NoteLink>, <NoteLink to="ordinal-regression">Ordinal regression</NoteLink>, <Gloss name="ranknet" /> |
+| **Ordinal** | Order ($<, >$) | Monotonic: $f'(x) > 0$ | Median | <Gloss name="iqr">Interquartile Range (IQR)</Gloss> | <NoteLink to="decision-tree">Decision trees</NoteLink>, <NoteLink to="ordinal-regression">Ordinal regression</NoteLink>, <Gloss name="ranknet" /> |
 | **Interval** | Difference ($x_i - x_j$) | Positive Affine: $ax + b$ | Arithmetic Mean | Standard Deviation ($\sigma$) | Linear regression, Ridge/Lasso, <Gloss name="pca" />, Neural nets |
 | **Ratio** | Ratio ($x_i / x_j$) | Positive Scale: $ax$ | Geometric Mean | Coeff. of Variation ($\sigma / \mu$) | Log-linear models, Gamma GLM, Elasticity models |
 | **Circular** | Angle on circle | Rotation: $\theta + \alpha \pmod{2\pi}$ | Mean Direction | Circular Variance | Harmonic embedding $[\sin, \cos]$, Von Mises |

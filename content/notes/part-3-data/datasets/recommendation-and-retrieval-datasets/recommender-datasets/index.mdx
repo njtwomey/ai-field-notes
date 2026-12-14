@@ -24,7 +24,8 @@ Recommendation benchmarks evaluate algorithms across diverse interaction modalit
 <NoteLink to="feedback-loops">feedback loops</NoteLink>:
 
 - **Explicit Feedback:** Direct numerical ratings (e.g., 1-to-5 stars) reflecting user sentiment. Primary tasks focus on
-  rating prediction, root-mean-square error (<Gloss name="rmse" />) minimization, and matrix factorization.
+  rating prediction, <Gloss name="rms">root-mean-square</Gloss> error (<Gloss name="rmse" />) minimization, and matrix
+  factorization.
 - **Implicit Feedback:** Binary or count-based interaction events (clicks, page views, stream completions, bookmarks)
   where negative instances are unobserved rather than explicitly disliked. Evaluated using top-$K$
   <NoteLink to="recommendation-metrics">ranking metrics</NoteLink>: Hit Rate@$K$, Normalized
@@ -80,8 +81,8 @@ Released in 2006 to inaugurate the famous 1-million-USD competition:
 ### Amazon Reviews
 
 Compiled by Julian McAuley's laboratory at UC San Diego:
-- **Product Categories:** Covers 29 distinct Amazon product domains (Electronics, Books, Clothing, Movies & TV, Home,
-  Video Games).
+- **Product Categories:** Covers 29 distinct Amazon product domains (Electronics, Books, Clothing, Movies &
+  TV, Home, Video Games).
 - **Rich Context:** Each record contains star ratings, timestamped verified purchase flags, product co-purchasing graphs
   ("also bought", "also viewed"), item brand/category hierarchies, and full natural language review text.
 - **Sequential Modeling:** Serves as the standard benchmark for sequential recommendation algorithms (e.g., SASRec,

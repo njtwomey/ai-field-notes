@@ -31,10 +31,10 @@ after fine-tuning <Cite id="wang2022architecture" />.
 
 ## Main ideas
 
-**The mask defines the family.** All four families use the same blocks of attention and feed-forward layers. What
-differs is which positions each token may attend to, and that in turn decides which training losses are possible. A
-causal mask allows a next-token loss at every position; a bidirectional mask needs a denoising objective, since each
-token could otherwise see its own target.
+**The mask defines the family.** All four families use the same blocks of attention and <Gloss name="ffn">feed-forward
+layers</Gloss>. What differs is which positions each token may attend to, and that in turn decides which training losses
+are possible. A causal mask allows a next-token loss at every position; a bidirectional mask needs a denoising
+objective, since each token could otherwise see its own target.
 
 **Encoders denoise.** <NoteLink to="encoder-only-transformers" /> map $n$ tokens to $n$ contextual vectors. They are
 pre-trained by <NoteLink to="masked-language-modelling" /> or by ELECTRA's replaced-token detection, and fine-tuned

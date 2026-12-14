@@ -49,7 +49,7 @@ result is repetitive.
 ## Details
 
 **The mapping network** has eight fully connected layers of width 512 <Cite id="karras2019stylegan" />. Its input
-$\zvec \sim \Gauss(\zeros, \Imat)$ is first divided by its root-mean-square entry.
+$\zvec \sim \Gauss(\zeros, \Imat)$ is first divided by its <Gloss name="rms">root-mean-square</Gloss> entry.
 
 **Styles.** For a $1024 \times 1024$ image the synthesis network has 18 layers that take a style, two per resolution
 from $4^2$ to $1024^2$. Layer $l$ has an affine map $A_l$ from $\wvec$ to a style vector $\svec_l$ with one entry per

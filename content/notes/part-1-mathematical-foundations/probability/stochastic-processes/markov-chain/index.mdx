@@ -145,10 +145,11 @@ The same inequality bounds the <NoteLink to="f-divergences-and-jensen-shannon">t
 </Derivation>
 
 **Rate.** For a finite chain the distance to $\pivec$ shrinks geometrically. Expanding $\muvec_0$ in the left
-eigenvectors of $\Pmat$, the component along $\pivec$ is fixed and every other component is multiplied by its
-eigenvalue at each step. The slowest-decaying term goes as $\abs{\lambda_2}^n$, where $\lambda_2$ is the eigenvalue of
+eigenvectors of $\Pmat$, the component along $\pivec$ is fixed and every other component is multiplied by its eigenvalue
+at each step. The slowest-decaying term goes as $\abs{\lambda_2}^n$, where $\lambda_2$ is the eigenvalue of
 second-largest modulus. The **spectral gap** $1 - \abs{\lambda_2}$ sets the **mixing time**, the number of steps needed
-to come within a given total variation distance of $\pivec$ <Cite id="levin2017" />.
+to come within a given <Gloss name="total-variation-distance">total variation distance</Gloss> of $\pivec$
+<Cite id="levin2017" />.
 
 **Ergodic theorem.** For an irreducible positive recurrent chain and any $f$ with $\sum_i\pi_i\abs{f(i)} < \infty$,
 

@@ -41,10 +41,10 @@ to 512 tokens for bi-encoder embedding models), documents must be partitioned in
 Supervised retrieval training requires triples $(q, d^+, d^-)$ comprising a query $q$, a known relevant positive
 document $d^+$, and one or more non-relevant negative documents $d^-$:
 
-- **Search click logs:** Organic search engine query logs (such as the MS MARCO dataset <Cite id="bajaj2016" />) pair
-  anonymised user queries with clicked web snippets. Click logs reflect real user intent and vocabulary mismatches, but
-  introduce <NoteLink to="popularity-bias">popularity bias</NoteLink> and <Gloss name="position-bias">position
-  bias</Gloss> (users clicking top-ranked links regardless of quality).
+- **Search click logs:** Organic search engine query logs (such as the <Gloss name="ms-marco" /> dataset
+  <Cite id="bajaj2016" />) pair anonymised user queries with clicked web snippets. Click logs reflect real user intent
+  and vocabulary mismatches, but introduce <NoteLink to="popularity-bias">popularity bias</NoteLink> and
+  <Gloss name="position-bias">position bias</Gloss> (users clicking top-ranked links regardless of quality).
 - **Synthetic query generation:** When human search logs are unavailable (such as domain-specific internal
   documentation), <Gloss name="llm">large language models</Gloss> are prompted to generate candidate search queries that
   a given passage answers (e.g., InPars, Promptagator). Filtering queries by synthetic cycle-consistency (retaining
@@ -82,15 +82,16 @@ A fundamental limitation of retrieval evaluation is that corpora are too vast fo
 assess every passage for every query. In a corpus of 10 million passages, assessing all pairs requires prohibitive
 effort:
 
-- **TREC depth-$k$ pooling:** The top $k$ documents returned by multiple diverse retrieval systems are merged into a
-  candidate pool and judged by human assessors. Documents outside the pool are assumed non-relevant ($r = 0$).
+- **<Gloss name="trec" /> depth-$k$ pooling:** The top $k$ documents returned by multiple diverse retrieval systems are
+  merged into a candidate pool and judged by human assessors. Documents outside the pool are assumed non-relevant
+  ($r = 0$).
 - **Evaluation bias:** Incomplete pooling introduces systemic bias against novel retrieval architectures
   <Cite id="thakur2021" />. When an advanced dense retriever surfaces highly relevant passages that were never retrieved
   by legacy BM25 systems, these passages are treated as non-relevant <Gloss name="fp">false positives</Gloss>, falsely
   penalising the new model.
-- **BEIR zero-shot benchmarking:** The BEIR benchmark standardises evaluation across 17 heterogeneous retrieval tasks
-  (biomedical, legal, scientific, financial) to measure <Gloss name="ood">out-of-distribution</Gloss> robustness under
-  varying levels of annotation completeness <Cite id="thakur2021" />.
+- **<Gloss name="beir" /> zero-shot benchmarking:** The BEIR benchmark standardises evaluation across 17 heterogeneous
+  retrieval tasks (biomedical, legal, scientific, financial) to measure <Gloss name="ood">out-of-distribution</Gloss>
+  robustness under varying levels of annotation completeness <Cite id="thakur2021" />.
 
 <RetrievalChunkingAndNegatives />
 

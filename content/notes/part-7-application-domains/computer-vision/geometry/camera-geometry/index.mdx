@@ -34,8 +34,8 @@ and principal point. Lens distortion is modelled separately as a nonlinear corre
 
 **Two views of a plane are related by a homography.** A <NoteLink to="homography" /> is an invertible $3 \times 3$
 matrix with 8 degrees of freedom. It relates two images of a planar surface, or two images from a camera that only
-rotates. It is estimated from four or more point matches by the direct linear transform, which reduces to a singular
-value decomposition.
+rotates. It is estimated from four or more point matches by the <Gloss name="dlt">direct linear transform</Gloss>, which
+reduces to a singular value decomposition.
 
 **Calibration recovers the intrinsics.** <NoteLink to="camera-calibration" /> photographs a known planar pattern from
 several angles. Each view gives a homography and two linear constraints on $\Kmat$, so three views determine it before

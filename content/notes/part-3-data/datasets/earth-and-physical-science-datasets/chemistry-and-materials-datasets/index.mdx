@@ -44,7 +44,7 @@ The table below contrasts standard datasets in computational chemistry and mater
 
 | Benchmark / Suite | Domain & Representation | Scale & Composition | Property Source | Primary Target Tasks & Properties | Dominant Architectures |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **QM9** | Small organic molecules (up to 9 heavy atoms: C, N, O, F) | 133,885 stable organic molecules in 3D | Quantum DFT (B3LYP/6-31G) | 19 quantum properties ($U_0, \text{HOMO}, \text{LUMO}, \Delta\epsilon, \mu$) | SchNet, DimeNet++, PaiNN, <Gloss name="egnn" /> |
+| **<Gloss name="qm9" />** | Small organic molecules (up to 9 heavy atoms: C, N, O, F) | 133,885 stable organic molecules in 3D | Quantum DFT (B3LYP/6-31G) | 19 quantum properties ($U_0, \text{HOMO}, \text{LUMO}, \Delta\epsilon, \mu$) | SchNet, DimeNet++, PaiNN, <Gloss name="egnn" /> |
 | **ZINC (ZINC15 / 20)** | Drug-like small molecules | Tens of millions of purchasable compounds | In silico & experimental catalogs | De novo molecular generation, virtual screening, docking | JT-VAE, MolBART, ChemBERTa |
 | **MoleculeNet** | Curated benchmark suite across 4 domains | 17 datasets (over 700k compounds total) | Experimental bioassays & physical measurements | Biophysical binding (BACE, HIV), toxicity (Tox21), solubility (ESOL) | D-MPNN (Chemprop), <Gloss name="gin" />, GraphGPS |
 | **Materials Project** | Periodic inorganic crystal structures | $154{,}000+$ solid-state crystal compounds | High-throughput DFT (GGA/GGA+U) | Formation energy, bandgap, elastic tensor, magnetic order | CGCNN, MEGNet, ALIGNN, M3GNet |
@@ -74,9 +74,10 @@ Curated by the Irwin and Shoichet Laboratories at UCSF:
   specifically for computational virtual screening and molecular docking.
 - **Structural Subsets:** Ranges from clean drug-like subsets (hundreds of thousands of compounds with molecular weight
   $\le 500$, octanol-water partition coefficient $\log P \le 5$) to multi-billion compound combinatorial libraries.
-- **Generative Benchmarks:** A standardized 250,000-molecule subset from ZINC serves as the primary benchmark for
-  molecular generative models (<Gloss name="vae" plural />, normalizing flows, <NoteLink to="diffusion-models">diffusion
-  models</NoteLink>) evaluated on validity, novelty, and synthetic accessibility (SAS).
+- **Generative Benchmarks:** A standardized 250,000-molecule subset from <Gloss name="zinc" /> serves as the primary
+  benchmark for molecular generative models (<Gloss name="vae" plural />, normalizing flows,
+  <NoteLink to="diffusion-models">diffusion models</NoteLink>) evaluated on validity, novelty, and synthetic
+  accessibility (SAS).
 
 ### MoleculeNet
 
@@ -125,7 +126,7 @@ Joint initiative by Meta AI (FAIR) and Carnegie Mellon University (<Cite id="zit
   - MoleculeNet (17 diverse benchmarks; ESOL, BACE, Tox21, <NoteLink to="scaffold-and-similarity-splits">scaffold
     splits</NoteLink>)
 - **Evaluating molecular generative models (de novo drug design)?**:
-  - ZINC (ZINC250k subset; SMILES representations, drug-like filters)
+  - ZINC (ZINC250k subset; <Gloss name="smiles" /> representations, drug-like filters)
 - **Predicting solid-state periodic crystal properties?**:
   - Materials Project (154k inorganic crystals, DFT formation energies, bandgaps)
 - **Modeling surface catalysis and atomic force fields?**:

@@ -22,10 +22,10 @@ the structural hazard of **model collapse** if recursively ingested.
 </Definition>
 
 In contemporary machine learning, access to high-quality human data has become the primary bottleneck to model
-capability. Real-world data is often constrained by privacy regulations (such as HIPAA or GDPR), natural scarcity in the
-long tail (such as rare genetic mutations or financial fraud patterns), or prohibitive human labeling expenses.
-Synthesizing data transforms <NoteLink to="data-acquisition">data acquisition</NoteLink> from passive observational
-collection into controllable, programmatic manufacturing
+capability. Real-world data is often constrained by privacy regulations (such as <Gloss name="hipaa" /> or
+<Gloss name="gdpr" />), natural scarcity in the long tail (such as rare genetic mutations or financial fraud patterns),
+or prohibitive human labeling expenses. Synthesizing data transforms <NoteLink to="data-acquisition">data
+acquisition</NoteLink> from passive observational collection into controllable, programmatic manufacturing
 <Cite id="shumailov2024collapse, xu2019ctgan, wang2023selfinstruct" />.
 
 <SyntheticDataVisualizer />
@@ -170,8 +170,8 @@ Validating synthetic data requires evaluating three orthogonal dimensions:
   Test on Real**).
 - **Fidelity**: Verifying that the synthetic distribution matches the marginal and joint correlations of the real
   distribution (e.g. via Wasserstein distance or Fréchet distance).
-- **Privacy**: Ensuring the generator did not simply memorize training exemplars (evaluating Nearest Neighbor Distance
-  Ratio, NNDR).
+- **Privacy**: Ensuring the generator did not simply memorize training exemplars (evaluating <Gloss name="nndr">Nearest
+  Neighbor Distance Ratio</Gloss>, NNDR).
 
 ## Pitfalls
 

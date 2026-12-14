@@ -39,7 +39,7 @@ runtime execution failure, necessitating unit-test execution benchmarks <Cite id
 3. **Semantic Code Search**: Retrieving relevant code snippets given natural language queries, measured by
    <Gloss name="mrr">Mean Reciprocal Rank (MRR)</Gloss> (CodeSearchNet) <Cite id="husain2019codesearchnet" />.
 4. **Algorithmic Problem Solving**: Generating complete solutions for competitive coding problems with strict memory and
-   runtime limits (APPS, Codeforces).
+   runtime limits (<Gloss name="apps" />, Codeforces).
 
 ---
 
@@ -49,10 +49,10 @@ runtime execution failure, necessitating unit-test execution benchmarks <Cite id
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **The Stack (v1 & v2)** | Pretraining Corpus | $> 6\text{TB}$ / 3B+ files | 300+ programming languages | Permissive license filtering + opt-out | Li et al. <Cite id="li2023starcoder" /> / Lozhkov et al. |
 | **HumanEval** | Synthesis Benchmark | 164 handwritten problems | Python (extended to 18 langs in MultiPL-E) | Functional execution ($\text{Pass@}k$ on unit tests) | Chen et al. <Cite id="chen2021b" /> |
-| **MBPP** | Synthesis Benchmark | 974 crowd problems | Python (basic algorithms & data structures) | Automated assertion checks ($\text{Pass@1}$) | Austin et al. <Cite id="austin2021mbpp" /> |
+| **<Gloss name="mbpp" />** | Synthesis Benchmark | 974 crowd problems | Python (basic algorithms & data structures) | Automated assertion checks ($\text{Pass@1}$) | Austin et al. <Cite id="austin2021mbpp" /> |
 | **CodeSearchNet** | Semantic Search / Retrieval | 2M comment-code pairs | Python, Java, JS, PHP, Ruby, Go | Mean Reciprocal Rank (MRR) | Husain et al. <Cite id="husain2019codesearchnet" /> |
 | **APPS** | Competitive Programming | 10,000 coding problems | Python | Introductory to competition level test suites | Hendrycks et al. (2021) |
-| **SWE-bench** | Agentic Issue Resolution | 2,294 GitHub issues | Python (12 major repositories) | End-to-end Docker unit test verification | Jimenez et al. (2024) |
+| **<Gloss name="swe-bench" />** | Agentic Issue Resolution | 2,294 GitHub issues | Python (12 major repositories) | End-to-end Docker unit test verification | Jimenez et al. (2024) |
 | **CommitPack** | Git Commit Diffs | 4TB / 350M commits | 277 languages | Natural language commit message to diff | Muennighoff et al. (2023) |
 
 ---

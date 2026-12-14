@@ -17,15 +17,16 @@ import { RemoteSensingImageryVisualizer } from './RemoteSensingImageryVisualizer
 **Remote-sensing imagery** denotes digital raster observations capturing reflected solar irradiance or emitted thermal
 radiation from the Earth's surface across discrete electromagnetic spectral bands, acquired by spaceborne or airborne
 multispectral sensors <Cite id="drusch2012" />. Processing satellite imagery requires converting uncalibrated sensor
-Digital Numbers (DN) through Top-of-Atmosphere (TOA) and Bottom-of-Atmosphere (BOA) surface reflectance, filtering
-atmospheric aerosol scattering, computing biophysical band ratios (such as NDVI <Cite id="rouse1974" />), and
-constructing cloud-free temporal composites.
+Digital Numbers (DN) through <Gloss name="toa">Top-of-Atmosphere (TOA)</Gloss> and
+<Gloss name="boa">Bottom-of-Atmosphere (BOA)</Gloss> surface reflectance, filtering atmospheric aerosol scattering,
+computing biophysical band ratios (such as NDVI <Cite id="rouse1974" />), and constructing cloud-free temporal
+composites.
 </Definition>
 
 Unlike standard 3-channel RGB <NoteLink to="computer-vision">computer vision</NoteLink>, remote sensing operates on
 non-standard channel dimensions ($C \in [4, 13]$ for multispectral systems like Sentinel-2 and Landsat 8/9, up to
-$C > 200$ for hyperspectral sensors), heterogeneous Ground Sampling Distances (GSD) across bands, 12-bit to 16-bit
-radiometric precision, and heavy atmospheric path radiance <Cite id="drusch2012" />.
+$C > 200$ for hyperspectral sensors), heterogeneous <Gloss name="gsd">Ground Sampling Distances (GSD)</Gloss> across
+bands, 12-bit to 16-bit radiometric precision, and heavy atmospheric path radiance <Cite id="drusch2012" />.
 
 <RemoteSensingImageryVisualizer client:load />
 
@@ -176,7 +177,7 @@ image stacks across temporal windows (e.g. monthly or seasonal intervals):
 2. **Ignoring Multi-Resolution Resampling Alignment**: Upsampling Sentinel-2 $20\text{ m}$ SWIR bands to match
    $10\text{ m}$ RGB/NIR bands using naive nearest-neighbor interpolation introduces blocky
    <NoteLink to="digital-images">pixel grid</NoteLink> artifacts. Bilinear or bicubic spline resampling matching the
-   optical point spread function (PSF) is required.
+   optical <Gloss name="psf">point spread function (PSF)</Gloss> is required.
 3. **Seasonal Phenology Domain Shift**: Models trained exclusively on summer leaf-on imagery fail completely when
    evaluated on autumnal leaf-off or winter snow-covered test imagery, mistaking seasonal dormancy for land-use
    deforestation.

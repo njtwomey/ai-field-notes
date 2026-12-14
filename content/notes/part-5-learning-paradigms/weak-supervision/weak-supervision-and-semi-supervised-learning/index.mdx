@@ -89,11 +89,11 @@ bag-level settings the label describes several inputs at once.
 ### Settings that belong to both
 
 **Positive-unlabelled learning.** The data are a set of labelled positives and an unlabelled set that mixes both
-classes, so the setting is incomplete like semi-supervised learning. Under the **selected completely at random**
-assumption, every positive is labelled with the same probability $c$, whatever its input <Cite id="bekker2020" />. Then
-$p(s = 1 \mid \xvec) = c \, p(y = 1 \mid \xvec)$, so a classifier of labelled against unlabelled, divided by $c$, is a
-classifier of the true classes. The labels are exact, but the missingness depends on $y$, which is what makes the
-problem weak rather than semi-supervised.
+classes, so the setting is incomplete like semi-supervised learning. Under the **<Gloss name="scar">selected completely
+at random</Gloss>** assumption, every positive is labelled with the same probability $c$, whatever its input
+<Cite id="bekker2020" />. Then $p(s = 1 \mid \xvec) = c \, p(y = 1 \mid \xvec)$, so a classifier of labelled against
+unlabelled, divided by $c$, is a classifier of the true classes. The labels are exact, but the missingness depends on
+$y$, which is what makes the problem weak rather than semi-supervised.
 
 **Programmatic supervision with abstentions.** Labelling functions vote on the inputs they cover and abstain on the
 rest. A <NoteLink to="label-model-estimation">label model</NoteLink> turns the votes into probabilistic labels on the

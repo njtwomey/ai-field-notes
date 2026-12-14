@@ -120,7 +120,7 @@ while env.agents:
 1. **Combinatorial action space explosion**: The joint action space
    $|\mathcal{A}_{\text{joint}}| = \prod_{i=1}^N |\mathcal{A}_i|$ grows exponentially with the number of agents. Exact
    joint $Q$-learning becomes mathematically intractable beyond small teams without strict monotonicity assumptions
-   (e.g. QMIX).
+   (e.g. <Gloss name="qmix" />).
 2. **Relative overgeneralization**: In cooperative games, if an optimal joint action requires all agents to coordinate
    simultaneously, but exploratory deviations by any single teammate yield catastrophic negative rewards, agents learn
    suboptimal safe policies (the shadowing phenomenon).

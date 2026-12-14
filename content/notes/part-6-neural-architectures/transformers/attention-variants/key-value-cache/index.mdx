@@ -26,8 +26,8 @@ A decoder-only <NoteLink to="transformer">transformer</NoteLink> generates text 
 $t$ tokens it runs the model on $x_1, \dots, x_t$, reads the prediction at position $t$, samples $x_{t+1}$, and repeats.
 
 Run naively, each step processes the entire prefix again. Take $L$ layers of width $d$. One layer on $t$ tokens costs
-$O(t d^2)$ for the linear projections and the feed-forward network, plus $O(t^2 d)$ for the attention scores and the
-weighted sums. Generating $T$ tokens this way costs
+$O(t d^2)$ for the linear projections and the <Gloss name="ffn">feed-forward network</Gloss>, plus $O(t^2 d)$ for the
+attention scores and the weighted sums. Generating $T$ tokens this way costs
 
 $$
 \sum_{t=1}^{T} L \paren{c_1 t d^2 + c_2 t^2 d} = O\paren{L T^2 d^2 + L T^3 d},

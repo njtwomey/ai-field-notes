@@ -160,10 +160,10 @@ usually lies in the next word, which is a fresh draw. Head 2's drafts are accept
 
 ## Trade-offs
 
-**Scale.** The training benefit depends on model size. Multi-token prediction made small models worse on code
-benchmarks and large ones better: at 0.3 billion parameters, pass@1 on MBPP fell from 1.8 to 1.0 with 4 heads, while
-13-billion-parameter models solved 12% more HumanEval problems and 17% more MBPP problems than next-token models of the
-same size <Cite id="gloeckle2024" />. The gains were largest on generative coding tasks.
+**Scale.** The training benefit depends on model size. Multi-token prediction made small models worse on code benchmarks
+and large ones better: at 0.3 billion parameters, pass@1 on <Gloss name="mbpp" /> fell from 1.8 to 1.0 with 4 heads,
+while 13-billion-parameter models solved 12% more HumanEval problems and 17% more MBPP problems than next-token models
+of the same size <Cite id="gloeckle2024" />. The gains were largest on generative coding tasks.
 
 **Number of heads.** Far heads are inaccurate, and a draft is only used if every earlier draft was accepted, so tokens
 per pass flatten after a few heads (see the derivation). Gloeckle et al. found 4 heads best for token-level models and
@@ -171,9 +171,10 @@ per pass flatten after a few heads (see the derivation). Gloeckle et al. found 4
 
 **Other ways to draft.** Medusa adds draft heads to an already trained model, trains only them, and verifies a tree of
 candidate continuations with tree-shaped attention, reporting speed-ups of 2.2 to 3.6 times <Cite id="cai2024medusa" />.
-EAGLE drafts at the level of the trunk's top-layer features, one step ahead, and reported 2.7 to 3.5 times lower
-latency for a 70-billion-parameter chat model <Cite id="li2024eagle" />. Both accelerate a model without changing its
-pretraining. Multi-token prediction changes the pretraining objective and gets drafting heads as a by-product.
+<Gloss name="eagle" /> drafts at the level of the trunk's top-layer features, one step ahead, and reported 2.7 to 3.5
+times lower latency for a 70-billion-parameter chat model <Cite id="li2024eagle" />. Both accelerate a model without
+changing its pretraining. Multi-token prediction changes the pretraining objective and gets drafting heads as a
+by-product.
 
 ## Pitfalls
 

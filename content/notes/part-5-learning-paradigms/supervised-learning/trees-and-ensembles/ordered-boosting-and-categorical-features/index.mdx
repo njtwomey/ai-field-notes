@@ -178,8 +178,8 @@ training. Prediction is unaffected: test rows use one table of full-data statist
   documentation recommends it for small datasets; on the <Gloss name="cpu" /> the default is the plain mode, which keeps
   ordered target statistics but computes residuals the usual way <Cite id="catboostparams" />.
 - **Other routes around the prediction shift.** Row subsampling per round, as in stochastic gradient boosting, and
-  out-of-bag residual estimates reduce the shift but do not remove it <Cite id="prokhorenkova2018" />
-  <Cite id="friedman2002" />.
+  <Gloss name="oob">out-of-bag</Gloss> residual estimates reduce the shift but do not remove it
+  <Cite id="prokhorenkova2018" /> <Cite id="friedman2002" />.
 - **One-hot for few levels.** For a level count at or below CatBoost's `one_hot_max_size` (default 2 on the CPU), the
   feature is one-hot encoded instead, which has no leak at all <Cite id="catboostparams" />.
 

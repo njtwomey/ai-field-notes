@@ -121,7 +121,7 @@ $$
 For a trained <Gloss name="diffusion-model">diffusion model</Gloss> the same computation integrates the ODE from a data
 point to $\xvec_T$, evaluates the Gaussian log-density there, and adds the integrated divergence. In high dimensions the
 divergence is estimated with Hutchinson's trace estimator,
-$\nabla\cdot\vvec = \expect_{\epsilonvec}[\epsilonvec^\top(\nabla\vvec)\epsilonvec]$, as in FFJORD
+$\nabla\cdot\vvec = \expect_{\epsilonvec}[\epsilonvec^\top(\nabla\vvec)\epsilonvec]$, as in <Gloss name="ffjord" />
 <Cite id="grathwohl2019" />.
 
 ## Worked example 3: sampling a two-mode density

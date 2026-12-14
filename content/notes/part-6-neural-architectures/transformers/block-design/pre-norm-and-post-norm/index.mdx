@@ -40,8 +40,8 @@ import { NormGradients } from './NormGradients'
 import { NormPlacements } from './NormPlacements'
 
 <Definition>
-A transformer block wraps each sublayer $F$ (attention or the feed-forward network) in a residual connection and a
-normalisation $\operatorname{LN}$. **Post-norm** applies the normalisation after the addition:
+A transformer block wraps each sublayer $F$ (attention or the <Gloss name="ffn">feed-forward network</Gloss>) in a
+residual connection and a normalisation $\operatorname{LN}$. **Post-norm** applies the normalisation after the addition:
 $\xvec_{\ell+1} = \operatorname{LN}(\xvec_\ell + F(\xvec_\ell))$. **Pre-norm** applies it to the branch input only:
 $\xvec_{\ell+1} = \xvec_\ell + F(\operatorname{LN}(\xvec_\ell))$, with one more normalisation before the output head.
 **Peri-norm** (sandwich) normalises both the input and the output of the branch:

@@ -98,12 +98,12 @@ entity and relation, twice DistMult's at the same $d$.
 
 ### CP and SimplE
 
-The canonical polyadic (CP) decomposition gives each entity separate head and tail vectors,
-$f(h, r, t) = \sum_i h_i\, r_i\, t_i$ with $h_i$ from the head table and $t_i$ from the tail table. The two vectors of
-an entity never meet in training, so what is learned about Ann as a head does not reach Ann as a tail. SimplE ties them
-by adding each relation's inverse and training both directions <Cite id="kazemi2018simple" />. Lacroix et al. showed
-that CP with these reciprocal relations, a cross-entropy over all entities and a nuclear 3-norm penalty is among the
-best models on the standard benchmarks <Cite id="lacroix2018" />.
+The canonical polyadic (<Gloss name="cp-decomposition" />) decomposition gives each entity separate head and tail
+vectors, $f(h, r, t) = \sum_i h_i\, r_i\, t_i$ with $h_i$ from the head table and $t_i$ from the tail table. The two
+vectors of an entity never meet in training, so what is learned about Ann as a head does not reach Ann as a tail. SimplE
+ties them by adding each relation's inverse and training both directions <Cite id="kazemi2018simple" />. Lacroix et al.
+showed that CP with these reciprocal relations, a cross-entropy over all entities and a nuclear 3-norm penalty is among
+the best models on the standard benchmarks <Cite id="lacroix2018" />.
 
 ### TuckER
 

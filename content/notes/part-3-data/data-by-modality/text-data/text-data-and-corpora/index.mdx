@@ -50,8 +50,9 @@ with demonstrations for supervised fine-tuning, and with ranked completions for 
 optimisation. <NoteLink to="dialogue-and-agent-traces" /> keeps the structure of multi-turn conversations and of agent
 trajectories with tool calls and observations.
 
-**Labels sit on spans of text.** <NoteLink to="span-annotation-and-token-alignment" /> encodes spans with BIO tags or
-span lists, handles nested and discontinuous spans, and aligns character-level labels to subword tokens.
+**Labels sit on spans of text.** <NoteLink to="span-annotation-and-token-alignment" /> encodes spans with
+<Gloss name="bio-tagging" /> tags or span lists, handles nested and discontinuous spans, and aligns character-level
+labels to subword tokens.
 
 **Augmentation must keep the label.** <NoteLink to="text-augmentation" /> uses word and character edits,
 back-translation and paraphrases from language models, and filters the results.

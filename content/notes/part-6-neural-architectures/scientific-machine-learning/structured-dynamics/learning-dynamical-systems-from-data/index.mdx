@@ -68,8 +68,9 @@ acceleration learned, rather than from energy conservation itself <Cite id="gruv
 **Noise and irregular sampling.** <NoteLink to="neural-stochastic-and-controlled-differential-equations">Neural
 SDEs</NoteLink> give a <NoteLink to="stochastic-differential-equations">stochastic differential equation</NoteLink> a
 drift network and a diffusion network. The model then generates a distribution of paths from one starting state, not a
-single path. Neural CDEs drive a hidden state by an interpolated path through the observations. They act as
-continuous-time <NoteLink to="recurrent-networks">recurrent networks</NoteLink> for series observed at irregular times.
+single path. Neural <Gloss name="cde" plural /> drive a hidden state by an interpolated path through the observations.
+They act as continuous-time <NoteLink to="recurrent-networks">recurrent networks</NoteLink> for series observed at
+irregular times.
 
 **Known physics plus a learned term.** A <NoteLink to="universal-differential-equations">universal differential
 equation</NoteLink> keeps the trusted terms of a mechanistic model and lets a network supply one missing term. The

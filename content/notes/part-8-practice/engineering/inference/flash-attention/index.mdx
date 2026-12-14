@@ -23,10 +23,11 @@ memory, and it recomputes them in the backward pass instead of storing them <Cit
 
 ## Problem
 
-A GPU has a large, slow main memory (high-bandwidth memory, HBM) and a small, fast on-chip memory (SRAM) next to the
-arithmetic units. An NVIDIA A100 has 40–80 GB of HBM with a bandwidth of 1.5–2.0 TB/s, and 192 KB of SRAM in each of 108
-streaming multiprocessors with a bandwidth of about 19 TB/s <Cite id="dao2022" />. An operation whose run time is set
-by moving data between the two, not by arithmetic, is **memory-bound**.
+A GPU has a large, slow main memory (<Gloss name="hbm">high-bandwidth memory</Gloss>, HBM) and a small, fast on-chip
+memory (<Gloss name="sram" />) next to the arithmetic units. An NVIDIA A100 has 40–80 GB of HBM with a bandwidth of
+1.5–2.0 TB/s, and 192 KB of SRAM in each of 108 streaming multiprocessors with a bandwidth of about 19 TB/s
+<Cite id="dao2022" />. An operation whose run time is set by moving data between the two, not by arithmetic, is
+**memory-bound**.
 
 Standard attention on a sequence of $N$ tokens with head width $d$ runs three steps, each reading its inputs from HBM
 and writing its output back:

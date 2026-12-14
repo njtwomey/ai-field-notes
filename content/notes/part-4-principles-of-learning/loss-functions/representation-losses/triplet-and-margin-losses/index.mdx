@@ -157,9 +157,9 @@ opposite direction, away from the anchor.
   same number means different things in the two losses.
 - **Benchmarks overstate progress.** Under a common protocol with the same network, embedding size and
   <NoteLink to="hyperparameter-search">hyperparameter search</NoteLink>, the 2006 pair loss scored MAP@R 26.53 on
-  CUB-200 against 26.45 for <NoteLink to="proxy-and-classification-based-metric-losses">ArcFace</NoteLink> (2019) and
-  23.69 for the triplet loss <Cite id="musgrave2020" />. Reported gains between margin-loss variants often reflect
-  differences in training setup.
+  <Gloss name="cub-200" /> against 26.45 for
+  <NoteLink to="proxy-and-classification-based-metric-losses">ArcFace</NoteLink> (2019) and 23.69 for the triplet loss
+  <Cite id="musgrave2020" />. Reported gains between margin-loss variants often reflect differences in training setup.
 - **Contrastive learning uses another loss.** Self-supervised <NoteLink to="contrastive-learning">contrastive
   learning</NoteLink> usually trains with InfoNCE, a softmax over many negatives, rather than a pair or triplet margin
   loss.

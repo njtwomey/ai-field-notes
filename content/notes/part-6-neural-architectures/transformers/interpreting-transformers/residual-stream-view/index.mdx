@@ -38,8 +38,9 @@ updated: 2026-12-05
   In a <NoteLink to="pre-norm-and-post-norm">pre-norm transformer</NoteLink> the vector $\xvec_\ell \in \reals^d$ of a
   token after $\ell$ sublayers is the token's embedding plus the sum of every earlier sublayer's output at that
   position. The **residual stream view** treats this vector as a shared channel: each attention head and each
-  feed-forward layer **reads** it through a linear projection (after a normalisation) and **writes** to it by adding a
-  linear projection of its result <Cite id="elhage2021" />. The output head reads the final stream.
+  <Gloss name="ffn">feed-forward layer</Gloss> **reads** it through a linear projection (after a normalisation) and
+  **writes** to it by adding a linear projection of its result <Cite id="elhage2021" />. The output head reads the final
+  stream.
 </Definition>
 
 ## Intuition
@@ -112,8 +113,8 @@ $$
 \Amat^h\Xmat\,\Wmat_{OV}^h .
 $$
 
-A layer of $h$ heads is $h$ separate components writing to the stream, each with its own <Gloss name="qk" /> and OV
-matrices.
+A layer of $h$ heads is $h$ separate components writing to the stream, each with its own <Gloss name="qk" /> and
+<Gloss name="ov" /> matrices.
 
 ### Zero layers: bigrams
 

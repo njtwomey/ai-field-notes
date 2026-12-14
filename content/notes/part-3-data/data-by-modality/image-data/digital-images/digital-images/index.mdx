@@ -43,7 +43,8 @@ An image is digitized by sampling continuous optical irradiance onto a discrete 
   - Grayscale ($C=1$): Monochrome luminance intensity.
   - Color ($C=3$): Red, Green, and Blue (RGB).
   - Alpha transparency ($C=4$): RGBA, where the alpha channel encodes opacity masks.
-  - Multispectral ($C > 3$): Capturing non-visible bands (e.g., near-infrared and short-wave infrared).
+  - Multispectral ($C > 3$): Capturing non-visible bands (e.g., <Gloss name="nir">near-infrared</Gloss> and
+    <Gloss name="swir">short-wave infrared</Gloss>).
 - **Tensor dimension layout:**
   - Channel-Last (`HWC`): Default format in OpenCV, Pillow, and TensorFlow. Pixels are stored as interleaved color
     triplets ($R_1, G_1, B_1, R_2, G_2, B_2$).

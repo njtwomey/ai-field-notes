@@ -74,9 +74,9 @@ than dispatching real tool calls.
 Agent datasets compile complete solution paths from initial user prompt to terminal success or failure:
 
 - **Verification and outcome filtering:** Training on unverified agent rollouts reinforces error-prone trial-and-error
-  behaviors. In software engineering benchmarks like SWE-bench <Cite id="jimenez2024swebench" />, agent trajectories
-  that resolve GitHub issues are retained only if the proposed code patch passes all unit tests within an isolated
-  Docker container.
+  behaviors. In software engineering benchmarks like <Gloss name="swe-bench" /> <Cite id="jimenez2024swebench" />, agent
+  trajectories that resolve GitHub issues are retained only if the proposed code patch passes all unit tests within an
+  isolated Docker container.
 - **Error correction and recovery traces:** Agents that only see flawless trajectories struggle when tools return error
   codes or timeouts. High-value agent datasets intentionally include recovery rollouts: the tool fails with an exception
   (such as `SyntaxError` or `HTTP 429`), prompting the agent to analyze the error trace, formulate a recovery

@@ -30,8 +30,8 @@ Each $\lambda_j$ trades fidelity against smoothness for one term of a
 <NoteLink to="generalised-additive-model">generalised additive model</NoteLink>. Small values interpolate the noise;
 large values flatten the term to its unpenalised part, a straight line for a <NoteLink to="regression-splines">cubic
 spline</NoteLink> penalty (see <NoteLink to="smoothing-penalties-and-curvature">smoothing penalties</NoteLink>). The
-residual sum of squares always prefers $\lambda = 0$, so it cannot choose. A GAM can have dozens of smoothing
-parameters, so the criterion must be cheap to evaluate and smooth enough to optimise numerically.
+<Gloss name="rss">residual sum of squares</Gloss> always prefers $\lambda = 0$, so it cannot choose. A GAM can have
+dozens of smoothing parameters, so the criterion must be cheap to evaluate and smooth enough to optimise numerically.
 
 For fixed $\lambda$, the fit is linear in $\yvec$: $\hat\yvec = \Amat_\lambda\yvec$, with **influence matrix**
 $\Amat_\lambda = \Xmat(\Xmat^\top\Xmat + \Smat_\lambda)^{-1}\Xmat^\top$ and $\Smat_\lambda =

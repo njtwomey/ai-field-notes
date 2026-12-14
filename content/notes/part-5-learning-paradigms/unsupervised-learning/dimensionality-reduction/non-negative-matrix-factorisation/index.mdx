@@ -120,8 +120,9 @@ updates can be slow once an entry approaches zero. Alternating non-negative leas
 <Gloss name="als">alternating least squares</Gloss> (HALS) updates one column of $\Wmat$ or one row of $\Hmat$ at a time
 in closed form, a non-negative least squares problem in one vector <Cite id="cichocki2009" />. The result depends on
 initialisation, since the problem has many local minima. Current practice starts from a non-negative SVD-based
-initialisation (NNDSVD), runs HALS or coordinate descent for the squared error, and keeps multiplicative updates for the
-KL and other divergences, whose coordinate updates have no closed form <Cite id="gillis2020" />.
+initialisation (<Gloss name="nndsvd" />), runs HALS or coordinate descent for the squared error, and keeps
+multiplicative updates for the KL and other divergences, whose coordinate updates have no closed form
+<Cite id="gillis2020" />.
 
 ## Sparse and orthogonal variants
 

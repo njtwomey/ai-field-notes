@@ -14,8 +14,8 @@ updated: 2026-10-12
 <Definition>
 **Medical imaging datasets** are curated collections of clinical diagnostic imaging studies—including projection
 radiography (X-ray), computed tomography (CT), magnetic resonance imaging (MRI), digital whole-slide histopathology
-(WSI), and dermoscopy—paired with radiologist reports, disease classifications, or voxel- and pixel-level anatomical and
-lesion segmentations.
+(<Gloss name="wsi" />), and dermoscopy—paired with radiologist reports, disease classifications, or voxel- and
+pixel-level anatomical and lesion segmentations.
 </Definition>
 
 ## What these datasets measure
@@ -49,9 +49,9 @@ The table below contrasts standard public benchmarks across clinical imaging mod
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **ChestX-ray14** | Frontal Chest Radiographs | 112,120 images from 30,805 unique patients | Text-mined multi-labels (14 pathologies) + 880 bounding boxes | Weakly supervised pathology detection and classification | Open (NIH Clinical Center), Public Domain |
 | **CheXpert** | Frontal & Lateral Chest Radiographs | 224,316 radiographs from 65,240 patients | Rule-mined 14 labels with explicit uncertainty ($u\text{-}1, u\text{-}0, u\text{-ignore}$) | Multi-label thorax diagnosis benchmark against 5 radiologist consensus | Free with registration (Stanford ML Group) |
-| **MIMIC-CXR** | Frontal & Lateral Chest Radiographs | 377,110 radiographs from 65,379 patients paired with reports | DICOM images + full unconstrained radiology text reports | Multi-label disease classification, image-text retrieval, automated report generation | Credentialed PhysioNet (CITI training required) |
+| **<Gloss name="mimic-cxr" />** | Frontal & Lateral Chest Radiographs | 377,110 radiographs from 65,379 patients paired with reports | DICOM images + full unconstrained radiology text reports | Multi-label disease classification, image-text retrieval, automated report generation | Credentialed PhysioNet (<Gloss name="citi" /> training required) |
 | **BraTS** | Multi-parametric Brain MRI (T1, T1ce, T2, FLAIR) | $1{,}000\text{--}2{,}000+$ registered 3D volumes | Multi-compartment 3D voxel segmentation masks | Glioma segmentation (whole tumor, tumor core, active enhancing tumor) | Open / Competition (MICCAI) |
-| **LIDC-IDRI** | Thoracic Volumetric CT | 1,018 clinical helical CT scans from 1,010 patients | 3D nodule outlines & subjective malignancy ratings (1 to 5) from 4 thoracic radiologists | Pulmonary nodule detection, segmentation, and malignancy assessment | Open (The Cancer Imaging Archive - TCIA) |
+| **<Gloss name="lidc-idri" />** | Thoracic Volumetric CT | 1,018 clinical helical CT scans from 1,010 patients | 3D nodule outlines & subjective malignancy ratings (1 to 5) from 4 thoracic radiologists | Pulmonary nodule detection, segmentation, and malignancy assessment | Open (The Cancer Imaging Archive - TCIA) |
 | **CAMELYON (16/17)** | Gigapixel Histopathology WSIs ($40\times$) | 1,399 whole-slide lymph node sections | Pixel-level manual metastasis outlines (WSI masks) & pN-stage tags | Breast cancer lymph node metastasis detection and cancer staging | Open (Radboud UMC / Grand Challenge) |
 | **ISIC Archive** | Dermoscopic Skin Lesion Photographs | $70{,}000+$ standardized dermatological images | Biopsy-verified and expert consensus multi-class disease tags | Melanoma screening, benign vs. malignant differential diagnosis | Open (Creative Commons / ISIC Challenge) |
 

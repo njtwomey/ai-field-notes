@@ -36,10 +36,10 @@ Human-centric visual benchmarks formalize several distinct evaluation settings:
    *smiling*, *eyeglasses*, *young*, *heavy makeup*) <Cite id="liu2015celeba" />.
 3. **High-Fidelity Generative Modeling**: Synthesizing diverse, photorealistic human faces evaluated via
    <Gloss name="fid">Fréchet Inception Distance (FID)</Gloss> and Precision/Recall metrics on $1024 \times 1024$ natural
-   portraits (FFHQ) <Cite id="karras2019stylegan" />.
+   portraits (<Gloss name="ffhq" />) <Cite id="karras2019stylegan" />.
 4. **2D and 3D Human Pose Estimation**: Localizing anatomical skeletal keypoints (shoulders, elbows, wrists, hips,
-   knees, ankles) measured by **PCK** (Percentage of Correct Keypoints) and **MPJPE** (Mean Per Joint Position Error in
-   millimeters).
+   knees, ankles) measured by **<Gloss name="pck" />** (Percentage of Correct Keypoints) and **MPJPE** (Mean Per Joint
+   Position Error in millimeters).
 
 ---
 
@@ -50,7 +50,7 @@ Human-centric visual benchmarks formalize several distinct evaluation settings:
 | **Labeled Faces in the Wild (LFW)** | 1:1 Face Verification | 13,233 images (5,749 people) | Pairwise identity matching splits | Public web news photos; unconstrained conditions | Huang et al. <Cite id="huang2008lfw" /> |
 | **CelebA (CelebFaces Attributes)** | Attribute Prediction & Detection | 202,599 images (10,177 identities) | 40 binary attributes, 5 landmark points | Public celebrity portraits scraped from internet | Liu et al. <Cite id="liu2015celeba" /> |
 | **FFHQ (Flickr-Faces-HQ)** | High-Res Generative Modeling | 70,000 images ($1024 \times 1024$) | In-the-wild high-resolution faces | Flickr creative commons crawl; varied age/ethnicity | Karras et al. <Cite id="karras2019stylegan" /> |
-| **MPII Human Pose** | 2D Articulated Pose Estimation | 25,000 images (40k persons) | 16 body joints, 410 daily activity labels | YouTube video frame captures | Andriluka et al. (2014) |
+| **<Gloss name="mpii-human-pose">MPII Human Pose</Gloss>** | 2D Articulated Pose Estimation | 25,000 images (40k persons) | 16 body joints, 410 daily activity labels | YouTube video frame captures | Andriluka et al. (2014) |
 | **Human3.6M** | 3D Skeletal Motion & Kinematics | 3.6M 3D video frames (11 actors) | Marker-based MoCap 3D joint coordinates | Laboratory optical motion capture with informed consent | Ionescu et al. (2014) |
 | **COCO-Person & Keypoints** | Person Detection & 2D Keypoints | 200k images (250k person instances) | 17 anatomical keypoints + segmentation masks | Everyday natural scenes with complex occlusion | Lin et al. (2014) |
 

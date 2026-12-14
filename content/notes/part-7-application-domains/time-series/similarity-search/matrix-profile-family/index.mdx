@@ -55,14 +55,14 @@ paper <Cite id="keogh-matrix-profile" />.
 | <Gloss name="vi" />    | mSTAMP                               | 2017 | Motifs in multidimensional series                          | Profiles for every number of dimensions $k$ at once, by sorting per-dimension distances                 |
 | VII   | Time series chains                   | 2017 | Patterns that drift over time                              | Left and right matrix profiles; chains of bidirectional <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>                              |
 | VIII  | FLUSS, FLOSS                         | 2017 | Segmenting a series into regimes, offline and online       | The arc curve of nearest-neighbour links, corrected by its expectation under no structure               |
-| X     | VALMOD                               | 2018 | Motifs over a range of lengths                             | Lower bounds that carry distance information from one length to the next                                |
+| X     | <Gloss name="valmod" />                               | 2018 | Motifs over a range of lengths                             | Lower bounds that carry distance information from one length to the next                                |
 | XI    | SCRIMP, PreSCRIMP, SCRIMP++          | 2018 | Motifs at interactive speed                                | Anytime computation in random diagonal order, seeded by a fast approximate pass                         |
 | XII   | MPdist                               | 2018 | Comparing whole series that share parts in different order | A distance between series read from their two join profiles                                             |
 | XIII  | Snippets                             | 2018 | Summarising a series by a few representative subsequences  | Greedy coverage under MPdist; each snippet reports the fraction of the series it represents             |
 | XIV   | SCAMP                                | 2019 | Scaling to GPUs and cloud clusters                         | A numerically stable centred-covariance update; tiling across devices                                   |
 | XV    | Consensus motifs, Ostinato           | 2019 | A pattern shared by a set of series                        | The radius: the largest nearest-neighbour distance from a candidate to the other series                 |
-| XX    | Pan matrix profile, SKIMP            | 2019 | Motifs of all lengths, and choosing $m$                    | Matrix profiles for every length, normalised to one scale and computed in anytime order                 |
-| XXI   | MERLIN                               | 2020 | Discords of all lengths                                    | Parameter-free discord search over a length range, reusing the distance threshold between lengths      |
+| XX    | Pan matrix profile, <Gloss name="skimp" />            | 2019 | Motifs of all lengths, and choosing $m$                    | Matrix profiles for every length, normalised to one scale and computed in anytime order                 |
+| XXI   | <Gloss name="merlin" />                               | 2020 | Discords of all lengths                                    | Parameter-free discord search over a length range, reusing the distance threshold between lengths      |
 | XXIV  | DAMP                                 | 2022 | <NoteLink to="anomaly-detection">Anomaly detection</NoteLink> on trillions of points and fast streams  | The left matrix profile, computed with backward search and forward pruning                              |
 
 Sources by number: I <Cite id="yeh2016" />, II <Cite id="zhu2016" />, VI <Cite id="yeh2017" />,
@@ -112,10 +112,10 @@ between whole series, and snippets use it to summarise a series
 
 ### Every length
 
-A single $m$ is a guess about the length of the pattern. MOEN enumerated motifs of all lengths with lower bounds across
-lengths <Cite id="mueen2013" />, before the numbered series. VALMOD computes the motifs over a length range with
-similar bounds <Cite id="linardi2018" />. The pan matrix profile stacks matrix profiles for every length on a common
-scale <Cite id="madrid2019" />. Consensus motifs extend the search from one series to a set
+A single $m$ is a guess about the length of the pattern. <Gloss name="moen" /> enumerated motifs of all lengths with
+lower bounds across lengths <Cite id="mueen2013" />, before the numbered series. VALMOD computes the motifs over a
+length range with similar bounds <Cite id="linardi2018" />. The pan matrix profile stacks matrix profiles for every
+length on a common scale <Cite id="madrid2019" />. Consensus motifs extend the search from one series to a set
 <Cite id="kamgar2019" />. MERLIN does for discords what the pan matrix profile does for motifs
 <Cite id="nakamura2020" />. These are collected in <NoteLink to="motif-discovery-variants">motif discovery
 variants</NoteLink> and <NoteLink to="discord-discovery-at-scale">discord discovery at scale</NoteLink>.

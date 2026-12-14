@@ -17,8 +17,8 @@ import { ScalingDescent } from './ScalingDescent'
 **Feature scaling** applies a per-feature affine map $x_j \mapsto (x_j - a_j)/b_j$ with constants estimated from the
 training data. **Standardisation** uses the training mean and <NoteLink to="variance-and-covariance">standard
 deviation</NoteLink>, giving features with mean 0 and variance 1. **Min–max scaling** uses the minimum and the range,
-mapping the training values onto $[0, 1]$. **Robust scaling** uses the median and the interquartile range. The same
-constants are then applied to validation, test and production data.
+mapping the training values onto $[0, 1]$. **Robust scaling** uses the median and the <Gloss name="iqr">interquartile
+range</Gloss>. The same constants are then applied to validation, test and production data.
 </Definition>
 
 ## Problem

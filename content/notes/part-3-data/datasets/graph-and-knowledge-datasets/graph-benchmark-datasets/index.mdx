@@ -93,8 +93,10 @@ Introduced by Hu et al. in 2020 to overcome the limitations of toy graph benchma
 ### TUDataset
 
 The comprehensive collection of graph-level classification benchmarks maintained by Morris et al.:
-- **Categorization:** Includes chemoinformatics benchmarks (MUTAG for mutagenic nitroaromatic compounds, PTC, NCI1),
-  bioinformatics graphs (PROTEINS, ENZYMES), and social interaction ego-networks (IMDB-BINARY, COLLAB, REDDIT-MULTI-5K).
+- **Categorization:** Includes chemoinformatics benchmarks (<Gloss name="mutag" /> for mutagenic nitroaromatic
+  compounds, PTC, <Gloss name="nci1" />), bioinformatics graphs (<Gloss name="proteins-dataset" />,
+  <Gloss name="enzymes" />), and social interaction ego-networks (IMDB-BINARY, COLLAB,
+  <Gloss name="reddit-binary">REDDIT-MULTI-5K</Gloss>).
 - **Graph Isomorphism Testing:** TUDataset benchmarks served as the testbed that established the equivalence between
   message-passing GNNs and the 1-dimensional Weisfeiler-Lehman (<Gloss name="wl" />) graph isomorphism test, motivating
   the Graph Isomorphism Network (GIN).
@@ -136,8 +138,8 @@ Introduced by Zitnik & Leskovec and utilized by Hamilton et al. in GraphSAGE:
    (<Gloss name="mlp" plural />) with label propagation to outperform complex deep architectures.
 3. **Graph Size and Oversmoothing:** As graph neural networks grow deeper ($> 4$ layers) on small graphs, repeated
    neighborhood averaging causes node feature vectors across the entire graph to converge to indistinguishable uniform
-   vectors (**oversmoothing**), while on large graphs (OGB), high-degree hub nodes cause exponential neighborhood
-   expansion (**neighborhood explosion**).
+   vectors (**oversmoothing**), while on large graphs (<Gloss name="ogb" />), high-degree hub nodes cause exponential
+   neighborhood expansion (**neighborhood explosion**).
 4. **Scaffold Divergence in <NoteLink to="molecular-representations">Molecular Graphs</NoteLink>:** On molecular graph
    benchmarks (`ogbg-molhiv`), structurally dissimilar chemical scaffolds in the test set often result in massive
    performance drops compared to random validation splits, reflecting real-world drug screening hardness.

@@ -72,8 +72,8 @@ $$
 
 with $\Dmat$ the diagonal degree matrix and $\alpha$ the restart probability, has as entry $S_{ij}$ the long-run share
 of time that a <NoteLink to="random-walk">random walk</NoteLink> from $i$, which jumps back to $i$ with probability
-$\alpha$ at each step, spends at $j$. Large entries join nodes a few hops apart in the same dense region. MVGRL uses
-$\Smat$ as a second view of the graph <Cite id="hassani2020mvgrl" />.
+$\alpha$ at each step, spends at $j$. Large entries join nodes a few hops apart in the same dense region.
+<Gloss name="mvgrl" /> uses $\Smat$ as a second view of the graph <Cite id="hassani2020mvgrl" />.
 
 **Node dropping and subgraphs.** Node dropping removes a random set $V_\text{drop}$ of nodes and every edge incident to
 them, leaving the induced subgraph on $\tilde V = V \setminus V_\text{drop}$. A subgraph view keeps the nodes reached by
@@ -157,11 +157,12 @@ node 0 is isolated, keeps only its self-loop and stays at $0$: its feature is lo
 
 The rates in common use are small: GraphCL's default ratio of 0.2 keeps four fifths of the graph. The choice of operator
 depends on the domain. In GraphCL's experiments, edge perturbation improved the social-network datasets and hurt the
-NCI1 molecule dataset, where one edge is one covalent bond and its removal changes the compound. Subgraph views helped
-on all four datasets tested, and attribute masking helped more on the denser social graph <Cite id="you2020graphcl" />.
-Pairing two different augmentations for the two views usually gave larger gains than pairing an augmentation with
-itself, node dropping being the exception. Graph libraries provide the operators as functions on edge indices and
-feature matrices; PyTorch Geometric's `dropout_edge`, `add_random_edge` and `mask_feature` are typical.
+<Gloss name="nci1" /> molecule dataset, where one edge is one covalent bond and its removal changes the compound.
+Subgraph views helped on all four datasets tested, and attribute masking helped more on the denser social graph
+<Cite id="you2020graphcl" />. Pairing two different augmentations for the two views usually gave larger gains than
+pairing an augmentation with itself, node dropping being the exception. Graph libraries provide the operators as
+functions on edge indices and feature matrices; PyTorch Geometric's `dropout_edge`, `add_random_edge` and `mask_feature`
+are typical.
 
 ## Pitfalls
 

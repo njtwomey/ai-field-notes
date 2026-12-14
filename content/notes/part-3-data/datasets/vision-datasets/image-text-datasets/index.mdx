@@ -67,7 +67,7 @@ Augmented onto the MS COCO detection benchmark:
   submissions.
 - **Linguistic Focus**: Annotators were instructed to describe visible facts and objects without inferring intentions or
   unobservable context, creating the gold standard evaluation set for caption
-  <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> (BLEU-4, METEOR, CIDEr, SPICE).
+  <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> (BLEU-4, <Gloss name="meteor" />, CIDEr, SPICE).
 
 ### Conceptual Captions (CC3M / CC12M, 2018–2021)
 
@@ -122,7 +122,8 @@ Constructed by Goyal et al. <Cite id="goyal2017" /> to fix severe
    here to view photo"*), banner ads, or abstract emotions rather than physical image contents, introducing substantial
    open-set noise <Cite id="schuhmann2022" />.
 2. **Harmful Content and Copyright Violations**: Unfiltered web scrapes ingest copyrighted artwork, personal photographs
-   scraped without consent, toxic slurs, and CSAM, requiring rigorous safety filtering audits <Cite id="birhane2021" />.
+   scraped without consent, toxic slurs, and <Gloss name="csam" />, requiring rigorous safety filtering audits
+   <Cite id="birhane2021" />.
 3. **Language Prior Hallucination**: Multimodal <Gloss name="llm" plural /> trained on paired web data develop strong
    linguistic priors, frequently hallucinating common objects (e.g. asserting a dog is wearing a collar when it is bare)
    due to textual co-occurrence patterns in training text.

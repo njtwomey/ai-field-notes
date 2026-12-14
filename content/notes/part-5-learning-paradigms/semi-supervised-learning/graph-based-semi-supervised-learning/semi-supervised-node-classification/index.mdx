@@ -100,9 +100,9 @@ Several simplifications keep the propagation and drop the depth or the nonlinear
 - **<NoteLink to="neighbour-sampling-and-scalable-graph-networks">Simplified graph convolution</NoteLink>** removes the
   nonlinearities, precomputes $\hat\Amat^K\Xmat$ and fits <NoteLink to="logistic-regression">logistic
   regression</NoteLink> to it <Cite id="wu2019sgc" />.
-- **APPNP** predicts from features with a <Gloss name="mlp">multilayer perceptron</Gloss>, then spreads the predictions
-  with personalised PageRank, $\Zmat \leftarrow (1 - \alpha)\hat\Amat\Zmat + \alpha\Hmat$, the label-spreading iteration
-  with restart probability $\alpha = 0.1$ and 10 steps <Cite id="gasteiger2019appnp" />.
+- **<Gloss name="appnp" />** predicts from features with a <Gloss name="mlp">multilayer perceptron</Gloss>, then spreads
+  the predictions with personalised PageRank, $\Zmat \leftarrow (1 - \alpha)\hat\Amat\Zmat + \alpha\Hmat$, the
+  label-spreading iteration with restart probability $\alpha = 0.1$ and 10 steps <Cite id="gasteiger2019appnp" />.
 - **Correct and Smooth** fits a model to the features alone, spreads its residual errors from the labelled nodes and
   then smooths its predictions, both by label spreading. On several standard benchmarks it matches or exceeds graph
   neural networks <Cite id="huang2021correctsmooth" />.

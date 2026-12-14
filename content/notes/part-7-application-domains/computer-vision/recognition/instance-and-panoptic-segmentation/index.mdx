@@ -102,11 +102,11 @@ semantic branch for stuff, so one network with one backbone produces both output
 ### Mask classification: one architecture for every task
 
 Semantic segmentation classifies each pixel. Mask R-CNN detects boxes and then classifies pixels inside them. Mask
-classification replaces both with a set prediction: $N$ learned queries each output a class, including "no object",
-and a mask over the whole image. Training matches queries to ground-truth segments one to one, as DETR does for boxes.
-Semantic, instance and panoptic segmentation differ only in what counts as a segment. Mask2Former restricts each
-query's cross-attention to the pixels of its current predicted mask, which speeds convergence, and set the state of the
-art on all three tasks with one architecture <Cite id="cheng2022" />.
+classification replaces both with a set prediction: $N$ learned queries each output a class, including "no object", and
+a mask over the whole image. Training matches queries to ground-truth segments one to one, as <Gloss name="detr" /> does
+for boxes. Semantic, instance and panoptic segmentation differ only in what counts as a segment. Mask2Former restricts
+each query's cross-attention to the pixels of its current predicted mask, which speeds convergence, and set the state of
+the art on all three tasks with one architecture <Cite id="cheng2022" />.
 
 Promptable models go further. The Segment Anything Model returns masks for any object indicated by a point, box or
 rough mask, with no class labels. It was trained on over one billion masks <Cite id="kirillov2023" />.

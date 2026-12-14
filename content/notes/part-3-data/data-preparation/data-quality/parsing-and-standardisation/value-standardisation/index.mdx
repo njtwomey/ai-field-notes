@@ -102,8 +102,8 @@ Categorical features collected from user input or federated databases exhibit co
 fragmentation.
 
 ### Normalisation pipeline
-1. **Unicode normalization:** Decompose and compose accented characters to canonical form (Unicode NFC), converting
-   full-width characters and ligature glyphs (`œ` $\to$ `oe`).
+1. **Unicode normalization:** Decompose and compose accented characters to canonical form (Unicode
+   <Gloss name="nfc" />), converting full-width characters and ligature glyphs (`œ` $\to$ `oe`).
 2. **Case folding and whitespace sanitization:** Lowercase strings (`s.lower()`), strip leading/trailing whitespace
    (`s.strip()`), and collapse internal multi-spaces (`re.sub(r'\s+', ' ', s)`).
 3. **Punctuation and symbol stripping:** Removing hyphens and underscores (`"smart-phone"` $\to$ `"smart phone"`).

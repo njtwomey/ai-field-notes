@@ -71,8 +71,9 @@ Histograms partition continuous values into discrete bins. Bin width $h$ fundame
   $$
   \hat{f}_h(x) = \frac{1}{Nh} \sum_{i=1}^N K\left(\frac{x - x_i}{h}\right)
   $$
-  Using a Gaussian kernel $K(u) = \frac{1}{\sqrt{2\pi}} e^{-u^2/2}$, the optimal bandwidth minimizing asymptotic mean
-  integrated squared error (AMISE) is given by Silverman's rule of thumb <Cite id="silverman1986" />:
+  Using a Gaussian kernel $K(u) = \frac{1}{\sqrt{2\pi}} e^{-u^2/2}$, the optimal bandwidth minimizing
+  <Gloss name="amise">asymptotic mean integrated squared error (AMISE)</Gloss> is given by Silverman's rule of thumb
+  <Cite id="silverman1986" />:
   $$
   h^* = 0.9 \min\left(\hat{\sigma}, \frac{\text{IQR}}{1.34}\right) N^{-1/5}
   $$

@@ -26,12 +26,12 @@ problems:
 - **Estimated Time of Arrival (ETA) / Travel-Time Prediction:** Predicting the total duration required for a vehicle to
   traverse a trajectory from origin to destination, conditioned on departure timestamp, route topology, and historical
   network congestion.
-- **Destination & Next-Location Prediction:** Predicting the termination coordinates or next semantic point of interest
-  (POI) given an incomplete prefix trajectory, testing <NoteLink to="sequence-models">sequence models</NoteLink> on
-  human routine and spatial Markovian dynamics.
-- **Urban Demand & Origin-Destination (OD) Flow Forecasting:** Aggregating discrete trip events into spatial grid
-  matrices or road network graphs to predict pick-up and drop-off traffic demand over consecutive temporal windows
-  ($15\text{--}60\text{ min}$).
+- **Destination & Next-Location Prediction:** Predicting the termination coordinates or next semantic
+  <Gloss name="poi">point of interest (POI)</Gloss> given an incomplete prefix trajectory, testing
+  <NoteLink to="sequence-models">sequence models</NoteLink> on human routine and spatial Markovian dynamics.
+- **Urban Demand & <Gloss name="origin-destination">Origin-Destination (OD)</Gloss> Flow Forecasting:** Aggregating
+  discrete trip events into spatial grid matrices or road network graphs to predict pick-up and drop-off traffic demand
+  over consecutive temporal windows ($15\text{--}60\text{ min}$).
 - **Map-Matching & Trajectory Simplification:** Projecting noisy, irregularly sampled raw GPS traces onto directed road
   network graph topologies (e.g., OpenStreetMap) to infer exact traversed road segments.
 - **Transportation Mode Inference:** Classifying whether a movement segment was conducted via walking, bicycling, bus,

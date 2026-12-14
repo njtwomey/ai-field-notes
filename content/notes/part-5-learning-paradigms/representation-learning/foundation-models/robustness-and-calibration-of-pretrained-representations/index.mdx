@@ -76,9 +76,9 @@ from other sources. Out-of-distribution accuracy followed a nearly linear functi
 transform of both axes. Interventions aimed at synthetic shifts, such as image corruptions or adversarial training, gave
 little or no robustness to the natural shifts. Training on more diverse data was the exception <Cite id="taori2020" />.
 Miller et al. found the same strong linear trend, after a probit transform, across architectures, hyperparameters,
-training set sizes and training lengths on variants of <Gloss name="cifar-10" /> and ImageNet and on two WILDS datasets.
-The correlation was weaker for some synthetic corruptions and for tissue images from different hospitals
-<Cite id="miller2021" />.
+training set sizes and training lengths on variants of <Gloss name="cifar-10" /> and ImageNet and on two
+<Gloss name="wilds" /> datasets. The correlation was weaker for some synthetic corruptions and for tissue images from
+different hospitals <Cite id="miller2021" />.
 
 The fitted line is the baseline. Write $\beta$ for the map it defines from in-distribution accuracy to predicted
 out-of-distribution accuracy. The effective robustness of a model $f$ is
@@ -93,9 +93,9 @@ and 1. A model on the line has $\rho = 0$, whatever its accuracy.
 ### What pretraining adds
 
 Hendrycks et al. compared networks pretrained on ImageNet and then fine-tuned with the same networks trained from
-scratch. On CIFAR-100 the pretrained networks had a root-mean-square calibration error of 3.6% against 13.3%, and
-detected out-of-distribution inputs with an <Gloss name="auroc" /> of 83.1% against 69.4%. They were also more robust to
-corrupted training labels and to <NoteLink to="adversarial-examples">adversarial examples</NoteLink>
+scratch. On CIFAR-100 the pretrained networks had a <Gloss name="rms">root-mean-square</Gloss> calibration error of 3.6%
+against 13.3%, and detected out-of-distribution inputs with an <Gloss name="auroc" /> of 83.1% against 69.4%. They were
+also more robust to corrupted training labels and to <NoteLink to="adversarial-examples">adversarial examples</NoteLink>
 <Cite id="hendrycks2019pretraining" />. A self-supervised auxiliary task gave similar gains in robustness to
 corruptions, <NoteLink to="label-noise">label noise</NoteLink> and adversarial examples, and in out-of-distribution
 detection <Cite id="hendrycks2019c" />.

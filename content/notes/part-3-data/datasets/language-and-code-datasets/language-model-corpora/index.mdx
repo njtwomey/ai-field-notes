@@ -49,7 +49,7 @@ Pretraining corpora determine the fundamental capability frontiers of language m
 | Corpus | Scale (Tokens / Storage) | Source Composition | Filtering Pipeline | Primary Target Models | Canonical Reference |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Common Crawl** | Petabytes raw ($> 250\text{B}$ web pages) | Open global web scrape (since 2008) | Raw WARC/WET files; uncurated | Underlying substrate for modern LLMs | Common Crawl Foundation |
-| **C4 (Colossal Clean Crawled)** | $\approx 156\text{B}$ tokens / 750GB | Common Crawl April 2019 dump | Heuristic sentence rules, blocklist | <Gloss name="t5" />, UL2 | Raffel et al. <Cite id="raffel2020" /> |
+| **C4 (Colossal Clean Crawled)** | $\approx 156\text{B}$ tokens / 750GB | Common Crawl April 2019 dump | Heuristic sentence rules, blocklist | <Gloss name="t5" />, <Gloss name="ul2" /> | Raffel et al. <Cite id="raffel2020" /> |
 | **The Pile** | $\approx 300\text{B}$ tokens / 825GB | 22 diverse domains (Books, PubMed, arXiv, GitHub) | Domain-specific clean curation | GPT-J, GPT-NeoX, Pythia | Gao et al. <Cite id="gao2020pile" /> |
 | **RefinedWeb** | $\approx 5\text{T}$ tokens (600B public) | Common Crawl dumps (2013–2023) | Heavy URL/text filtering + fuzzy MinHash | Falcon-7B / Falcon-40B | Penedo et al. <Cite id="penedo2023" /> |
 | **Dolma** | $\approx 3\text{T}$ tokens | Web (C4, CC), Reddit, PeS2o, GitHub | Open, reproducible pipeline | OLMo (Allen AI) | Soldaini et al. (2024) |

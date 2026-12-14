@@ -16,8 +16,8 @@ import { SubsetSearch } from './SubsetSearch'
 
 <Definition>
 Let $\Xmat \in \reals^{n \times p}$ hold $p$ predictors and $\yvec \in \reals^n$ the targets, and for a set
-$S \subseteq \set{1, \dots, p}$ let $\operatorname{RSS}(S)$ be the residual sum of squares of the least-squares fit on
-the columns in $S$. **Best subset selection** of size $k$ returns
+$S \subseteq \set{1, \dots, p}$ let $\operatorname{RSS}(S)$ be the <Gloss name="rss">residual sum of squares</Gloss> of
+the least-squares fit on the columns in $S$. **Best subset selection** of size $k$ returns
 
 $$
 \hat S_k = \argmin_{\abs{S} = k} \operatorname{RSS}(S), \qquad k = 0, 1, \dots, p.
@@ -92,7 +92,8 @@ property: a subset whose residual sum of squares already exceeds the best known 
 a better subset of that size <Cite id="furnival1974" />. It made best subset practical for about 30 to 35 predictors.
 Bertsimas, King and Mazumder wrote the problem as a mixed-integer quadratic program and solved it with a commercial
 solver, warm-started by a first-order heuristic, reaching certified optima for $p$ in the hundreds and good solutions
-for $p$ in the thousands <Cite id="bertsimas2016" />. In general the problem is NP-hard <Cite id="natarajan1995" />.
+for $p$ in the thousands <Cite id="bertsimas2016" />. In general the problem is <Gloss name="np">NP-hard</Gloss>
+<Cite id="natarajan1995" />.
 
 ## Stepwise methods
 

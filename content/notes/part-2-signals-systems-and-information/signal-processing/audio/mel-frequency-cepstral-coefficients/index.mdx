@@ -69,8 +69,8 @@ off-diagonal share of the covariance's squared entries falls from 91% for the ra
 ## Liftering and deltas
 
 **Liftering.** High-order coefficients have small variance, and some recognisers weight them up with a sinusoidal
-lifter, $c'_k = \paren{1 + \tfrac{L}{2}\sin\paren{\pi k / L}}\, c_k$, with $L = 22$ in HTK. The weights rise from 1
-at $k = 0$ to 12 at $k = 11$, equalising the coefficients' ranges.
+lifter, $c'_k = \paren{1 + \tfrac{L}{2}\sin\paren{\pi k / L}}\, c_k$, with $L = 22$ in <Gloss name="htk" />. The weights
+rise from 1 at $k = 0$ to 12 at $k = 11$, equalising the coefficients' ranges.
 
 **Deltas.** A single frame describes a static spectrum. Appending time derivatives, estimated by regression over
 $\pm N$ frames,

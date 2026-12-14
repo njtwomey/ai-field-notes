@@ -64,8 +64,8 @@ Introduced by Takamoto et al. in 2022 (<Cite id="takamoto2022pdebench" />):
   (FNO) and DeepONet—which learn mappings between infinite-dimensional function spaces. Models are trained at lower
   spatial grid resolutions (e.g., $128 \times 128$) and evaluated zero-shot at higher unseen resolutions (e.g.,
   $512 \times 512$ or $1024 \times 1024$), testing true **mesh-invariance**.
-- **Metrics:** Evaluates normalized root mean square error (nRMSE) over extended autoregressive rollout horizons to
-  expose numerical drift and shock wave smearing.
+- **Metrics:** Evaluates normalized <Gloss name="rms">root mean square</Gloss> error (nRMSE) over extended
+  autoregressive rollout horizons to expose numerical drift and shock wave smearing.
 
 ### The Well
 
@@ -132,7 +132,7 @@ The most comprehensive astronomical optical sky survey in history:
    failing to resolve sharp gradients, discontinuous shock fronts, and turbulent high-frequency eddies.
 2. **Resolution and Mesh Invariance Claims:** Many neural operator architectures claim mesh-invariance, but their
    generalization error deteriorates significantly when tested on <Gloss name="ood">out-of-distribution</Gloss> grid
-   scales or non-uniform adaptive meshes (AMR) unseen during training.
+   scales or non-uniform adaptive meshes (<Gloss name="amr" />) unseen during training.
 3. **Sim-to-Real Discrepancies in Particle Physics:** Machine learning models trained on Monte Carlo event generators
    (such as Pythia or Geant4) easily overfit to subtle modeling choices in the simulation's hadronization tuning,
    causing performance drops when applied to raw experimental collision runs.

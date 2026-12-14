@@ -77,9 +77,9 @@ $$
 $$
 
 Geometrically, the constraint region of Ridge is a smooth hypersphere without corners. The elliptical contours of the
-residual sum of squares almost never touch the coordinate axes at tangent points where $w_j = 0$. Consequently, Ridge
-shrinks coefficients towards zero but **never performs exact feature selection**—all $p$ variables remain in the fitted
-model.
+<Gloss name="rss">residual sum of squares</Gloss> almost never touch the coordinate axes at tangent points where
+$w_j = 0$. Consequently, Ridge shrinks coefficients towards zero but **never performs exact feature selection**—all $p$
+variables remain in the fitted model.
 
 ### Elastic Net ($L_1 + L_2$ mixture)
 
@@ -100,7 +100,7 @@ similar weights and are retained or eliminated together, while the $L_1$ compone
 
 ## Tree-based embedded selection
 
-<NoteLink to="decision-tree">Decision trees</NoteLink> (CART, ID3, C4.5) and their ensemble extensions
+<NoteLink to="decision-tree">Decision trees</NoteLink> (CART, <Gloss name="id3" />, C4.5) and their ensemble extensions
 (<NoteLink to="random-forest">Random Forests</NoteLink>, <Gloss name="gbdt">Gradient Boosted Decision Trees</Gloss>)
 perform greedy embedded feature selection through recursive partitioning.
 
@@ -130,9 +130,9 @@ Once embedded models are trained, feature reliance can be quantified through two
 
 1. **Mean Decrease in Impurity (MDI)**: Sums the total impurity reduction $\Delta i(s, t)$ achieved by splits on feature
    $j$ across all trees.
-2. **Mean Decrease in Accuracy / Permutation Importance (MDA)**: Shuffles the values of feature $j$ within out-of-bag
-   (OOB) or validation samples to break its relationship with $Y$. The degradation in model performance directly
-   measures feature importance.
+2. **Mean Decrease in Accuracy / Permutation Importance (MDA)**: Shuffles the values of feature $j$ within
+   <Gloss name="oob">out-of-bag (OOB)</Gloss> or validation samples to break its relationship with $Y$. The degradation
+   in model performance directly measures feature importance.
 
 Features whose permutation importance is zero or slightly negative (indicating that random noise performs better than
 the actual column) can be pruned in a second-stage embedded screening pass.

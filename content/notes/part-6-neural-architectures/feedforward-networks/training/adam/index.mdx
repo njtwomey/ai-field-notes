@@ -36,10 +36,10 @@ $\beta_1 = 0.9$ and $\beta_2 = 0.999$, and $\epsilon = 10^{-8}$.
 ## Problem
 
 Momentum averages gradients over time, which cancels oscillation and accumulates consistent progress; see
-<NoteLink to="momentum-and-nesterov">momentum</NoteLink>. RMSProp divides each coordinate by a running root mean square
-of its gradient, which equalises step sizes across parameters with very different gradient scales; see
-<NoteLink to="adagrad-and-rmsprop">AdaGrad and RMSProp</NoteLink>. Adam combines the two. It also fixes a bias that both
-moving averages have at the start of training because they are initialised at zero.
+<NoteLink to="momentum-and-nesterov">momentum</NoteLink>. RMSProp divides each coordinate by a running
+<Gloss name="rms">root mean square</Gloss> of its gradient, which equalises step sizes across parameters with very
+different gradient scales; see <NoteLink to="adagrad-and-rmsprop">AdaGrad and RMSProp</NoteLink>. Adam combines the two.
+It also fixes a bias that both moving averages have at the start of training because they are initialised at zero.
 
 ## Mechanism
 

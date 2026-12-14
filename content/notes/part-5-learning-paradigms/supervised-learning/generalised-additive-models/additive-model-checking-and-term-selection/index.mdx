@@ -114,9 +114,10 @@ $$
 $$
 
 $\Smat_j + \Smat_j^* = \Umat(\Lambdamat + \diag(\zeros, \ones))\Umat^\top$ is positive definite, so the two penalties
-together have no null space. The argument that sends a singly penalised fit to its null space now sends it to zero:
-as $\lambda_j$ and $\lambda_j^*$ both grow, the criterion at the fitted coefficients is bounded by the residual sum of
-squares without the term, so $\hat\betavec_j^\top(\Smat_j + \Smat_j^*)\hat\betavec_j \to 0$ and $\hat\betavec_j \to
+together have no null space. The argument that sends a singly penalised fit to its null space now sends it to zero: as
+$\lambda_j$ and $\lambda_j^*$ both grow, the criterion at the fitted coefficients is bounded by the
+<Gloss name="rss">residual sum of squares</Gloss> without the term, so
+$\hat\betavec_j^\top(\Smat_j + \Smat_j^*)\hat\betavec_j \to 0$ and $\hat\betavec_j \to
 \zeros$. The two smoothing parameters are estimated with the others, by REML. Each term can end up wiggly ($\lambda_j$
 small), linear ($\lambda_j$ large, $\lambda_j^*$ small) or absent (both large). In mgcv, `gam(..., select = TRUE)` adds
 the extra penalty to every smooth <Cite id="mgcvdocs" />.

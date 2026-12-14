@@ -42,9 +42,9 @@ trade-off can be chosen afterwards from evaluated configurations.
 ### The hypervolume indicator
 
 The quality of a set of evaluated points needs one number before an acquisition can score improvements to it. Fix a
-**reference point** $\rvec \in \reals^M$ that every point of interest beats in every objective, such as the worst
-acceptable error and latency. The **hypervolume** of a set $\Pcal$ of points in objective space is the volume of the
-region they dominate and $\rvec$ bounds,
+**reference point** $\rvec \in \reals^M$ that every point of interest beats in every
+objective, such as the worst acceptable error and latency. The **hypervolume** of a set $\Pcal$ of points in objective
+space is the volume of the region they dominate and $\rvec$ bounds,
 
 $$
 \operatorname{HV}(\Pcal) = \operatorname{vol}\paren{\bigcup_{\yvec \in \Pcal} [y_1, r_1] \times \cdots \times

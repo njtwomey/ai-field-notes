@@ -34,9 +34,9 @@ like a Markov chain; on dense datasets it spreads over long histories, like a re
 1. **Embedding.** The sequence is truncated or left-padded to length $n$. Each item gets $\evec_{i_t} \in \reals^d$ and
    each position a learned $\pvec_t \in \reals^d$. Without the position term the model would see a set, not a sequence.
 2. **Self-attention blocks.** Each block applies <NoteLink to="scaled-dot-product-attention">scaled dot-product
-   attention</NoteLink> with a <NoteLink to="causal-masking">causal mask</NoteLink>, then a point-wise feed-forward
-   network, with <NoteLink to="residual-connections">residual connections</NoteLink>,
-   <NoteLink to="layer-normalisation">layer normalisation</NoteLink> and dropout.
+   attention</NoteLink> with a <NoteLink to="causal-masking">causal mask</NoteLink>, then a point-wise
+   <Gloss name="ffn">feed-forward network</Gloss>, with <NoteLink to="residual-connections">residual
+   connections</NoteLink>, <NoteLink to="layer-normalisation">layer normalisation</NoteLink> and dropout.
 3. **Prediction.** The output $\fvec_t$ of the last block represents the user's sequence up to item $t$. Scores
    are <NoteLink to="dot-product">dot products</NoteLink> with the shared item embeddings.
 

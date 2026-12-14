@@ -111,9 +111,10 @@ alignment decays.
 ## What emergent alignment buys
 
 **Emergent zero-shot classification.** Zero-shot classification works for any bound modality by the CLIP recipe: embed a
-caption for each class name and pick the nearest. ImageBind classified the 50 environmental sound classes of ESC-50 with
-66.9% accuracy this way, close to the 68.6% of AudioCLIP, which was trained on audio–text pairs
-<Cite id="girdhar2023" />. Emergent accuracy rose with the strength of the image encoder <Cite id="girdhar2023" />.
+caption for each class name and pick the nearest. ImageBind classified the 50 environmental sound classes of
+<Gloss name="esc-50" /> with 66.9% accuracy this way, close to the 68.6% of AudioCLIP, which was trained on audio–text
+pairs <Cite id="girdhar2023" />. Emergent accuracy rose with the strength of the image encoder
+<Cite id="girdhar2023" />.
 
 **Any-to-any retrieval.** A query in one modality retrieves items in any other: text retrieves audio clips, audio
 retrieves images, depth maps retrieve video. Each modality is best kept in its own
@@ -129,8 +130,8 @@ CLIP text embeddings, generating images from sounds <Cite id="girdhar2023" />.
 The anchor need not be images. LanguageBind makes language the hub: a frozen language encoder anchors video, infrared,
 depth and audio encoders, trained on VIDAL-10M, 10 million items of video, infrared, depth and audio data paired with
 language <Cite id="zhu2024languagebind" />. Binding to text ties every modality directly to the words used to query it.
-Direct two-modality spaces remain the alternative when pairs exist: contrastive language–audio pretraining aligns audio
-with text from audio–caption pairs <Cite id="elizalde2023" />, as described in
+Direct two-modality spaces remain the alternative when pairs exist: <Gloss name="clap">contrastive language–audio
+pretraining</Gloss> aligns audio with text from audio–caption pairs <Cite id="elizalde2023" />, as described in
 <NoteLink to="audio-and-speech-representations">audio and speech representations</NoteLink>.
 
 A different design replaces the separate towers with one model. VLM2Vec turns a

@@ -151,12 +151,12 @@ from $\xvec_T \sim p_T$ to $t = 0$.
 
 Two families of forward SDEs recover the earlier models:
 
-- **Variance preserving (VP):** $d\xvec = -\tfrac12\beta(t)\,\xvec\, dt + \sqrt{\beta(t)}\, d\wvec$. It is the
-  continuous limit of the denoising diffusion probabilistic model (DDPM) step
-  $\xvec_t = \sqrt{1 - \beta_t}\,\xvec_{t-1} + \sqrt{\beta_t}\,\zvec$, since $\sqrt{1 - \beta} \approx 1 - \beta/2$ for
-  small $\beta$.
-- **Variance exploding (VE):** $d\xvec = \sqrt{d\sigma^2(t)/dt}\; d\wvec$. It is the continuous limit of NCSN, whose
-  noise scale grows without a shrinking drift.
+- **Variance preserving (<Gloss name="vp-sde" />):**
+  $d\xvec = -\tfrac12\beta(t)\,\xvec\, dt + \sqrt{\beta(t)}\, d\wvec$. It is the continuous limit of the denoising
+  diffusion probabilistic model (DDPM) step $\xvec_t = \sqrt{1 - \beta_t}\,\xvec_{t-1} + \sqrt{\beta_t}\,\zvec$, since
+  $\sqrt{1 - \beta} \approx 1 - \beta/2$ for small $\beta$.
+- **Variance exploding (<Gloss name="ve-sde" />):** $d\xvec = \sqrt{d\sigma^2(t)/dt}\; d\wvec$. It is the continuous
+  limit of NCSN, whose noise scale grows without a shrinking drift.
 
 In the VP case the <NoteLink to="denoising-diffusion-probabilistic-models">DDPM</NoteLink> noise predictor and the score
 are the same network up to scale:

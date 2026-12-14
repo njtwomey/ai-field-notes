@@ -92,8 +92,8 @@ $T_i \in \{0, 1\}$ is not randomized; it is confounded by background covariates 
 
 Paul Rosenbaum and Donald Rubin <Cite id="rosenbaum1983" /> introduced the **propensity score**
 $e(x) = \mathbb{P}(T = 1 \mid X = x)$. To estimate the <NoteLink to="randomised-controlled-experiments">Average
-Treatment Effect</NoteLink> (ATE) without confounding bias, <Gloss name="ips">Inverse Propensity Weighting</Gloss> (IPW)
-applies weights:
+Treatment Effect</NoteLink> (<Gloss name="ate" />) without confounding bias, <Gloss name="ips">Inverse Propensity
+Weighting</Gloss> (IPW) applies weights:
 
 $$
 w_i = \frac{T_i}{e(x_i)} + \frac{1 - T_i}{1 - e(x_i)}
@@ -104,10 +104,10 @@ effectively creating a synthetic pseudo-population where treatment assignment is
 
 ## Recency weights for temporal non-stationarity
 
-In <NoteLink to="time-series">time series</NoteLink> and streaming prediction, the true data-generating process drifts
-continuously. Rather than abruptly truncating history with a hard cutoff window,
-**<NoteLink to="training-window-and-freshness">recency weighting</NoteLink>** applies smooth exponential decay backwards
-from current time $T$:
+In <NoteLink to="time-series">time series</NoteLink> and streaming prediction, the true
+<Gloss name="dgp">data-generating process</Gloss> drifts continuously. Rather than abruptly truncating history with a
+hard cutoff window, **<NoteLink to="training-window-and-freshness">recency weighting</NoteLink>** applies smooth
+exponential decay backwards from current time $T$:
 
 $$
 w_t = \exp\big(-\lambda (T - t)\big) = \gamma^{T - t}, \quad \gamma \in (0, 1]

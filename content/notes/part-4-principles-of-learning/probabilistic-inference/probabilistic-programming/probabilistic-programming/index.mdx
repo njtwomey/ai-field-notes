@@ -45,7 +45,7 @@ reported with every fit; see <NoteLink to="markov-chain-monte-carlo-diagnostics"
 | System  | Host language | Default inference                                    | Other inference                                                   |
 | ------- | ------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
 | BUGS    | Own language  | Gibbs sampling from full conditionals                | Slice, rejection or Metropolis steps for non-conjugate nodes      |
-| Stan    | Own language  | NUTS with adapted step size and mass matrix          | Automatic differentiation variational inference (ADVI); optimisation for posterior modes                            |
+| Stan    | Own language  | NUTS with adapted step size and mass matrix          | <Gloss name="advi">Automatic differentiation variational inference (ADVI)</Gloss>; optimisation for posterior modes                            |
 | PyMC    | Python        | NUTS for continuous variables                        | Metropolis and Gibbs-type steps for discrete ones; SMC; ADVI      |
 | Pyro    | Python        | <NoteLink to="stochastic-variational-inference">Stochastic variational inference</NoteLink> with a guide        | NUTS and Hamiltonian Monte Carlo (HMC); enumeration of discrete latent variables            |
 | NumPyro | Python (<Gloss name="jax" />)  | NUTS, compiled                                       | Stochastic variational inference                                  |

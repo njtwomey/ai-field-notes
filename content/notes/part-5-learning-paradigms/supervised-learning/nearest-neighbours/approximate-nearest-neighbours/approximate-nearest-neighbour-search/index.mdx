@@ -76,7 +76,7 @@ against speed at a stated memory budget (see
 | hashing | random hashes that collide for near points | <NoteLink to="locality-sensitive-hashing">LSH</NoteLink>, SimHash, MinHash, multi-probe LSH | $L$ table entries | guarantees, no training, sets and streams | many tables, lower recall per byte |
 | partitioning | cluster, then search the nearest clusters | <NoteLink to="inverted-file-index">IVF</NoteLink>, inverted multi-index | vector + id | cheap to build and update, GPU-friendly | misses at cell boundaries |
 | compression | encode vectors in a few bytes, compare codes | <NoteLink to="product-quantisation">PQ</NoteLink>, <NoteLink to="optimised-product-quantisation">OPQ</NoteLink>, <NoteLink to="additive-and-residual-quantisation">RQ, AQ, LSQ, QINCo</NoteLink>, <NoteLink to="scalar-quantisation-and-binary-codes">SQ8, binary codes</NoteLink>, <NoteLink to="scann-and-anisotropic-quantisation">anisotropic VQ</NoteLink> | 4 to 64 bytes | billions of vectors in RAM | approximate distances, needs re-ranking |
-| graphs | link each vector to well-chosen neighbours and walk greedily | <NoteLink to="hnsw">HNSW</NoteLink>, NSW, <NoteLink to="graph-based-approximate-nearest-neighbours">NSG, Vamana/DiskANN, NGT</NoteLink> | vector + $2M$ links | best recall per distance computation | memory, slow build, deletions |
+| graphs | link each vector to well-chosen neighbours and walk greedily | <NoteLink to="hnsw">HNSW</NoteLink>, <Gloss name="nsw" />, <NoteLink to="graph-based-approximate-nearest-neighbours">NSG, Vamana/DiskANN, NGT</NoteLink> | vector + $2M$ links | best recall per distance computation | memory, slow build, deletions |
 | trees | split space recursively, search leaves best-first | <NoteLink to="tree-based-approximate-nearest-neighbours">randomised k-d forests, FLANN, Annoy, RP trees</NoteLink> | vector + tree nodes | simple, static files, low dimensions | weak in high dimensions |
 
 The families combine. The most common production index is a partition with compressed codes, the inverted file with
@@ -98,15 +98,15 @@ from a factory string <Cite id="douze2024" />, and ScaNN chains a partition, ani
 | 2004 | p-stable LSH | LSH for Euclidean distance |
 | 2007 | multi-probe LSH | fewer tables by probing nearby buckets |
 | 2008 | random k-d forests, spectral hashing, RP trees | multiple randomised trees; learnt binary codes |
-| 2009 | FLANN | automatic choice of algorithm and parameters |
-| 2011 | product quantisation, IVFADC, ITQ | compressed codes with asymmetric distances; learnt rotation for binary codes |
+| 2009 | <Gloss name="flann" /> | automatic choice of algorithm and parameters |
+| 2011 | product quantisation, <Gloss name="ivfadc" />, <Gloss name="itq" /> | compressed codes with asymmetric distances; learnt rotation for binary codes |
 | 2012 | inverted multi-index | $K^2$ cells from two codebooks |
 | 2013 | OPQ | learnt rotation before PQ |
 | 2014 | NSW, additive quantisation, ALSH | navigable graphs; codes as sums; reductions of maximum inner product search |
 | 2015–17 | PQ fast-scan, <NoteLink to="meta-vector-search-research">polysemous codes</NoteLink>, FAISS | SIMD look-ups; Hamming filtering of PQ codes; billion-scale <Gloss name="gpu" /> search |
 | 2016 | HNSW (journal version 2018) | hierarchical navigable small-world graphs |
 | 2018 | Link and code | graphs over compressed vectors |
-| 2019 | NSG, DiskANN, spreading vectors | monotonic graphs; $\alpha$-pruned graphs on SSD; learnt uniform embeddings |
+| 2019 | <Gloss name="nsg" />, DiskANN, spreading vectors | monotonic graphs; $\alpha$-pruned graphs on SSD; learnt uniform embeddings |
 | 2020 | ScaNN, ann-benchmarks paper | score-aware quantisation; standard benchmark |
 | 2021, 2023 | Big ANN challenges | billion-scale, SSD, filtered and streaming tracks |
 | 2024 | The Faiss library, QINCo, RaBitQ | library design; neural codebooks; binary codes with error bounds |

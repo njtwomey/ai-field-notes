@@ -288,8 +288,8 @@ no further.
   generations get worse. Watch `logps/chosen` and sample outputs.
 - **Copying SFT <Gloss name="learning-rate">learning rates</Gloss>.** Rates suited to supervised fine-tuning are far too
   large for DPO and quickly collapse the policy.
-- **Comparing $\beta$ across losses.** $\beta$ means different things in DPO, IPO, ORPO and SimPO, and in TRL the same
-  argument name carries each meaning. Retune when switching.
+- **Comparing $\beta$ across losses.** $\beta$ means different things in DPO, IPO, ORPO and SimPO, and in
+  <Gloss name="trl" /> the same argument name carries each meaning. Retune when switching.
 - **Length exploitation.** The summed implicit reward rewards length. Compare models with length-controlled metrics and
   consider a length-normalised loss.
 - **Stale reference.** Running DPO from a model other than the one the reference represents breaks the derivation's

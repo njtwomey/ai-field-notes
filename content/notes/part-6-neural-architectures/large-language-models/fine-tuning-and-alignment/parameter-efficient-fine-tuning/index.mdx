@@ -129,7 +129,8 @@ A <NoteLink to="decoder-only-transformers">decoder-only model</NoteLink> gains $
 parameters, about 0.01% of the model. Each rescaling follows a matrix product, and
 $\lvec \odot (\Wmat \xvec) = (\diag(\lvec)\, \Wmat)\, \xvec$, so the vectors can be folded into the weights. Unmerged,
 each sequence in a batch can carry its own task vectors. The T-Few recipe built on IA3 outperformed
-<Gloss name="icl">in-context learning</Gloss> with GPT-3 on the RAFT few-shot benchmark <Cite id="liu2022ia3" />.
+<Gloss name="icl">in-context learning</Gloss> with GPT-3 on the RAFT few-shot benchmark
+<Cite id="liu2022ia3" />.
 
 <Ia3Diagram />
 

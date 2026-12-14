@@ -170,8 +170,9 @@ took their enumerate baseline 159 seconds and Popper four <Cite id="cropper2021p
 
 ## Cost
 
-- **Tests.** Each test proves every example with SLD resolution, under a depth bound for recursive programs. The number
-  of tests is the number of programs neither pruned nor larger than the solution, usually a small fraction of the space.
+- **Tests.** Each test proves every example with <Gloss name="sld-resolution" /> resolution, under a depth bound for
+  recursive programs. The number of tests is the number of programs neither pruned nor larger than the solution, usually
+  a small fraction of the space.
 - **Constraints.** Each failure adds a constant number of constraints, and each constraint is checked against every
   candidate the solver considers. Over a long run the solver's problem grows with the number of failures.
 - **Space size.** The space grows exponentially in the number of body literals and clauses. A larger bound is cheap

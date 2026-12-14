@@ -41,12 +41,14 @@ click-prediction contests at the cost of many more parameters and quadratic time
 pair of fields, a small fraction of the field-aware model's parameters.
 
 **Memorise and generalise.** <NoteLink to="wide-and-deep" /> sums the outputs of a linear model over hand-crossed
-features, which memorises specific co-occurrences, and of a feed-forward network over embeddings, which generalises to
-new combinations. The two parts are trained jointly through one logistic loss <Cite id="cheng2016wide" />.
+features, which memorises specific co-occurrences, and of a feed-forward network over
+embeddings, which generalises to new combinations. The two parts are trained jointly through one logistic loss
+<Cite id="cheng2016wide" />.
 
 **Learn the crosses too.** <NoteLink to="deepfm" /> replaces the hand-built wide part with an FM that shares its
-embeddings with the deep network, so no manual crosses are needed <Cite id="guo2017deepfm" />. The same note covers DCN,
-xDeepFM and DLRM, which build explicit higher-order or dot-product interactions in other ways.
+embeddings with the deep network, so no manual crosses are needed <Cite id="guo2017deepfm" />. The same note covers
+<Gloss name="dcn" />, xDeepFM and <Gloss name="dlrm" />, which build explicit higher-order or dot-product interactions
+in other ways.
 
 ## How the notes fit together
 

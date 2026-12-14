@@ -80,9 +80,9 @@ last block, and scaled the weights of residual layers at initialisation by $1/\s
 <Cite id="touvron2023b" />. Llama 2 added <NoteLink to="multi-query-and-grouped-query-attention">grouped-query
 attention</NoteLink> to its two largest models and doubled the context to 4,096 tokens <Cite id="touvron2023" />. Llama
 3 405B kept the same block at 126 layers of width 16,384, with 8 key-value heads, and was trained on 15.6 trillion
-tokens <Cite id="grattafiori2024" />. DeepSeek-V3 replaced the dense feed-forward layer with a mixture of experts and
-compressed the cached keys and values into a latent vector; each token uses 37 billion of its 671 billion parameters
-<Cite id="deepseek2024" />.
+tokens <Cite id="grattafiori2024" />. DeepSeek-V3 replaced the dense <Gloss name="ffn">feed-forward layer</Gloss> with a
+mixture of experts and compressed the cached keys and values into a latent vector; each token uses 37 billion of its 671
+billion parameters <Cite id="deepseek2024" />.
 
 From 2022 the growth moved from parameters to data. Chinchilla, a 70-billion-parameter model trained on 1.4 trillion
 tokens, outperformed larger models trained on fewer tokens for the same compute <Cite id="hoffmann2022" />, and later

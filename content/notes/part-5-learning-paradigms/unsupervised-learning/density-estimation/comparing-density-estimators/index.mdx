@@ -65,11 +65,11 @@ grows.
 **The five estimators and their rules.** Each rule is a standard data-driven choice; none uses the true density.
 
 1. **Histogram.** Equal-width bins from the corner of $B$, with width $h_j = 2\,\mathrm{IQR}_j\, n^{-1/(d+2)}$ on axis
-   $j$, where $\mathrm{IQR}_j$ is the interquartile range of the sample on that axis and $d$ is the dimension. In one
-   dimension this is the Freedman–Diaconis rule $2\,\mathrm{IQR}\,n^{-1/3}$ <Cite id="freedman1981" />. A bin of
-   volume $v$ that holds $\nu_k$ points gets the height $\hat f = (\nu_k + v/V)/((n + 1)v)$, with $V$ the volume of
-   $B$. This is the density histogram mixed with the uniform density on $B$ at weight $1/(n + 1)$, as if one extra
-   point were spread evenly over the box.
+   $j$, where $\mathrm{IQR}_j$ is the <Gloss name="iqr">interquartile range</Gloss> of the sample on that axis and $d$
+   is the dimension. In one dimension this is the Freedman–Diaconis rule $2\,\mathrm{IQR}\,n^{-1/3}$
+   <Cite id="freedman1981" />. A bin of volume $v$ that holds $\nu_k$ points gets the height
+   $\hat f = (\nu_k + v/V)/((n + 1)v)$, with $V$ the volume of $B$. This is the density histogram mixed with the uniform
+   density on $B$ at weight $1/(n + 1)$, as if one extra point were spread evenly over the box.
 2. **Kernel density estimate.** A Gaussian kernel with covariance $c^2\hat\Sigma$, where $\hat\Sigma$ is the sample
    covariance and $c > 0$ the bandwidth factor; in one dimension the bandwidth is $h = c\,s$ with $s$ the sample
    standard deviation. The factor maximises the leave-one-out log-likelihood $\sum_i \log \hat f_{-i}(x_i)$, where

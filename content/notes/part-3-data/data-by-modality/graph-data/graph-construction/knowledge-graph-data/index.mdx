@@ -16,9 +16,10 @@ import { KnowledgeGraphDataVisualizer } from './KnowledgeGraphDataVisualizer'
 <Definition>
 **Knowledge graph data** organizes multi-relational facts as directed labeled multigraphs structured into
 subject-predicate-object triples $(h, r, t) \in \mathcal{V} \times \mathcal{R} \times \mathcal{V}$. Because knowledge
-graphs operate under the Open-World Assumption—where unobserved triples represent unknown rather than false
-assertions—models require negative sampling during training and filtered ranking metrics during evaluation to prevent
-<NoteLink to="known-dataset-defects">benchmark leakage</NoteLink> and <Gloss name="fn">false-negative</Gloss> penalties.
+graphs operate under the <Gloss name="owa">Open-World Assumption</Gloss>—where unobserved triples represent unknown
+rather than false assertions—models require negative sampling during training and filtered ranking metrics during
+evaluation to prevent <NoteLink to="known-dataset-defects">benchmark leakage</NoteLink> and
+<Gloss name="fn">false-negative</Gloss> penalties.
 </Definition>
 
 Real-world knowledge bases (such as Wikidata, Freebase, WordNet, and Gene Ontology) capture human knowledge across
@@ -67,7 +68,7 @@ $f(h, r, t) \in \mathbb{R}$ that assigns high scores to true facts:
 ## Inverse-relation leakage
 
 A pervasive failure mode in historical knowledge <NoteLink to="graph-benchmark-datasets">graph benchmarks</NoteLink>
-(such as FB15k and WN18) was **inverse-relation test set leakage** <Cite id="dettmers2018conve" />.
+(such as FB15k and <Gloss name="wn18" />) was **inverse-relation test set leakage** <Cite id="dettmers2018conve" />.
 
 Many relations naturally possess semantic inverses:
 - `hypernym` $\leftrightarrow$ `hyponym`
@@ -150,8 +151,8 @@ biographical or scientific relationships), link prediction evaluation must accou
 ## Pitfalls
 
 1. **Benchmarking on Unfiltered Datasets**: Evaluating models on legacy FB15k or WN18 gives completely misleading
-   performance comparisons due to inverse relation leakage. Always benchmark on FB15k-237, WN18RR, or YAGO3-10
-   <Cite id="dettmers2018conve" />.
+   performance comparisons due to inverse relation leakage. Always benchmark on FB15k-237, WN18RR, or
+   <Gloss name="yago">YAGO3-10</Gloss> <Cite id="dettmers2018conve" />.
 2. **Ignoring Filtered Metric Protocols**: Reporting raw MRR or raw Hits@10 instead of filtered metrics severely
    underestimates performance on 1-to-N and N-to-M relations where models correctly rank un-annotated true facts at top
    positions.

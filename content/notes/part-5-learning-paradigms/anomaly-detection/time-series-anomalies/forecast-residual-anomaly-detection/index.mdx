@@ -136,9 +136,10 @@ log density falls below a threshold. Quantile forecasts give asymmetric bands fo
 A seasonal decomposition gives a residual without a forecasting model. The seasonal hybrid extreme studentised deviate
 test (S-H-ESD) of Hochenbaum, Vallis and Kejariwal removes the seasonal component found by STL decomposition and the
 median of the series, then applies Rosner's generalised extreme studentised deviate test to the remainder with the
-median and the median absolute deviation in place of the mean and standard deviation <Cite id="hochenbaum2017" />
-<Cite id="rosner1983" />. It is an offline method: the decomposition uses the whole window, including values after each
-candidate anomaly. See <NoteLink to="time-series-decomposition" /> and <NoteLink to="grubbs-test" />.
+median and the <Gloss name="mad">median absolute deviation</Gloss> in place of the mean and standard deviation
+<Cite id="hochenbaum2017" /> <Cite id="rosner1983" />. It is an offline method: the decomposition uses the whole window,
+including values after each candidate anomaly. See <NoteLink to="time-series-decomposition" /> and
+<NoteLink to="grubbs-test" />.
 
 ## Practice
 

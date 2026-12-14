@@ -29,9 +29,9 @@ A **linear recurrence** updates a state by $\hvec_t = \Amat(\xvec_t)\hvec_{t-1} 
 matrix $\Amat(\xvec_t)$ and an input $\bvec(\xvec_t)$ computed from the current token only. Its **expressiveness** is
 the set of functions of the input sequence that a fixed number of such layers, with nonlinear layers between them and
 finite-precision numbers, can compute at every sequence length. Layers whose transitions are diagonal with entries in
-$[0, 1]$, as in <Gloss name="mamba" />, <Gloss name="gla">gated linear attention</Gloss> and RG-LRU, cannot compute the
-parity of a bit string at arbitrary length <Cite id="grazzi2024" /> <Cite id="sarrof2024" />, and stacks of them, like
-transformers, cannot compose permutations of five objects unless $\mathrm{TC}^0 = \mathrm{NC}^1$
+$[0, 1]$, as in <Gloss name="mamba" />, <Gloss name="gla">gated linear attention</Gloss> and <Gloss name="rg-lru" />,
+cannot compute the parity of a bit string at arbitrary length <Cite id="grazzi2024" /> <Cite id="sarrof2024" />, and
+stacks of them, like transformers, cannot compose permutations of five objects unless $\mathrm{TC}^0 = \mathrm{NC}^1$
 <Cite id="merrill2024illusion" />. Transitions with negative or complex eigenvalues, or non-diagonal transitions that
 depend on the input, remove these limits.
 </Definition>
@@ -153,7 +153,7 @@ its authors prove that it recognises all regular languages <Cite id="peng2025rwk
 | ---------------------------------- | ------------------------------ | --------------------- | ------------------------------ |
 | diagonal, entries in $[0, 1]$      | Mamba, GLA, RG-LRU, RetNet     | $d$ products          | star-free languages, no parity |
 | diagonal, entries in $[-1, 1]$     | widened Mamba                  | $d$ products          | parity; no permutations        |
-| identity minus rank 1, from token  | DeltaNet, Gated DeltaNet       | chunked WY form       | with $[-1, 1]$: parity, swaps  |
+| identity minus rank 1, from token  | DeltaNet, Gated DeltaNet       | chunked <Gloss name="wy-representation" /> form       | with $[-1, 1]$: parity, swaps  |
 | identity minus rank $n_h$          | DeltaProduct, RWKV-7           | chunked, $n_h$ times  | more groups as $n_h$ grows     |
 | dense, from token                  | input-dependent S4 (IDS4)      | $d^3$ products        | any group of $d \times d$ matrices |
 | nonlinear                          | <Gloss name="lstm" />, <Gloss name="gru" />                      | no scan; sequential   | any finite automaton           |

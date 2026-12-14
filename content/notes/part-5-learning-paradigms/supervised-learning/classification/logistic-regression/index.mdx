@@ -320,9 +320,9 @@ statistical error, which shrinks as $n$ grows. When $n$ is large, a few passes o
 fraction of the cost of optimising to machine precision <Cite id="bottou2010" />.
 
 Averaging the SGD iterates reduces the final noise without a smaller step <Cite id="polyak1992" />.
-<NoteLink to="variance-reduction">Variance-reduced methods</NoteLink> such as the stochastic average gradient (SAG) and
-its variant SAGA store one gradient per example and recover geometric convergence on a finite training set
-<Cite id="schmidt2017" /> <Cite id="defazio2014" />.
+<NoteLink to="variance-reduction">Variance-reduced methods</NoteLink> such as the <Gloss name="sag">stochastic average
+gradient (SAG)</Gloss> and its variant <Gloss name="saga" /> store one gradient per example and recover geometric
+convergence on a finite training set <Cite id="schmidt2017" /> <Cite id="defazio2014" />.
 
 <SolverRace />
 

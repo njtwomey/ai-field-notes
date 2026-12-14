@@ -16,8 +16,9 @@ import { DataRightsUnlearningVisualizer } from './DataRightsUnlearningVisualizer
 <Definition>
 **Data rights** govern the legal authorities, contractual licences, and individual prerogatives under which training
 data can be collected, processed, and retained. When individuals invoke rights of erasure—such as Article 17 of the
-General Data Protection Regulation (GDPR) or algorithmic disgorgement orders—organizations must remove target data
-points from databases and eliminate their statistical influence from deployed machine learning model weights $\theta$.
+<Gloss name="gdpr">General Data Protection Regulation (GDPR)</Gloss> or algorithmic disgorgement orders—organizations
+must remove target data points from databases and eliminate their statistical influence from deployed machine learning
+model weights $\theta$.
 </Definition>
 
 Machine learning models act as lossy, parametric representations of their training corpora. Consequently, removing a
@@ -31,8 +32,8 @@ algorithmic erasure.
 ## Lawful basis and licences
 
 Training machine learning models on human-generated or proprietary data requires a valid legal basis under data
-protection statutes (such as GDPR Art. 6 or the California Consumer Privacy Act / CPRA) and compliance with underlying
-intellectual property licences:
+protection statutes (such as GDPR Art. 6 or the <Gloss name="ccpa">California Consumer Privacy Act</Gloss> /
+<Gloss name="cpra" />) and compliance with underlying intellectual property licences:
 
 1. **Lawful bases for processing:**
    - **Consent (Art. 6(1)(a)):** Explicit, informed authorization from the data subject. Crucially, consent may be
@@ -85,10 +86,10 @@ complete deletion of their personal records. In machine learning, this creates t
    against companies (e.g., Cambridge Analytica, Everalbum, Kurbo/Weight Watchers), compelling them to destroy not only
    illicitly gathered data, but also all machine learning models and algorithms trained on that data.
 3. **Membership leakage:** If a model memorizes sensitive points, an adversary can execute
-   <NoteLink to="membership-inference">Membership Inference Attacks</NoteLink> (MIAs) to verify whether target record
-   $(x_i, y_i)$ was included in the training set $D_{\text{train}}$. Merely deleting the record from the database while
-   keeping $\theta$ intact leaves the subject vulnerable to membership extraction, failing substantive privacy
-   protection.
+   <NoteLink to="membership-inference">Membership Inference Attacks</NoteLink> (MIAs) to verify
+   whether target record $(x_i, y_i)$ was included in the training set $D_{\text{train}}$. Merely deleting the record
+   from the database while keeping $\theta$ intact leaves the subject vulnerable to membership extraction, failing
+   substantive privacy protection.
 
 ## Machine unlearning
 

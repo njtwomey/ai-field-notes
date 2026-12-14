@@ -235,7 +235,8 @@ deterministic, but tolerates fewer outliers and suffers bias from leverage point
   as two lines or several planes, need sequential RANSAC (fit, remove the inliers, repeat) or a voting method such as
   the <NoteLink to="hough-transform">Hough transform</NoteLink>.
 - **A threshold in the wrong units.** $T$ is an absolute residual. Rescaling $y$ without rescaling $T$ changes the fit.
-  Estimate the noise level first, for example by the median absolute deviation of the residuals of a robust fit.
+  Estimate the noise level first, for example by the <Gloss name="mad">median absolute deviation</Gloss> of the
+  residuals of a robust fit.
 - **Degenerate samples.** Two points with nearly equal $x$ define an unstable line, and in geometry a sample of
   collinear points defines no homography. Implementations reject such samples before scoring them.
 - **Random answers.** Two runs with different seeds can return different consensus sets when two structures are nearly

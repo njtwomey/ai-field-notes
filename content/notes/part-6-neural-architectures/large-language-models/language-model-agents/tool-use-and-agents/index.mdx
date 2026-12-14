@@ -75,10 +75,10 @@ Answer: Alien was released first.
 ```
 
 The thoughts play the role of a <NoteLink to="chain-of-thought">chain of thought</NoteLink>, but they are grounded by
-observations between steps. On the HotpotQA and FEVER <Gloss name="qa">question-answering</Gloss> and fact-verification
-tasks, with a simple Wikipedia search API, ReAct reduced the hallucination and error propagation seen in
-chain-of-thought reasoning alone. On the interactive ALFWorld and WebShop tasks, prompted with one or two examples, it
-exceeded imitation and <Gloss name="rl">reinforcement learning</Gloss> baselines by 34 and 10 percentage points of
+observations between steps. On the HotpotQA and <Gloss name="fever" /> <Gloss name="qa">question-answering</Gloss> and
+fact-verification tasks, with a simple Wikipedia search API, ReAct reduced the hallucination and error propagation seen
+in chain-of-thought reasoning alone. On the interactive ALFWorld and WebShop tasks, prompted with one or two examples,
+it exceeded imitation and <Gloss name="rl">reinforcement learning</Gloss> baselines by 34 and 10 percentage points of
 absolute success rate <Cite id="yao2023" />.
 
 Agents built today keep the ReAct loop but not its text format. The model writes native tool calls, and its reasoning

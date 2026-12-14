@@ -145,8 +145,8 @@ Histogram-based boosters train each model in seconds on hundreds of thousands of
 ## Pitfalls
 
 - **In-sample bands are too narrow.** A training point always shares its leaves with itself, so forest quantiles
-  evaluated on the training inputs cover their own targets too often. Evaluate on held-out data or with out-of-bag
-  weights.
+  evaluated on the training inputs cover their own targets too often. Evaluate on held-out data or with
+  <Gloss name="oob">out-of-bag</Gloss> weights.
 - **Leaf size sets the resolution.** With one point per leaf, each tree contributes a single target, and quantiles come
   from at most $B$ values that are themselves noisy. Use a minimum leaf size of about 5 to 20.
 - **No coverage guarantee.** Neither method promises that a 90% band covers 90% of new points. Calibrate the band on

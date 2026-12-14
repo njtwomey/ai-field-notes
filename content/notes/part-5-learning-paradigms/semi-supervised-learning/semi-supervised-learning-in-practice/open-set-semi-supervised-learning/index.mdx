@@ -85,8 +85,9 @@ point. The scores come from out-of-distribution detection.
 - **Uncertainty-aware distillation.** UASD of Chen, Zhu, Li and Gong builds soft targets for the unlabelled points
   from the network's own predictions accumulated during training, and drops points whose targets are not confident,
   which limits how far errors on outliers propagate <Cite id="chen2020uasd" />.
-- **Learned weights.** DS3L learns a weight for every unlabelled point by bi-level optimisation, so that training on
-  the weighted points lowers the labelled loss; points that hurt get weight near zero <Cite id="guo2020safe" />.
+- **Learned weights.** <Gloss name="ds3l" /> learns a weight for every unlabelled point by bi-level optimisation, so
+  that training on the weighted points lowers the labelled loss; points that hurt get weight near zero
+  <Cite id="guo2020safe" />.
 
 ### What a filter costs
 

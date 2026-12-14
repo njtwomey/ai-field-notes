@@ -128,11 +128,11 @@ complex part and the heads are simple.
 
 ## Balancing tasks
 
-The tasks' losses can differ in scale by orders of magnitude, and their gradients on the shared parameters can point
-in conflicting directions, so the weights $\lambda_t$ and the way gradients are combined matter. Uncertainty weighting
+The tasks' losses can differ in scale by orders of magnitude, and their gradients on the shared parameters can point in
+conflicting directions, so the weights $\lambda_t$ and the way gradients are combined matter. Uncertainty weighting
 learns each weight as an inverse noise variance <Cite id="kendall2018" />, and PCGrad projects each task's gradient off
-any other it conflicts with <Cite id="yu2020pcgrad" />. These methods, MGDA and the evidence that a well-tuned
-unweighted sum is hard to beat are in <NoteLink to="gradient-conflict-in-multi-task-learning" />.
+any other it conflicts with <Cite id="yu2020pcgrad" />. These methods, <Gloss name="mgda" /> and the evidence that a
+well-tuned unweighted sum is hard to beat are in <NoteLink to="gradient-conflict-in-multi-task-learning" />.
 
 ## Which tasks to learn together
 
