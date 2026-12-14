@@ -117,8 +117,8 @@ export function FlatteningCloud() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x', limits: [-BOX, BOX] },
-          y: { label: which === 'y' ? 'y' : 'z (along the spin axis)', limits: [-BOX, BOX] },
+          x: { label: '$x$', limits: [-BOX, BOX] },
+          y: { label: which === 'y' ? '$y$' : '$z$ (along the spin axis)', limits: [-BOX, BOX] },
         },
       ),
     [p, opacity, tk],
@@ -131,16 +131,16 @@ export function FlatteningCloud() {
       if (r && f) {
         layers.push(
           lines([
-            { name: 'E (whole run)', x: r.t, y: r.energy, colour: tk.muted },
-            { name: 'E', x: r.t.slice(0, k + 1), y: r.energy.slice(0, k + 1), colour: tk.tab1, opacity },
+            { name: '$E$ (whole run)', x: r.t, y: r.energy, colour: tk.muted },
+            { name: '$E$', x: r.t.slice(0, k + 1), y: r.energy.slice(0, k + 1), colour: tk.tab1, opacity },
           ]),
           points([{ name: 'now', x: [f.time], y: [f.energy], colour: tk.fg }]),
         )
       }
       return cartesian(layers, {
         figure: fig,
-        x: { label: 't', limits: [0, tEnd] },
-        y: { label: 'energy per particle E', limits: eRange },
+        x: { label: '$t$', limits: [0, tEnd] },
+        y: { label: 'energy per particle $E$', limits: eRange },
       })
     },
     [r, f, k, tEnd, eRange, opacity, tk],
@@ -151,17 +151,17 @@ export function FlatteningCloud() {
       if (r && f) {
         layers.push(
           lines([
-            { name: 'c/a (whole run)', x: r.t, y: r.axis, colour: tk.muted },
-            { name: '|L| / |L₀| (whole run)', x: r.t, y: r.lRatio, colour: tk.muted },
-            { name: 'axis ratio c/a', x: r.t.slice(0, k + 1), y: r.axis.slice(0, k + 1), colour: tk.tab2 },
-            { name: '|L| / |L₀|', x: r.t.slice(0, k + 1), y: r.lRatio.slice(0, k + 1), colour: tk.tab0 },
+            { name: '$c/a$ (whole run)', x: r.t, y: r.axis, colour: tk.muted },
+            { name: '$|L| / |L_0|$ (whole run)', x: r.t, y: r.lRatio, colour: tk.muted },
+            { name: 'axis ratio $c/a$', x: r.t.slice(0, k + 1), y: r.axis.slice(0, k + 1), colour: tk.tab2 },
+            { name: '$|L| / |L_0|$', x: r.t.slice(0, k + 1), y: r.lRatio.slice(0, k + 1), colour: tk.tab0 },
           ]),
           points([{ name: 'now', x: [f.time, f.time], y: [f.axisRatio, r.lRatio[k]], colour: tk.fg }]),
         )
       }
       return cartesian(layers, {
         figure: fig,
-        x: { label: 't', limits: [0, tEnd] },
+        x: { label: '$t$', limits: [0, tEnd] },
         y: { label: 'ratio', limits: [0, 1.1] },
       })
     },
@@ -172,20 +172,24 @@ export function FlatteningCloud() {
     <FigureFrame
       readouts={[
         {
-          label: 'energy per particle E',
+          label: 'energy per particle $E$',
           value: fmt(f?.energy),
           group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…',
         },
-        { label: 'axis ratio c/a', value: fmt(f?.axisRatio), group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…' },
+        {
+          label: 'axis ratio $c/a$',
+          value: fmt(f?.axisRatio),
+          group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…',
+        },
         {
           label: 'rms radius in the plane',
           value: fmt(f?.radius),
           group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…',
         },
         { label: 'rms height', value: fmt(f?.height), group: f ? `at t = ${f.time.toFixed(2)}` : 'computing…' },
-        { label: '|L| per particle', value: fmt(f ? norm(f.angularMomentum) : undefined), group: 'angular momentum' },
+        { label: '$|L|$ per particle', value: fmt(f ? norm(f.angularMomentum) : undefined), group: 'angular momentum' },
         {
-          label: 'relative change in |L| since t = 0',
+          label: 'relative change in $|L|$ since $t = 0$',
           value: fmt(r ? r.lRatio[k] - 1 : undefined),
           group: 'angular momentum',
         },
@@ -199,7 +203,7 @@ export function FlatteningCloud() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="initial spin s (fraction of circular speed)"
+              label="initial spin $s$ (fraction of circular speed)"
               value={values.spin}
               onChange={(v) => set({ spin: v })}
               min={0}
@@ -207,7 +211,7 @@ export function FlatteningCloud() {
               step={0.05}
             />
             <NumberField
-              label="drag rate γ per pair"
+              label="drag rate $\gamma$ per pair"
               value={values.dissipation}
               onChange={(v) => set({ dissipation: v })}
               min={0}
@@ -215,7 +219,7 @@ export function FlatteningCloud() {
               step={0.05}
             />
             <NumberField
-              label="particles n"
+              label="particles $n$"
               value={values.n}
               onChange={(v) => set({ n: v })}
               min={50}
@@ -233,7 +237,7 @@ export function FlatteningCloud() {
               ladder={[400, 800, 1600]}
             />
             <NumberField
-              label="step size h"
+              label="step size $h$"
               value={values.stepSize}
               onChange={(v) => set({ stepSize: v })}
               min={0.001}
@@ -262,17 +266,7 @@ export function FlatteningCloud() {
           </div>
         </div>
       }
-      caption={
-        <>
-          {values.n} test particles around a central mass (G = M = 1, softening 0.2) start in a shell between radii 0.5
-          and 1.5, rotating about z at s times the circular speed, with random velocities of 0.3 times it. Each
-          neighbour pair feels a drag along the line joining the two, at rate γ. Play to watch the vertical motion die
-          first: the edge-on view (top right) thins to a sheet while the top view (top left) stays round. Bottom left:
-          the energy per particle falls. Bottom right: the axis ratio c/a falls towards 0 and |L|/|L₀| stays at 1. The
-          drag&apos;s net torque is zero to rounding; the small change in |L| is the RK4 truncation error, which falls
-          as h⁴. Set s = 0 for the control: the ball shrinks into the centre. Set γ = 0 and nothing settles.
-        </>
-      }
+      caption={`${values.n} test particles around a central mass ($G = M = 1$, softening 0.2) start in a shell between radii 0.5 and 1.5, rotating about $z$ at $s$ times the circular speed, with random velocities of 0.3 times it. Each neighbour pair feels a drag along the line joining the two, at rate $\\gamma$. Play to watch the vertical motion die first: the edge-on view (top right) thins to a sheet while the top view (top left) stays round. Bottom left: the energy per particle falls. Bottom right: the axis ratio $c/a$ falls towards 0 and $|L|/|L_0|$ stays at 1. The drag's net torque is zero to rounding; the small change in $|L|$ is the RK4 truncation error, which falls as $h^4$. Set $s = 0$ for the control: the ball shrinks into the centre. Set $\\gamma = 0$ and nothing settles.`}
     >
       <div className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2">

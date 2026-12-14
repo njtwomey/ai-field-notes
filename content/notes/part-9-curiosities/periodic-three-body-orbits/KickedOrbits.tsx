@@ -97,8 +97,8 @@ export function KickedOrbits() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x', limits: [-1.6, 1.6] },
-          y: { label: 'y', limits: [-1.2, 1.2] },
+          x: { label: '$x$', limits: [-1.6, 1.6] },
+          y: { label: '$y$', limits: [-1.2, 1.2] },
         },
       )
     },
@@ -128,7 +128,7 @@ export function KickedOrbits() {
       width="fill"
       height="auto"
       playback={playback}
-      caption="Three equal masses (G = 1) on one of three periodic solutions, integrated by leapfrog after body 1's x-velocity is changed by δ. Left: the unperturbed orbit over one period (grey, dashed) and the last three periods of the kicked bodies. Right, on a log scale: how far the kicked triangle's shape (its three side lengths) is from every shape the unperturbed orbit passes through (ink), and the relative energy error (grey). The figure-eight's shape error stays at the size of the kick. Lagrange's triangle and Euler's line amplify any kick, even the rounding error at δ = 0 for the triangle, until the bodies fly apart; the leapfrog's fixed step then fails in the close encounters, which shows as a jump in the energy error. Drag the time line on the right to scrub."
+      caption="Three equal masses ($G = 1$) on one of three periodic solutions, integrated by leapfrog after body 1's $x$-velocity is changed by $\delta$. Left: the unperturbed orbit over one period (grey, dashed) and the last three periods of the kicked bodies. Right, on a log scale: how far the kicked triangle's shape (its three side lengths) is from every shape the unperturbed orbit passes through (ink), and the relative energy error (grey, dashed). The figure-eight's shape distance stays bounded, about $10^{-2}$ at the opening $\delta = 10^{-3}$. Lagrange's triangle and Euler's line amplify any kick, even the rounding error at $\delta = 0$ for the triangle, until the bodies fly apart; the leapfrog's fixed step then fails in the close encounters, which shows as a jump in the energy error. Drag the time line on the right to scrub."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -139,7 +139,7 @@ export function KickedOrbits() {
               onChange={(v) => set({ orbit: v })}
             />
             <NumberField
-              label="kick δ to the x-velocity of body 1"
+              label="kick $\delta$ to the $x$-velocity of body 1"
               value={kick}
               onChange={(v) => set({ kick: v })}
               min={0}
@@ -178,8 +178,8 @@ export function KickedOrbits() {
         { label: 'time (periods)', value: formatNumber(run.periods[k]) },
         { label: 'shape distance now', value: fmtE(run.shapeDistance[k]) },
         { label: 'largest shape distance so far', value: fmtE(worst) },
-        { label: 'energy error |E/E₀ − 1|', value: fmtE(run.energyError[k]) },
-        { label: 'angular momentum L', value: formatNumber(run.angularMomentum) },
+        { label: 'energy error $|E/E_0 - 1|$', value: fmtE(run.energyError[k]) },
+        { label: 'angular momentum $L$', value: formatNumber(run.angularMomentum) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">

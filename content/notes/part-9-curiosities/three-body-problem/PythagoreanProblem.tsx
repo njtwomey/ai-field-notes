@@ -179,8 +179,8 @@ export function PythagoreanProblem() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x', limits: [-5, 5] },
-        y: { label: 'y', limits: [-5, 5] },
+        x: { label: '$x$', limits: [-5, 5] },
+        y: { label: '$y$', limits: [-5, 5] },
       })
     },
     [run, view, step, opacity, tk],
@@ -209,7 +209,7 @@ export function PythagoreanProblem() {
         ],
         {
           figure: fig,
-          x: { label: 'time t', limits: [0, tEnd] },
+          x: { label: 'time $t$', limits: [0, tEnd] },
           y: { label: 'size (log scale)', scale: 'log', limits: [1e-14, 1e2] },
         },
       ),
@@ -224,16 +224,16 @@ export function PythagoreanProblem() {
 
   return (
     <FigureFrame
-      title="Burrau's Pythagorean problem and two copies 10⁻⁶ apart"
+      title="Burrau's Pythagorean problem and two copies $10^{-6}$ apart"
       width="fill"
       height="auto"
       playback={playback}
-      caption={`Masses 3, 4 and 5 start at rest on a 3-4-5 triangle (G = 1). Solid lines are copy A; dashed lines are copy B, identical except that mass 3 starts δ further along x. Both are integrated as one system by the Dormand–Prince 5(4) method, so they share every step. Right, on a log scale: the distance between the copies (ink) and the relative energy error of copy A (grey). The distance jumps at each close encounter and reaches the size of the system near t = 57; the energy error stays near the tolerance. At step 0, drag a body to change its start. Drag the time line on the right to scrub. Zoom out on the left to follow the ejection.${run?.failure ? ` The run ${run.failure}.` : ''}`}
+      caption={`Masses 3, 4 and 5 start at rest on a 3-4-5 triangle ($G = 1$). Solid lines are copy A; dashed lines are copy B, identical except that mass 3 starts $\\delta$ further along $x$. Both are integrated as one system by the Dormand–Prince 5(4) method, so they share every step. Right, on a log scale: the distance between the copies (ink) and the relative energy error of copy A (grey, dashed). The distance jumps at each close encounter and reaches the size of the system near $t = 57$; at the opening settings the energy error stays below $2 \\times 10^{-7}$. At step 0, drag a body to change its start. Drag the time line on the right to scrub.${run?.failure ? ` The run ${run.failure}.` : ''}`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="end time t"
+              label="end time $t$"
               value={tEnd}
               onChange={(v) => set({ tEnd: v })}
               min={1}
@@ -250,7 +250,7 @@ export function PythagoreanProblem() {
               ladder={[1e-6, 1e-8, 1e-10, 1e-11, 1e-12]}
             />
             <NumberField
-              label="offset δ of copy B"
+              label="offset $\delta$ of copy B"
               value={delta}
               onChange={(v) => set({ delta: v })}
               min={1e-15}
@@ -259,7 +259,7 @@ export function PythagoreanProblem() {
               ladder={[1e-9, 1e-6, 1e-3]}
             />
             <NumberField
-              label="softening length ε"
+              label="softening length $\varepsilon$"
               value={softening}
               onChange={(v) => set({ softening: v })}
               min={0}
@@ -277,8 +277,8 @@ export function PythagoreanProblem() {
         </div>
       }
       readouts={[
-        { label: 'time t', value: now.toFixed(2) },
-        { label: 'energy error |E/E₀ − 1| now', value: run ? fmtE(run.energyError[step]) : '—' },
+        { label: 'time $t$', value: now.toFixed(2) },
+        { label: 'energy error $|E/E_0 - 1|$ now', value: run ? fmtE(run.energyError[step]) : '—' },
         { label: 'largest energy error so far', value: run ? fmtE(worstE) : '—' },
         { label: 'distance between copies', value: run ? fmtE(run.separation[step]) : '—' },
         {

@@ -89,8 +89,6 @@ const SETUPS: Record<SetupKey, Setup> = {
   },
 }
 
-const SUBSCRIPT = ['₁', '₂', '₃', '₄']
-
 const SETUP_OPTIONS = (Object.keys(SETUPS) as SetupKey[]).map((k) => ({ value: k, label: SETUPS[k].label }))
 
 /** What each start remembers of its own settings: its vortices (start and strength), duration and frame. */
@@ -267,7 +265,7 @@ export function PointVortices() {
         )
       }
       const pathCurves: Curve[] = paths.map((p, i) => ({
-        name: vortices[i].kappa >= 0 ? 'path, Γ > 0' : 'path, Γ < 0',
+        name: vortices[i].kappa >= 0 ? 'path, $\\Gamma > 0$' : 'path, $\\Gamma < 0$',
         x: p.x.slice(0, at + 1),
         y: p.y.slice(0, at + 1),
         colour: vortices[i].kappa >= 0 ? tk.tab0 : tk.tab1,
@@ -277,8 +275,8 @@ export function PointVortices() {
       const up = vortices.map((_, i) => i).filter((i) => vortices[i].kappa >= 0)
       const down = vortices.map((_, i) => i).filter((i) => vortices[i].kappa < 0)
       const sets = [
-        { idx: up, name: 'Γ > 0 (counter-clockwise)', colour: tk.tab0 },
-        { idx: down, name: 'Γ < 0 (clockwise)', colour: tk.tab1 },
+        { idx: up, name: '$\\Gamma > 0$ (counter-clockwise)', colour: tk.tab0 },
+        { idx: down, name: '$\\Gamma < 0$ (clockwise)', colour: tk.tab1 },
       ].filter((s) => s.idx.length > 0)
       layers.push(
         points(
@@ -307,8 +305,8 @@ export function PointVortices() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: follow ? 'x − x̄(t) + x̄(0)' : 'x', limits: setup.box.x },
-        y: { label: 'y', limits: setup.box.y },
+        x: { label: follow ? '$x - \\bar{x}(t) + \\bar{x}(0)$' : '$x$', limits: setup.box.x },
+        y: { label: '$y$', limits: setup.box.y },
       })
     },
     [values.tracers, tracers, tracersStale, paths, vortices, at, now.x, now.y, follow, setup, tk],
@@ -319,12 +317,12 @@ export function PointVortices() {
   return (
     <FigureFrame
       readouts={[
-        { label: 't', value: fmt(main.times[at]), group: 'now' },
+        { label: '$t$', value: fmt(main.times[at]), group: 'now' },
         { label: 'twin separation', value: separation.toExponential(1), group: 'now' },
-        { label: 'H/2π', value: `${fmt(current.energy)} (start ${fmt(start.energy)})`, group: 'conserved' },
-        { label: 'impulse (Q, P)/2π', value: `(${fmt(current.qx)}, ${fmt(current.py)})`, group: 'conserved' },
+        { label: '$H/2\\pi$', value: `${fmt(current.energy)} (start ${fmt(start.energy)})`, group: 'conserved' },
+        { label: 'impulse $(Q, P)/2\\pi$', value: `(${fmt(current.qx)}, ${fmt(current.py)})`, group: 'conserved' },
         {
-          label: 'angular impulse I/2π',
+          label: 'angular impulse $I/2\\pi$',
           value: `${fmt(current.angular)} (start ${fmt(start.angular)})`,
           group: 'conserved',
         },
@@ -342,7 +340,7 @@ export function PointVortices() {
               {vortices.map((v, i) => (
                 <NumberField
                   key={`${key}-k${i}`}
-                  label={`Γ${SUBSCRIPT[i]}/2π`}
+                  label={`$\\Gamma_${i + 1}/2\\pi$`}
                   value={v.kappa}
                   onChange={(k) => setCase({ vortices: vortices.map((w, j) => (j === i ? { ...w, kappa: k } : w)) })}
                   min={-2}
@@ -351,7 +349,7 @@ export function PointVortices() {
                 />
               ))}
               <NumberField
-                label="duration t"
+                label="duration $t$"
                 value={duration}
                 onChange={(d) => setCase({ duration: d })}
                 min={0.01}
@@ -363,7 +361,7 @@ export function PointVortices() {
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="2 · RK4 step Δt"
+              label="2 · RK4 step $\Delta t$"
               value={dt}
               onChange={(v) => set({ dt: v })}
               min={0.0005}
@@ -378,7 +376,7 @@ export function PointVortices() {
           </div>
         </div>
       }
-      caption="Drag the numbered handles to move each vortex's starting point, and set each strength Γ/2π with its slider (positive turns counter-clockwise). Play the time. An opposite pair translates; a like pair rotates about its centre of vorticity; two coaxial pairs leapfrog; three vortices move regularly while the tracers between them mix; four vortices move chaotically. The twin run starts with vortex 1 moved by 10⁻⁶: its separation grows about linearly in time for two or three vortices and exponentially for four. Grey dots are passive tracers carried by the flow, recomputed when a drag ends. H, (Q, P) and I stay at their starting values up to the integration error."
+      caption="Drag the numbered handles to move each vortex's starting point, and set each strength $\Gamma/2\pi$ with its slider (positive turns counter-clockwise). Play the time. An opposite pair translates; a like pair rotates about its centre of vorticity; two coaxial pairs leapfrog; three vortices move regularly while the tracers between them mix; four vortices move chaotically. The twin run starts with vortex 1 moved by $10^{-6}$: its separation grows about linearly in time for two or three vortices and exponentially for four. Grey dots are passive tracers carried by the flow, recomputed when a drag ends. $H$, $(Q, P)$ and $I$ stay at their starting values up to the integration error."
     >
       <div className="flex flex-col gap-3">
         <ResponsiveChart

@@ -71,8 +71,8 @@ export function PhaseArea() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'angle q', limits: [-Math.PI, Math.PI] },
-          y: { label: 'momentum p', limits: [-2.6, 2.6] },
+          x: { label: 'angle $q$', limits: [-Math.PI, Math.PI] },
+          y: { label: 'momentum $p$', limits: [-2.6, 2.6] },
         },
       ),
     [levels, current, tk],
@@ -88,7 +88,7 @@ export function PhaseArea() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="step size h"
+              label="step size $h$"
               value={h}
               onChange={(v) => set({ h: v })}
               min={0.001}
@@ -115,7 +115,7 @@ export function PhaseArea() {
         label: `area / initial area, ${r.name}`,
         value: (polygonArea(r.set) / area0).toFixed(4),
       }))}
-      caption="A disc of 800 starting states of the pendulum H = p²/2 − cos q, each moved by the same integrator with step h. Drag the disc's amber centre to start elsewhere; play to take the steps. The grey curves are levels of the exact energy. Explicit Euler stretches the set's area by about 1 + h² cos q per step, so the set grows where cos q > 0. Leapfrog keeps the area exactly; the set shears into a thin arc but its area stays that of the disc. RK4 changes the area by a tiny amount per step, because it is not symplectic. The readouts compute each area from the polygon through the 800 points, which loses a little when the arc becomes very thin."
+      caption="A disc of 800 starting states of the pendulum $H = p^2/2 - \cos q$, each moved by the same integrator with step $h$. Drag the disc's amber centre to start elsewhere; play to take the steps. The grey curves are levels of the exact energy. Explicit Euler stretches the set's area by about $1 + h^2 \cos q$ per step, so the set grows where $\cos q > 0$. Leapfrog keeps the area exactly; the set shears into a thin arc but its area stays that of the disc. RK4 changes the area by a tiny amount per step, because it is not symplectic. The readouts compute each area from the polygon through the 800 points, which loses a little when the arc becomes very thin."
     >
       <ResponsiveChart
         aspect={1.2}

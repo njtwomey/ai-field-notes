@@ -121,8 +121,8 @@ export function EnergyDrift() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x', limits: [-2, 2] },
-        y: { label: 'y', limits: [-2, 2] },
+        x: { label: '$x$', limits: [-2, 2] },
+        y: { label: '$y$', limits: [-2, 2] },
       })
     },
     [ellipse, drawn, tk],
@@ -143,9 +143,9 @@ export function EnergyDrift() {
         ],
         {
           figure: fig,
-          x: { label: 'time t (periods)', limits: [0, Math.max(1, done)], format: (v) => fmt(v) },
+          x: { label: 'time $t$ (periods)', limits: [0, Math.max(1, done)], format: (v) => fmt(v) },
           y: {
-            label: logScale ? '|H − H₀|' : 'H − H₀',
+            label: logScale ? '$|H - H_0|$' : '$H - H_0$',
             limits: eRange,
             ...(logScale ? { scale: 'log' as const } : {}),
           },
@@ -159,7 +159,7 @@ export function EnergyDrift() {
       readouts={[
         ...drawn
           .map((d) => ({
-            label: `${d.name}: H − H₀, h − h₀, ω`,
+            label: `${d.name}: $H - H_0$, $h - h_0$, $\\omega$`,
             value: `${fmt(d.dE)}, ${fmt(d.dL)}, ${fmt(d.omega)}°`,
           }))
           .map((r) => ({ ...r, group: `after ${k} periods` })),
@@ -178,7 +178,7 @@ export function EnergyDrift() {
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="eccentricity e"
+              label="eccentricity $e$"
               value={ecc}
               onChange={(v) => set({ ecc: v })}
               min={0}
@@ -186,7 +186,7 @@ export function EnergyDrift() {
               step={0.01}
             />
             <NumberField
-              label="step size h"
+              label="step size $h$"
               value={h}
               onChange={(v) => set({ h: v })}
               min={0.001}
@@ -203,7 +203,7 @@ export function EnergyDrift() {
               ladder={[10, 100, 200, 500, 1000]}
             />
             <Choice label="symplectic method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
-            <Toggle label="log |H − H₀|" value={logScale} onChange={(v) => set({ logScale: v })} />
+            <Toggle label="log $|H - H_0|$" value={logScale} onChange={(v) => set({ logScale: v })} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">period</span>
@@ -211,7 +211,7 @@ export function EnergyDrift() {
           </div>
         </div>
       }
-      caption="The Kepler orbit with semi-major axis 1 and eccentricity e (units with G M = 1, period 2π), started at pericentre and integrated with the same step h by RK4 and by a symplectic method. Left: the orbit during the current period, the exact ellipse (dashed) and the pericentre at the end of every period so far (dots), from the eccentricity vector; ω is its angle in degrees. Right: the energy error H − H₀ against time, thinned to its envelope. Play to advance one period per frame. The symplectic method's error stays in a fixed band; RK4's error grows in proportion to time, so its orbit shrinks. The symplectic orbit keeps its size and shape but precesses steadily. The symplectic method also keeps the angular momentum h exactly, to rounding; RK4 loses it. Type a step size or a number of periods, or pick a suggestion; runs are cut at 200 000 steps."
+      caption="The Kepler orbit with semi-major axis 1 and eccentricity $e$ (units with $GM = 1$, period $2\pi$), started at pericentre and integrated with the same step $h$ by RK4 and by a symplectic method. Left: the orbit during the current period, the exact ellipse (dashed) and the pericentre at the end of every period so far (dots), from the eccentricity vector; $\omega$ is its angle in degrees. Right: the energy error $H - H_0$ against time, thinned to its envelope. Play to advance one period per frame. The symplectic method's error stays in a fixed band; RK4's error grows in proportion to time, so its orbit shrinks. The symplectic orbit keeps its size and shape but precesses steadily. The symplectic method also keeps the angular momentum $h$ exactly, to rounding; RK4 loses it. Type a step size or a number of periods, or pick a suggestion; runs are cut at 200 000 steps."
     >
       <div className="flex flex-col gap-3">
         <div className="grid items-start gap-3 md:grid-cols-[1fr_1.4fr]">
