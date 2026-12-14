@@ -1,13 +1,24 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { band, cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { contentStage } from '@/workers/stage'
 import { FREQUENCY, N_POINTS, stoppingRule, type CurveInput, type CurveStudy } from '../_shared/early-stopping-run'
 
 const LOSS_RANGE: [number, number] = [1e-3, 3]
 const clampLoss = (v: number) => Math.min(Math.max(v, LOSS_RANGE[0]), LOSS_RANGE[1])
+/** The most frames the player steps through; longer runs are sampled at evenly spaced epochs. */
+const MAX_FRAMES = 241
 
 /** Training, validation and test curves of one run, with the epoch early stopping returns and the epoch it stops at. */
 export function ValidationPatience() {
@@ -55,6 +66,20 @@ export function ValidationPatience() {
         ? `training failed: ${String(job.error)}`
         : 'done'
 
+  // The player steps through the recorded epochs of the run (sampled to at most MAX_FRAMES).
+  const frameEpochs = useMemo(() => {
+    const last = run ? run.fits.length - 1 : 0
+    const n = Math.min(last + 1, MAX_FRAMES)
+    return n <= 1 ? [0] : Array.from({ length: n }, (_, i) => Math.round((i * last) / (n - 1)))
+  }, [run])
+  const playback = usePlayback(frameEpochs.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const shown = frameEpochs[Math.min(playback.frame, frameEpochs.length - 1)] ?? 0
+
   const rule = useMemo(
     () => (run ? stoppingRule(run.validation, values.every, values.patience) : undefined),
     [run, values.every, values.patience],
@@ -95,6 +120,7 @@ export function ValidationPatience() {
                   colour: t.fg,
                   dash: 'dashed',
                 },
+                { name: 'epoch shown', x: [shown, shown], y: LOSS_RANGE, colour: t.muted, dash: 'dotted' },
               ]),
               points([
                 {
@@ -115,7 +141,7 @@ export function ValidationPatience() {
         },
       )
     },
-    [run, rule, values.epochs, t],
+    [run, rule, shown, values.epochs, t],
   )
 
   const buildFits = useCallback(
@@ -127,6 +153,7 @@ export function ValidationPatience() {
                 { name: 'true function', x: run.grid, y: run.truth, colour: t.muted, dash: 'dashed' },
                 { name: 'last epoch', x: run.grid, y: run.fits[run.fits.length - 1] ?? [], colour: t.tab1 },
                 { name: 'returned checkpoint', x: run.grid, y: run.fits[rule.best] ?? [], colour: t.tab0, width: 2.5 },
+                { name: 'epoch shown', x: run.grid, y: run.fits[shown] ?? [], colour: t.fg, width: 1.5 },
               ]),
               points([{ name: 'training data', x: run.x, y: run.y, colour: t.fg }]),
             ]
@@ -137,7 +164,7 @@ export function ValidationPatience() {
           y: { label: 'y', limits: [-2, 2] },
         },
       ),
-    [run, rule, t],
+    [run, rule, shown, t],
   )
 
   const at = (series: number[] | undefined, e: number | undefined) =>
@@ -148,9 +175,11 @@ export function ValidationPatience() {
       width="fill"
       height="auto"
       title="Early stopping on a validation curve"
-      caption={`A network with two hidden tanh layers of width ${values.width} is trained by full-batch Adam on ${N_POINTS} noisy points of ${FREQUENCY} periods of a sine; another ${N_POINTS} points drawn the same way are the validation set. Every model and update is the engine's, and the stopping rule is that of its early-stopping callback. Left: the training loss, the validation loss and the mean squared distance of the network from the true function, after each epoch, on a log scale. The validation loss is evaluated every $k$ epochs; the diamond is the evaluation with the lowest validation loss before training stops, and the dashed line is where it stops, $P$ evaluations later (the shaded patience window). Right: the network at the returned checkpoint and at the last epoch. Changing $P$ or $k$ re-reads the same run; the other fields retrain it.`}
+      caption={`A network with two hidden tanh layers of width ${values.width} is trained by full-batch Adam on ${N_POINTS} noisy points of ${FREQUENCY} periods of a sine; another ${N_POINTS} points drawn the same way are the validation set. Every model and update is the engine's, and the stopping rule is that of its early-stopping callback. Left: the training loss, the validation loss and the mean squared distance of the network from the true function, after each epoch, on a log scale. The validation loss is evaluated every $k$ epochs; the diamond is the evaluation with the lowest validation loss before training stops, and the dashed line is where it stops, $P$ evaluations later (the shaded patience window). Right: the network at the returned checkpoint, at the last epoch and at the epoch shown. Play to watch the network train: the dotted line on the left marks the epoch shown. Changing $P$ or $k$ re-reads the same run; the other fields retrain it.`}
+      playback={playback}
       controls={
         <>
+          <Player controller={playback} stamp={(f) => `epoch ${frameEpochs[f] ?? 0}`} />
           <NumberField
             label="patience $P$ (evaluations)"
             value={values.patience}

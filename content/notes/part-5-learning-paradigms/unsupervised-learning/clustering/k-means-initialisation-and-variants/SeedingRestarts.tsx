@@ -1,7 +1,16 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { lloydAlgorithm } from 'omai-engine/cluster'
 import { iterate } from 'omai-engine/trace'
@@ -33,13 +42,24 @@ function run(x: number[][], seeding: Seeding, seed: number) {
   return { init, paths, centres: last.centres, inertia: last.inertia, rounds: states.length - 1 }
 }
 
-/** One run on the data: the seeds, the paths of the centres and the final centres. */
-function runChart(fig: Figure, t: Tokens, x: number[][], r: ReturnType<typeof run>, colour: string) {
+/** A path up to the fractional round `pos` (held at its end after the run stops), ending on the interpolated point. */
+function upTo(v: readonly number[], pos: number): number[] {
+  const p = Math.min(pos, v.length - 1)
+  const whole = Math.floor(p)
+  const out = v.slice(0, whole + 1)
+  const w = p - whole
+  if (w > 0) out.push(v[whole] + w * (v[whole + 1] - v[whole]))
+  return out
+}
+
+/** One run on the data at the fractional round `pos`: the seeds, the centres' paths so far and the centres now. */
+function runChart(fig: Figure, t: Tokens, x: number[][], r: ReturnType<typeof run>, colour: string, pos: number) {
+  const paths = r.paths.map((p) => ({ x: upTo(p.x, pos), y: upTo(p.y, pos) }))
   return cartesian(
     [
       points([{ name: 'data', x: x.map((p) => p[0]), y: x.map((p) => p[1]), colour: t.muted, size: 4, opacity: 0.6 }]),
       lines(
-        r.paths.map((p) => ({
+        paths.map((p) => ({
           name: 'centre paths',
           x: p.x,
           y: p.y,
@@ -50,9 +70,9 @@ function runChart(fig: Figure, t: Tokens, x: number[][], r: ReturnType<typeof ru
       points([
         { name: 'seeds', x: r.init.map((c) => c[0]), y: r.init.map((c) => c[1]), colour, size: 9 },
         {
-          name: 'final centres',
-          x: r.centres.map((c) => c[0]),
-          y: r.centres.map((c) => c[1]),
+          name: 'centres',
+          x: paths.map((p) => p.x[p.x.length - 1]),
+          y: paths.map((p) => p.y[p.y.length - 1]),
           colour: t.fg,
           symbol: 'diamond',
           size: 13,
@@ -96,8 +116,22 @@ export function SeedingRestarts() {
   const study = finished ?? last
   const best = study?.best ?? NaN
 
-  const buildRandom = useCallback((fig: Figure) => runChart(fig, t, x, shown.random, t.tab0), [shown, x, t])
-  const buildPlusPlus = useCallback((fig: Figure) => runChart(fig, t, x, shown['kmeans++'], t.tab1), [shown, x, t])
+  // Both runs play together, interpolated between Lloyd rounds so that a short run still moves smoothly.
+  const rounds = Math.max(1, shown.random.rounds, shown['kmeans++'].rounds)
+  const sub = Math.max(1, Math.round(180 / rounds))
+  const playback = usePlayback(rounds * sub + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [shown, pause, seek])
+  const pos = playback.frame / sub
+
+  const buildRandom = useCallback((fig: Figure) => runChart(fig, t, x, shown.random, t.tab0, pos), [shown, x, t, pos])
+  const buildPlusPlus = useCallback(
+    (fig: Figure) => runChart(fig, t, x, shown['kmeans++'], t.tab1, pos),
+    [shown, x, t, pos],
+  )
 
   const buildHistogram = useCallback(
     (fig: Figure) =>
@@ -139,16 +173,25 @@ export function SeedingRestarts() {
       width="fill"
       height="auto"
       title="Random seeds against k-means++ seeds"
-      caption={`Four hundred points in eight Gaussian blobs, clustered with $k = 8$. Left: Lloyd's algorithm from 8 random data points (blue); middle: from k-means++ seeds (orange). Faint grey dots are the data, coloured dots the seeds, coloured lines the paths of the centres, ink diamonds the final centres. Change the restart seed to see other runs: random seeds often put two seeds in one blob and leave a blob with none, and Lloyd's algorithm cannot move a centre across the empty space between blobs. Right: final inertia over ${RESTARTS} restarts of each seeding (random blue, k-means++ orange, greedy k-means++ green), divided by the lowest inertia any run found, with this restart's two runs marked by ink diamonds on the axis. Greedy k-means++ draws several candidates per pick and keeps the one that lowers the inertia most.`}
+      caption={`Four hundred points in eight Gaussian blobs, clustered with $k = 8$. Left: Lloyd's algorithm from 8 random data points (blue); middle: from k-means++ seeds (orange). Faint grey dots are the data, coloured dots the seeds, coloured lines the paths of the centres, ink diamonds the current centres. Play to watch both runs move their centres round by round (interpolated between rounds); at the end the diamonds are the final centres. Change the restart seed to see other runs: random seeds often put two seeds in one blob and leave a blob with none, and Lloyd's algorithm cannot move a centre across the empty space between blobs. Right: final inertia over ${RESTARTS} restarts of each seeding (random blue, k-means++ orange, greedy k-means++ green), divided by the lowest inertia any run found, with this restart's two runs marked by ink diamonds on the axis. Greedy k-means++ draws several candidates per pick and keeps the one that lowers the inertia most.`}
+      playback={playback}
       controls={
-        <NumberField
-          label="restart seed"
-          value={seed}
-          onChange={(v) => set({ seed: v })}
-          min={0}
-          max={RESTARTS - 1}
-          integer
-        />
+        <>
+          <NumberField
+            label="restart seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={RESTARTS - 1}
+            integer
+          />
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(f) => `round ${Math.min(rounds, Math.floor(f / sub))} of ${rounds}`}
+            />
+          </div>
+        </>
       }
       readouts={[
         { label: 'random: inertia ratio', value: ratio(shown.random.inertia) },

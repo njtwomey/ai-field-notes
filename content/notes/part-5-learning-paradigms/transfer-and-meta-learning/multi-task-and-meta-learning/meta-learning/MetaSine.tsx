@@ -5,9 +5,11 @@ import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useJob,
   useParams,
+  usePlayback,
   useTokens,
   Select,
 } from 'omai-render/react'
@@ -26,6 +28,18 @@ import {
 
 const MAX_STEPS = 10
 const STEPS = Array.from({ length: MAX_STEPS + 1 }, (_, i) => i)
+/** Player frames per gradient step: the curves morph smoothly from one step's snapshot to the next. */
+const SUB = 12
+
+/** The snapshot at the fractional step `pos`, interpolated linearly between the two steps around it. */
+function curveAt(curves: readonly (readonly number[])[], pos: number): readonly number[] {
+  const lo = Math.min(Math.floor(pos), curves.length - 1)
+  const hi = Math.min(lo + 1, curves.length - 1)
+  const w = pos - lo
+  const a = curves[lo] ?? []
+  const b = curves[hi] ?? a
+  return w === 0 ? a : a.map((v, j) => v + w * ((b[j] ?? v) - v))
+}
 type Inits = { meta: unknown; pretrained: unknown }
 const META_METHODS: { value: Method; label: string }[] = (['maml', 'fomaml', 'reptile'] as const).map((m) => ({
   value: m,
@@ -54,11 +68,9 @@ export function MetaSine() {
     amplitude: 3,
     phase: 1,
     k: 10,
-    steps: 1,
     draw: 0,
   })
   const { method, iterations, amplitude, phase, k, draw } = values
-  const s = values.steps
 
   const stages = useMemo(
     () => [
@@ -80,7 +92,7 @@ export function MetaSine() {
     return taskPoints(task, foldIn(keyFromPath(100, draw), k), k)
   }, [task, draw, k])
 
-  // Adapt each initialisation for MAX_STEPS steps once; the step field only chooses which snapshot to show.
+  // Adapt each initialisation for MAX_STEPS steps once; the player only chooses which snapshot to show.
   const paths = useMemo(() => {
     const starts = [
       inits ? fromPlain(inits.meta) : undefined,
@@ -89,6 +101,15 @@ export function MetaSine() {
     ]
     return starts.map((p) => (p ? adaptationPath(p, task, support, MAX_STEPS) : undefined))
   }, [inits, task, support])
+
+  const playback = usePlayback(MAX_STEPS * SUB + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [task, support, method, iterations, pause, seek])
+  const pos = playback.frame / SUB
+  const s = Math.round(pos)
 
   const names = [`meta-learned (${METHOD_LABELS[method]})`, 'pretrained on pooled tasks', 'random initialisation']
   const colours = [t.tab0, t.tab1, t.tab2]
@@ -103,7 +124,7 @@ export function MetaSine() {
             ...paths.map((p, i) => ({
               name: names[i] ?? '',
               x: p ? X_GRID : [],
-              y: p ? (p.curves[s] ?? []) : [],
+              y: p ? curveAt(p.curves, pos) : [],
               colour: colours[i] ?? t.fg,
               width: 2,
             })),
@@ -115,7 +136,7 @@ export function MetaSine() {
         { figure: fig, x: { label: '$x$', limits: [-5, 5] }, y: { label: '$y$', limits: [-6, 6] } },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [paths, s, truthCurve, support, k, t, method],
+    [paths, pos, truthCurve, support, k, t, method],
   )
 
   const top = Math.max(1, ...paths.flatMap((p) => p?.mse ?? []))
@@ -148,7 +169,8 @@ export function MetaSine() {
       width="fill"
       height="auto"
       title="Adapting to a new sine wave from three initialisations"
-      caption="A network with two hidden layers of 40 ReLU units is adapted to a new task by the same gradient steps (learning rate 0.01) on its $K$ support points (ink diamonds), from three starting points: meta-learned (blue), pretrained (orange) and random (green); the task's sine wave is ink. The meta-learned one was trained on a stream of random sine tasks (amplitude 0.1 to 5, phase 0 to $\pi$) by the chosen method; the pretrained one by Adam on the pooled points of the same tasks, which learns their average, close to the zero function. Training runs in the background when the method or its length changes. Drag the line on the loss chart to step through the updates."
+      playback={playback}
+      caption="A network with two hidden layers of 40 ReLU units is adapted to a new task by the same gradient steps (learning rate 0.01) on its $K$ support points (ink diamonds), from three starting points: meta-learned (blue), pretrained (orange) and random (green); the task's sine wave is ink. The meta-learned one was trained on a stream of random sine tasks (amplitude 0.1 to 5, phase 0 to $\pi$) by the chosen method; the pretrained one by Adam on the pooled points of the same tasks, which learns their average, close to the zero function. Training runs in the background when the method or its length changes. Play to watch the three fits move towards the task over ten gradient steps (the curves are interpolated between steps), or drag the line on the loss chart to a step."
       controls={
         <>
           <Select
@@ -193,15 +215,6 @@ export function MetaSine() {
             integer
           />
           <NumberField
-            label="gradient steps"
-            value={s}
-            onChange={(v) => set({ steps: v })}
-            min={0}
-            max={MAX_STEPS}
-            step={1}
-            integer
-          />
-          <NumberField
             label="seed"
             value={draw}
             onChange={(v) => set({ draw: v })}
@@ -210,6 +223,9 @@ export function MetaSine() {
             integer
             slider={false}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${(f / SUB).toFixed(1)}`} />
+          </div>
         </>
       }
       readouts={[
@@ -229,8 +245,8 @@ export function MetaSine() {
           overlay={
             <DraggableLine
               axis="x"
-              value={s}
-              onChange={(v) => set({ steps: Math.round(v) })}
+              value={pos}
+              onChange={(v) => seek(Math.round(Math.min(MAX_STEPS, Math.max(0, v))) * SUB)}
               min={0}
               max={MAX_STEPS}
               step={1}

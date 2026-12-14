@@ -1,7 +1,16 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, histogram, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, useHeldRange } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  useHeldRange,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { fitRange } from 'omai-render/figure'
 import { rampPoints } from '../_shared/colour'
@@ -10,6 +19,10 @@ import { diffusionSpectrum, unevenCircle } from '../_shared/diffusion'
 const N = 200
 const M = 8
 const L = Array.from({ length: M }, (_, l) => l + 1)
+/** The diffusion times the player steps through: whole numbers from 1 to 400, spaced about evenly in log t. */
+const TIMES = [...new Set([10, 50, 200, ...Array.from({ length: 300 }, (_, f) => Math.round(400 ** (f / 299)))])].sort(
+  (a, b) => a - b,
+)
 
 /** Mean distance from the centre over the points with cos(theta) above and below zero, and its coefficient of variation. */
 function radii(psi: number[][], theta: number[]) {
@@ -27,13 +40,20 @@ function radii(psi: number[][], theta: number[]) {
 export function DiffusionCircle() {
   const tk = useTokens()
   const data = useMemo(() => unevenCircle(N, 1), [])
-  const { values: state, set } = useParams({ alpha: 1, time: 1, bandwidth: 0.05 })
+  const { values: state, set } = useParams({ alpha: 1, bandwidth: 0.05 })
   const spectrum = useMemo(
     () => diffusionSpectrum(data.x, state.alpha, state.bandwidth, M),
     [data, state.alpha, state.bandwidth],
   )
   const shape = useMemo(() => radii(spectrum.psi, data.theta), [spectrum, data])
-  const scale = useMemo(() => spectrum.lambda.map((v) => v ** state.time), [spectrum, state.time])
+  const playback = usePlayback(TIMES.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [spectrum, pause, seek])
+  const time = TIMES[Math.min(playback.frame, TIMES.length - 1)]
+  const scale = useMemo(() => spectrum.lambda.map((v) => v ** time), [spectrum, time])
   const coords = useMemo(
     () => ({
       x: spectrum.psi.map((p) => scale[0] * p[0]),
@@ -106,6 +126,7 @@ export function DiffusionCircle() {
       width="fill"
       height="auto"
       title="Diffusion coordinates of an unevenly sampled circle"
+      playback={playback}
       controls={
         <>
           <NumberField
@@ -118,16 +139,6 @@ export function DiffusionCircle() {
             ladder={[0, 0.5, 1]}
           />
           <NumberField
-            label="$t$ (diffusion time)"
-            value={state.time}
-            onChange={(time) => set({ time })}
-            min={1}
-            max={400}
-            step={1}
-            integer
-            ladder={[1, 10, 50, 200]}
-          />
-          <NumberField
             label="$\varepsilon$ / median squared distance"
             value={state.bandwidth}
             onChange={(bandwidth) => set({ bandwidth })}
@@ -136,9 +147,12 @@ export function DiffusionCircle() {
             step={0.01}
             ladder={[0.02, 0.05, 0.1, 0.3]}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${TIMES[f] ?? 1}`} />
+          </div>
         </>
       }
-      caption="Left: 200 points on a circle, sampled 5.7 times more densely at angle 0 (right) than at angle $\pi$ (left), coloured by angle. Middle: the diffusion map $(\lambda_1^t \psi_1, \lambda_2^t \psi_2)$ from the engine's diffusionMap, on axes fixed at $t = 1$. Right: how much of each eigenvector survives after $t$ steps, $|\lambda_l|^t$ (blue). With $\alpha = 1$ the map is a circle whatever the sampling (the distance from the centre varies by 5%). With $\alpha = 0$ the densely sampled half is pulled toward the centre, to a third of the radius of the sparse half. Raising $t$ shrinks every coordinate by $\lambda_l^t$ and the higher ones fastest: at $t = 50$ and $\alpha = 1$ only the first two eigenvectors keep more than 3%."
+      caption="Left: 200 points on a circle, sampled 5.7 times more densely at angle 0 (right) than at angle $\pi$ (left), coloured by angle. Middle: the diffusion map $(\lambda_1^t \psi_1, \lambda_2^t \psi_2)$ from the engine's diffusionMap, on axes fixed at $t = 1$. Right: how much of each eigenvector survives after $t$ steps, $|\lambda_l|^t$ (blue). With $\alpha = 1$ the map is a circle whatever the sampling (the distance from the centre varies by 5%). With $\alpha = 0$ the densely sampled half is pulled toward the centre, to a third of the radius of the sparse half. Play to run the diffusion time $t$ from 1 to 400, about evenly in $\log t$. Raising $t$ shrinks every coordinate by $\lambda_l^t$ and the higher ones fastest: at $t = 50$ and $\alpha = 1$ only the first two eigenvectors keep more than 3%."
       readouts={[
         {
           label: '$\\lambda_1$, $\\lambda_2$',

@@ -1,13 +1,15 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   Toggle,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
 } from 'omai-render/react'
@@ -102,15 +104,25 @@ function simulate(shiftDeg: number, revert: boolean) {
 const line = (th: number[]): { x: number[]; y: number[] } =>
   Math.abs(th[1]) < 1e-9 ? { x: [], y: [] } : { x: [-1, 1], y: [-1, 1].map((x) => -(th[0] * x + th[2]) / th[1]) }
 
-const snapT = (v: number) => Math.min(T, Math.max(0, Math.round(v / 10) * 10))
+const snapT = (v: number) => Math.min(T, Math.max(0, Math.round(v)))
+
+/** The first `n` entries of each series, for curves drawn up to the current time. */
+const head = (xs: readonly number[], n: number) => xs.slice(0, n)
 
 export function OtlStream() {
   const tk = useTokens()
-  const { values, set } = useParams({ shift: 30, t: 100, revert: false as boolean })
+  const { values, set } = useParams({ shift: 30, revert: false as boolean })
   const { shift, revert } = values
-  const i = values.t
 
   const sim = useMemo(() => simulate(shift, revert), [shift, revert])
+  const playback = usePlayback(T + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [sim, pause, seek])
+  const i = Math.min(playback.frame, T)
+  const n = i + 1
 
   const buildScatter = useCallback(
     (fig: Figure) => {
@@ -161,13 +173,13 @@ export function OtlStream() {
       cartesian(
         [
           lines([
-            { name: 'source classifier $h$', x: sim.rec.t, y: sim.rec.Mh, colour: tk.tab2, width: 2 },
-            { name: 'target learner $f$', x: sim.rec.t, y: sim.rec.Mf, colour: tk.tab3, width: 2 },
-            { name: 'OTL ensemble', x: sim.rec.t, y: sim.rec.M, colour: tk.tab4, width: 2 },
+            { name: 'source classifier $h$', x: head(sim.rec.t, n), y: head(sim.rec.Mh, n), colour: tk.tab2, width: 2 },
+            { name: 'target learner $f$', x: head(sim.rec.t, n), y: head(sim.rec.Mf, n), colour: tk.tab3, width: 2 },
+            { name: 'OTL ensemble', x: head(sim.rec.t, n), y: head(sim.rec.M, n), colour: tk.tab4, width: 2 },
             {
               name: 'mistake bound',
-              x: sim.rec.t,
-              y: sim.rec.bound,
+              x: head(sim.rec.t, n),
+              y: head(sim.rec.bound, n),
               colour: tk.muted,
               width: 1,
               opacity: 0.7,
@@ -181,24 +193,30 @@ export function OtlStream() {
           y: { label: 'cumulative mistakes', limits: mistakesTop },
         },
       ),
-    [sim, mistakesTop, tk],
+    [sim, mistakesTop, tk, n],
   )
   const buildWeights = useCallback(
     (fig: Figure) =>
       cartesian(
         [
           lines([
-            { name: 'weight on $h$', x: sim.rec.t, y: sim.rec.wh, colour: tk.tab2, width: 2 },
-            { name: 'weight on $f$', x: sim.rec.t, y: sim.rec.wh.map((w) => 1 - w), colour: tk.tab3, width: 2 },
+            { name: 'weight on $h$', x: head(sim.rec.t, n), y: head(sim.rec.wh, n), colour: tk.tab2, width: 2 },
+            {
+              name: 'weight on $f$',
+              x: head(sim.rec.t, n),
+              y: head(sim.rec.wh, n).map((w) => 1 - w),
+              colour: tk.tab3,
+              width: 2,
+            },
           ]),
         ],
         { figure: fig, x: { label: '$t$', limits: [0, T] }, y: { label: 'ensemble weight', limits: [0, 1] } },
       ),
-    [sim, tk],
+    [sim, tk, n],
   )
 
   const timeLine = (
-    <DraggableLine axis="x" value={i} onChange={(v) => set({ t: snapT(v) })} min={0} max={T} step={10} label="time" />
+    <DraggableLine axis="x" value={i} onChange={(v) => seek(snapT(v))} min={0} max={T} step={1} label="time" />
   )
 
   return (
@@ -206,7 +224,8 @@ export function OtlStream() {
       width="fill"
       height="auto"
       title="Online transfer learning on a shifted stream"
-      caption="The target concept is the source concept rotated by the shift angle, with 5% label noise. Left: the stream so far (label $-1$ blue, $+1$ orange) with the target concept (ink), the source classifier $h$ (green) and the target learner $f$ (dashed amber). Top right: cumulative mistakes of $h$ (green), $f$ (amber) and the ensemble (pink). Bottom right: the ensemble's weights on $h$ and $f$. The ensemble puts its weight on whichever of $h$ and $f$ has had the smaller squared loss so far, so it follows $h$ while $f$ is still learning and switches to $f$ once $f$ is better. Its mistakes stay under $4\min(\Sigma_h, \Sigma_f) + 8\ln 2$ (dashed grey). Step through time with the time field or drag the time line."
+      playback={playback}
+      caption="The target concept is the source concept rotated by the shift angle, with 5% label noise. Left: the stream so far (label $-1$ blue, $+1$ orange) with the target concept (ink), the source classifier $h$ (green) and the target learner $f$ (dashed amber). Top right: cumulative mistakes of $h$ (green), $f$ (amber) and the ensemble (pink). Bottom right: the ensemble's weights on $h$ and $f$. The ensemble puts its weight on whichever of $h$ and $f$ has had the smaller squared loss so far, so it follows $h$ while $f$ is still learning and switches to $f$ once $f$ is better. Its mistakes stay under $4\min(\Sigma_h, \Sigma_f) + 8\ln 2$ (dashed grey). Play to watch the stream arrive and the curves grow, or drag the time line."
       controls={
         <>
           <NumberField
@@ -217,12 +236,14 @@ export function OtlStream() {
             max={90}
             step={5}
           />
-          <NumberField label="time $t$" value={i} onChange={(v) => set({ t: v })} min={0} max={T} step={10} integer />
           <Toggle
             label="target reverts to the source concept at $t = 200$"
             value={revert}
             onChange={(v) => set({ revert: v })}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `$t$ = ${f}`} />
+          </div>
         </>
       }
       readouts={[

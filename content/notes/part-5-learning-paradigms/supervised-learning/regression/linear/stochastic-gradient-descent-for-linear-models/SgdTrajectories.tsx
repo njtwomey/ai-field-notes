@@ -1,13 +1,13 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, type Curve } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
-  NumberField,
+  Player,
   ResponsiveChart,
   useJob,
-  useParams,
+  usePlayback,
   useTokens,
   Select,
 } from 'omai-render/react'
@@ -21,6 +21,22 @@ import { HIGHLIGHT } from '../_shared/features'
 function decades(values: readonly number[]): [number, number] {
   const [lo, hi] = extentOf(values.filter((v) => v > 0)) ?? [0.01, 100]
   return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+}
+
+/** Player frames per epoch: the paths grow smoothly between the recorded epochs. */
+const SUB = 4
+
+/** The curve up to the fractional epoch `pos`, ending on the value interpolated there. */
+function upTo(y: readonly number[], pos: number): { x: number[]; y: number[] } {
+  const whole = Math.floor(pos)
+  const xs = Array.from({ length: whole + 1 }, (_, e) => e)
+  const ys = y.slice(0, whole + 1)
+  const frac = pos - whole
+  if (frac > 0 && whole + 1 < y.length) {
+    xs.push(pos)
+    ys.push(y[whole] + frac * (y[whole + 1] - y[whole]))
+  }
+  return { x: xs, y: ys }
 }
 
 const STAGES = [
@@ -43,16 +59,29 @@ export function SgdTrajectories() {
   const data = job.phase === 'done' ? job.result : undefined
   // The run labels are fixed, so the run is chosen by a plain control.
   const [runIndex, setRunIndex] = useState(1)
-  const { values: state, set } = useParams({ epoch: 20 })
   const run = data?.runs[runIndex]
   const last = SGD_EPOCHS
+  const playback = usePlayback(SGD_EPOCHS * SUB + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [runIndex, data, pause, seek])
+  const pos = playback.frame / SUB
   const epochs = useMemo(() => Array.from({ length: SGD_EPOCHS + 1 }, (_, e) => e), [])
 
   const paths = useMemo((): Curve[] => {
     if (!data || !run) return []
-    const weights: Curve[] = data.features.map((name, j) => ({
+    // The whole path faint, and the path so far drawn over it.
+    const faint: Curve[] = data.features.map((name, j) => ({
       x: epochs,
       y: run.coef[j],
+      colour: featureCurveStyle(t, name).colour,
+      width: 1,
+      opacity: 0.2,
+    }))
+    const weights: Curve[] = data.features.map((name, j) => ({
+      ...upTo(run.coef[j], pos),
       ...featureCurveStyle(t, name),
     }))
     // The exact solution of the same objective, as a dashed level for each highlighted feature.
@@ -65,8 +94,8 @@ export function SgdTrajectories() {
         colour: slotColour(t, HIGHLIGHT[name]),
         dash: 'dashed',
       }))
-    return [...weights, ...exact]
-  }, [data, run, epochs, last, t])
+    return [...faint, ...weights, ...exact]
+  }, [data, run, epochs, last, t, pos])
 
   // Both charts hold one range for every run, so switching runs keeps the axes.
   const ranges = useMemo(
@@ -114,7 +143,7 @@ export function SgdTrajectories() {
     [data, last, ranges, runIndex, runColours],
   )
 
-  const e = Math.min(state.epoch, last)
+  const e = Math.min(Math.round(pos), last)
   const deviation = run ? Math.max(...run.coef.map((row, j) => Math.abs(row[e] - run.exact[j]))) : undefined
   const running = job.phase === 'running' ? ` (Running SGD in the worker: ${Math.round(100 * job.progress)}%.)` : ''
   const failed = job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''
@@ -123,7 +152,8 @@ export function SgdTrajectories() {
       width="fill"
       height="auto"
       title="SGD against the exact solution"
-      caption={`SGD on the standardised diabetes data with $\\alpha = ${SGD_ALPHA}$ (elastic net: $\\ell_1$ ratio ${SGD_L1_RATIO}), one point per epoch, against the exact minimiser of the same objective (dashed). Pick a run and drag the epoch line. With the decaying invscaling schedule the weights settle near the exact values but keep a small jitter; with a constant step they wander far more. Averaging the iterates of the constant-step ridge run removes most of that wander. Watch the count of exact zeros: the cumulative-penalty $\\ell_1$ update lands on the lasso's zero set from about epoch 50, and plain subgradient descent never produces an exact zero. The right-hand chart compares the objective gap of every run on a log scale, the chosen run drawn thicker.${running}${failed}`}
+      playback={playback}
+      caption={`SGD on the standardised diabetes data with $\\alpha = ${SGD_ALPHA}$ (elastic net: $\\ell_1$ ratio ${SGD_L1_RATIO}), one point per epoch, against the exact minimiser of the same objective (dashed). Pick a run and play to watch the weights move epoch by epoch (the faint lines are the whole run), or drag the epoch line. With the decaying invscaling schedule the weights settle near the exact values but keep a small jitter; with a constant step they wander far more. Averaging the iterates of the constant-step ridge run removes most of that wander. Watch the count of exact zeros: the cumulative-penalty $\\ell_1$ update lands on the lasso's zero set from about epoch 50, and plain subgradient descent never produces an exact zero. The right-hand chart compares the objective gap of every run on a log scale, the chosen run drawn thicker.${running}${failed}`}
       controls={
         <>
           <Select
@@ -132,15 +162,9 @@ export function SgdTrajectories() {
             onChange={setRunIndex}
             options={SGD_RUNS.map((r, k) => ({ value: k, label: r.label }))}
           />
-          <NumberField
-            label="epoch"
-            integer
-            value={state.epoch}
-            onChange={(v) => set({ epoch: v })}
-            min={0}
-            max={SGD_EPOCHS}
-            step={1}
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `epoch ${Math.round(f / SUB)}`} />
+          </div>
         </>
       }
       readouts={[
@@ -158,8 +182,8 @@ export function SgdTrajectories() {
           overlay={
             <DraggableLine
               axis="x"
-              value={e}
-              onChange={(x) => set({ epoch: Math.min(SGD_EPOCHS, Math.max(0, Math.round(x))) })}
+              value={pos}
+              onChange={(x) => seek(Math.round(Math.min(SGD_EPOCHS, Math.max(0, x)) * SUB))}
               min={0}
               max={last}
               step={1}

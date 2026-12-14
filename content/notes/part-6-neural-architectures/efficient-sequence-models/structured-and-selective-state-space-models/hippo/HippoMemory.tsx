@@ -1,11 +1,13 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, columns } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
+  usePlayback,
   useParams,
   useTokens,
   useHeldRange,
@@ -39,7 +41,13 @@ const MEASURES: { value: HippoMeasure; label: string }[] = [
   { value: 'legs', label: 'LegS (whole history)' },
   { value: 'legt', label: 'LegT (sliding window)' },
 ]
-const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(3))
+// The stopping times the player steps through: 0.05 to 1 in steps of 0.005 (191 frames).
+const T_STEP = 0.005
+const T_MIN = 0.05
+const STOPS = Array.from({ length: Math.round((1 - T_MIN) / T_STEP) + 1 }, (_, i) =>
+  Number((T_MIN + i * T_STEP).toFixed(3)),
+)
+const frameOf = (v: number) => Math.min(STOPS.length - 1, Math.max(0, Math.round((v - T_MIN) / T_STEP)))
 
 /**
  * The HiPPO state as a memory. An input is fed to the LegS or LegT system of order N, discretised by the bilinear
@@ -53,12 +61,27 @@ export function HippoMemory() {
     measure: 'legs' as HippoMeasure,
     order: 16,
     theta: 0.3,
-    t: 0.9,
   })
-  const { signal, measure, order, theta, t } = values
+  const { signal, measure, order, theta } = values
   const u = SIGNALS[signal]
 
   const states = useMemo(() => hippoOnline(u, DT, { measure, order, theta }), [u, measure, order, theta])
+
+  // The player feeds the input up to the stopping time t; dragging the line labelled t seeks.
+  const playback = usePlayback(STOPS.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [states, pause, seek])
+  const goTo = useCallback(
+    (v: number) => {
+      pause()
+      seek(frameOf(v))
+    },
+    [pause, seek],
+  )
+  const t = STOPS[playback.frame] ?? T_MIN
 
   const k = Math.min(T - 1, Math.max(0, Math.round(t / DT) - 1))
   const tk1 = (k + 1) * DT
@@ -113,9 +136,10 @@ export function HippoMemory() {
       width="fill"
       height="auto"
       title="Reading the history back from a HiPPO state"
-      caption="The input is fed one sample at a time (1000 samples on [0, 1]) to the HiPPO system of order $N$, discretised by the bilinear rule. Drag the line labelled $t$ to choose when to stop. The top panel decodes the $N$ numbers of the state at $t$ into the polynomial $\sum_n h_n g_n(s)$ over the history the state summarises: all of $[0, t]$ for LegS, the last $\theta$ for LegT. The bottom panel shows the $N$ coefficients. More coefficients resolve finer detail; with LegS the same $N$ must cover a longer history as $t$ grows, so detail far in the past blurs."
+      caption="The input is fed one sample at a time (1000 samples on [0, 1]) to the HiPPO system of order $N$, discretised by the bilinear rule. Play to feed the input forward in time and watch the decoded history and the state change; drag the line labelled $t$ to choose when to stop. The top panel decodes the $N$ numbers of the state at $t$ into the polynomial $\sum_n h_n g_n(s)$ over the history the state summarises: all of $[0, t]$ for LegS, the last $\theta$ for LegT. The bottom panel shows the $N$ coefficients. More coefficients resolve finer detail; with LegS the same $N$ must cover a longer history as $t$ grows, so detail far in the past blurs."
       controls={
         <>
+          <Player controller={playback} stamp={(f) => `$t$ = ${formatNumber(STOPS[f] ?? T_MIN)}`} />
           <Select label="input" value={signal} options={SIGNAL_OPTIONS} onChange={(v) => set({ signal: v })} />
           <Select label="measure" value={measure} options={MEASURES} onChange={(v) => set({ measure: v })} />
           <NumberField
@@ -140,6 +164,7 @@ export function HippoMemory() {
           )}
         </>
       }
+      playback={playback}
       readouts={[
         { label: 'summarised window', value: `[${formatNumber(Math.max(a, 0))}, ${formatNumber(b)}]` },
         { label: 'RMS reconstruction error', value: formatNumber(view.rmse) },
@@ -151,17 +176,7 @@ export function HippoMemory() {
           aspect={2.25}
           narrowAspect={1.4}
           build={buildTop}
-          overlay={
-            <DraggableLine
-              axis="x"
-              value={t}
-              onChange={(v) => set({ t: snap(v, 0.001) })}
-              min={0.05}
-              max={1}
-              step={0.001}
-              label="$t$"
-            />
-          }
+          overlay={<DraggableLine axis="x" value={t} onChange={goTo} min={T_MIN} max={1} step={T_STEP} label="$t$" />}
         />
         <ResponsiveChart aspect={4.5} narrowAspect={2.8} build={buildBottom} />
       </div>

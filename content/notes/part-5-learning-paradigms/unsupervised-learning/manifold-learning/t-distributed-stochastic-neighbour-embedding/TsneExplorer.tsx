@@ -1,11 +1,13 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
   Choice,
@@ -21,7 +23,7 @@ import { groupedPoints } from '../../_shared/charts'
 import { CLUSTER_NAMES, clusters } from './data'
 
 const ITERATIONS = 500
-const EVERY = 10
+const EVERY = 2
 const PERPLEXITIES = [
   { value: '5', label: '5' },
   { value: '15', label: '15' },
@@ -31,7 +33,7 @@ const PERPLEXITIES = [
 
 type Perplexity = (typeof PERPLEXITIES)[number]['value']
 
-/** Exact t-SNE from small random positions, 100 iterations of early exaggeration (12), every 10th iteration kept. */
+/** Exact t-SNE from small random positions, 100 iterations of early exaggeration (12), every second iteration kept. */
 function run(x: number[][], perplexity: number, seed: number) {
   const h = { ...tsne.hyper, perplexity, init: 'random' as const, method: 'exact' as const }
   const setup = tsneSetup(x, h, keyFromPath(0, 'tsne-explorer', seed))
@@ -50,10 +52,16 @@ export function TsneExplorer() {
     const projected = toArray(pca.with({ nComponents: 2 }).fit({ x }).transform(x)) as number[][]
     return { x, labels, pca: projected }
   }, [])
-  const { values: state, set } = useParams({ perplexity: '30' as Perplexity, seed: 1, iteration: ITERATIONS })
+  const { values: state, set } = useParams({ perplexity: '30' as Perplexity, seed: 1 })
   const tk = useTokens()
   const result = useMemo(() => run(data.x, Number(state.perplexity), state.seed), [data, state.perplexity, state.seed])
-  const at = Math.min(state.iteration / EVERY, result.snapshots.length - 1)
+  const playback = usePlayback(result.snapshots.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [result, pause, seek])
+  const at = Math.min(playback.frame, result.snapshots.length - 1)
   const y = result.snapshots[at]
 
   const xRange = useHeldRange(fitRange(y.map((v) => v[0])))
@@ -99,6 +107,7 @@ export function TsneExplorer() {
       width="fill"
       height="auto"
       title="t-SNE against PCA on four clusters in ten dimensions"
+      playback={playback}
       controls={
         <>
           <Choice
@@ -116,18 +125,12 @@ export function TsneExplorer() {
             step={1}
             integer
           />
-          <NumberField
-            label="iteration"
-            value={state.iteration}
-            onChange={(v) => set({ iteration: Math.round(v / EVERY) * EVERY })}
-            min={0}
-            max={ITERATIONS}
-            step={EVERY}
-            integer
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `iteration ${f * EVERY}`} />
+          </div>
         </>
       }
-      caption="A and B are tight clusters 3 apart; C is four times as wide; D is tight and 12 away from the rest. PCA (right) keeps these proportions. t-SNE (left) separates every cluster but compresses C's extra width and shrinks the relative gap to D, and the picture changes with perplexity. Scrub the iteration slider to watch early exaggeration (the first 100 iterations) pull each cluster together before the layout spreads out."
+      caption="A and B are tight clusters 3 apart; C is four times as wide; D is tight and 12 away from the rest. PCA (right) keeps these proportions. t-SNE (left) separates every cluster but compresses C's extra width and shrinks the relative gap to D, and the picture changes with perplexity. Play to watch early exaggeration (the first 100 iterations) pull each cluster together before the layout spreads out."
       readouts={[{ label: '$\\mathrm{KL}(P \\parallel Q)$ at this iteration', value: formatNumber(result.kl[at]) }]}
     >
       <div className="grid gap-4 md:grid-cols-2">
