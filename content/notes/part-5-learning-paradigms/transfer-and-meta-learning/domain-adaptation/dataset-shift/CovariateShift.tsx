@@ -111,7 +111,7 @@ export function CovariateShift() {
       height="auto"
       title="A linear model under covariate shift"
       purpose="Move the target input distribution and change the weight exponent to compare ordinary and importance-weighted least squares."
-      caption="The true function is cubic and the model is a line, so the best line depends on where the inputs fall. Ordinary least squares fits the training inputs; weighting each training point by $p_t(x)/p_s(x)$ fits the target inputs, shown as the shaded density. The exponent $\lambda$ trades the two: $\lambda = 1$ removes the bias but leaves few effective samples when the distributions differ a lot."
+      caption="The true function is cubic and the model is a line, so the best line depends on where the inputs fall. Ordinary least squares (blue) fits the training inputs (grey); weighting each training point by $p_t(x)/p_s(x)$ (orange) fits the target inputs, shown as the shaded green density. The true function is ink. The exponent $\lambda$ trades the two: $\lambda = 1$ removes the bias but leaves few effective samples when the distributions differ a lot."
       controls={
         <>
           <NumberField

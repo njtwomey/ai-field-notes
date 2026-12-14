@@ -48,7 +48,7 @@ export function EllaForwardTransfer() {
       width="fill"
       height="auto"
       title="Forward transfer through a shared basis"
-      caption="Linear regression tasks in d = 10 dimensions whose weights are sparse combinations, two of k = 4 columns, of one hidden basis; targets carry standard normal noise. ELLA meets earlier tasks of 40 examples one at a time, starting from a random basis: for each it fits the task by least squares, computes a lasso code on the current basis and updates the basis in closed form (omai-engine linearModel, kron, linalg.solve). After each earlier task, 40 new tasks with a few examples each are fitted three ways: a lasso code on ELLA's basis, ridge regression on the task alone with its penalty chosen by leave-one-out (ridgeLoo), and a lasso code on the true basis. The curve is the mean excess test error |θ̂ − θ|², log scale. Drag the vertical line to read the error after a given number of earlier tasks. At the defaults (6 examples per new task, seed 4) ELLA's random starting basis is worse than learning alone (64.8 against 14.1); after one earlier task it is better (12.5), and after 17 it is within 2% of the true basis (3.71 against 3.66). With 2 examples per new task a code of four numbers is not determined, and ELLA stays worse than ridge (31.8 against 19.5 after 20 tasks); with 20 examples ridge reaches 0.97 and ELLA 0.33."
+      caption="Linear regression tasks in $d = 10$ dimensions whose weights are sparse combinations, two of $k = 4$ columns, of one hidden basis; targets carry standard normal noise. ELLA meets earlier tasks of 40 examples one at a time, starting from a random basis: for each it fits the task by least squares, computes a lasso code on the current basis and updates the basis in closed form (omai-engine linearModel, kron, linalg.solve). After each earlier task, 40 new tasks with a few examples each are fitted three ways: a lasso code on ELLA's basis (blue), ridge regression on the task alone with its penalty chosen by leave-one-out (ridgeLoo, dashed orange), and a lasso code on the true basis (dashed ink); predicting zero is the dotted grey line. Each curve is the mean excess test error $\lVert \hat{\boldsymbol{\theta}} - \boldsymbol{\theta} \rVert^2$, log scale. Drag the vertical line to read the error after a given number of earlier tasks (ink diamond). At the defaults (6 examples per new task, seed 4) ELLA's random starting basis is worse than learning alone (64.8 against 14.1); after one earlier task it is better (12.5), and after 17 it is within 2% of the true basis (3.71 against 3.66). With 2 examples per new task a code of four numbers is not determined, and ELLA stays worse than ridge (31.8 against 19.5 after 20 tasks); with 20 examples ridge reaches 0.97 and ELLA 0.33."
       controls={
         <>
           <NumberField
@@ -80,7 +80,7 @@ export function EllaForwardTransfer() {
             step={0.1}
           />
           <NumberField
-            label="lasso weight μ"
+            label="lasso weight $\mu$"
             value={mu}
             onChange={(v) => set({ mu: v })}
             min={0.001}

@@ -78,7 +78,7 @@ export function GradientSurgery() {
             {
               x: [g1[0], g2[0], ...dirs.map((d) => d[0] ?? 0)],
               y: [g1[1], g2[1], ...dirs.map((d) => d[1] ?? 0)],
-              labels: ['g₁', 'g₂', ...RULES.map((r) => r.label)],
+              labels: ['$\\mathbf{g}_1$', '$\\mathbf{g}_2$', ...RULES.map((r) => r.label)],
               symbol: 'none',
               labelOffset: [6, -10],
             },
@@ -87,8 +87,8 @@ export function GradientSurgery() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'θ₁ component', limits: [-G, G] },
-          y: { label: 'θ₂ component', limits: [-G, G] },
+          x: { label: '$\\theta_1$ component', limits: [-G, G] },
+          y: { label: '$\\theta_2$ component', limits: [-G, G] },
         },
       ),
     [g1, g2, dirs, t, colour],
@@ -120,13 +120,18 @@ export function GradientSurgery() {
             {
               x: [c1[0], c2[0], start[0]],
               y: [c1[1], c2[1], start[1]],
-              labels: [`task 1 (×${scale})`, 'task 2', 'start'],
+              labels: [`task 1 ($\\times ${scale}$)`, 'task 2', 'start'],
               symbol: 'none',
               labelOffset: [8, -10],
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'θ₁', limits: [-B, B] }, y: { label: 'θ₂', limits: [-B, B] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$\\theta_1$', limits: [-B, B] },
+          y: { label: '$\\theta_2$', limits: [-B, B] },
+        },
       ),
     [paths, c1, c2, start, scale, t, colour],
   )
@@ -136,10 +141,10 @@ export function GradientSurgery() {
       width="fill"
       height="auto"
       title="Summing, projecting and min-norm combining of two task gradients"
-      caption={`Left: drag the tips of the task gradients g₁ and g₂ (blue). The sum (yellow) can point against one task when they conflict. PCGrad (green) projects each gradient off the other where their inner product is negative, so neither task's loss rises to first order. MGDA (ink, doubled so that equal weights give the sum) is the shortest vector in the segment between them; it has the same positive inner product with both. Right: ${STEPS} steps of gradient descent by each rule on L₁ = ½ s‖θ − c₁‖² and L₂ = ½‖θ − c₂‖², step size 0.9/(s + 1). Drag the two optima and the start. The grey segment is the Pareto set. Raise the scale s: the sum and PCGrad end near task 1, MGDA near task 2.`}
+      caption={`Left: drag the tips of the task gradients $\\mathbf{g}_1$ and $\\mathbf{g}_2$ (blue). The sum (amber) can point against one task when they conflict. PCGrad (green) projects each gradient off the other where their inner product is negative, so neither task's loss rises to first order. MGDA (ink, doubled so that equal weights give the sum) is the shortest vector in the segment between them; it has the same positive inner product with both. Right: ${STEPS} steps of gradient descent by each rule, in the same colours, on $L_1 = \\tfrac{1}{2} s \\lVert \\boldsymbol{\\theta} - \\mathbf{c}_1 \\rVert^2$ and $L_2 = \\tfrac{1}{2} \\lVert \\boldsymbol{\\theta} - \\mathbf{c}_2 \\rVert^2$, step size $0.9/(s + 1)$. Drag the two optima and the start. The grey segment is the Pareto set. Raise the scale $s$: the sum and PCGrad end near task 1, MGDA near task 2.`}
       controls={
         <NumberField
-          label="scale s of task 1"
+          label="scale $s$ of task 1"
           value={scale}
           onChange={(v) => set({ scale: v })}
           min={0.1}

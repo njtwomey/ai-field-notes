@@ -24,7 +24,7 @@ const LEARNERS: { id: Learner; label: string }[] = [
   { id: 'transformer', label: 'linear-attention transformer (in context)' },
   { id: 'one-step', label: 'one gradient step' },
   { id: 'least-squares', label: 'least squares' },
-  { id: 'ridge', label: 'ridge, λ = σ² (Bayes-optimal)' },
+  { id: 'ridge', label: 'ridge, $\\lambda = \\sigma^2$ (Bayes-optimal)' },
 ]
 
 /** The last defined value, kept on screen while the next one is computed. */
@@ -95,7 +95,7 @@ export function InContextRegression() {
         ],
         {
           figure: fig,
-          x: { label: 'context examples n', limits: [1, MAX] },
+          x: { label: 'context examples $n$', limits: [1, MAX] },
           y: { label: 'query mean squared error', scale: 'log', limits: [FLOOR, CEIL] },
         },
       ),
@@ -108,7 +108,7 @@ export function InContextRegression() {
       width="fill"
       height="auto"
       title="Learning linear regression in context"
-      caption="Each prompt is a fresh task: weights w ~ N(0, I₃), inputs x ~ N(0, I₃), targets wᵀx plus noise of standard deviation σ. A stack of linear self-attention layers reads n context pairs (x, y) and a query x and outputs a prediction; its weights were trained across thousands of such prompts with 4 to 20 examples (shaded) and are fixed when it is scored. It is compared with least squares, ridge regression with λ = σ², and one gradient step from zero, all fitted to the same context. One layer behaves like one gradient step; a second layer does better. Outside the trained lengths the learned rule breaks down. Least squares has its peak at n = 3, where it interpolates. Drag the line to read the errors at one n."
+      caption="Each prompt is a fresh task: weights $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_3)$, inputs $\mathbf{x} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_3)$, targets $\mathbf{w}^\top \mathbf{x}$ plus noise of standard deviation $\sigma$. A stack of linear self-attention layers (ink) reads $n$ context pairs $(\mathbf{x}, y)$ and a query $\mathbf{x}$ and outputs a prediction; its weights were trained across thousands of such prompts with 4 to 20 examples (shaded grey) and are fixed when it is scored. It is compared with least squares (blue), ridge regression with $\lambda = \sigma^2$ (orange), and one gradient step from zero (dashed green), all fitted to the same context. One layer behaves like one gradient step; a second layer does better. Outside the trained lengths the learned rule breaks down. Least squares has its peak at $n = 3$, where it interpolates. Drag the line to read the errors at one $n$."
       controls={
         <>
           <NumberField
@@ -120,7 +120,14 @@ export function InContextRegression() {
             step={1}
             integer
           />
-          <NumberField label="noise σ" value={sigma} onChange={(v) => set({ sigma: v })} min={0} max={1} step={0.05} />
+          <NumberField
+            label="noise $\sigma$"
+            value={sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
           <NumberField
             label="training steps"
             value={steps}
@@ -156,7 +163,7 @@ export function InContextRegression() {
             min={1}
             max={MAX}
             step={1}
-            label="n"
+            label="$n$"
           />
         }
       />

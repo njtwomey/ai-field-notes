@@ -126,7 +126,7 @@ export function EpisodeIntervals() {
         ],
         {
           figure: fig,
-          x: { label: 'meta-test episodes E', scale: 'log', limits: [FIRST, episodes] },
+          x: { label: 'meta-test episodes $E$', scale: 'log', limits: [FIRST, episodes] },
           y: { label: `${WAYS}-way ${shots}-shot accuracy (%)`, limits: [60, 100] },
         },
       ),
@@ -169,12 +169,12 @@ export function EpisodeIntervals() {
               colour: t.tab2,
               width: 2,
             },
-            { name: 'E', x: [e, e], y: [-10, 10], colour: t.muted, width: 1 },
+            { name: '$E$', x: [e, e], y: [-10, 10], colour: t.muted, width: 1 },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'meta-test episodes E', scale: 'log', limits: [FIRST, episodes] },
+          x: { label: 'meta-test episodes $E$', scale: 'log', limits: [FIRST, episodes] },
           y: { label: 'difference in accuracy (points)', limits: [-10, 10] },
         },
       ),
@@ -197,10 +197,10 @@ export function EpisodeIntervals() {
       width="fill"
       height="auto"
       title="Episodic accuracy and its confidence interval"
-      caption="Two learners on the same sequence of 5-way meta-test episodes of 20 held-out synthetic classes: nearest class mean in an embedding pretrained by ordinary classification of 64 other classes, and in an embedding trained as a prototypical network (training and scoring run in the worker, about a second). Left: the mean accuracy over the first E episodes with its 95% interval, mean ± 1.96 s/√E; the band narrows as 1/√E. Right: the mean per-episode difference with the paired interval (from the per-episode differences) and the unpaired one (from the two separate intervals). Episodes that are hard for one learner are hard for the other, so the paired interval is several times narrower. Drag the line to read the numbers at one E."
+      caption="Two learners on the same sequence of 5-way meta-test episodes of 20 held-out synthetic classes: nearest class mean in an embedding pretrained by ordinary classification of 64 other classes, and in an embedding trained as a prototypical network (training and scoring run in the worker, about a second). Left: the mean accuracy over the first $E$ episodes with its 95% interval, mean $\pm 1.96\, s/\sqrt{E}$, for the pretrained embedding (orange) and the prototypical network (blue); the band narrows as $1/\sqrt{E}$. Right: the mean per-episode difference (green) with the paired interval (green band, from the per-episode differences) and the unpaired one (grey band, from the two separate intervals); the dashed ink line is no difference. Episodes that are hard for one learner are hard for the other, so the paired interval is several times narrower. Drag the line to read the numbers at one $E$."
       controls={
         <>
-          <Select label="shots K" value={shots} options={SHOTS} onChange={(v) => set({ shots: v as number })} />
+          <Select label="shots $K$" value={shots} options={SHOTS} onChange={(v) => set({ shots: v as number })} />
           <NumberField
             label="queries per class"
             value={queries}
@@ -253,7 +253,7 @@ export function EpisodeIntervals() {
               onChange={(v) => set({ e: Math.max(FIRST, Math.min(episodes, Math.round(v))) })}
               min={FIRST}
               max={episodes}
-              label="episodes E"
+              label="episodes $E$"
             />
           }
         />

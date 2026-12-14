@@ -60,7 +60,7 @@ export function SourceTargetTradeoff() {
       width="fill"
       height="auto"
       title="Borrowing from a biased source"
-      caption="Mean squared error of $\alpha \cdot$ (source mean) $+ (1 - \alpha) \cdot$ (target mean), relative to using the target alone, for unit noise variance. Drag the vertical line or use the $\alpha$ slider. Below the dashed line the source helps; above it the source hurts (the axis stops at 3). Every $\alpha$ between 0 and $2\alpha^*$ helps, and pooling the two samples hurts once the bias $\delta$ is large compared with the target's standard error."
+      caption="Mean squared error of $\alpha \cdot$ (source mean) $+ (1 - \alpha) \cdot$ (target mean) (blue), relative to using the target alone, for unit noise variance. The orange dot is the source alone, the green dot pooling the two samples, and the ink diamond the optimum $\alpha^*$. Drag the vertical line or use the $\alpha$ slider. Below the dashed grey line the source helps; above it the source hurts (the axis stops at 3). Every $\alpha$ between 0 and $2\alpha^*$ helps, and pooling the two samples hurts once the bias $\delta$ is large compared with the target's standard error."
       controls={
         <>
           <NumberField

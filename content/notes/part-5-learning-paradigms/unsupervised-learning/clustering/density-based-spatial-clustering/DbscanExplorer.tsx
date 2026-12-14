@@ -47,7 +47,7 @@ export function DbscanExplorer() {
           pointLayer(clusterSeries(t, points, Array.from(result.labels), 'noise')),
           lines([
             {
-              name: 'ε-ball',
+              name: '$\\varepsilon$-ball',
               x: CIRCLE.map((a) => probe[0] + eps * Math.cos(a)),
               y: CIRCLE.map((a) => probe[1] + eps * Math.sin(a)),
               colour: t.fg,
@@ -59,8 +59,8 @@ export function DbscanExplorer() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_RANGE },
-          y: { label: 'x₂', limits: Y_RANGE },
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
         },
       ),
     [points, result, probe, eps, t],
@@ -71,11 +71,11 @@ export function DbscanExplorer() {
       width="fill"
       height="auto"
       title="DBSCAN on two moons with background noise"
-      caption="A point is a core point when its ε-ball holds at least minPts points, itself included. Clusters are the core points linked through overlapping balls, plus the border points they reach; everything else is noise. Drag the dashed ε-ball to count the points around any location. Too small an ε breaks the moons into fragments and labels most points noise; too large an ε merges the moons."
+      caption="A point is a core point when its $\varepsilon$-ball holds at least minPts points, itself included. Clusters are the core points linked through overlapping balls, plus the border points they reach; everything else is noise. Points are coloured by cluster, with noise in grey. Drag the dashed ink $\varepsilon$-ball to count the points around any location. Too small an $\varepsilon$ breaks the moons into fragments and labels most points noise; too large an $\varepsilon$ merges the moons."
       controls={
         <>
           <NumberField
-            label="ε (neighbourhood radius)"
+            label="$\varepsilon$ (neighbourhood radius)"
             value={eps}
             onChange={(v) => set({ eps: v })}
             min={0.05}

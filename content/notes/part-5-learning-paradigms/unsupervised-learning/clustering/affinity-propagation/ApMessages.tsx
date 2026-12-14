@@ -144,13 +144,16 @@ export function ApMessages() {
       const m = Math.max(1, ...z.flat().map(Math.abs))
       return cartesian(
         [matrix(z, { rowLabels: NAMES, colLabels: NAMES, ramp, centre: 0, range: [-m, m], annotate: false })],
-        { figure: fig, title, legend: false, x: { label: 'candidate exemplar k' }, y: { label: 'point i' } },
+        { figure: fig, title, legend: false, x: { label: 'candidate exemplar $k$' }, y: { label: 'point $i$' } },
       )
     },
     [ramp],
   )
-  const buildR = useCallback((fig: Figure) => buildMatrix(fig, round.r, 'responsibility r(i, k)'), [buildMatrix, round])
-  const buildA = useCallback((fig: Figure) => buildMatrix(fig, round.a, 'availability a(i, k)'), [buildMatrix, round])
+  const buildR = useCallback(
+    (fig: Figure) => buildMatrix(fig, round.r, 'responsibility $r(i, k)$'),
+    [buildMatrix, round],
+  )
+  const buildA = useCallback((fig: Figure) => buildMatrix(fig, round.a, 'availability $a(i, k)$'), [buildMatrix, round])
 
   return (
     <FigureFrame
@@ -158,12 +161,12 @@ export function ApMessages() {
       height="auto"
       playback={pb}
       title="Affinity propagation, round by round"
-      caption={`Ten points with similarity s(i, k) = −‖xᵢ − xₖ‖² and every self-similarity s(k, k) set to the preference. Each frame is one round of damped messages. Top left: an arrow from each point to its current exemplar, the exemplars as diamonds. Bottom: the responsibility matrix (how well suited k is to be i's exemplar, given i's other options) and the availability matrix (how much support k has from the points that chose it), blue negative and red positive; the diagonals decide who is an exemplar. Top right: the number of exemplars at convergence against the preference; the triangle marks the median similarity (${median.toFixed(1)} here), scikit-learn's default. Drag the points, or drag the vertical line to set the preference.`}
+      caption={`Ten points with similarity $s(i, k) = -\\lVert \\mathbf{x}_i - \\mathbf{x}_k \\rVert^2$ and every self-similarity $s(k, k)$ set to the preference. Each frame is one round of damped messages. Top left: a grey arrow from each point to its current exemplar, the points coloured by cluster and the exemplars as ink diamonds. Bottom: the responsibility matrix (how well suited $k$ is to be $i$'s exemplar, given $i$'s other options) and the availability matrix (how much support $k$ has from the points that chose it), blue negative and red positive; the diagonals decide who is an exemplar. Top right: the number of exemplars at convergence against the preference (blue); the grey triangle marks the median similarity (${median.toFixed(1)} here), scikit-learn's default. Drag the points, or drag the vertical line to set the preference.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="preference s(k, k)"
+              label="preference $s(k, k)$"
               value={values.preference}
               onChange={(v) => set({ preference: v })}
               min={-60}
@@ -172,7 +175,7 @@ export function ApMessages() {
               ladder={[-50, -25, -10, -2, -0.5]}
             />
             <NumberField
-              label="damping λ"
+              label="damping $\lambda$"
               value={values.damping}
               onChange={(v) => set({ damping: v })}
               min={0.5}

@@ -55,7 +55,7 @@ export function ElbowCurve() {
         ],
         {
           figure: fig,
-          x: { label: 'k', limits: [1, K_MAX], ticks: { interval: 1 } },
+          x: { label: '$k$', limits: [1, K_MAX], ticks: { interval: 1 } },
           y: { label: 'inertia', limits: inertiaLimits },
         },
       ),
@@ -92,7 +92,7 @@ export function ElbowCurve() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: xLimits }, y: { label: 'x₂', limits: yLimits } },
+        { figure: fig, x: { label: '$x_1$', limits: xLimits }, y: { label: '$x_2$', limits: yLimits } },
       )
     },
     [chosen, points, data, t, xLimits, yLimits],
@@ -103,10 +103,10 @@ export function ElbowCurve() {
       width="fill"
       height="auto"
       title="The elbow curve"
-      caption="Inertia always falls as k grows, so its minimum is useless. The elbow method looks instead for the k after which the fall flattens: here k = 3, the number of blobs. Drag the line labelled k, or use the slider, to see the clustering at each k. Each k is the best of several k-means++ runs."
+      caption="Left: inertia against $k$ (blue), with the chosen $k$ as an ink diamond. Inertia always falls as $k$ grows, so its minimum is useless. The elbow method looks instead for the $k$ after which the fall flattens: here $k = 3$, the number of blobs. Drag the line labelled $k$, or use the slider, to see the clustering at each $k$ on the right, with the centroids as ink diamonds. Each $k$ is the best of several k-means++ runs."
       controls={
         <>
-          <NumberField label="k" value={k} onChange={(v) => set({ k: v })} min={1} max={K_MAX} step={1} integer />
+          <NumberField label="$k$" value={k} onChange={(v) => set({ k: v })} min={1} max={K_MAX} step={1} integer />
           <NumberField
             label="restarts per k"
             value={restarts}
@@ -136,7 +136,7 @@ export function ElbowCurve() {
               min={1}
               max={K_MAX}
               step={1}
-              label="k"
+              label="$k$"
               onChange={(v) => set({ k: Math.round(v) })}
             />
           }

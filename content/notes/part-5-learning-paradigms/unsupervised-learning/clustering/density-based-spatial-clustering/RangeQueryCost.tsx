@@ -46,7 +46,7 @@ export function RangeQueryCost() {
             result
               ? [
                   {
-                    name: 'linear scan: n',
+                    name: 'linear scan: $n$',
                     x: result.sizes,
                     y: result.brute,
                     colour: t.fg,
@@ -75,7 +75,7 @@ export function RangeQueryCost() {
         ],
         {
           figure: fig,
-          x: { label: 'number of points n', scale: 'log', limits: X_LIMITS },
+          x: { label: 'number of points $n$', scale: 'log', limits: X_LIMITS },
           y: { label: 'distance evaluations per range query', scale: 'log', limits: Y_LIMITS },
         },
       ),
@@ -87,7 +87,7 @@ export function RangeQueryCost() {
       width="fill"
       height="auto"
       title="What a range query costs, with and without a spatial index"
-      caption={`DBSCAN makes one ε-range query per point. A linear scan computes the distance to all n points (dashed). A KD tree with ${LEAF_SIZE} points per leaf computes distances only inside the leaves whose bounding boxes come within ε of the query. ε is the median core distance at minPts, so about half of the points are core points at every n. The density is held fixed as n grows: blobs of 100 points spread over a larger box, or a uniform cube of volume n. In two dimensions the tree's cost stays flat at about two leaves per query. In a 16-dimensional uniform cube the boxes no longer exclude anything and the tree computes nearly every distance; clustered data keep a low intrinsic dimension and still prune.`}
+      caption={`DBSCAN makes one $\\varepsilon$-range query per point. A linear scan computes the distance to all $n$ points (dashed ink). A KD tree with ${LEAF_SIZE} points per leaf (blue) computes distances only inside the leaves whose bounding boxes come within $\\varepsilon$ of the query; the orange curve is the number of points a query returns. $\\varepsilon$ is the median core distance at minPts, so about half of the points are core points at every $n$. The density is held fixed as $n$ grows: blobs of 100 points spread over a larger box, or a uniform cube of volume $n$. In two dimensions the tree's cost stays flat at about two leaves per query. In a 16-dimensional uniform cube the boxes no longer exclude anything and the tree computes nearly every distance; clustered data keep a low intrinsic dimension and still prune.`}
       controls={
         <>
           <Choice
@@ -98,7 +98,7 @@ export function RangeQueryCost() {
             width="auto"
           />
           <Choice
-            label="dimension d"
+            label="dimension $d$"
             value={values.d}
             options={COST_DIMS}
             onChange={(v) => set({ d: v })}

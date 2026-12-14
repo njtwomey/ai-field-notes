@@ -35,7 +35,7 @@ export function AttributeTransfer() {
             { name: 'seen classes', x: GAMMAS, y: sweep.map((r) => r.seen), colour: t.tab0, width: 2 },
             { name: 'unseen classes', x: GAMMAS, y: sweep.map((r) => r.unseen), colour: t.tab1, width: 2 },
             {
-              name: 'harmonic mean H',
+              name: 'harmonic mean $H$',
               x: GAMMAS,
               y: sweep.map((r) => r.harmonic),
               colour: t.fg,
@@ -46,7 +46,7 @@ export function AttributeTransfer() {
         ],
         {
           figure: fig,
-          x: { label: 'calibration γ subtracted from seen-class log-scores', limits: [0, GAMMA_MAX] },
+          x: { label: 'calibration $\\gamma$ subtracted from seen-class log-scores', limits: [0, GAMMA_MAX] },
           y: { label: 'mean per-class accuracy', limits: [0, 1] },
         },
       ),
@@ -72,7 +72,7 @@ export function AttributeTransfer() {
           format: (v) => (Number.isInteger(v) ? (CLASSES[v]?.name ?? '') : ''),
           ticks: { interval: 1, rotate: 30 },
         },
-        y: { label: `accuracy at γ = ${formatNumber(gamma)}`, limits: [0, 1.05] },
+        y: { label: `accuracy at $\\gamma = ${formatNumber(gamma)}$`, limits: [0, 1.05] },
       })
     },
     [now, gamma, t],
@@ -83,10 +83,17 @@ export function AttributeTransfer() {
       width="fill"
       height="auto"
       title="Recognising zebras from stripes and hooves"
-      caption="Seven synthetic classes are described by three attributes (striped, hooved, aquatic); zebra and clownfish never appear in training. Each input is a mix of its class's attributes, a class-specific offset the attributes do not describe, and noise. One logistic regression per attribute is fitted on the five seen classes, and a test input goes to the class whose attribute pattern is most probable. Among all seven classes, the seen ones win too often: subtracting γ from their log-scores trades seen for unseen accuracy. Drag the line to set γ."
+      caption="Seven synthetic classes are described by three attributes (striped, hooved, aquatic); zebra and clownfish never appear in training. Each input is a mix of its class's attributes, a class-specific offset the attributes do not describe, and noise. One logistic regression per attribute is fitted on the five seen classes, and a test input goes to the class whose attribute pattern is most probable. Among all seven classes, the seen ones win too often: subtracting $\gamma$ from their log-scores trades seen (blue) for unseen (orange) accuracy; the dashed ink line is their harmonic mean $H$. The bars give each class's accuracy at the chosen $\gamma$. Drag the line to set $\gamma$."
       controls={
         <>
-          <NumberField label="noise σ" value={noise} onChange={(v) => set({ noise: v })} min={0.5} max={3} step={0.1} />
+          <NumberField
+            label="noise $\sigma$"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.5}
+            max={3}
+            step={0.1}
+          />
           <NumberField
             label="class-specific variation"
             value={offset}
@@ -137,7 +144,7 @@ export function AttributeTransfer() {
               min={0}
               max={GAMMA_MAX}
               step={0.1}
-              label="γ"
+              label="$\gamma$"
             />
           }
         />

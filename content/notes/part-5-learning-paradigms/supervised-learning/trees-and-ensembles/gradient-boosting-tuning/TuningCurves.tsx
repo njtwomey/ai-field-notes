@@ -38,7 +38,7 @@ export function TuningCurves() {
     return {
       limits: [0.9 * best, 2.2 * best] as [number, number],
       curves: run.map((c) => ({
-        name: `ν = ${formatNumber(c.rate)}, depth ${c.depth}`,
+        name: `$\\nu = ${formatNumber(c.rate)}$, depth ${c.depth}`,
         x: c.valid.map((_, m) => m),
         y: c.valid,
         colour: rateColour(c.rate),
@@ -71,7 +71,7 @@ export function TuningCurves() {
       width="fill"
       height="auto"
       title="Learning rate, depth and early stopping"
-      caption={`Friedman's first regression problem (noise variance 1): omai's gradient boosting with squared loss on 500 training rows, for each pairing of two learning rates (colour) and two tree depths (solid and dashed). The curves are the validation error after each round on 500 held-out rows. A diamond marks where early stopping with a patience of ${patience} rounds ends: the best round so far, once ${patience} further rounds have not beaten it. Readouts give the error of each stopped model on 2000 test rows the stopping rule never saw. A smaller rate takes proportionally more rounds to reach its minimum and its curve is flatter around it; with too few rounds it never gets there. Deeper trees reach their minimum sooner and overfit sooner; this target has only one two-way interaction, so depth 2 is enough.${status}`}
+      caption={`Friedman's first regression problem (noise variance 1): omai's gradient boosting with squared loss on 500 training rows, for each pairing of two learning rates (blue for rate A, orange for rate B) and two tree depths (solid for depth A, dashed for depth B). The curves are the validation error after each round on 500 held-out rows. An ink diamond marks where early stopping with a patience of ${patience} rounds ends: the best round so far, once ${patience} further rounds have not beaten it. Readouts give the error of each stopped model on 2000 test rows the stopping rule never saw. A smaller rate takes proportionally more rounds to reach its minimum and its curve is flatter around it; with too few rounds it never gets there. Deeper trees reach their minimum sooner and overfit sooner; this target has only one two-way interaction, so depth 2 is enough.${status}`}
       controls={
         <>
           <NumberField

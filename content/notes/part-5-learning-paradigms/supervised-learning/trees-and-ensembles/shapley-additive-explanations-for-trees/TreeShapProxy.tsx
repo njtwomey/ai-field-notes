@@ -111,7 +111,7 @@ export function TreeShapProxy() {
       width="fill"
       height="auto"
       title="SHAP values of a forest that uses a proxy"
-      caption={`The target is $y = 2 \\max(0, x_1) + x_3$ + noise, so $x_2$ never enters it; $x_2$ has correlation $\\rho$ = ${rho} with $x_1$. A random forest of ${trees} trees (omai's randomForestRegressor) is fitted to ${n} rows, trying ${maxFeatures} of the 3 features at each split. Left: SHAP dependence plots for 150 training rows, each feature's SHAP value against its own value. Right: the mean absolute SHAP value of each feature, path-dependent (omai's ensembleTreeShap) and interventional (exact Shapley values against 80 background rows). With all three features tried at each split, the trees split on $x_1$ and $x_2$ gets almost no credit. Trying one feature at a time forces some splits onto $x_2$, and because the trees use it, both kinds of SHAP value credit it: SHAP explains the model, not the data-generating process.${status}`}
+      caption={`The target is $y = 2 \\max(0, x_1) + x_3$ + noise, so $x_2$ never enters it; $x_2$ has correlation $\\rho = ${rho}$ with $x_1$. A random forest of ${trees} trees (omai's randomForestRegressor) is fitted to ${n} rows, trying ${maxFeatures} of the 3 features at each split. Left: SHAP dependence plots for 150 training rows, each feature's SHAP value (of the chosen kind) against its own value ($x_1$ blue, $x_2$ orange, $x_3$ green). Right: the mean absolute SHAP value of each feature, path-dependent (amber; omai's ensembleTreeShap) and interventional (pink; exact Shapley values against 80 background rows). With all three features tried at each split, the trees split on $x_1$ and $x_2$ gets almost no credit. Trying one feature at a time forces some splits onto $x_2$, and because the trees use it, both kinds of SHAP value credit it: SHAP explains the model, not the data-generating process.${status}`}
       controls={
         <>
           <NumberField
@@ -143,7 +143,7 @@ export function TreeShapProxy() {
             ladder={[1, 10, 50, 200]}
           />
           <NumberField
-            label="training rows n"
+            label="training rows $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={300}

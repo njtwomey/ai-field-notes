@@ -96,8 +96,8 @@ export function ForestSurface() {
         return cartesian([], {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_LIMITS },
-          y: { label: 'x₂', limits: Y_LIMITS },
+          x: { label: '$x_1$', limits: X_LIMITS },
+          y: { label: '$x_2$', limits: Y_LIMITS },
         })
       return cartesian(
         [
@@ -124,8 +124,8 @@ export function ForestSurface() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: X_LIMITS },
-          y: { label: 'x₂', limits: Y_LIMITS },
+          x: { label: '$x_1$', limits: X_LIMITS },
+          y: { label: '$x_2$', limits: Y_LIMITS },
         },
       )
     },
@@ -138,11 +138,11 @@ export function ForestSurface() {
       width="fill"
       height="auto"
       title="A forest's surface and its neighbours"
-      caption={`Two hundred two-moons points (noise 0.3) and a random forest of ${GROWN} trees grown by omai on bootstrap samples, with one randomly chosen feature per split. The shading is the average class-1 probability of the first B trees. One tree carves the plane into rectangles that follow its bootstrap sample; ten trees already blur the corners; by a hundred the surface has stopped changing, because more trees only move the average closer to its limit. The diamonds are the training points that share a leaf with the query point in at least one of the first B trees, sized by their weight in the forest's prediction there. The weights sum to one and the forest's probability equals the weighted fraction of class-1 neighbours, so the forest is a nearest-neighbour rule whose neighbourhood is shaped by the trees: long along directions where the label does not change, narrow across the boundary. Drag the query point.${status}`}
+      caption={`Two hundred two-moons points (noise 0.3; class 0 blue, class 1 orange) and a random forest of ${GROWN} trees grown by omai on bootstrap samples, with one randomly chosen feature per split. The shading, from blue (0) to red (1), is the average class-1 probability of the first $B$ trees. One tree carves the plane into rectangles that follow its bootstrap sample; ten trees already blur the corners; by a hundred the surface has stopped changing, because more trees only move the average closer to its limit. The ink diamonds are the training points that share a leaf with the query point (green) in at least one of the first $B$ trees, sized by their weight in the forest's prediction there. The weights sum to one and the forest's probability equals the weighted fraction of class-1 neighbours, so the forest is a nearest-neighbour rule whose neighbourhood is shaped by the trees: long along directions where the label does not change, narrow across the boundary. Drag the query point.${status}`}
       controls={
         <>
           <NumberField
-            label="trees averaged B"
+            label="trees averaged $B$"
             value={b}
             onChange={(v) => set({ b: v })}
             min={1}

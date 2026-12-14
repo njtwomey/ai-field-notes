@@ -92,8 +92,8 @@ export function PamSteps() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x₁', limits: [0, 11] },
-          y: { label: 'x₂', limits: [-1, 12] },
+          x: { label: '$x_1$', limits: [0, 11] },
+          y: { label: '$x_2$', limits: [-1, 12] },
         },
       )
     },
@@ -106,7 +106,7 @@ export function PamSteps() {
       height="auto"
       playback={pb}
       title="PAM, step by step"
-      caption="The seven points of the worked example with k = 2. Step through PAM with the player: the first BUILD step picks the point with the smallest total dissimilarity to all others, the second adds the point that lowers the total most, and each SWAP step makes the single exchange of a medoid for a non-medoid that lowers the total most, until none does. Dashed lines join each point to its medoid; under the Manhattan dissimilarity they follow the grid. Switch to the Euclidean dissimilarity to see the run change."
+      caption="The seven points of the worked example with $k = 2$, coloured by cluster (blue and orange), with the medoids as ink diamonds. Step through PAM with the player: the first BUILD step picks the point with the smallest total dissimilarity to all others, the second adds the point that lowers the total most, and each SWAP step makes the single exchange of a medoid for a non-medoid that lowers the total most, until none does. Dashed grey lines join each point to its medoid; under the Manhattan dissimilarity they follow the grid. Switch to the Euclidean dissimilarity to see the run change."
       controls={
         <div className="flex w-full flex-col gap-3">
           <Select

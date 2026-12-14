@@ -39,7 +39,7 @@ export function ConsensusMatrix() {
         {
           figure: fig,
           aspect: 'equal',
-          title: `consensus matrix, k = ${values.k}`,
+          title: `consensus matrix, $k = ${values.k}$`,
           x: { label: 'point (sorted by consensus cluster)', limits: [0, n] },
           y: { label: 'point', limits: [0, n] },
         },
@@ -62,12 +62,12 @@ export function ConsensusMatrix() {
               markers: true,
             },
           ]),
-          points([{ name: 'chosen k', x: [values.k], y: [at.ambiguous], colour: t.fg, symbol: 'diamond', size: 12 }]),
+          points([{ name: 'chosen $k$', x: [values.k], y: [at.ambiguous], colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],
         {
           figure: fig,
           legend: false,
-          x: { label: 'number of clusters k', limits: [1.6, 6.4] },
+          x: { label: 'number of clusters $k$', limits: [1.6, 6.4] },
           y: {
             label: 'proportion of ambiguous pairs',
             limits: [0, Math.max(0.3, ...sweep.map((s) => s.ambiguous)) * 1.1],
@@ -82,11 +82,11 @@ export function ConsensusMatrix() {
       width="fill"
       height="auto"
       title="Consensus clustering: how often pairs stay together"
-      caption={`120 points in four Gaussian blobs of 30, two of them close together. k-means runs ${values.runs} times, each on a random ${Math.round(values.fraction * 100)}% of the points, and the consensus matrix records for each pair the share of runs that put it in one cluster, among the runs that sampled both. Left: the matrix at the chosen k, with points sorted by the consensus partition (average linkage on 1 − M); clean blocks of 1 on a background of 0 mean the clusters recur in every run. Right: the proportion of pairs whose share lies strictly between 0.1 and 0.9, at each k; drag the vertical line to choose k. The most stable k is 3, because the two close blobs are merged in nearly every run at k = 3 and split inconsistently at k = 4.`}
+      caption={`120 points in four Gaussian blobs of 30, two of them close together. k-means runs ${values.runs} times, each on a random ${Math.round(values.fraction * 100)}% of the points, and the consensus matrix records for each pair the share of runs that put it in one cluster, among the runs that sampled both. Left: the matrix $M$ at the chosen $k$, with points sorted by the consensus partition (average linkage on $1 - M$); clean blocks of 1 on a background of 0 mean the clusters recur in every run. Right: the proportion of pairs whose share lies strictly between 0.1 and 0.9, at each $k$ (blue), with the chosen $k$ as an ink diamond; drag the vertical line to choose $k$. The most stable $k$ is 3, because the two close blobs are merged in nearly every run at $k = 3$ and split inconsistently at $k = 4$.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
-            label="clusters k"
+            label="clusters $k$"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={2}
@@ -95,7 +95,7 @@ export function ConsensusMatrix() {
             ladder={KS}
           />
           <NumberField
-            label="runs H"
+            label="runs $H$"
             value={values.runs}
             onChange={(v) => set({ runs: v })}
             min={5}
@@ -140,7 +140,7 @@ export function ConsensusMatrix() {
               min={2}
               max={6}
               step={1}
-              label="k"
+              label="$k$"
             />
           }
         />

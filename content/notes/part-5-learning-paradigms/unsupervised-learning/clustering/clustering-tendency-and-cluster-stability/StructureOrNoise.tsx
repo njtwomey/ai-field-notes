@@ -194,8 +194,8 @@ function Side({
     (fig: Figure) =>
       cartesian([pointLayer(clusterSeries(tokens, t.points, c.labels, 'singletons and small'))], {
         figure: fig,
-        x: { label: pc ? 'PC 1' : 'x₁', limits: t.xRange },
-        y: { label: pc ? 'PC 2' : 'x₂', limits: t.yRange },
+        x: { label: pc ? 'PC 1' : '$x_1$', limits: t.xRange },
+        y: { label: pc ? 'PC 2' : '$x_2$', limits: t.yRange },
       }),
     [t.points, t.xRange, t.yRange, c.labels, pc, tokens],
   )
@@ -268,7 +268,7 @@ export function StructureOrNoise() {
       width="fill"
       height="auto"
       title="Structure or noise? The same pipeline on both"
-      caption={`Left: data with groups (Iris, or three Gaussian clusters). Right: the same number of points in the same ${d} dimensions with no groups. Both go through one pipeline: standardise, build the tree, cut it. Drag the cut line on either dendrogram, or use the sliders; the scatter plots show the first two principal components when d > 2. The two trees look alike, and a cut always returns clusters. The jump ratio and the cophenetic correlation differ only in degree. The gap rule, which compares with uniform reference data, chooses k = 1 for noise, and cluster stability under subsampling is high only for real groups (check the cluster sizes: single linkage peels off stable outliers from noise too). A single Gaussian is not uniform, so the Hopkins statistic and the gap at the cut rate it as clustered: the null reference decides what counts as structure.`}
+      caption={`Left: data with groups (Iris, or three Gaussian clusters). Right: the same number of points in the same ${d} dimensions with no groups. Both go through one pipeline: standardise, build the tree, cut it. Drag the cut line on either dendrogram, or use the sliders; the scatter plots show the first two principal components when $d > 2$. The two trees look alike, and a cut always returns clusters. The jump ratio and the cophenetic correlation differ only in degree. The gap rule, which compares with uniform reference data, chooses $k = 1$ for noise, and cluster stability under subsampling is high only for real groups (check the cluster sizes: single linkage peels off stable outliers from noise too). A single Gaussian is not uniform, so the Hopkins statistic and the gap at the cut rate it as clustered: the null reference decides what counts as structure.`}
       controls={
         <>
           <Select label="structured data" value={kind} options={STRUCTURED} onChange={(v) => set({ kind: v })} />

@@ -78,7 +78,7 @@ export function InvariantFits() {
         [
           lines([
             {
-              name: 'beta1 + beta2 = 1',
+              name: '$\\beta_1 + \\beta_2 = 1$',
               x: [-0.2, 1.2],
               y: [1.2, -0.2],
               colour: t.muted,
@@ -116,8 +116,8 @@ export function InvariantFits() {
           aspect: 'equal',
           legend: false,
           title: 'coefficient paths',
-          x: { label: 'β₁ (on the cause X₁)', limits: [-0.2, 1.2] },
-          y: { label: 'β₂ (on the effect X₂)', limits: [-0.2, 1.2] },
+          x: { label: '$\\beta_1$ (on the cause $X_1$)', limits: [-0.2, 1.2] },
+          y: { label: '$\\beta_2$ (on the effect $X_2$)', limits: [-0.2, 1.2] },
         },
       ),
     [runs, ols, colours, t],
@@ -147,8 +147,8 @@ export function InvariantFits() {
         ],
         {
           figure: fig,
-          title: 'risk in an environment with parameter s',
-          x: { label: 'environment parameter s', limits: [0, S_MAX] },
+          title: 'risk in an environment with parameter $s$',
+          x: { label: 'environment parameter $s$', limits: [0, S_MAX] },
           y: { label: 'mean squared error', limits: [0, variant === 'label' ? 12 : 6] },
         },
       ),
@@ -162,7 +162,7 @@ export function InvariantFits() {
       width="fill"
       height="auto"
       title="ERM, IRM, V-REx and group DRO on two environments"
-      caption={`Each environment draws X₁ ~ N(0, a), Y = X₁ + N(0, b) and X₂ = Y + N(0, c) (${N} samples each). With the "spurious" variant a = b = 1 and c = s, so only the link from Y to X₂ changes; with the "label" variant (Arjovsky et al.) a = b = s and c = 1. Left: the path of (β₁, β₂) from (0, 0) under each objective, the least-squares fits of the two training environments (grey, on the dashed line β₁ + β₂ = 1) and the invariant predictor (ink diamond). Right: the population risk of each final fit in an environment with parameter s; drag the two vertical lines to move the training environments. ERM, IRM and V-REx are engine objectives; group DRO is a stand-in.`}
+      caption={`Each environment draws $X_1 \\sim \\mathcal{N}(0, a)$, $Y = X_1 + \\mathcal{N}(0, b)$ and $X_2 = Y + \\mathcal{N}(0, c)$ (${N} samples each). With the "spurious" variant $a = b = 1$ and $c = s$, so only the link from $Y$ to $X_2$ changes; with the "label" variant (Arjovsky et al.) $a = b = s$ and $c = 1$. Left: the path of $(\\beta_1, \\beta_2)$ from $(0, 0)$ under each objective (ERM ink, IRMv1 green, V-REx amber, group DRO pink), the least-squares fits of the two training environments (grey dots, on the dashed grey line $\\beta_1 + \\beta_2 = 1$) and the invariant predictor (ink diamond). Right: the population risk of each final fit in an environment with parameter $s$, in the same colours, beside that of the invariant predictor (dashed ink); drag the two vertical lines to move the training environments. ERM, IRM and V-REx are engine objectives; group DRO is a stand-in.`}
       controls={
         <>
           <Choice
@@ -170,12 +170,12 @@ export function InvariantFits() {
             value={variant}
             onChange={(v) => set({ variant: v as Variant })}
             options={[
-              { value: 'spurious', label: 'spurious (c = s)' },
-              { value: 'label', label: 'label (a = b = s)' },
+              { value: 'spurious', label: 'spurious ($c = s$)' },
+              { value: 'label', label: 'label ($a = b = s$)' },
             ]}
           />
           <NumberField
-            label="s, environment 1"
+            label="$s$, environment 1"
             value={s1}
             onChange={(v) => set({ s1: v })}
             min={0.05}
@@ -183,7 +183,7 @@ export function InvariantFits() {
             step={0.05}
           />
           <NumberField
-            label="s, environment 2"
+            label="$s$, environment 2"
             value={s2}
             onChange={(v) => set({ s2: v })}
             min={0.05}

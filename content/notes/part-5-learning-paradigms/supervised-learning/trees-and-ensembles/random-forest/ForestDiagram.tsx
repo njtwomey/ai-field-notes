@@ -51,7 +51,7 @@ export function ForestDiagram() {
       height="auto"
       exportFormats={[]}
       title="Growing a random forest"
-      caption="Each tree is grown deep on its own bootstrap sample of the n training points. At every split the tree may choose only among m features drawn at random from the d available, which makes the trees less alike. The forest averages the trees' predictions for regression and takes a vote for classification. The points left out of a bootstrap sample give that tree's out-of-bag error."
+      caption="Each of the $B$ trees is grown deep on its own bootstrap sample of the $n$ training points. At every split the tree may choose only among $m$ features drawn at random from the $d$ available, which makes the trees less alike. The forest averages the trees' predictions for regression and takes a vote for classification. The points left out of a bootstrap sample give that tree's out-of-bag error."
     >
       <Diagram
         spec={spec}

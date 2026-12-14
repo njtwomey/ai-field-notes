@@ -92,7 +92,7 @@ export function LloydStepper() {
             },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: xLimits }, y: { label: 'x₂', limits: yLimits } },
+        { figure: fig, x: { label: '$x_1$', limits: xLimits }, y: { label: '$x_2$', limits: yLimits } },
       )
     },
     [state, points, data, t, xLimits, yLimits],
@@ -109,13 +109,13 @@ export function LloydStepper() {
       width="fill"
       height="auto"
       title="Lloyd's algorithm, step by step"
-      caption="Each step moves every centroid to the mean of its points, then reassigns points to the nearest centroid. Inertia never increases. Step through the iterations with the player. Try random initialisation with different seeds: some runs converge to a worse split. Drag a centroid to place it by hand; the run restarts from there."
+      caption="Points are coloured by their nearest centroid (ink diamonds). Each step moves every centroid to the mean of its points, then reassigns points to the nearest centroid. Inertia never increases. Step through the iterations with the player. Try random initialisation with different seeds: some runs converge to a worse split. Drag a centroid to place it by hand; the run restarts from there."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="k"
+              label="$k$"
               value={k}
               onChange={(v) => set({ k: v })}
               min={1}

@@ -61,8 +61,8 @@ export function FactorRisk() {
       cartesian(
         [
           lines([
-            { name: 'true Σ', x: RANKS, y: TRUE_EIG, colour: t.fg, width: 2, dash: 'dashed' },
-            { name: 'sample S', ...positive(sample.spectrum.eigenvalues), colour: t.tab0, width: 2 },
+            { name: 'true $\\Sigma$', x: RANKS, y: TRUE_EIG, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: 'sample $S$', ...positive(sample.spectrum.eigenvalues), colour: t.tab0, width: 2 },
             { name: `POET, ${factors} factors`, ...positive(poetEig), colour: t.tab1, width: 2 },
           ]),
         ],
@@ -102,7 +102,7 @@ export function FactorRisk() {
               ? []
               : [
                   {
-                    name: 'sample S',
+                    name: 'sample $S$',
                     x: [0, MAX_FACTORS],
                     y: [sample.sampleRisk, sample.sampleRisk],
                     colour: t.tab0,
@@ -130,11 +130,11 @@ export function FactorRisk() {
       width="fill"
       height="auto"
       title="A factor model for 100 assets"
-      caption={`Daily-style returns of ${P} assets driven by three factors (a market factor and two weaker ones) plus independent noise; n observations. Left: eigenvalues by rank on a log scale for the true covariance (dashed), the sample covariance and POET with k factors; the sample's zero eigenvalues (n ≤ p) are left out. Right: the true standard deviation of the minimum-variance portfolio computed from each estimate, divided by the best possible; 1 is perfect. Drag the line labelled k to change the number of factors. The sample covariance is singular until n exceeds p.`}
+      caption={`Daily-style returns of ${P} assets driven by three factors (a market factor and two weaker ones) plus independent noise; $n$ observations. Left: eigenvalues by rank on a log scale for the true covariance (dashed ink), the sample covariance (blue) and POET with $k$ factors (orange); the sample's zero eigenvalues ($n \\le p$) are left out. Right: the true standard deviation of the minimum-variance portfolio computed from each estimate, divided by the best possible, for POET at each $k$ (orange, the current $k$ an ink diamond), the sample covariance (dashed blue) and Ledoit–Wolf shrinkage (dotted green); 1 is perfect. Drag the line labelled $k$ to change the number of factors. The sample covariance is singular until $n$ exceeds $p$.`}
       controls={
         <>
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -144,7 +144,7 @@ export function FactorRisk() {
             ladder={[60, 120, 500]}
           />
           <NumberField
-            label="POET factors k"
+            label="POET factors $k$"
             value={factors}
             onChange={(v) => set({ factors: v })}
             min={0}
@@ -153,7 +153,7 @@ export function FactorRisk() {
             integer
           />
           <NumberField
-            label="residual threshold τ"
+            label="residual threshold $\tau$"
             value={threshold}
             onChange={(v) => set({ threshold: v })}
             min={0}
@@ -195,7 +195,7 @@ export function FactorRisk() {
               min={0}
               max={MAX_FACTORS}
               step={1}
-              label="k"
+              label="$k$"
               onChange={(v) => set({ factors: Math.round(v) })}
             />
           }

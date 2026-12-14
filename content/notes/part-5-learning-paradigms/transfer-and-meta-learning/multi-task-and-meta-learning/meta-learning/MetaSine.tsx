@@ -112,7 +112,7 @@ export function MetaSine() {
             { name: `${k} support points`, x: support.x, y: support.y, colour: t.fg, symbol: 'diamond', size: 10 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: [-5, 5] }, y: { label: 'y', limits: [-6, 6] } },
+        { figure: fig, x: { label: '$x$', limits: [-5, 5] }, y: { label: '$y$', limits: [-6, 6] } },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [paths, s, truthCurve, support, k, t, method],
@@ -148,7 +148,7 @@ export function MetaSine() {
       width="fill"
       height="auto"
       title="Adapting to a new sine wave from three initialisations"
-      caption="A network with two hidden layers of 40 ReLU units is adapted to a new task by the same gradient steps (learning rate 0.01) on its K support points, from three starting points. The meta-learned one was trained on a stream of random sine tasks (amplitude 0.1 to 5, phase 0 to π) by the chosen method; the pretrained one by Adam on the pooled points of the same tasks, which learns their average, close to the zero function. Training runs in the background when the method or its length changes. Drag the line on the loss chart to step through the updates."
+      caption="A network with two hidden layers of 40 ReLU units is adapted to a new task by the same gradient steps (learning rate 0.01) on its $K$ support points (ink diamonds), from three starting points: meta-learned (blue), pretrained (orange) and random (green); the task's sine wave is ink. The meta-learned one was trained on a stream of random sine tasks (amplitude 0.1 to 5, phase 0 to $\pi$) by the chosen method; the pretrained one by Adam on the pooled points of the same tasks, which learns their average, close to the zero function. Training runs in the background when the method or its length changes. Drag the line on the loss chart to step through the updates."
       controls={
         <>
           <Select
@@ -168,7 +168,7 @@ export function MetaSine() {
             ladder={[500, 1000, 2000]}
           />
           <NumberField
-            label="task amplitude A"
+            label="task amplitude $A$"
             value={amplitude}
             onChange={(v) => set({ amplitude: v })}
             min={0.1}
@@ -176,7 +176,7 @@ export function MetaSine() {
             step={0.1}
           />
           <NumberField
-            label="task phase φ"
+            label="task phase $\varphi$"
             value={phase}
             onChange={(v) => set({ phase: v })}
             min={0}
@@ -184,7 +184,7 @@ export function MetaSine() {
             step={0.05}
           />
           <NumberField
-            label="support points K"
+            label="support points $K$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={2}

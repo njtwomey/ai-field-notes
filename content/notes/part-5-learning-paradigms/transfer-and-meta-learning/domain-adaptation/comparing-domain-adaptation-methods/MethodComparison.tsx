@@ -167,7 +167,7 @@ export function MethodComparison() {
       width="fill"
       height="auto"
       title="Five adaptation methods on rotated two moons"
-      caption={`The same network (two tanh layers of 16 units) is trained with Adam on ${N} labelled source points and ${N} unlabelled target points, the moons rotated by the chosen angle. Shaded regions are the predicted classes; coloured points are the target with its hidden labels; grey points are the source. Below, target accuracy at four angles for every method (computed in the background). Drag the vertical line or type an angle. Lower the target share of class 1 to add label shift.`}
+      caption={`The same network (two tanh layers of 16 units) is trained with Adam on ${N} labelled source points and ${N} unlabelled target points, the moons rotated by the chosen angle. Shaded regions are the predicted classes (blue for class 0, orange for class 1); target points are coloured by their hidden labels in the same colours; grey points are the source. Below, target accuracy at four angles for every method (computed in the background): source only (dashed ink), importance weighting (green), CORAL (amber), MMD (pink) and adversarial training (purple). Drag the vertical line or type an angle. Lower the target share of class 1 to add label shift.`}
       controls={
         <>
           <NumberField

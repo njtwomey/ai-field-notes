@@ -134,8 +134,8 @@ export function OpticsXi() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x₁' },
-        y: { label: 'x₂' },
+        x: { label: '$x_1$' },
+        y: { label: '$x_2$' },
       })
     },
     [data, xi, leafColour, t],
@@ -145,12 +145,12 @@ export function OpticsXi() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Reading clusters off the reachability plot with ξ"
-      caption="Four blobs: a broad one of 100 points, two tight ones of 50 side by side, and one of 60. Top: reachability in OPTICS order, coloured by the innermost ξ cluster (grey: noise); the first bar, of infinite reachability, is drawn at the top. Ink traces the steep downward areas (solid) and steep upward areas (dashed), where reachability changes by a factor of at least 1 − ξ from one bar to the next. Each bracket below the axis is one cluster; lower rows nest inside higher ones. At ξ = 0.15 the method finds the four blobs as leaves, the two tight blobs together as a parent, and the whole data set. Lower ξ counts the ripples inside the broad blob as steep and cuts it into fragments with many noise points; higher ξ misses the shallow drops and merges or loses clusters."
+      title="Reading clusters off the reachability plot with $\xi$"
+      caption="Four blobs: a broad one of 100 points, two tight ones of 50 side by side, and one of 60. Top: reachability in OPTICS order, coloured by the innermost $\xi$ cluster (grey: noise); the first bar, of infinite reachability, is drawn at the top. Ink traces the steep downward areas (solid) and steep upward areas (dashed), where reachability changes by a factor of at least $1 - \xi$ from one bar to the next. Each ink bracket below the axis is one cluster; lower rows nest inside higher ones. Bottom: the points in the same colours. At $\xi = 0.15$ the method finds the four blobs as leaves, the two tight blobs together as a parent, and the whole data set. Lower $\xi$ counts the ripples inside the broad blob as steep and cuts it into fragments with many noise points; higher $\xi$ misses the shallow drops and merges or loses clusters."
       controls={
         <>
           <NumberField
-            label="ξ"
+            label="$\xi$"
             value={values.xi}
             onChange={(v) => set({ xi: v })}
             min={0.01}

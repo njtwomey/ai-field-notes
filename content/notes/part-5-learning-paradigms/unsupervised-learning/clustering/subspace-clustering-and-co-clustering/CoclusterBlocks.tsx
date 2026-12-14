@@ -48,7 +48,7 @@ export function CoclusterBlocks() {
       width="fill"
       height="auto"
       title="Spectral co-clustering recovers diagonal blocks"
-      caption="A 48 × 36 non-negative matrix holds four blocks: each row and each column belongs to one group, and the cells where a row group meets its column group hold a value between 2 and 4; all other cells are 0. Gaussian noise is added (negative values clipped to 0) and rows and columns are shuffled. Row 0 is at the bottom. Left: the matrix as observed. Right: the rows and columns reordered by the four co-clusters that spectral co-clustering finds from the singular vectors of the normalised matrix. The consensus score compares the found biclusters with the planted ones: 1 when they match."
+      caption="A $48 \times 36$ non-negative matrix holds four blocks: each row and each column belongs to one group, and the cells where a row group meets its column group hold a value between 2 and 4; all other cells are 0. Gaussian noise is added (negative values clipped to 0) and rows and columns are shuffled. Row 0 is at the bottom. Left: the matrix as observed. Right: the rows and columns reordered by the four co-clusters that spectral co-clustering finds from the singular vectors of the normalised matrix. The consensus score compares the found biclusters with the planted ones: 1 when they match."
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField

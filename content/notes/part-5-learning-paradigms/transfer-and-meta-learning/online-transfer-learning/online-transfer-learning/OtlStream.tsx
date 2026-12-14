@@ -130,19 +130,24 @@ export function OtlStream() {
         [
           points(
             [
-              { name: 'y = −1', ...byLabel(-1), colour: tk.tab0 },
-              { name: 'y = +1', ...byLabel(1), colour: tk.tab1 },
+              { name: '$y = -1$', ...byLabel(-1), colour: tk.tab0 },
+              { name: '$y = +1$', ...byLabel(1), colour: tk.tab1 },
             ].filter((s) => s.x.length > 0),
           ),
           lines([
             ...(concept.x.length ? [{ name: 'target concept', ...concept, colour: tk.fg, width: 2 }] : []),
-            ...(source.x.length ? [{ name: 'source classifier h', ...source, colour: tk.tab2, width: 2 }] : []),
+            ...(source.x.length ? [{ name: 'source classifier $h$', ...source, colour: tk.tab2, width: 2 }] : []),
             ...(learner.x.length
-              ? [{ name: 'target learner f', ...learner, colour: tk.tab3, width: 2, dash: 'dashed' as const }]
+              ? [{ name: 'target learner $f$', ...learner, colour: tk.tab3, width: 2, dash: 'dashed' as const }]
               : []),
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-1, 1] }, y: { label: 'x₂', limits: [-1, 1] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-1, 1] },
+          y: { label: '$x_2$', limits: [-1, 1] },
+        },
       )
     },
     [sim, i, revert, tk],
@@ -156,8 +161,8 @@ export function OtlStream() {
       cartesian(
         [
           lines([
-            { name: 'source classifier h', x: sim.rec.t, y: sim.rec.Mh, colour: tk.tab2, width: 2 },
-            { name: 'target learner f', x: sim.rec.t, y: sim.rec.Mf, colour: tk.tab3, width: 2 },
+            { name: 'source classifier $h$', x: sim.rec.t, y: sim.rec.Mh, colour: tk.tab2, width: 2 },
+            { name: 'target learner $f$', x: sim.rec.t, y: sim.rec.Mf, colour: tk.tab3, width: 2 },
             { name: 'OTL ensemble', x: sim.rec.t, y: sim.rec.M, colour: tk.tab4, width: 2 },
             {
               name: 'mistake bound',
@@ -172,7 +177,7 @@ export function OtlStream() {
         ],
         {
           figure: fig,
-          x: { label: 't', limits: [0, T] },
+          x: { label: '$t$', limits: [0, T] },
           y: { label: 'cumulative mistakes', limits: mistakesTop },
         },
       ),
@@ -183,11 +188,11 @@ export function OtlStream() {
       cartesian(
         [
           lines([
-            { name: 'weight on h', x: sim.rec.t, y: sim.rec.wh, colour: tk.tab2, width: 2 },
-            { name: 'weight on f', x: sim.rec.t, y: sim.rec.wh.map((w) => 1 - w), colour: tk.tab3, width: 2 },
+            { name: 'weight on $h$', x: sim.rec.t, y: sim.rec.wh, colour: tk.tab2, width: 2 },
+            { name: 'weight on $f$', x: sim.rec.t, y: sim.rec.wh.map((w) => 1 - w), colour: tk.tab3, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, T] }, y: { label: 'ensemble weight', limits: [0, 1] } },
+        { figure: fig, x: { label: '$t$', limits: [0, T] }, y: { label: 'ensemble weight', limits: [0, 1] } },
       ),
     [sim, tk],
   )
@@ -201,7 +206,7 @@ export function OtlStream() {
       width="fill"
       height="auto"
       title="Online transfer learning on a shifted stream"
-      caption="The target concept is the source concept rotated by the shift angle, with 5% label noise. The ensemble puts its weight on whichever of h and f has had the smaller squared loss so far, so it follows h while f is still learning and switches to f once f is better. Its mistakes stay under 4 min(Σh, Σf) + 8 ln 2 (dashed). Step through time with the arrows or drag the time line."
+      caption="The target concept is the source concept rotated by the shift angle, with 5% label noise. Left: the stream so far (label $-1$ blue, $+1$ orange) with the target concept (ink), the source classifier $h$ (green) and the target learner $f$ (dashed amber). Top right: cumulative mistakes of $h$ (green), $f$ (amber) and the ensemble (pink). Bottom right: the ensemble's weights on $h$ and $f$. The ensemble puts its weight on whichever of $h$ and $f$ has had the smaller squared loss so far, so it follows $h$ while $f$ is still learning and switches to $f$ once $f$ is better. Its mistakes stay under $4\min(\Sigma_h, \Sigma_f) + 8\ln 2$ (dashed grey). Step through time with the time field or drag the time line."
       controls={
         <>
           <NumberField
@@ -212,9 +217,9 @@ export function OtlStream() {
             max={90}
             step={5}
           />
-          <NumberField label="time t" value={i} onChange={(v) => set({ t: v })} min={0} max={T} step={10} integer />
+          <NumberField label="time $t$" value={i} onChange={(v) => set({ t: v })} min={0} max={T} step={10} integer />
           <Toggle
-            label="target reverts to the source concept at t = 200"
+            label="target reverts to the source concept at $t = 200$"
             value={revert}
             onChange={(v) => set({ revert: v })}
           />

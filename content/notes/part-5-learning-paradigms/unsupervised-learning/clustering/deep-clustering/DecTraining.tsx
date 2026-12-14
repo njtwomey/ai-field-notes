@@ -86,8 +86,8 @@ export function DecTraining() {
       const axes = {
         figure: fig,
         legend: false,
-        x: { label: 'code z₁', limits: limits.x },
-        y: { label: 'code z₂', limits: limits.y },
+        x: { label: 'code $z_1$', limits: limits.x },
+        y: { label: 'code $z_2$', limits: limits.y },
       }
       if (!now || !result) return cartesian([lines([{ name: 'waiting', x: [], y: [] }])], axes)
       const sets: PointSet[] = Array.from({ length: result.clusters }, (_, j) => {
@@ -171,7 +171,7 @@ export function DecTraining() {
       height="auto"
       playback={pb}
       title="Deep embedded clustering, step by step"
-      caption="An autoencoder with a two-dimensional code is pretrained on reconstruction (400 Adam steps); k-means on the codes gives the starting centres (step 0). DEC then trains the encoder and the centres on KL(P ‖ Q), with the target P recomputed from Q every 10 steps. Play to watch the codes contract towards the centres: the mean largest soft assignment rises, and on the digits the adjusted Rand index against the true classes rises past that of k-means on the raw pixels (dashed). Switch off the balance term and a cluster that starts too large stays too large. On the moons, k-means on the codes cuts across both moons and DEC sharpens that cut: confidence rises while the index stays low. Training runs in a background worker; the last result stays on screen while a new one computes."
+      caption="An autoencoder with a two-dimensional code is pretrained on reconstruction (400 Adam steps); k-means on the codes gives the starting centres (step 0). DEC then trains the encoder and the centres (ink diamonds) on $\mathrm{KL}(P \,\|\, Q)$, with the target $P$ recomputed from $Q$ every 10 steps. Play to watch the codes, coloured by cluster, contract towards the centres: the mean largest soft assignment (orange) rises, and on the digits the adjusted Rand index against the true classes (blue) rises past that of $k$-means on the raw pixels (dashed grey). Switch off the balance term and a cluster that starts too large stays too large. On the moons, k-means on the codes cuts across both moons and DEC sharpens that cut: confidence rises while the index stays low. Training runs in a background worker; the last result stays on screen while a new one computes."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -211,7 +211,7 @@ export function DecTraining() {
               ladder={[1, 2, 3]}
             />
             <NumberField
-              label="reconstruction weight γ (IDEC)"
+              label="reconstruction weight $\gamma$ (IDEC)"
               value={values.gamma}
               onChange={(v) => set({ gamma: v })}
               min={0}

@@ -116,8 +116,8 @@ export function TrAdaBoostRounds() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x₁', limits: [BOX.x[0], BOX.x[1]] },
-        y: { label: 'x₂', limits: [BOX.y[0], BOX.y[1]] },
+        x: { label: '$x_1$', limits: [BOX.x[0], BOX.x[1]] },
+        y: { label: '$x_2$', limits: [BOX.y[0], BOX.y[1]] },
       })
     },
     [run, round, at, t],
@@ -128,10 +128,17 @@ export function TrAdaBoostRounds() {
       width="fill"
       height="auto"
       title="TrAdaBoost, round by round"
-      caption="Circles are the labelled source moons, whose labels are flipped to the right of the dashed cut (drag it); diamonds are the few labelled target points, which keep the true labels. Marker size is a row's weight in the round shown. Source rows that keep disagreeing with the trees shrink; target rows that are hard to fit grow. Shaded regions are TrAdaBoost's vote over the second half of the rounds so far. Step through the rounds with the player."
+      caption="Circles are the labelled source moons and points are coloured by label (class 0 blue, class 1 orange); the source labels are flipped to the right of the dashed cut (drag it); diamonds are the few labelled target points, which keep the true labels. Marker size is a row's weight in the round shown. Source rows that keep disagreeing with the trees shrink; target rows that are hard to fit grow. Shaded regions are TrAdaBoost's vote over the second half of the rounds so far. Step through the rounds with the player."
       controls={
         <>
-          <NumberField label="cut on x₁" value={cut} onChange={(v) => set({ cut: v })} min={-1} max={2.5} step={0.1} />
+          <NumberField
+            label="cut on $x_1$"
+            value={cut}
+            onChange={(v) => set({ cut: v })}
+            min={-1}
+            max={2.5}
+            step={0.1}
+          />
           <NumberField
             label="labelled target points"
             value={labelled}

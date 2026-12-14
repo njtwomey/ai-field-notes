@@ -67,7 +67,7 @@ export function GlassoPath() {
         ],
         {
           figure: fig,
-          x: { label: 'penalty λ', scale: 'log', limits: [study.alphas[study.alphas.length - 1], top] },
+          x: { label: 'penalty $\\lambda$', scale: 'log', limits: [study.alphas[study.alphas.length - 1], top] },
           y: { label: 'partial correlation', limits: [-0.1, 0.6] },
         },
       )
@@ -120,11 +120,11 @@ export function GlassoPath() {
       width="fill"
       height="auto"
       title="The graphical lasso path and the graph it selects"
-      caption={`n observations of ${P} Gaussian variables whose true graph is a ring with two chords, standardised so the sample covariance is a correlation matrix. Left: the partial correlation of each of the 45 pairs in the graphical lasso estimate as the penalty λ falls from the largest sample correlation (empty graph) to 2% of it; blue curves are true edges, red curves pairs with no edge. The dashed line is the λ chosen by the extended BIC. Drag the line labelled λ. Right: the graph at that λ; blue edges are correct, red ones false, dashed grey ones missed. Partial correlations are shrunk toward zero at every λ, so the curves rise as λ falls.`}
+      caption={`$n$ observations of ${P} Gaussian variables whose true graph is a ring with two chords, standardised so the sample covariance is a correlation matrix. Left: the partial correlation of each of the 45 pairs in the graphical lasso estimate as the penalty $\\lambda$ falls from the largest sample correlation (empty graph) to 2% of it; blue curves are true edges, red curves pairs with no edge. The dashed grey line is the $\\lambda$ chosen by the extended BIC. Drag the line labelled $\\lambda$. Right: the graph at that $\\lambda$; blue edges are correct, red ones false, dashed grey ones missed. Partial correlations are shrunk toward zero at every $\\lambda$, so the curves rise as $\\lambda$ falls.`}
       controls={
         <>
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -133,9 +133,16 @@ export function GlassoPath() {
             integer
             ladder={[50, 200, 1000]}
           />
-          <NumberField label="penalty λ" value={lambda} onChange={(v) => set({ lambda: v })} min={0.005} max={1} log />
           <NumberField
-            label="extended BIC weight γ"
+            label="penalty $\lambda$"
+            value={lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={0.005}
+            max={1}
+            log
+          />
+          <NumberField
+            label="extended BIC weight $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}
@@ -178,7 +185,7 @@ export function GlassoPath() {
               value={lam}
               min={study.alphas[study.alphas.length - 1]}
               max={top}
-              label="λ"
+              label="$\lambda$"
               onChange={(v) => set({ lambda: v })}
             />
           }

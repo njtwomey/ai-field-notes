@@ -70,8 +70,8 @@ export function CfTreeStream() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x₁', limits: [-2, 6.5] },
-        y: { label: 'x₂', limits: [-2.5, 6] },
+        x: { label: '$x_1$', limits: [-2, 6.5] },
+        y: { label: '$x_2$', limits: [-2.5, 6] },
       })
     },
     [data, frame, done, run.subclusterLabels, slots, t],
@@ -105,12 +105,12 @@ export function CfTreeStream() {
       height="auto"
       playback={pb}
       title="BIRCH reads a stream into a clustering-feature tree"
-      caption={`120 points from three Gaussian blobs arrive one at a time. Each joins the nearest leaf subcluster if the subcluster's radius stays at most the threshold, and otherwise starts a new one; a node holding more entries than the branching factor splits in two, and a split that reaches the root adds a level. Top: the points read so far (grey), the newest one (diamond) and every leaf subcluster as a circle of its radius, computed from its count, linear sum and sum of squares alone. Bottom: the tree, each box labelled with the number of points below it, leaves tinted. At the last frame the leaf subclusters are grouped into three clusters by Ward linkage, coloured. Lower the threshold for more, smaller subclusters; lower the branching factor for a deeper tree.`}
+      caption={`120 points from three Gaussian blobs arrive one at a time. Each joins the nearest leaf subcluster if the subcluster's radius stays at most the threshold, and otherwise starts a new one; a node holding more entries than the branching factor splits in two, and a split that reaches the root adds a level. Top: the points read so far (grey), the newest one (ink diamond) and every leaf subcluster as a blue circle of its radius, computed from its count, linear sum and sum of squares alone. Bottom: the tree, each box labelled with the number of points below it, leaves tinted. At the last frame the leaf subclusters are grouped into three clusters by Ward linkage, coloured blue, orange and green. Lower the threshold for more, smaller subclusters; lower the branching factor for a deeper tree.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="threshold T (radius)"
+              label="threshold $T$ (radius)"
               value={values.threshold}
               onChange={(v) => set({ threshold: v })}
               min={0.1}
@@ -119,7 +119,7 @@ export function CfTreeStream() {
               ladder={[0.3, 0.5, 0.8, 1.2]}
             />
             <NumberField
-              label="branching factor B"
+              label="branching factor $B$"
               value={values.branching}
               onChange={(v) => set({ branching: v })}
               min={2}

@@ -64,7 +64,7 @@ export function OutOfBagImportance() {
         ],
         {
           figure: fig,
-          x: { label: 'trees B', limits: [1, trees] },
+          x: { label: 'trees $B$', limits: [1, trees] },
           y: { label: 'mean squared error', limits: [0, 14] },
         },
       ),
@@ -88,13 +88,13 @@ export function OutOfBagImportance() {
           histogram(right, {
             bins: right.flatMap((k) => [k - 0.18, k + 0.18]),
             weights: run.permutation.map((v) => Math.max(0, v)),
-            name: 'permutation (drop in test R²)',
+            name: 'permutation (drop in test $R^2$)',
             colour: t.tab3,
           }),
         ],
         {
           figure: fig,
-          x: { label: 'feature x1 … x10, ID', limits: [0.4, 11.6] },
+          x: { label: 'feature $x_1$ … $x_{10}$, ID', limits: [0.4, 11.6] },
           y: { label: 'importance', limits: [0, 0.6] },
         },
       )
@@ -109,7 +109,7 @@ export function OutOfBagImportance() {
       width="fill"
       height="auto"
       title="Out-of-bag error and two importances"
-      caption={`Friedman's first regression problem with ${n} training rows: ten uniform features of which x1 to x5 enter the target (noise variance 1), plus an ID-like feature with ${cardinality} equally likely values that is independent of everything. omai grows a regression forest of ${trees} trees, four candidate features per split. Left: the out-of-bag error, each row predicted only by the trees whose bootstrap sample missed it, against the error on 600 fresh rows, as trees are added. The out-of-bag curve lies above the test curve, most of all for small B, because each out-of-bag prediction averages only the 37% or so of the trees that missed its row; the gap narrows as trees are added, to within about a tenth at 100 trees. Right: impurity importance (the share of all squared-error decrease made by splits on each feature, from the training rows) and permutation importance (omai's permutationImportance on the fresh rows, the drop in R² when one column is shuffled; negative values shown as 0). The five noise features and the ID take about a sixth of the impurity importance between them and none of the permutation importance; raising the ID's number of values raises its impurity importance. Drag the line to read off the errors at B.${status}`}
+      caption={`Friedman's first regression problem with ${n} training rows: ten uniform features of which $x_1$ to $x_5$ enter the target (noise variance 1), plus an ID-like feature with ${cardinality} equally likely values that is independent of everything. omai grows a regression forest of ${trees} trees, four candidate features per split. Left: the out-of-bag error (blue), each row predicted only by the trees whose bootstrap sample missed it, against the error on 600 fresh rows (orange), as trees are added; the noise variance is dashed grey. The out-of-bag curve lies above the test curve, most of all for small $B$, because each out-of-bag prediction averages only the 37% or so of the trees that missed its row; the gap narrows as trees are added, to within about a tenth at 100 trees. Right: impurity importance (green; the share of all squared-error decrease made by splits on each feature, from the training rows) and permutation importance (amber; omai's permutationImportance on the fresh rows, the drop in $R^2$ when one column is shuffled; negative values shown as 0). The five noise features and the ID take about a sixth of the impurity importance between them and none of the permutation importance; raising the ID's number of values raises its impurity importance. Drag the line to read off the errors at $B$.${status}`}
       controls={
         <>
           <NumberField
@@ -169,7 +169,7 @@ export function OutOfBagImportance() {
               min={1}
               max={trees}
               step={1}
-              label="trees B"
+              label="trees $B$"
             />
           }
         />

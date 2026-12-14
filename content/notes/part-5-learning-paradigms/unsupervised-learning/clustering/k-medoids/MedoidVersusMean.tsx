@@ -101,7 +101,12 @@ export function MedoidVersusMean() {
             },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [blobs, outlier, base, fit, t],
@@ -112,7 +117,7 @@ export function MedoidVersusMean() {
       width="fill"
       height="auto"
       title="One outlier against a mean and a medoid"
-      caption="Two blobs of 20 points and one extra point, the outlier, which can be dragged anywhere. k-means (triangles) and k-medoids by PAM (diamonds) are refitted with k = 2 at every position; crosses mark the k-means centres without the outlier. Points are coloured by their medoid. While the outlier belongs to the right blob, that blob's k-means centre is the mean of 21 points and moves 1/21 of every step the outlier takes; the medoids stay on points of the blobs. Far enough away the outlier takes a k-means centre of its own and k-means merges the two blobs, while PAM, which pays the distance and not its square, still keeps them apart."
+      caption="Two blobs of 20 points and one extra point, the outlier, which can be dragged anywhere. k-means (green triangles) and k-medoids by PAM (ink diamonds) are refitted with $k = 2$ at every position; grey crosses mark the k-means centres without the outlier, and dashed green lines show how far each centre has moved. Points are coloured by their medoid (blue and orange). While the outlier belongs to the right blob, that blob's k-means centre is the mean of 21 points and moves 1/21 of every step the outlier takes; the medoids stay on points of the blobs. Far enough away the outlier takes a k-means centre of its own and k-means merges the two blobs, while PAM, which pays the distance and not its square, still keeps them apart."
       controls={
         <>
           <Select

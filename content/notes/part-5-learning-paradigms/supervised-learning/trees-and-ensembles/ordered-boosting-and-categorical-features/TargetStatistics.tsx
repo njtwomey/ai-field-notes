@@ -100,7 +100,7 @@ export function TargetStatistics() {
         ],
         {
           figure: fig,
-          x: { label: 'levels K of the noise feature', scale: 'log', limits: [1.5, 1500] },
+          x: { label: 'levels $K$ of the noise feature', scale: 'log', limits: [1.5, 1500] },
           y: { label: 'log loss', limits: [0, Math.max(0.8, ...all) * 1.05] },
         },
       )
@@ -131,7 +131,7 @@ export function TargetStatistics() {
                     histogram(codes.zero, {
                       bins: EDGES,
                       density: true,
-                      name: 'training rows, y = 0',
+                      name: 'training rows, $y = 0$',
                       colour: t.tab0,
                       outline: true,
                     }),
@@ -142,7 +142,7 @@ export function TargetStatistics() {
                     histogram(codes.one, {
                       bins: EDGES,
                       density: true,
-                      name: 'training rows, y = 1',
+                      name: 'training rows, $y = 1$',
                       colour: t.tab1,
                       outline: true,
                     }),
@@ -152,7 +152,7 @@ export function TargetStatistics() {
           : [lines([{ name: 'waiting', x: [], y: [], colour: t.muted }])],
         {
           figure: fig,
-          x: { label: `encoded noise feature (${values.scheme}, K = ${values.k})`, limits: [0, 1] },
+          x: { label: `encoded noise feature (${values.scheme}, $K = ${values.k}$)`, limits: [0, 1] },
           y: { label: 'density' },
         },
       ),
@@ -166,7 +166,7 @@ export function TargetStatistics() {
       width="fill"
       height="auto"
       title="Target statistics of a noise feature"
-      caption={`${values.n} training rows with a binary label that depends on one numeric feature and one categorical feature of 8 levels. A third feature is categorical noise: K equally likely levels, independent of everything. Both categorical features are replaced by a target statistic, the level's mean label shrunk towards the overall mean with weight 1, and omai's gradient boosting classifier (${values.rounds} depth-3 trees, learning rate 0.1) is fitted. Greedy statistics (omai's targetEncoder applied to its own training rows) include each row's own label; out-of-fold statistics (the encoder's cross-fitted output) use the other four folds; ordered statistics use only the rows before it in a random permutation. Left: log loss on the training rows (dashed) and on 3000 test rows, which are encoded with the full training means, against K. As K grows the levels become rare, the greedy statistic of a rare level is mostly its own row's label, the trees split on it, training loss falls and test loss climbs far above the model without the noise feature (dotted). Right: the selected statistic of the noise feature on the training rows, by label, beside its values on the test rows.${status}`}
+      caption={`${values.n} training rows with a binary label that depends on one numeric feature and one categorical feature of 8 levels. A third feature is categorical noise: $K$ equally likely levels, independent of everything. Both categorical features are replaced by a target statistic, the level's mean label shrunk towards the overall mean with weight 1, and omai's gradient boosting classifier (${values.rounds} depth-3 trees, learning rate 0.1) is fitted. Greedy statistics (amber; omai's targetEncoder applied to its own training rows) include each row's own label; out-of-fold statistics (pink; the encoder's cross-fitted output) use the other four folds; ordered statistics (green) use only the rows before it in a random permutation. Left: log loss on the training rows (dashed) and on 3000 test rows (solid, with dots), which are encoded with the full training means, against $K$. As $K$ grows the levels become rare, the greedy statistic of a rare level is mostly its own row's label, the trees split on it, training loss falls and test loss climbs far above the model without the noise feature (dotted ink). Right: the selected statistic of the noise feature on the training rows with label 0 (blue outline) and label 1 (orange outline), beside its values on the test rows (grey).${status}`}
       controls={
         <>
           <NumberField
@@ -190,7 +190,7 @@ export function TargetStatistics() {
           <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={1} max={50} integer />
           <Toggle label="training loss" value={values.showTrain} onChange={(v) => set({ showTrain: v })} />
           <Choice
-            label="levels K (right)"
+            label="levels $K$ (right)"
             value={values.k}
             options={K_OPTIONS}
             onChange={(v) => set({ k: v })}

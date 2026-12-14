@@ -71,7 +71,7 @@ export function HighDimClusters() {
           ? [
               lines([
                 {
-                  name: 'k-means on all D coordinates',
+                  name: '$k$-means on all $D$ coordinates',
                   x: result.dims,
                   y: result.ariRaw,
                   colour: t.tab0,
@@ -92,7 +92,7 @@ export function HighDimClusters() {
           : [],
         {
           figure: fig,
-          x: { label: 'dimension D', scale: 'log', limits: [1.8, 1200] },
+          x: { label: 'dimension $D$', scale: 'log', limits: [1.8, 1200] },
           y: { label: 'adjusted Rand index', limits: [-0.05, 1] },
         },
       )
@@ -121,7 +121,7 @@ export function HighDimClusters() {
         figure: fig,
         legend: false,
         aspect: 'equal',
-        title: `D = ${values.dim}: first two principal components`,
+        title: `$D = ${values.dim}$: first two principal components`,
         x: { label: 'PC 1' },
         y: { label: 'PC 2' },
       })
@@ -136,11 +136,11 @@ export function HighDimClusters() {
       width="fill"
       height="auto"
       title="Irrelevant coordinates drown a fixed separation"
-      caption={`Two Gaussian clusters of ${values.perCluster} points each, unit variance, with centres Δ apart along one coordinate, padded with noise coordinates up to dimension D. Left: the adjusted Rand index (ARI) of k-means with all D coordinates and of k-means on the first two principal components, averaged over ${values.repeats} data sets; 1 is perfect recovery, 0 is chance. Drag the vertical line to choose D. Right: the data at that D on its first two principal components, coloured by the k-means clusters on all coordinates, with circles and triangles for the true clusters. As D grows the separation stays fixed while every distance gains noise, so k-means fails first; PCA recovers the signal direction until the sample is too small for D.`}
+      caption={`Two Gaussian clusters of ${values.perCluster} points each, unit variance, with centres $\\Delta$ apart along one coordinate, padded with noise coordinates up to dimension $D$. Left: the adjusted Rand index (ARI) of $k$-means with all $D$ coordinates (blue) and of $k$-means on the first two principal components (orange), averaged over ${values.repeats} data sets; 1 is perfect recovery, 0 is chance. Drag the vertical line to choose $D$ (ink diamonds). Right: the data at that $D$ on its first two principal components, coloured by the $k$-means clusters on all coordinates (green and amber), with circles and triangles for the true clusters. As $D$ grows the separation stays fixed while every distance gains noise, so k-means fails first; PCA recovers the signal direction until the sample is too small for $D$.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
-            label="separation Δ (sd)"
+            label="separation $\Delta$ (sd)"
             value={values.delta}
             onChange={(v) => set({ delta: v })}
             min={0.5}
@@ -187,7 +187,7 @@ export function HighDimClusters() {
               onChange={(x) => set({ dim: snap(x) })}
               min={DIMS[0]}
               max={DIMS[DIMS.length - 1]}
-              label="dimension D"
+              label="dimension $D$"
             />
           }
         />

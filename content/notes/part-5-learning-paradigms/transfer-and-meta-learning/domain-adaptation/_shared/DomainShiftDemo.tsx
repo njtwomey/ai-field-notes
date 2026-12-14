@@ -132,7 +132,7 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
       cartesian(
         [
           points([
-            ...SOURCE_BY_CLASS.map((s, c) => ({ name: `source, y = ${c}`, ...s, colour: c === 0 ? t.tab0 : t.tab1 })),
+            ...SOURCE_BY_CLASS.map((s, c) => ({ name: `source, $y = ${c}$`, ...s, colour: c === 0 ? t.tab0 : t.tab1 })),
             {
               name: 'target (unlabelled)',
               x: result.tgt.map((p) => p[0]),
@@ -153,8 +153,8 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [-4, 4] },
-          y: { label: 'x₂', limits: [-3, 3] },
+          x: { label: '$x_1$', limits: [-4, 4] },
+          y: { label: '$x_2$', limits: [-3, 3] },
         },
       ),
     [result, mx, my, t],
@@ -165,11 +165,11 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
       width="fill"
       height="auto"
       title="Covariate shift, a domain classifier and importance weights"
-      caption="Drag the target mean, or use the sliders. The labelling rule is the same in both domains, but the true boundary is curved, so the best line for the source is not the best line for the target. A logistic domain classifier separates source from target inputs: its held-out error gives the proxy distance 2(1 − 2ε), and its odds give the importance weights. Far shifts leave few effective samples and no weighting can recover."
+      caption="Drag the target mean (ink handle), or use the sliders. Source points are labelled (class 0 blue, class 1 orange); target points are unlabelled (grey). The labelling rule is the same in both domains, but the true boundary (ink) is curved, so the best line for the source (green) is not the best line for the target; the importance-weighted line is dashed amber. A logistic domain classifier separates source from target inputs: its held-out error $\epsilon$ gives the proxy distance $2(1 - 2\epsilon)$, and its odds give the importance weights. Far shifts leave few effective samples and no weighting can recover."
       controls={
         <>
           <NumberField
-            label="target mean, x₁"
+            label="target mean, $x_1$"
             value={mx}
             onChange={(v) => set({ mx: v })}
             min={-3}
@@ -177,7 +177,7 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
             step={0.05}
           />
           <NumberField
-            label="target mean, x₂"
+            label="target mean, $x_2$"
             value={my}
             onChange={(v) => set({ my: v })}
             min={-2}
@@ -185,7 +185,7 @@ export function DomainShiftDemo({ initial = [1, 0.3] }: { initial?: [number, num
             step={0.05}
           />
           <NumberField
-            label="weight exponent λ"
+            label="weight exponent $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}

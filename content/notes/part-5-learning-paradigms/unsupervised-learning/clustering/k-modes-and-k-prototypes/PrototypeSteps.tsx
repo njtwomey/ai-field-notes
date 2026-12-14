@@ -90,13 +90,13 @@ export function PrototypeSteps() {
       height="auto"
       playback={pb}
       title="k-modes and k-prototypes, half-step by half-step"
-      caption={`The six records of the worked example and k = 2, starting from two of the records as prototypes. Each assignment puts every record with the prototype of least dissimilarity, the number of mismatched categorical attributes${values.price ? ' times γ plus the squared difference in price' : ''}; each update replaces each prototype by the most frequent level of every attribute in its cluster${values.price ? ' and the mean price' : ''}, with ties going to the level listed first. The cost, the total dissimilarity of the records to their own prototypes, never rises. Switch the price on to run k-prototypes, and change γ: F, a blue square of price 4, joins the red records when γ is below 3.375.`}
+      caption={`The six records of the worked example and $k = 2$, starting from two of the records as prototypes. The table gives each record's dissimilarity to both prototypes; the chart traces the cost after each half-step (grey), with the current one as an ink diamond. Step through with the player. Each assignment puts every record with the prototype of least dissimilarity, the number of mismatched categorical attributes${values.price ? ' times $\\gamma$ plus the squared difference in price' : ''}; each update replaces each prototype by the most frequent level of every attribute in its cluster${values.price ? ' and the mean price' : ''}, with ties going to the level listed first. The cost, the total dissimilarity of the records to their own prototypes, never rises. Switch the price on to run k-prototypes, and change $\\gamma$: F, a blue square of price 4, joins the red records when $\\gamma$ is below 3.375.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <Toggle label="include price (k-prototypes)" value={values.price} onChange={(v) => set({ price: v })} />
             <NumberField
-              label="γ, weight of a mismatch"
+              label="$\gamma$, weight of a mismatch"
               value={values.gamma}
               onChange={(v) => set({ gamma: v })}
               min={0}

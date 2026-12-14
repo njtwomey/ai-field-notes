@@ -123,11 +123,11 @@ export function EigenvalueSpread() {
       width="fill"
       height="auto"
       title="Sample eigenvalues of pure noise, and one spike"
-      caption={`Rows of p independent standard normal variables, the first scaled to variance ℓ; every other population eigenvalue is 1. Left: the histogram of the sample covariance eigenvalues (zero eigenvalues left out when p > n) against the Marchenko–Pastur density for γ = p/n, and the largest sample eigenvalue as a diamond. Right: the eigenvalues sorted, against the population values (dashed) and the Marchenko–Pastur quantiles. Drag the line labelled ℓ to move the spike: above the threshold 1 + √γ its eigenvalue leaves the bulk near the dashed prediction ℓ(1 + γ/(ℓ − 1)); below it the spike is lost in the bulk.`}
+      caption={`Rows of $p$ independent standard normal variables, the first scaled to variance $\\ell$; every other population eigenvalue is 1. Left: the histogram of the sample covariance eigenvalues (blue; zero eigenvalues left out when $p > n$) against the Marchenko–Pastur density for $\\gamma = p/n$ (orange), and the largest sample eigenvalue as an ink diamond. Right: the sample eigenvalues sorted (blue), against the population values (dashed ink) and the Marchenko–Pastur quantiles (orange). Drag the line labelled $\\ell$ to move the spike: above the threshold $1 + \\sqrt{\\gamma}$ its eigenvalue leaves the bulk near the dashed grey prediction $\\ell(1 + \\gamma/(\\ell - 1))$; below it the spike is lost in the bulk.`}
       controls={
         <>
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}
@@ -137,7 +137,7 @@ export function EigenvalueSpread() {
             ladder={[100, 300, 1000]}
           />
           <NumberField
-            label="variables p"
+            label="variables $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={10}
@@ -147,7 +147,7 @@ export function EigenvalueSpread() {
             ladder={[30, 150, 300]}
           />
           <NumberField
-            label="spike ℓ"
+            label="spike $\ell$"
             value={spike}
             onChange={(v) => set({ spike: v })}
             min={0.2}
@@ -193,7 +193,7 @@ export function EigenvalueSpread() {
               min={0.2}
               max={12}
               step={0.05}
-              label="ℓ"
+              label="$\ell$"
               onChange={(v) => set({ spike: v })}
             />
           }

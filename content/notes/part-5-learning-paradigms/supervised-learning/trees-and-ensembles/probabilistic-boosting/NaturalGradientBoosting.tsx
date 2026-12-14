@@ -164,8 +164,8 @@ export function NaturalGradientBoosting() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: FUNNEL_RANGE },
-          y: { label: 'y', limits: [-6, 6] },
+          x: { label: '$x$', limits: FUNNEL_RANGE },
+          y: { label: '$y$', limits: [-6, 6] },
         },
       )
     },
@@ -210,7 +210,7 @@ export function NaturalGradientBoosting() {
               points([
                 { name: 'start (marginal fit)', x: [path.a.mu[0]], y: [path.a.s[0]], colour: t.muted, size: 8 },
                 {
-                  name: 'true (μ, log σ)',
+                  name: 'true $(\\mu, \\log\\sigma)$',
                   x: [path.mStar],
                   y: [path.sStar],
                   colour: t.fg,
@@ -222,8 +222,8 @@ export function NaturalGradientBoosting() {
           : [lines([{ name: 'waiting', x: [], y: [], colour: t.muted }])],
         {
           figure: fig,
-          x: { label: `mean μ at x = ${formatNumber(x0)}`, limits: path?.muLim ?? [-3, 3] },
-          y: { label: 'log σ', limits: path?.sLim ?? [-2, 2] },
+          x: { label: `mean $\\mu$ at $x = ${formatNumber(x0)}$`, limits: path?.muLim ?? [-3, 3] },
+          y: { label: '$\\log\\sigma$', limits: path?.sLim ?? [-2, 2] },
         },
       ),
     [path, x0, t],
@@ -267,7 +267,7 @@ export function NaturalGradientBoosting() {
       width="fill"
       height="auto"
       title="Natural gradient boosting of a normal distribution"
-      caption={`${values.n} rows with x uniform on [0, 5] and y = 2 sin x + (0.15 + 0.35x)ε: the noise standard deviation grows from 0.15 to 1.9. NGBoost predicts a normal distribution N(μ(x), σ(x)²) by boosting μ and log σ together: each of ${values.rounds} rounds fits one depth-3 omai regression tree (at least ${values.minLeaf} rows per leaf) to each parameter's gradient of the negative log-likelihood, scales both by one line-searched ρ and by the learning rate η. The natural gradient multiplies each row's gradient by the inverse Fisher information diag(σ², ½), so a row's mean moves by its residual whatever its σ; the ordinary gradient divides the residual by σ², and the mean is learnt slowly where the noise is large. Top: the fitted means and 90% intervals μ ± 1.645σ beside the truth (ink). Bottom left: the path of (μ, log σ) over the rounds at the dragged input, over contours of the expected negative log-likelihood there. Bottom right: test negative log-likelihood on 2000 fresh rows against rounds. Drag the vertical line to move the input; tick quantile boosting to compare omai's quantile-loss boosting at levels 0.05 and 0.95.${status}`}
+      caption={`${values.n} rows with $x$ uniform on $[0, 5]$ and $y = 2\\sin x + (0.15 + 0.35x)\\varepsilon$: the noise standard deviation grows from 0.15 to 1.9. NGBoost predicts a normal distribution $\\mathcal{N}(\\mu(x), \\sigma(x)^2)$ by boosting $\\mu$ and $\\log\\sigma$ together: each of ${values.rounds} rounds fits one depth-3 omai regression tree (at least ${values.minLeaf} rows per leaf) to each parameter's gradient of the negative log-likelihood, scales both by one line-searched $\\rho$ and by the learning rate $\\eta$. The natural gradient (blue) multiplies each row's gradient by the inverse Fisher information $\\operatorname{diag}(\\sigma^2, \\tfrac{1}{2})$, so a row's mean moves by its residual whatever its $\\sigma$; the ordinary gradient (orange) divides the residual by $\\sigma^2$, and the mean is learnt slowly where the noise is large. Top: the training rows (grey), the fitted means and 90% intervals $\\mu \\pm 1.645\\sigma$ (shaded blue for the natural gradient, dashed orange for the ordinary one) beside the true mean (dashed ink) and interval (dotted ink). Bottom left: the path of $(\\mu, \\log\\sigma)$ over the rounds at the dragged input, from the marginal fit (grey dot) towards the truth (ink diamond), over grey contours of the expected negative log-likelihood there. Bottom right: test negative log-likelihood on 2000 fresh rows against rounds, with that of the true distribution (dashed ink). Drag the vertical line to move the input; tick quantile boosting to compare omai's quantile-loss boosting at levels 0.05 and 0.95 (green).${status}`}
       controls={
         <>
           <NumberField
@@ -289,7 +289,7 @@ export function NaturalGradientBoosting() {
             ladder={[40, 80, 200]}
           />
           <NumberField
-            label="learning rate η"
+            label="learning rate $\eta$"
             value={values.eta}
             onChange={(v) => set({ eta: v })}
             min={0.005}
@@ -344,7 +344,7 @@ export function NaturalGradientBoosting() {
             min={FUNNEL_RANGE[0]}
             max={FUNNEL_RANGE[1]}
             step={0.05}
-            label="input x"
+            label="input $x$"
           />
         }
       />

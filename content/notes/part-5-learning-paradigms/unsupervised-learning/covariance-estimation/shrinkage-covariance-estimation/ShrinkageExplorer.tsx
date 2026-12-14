@@ -19,7 +19,7 @@ import { ar1Covariance, eigenvalues, gaussianRows, scaledFrobenius, type Matrix 
 
 const P = 40
 const TRUTHS = [
-  { value: 'ar1', label: 'AR(1), ρ = 0.5' },
+  { value: 'ar1', label: 'AR(1), $\\rho = 0.5$' },
   { value: 'clusters', label: 'two clusters of eigenvalues' },
 ] as const
 type Truth = (typeof TRUTHS)[number]['value']
@@ -74,8 +74,8 @@ export function ShrinkageExplorer() {
       cartesian(
         [
           lines([
-            { name: 'true Σ', x: INDEX, y: trueEig, colour: t.tab2, width: 2, dash: 'dashed' },
-            { name: 'sample S', x: INDEX, y: sampleEig, colour: t.tab0, width: 2 },
+            { name: 'true $\\Sigma$', x: INDEX, y: trueEig, colour: t.tab2, width: 2, dash: 'dashed' },
+            { name: 'sample $S$', x: INDEX, y: sampleEig, colour: t.tab0, width: 2 },
             { name: 'linear shrinkage', x: INDEX, y: shrunkEig, colour: t.tab1, width: 2 },
             { name: 'nonlinear shrinkage', x: INDEX, y: nonlinearEig, colour: t.tab4, width: 2 },
           ]),
@@ -104,12 +104,14 @@ export function ShrinkageExplorer() {
               dash: 'dotted',
             },
           ]),
-          pointLayer([{ name: 'current δ', x: [delta], y: [current], colour: t.fg, symbol: 'diamond', size: 16 }]),
+          pointLayer([
+            { name: 'current $\\delta$', x: [delta], y: [current], colour: t.fg, symbol: 'diamond', size: 16 },
+          ]),
         ],
         {
           figure: fig,
-          x: { label: 'shrinkage δ', limits: [0, 1] },
-          y: { label: '‖Σ̂ − Σ‖² / p', limits: errorRange },
+          x: { label: 'shrinkage $\\delta$', limits: [0, 1] },
+          y: { label: '$\\lVert \\hat{\\Sigma} - \\Sigma \\rVert^2 / p$', limits: errorRange },
         },
       ),
     [curve, nonlinearError, delta, current, errorRange, t],
@@ -120,12 +122,12 @@ export function ShrinkageExplorer() {
       width="fill"
       height="auto"
       title="Shrinking the sample covariance: one intensity for all, or one per eigenvalue"
-      caption="Forty variables. Left: the sorted eigenvalues of the true covariance (dashed), the sample covariance, the linear shrinkage estimate at δ and the nonlinear (quadratic-inverse) shrinkage estimate. With few observations the sample eigenvalues spread far beyond the true range, and below n = 40 the smallest are zero. Right: the estimation error of linear shrinkage for every intensity δ, and the error of nonlinear shrinkage (dotted). Drag the line labelled δ, use the field, or apply the Ledoit–Wolf or OAS estimate, which land near the minimum without knowing the truth. With two clusters of true eigenvalues, linear shrinkage cannot pull both clusters to their own centres; nonlinear shrinkage can."
+      caption="Forty variables. Left: the sorted eigenvalues of the true covariance (dashed green), the sample covariance (blue), the linear shrinkage estimate at $\delta$ (orange) and the nonlinear (quadratic-inverse) shrinkage estimate (pink). With few observations the sample eigenvalues spread far beyond the true range, and below $n = 40$ the smallest are zero. Right: the estimation error of linear shrinkage for every intensity $\delta$ (orange, the current $\delta$ an ink diamond), and the error of nonlinear shrinkage (dotted pink). Drag the line labelled $\delta$, use the field, or apply the Ledoit–Wolf or OAS estimate, which land near the minimum without knowing the truth. With two clusters of true eigenvalues, linear shrinkage cannot pull both clusters to their own centres; nonlinear shrinkage can."
       controls={
         <>
           <Select label="truth" value={truth} options={TRUTHS} onChange={(v) => set({ truth: v })} />
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={10}
@@ -135,7 +137,7 @@ export function ShrinkageExplorer() {
             ladder={[20, 50, 200]}
           />
           <NumberField
-            label="shrinkage δ"
+            label="shrinkage $\delta$"
             value={delta}
             onChange={(v) => set({ delta: v })}
             min={0}
@@ -173,7 +175,7 @@ export function ShrinkageExplorer() {
               min={0}
               max={1}
               step={0.01}
-              label="δ"
+              label="$\delta$"
               onChange={(v) => set({ delta: v })}
             />
           }

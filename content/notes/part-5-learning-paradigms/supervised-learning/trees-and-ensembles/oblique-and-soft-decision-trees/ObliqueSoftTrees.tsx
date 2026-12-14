@@ -51,8 +51,8 @@ export function ObliqueSoftTrees() {
       const axes = {
         figure: fig,
         aspect: 'equal' as const,
-        x: { label: 'x₁', limits: LIMITS },
-        y: { label: 'x₂', limits: LIMITS },
+        x: { label: '$x_1$', limits: LIMITS },
+        y: { label: '$x_2$', limits: LIMITS },
       }
       if (run === undefined) return cartesian([], axes)
       const byClass = [0, 1].map((c) => {
@@ -70,7 +70,7 @@ export function ObliqueSoftTrees() {
             ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
             range: [-0.5, 0.5],
             centre: 0,
-            label: 'soft tree: P(class 1) − ½',
+            label: 'soft tree: $P(\\text{class 1}) - \\tfrac{1}{2}$',
             opacity: 0.75,
           }),
           contours(rows(run.axisGrid), {
@@ -119,11 +119,11 @@ export function ObliqueSoftTrees() {
       width="fill"
       height="auto"
       title="Axis-aligned, oblique and soft trees"
-      caption={`${n} points from two Gaussian classes whose Bayes boundary (dashed) is a line at an angle; drag the handle, the mean of class 1, to rotate it. Three trees of depth 2 are fitted. The axis-aligned CART tree (omai's decisionTreeClassifier, green) can only approximate a tilted line by a staircase of at most four rectangles. The oblique tree (omai's obliqueTreeClassifier, red) fits a logistic regression at each node and cuts along its direction where the Gini impurity is least, so one split already follows the line. The shading is a soft tree (omai's softTreeClassifier): it starts from the oblique tree, sends each point right with probability σ((w·x − t)/T), and is refined by L-BFGS on the log loss with T fixed. A small temperature T makes the soft tree nearly hard and its gradients nearly zero away from the boundaries; a large one blurs the leaves together.${status}`}
+      caption={`${n} points from two Gaussian classes (class 0 blue, class 1 orange) whose Bayes boundary (dashed ink) is a line at an angle; drag the handle, the mean of class 1, to rotate it. Three trees of depth 2 are fitted. The axis-aligned CART tree (omai's decisionTreeClassifier, green) can only approximate a tilted line by a staircase of at most four rectangles. The oblique tree (omai's obliqueTreeClassifier, amber) fits a logistic regression at each node and cuts along its direction where the Gini impurity is least, so one split already follows the line. The shading is a soft tree (omai's softTreeClassifier): it starts from the oblique tree, sends each point right with probability $\\sigma((\\mathbf{w}^\\top \\mathbf{x} - t)/T)$, and is refined by L-BFGS on the log loss with $T$ fixed; the shading runs from blue (class 0) to red (class 1). A small temperature $T$ makes the soft tree nearly hard and its gradients nearly zero away from the boundaries; a large one blurs the leaves together.${status}`}
       controls={
         <>
           <NumberField
-            label="temperature T"
+            label="temperature $T$"
             value={temperature}
             onChange={(v) => set({ temperature: v })}
             min={0.02}
@@ -132,7 +132,7 @@ export function ObliqueSoftTrees() {
             ladder={[0.05, 0.3, 1, 3]}
           />
           <NumberField
-            label="training points n"
+            label="training points $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={40}

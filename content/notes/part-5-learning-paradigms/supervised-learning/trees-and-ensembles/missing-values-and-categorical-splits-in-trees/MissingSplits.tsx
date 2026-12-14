@@ -15,7 +15,7 @@ import { compareTrees, type Mechanism, missingSample, rootCurves, surrogateSplit
 
 const MECHANISMS = [
   { value: 'MCAR' as Mechanism, label: 'completely at random' },
-  { value: 'MNAR' as Mechanism, label: 'more often when x₁ is large' },
+  { value: 'MNAR' as Mechanism, label: 'more often when $x_1$ is large' },
 ]
 
 /** Impurity decrease of a root split on a feature with missing values, for three ways of routing the missing rows. */
@@ -57,7 +57,7 @@ export function MissingSplits() {
             { name: 'missing rows sent left', x: curves.thresholds, y: curves.missingLeft, colour: t.tab0, width: 2 },
             { name: 'missing rows sent right', x: curves.thresholds, y: curves.missingRight, colour: t.tab1, width: 2 },
             {
-              name: 'missing rows routed by a surrogate on x₂',
+              name: 'missing rows routed by a surrogate on $x_2$',
               x: curves.thresholds,
               y: curves.surrogate,
               colour: t.tab2,
@@ -81,7 +81,7 @@ export function MissingSplits() {
         ],
         {
           figure: fig,
-          x: { label: 'threshold on x₁', limits: [0, 1] },
+          x: { label: 'threshold on $x_1$', limits: [0, 1] },
           y: { label: 'Gini decrease at the root', limits: [0, 0.3] },
         },
       ),
@@ -94,7 +94,7 @@ export function MissingSplits() {
       width="fill"
       height="auto"
       title="Where the missing rows go"
-      caption={`${n} training rows with features x₁ uniform on [0, 1], x₂ = x₁ plus noise of sd 0.15 and x₃ pure noise; the class is 1 with probability 0.85 when x₁ > 0.5 and 0.15 otherwise. x₁ is missing in a fraction of the rows, either completely at random or with probability rising with x₁. The curves are the Gini decrease of the root split x₁ ≤ threshold when the rows missing x₁ all go left, all go right, or are routed by CART's surrogate, the split on x₂ that best mimics the primary split on the rows where both are present. The diamond is omai's split search, which tries both directions at every threshold and keeps the better: it sits on the upper of the first two curves. When x₁ is missing more often where it is large, the missing rows are mostly class 1 and sending them right recovers part of the lost decrease; the surrogate recovers most of it, because x₂ nearly duplicates x₁. Drag the line to move the threshold. Readouts compare the test accuracy of depth-${depth} omai trees on 2000 fresh rows with the same missingness.`}
+      caption={`${n} training rows with features $x_1$ uniform on $[0, 1]$, $x_2 = x_1$ plus noise of sd 0.15 and $x_3$ pure noise; the class is 1 with probability 0.85 when $x_1 > 0.5$ and 0.15 otherwise. $x_1$ is missing in a fraction of the rows, either completely at random or with probability rising with $x_1$. The curves are the Gini decrease of the root split $x_1 \\le$ threshold when the rows missing $x_1$ all go left (blue), all go right (orange), or are routed by CART's surrogate (green), the split on $x_2$ that best mimics the primary split on the rows where both are present. The ink diamond is omai's split search, which tries both directions at every threshold and keeps the better: it sits on the upper of the blue and orange curves. When $x_1$ is missing more often where it is large, the missing rows are mostly class 1 and sending them right recovers part of the lost decrease; the surrogate recovers most of it, because $x_2$ nearly duplicates $x_1$. Drag the line to move the threshold. Readouts compare the test accuracy of depth-${depth} omai trees on 2000 fresh rows with the same missingness.`}
       controls={
         <>
           <NumberField
@@ -106,7 +106,7 @@ export function MissingSplits() {
             step={0.05}
           />
           <Choice
-            label="x₁ is missing"
+            label="$x_1$ is missing"
             value={mechanism}
             options={MECHANISMS}
             onChange={(v) => set({ mechanism: v as Mechanism })}
@@ -174,7 +174,7 @@ export function MissingSplits() {
             min={0.02}
             max={0.98}
             step={0.005}
-            label="threshold on x₁"
+            label="threshold on $x_1$"
           />
         }
       />

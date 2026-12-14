@@ -39,8 +39,8 @@ export function BartPosterior() {
     (fig: Figure) => {
       const axes = {
         figure: fig,
-        x: { label: 'x', limits: BART_RANGE },
-        y: { label: 'y', limits: [-1.2, 2.2] as [number, number] },
+        x: { label: '$x$', limits: BART_RANGE },
+        y: { label: '$y$', limits: [-1.2, 2.2] as [number, number] },
       }
       if (run === undefined) return cartesian([], axes)
       const shown = run.samples.slice(0, draws)
@@ -89,16 +89,16 @@ export function BartPosterior() {
       const axes = {
         figure: fig,
         x: { label: 'sweep' },
-        y: { label: 'noise sd σ', limits: [0, top] as [number, number] },
+        y: { label: 'noise sd $\\sigma$', limits: [0, top] as [number, number] },
       }
       if (run === undefined) return cartesian([], axes)
       const sweeps = run.sigma.map((_, i) => i + 1)
       return cartesian(
         [
           lines([
-            { name: 'σ after each sweep', x: sweeps, y: run.sigma, colour: t.tab1, width: 1 },
+            { name: '$\\sigma$ after each sweep', x: sweeps, y: run.sigma, colour: t.tab1, width: 1 },
             {
-              name: 'true σ',
+              name: 'true $\\sigma$',
               x: [1, sweeps.length],
               y: [noise, noise],
               colour: t.fg,
@@ -127,11 +127,11 @@ export function BartPosterior() {
       width="fill"
       height="auto"
       title="The BART posterior on a step plus a sine"
-      caption={`${n} points from the dashed curve with noise of standard deviation ${noise}, fitted by a sum of ${trees} trees with Chipman et al.'s default priors: split probability 0.95 (1 + depth)⁻², leaf means with prior standard deviation 0.5 / (k √m) on the target rescaled to [−0.5, 0.5], and a noise prior with ν = 3 and q = 0.9. The sampler starts from single-leaf trees, discards ${burn} sweeps and keeps ${kept}. Left: the posterior mean of the curve (thick), a pointwise 90% band and single posterior draws (thin). Right: the noise standard deviation σ after every sweep. A small k lets each tree fit more of the noise, so σ settles below its true value; a large k shrinks the leaves so much that the trees cannot follow the step, and σ absorbs the misfit. With m = 1 the model is a single Bayesian CART tree.${status}`}
+      caption={`${n} points (grey) from the dashed ink curve with noise of standard deviation ${noise}, fitted by a sum of $m = ${trees}$ trees with Chipman et al.'s default priors: split probability $0.95\\,(1 + \\text{depth})^{-2}$, leaf means with prior standard deviation $0.5/(k\\sqrt{m})$ on the target rescaled to $[-0.5, 0.5]$, and a noise prior with $\\nu = 3$ and $q = 0.9$. The sampler starts from single-leaf trees, discards ${burn} sweeps and keeps ${kept}. Left: the posterior mean of the curve (thick blue), a pointwise 90% band (shaded blue) and single posterior draws (thin blue). Right: the noise standard deviation $\\sigma$ after every sweep (orange), its true value (dashed ink) and the end of burn-in (dotted grey). A small $k$ lets each tree fit more of the noise, so $\\sigma$ settles below its true value; a large $k$ shrinks the leaves so much that the trees cannot follow the step, and $\\sigma$ absorbs the misfit. With $m = 1$ the model is a single Bayesian CART tree.${status}`}
       controls={
         <>
           <NumberField
-            label="trees m"
+            label="trees $m$"
             value={trees}
             onChange={(v) => set({ trees: v })}
             min={1}
@@ -141,7 +141,7 @@ export function BartPosterior() {
             ladder={[1, 10, 50, 200]}
           />
           <NumberField
-            label="prior strength k"
+            label="prior strength $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={0.25}
@@ -150,7 +150,7 @@ export function BartPosterior() {
             ladder={[0.5, 1, 2, 5]}
           />
           <NumberField
-            label="training points n"
+            label="training points $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={20}

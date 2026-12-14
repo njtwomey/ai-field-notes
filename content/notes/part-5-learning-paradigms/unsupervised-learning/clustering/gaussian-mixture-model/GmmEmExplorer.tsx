@@ -207,8 +207,8 @@ export function GmmEmExplorer() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'x₀', limits: [-6, 7] },
-          y: { label: 'x₁', limits: [-6, 6] },
+          x: { label: '$x_0$', limits: [-6, 7] },
+          y: { label: '$x_1$', limits: [-6, 6] },
         },
       )
     },
@@ -251,7 +251,7 @@ export function GmmEmExplorer() {
               options={COVARIANCE_OPTIONS}
             />
             <NumberField
-              label="k components"
+              label="$k$ components"
               value={k}
               onChange={handleKChange}
               min={2}
@@ -275,7 +275,7 @@ export function GmmEmExplorer() {
         { label: 'weights π', value: state.weights.map((w) => w.toFixed(2)).join(', ') },
         { label: 'converged', value: state.converged ? 'yes' : 'no' },
       ]}
-      caption="Ellipses display the 1σ (solid) and 2σ (dashed) contours of each component; each point takes the colour of its most responsible component. Drag the starting centroid handles (at top) to explore how initialisation affects the reached local optimum. Full covariance rotates arbitrarily to capture correlation; diagonal stays axis-aligned; spherical remains circular."
+      caption="Top: ellipses display the $1\sigma$ (solid) and $2\sigma$ (dashed) contours of each component, with the means as ink diamonds; each point takes the colour of its most responsible component. Bottom: the mean log-likelihood after each EM step (blue), with the current step as an ink diamond. Step through EM with the player, which opens at the starting point. Drag the ink starting-centre handles on the top chart to change the initialisation and the local optimum EM reaches. Full covariance rotates arbitrarily to capture correlation; diagonal stays axis-aligned; spherical remains circular."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart

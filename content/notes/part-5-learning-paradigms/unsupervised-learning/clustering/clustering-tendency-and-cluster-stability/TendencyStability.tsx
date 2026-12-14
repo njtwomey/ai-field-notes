@@ -73,7 +73,12 @@ export function TendencyStability() {
             }),
           ),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-4, 12] }, y: { label: 'x₂', limits: [-4, 11] } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: [-4, 12] },
+          y: { label: '$x_2$', limits: [-4, 11] },
+        },
       ),
     [data, t],
   )
@@ -84,7 +89,7 @@ export function TendencyStability() {
         [
           lines([
             {
-              name: 'uniform data: E[H] = ½',
+              name: 'uniform data: $\\mathbb{E}[H] = \\tfrac{1}{2}$',
               x: [0, S_MAX],
               y: [0.5, 0.5],
               colour: t.muted,
@@ -92,7 +97,7 @@ export function TendencyStability() {
               dash: 'dashed',
             },
             {
-              name: 'Hopkins statistic H',
+              name: 'Hopkins statistic $H$',
               x: study.separations,
               y: study.hopkins,
               colour: t.tab0,
@@ -117,8 +122,8 @@ export function TendencyStability() {
         ],
         {
           figure: fig,
-          x: { label: 'separation s (blob standard deviations)', limits: [0, S_MAX] },
-          y: { label: 'Hopkins statistic H', limits: [0.4, 1] },
+          x: { label: 'separation $s$ (blob standard deviations)', limits: [0, S_MAX] },
+          y: { label: 'Hopkins statistic $H$', limits: [0.4, 1] },
         },
       ),
     [study, h, separation, stale, t],
@@ -132,7 +137,7 @@ export function TendencyStability() {
             ...(null0.length
               ? [
                   {
-                    name: 'one blob (s = 0)',
+                    name: 'one blob ($s = 0$)',
                     x: KS,
                     y: null0,
                     colour: t.muted,
@@ -145,7 +150,7 @@ export function TendencyStability() {
             ...(stab.length
               ? [
                   {
-                    name: `s = ${snap(separation)}`,
+                    name: `$s = ${snap(separation)}$`,
                     x: KS,
                     y: stab,
                     colour: t.tab1,
@@ -160,7 +165,7 @@ export function TendencyStability() {
             ? [
                 points([
                   {
-                    name: 'most stable k',
+                    name: 'most stable $k$',
                     x: [bestK],
                     y: [Math.max(...stab)],
                     colour: t.fg,
@@ -173,7 +178,7 @@ export function TendencyStability() {
         ],
         {
           figure: fig,
-          x: { label: 'k', limits: [KS[0], KS[KS.length - 1]], ticks: { interval: 1 } },
+          x: { label: '$k$', limits: [KS[0], KS[KS.length - 1]], ticks: { interval: 1 } },
           y: { label: 'stability (mean adjusted Rand index)', limits: [0, 1.02] },
         },
       ),
@@ -185,11 +190,11 @@ export function TendencyStability() {
       width="fill"
       height="auto"
       title="Clustering tendency and stability as three blobs separate"
-      caption={`Left: n points in three unit-variance Gaussian blobs whose centres sit on an equilateral triangle of side s; at s = 0 they are one blob. Middle: the Hopkins statistic against s (m = n/10 probes, mean of 10 draws); the dashed line is its mean on uniform data. Right: k-means stability for k = 2 to 6, the mean adjusted Rand index between the clusterings of ${PAIRS} pairs of 80% subsamples on the points both contain, at the chosen s and for one blob. Drag the vertical line on the middle chart to set s. One blob already scores H ≈ 0.8, because a Gaussian is not uniform over its bounding box, and its 3-means clustering is moderately stable. Real clusters appear as stability near 1 at k = 3, clearly above the one-blob curve.`}
+      caption={`Left: $n$ points in three unit-variance Gaussian blobs (blue, orange, green) whose centres sit on an equilateral triangle of side $s$; at $s = 0$ they are one blob. Middle: the Hopkins statistic $H$ against $s$ (blue; $m = n/10$ probes, mean of 10 draws), with the chosen $s$ as an ink diamond; the dashed grey line is its mean on uniform data. Right: $k$-means stability for $k = 2$ to 6, the mean adjusted Rand index between the clusterings of ${PAIRS} pairs of 80% subsamples on the points both contain, at the chosen $s$ (orange) and for one blob (dashed grey); the ink diamond marks the most stable $k$. Drag the vertical line on the middle chart to set $s$. One blob already scores $H \\approx 0.8$, because a Gaussian is not uniform over its bounding box, and its 3-means clustering is moderately stable. Real clusters appear as stability near 1 at $k = 3$, clearly above the one-blob curve.`}
       controls={
         <>
           <NumberField
-            label="separation s"
+            label="separation $s$"
             value={separation}
             onChange={(v) => set({ separation: snap(v) })}
             min={0}
@@ -197,7 +202,7 @@ export function TendencyStability() {
             step={0.5}
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={30}

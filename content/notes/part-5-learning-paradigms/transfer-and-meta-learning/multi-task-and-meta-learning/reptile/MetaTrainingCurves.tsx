@@ -80,11 +80,11 @@ export function MetaTrainingCurves() {
       width="fill"
       height="auto"
       title="Meta-training on sine waves: MAML, first-order MAML and Reptile"
-      caption="Each method trains the same network (two hidden layers of 40 ReLU units) on the same stream of random sine tasks, two tasks per update, with k inner steps of size 0.01 on 10 support points. Every 100 iterations the initialisation is adapted by k steps to 10 held-out tasks and scored by its mean squared error over the input range. Pooled pretraining (dashed) has no inner loop. Training runs in the background and takes a few seconds; change k or the number of iterations to rerun."
+      caption="Each method trains the same network (two hidden layers of 40 ReLU units) on the same stream of random sine tasks, two tasks per update, with $k$ inner steps of size 0.01 on 10 support points: MAML (ink), first-order MAML (green) and Reptile (blue). Every 100 iterations the initialisation is adapted by $k$ steps to 10 held-out tasks and scored by its mean squared error over the input range. Pooled pretraining (dashed orange) has no inner loop. Training runs in the background and takes a few seconds; change $k$ or the number of iterations to rerun."
       controls={
         <>
           <NumberField
-            label="inner steps k"
+            label="inner steps $k$"
             value={innerSteps}
             onChange={(v) => set({ innerSteps: v })}
             min={1}

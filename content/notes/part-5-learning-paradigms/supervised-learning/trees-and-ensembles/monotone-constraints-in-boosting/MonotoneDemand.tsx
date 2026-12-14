@@ -73,7 +73,7 @@ export function MonotoneDemand() {
       width="fill"
       height="auto"
       title="A monotone constraint on price"
-      caption={`Weekly demand falls with price as 12 − 4 log p, plus 2 in promotion weeks, plus Gaussian noise of standard deviation ${values.noise}. Two boosted models (${values.rounds} trees of depth ${values.depth}, learning rate ${values.rate}) are fitted to the same ${values.n} weeks; the second constrains every tree to be non-increasing in price. Their trees are revived as omai gradient-boosting models and their partial dependence is omai's partialDependence. Left: the partial dependence on price of both models and the true mean demand (dashed). Right: the individual curves of twelve weeks: each is one week's prediction as its price alone varies. The free model's curves rise in places, so for some weeks a higher price predicts more demand; the constrained curves never rise. Raise the noise to see the free model chase it.`}
+      caption={`Weekly demand falls with price $p$ as $12 - 4\\log p$, plus 2 in promotion weeks, plus Gaussian noise of standard deviation ${values.noise}. Two boosted models (${values.rounds} trees of depth ${values.depth}, learning rate ${values.rate}) are fitted to the same ${values.n} weeks; the second constrains every tree to be non-increasing in price. Their trees are revived as omai gradient-boosting models and their partial dependence is omai's partialDependence. Left: the training weeks (grey), the partial dependence on price of the free model (blue) and the constrained model (orange), and the true mean demand (dashed ink). Right: the individual curves of twelve weeks in the same colours: each is one week's prediction as its price alone varies. The free model's curves rise in places, so for some weeks a higher price predicts more demand; the constrained curves never rise. Raise the noise to see the free model chase it.`}
       controls={
         <>
           <NumberField
@@ -85,7 +85,7 @@ export function MonotoneDemand() {
             step={0.1}
           />
           <NumberField
-            label="training weeks n"
+            label="training weeks $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={30}
@@ -115,7 +115,7 @@ export function MonotoneDemand() {
             ladder={[1, 3, 6]}
           />
           <NumberField
-            label="learning rate ν"
+            label="learning rate $\nu$"
             value={values.rate}
             onChange={(v) => set({ rate: v })}
             min={0.01}

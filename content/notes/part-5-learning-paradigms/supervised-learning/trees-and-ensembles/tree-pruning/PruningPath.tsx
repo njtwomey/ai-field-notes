@@ -60,7 +60,7 @@ export function PruningPath() {
           ]),
           lines([
             {
-              name: 'R(T): total leaf Gini',
+              name: '$R(T)$: total leaf Gini',
               ...steps(axis.logs, study.impurities, axis.hi),
               colour: t.muted,
               width: 1.5,
@@ -83,7 +83,7 @@ export function PruningPath() {
         ],
         {
           figure: fig,
-          x: { label: 'log₁₀ penalty α (left edge: α = 0)', limits: [axis.lo, axis.hi] },
+          x: { label: '$\\log_{10}$ penalty $\\alpha$ (left edge: $\\alpha = 0$)', limits: [axis.lo, axis.hi] },
           y: { label: 'error rate or impurity', limits: [0, top] },
         },
       )
@@ -124,8 +124,8 @@ export function PruningPath() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'x₁', limits: [GX[0], GX[GX.length - 1]] },
-          y: { label: 'x₂', limits: [GY[0], GY[GY.length - 1]] },
+          x: { label: '$x_1$', limits: [GX[0], GX[GX.length - 1]] },
+          y: { label: '$x_2$', limits: [GY[0], GY[GY.length - 1]] },
         },
       ),
     [surface, classes, t],
@@ -136,7 +136,7 @@ export function PruningPath() {
       width="fill"
       height="auto"
       title="Weakest-link pruning on two moons"
-      caption={`A classification tree is grown by omai's CART until every leaf is pure, on ${n} two-moons points with noise of standard deviation ${formatNumber(noise)}. omai's costComplexityPath returns the penalties α at which weakest links are cut; each subtree of the path is optimal on an interval of α, so every curve on the left is a step function. The cost R(T) is the total leaf Gini impurity, weighted by leaf size, as in scikit-learn. Training error rises as leaves are removed. Test error on 2000 fresh points falls at first, as the leaves that fitted label noise go, then rises once real structure is cut. Five-fold cross-validation estimates the test curve from the training data alone; the diamond is the largest α within one standard error of its minimum. Drag the vertical line to set α; the right panel shows the regions of the subtree omai's pruneTree returns at that α.`}
+      caption={`A classification tree is grown by omai's CART until every leaf is pure, on ${n} two-moons points with noise of standard deviation ${formatNumber(noise)}. omai's costComplexityPath returns the penalties $\\alpha$ at which weakest links are cut; each subtree of the path is optimal on an interval of $\\alpha$, so every curve on the left is a step function. The cost $R(T)$ (dashed grey) is the total leaf Gini impurity, weighted by leaf size, as in scikit-learn. Training error (blue) rises as leaves are removed. Test error on 2000 fresh points (orange) falls at first, as the leaves that fitted label noise go, then rises once real structure is cut. Five-fold cross-validation (green, with a band of ± 1 standard error) estimates the test curve from the training data alone; the ink diamond is the largest $\\alpha$ within one standard error of its minimum. Drag the vertical line to set $\\alpha$; the right panel shows the regions of the subtree omai's pruneTree returns at that $\\alpha$, with class 0 in blue and class 1 in orange.`}
       controls={
         <>
           <NumberField
@@ -186,7 +186,7 @@ export function PruningPath() {
               min={axis.lo}
               max={axis.hi}
               step={0.01}
-              label="log₁₀ penalty α"
+              label="$\log_{10}$ penalty $\alpha$"
             />
           }
         />

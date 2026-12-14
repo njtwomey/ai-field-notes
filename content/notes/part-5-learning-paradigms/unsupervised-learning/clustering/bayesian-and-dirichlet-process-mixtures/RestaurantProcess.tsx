@@ -79,7 +79,7 @@ export function RestaurantProcess() {
         ],
         {
           figure: fig,
-          x: { label: 'customers n', limits: [1, CUSTOMERS] },
+          x: { label: 'customers $n$', limits: [1, CUSTOMERS] },
           y: {
             label: 'occupied tables',
             limits: [0, Math.max(count[CUSTOMERS - 1], expected[CUSTOMERS - 1]) * 1.15 + 1],
@@ -96,12 +96,12 @@ export function RestaurantProcess() {
       height="auto"
       playback={pb}
       title="The Chinese restaurant process"
-      caption="Customers arrive one at a time. Customer n + 1 joins an occupied table with probability proportional to the number already seated there, or opens a new table with probability α/(n + α). Play to seat 400 customers. Early tables grow fastest because they are large, and new tables open ever more rarely. The number of tables grows like α log(1 + n/α), the dashed curve. A larger concentration α opens more tables."
+      caption="Customers arrive one at a time. Customer $n + 1$ joins an occupied table with probability proportional to the number already seated there, or opens a new table with probability $\alpha/(n + \alpha)$. Play to seat 400 customers. Left: customers per table (blue bars). Right: the number of occupied tables in this draw (orange). Early tables grow fastest because they are large, and new tables open ever more rarely. The number of tables grows like $\alpha \log(1 + n/\alpha)$, the dashed grey curve. A larger concentration $\alpha$ opens more tables."
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="concentration α"
+              label="concentration $\alpha$"
               value={values.alpha}
               onChange={(v) => set({ alpha: v })}
               min={0.1}

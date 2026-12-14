@@ -52,7 +52,7 @@ export function DannDiagram() {
       height="auto"
       exportFormats={[]}
       title="Domain-adversarial neural network"
-      caption="The label predictor is trained on labelled source examples. The domain classifier is trained on features of source and target examples to tell them apart. The gradient reversal layer (GRL) passes features forward unchanged and multiplies the domain loss gradient by −λ on the way back, so the feature extractor is pushed to make the two domains indistinguishable while keeping the labels predictable."
+      caption="The label predictor is trained on labelled source examples. The domain classifier is trained on features of source and target examples to tell them apart. The gradient reversal layer (GRL) passes features forward unchanged and multiplies the domain loss gradient by $-\lambda$ on the way back, so the feature extractor is pushed to make the two domains indistinguishable while keeping the labels predictable."
     >
       <Diagram
         spec={spec}

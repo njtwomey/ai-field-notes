@@ -49,7 +49,7 @@ export function StackingWeights() {
             })),
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: STACK_RANGE }, y: { label: 'y' } },
+        { figure: fig, x: { label: '$x$', limits: STACK_RANGE }, y: { label: '$y$' } },
       ),
     [run, t, colours],
   )
@@ -85,11 +85,11 @@ export function StackingWeights() {
       width="fill"
       height="auto"
       title="Where the meta-model's training data comes from"
-      caption={`A linear model, 1- and 8-nearest-neighbour regressors and a depth-2 tree (all omai estimators) fitted to points from a curve with a trend, a step and a wiggle (dashed). Right: least-squares weights of the four models, fitted to the models' in-sample predictions, to their predictions on a held-out ${Math.round(100 * values.holdout)}% (blending), or to their ${values.folds}-fold out-of-fold predictions (crossValPredict). In-sample, the 1-nearest-neighbour model reproduces every target, so it takes all the weight, and the stack inherits its noise. Out-of-fold weights go to the models that predict unseen points well. Left: the three stacked curves. Switch off the non-negativity constraint to see correlated models take weights of opposite sign.`}
+      caption={`A linear model, 1- and 8-nearest-neighbour regressors and a depth-2 tree (all omai estimators) fitted to points (grey) from a curve with a trend, a step and a wiggle (dashed ink). Right: least-squares weights of the four models, fitted to the models' in-sample predictions (amber), to their predictions on a held-out ${Math.round(100 * values.holdout)}% (blending, orange), or to their ${values.folds}-fold out-of-fold predictions (crossValPredict, green). In-sample, the 1-nearest-neighbour model reproduces every target, so it takes all the weight, and the stack inherits its noise. Out-of-fold weights go to the models that predict unseen points well. Left: the three stacked curves, in the same colours. Switch off the non-negativity constraint to see correlated models take weights of opposite sign.`}
       controls={
         <>
           <NumberField
-            label="training points n"
+            label="training points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={30}
@@ -107,7 +107,7 @@ export function StackingWeights() {
             step={0.05}
           />
           <NumberField
-            label="folds K"
+            label="folds $K$"
             value={values.folds}
             onChange={(v) => set({ folds: v })}
             min={2}

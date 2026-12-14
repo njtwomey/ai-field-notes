@@ -71,7 +71,7 @@ export function VariantCosts() {
               markers: true,
             },
             {
-              name: `mini-batch, b = ${batch}`,
+              name: `mini-batch, $b = ${batch}$`,
               x: mini.slice(1).map((_, i) => (i + 1) * batch),
               y: mini.slice(1).map((v) => v / best),
               colour: t.tab1,
@@ -93,11 +93,11 @@ export function VariantCosts() {
       width="fill"
       height="auto"
       title="What a round of k-means costs"
-      caption="Three thousand points in eight blobs, k = 8, every variant started from the same k-means++ seeds. Each round of Lloyd's algorithm assigns all 3000 rows; each step of mini-batch k-means assigns one random batch of b rows and moves the centres towards it. The curves show the inertia of all the data against the rows assigned so far (log scale). Mini-batch k-means gets close to Lloyd's result after a fraction of one pass over the data and then stalls slightly above it. Elkan's algorithm reaches exactly Lloyd's centres while computing about a tenth of the distances. Bisecting k-means splits one cluster at a time and reaches a partition of its own, worse than Lloyd's for some seeds and better for others. Change the batch size, the number of batches or the seed."
+      caption="Three thousand points in eight blobs, $k = 8$, every variant started from the same k-means++ seeds. Each round of Lloyd's algorithm assigns all 3000 rows; each step of mini-batch k-means assigns one random batch of $b$ rows and moves the centres towards it. The curves show the inertia of all the data, relative to Lloyd's final inertia, against the rows assigned so far (log scale), for Lloyd's algorithm (blue, a dot per round) and mini-batch k-means (orange); the readouts compare Elkan's algorithm and bisecting k-means. Mini-batch k-means gets close to Lloyd's result after a fraction of one pass over the data and then stalls slightly above it. Elkan's algorithm reaches exactly Lloyd's centres while computing about a tenth of the distances. Bisecting k-means splits one cluster at a time and reaches a partition of its own, worse than Lloyd's for some seeds and better for others. Change the batch size, the number of batches or the seed."
       controls={
         <>
           <NumberField
-            label="batch size b"
+            label="batch size $b$"
             value={batch}
             onChange={(v) => set({ batch: v })}
             min={4}

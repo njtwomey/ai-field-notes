@@ -69,8 +69,8 @@ export function DendrogramCut() {
     (fig: Figure) =>
       cartesian([pointLayer(clusterSeries(t, points, labels, 'other points'))], {
         figure: fig,
-        x: { label: 'x₁', limits: [-1.5, 5.5] },
-        y: { label: 'x₂', limits: [-1.5, 5] },
+        x: { label: '$x_1$', limits: [-1.5, 5.5] },
+        y: { label: '$x_2$', limits: [-1.5, 5] },
       }),
     [points, labels, t],
   )
@@ -80,7 +80,7 @@ export function DendrogramCut() {
       width="fill"
       height="auto"
       title="Cutting a dendrogram"
-      caption="Each horizontal bar joins two clusters at the height of their linkage distance. Drag the cut line up or down, or use the slider: every bar below the line is applied, and the clusters are what remains. Single linkage chains the two lower blobs together along the bridge of points; complete, average and Ward linkage separate them."
+      caption="Left: the dendrogram, in which each horizontal bar joins two clusters at the height of their linkage distance. Drag the cut line up or down, or use the slider: every bar below the line is applied, and the clusters are what remains. Right: the points coloured by cluster at that cut, with single-point clusters and clusters beyond the sixth in grey. Single linkage chains the two lower blobs together along the bridge of points; complete, average and Ward linkage separate them."
       controls={
         <>
           <Select label="linkage" value={linkage} options={LINKAGES} onChange={(v) => set({ linkage: v })} />

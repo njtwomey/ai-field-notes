@@ -47,7 +47,7 @@ export function BoostingLosses() {
             { name: 'outliers', ...groups.outliers, colour: t.fg, size: 5, symbol: 'diamond' },
           ]),
           lines([
-            { name: 'sin x', x: LOSS_GRID, y: LOSS_GRID.map(lossTruth), colour: t.muted, width: 1, dash: 'dashed' },
+            { name: '$\\sin x$', x: LOSS_GRID, y: LOSS_GRID.map(lossTruth), colour: t.muted, width: 1, dash: 'dashed' },
             ...(run?.fits ?? []).map((f, k) => ({
               name: f.label,
               x: LOSS_GRID,
@@ -59,8 +59,8 @@ export function BoostingLosses() {
         ],
         {
           figure: fig,
-          x: { label: 'x', limits: [0, 2 * Math.PI] },
-          y: { label: 'y', limits: [-2, 7] },
+          x: { label: '$x$', limits: [0, 2 * Math.PI] },
+          y: { label: '$y$', limits: [-2, 7] },
         },
       ),
     [groups, run, t],
@@ -72,7 +72,7 @@ export function BoostingLosses() {
       width="fill"
       height="auto"
       title="Losses for gradient boosting"
-      caption={`Two hundred points from y = sin x plus Gaussian noise of sd 0.3; a fraction of them (diamonds) have 3 to 6 added. omai's gradient boosting fits ${values.rounds} depth-3 trees (at least 10 rows per leaf, learning rate 0.1) under four losses. Squared error chases the outliers: its pseudo-residuals are the raw residuals, so each outlier pulls with its full size. Absolute error fits trees to signs and sets leaves to medians, and stays near sin x until the outliers approach half the rows in some region. Huber is squared within a cutoff δ and absolute beyond it; omai, like scikit-learn, sets δ each round to the α-quantile of the absolute residuals, so with more than a fraction 1 − α of outliers δ lands among the outliers and Huber behaves like squared error. Lower α to fix it. The quantile loss at τ estimates the conditional τ-quantile; τ = 0.5 is the absolute loss. Readouts: root mean squared distance of each fit from sin x.${status}`}
+      caption={`Two hundred points (grey) from $y = \\sin x$ (dashed grey) plus Gaussian noise of sd 0.3; a fraction of them (ink diamonds) have 3 to 6 added. omai's gradient boosting fits ${values.rounds} depth-3 trees (at least 10 rows per leaf, learning rate 0.1) under four losses: squared (blue), absolute (orange), Huber (green) and quantile (amber). Squared error chases the outliers: its pseudo-residuals are the raw residuals, so each outlier pulls with its full size. Absolute error fits trees to signs and sets leaves to medians, and stays near $\\sin x$ until the outliers approach half the rows in some region. Huber is squared within a cutoff $\\delta$ and absolute beyond it; omai, like scikit-learn, sets $\\delta$ each round to the $\\alpha$-quantile of the absolute residuals, so with more than a fraction $1 - \\alpha$ of outliers $\\delta$ lands among the outliers and Huber behaves like squared error. Lower $\\alpha$ to fix it. The quantile loss at $\\tau$ estimates the conditional $\\tau$-quantile; $\\tau = 0.5$ is the absolute loss. Readouts: root mean squared distance of each fit from $\\sin x$.${status}`}
       controls={
         <>
           <NumberField
@@ -84,7 +84,7 @@ export function BoostingLosses() {
             step={0.01}
           />
           <NumberField
-            label="Huber cutoff quantile α"
+            label="Huber cutoff quantile $\alpha$"
             value={values.huberAlpha}
             onChange={(v) => set({ huberAlpha: v })}
             min={0.5}
@@ -93,7 +93,7 @@ export function BoostingLosses() {
             ladder={[0.5, 0.7, 0.9]}
           />
           <NumberField
-            label="quantile τ"
+            label="quantile $\tau$"
             value={values.tau}
             onChange={(v) => set({ tau: v })}
             min={0.05}

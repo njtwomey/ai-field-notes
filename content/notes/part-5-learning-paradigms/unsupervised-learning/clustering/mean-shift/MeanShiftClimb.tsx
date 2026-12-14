@@ -157,7 +157,7 @@ export function MeanShiftClimb() {
               : []),
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: LIMITS }, y: { label: 'x₂', limits: LIMITS } },
+        { figure: fig, aspect: 'equal', x: { label: '$x_1$', limits: LIMITS }, y: { label: '$x_2$', limits: LIMITS } },
       )
     },
     [states, probeStates, frame, density, x, now, modes, done, t],
@@ -168,7 +168,7 @@ export function MeanShiftClimb() {
       width="fill"
       height="auto"
       title="Mean shift climbing a kernel density estimate"
-      caption="One hundred and fifty standardised points. The shading and contours are the kernel density estimate with bandwidth h; every point starts a seed that moves, step by step, to the kernel-weighted mean of the data around it. Play the climb: the seeds run uphill along the blue paths and gather at the modes, shown as ink diamonds when the run ends. Points that reach the same mode form one cluster. Drag the orange probe to start a climb anywhere. A small h gives many modes and a large one merges the blobs. The flat kernel's h is a radius, so it needs a larger h than the Gaussian kernel's standard deviation: the suggested h suits the flat kernel. On the sheared blobs no single Gaussian h is right: at 0.3 three large clusters appear beside two tiny ones, and at 0.4 two blobs already merge."
+      caption="One hundred and fifty standardised points. The shading and contours are the kernel density estimate with bandwidth $h$; every point starts a seed that moves, step by step, to the kernel-weighted mean of the data around it. Play the climb: the seeds run uphill along the blue paths and gather at the modes, shown as ink diamonds when the run ends. Points that reach the same mode form one cluster. Drag the orange probe to start a climb anywhere. A small $h$ gives many modes and a large one merges the blobs. The flat kernel's $h$ is a radius, so it needs a larger $h$ than the Gaussian kernel's standard deviation: the suggested $h$ suits the flat kernel. On the sheared blobs no single Gaussian $h$ is right: at 0.3 three large clusters appear beside two tiny ones, and at 0.4 two blobs already merge."
       playback={pb}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -176,7 +176,7 @@ export function MeanShiftClimb() {
             <Select label="data" width="auto" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
             <Choice label="kernel" value={kernel} options={KERNELS} onChange={(v) => set({ kernel: v })} />
             <NumberField
-              label="bandwidth h"
+              label="bandwidth $h$"
               value={h}
               onChange={(v) => set({ h: v })}
               min={0.1}

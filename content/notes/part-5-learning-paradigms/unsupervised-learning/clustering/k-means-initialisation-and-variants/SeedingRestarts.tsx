@@ -139,7 +139,7 @@ export function SeedingRestarts() {
       width="fill"
       height="auto"
       title="Random seeds against k-means++ seeds"
-      caption={`Four hundred points in eight Gaussian blobs, clustered with k = 8. Left: Lloyd's algorithm from 8 random data points; middle: from k-means++ seeds. Faint dots are the data, coloured dots the seeds, lines the paths of the centres, ink diamonds the final centres. Change the restart seed to see other runs: random seeds often put two seeds in one blob and leave a blob with none, and Lloyd's algorithm cannot move a centre across the empty space between blobs. Right: final inertia over ${RESTARTS} restarts of each seeding, divided by the lowest inertia any run found, with this restart's two runs marked on the axis. Greedy k-means++ draws several candidates per pick and keeps the one that lowers the inertia most.`}
+      caption={`Four hundred points in eight Gaussian blobs, clustered with $k = 8$. Left: Lloyd's algorithm from 8 random data points (blue); middle: from k-means++ seeds (orange). Faint grey dots are the data, coloured dots the seeds, coloured lines the paths of the centres, ink diamonds the final centres. Change the restart seed to see other runs: random seeds often put two seeds in one blob and leave a blob with none, and Lloyd's algorithm cannot move a centre across the empty space between blobs. Right: final inertia over ${RESTARTS} restarts of each seeding (random blue, k-means++ orange, greedy k-means++ green), divided by the lowest inertia any run found, with this restart's two runs marked by ink diamonds on the axis. Greedy k-means++ draws several candidates per pick and keeps the one that lowers the inertia most.`}
       controls={
         <NumberField
           label="restart seed"

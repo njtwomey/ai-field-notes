@@ -75,7 +75,7 @@ export function MamlLandscape() {
           contours(field.z, { x: GRID, y: GRID, levels: field.levels, colour: t.muted, labels: false }),
           lines(
             tasks.map((task, i) => ({
-              ...(i === 0 ? { name: 'inner steps from θ' } : {}),
+              ...(i === 0 ? { name: 'inner steps from $\\boldsymbol{\\theta}$' } : {}),
               x: pathOf(task, theta, alpha, k).map((p) => p[0]),
               y: pathOf(task, theta, alpha, k).map((p) => p[1]),
               colour: t.tab0,
@@ -120,7 +120,7 @@ export function MamlLandscape() {
             {
               x: [...tasks.map((s) => s.c[0]), theta[0]],
               y: [...tasks.map((s) => s.c[1]), theta[1]],
-              labels: [...tasks.map((s) => `a = ${s.a}`), 'θ'],
+              labels: [...tasks.map((s) => `$a = ${s.a}$`), '$\\boldsymbol{\\theta}$'],
               symbol: 'none',
               labelOffset: [8, -10],
             },
@@ -129,8 +129,8 @@ export function MamlLandscape() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'θ₁', limits: [-R, R] },
-          y: { label: 'θ₂', limits: [-R, R] },
+          x: { label: '$\\theta_1$', limits: [-R, R] },
+          y: { label: '$\\theta_2$', limits: [-R, R] },
         },
       )
     },
@@ -144,11 +144,11 @@ export function MamlLandscape() {
       width="fill"
       height="auto"
       title="Where MAML puts the initialisation"
-      caption="Three tasks with loss ½ a‖θ − c‖² and curvatures a = 1.6, 0.4 and 0.9. The contours show the summed loss after k gradient steps of size α from θ, the quantity MAML minimises. Drag the task optima (blue) and the initialisation θ. Arrows from θ point downhill along the pooled gradient (orange), the first-order MAML direction (green) and the exact MAML meta-gradient (ink); dashed lines are the k inner steps on each task. Each method's fixed point is a weighted mean of the task optima. MAML gives little weight to a task that the inner steps already solve (αa near 1), so it sits near the flat task, where adaptation is slow."
+      caption="Three tasks with loss $\tfrac{1}{2} a \lVert \boldsymbol{\theta} - \mathbf{c} \rVert^2$ and curvatures $a = 1.6$, 0.4 and 0.9. The grey contours show the summed loss after $k$ gradient steps of size $\alpha$ from $\boldsymbol{\theta}$, the quantity MAML minimises. Drag the task optima (blue) and the initialisation $\boldsymbol{\theta}$. Arrows from $\boldsymbol{\theta}$ point downhill along the pooled gradient (orange), the first-order MAML direction (green) and the exact MAML meta-gradient (ink); dashed blue lines are the $k$ inner steps on each task. Each method's fixed point is a weighted mean of the task optima: pooled (orange square), first-order MAML (green triangle), Reptile (amber cross) and MAML (ink diamond). MAML gives little weight to a task that the inner steps already solve ($\alpha a$ near 1), so it sits near the flat task, where adaptation is slow."
       controls={
         <>
           <NumberField
-            label="inner step size α"
+            label="inner step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.05}
@@ -156,7 +156,7 @@ export function MamlLandscape() {
             step={0.05}
           />
           <NumberField
-            label="inner steps k"
+            label="inner steps $k$"
             value={k}
             onChange={(v) => set({ k: v })}
             min={1}

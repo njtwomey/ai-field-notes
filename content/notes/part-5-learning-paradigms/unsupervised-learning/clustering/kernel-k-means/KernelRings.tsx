@@ -45,8 +45,8 @@ function panel(fig: Figure, t: Tokens, x: number[][], labels: number[], title: s
     title,
     legend: false,
     aspect: 'equal',
-    x: { limits: [-1.3, 1.3], label: 'x₁' },
-    y: { limits: [-1.3, 1.3], label: 'x₂' },
+    x: { limits: [-1.3, 1.3], label: '$x_1$' },
+    y: { limits: [-1.3, 1.3], label: '$x_2$' },
   })
 }
 
@@ -92,7 +92,7 @@ export function KernelRings() {
       height="auto"
       playback={pb}
       title="k-means and kernel k-means on two rings"
-      caption={`200 points on two concentric rings of radius 1 and ${values.factor}, k = 2. Left: k-means in the plane cuts the rings in half along a straight line, whatever its start. Right: kernel k-means with the RBF kernel exp(−γ‖x − x′‖²), one reassignment per frame from its starting labels; the readouts compare the objective (the summed feature-space squared distance to the cluster means) with that of the true rings. Where the rings have the lower objective, a start that reaches them wins; where they do not (a wide inner ring, or γ too small or too large), no start finds them. The last readout runs ${STARTS} starts and reports how many end on the rings.`}
+      caption={`200 points on two concentric rings of radius 1 and ${values.factor}, $k = 2$, with the two clusters as blue circles and orange squares. Left: k-means in the plane cuts the rings in half along a straight line, whatever its start. Right: kernel k-means with the RBF kernel $\\exp(-\\gamma \\lVert \\mathbf{x} - \\mathbf{x}' \\rVert^2)$, one reassignment per frame of the player from its starting labels; the readouts compare the objective (the summed feature-space squared distance to the cluster means) with that of the true rings. Where the rings have the lower objective, a start that reaches them wins; where they do not (a wide inner ring, or $\\gamma$ too small or too large), no start finds them. The last readout runs ${STARTS} starts and reports how many end on the rings.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
@@ -106,7 +106,7 @@ export function KernelRings() {
               ladder={[0.2, 0.3, 0.4, 0.5, 0.7]}
             />
             <NumberField
-              label="γ, RBF inverse width"
+              label="$\gamma$, RBF inverse width"
               value={values.gamma}
               onChange={(v) => set({ gamma: v })}
               min={0.1}

@@ -72,9 +72,9 @@ export function NewtonSplit() {
       cartesian(
         [
           points([
-            { name: 'g, class 0', ...byClass[0], colour: t.tab0, size: 5 },
-            { name: 'g, class 1', ...byClass[1], colour: t.tab1, size: 5 },
-            { name: exact ? 'h = p(1 − p)' : 'h = 1 (first order)', x: xs, y: stats.h, colour: t.muted, size: 3 },
+            { name: '$g$, class 0', ...byClass[0], colour: t.tab0, size: 5 },
+            { name: '$g$, class 1', ...byClass[1], colour: t.tab1, size: 5 },
+            { name: exact ? '$h = p(1 - p)$' : '$h = 1$ (first order)', x: xs, y: stats.h, colour: t.muted, size: 3 },
           ]),
           lines([
             { name: 'threshold', x: [threshold, threshold], y: [-1.1, 1.1], colour: t.fg, width: 1, dash: 'dashed' },
@@ -83,7 +83,7 @@ export function NewtonSplit() {
         {
           figure: fig,
           x: { label: `feature ${FEATURES[Number(feature)].label}`, limits },
-          y: { label: 'gradient g and Hessian h', limits: [-1.1, 1.1] },
+          y: { label: 'gradient $g$ and Hessian $h$', limits: [-1.1, 1.1] },
         },
       ),
     [byClass, xs, stats, threshold, feature, limits, exact, t],
@@ -133,7 +133,7 @@ export function NewtonSplit() {
       width="fill"
       height="auto"
       title="Second-order split gain on the log loss"
-      caption="Two hundred two-moons points, partway through boosting: omai's gradient boosting classifier has fitted the chosen number of depth-2 rounds, and the next tree's root split is being searched on one feature. Left: each row's gradient $g = p - y$ of the log loss (coloured by class) and its Hessian $h = p(1 - p)$ (grey), both from automatic differentiation of the loss. Right: the gain $\frac{1}{2}[G_L^2/(H_L + \lambda) + G_R^2/(H_R + \lambda) - G^2/(H + \lambda)] - \gamma$ of every threshold. At round 0 every $p$ is the base rate, all Hessians equal 0.25 and the gain ranks splits as least squares on the gradients does. After a few rounds the confidently classified rows have small Hessians, and a split that isolates a few confidently wrong rows gains a large leaf value. Raising $\lambda$ or the minimum Hessian per leaf removes those spikes; $\gamma$ lowers the whole curve, and no split is made where it falls below zero. Untick the exact Hessians to see the first-order ranking. Drag the threshold line."
+      caption="Two hundred two-moons points, partway through boosting: omai's gradient boosting classifier has fitted the chosen number of depth-2 rounds, and the next tree's root split is being searched on one feature. Left: each row's gradient $g = p - y$ of the log loss (blue for class 0, orange for class 1) and its Hessian $h = p(1 - p)$ (grey), both from automatic differentiation of the loss, with the threshold as a dashed ink line. Right: the gain (green) $\frac{1}{2}[G_L^2/(H_L + \lambda) + G_R^2/(H_R + \lambda) - G^2/(H + \lambda)] - \gamma$ of every threshold, with the best split as an ink diamond. At round 0 every $p$ is the base rate, all Hessians equal 0.25 and the gain ranks splits as least squares on the gradients does. After a few rounds the confidently classified rows have small Hessians, and a split that isolates a few confidently wrong rows gains a large leaf value. Raising $\lambda$ or the minimum Hessian per leaf removes those spikes; $\gamma$ lowers the whole curve, and no split is made where it falls below zero. Untick the exact Hessians to see the first-order ranking. Drag the threshold line."
       controls={
         <>
           <NumberField

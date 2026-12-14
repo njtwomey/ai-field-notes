@@ -102,7 +102,7 @@ export function MamlLoopDiagram() {
       height="auto"
       exportFormats={[]}
       title="The two loops of MAML"
-      caption="For each task in a batch, the inner loop takes one or a few gradient steps from the shared initialisation θ on the task's training (support) examples. The adapted weights are scored on the task's validation (query) examples. The outer loop differentiates the sum of those scores with respect to θ, through the inner steps, and updates θ."
+      caption="For each task in a batch, the inner loop takes one or a few gradient steps from the shared initialisation $\boldsymbol{\theta}$ on the task's training (support) examples. The adapted weights are scored on the task's validation (query) examples. The outer loop differentiates the sum of those scores with respect to $\boldsymbol{\theta}$, through the inner steps, and updates $\boldsymbol{\theta}$."
     >
       <Diagram
         spec={spec}

@@ -66,7 +66,7 @@ export function PosteriorPredictive() {
             })),
           ),
         ],
-        { figure: fig, x: { label: 'x', limits: PFN_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: PFN_RANGE }, y: { label: '$y$', limits: Y_RANGE } },
       )
     },
     [synthetic, t],
@@ -94,7 +94,7 @@ export function PosteriorPredictive() {
             { name: 'context points', x: context.map((p) => p[0]), y: context.map((p) => p[1]), colour: t.fg, size: 8 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: PFN_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: PFN_RANGE }, y: { label: '$y$', limits: Y_RANGE } },
       ),
     [ppd, trees, context, values.showTrees, t],
   )
@@ -105,7 +105,7 @@ export function PosteriorPredictive() {
       width="fill"
       height="auto"
       title="The posterior predictive a prior-data fitted network learns"
-      caption={`Left: four synthetic datasets from the prior that defines the network's training data. Each draws a function from a Gaussian process with a squared-exponential kernel of length-scale ${formatNumber(values.lengthScale)} (thin line), then ten noisy points from it. A prior-data fitted network is trained on millions of such datasets: it sees some points of each as context and learns to predict the rest. The loss it minimises is the expected negative log-likelihood of held-out points, whose minimiser is the posterior predictive distribution under the prior. Right: that distribution for the context points shown, computed exactly by omai's Gaussian-process regression with the kernel held fixed (mean and 90% interval). A trained network returns an approximation of this curve in one forward pass, with no fitting. Beside it, omai's gradient boosting on the same six points gives a step function that is constant beyond the data and carries no uncertainty. Drag the context points; change the prior's length-scale to see how the prior alone decides how the network interpolates and extrapolates.`}
+      caption={`Left: four synthetic datasets from the prior that defines the network's training data. Each draws a function from a Gaussian process with a squared-exponential kernel of length-scale ${formatNumber(values.lengthScale)} (thin line), then ten noisy points from it, each dataset in its own colour. A prior-data fitted network is trained on millions of such datasets: it sees some points of each as context and learns to predict the rest. The loss it minimises is the expected negative log-likelihood of held-out points, whose minimiser is the posterior predictive distribution under the prior. Right: that distribution for the context points shown, computed exactly by omai's Gaussian-process regression with the kernel held fixed (blue mean and shaded 90% interval), with the context points as ink dots. A trained network returns an approximation of this curve in one forward pass, with no fitting. Beside it, omai's gradient boosting on the same six points (orange) gives a step function that is constant beyond the data and carries no uncertainty. Drag the context points; change the prior's length-scale to see how the prior alone decides how the network interpolates and extrapolates.`}
       controls={
         <>
           <NumberField

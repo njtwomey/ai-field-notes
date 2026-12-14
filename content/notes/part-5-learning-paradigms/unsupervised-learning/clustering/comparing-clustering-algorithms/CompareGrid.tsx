@@ -69,12 +69,12 @@ export function CompareGrid() {
       width="fill"
       height="auto"
       title="Eight clustering methods on five datasets"
-      caption={`Five two-dimensional datasets, standardised, with ${n} points each. The first panel colours the points by the cluster that generated them; the other eight colour them by each method's clusters, with the adjusted Rand index (ARI) against the generating clusters in the title (1 is perfect agreement, 0 is chance). Grey points are noise (DBSCAN, HDBSCAN) or clusters beyond the sixth. k-means, the Gaussian mixture, Ward and single linkage and spectral clustering are given the true number of clusters; DBSCAN uses eps 0.3 and 5 neighbours, HDBSCAN a minimum cluster size of 15, mean shift a flat kernel with the bandwidth from estimateBandwidth at quantile 0.2, and spectral clustering a 10-nearest-neighbour graph. The table gives the ARI of every method on every dataset. Change the dataset or the number of points.`}
+      caption={`Five two-dimensional datasets, standardised, with ${n} points each. The first panel colours the points by the cluster that generated them; the other eight colour them by each method's clusters, with the adjusted Rand index (ARI) against the generating clusters in the title (1 is perfect agreement, 0 is chance). Grey points are noise (DBSCAN, HDBSCAN), single-point clusters or clusters beyond the sixth. k-means, the Gaussian mixture, Ward and single linkage and spectral clustering are given the true number of clusters; DBSCAN uses eps 0.3 and 5 neighbours, HDBSCAN a minimum cluster size of 15, mean shift a flat kernel with the bandwidth from estimateBandwidth at quantile 0.2, and spectral clustering a 10-nearest-neighbour graph. The table gives the ARI of every method on every dataset. Change the dataset or the number of points.`}
       controls={
         <>
           <Select label="dataset" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v as DatasetId })} />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={100}

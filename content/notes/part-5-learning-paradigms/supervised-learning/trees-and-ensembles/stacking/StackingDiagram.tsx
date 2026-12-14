@@ -46,7 +46,7 @@ export function StackingDiagram() {
       height="auto"
       exportFormats={[]}
       title="Stacking"
-      caption="Every base model is cross-fitted: for each fold it is trained on the other K − 1 folds and predicts the held-out fold. The n × L matrix of out-of-fold predictions and the targets y train the meta-model. At test time the base models, refitted on all the data, feed their predictions for a new x to the meta-model."
+      caption="Every base model is cross-fitted: for each fold it is trained on the other $K - 1$ folds and predicts the held-out fold. The $n \times L$ matrix of out-of-fold predictions and the targets $y$ train the meta-model $g$. At test time (dashed arrow) the base models, refitted on all the data, feed their predictions for a new $\mathbf{x}$ to the meta-model."
     >
       <Diagram
         spec={spec}

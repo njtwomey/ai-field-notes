@@ -71,7 +71,7 @@ export function BoostingStages() {
             { name: `model after ${stage} stages`, x: curve.length ? GRID : [], y: curve, colour: t.tab0, width: 2 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+        { figure: fig, x: { label: '$x$', limits: X_RANGE }, y: { label: '$y$', limits: Y_RANGE } },
       ),
     [train, curve, stage, t],
   )
@@ -95,7 +95,7 @@ export function BoostingStages() {
         ],
         {
           figure: fig,
-          x: { label: 'stage m', limits: [0, M_MAX] },
+          x: { label: 'stage $m$', limits: [0, M_MAX] },
           y: { label: 'mean squared error', limits: [0, 0.6] },
         },
       ),
@@ -107,11 +107,11 @@ export function BoostingStages() {
       width="fill"
       height="auto"
       title="Gradient boosting, stage by stage"
-      caption="Eighty noisy points from the dashed curve. The model starts at the mean of y. Each stage fits a small regression tree to the current residuals and adds it, multiplied by the learning rate. Right: training and test mean squared error against the number of stages, with the noise variance 0.09 as the floor for test error. Training error keeps falling. Test error falls to a minimum well above the noise floor, because 80 points cannot pin the curve down, then rises as later trees fit noise. A smaller learning rate needs proportionally more stages and flattens the test curve around its minimum, so the exact number of stages matters less. Deeper trees reach the minimum in fewer stages. Drag the stage line or use the slider."
+      caption="Left: eighty noisy points (grey) from the dashed grey curve and the model after the chosen number of stages (blue). The model starts at the mean of $y$. Each stage fits a small regression tree to the current residuals and adds it, multiplied by the learning rate $\nu$. Right: training (blue) and test (orange) mean squared error against the number of stages, with the noise variance 0.09 (dashed grey) as the floor for test error. Training error keeps falling. Test error falls to a minimum well above the noise floor, because 80 points cannot pin the curve down, then rises as later trees fit noise. A smaller learning rate needs proportionally more stages and flattens the test curve around its minimum, so the exact number of stages matters less. Deeper trees reach the minimum in fewer stages. Drag the stage line or use the slider."
       controls={
         <>
           <NumberField
-            label="stages M"
+            label="stages $M$"
             value={stage}
             onChange={(v) => set({ stage: v })}
             min={0}
@@ -120,7 +120,7 @@ export function BoostingStages() {
             integer
           />
           <NumberField
-            label="learning rate ν"
+            label="learning rate $\nu$"
             value={rate}
             onChange={(v) => set({ rate: v })}
             min={0.01}

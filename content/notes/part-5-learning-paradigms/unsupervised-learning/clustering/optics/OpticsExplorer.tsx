@@ -95,7 +95,7 @@ export function OpticsExplorer() {
               ]
             : []),
         ],
-        { figure: fig, aspect: 'equal', legend: false, x: { label: 'x₀' }, y: { label: 'x₁' } },
+        { figure: fig, aspect: 'equal', legend: false, x: { label: '$x_0$' }, y: { label: '$x_1$' } },
       )
     },
     [groups, t],
@@ -124,7 +124,7 @@ export function OpticsExplorer() {
       controls={
         <ControlPanel title="Density parameters" columns={2}>
           <NumberField
-            label="ε threshold"
+            label="$\varepsilon$ threshold"
             value={eps}
             onChange={(v) => setEps(Math.max(0.02, Math.min(0.5, v)))}
             min={0.02}
@@ -150,7 +150,7 @@ export function OpticsExplorer() {
         { label: 'border points', value: String(counts.border) },
         { label: 'noise points', value: String(counts.noise) },
       ]}
-      caption="Drag the horizontal ε line on the reachability diagram below: each valley below the dashed threshold defines a cluster, while high peaks mark boundaries between clusters or isolated noise points. In the top plot, core points are filled by cluster, border points are ringed, and noise is grey."
+      caption="Drag the horizontal $\varepsilon$ line on the reachability diagram below (blue bars, in OPTICS order): each valley below the dashed threshold defines a cluster, while high peaks mark boundaries between clusters or isolated noise points. In the top plot, core points are filled by cluster, border points are ringed in ink, and noise is grey."
     >
       <div className="flex flex-col gap-2">
         <ResponsiveChart aspect={720 / 330} narrowAspect={1.1} build={buildData} />
@@ -165,7 +165,7 @@ export function OpticsExplorer() {
               min={0.02}
               max={reach.top}
               step={0.01}
-              label={`ε = ${eps.toFixed(2)}`}
+              label={`$\\varepsilon = ${eps.toFixed(2)}$`}
               onChange={(y) => setEps(Math.max(0.02, Math.min(reach.top, y)))}
             />
           }

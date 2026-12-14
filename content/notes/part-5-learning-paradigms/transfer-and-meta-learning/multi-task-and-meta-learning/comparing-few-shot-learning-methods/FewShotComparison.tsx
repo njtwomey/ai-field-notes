@@ -123,7 +123,7 @@ export function FewShotComparison() {
         ],
         {
           figure: fig,
-          x: { label: 'support points K', scale: 'log', limits: [2, 20] },
+          x: { label: 'support points $K$', scale: 'log', limits: [2, 20] },
           y: { label: 'MSE after 10 steps', scale: 'log', limits: [0.1, 10] },
         },
       ),
@@ -171,11 +171,11 @@ export function FewShotComparison() {
       width="fill"
       height="auto"
       title="Few-shot learners on the same test tasks"
-      caption="Left: sine regression. Each method meta-trains the same network (two hidden layers of 40 ReLU units) on random sine tasks, then adapts by 10 gradient steps to 100 test tasks from K support points; lines are mean squared errors, bands 95% intervals over tasks. Right: N-way classification of 20 held-out synthetic classes, whose inputs mix a nonlinear view of a 2-D class cluster with six noise coordinates. Queries go to the nearest class mean of the support set in the raw inputs, in an embedding pretrained by ordinary classification of 64 other classes, or in an embedding trained on 5-way 5-shot episodes as a prototypical network; bands are 95% intervals over 200 episodes. Training runs in the background (a few seconds). Drag the line to read one number of shots."
+      caption="Left: sine regression. Each method meta-trains the same network (two hidden layers of 40 ReLU units) on random sine tasks, then adapts by 10 gradient steps to 100 test tasks from $K$ support points: MAML (ink), first-order MAML (green), Reptile (blue), pretraining with fine-tuning (orange) and a random initialisation (grey); lines are mean squared errors, bands 95% intervals over tasks. Right: $N$-way classification of 20 held-out synthetic classes, whose inputs mix a nonlinear view of a 2-D class cluster with six noise coordinates. Queries go to the nearest class mean of the support set in the raw inputs (grey), in an embedding pretrained by ordinary classification of 64 other classes (orange), or in an embedding trained on 5-way 5-shot episodes as a prototypical network (blue); bands are 95% intervals over 200 episodes. Training runs in the background (a few seconds). Drag the line on the right to read one number of shots."
       controls={
         <>
           <NumberField
-            label="ways N"
+            label="ways $N$"
             value={ways}
             onChange={(v) => set({ ways: v })}
             min={2}

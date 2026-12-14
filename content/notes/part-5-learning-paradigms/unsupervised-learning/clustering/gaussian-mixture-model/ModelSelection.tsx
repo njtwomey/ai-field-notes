@@ -101,7 +101,7 @@ export function ModelSelection() {
       if (result) {
         layers.push(
           lines([
-            { name: '−2 log L', x: result.ks, y: result.deviance, colour: t.tab0, width: 2, dash: 'dashed' },
+            { name: '$-2 \\log L$', x: result.ks, y: result.deviance, colour: t.tab0, width: 2, dash: 'dashed' },
             { name: 'AIC', x: result.ks, y: result.aic, colour: t.tab1, width: 2 },
             { name: 'BIC', x: result.ks, y: result.bic, colour: t.tab2, width: 2 },
           ]),
@@ -118,7 +118,7 @@ export function ModelSelection() {
       }
       return cartesian(layers, {
         figure: fig,
-        x: { label: 'k', limits: [1, K_MAX], ticks: { interval: 1 } },
+        x: { label: '$k$', limits: [1, K_MAX], ticks: { interval: 1 } },
         y: { label: 'criterion (lower is better)', ...(yRange ? { limits: yRange } : {}) },
       })
     },
@@ -137,7 +137,7 @@ export function ModelSelection() {
     (fig: Figure) => {
       const xs = blobData().x.slice(0, n)
       const ys = blobData().y.slice(0, n)
-      const axes = { figure: fig, x: { label: 'x₁', limits: limits.x }, y: { label: 'x₂', limits: limits.y } }
+      const axes = { figure: fig, x: { label: '$x_1$', limits: limits.x }, y: { label: '$x_2$', limits: limits.y } }
       if (!result) return cartesian([pointLayer([{ name: 'points', x: xs, y: ys, colour: t.tab0, size: 6 }])], axes)
       const fit: KFit = result.fits[values.k - 1]
       const labels = labelsOf(fit, n)
@@ -191,12 +191,12 @@ export function ModelSelection() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="Choosing k: likelihood, AIC and BIC"
-      caption="Each k is fitted by EM from several k-means++ starts, keeping the best. The dashed line is −2 log L. It only falls, so on its own it always prefers more components; its bend at k = 3 is the elbow. AIC adds 2 per parameter and BIC adds log n per parameter, turning the elbow into a minimum. Lower is better. Change n: BIC's penalty grows with n, AIC's does not. Drag the line labelled k, or use its slider, to see the fitted mixture at that k on the right: beyond k = 3, extra components split real clusters or cover a few stray points. The fits are made a few at a time after the page loads, one restart of every k before the next, and the curves update as each restart finishes."
+      title="Choosing $k$: likelihood, AIC and BIC"
+      caption="Each $k$ is fitted by EM from several $k$-means++ starts, keeping the best. The dashed blue line is $-2 \log L$. It only falls, so on its own it always prefers more components; its bend at $k = 3$ is the elbow. AIC (orange) adds 2 per parameter and BIC (green) adds $\log n$ per parameter, turning the elbow into a minimum, marked by a dot. Lower is better. Change $n$: BIC's penalty grows with $n$, AIC's does not. Drag the line labelled $k$, or use its slider, to see the fitted mixture at that $k$ on the right, with $1\sigma$ (solid) and $2\sigma$ (dashed) ellipses and the means as ink diamonds: beyond $k = 3$, extra components split real clusters or cover a few stray points. The fits are made a few at a time after the page loads, one restart of every k before the next, and the curves update as each restart finishes."
       controls={
         <>
           <NumberField
-            label="k shown"
+            label="$k$ shown"
             value={values.k}
             onChange={(v) => set({ k: v })}
             min={1}
@@ -205,7 +205,7 @@ export function ModelSelection() {
             integer
           />
           <NumberField
-            label="points n"
+            label="points $n$"
             value={values.n}
             onChange={(v) => set({ n: v })}
             min={30}
@@ -222,7 +222,7 @@ export function ModelSelection() {
             step={1}
             integer
           />
-          <Toggle label="zoom on k ≥ 3" value={values.zoom} onChange={(v) => set({ zoom: v })} />
+          <Toggle label="zoom on $k \ge 3$" value={values.zoom} onChange={(v) => set({ zoom: v })} />
         </>
       }
       readouts={[
@@ -249,7 +249,7 @@ export function ModelSelection() {
               min={1}
               max={K_MAX}
               step={1}
-              label="k"
+              label="$k$"
               onChange={(v) => set({ k: Math.round(v) })}
             />
           }

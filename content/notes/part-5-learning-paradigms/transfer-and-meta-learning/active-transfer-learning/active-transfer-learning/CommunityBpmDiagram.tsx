@@ -75,7 +75,7 @@ export function CommunityBpmDiagram() {
       height="auto"
       exportFormats={[]}
       title="The community Bayes point machine"
-      caption="Each individual r in the community has their own weights w, drawn from a shared Gaussian whose mean μ and precision τ are learnt from everyone. A score s = wᵀx gets Gaussian noise, and the label is the class with the largest noisy score. To personalise, the posterior over μ (and optionally τ) from the community becomes the prior for a new individual, whose weights are then updated online as labels arrive."
+      caption="Each individual $r$ in the community has their own weights $\mathbf{w}$, drawn from a shared Gaussian whose mean $\mu$ and precision $\tau$ are learnt from everyone. A score $s = \mathbf{w}^\top \mathbf{x}$ gets Gaussian noise, and the label is the class with the largest noisy score. To personalise, the posterior over $\mu$ (and optionally $\tau$) from the community becomes the prior for a new individual, whose weights are then updated online as labels arrive."
     >
       <Diagram
         spec={spec}

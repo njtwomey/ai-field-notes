@@ -34,7 +34,7 @@ export function CategoricalSplits() {
           }),
           lines([
             {
-              name: 'Gini decrease × 5 of: first k levels | rest',
+              name: 'Gini decrease × 5 of: first $k$ levels | rest',
               x: view.cuts,
               y: study.prefix.map((v) => 5 * v),
               colour: t.tab2,
@@ -67,11 +67,11 @@ export function CategoricalSplits() {
       width="fill"
       height="auto"
       title="Splitting a categorical feature"
-      caption={`A feature with ${levels} equally likely levels over ${n} rows; each level has its own probability of class 1, drawn uniformly from [0.05, 0.95]. Bars: the levels sorted by their observed fraction of class 1. Line: the Gini decrease (scaled by 5) of the split that sends the first k sorted levels left and the rest right; there are only ${levels - 1} such splits. An exhaustive search over all ${2 ** (levels - 1) - 1} binary partitions of the levels finds the same best decrease, as the theorem for two classes and squared error guarantees, and so does omai's split search with the feature declared categorical. The readouts compare the best split a tree can make when the levels are one-hot encoded (one level against the rest) or coded as integers in arbitrary order (a threshold on the codes).`}
+      caption={`A feature with ${levels} equally likely levels over ${n} rows; each level has its own probability of class 1, drawn uniformly from [0.05, 0.95]. Blue bars: the levels sorted by their observed fraction of class 1. Green line: the Gini decrease (scaled by 5) of the split that sends the first $k$ sorted levels left and the rest right; there are only ${levels - 1} such splits. The ink diamond marks the best of them. An exhaustive search over all ${2 ** (levels - 1) - 1} binary partitions of the levels finds the same best decrease, as the theorem for two classes and squared error guarantees, and so does omai's split search with the feature declared categorical. The readouts compare the best split a tree can make when the levels are one-hot encoded (one level against the rest) or coded as integers in arbitrary order (a threshold on the codes).`}
       controls={
         <>
           <NumberField
-            label="levels K"
+            label="levels $K$"
             value={levels}
             onChange={(v) => set({ levels: v })}
             min={2}

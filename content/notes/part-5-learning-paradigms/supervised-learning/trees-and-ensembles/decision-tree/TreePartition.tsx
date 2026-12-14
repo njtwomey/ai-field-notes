@@ -92,7 +92,7 @@ export function TreePartition() {
             { name: 'class 1', ...classes[1], colour: t.tab1 },
           ]),
         ],
-        { figure: fig, x: { label: 'x₁', limits: [-BOX, BOX] }, y: { label: 'x₂', limits: [-BOX, BOX] } },
+        { figure: fig, x: { label: '$x_1$', limits: [-BOX, BOX] }, y: { label: '$x_2$', limits: [-BOX, BOX] } },
       ),
     [surface, classes, t],
   )

@@ -182,7 +182,7 @@ export function LabelSpaceShift() {
       width="fill"
       height="auto"
       title="When the label sets differ"
-      caption="Three Gaussian source classes; the target is the same classes moved by (0.5, 0), with class 2 missing (partial) or with a fourth, unknown class added below (open set, ink diamonds). Shaded regions are the predicted classes; coloured points are the target with its hidden labels; grey points are the source. Panel titles give target accuracy on the known classes. In the open-set setting, drag the threshold on the histogram: a target point is called unknown when its largest class probability is below it."
+      caption="Three Gaussian source classes; the target is the same classes moved by (0.5, 0), with class 2 missing (partial) or with a fourth, unknown class added below (open set, ink diamonds). Shaded regions are the predicted classes (class 0 blue, class 1 orange, class 2 green); target points are coloured by their hidden labels in the same colours; grey points are the source. Panel titles give target accuracy on the known classes. In the open-set setting, drag the threshold on the histogram of largest class probabilities (known classes blue, unknown class ink): a target point is called unknown when its largest class probability is below it."
       controls={
         <>
           <Choice
@@ -193,7 +193,7 @@ export function LabelSpaceShift() {
             width="auto"
           />
           <NumberField
-            label="adversarial weight λ"
+            label="adversarial weight $\lambda$"
             value={weight}
             onChange={(v) => set({ weight: v })}
             min={0}

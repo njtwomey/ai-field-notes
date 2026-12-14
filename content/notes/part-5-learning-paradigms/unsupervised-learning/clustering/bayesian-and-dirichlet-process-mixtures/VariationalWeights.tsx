@@ -78,8 +78,8 @@ export function VariationalWeights() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x₁' },
-        y: { label: 'x₂' },
+        x: { label: '$x_1$' },
+        y: { label: '$x_2$' },
       })
     },
     [data, fit, order, slot, used, t],
@@ -118,7 +118,7 @@ export function VariationalWeights() {
             : []),
           lines([
             {
-              name: 'equal weights 1/K',
+              name: 'equal weights $1/K$',
               x: [0.5, ranks.length + 0.5],
               y: [1 / values.components, 1 / values.components],
               colour: t.muted,
@@ -142,7 +142,7 @@ export function VariationalWeights() {
       width="fill"
       height="auto"
       title="Unneeded components empty out"
-      caption="Round blobs of 50 points on a regular polygon, fitted by variational inference with more mixture components than blobs, from a k-means start. Bars are the expected mixing weights, largest first; grey bars are components holding less than one point in expectation, which the fit has switched off. On the default five blobs, the finite Dirichlet prior keeps one component per blob for concentrations up to 3 and switches off the other seven. From about 5 upwards the concentration acts as that many pseudo-points in every component, and the fit splits blobs to fill all twelve. The Dirichlet-process prior spreads its concentration over an infinite sequence of components with decreasing expected weights; on the five blobs it uses five components at every concentration from 0.001 to 1000. With one blob, or with eight, neither prior finds the true number exactly: the fit stops at a local optimum of the variational bound."
+      caption="Round blobs of 50 points on a regular polygon, fitted by variational inference with more mixture components than blobs, from a $k$-means start. Left: the points coloured by their most probable component, with a two-standard-deviation ellipse for each component in use. Right: the expected mixing weights, largest first; blue bars are components in use, grey bars are components holding less than one point in expectation, which the fit has switched off, and the dashed grey line is the equal weight $1/K$. On the default five blobs, the finite Dirichlet prior keeps one component per blob for concentrations up to 3 and switches off the other seven. From about 5 upwards the concentration acts as that many pseudo-points in every component, and the fit splits blobs to fill all twelve. The Dirichlet-process prior spreads its concentration over an infinite sequence of components with decreasing expected weights; on the five blobs it uses five components at every concentration from 0.001 to 1000. With one blob, or with eight, neither prior finds the true number exactly: the fit stops at a local optimum of the variational bound."
       controls={
         <>
           <Select
@@ -152,7 +152,7 @@ export function VariationalWeights() {
             onChange={(v) => set({ prior: v })}
           />
           <NumberField
-            label="concentration α₀"
+            label="concentration $\alpha_0$"
             value={values.concentration}
             onChange={(v) => set({ concentration: v })}
             min={0.001}
@@ -169,7 +169,7 @@ export function VariationalWeights() {
             integer
           />
           <NumberField
-            label="components K"
+            label="components $K$"
             value={values.components}
             onChange={(v) => set({ components: v })}
             min={2}

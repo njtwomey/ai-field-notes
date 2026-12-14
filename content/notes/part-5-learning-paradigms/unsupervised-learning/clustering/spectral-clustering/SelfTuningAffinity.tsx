@@ -27,7 +27,7 @@ import type { ScaleSweep } from './self-tuning.stage'
 type View = 'global' | 'self'
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'global', label: 'global σ' },
+  { value: 'global', label: 'global $\\sigma$' },
   { value: 'self', label: 'self-tuning' },
 ]
 
@@ -91,16 +91,17 @@ export function SelfTuningAffinity() {
         [
           pointLayer(shown ? clusterSeries(t, data.x, shown) : []),
           lines([
-            { name: 'global σ', ...circle(probe, values.lengthscale), colour: t.fg, width: 2, dash: 'dashed' },
-            { name: `local σᵢ (K = ${values.neighbours})`, ...circle(probe, sigma), colour: t.fg, width: 2 },
+            { name: 'global $\\sigma$', ...circle(probe, values.lengthscale), colour: t.fg, width: 2, dash: 'dashed' },
+            { name: `local $\\sigma_i$ ($K = ${values.neighbours}$)`, ...circle(probe, sigma), colour: t.fg, width: 2 },
           ]),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          title: values.view === 'self' ? 'self-tuning affinity' : `global σ = ${values.lengthscale.toFixed(3)}`,
-          x: { label: 'x₁', limits: [-1, 7] },
-          y: { label: 'x₂', limits: [-3, 4] },
+          title:
+            values.view === 'self' ? 'self-tuning affinity' : `global $\\sigma = ${values.lengthscale.toFixed(3)}$`,
+          x: { label: '$x_1$', limits: [-1, 7] },
+          y: { label: '$x_2$', limits: [-3, 4] },
         },
       ),
     [t, data, shown, probe, sigma, values.lengthscale, values.neighbours, values.view],
@@ -112,7 +113,7 @@ export function SelfTuningAffinity() {
         [
           lines([
             {
-              name: 'global σ',
+              name: 'global $\\sigma$',
               x: sweep ? sweep.lengthscales : [],
               y: sweep ? sweep.ari : [],
               colour: t.tab0,
@@ -120,7 +121,7 @@ export function SelfTuningAffinity() {
               markers: true,
             },
             {
-              name: `self-tuning, K = ${values.neighbours}`,
+              name: `self-tuning, $K = ${values.neighbours}$`,
               x: SWEEP_X,
               y: [selfAri, selfAri],
               colour: t.tab1,
@@ -131,7 +132,7 @@ export function SelfTuningAffinity() {
             sweep
               ? [
                   {
-                    name: 'selected σ',
+                    name: 'selected $\\sigma$',
                     x: [values.lengthscale],
                     y: [sweep.ari[at]],
                     colour: t.fg,
@@ -144,7 +145,7 @@ export function SelfTuningAffinity() {
         ],
         {
           figure: fig,
-          x: { label: 'global width σ', scale: 'log', limits: SWEEP_X },
+          x: { label: 'global width $\\sigma$', scale: 'log', limits: SWEEP_X },
           y: { label: 'adjusted Rand index', limits: [0, 1.05] },
         },
       ),
@@ -156,11 +157,11 @@ export function SelfTuningAffinity() {
       width="fill"
       height="auto"
       title="One global scale against a scale per point"
-      caption={`Three Gaussian blobs: two tight ones (sd 0.08, 50 points each) 0.6 apart and a wide one (sd 1, 150 points) to the right, clustered into three groups by spectral clustering (Ng–Jordan–Weiss). Right: the adjusted Rand index (ARI) against the true blobs for a global Gaussian affinity exp(−d²/2σ²) at 20 widths σ, and for the self-tuning affinity exp(−d²/σᵢσⱼ), where σᵢ is the distance from point i to its K-th nearest neighbour. Drag the vertical line to choose σ; the left panel shows the clusters it gives, or those of the self-tuning affinity. Drag the centre of the circles to compare the global σ (dashed) with the local scale σᵢ that a point there would get (solid). A small σ breaks the wide blob into pieces; a σ large enough to hold the wide blob together joins the two tight blobs. No single σ does both, while σᵢ is small in the tight blobs and large in the wide one.`}
+      caption={`Three Gaussian blobs: two tight ones (sd 0.08, 50 points each) 0.6 apart and a wide one (sd 1, 150 points) to the right, clustered into three groups by spectral clustering (Ng–Jordan–Weiss). Right: the adjusted Rand index (ARI) against the true blobs for a global Gaussian affinity $\\exp(-d^2/2\\sigma^2)$ at 20 widths $\\sigma$ (blue), and for the self-tuning affinity $\\exp(-d^2/\\sigma_i\\sigma_j)$ (orange), where $\\sigma_i$ is the distance from point $i$ to its $K$-th nearest neighbour. Drag the vertical line to choose $\\sigma$ (ink diamond); the left panel shows the clusters it gives, or those of the self-tuning affinity. Drag the centre of the circles to compare the global $\\sigma$ (dashed ink) with the local scale $\\sigma_i$ that a point there would get (solid ink). A small $\\sigma$ breaks the wide blob into pieces; a $\\sigma$ large enough to hold the wide blob together joins the two tight blobs. No single $\\sigma$ does both, while $\\sigma_i$ is small in the tight blobs and large in the wide one.`}
       controls={
         <>
           <NumberField
-            label="global width σ"
+            label="global width $\sigma$"
             value={values.lengthscale}
             onChange={(v) => set({ lengthscale: snap(v) })}
             min={LENGTHSCALES[0]}
@@ -169,7 +170,7 @@ export function SelfTuningAffinity() {
             ladder={[0.05, 0.11, 0.3, 1]}
           />
           <NumberField
-            label="neighbour K of the local scale"
+            label="neighbour $K$ of the local scale"
             value={values.neighbours}
             onChange={(v) => set({ neighbours: v })}
             min={1}
@@ -223,7 +224,7 @@ export function SelfTuningAffinity() {
               onChange={(x) => set({ lengthscale: snap(x) })}
               min={LENGTHSCALES[0]}
               max={LENGTHSCALES[LENGTHSCALES.length - 1]}
-              label="global width σ"
+              label="global width $\sigma$"
             />
           }
         />

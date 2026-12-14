@@ -34,7 +34,7 @@ export function GmmPlate() {
       height="auto"
       exportFormats={[]}
       title="The Gaussian mixture as a graphical model"
-      caption="Each of the $n$ points draws a component label $z_i$ from the mixing weights $\pi$, then draws $x_i$ from that component's Gaussian. Only $x_i$ is observed (shaded). The $k$ component means and covariances sit in their own plate: every point depends on all of them, and $z_i$ selects which one applies."
+      caption="Each of the $n$ points draws a component label $z_i$ from the mixing weights $\boldsymbol{\pi}$, then draws $\mathbf{x}_i$ from that component's Gaussian. Only $\mathbf{x}_i$ is observed (shaded). The $k$ component means and covariances sit in their own plate: every point depends on all of them, and $z_i$ selects which one applies."
     >
       <Diagram
         spec={spec}

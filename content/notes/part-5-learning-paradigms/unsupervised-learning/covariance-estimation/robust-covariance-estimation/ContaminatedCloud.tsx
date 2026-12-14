@@ -84,7 +84,12 @@ export function ContaminatedCloud() {
             { name: "Tyler's M-estimator", ...tyler, colour: t.tab2, width: 2 },
           ]),
         ],
-        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: '$x_1$', limits: X_RANGE },
+          y: { label: '$x_2$', limits: Y_RANGE },
+        },
       )
     },
     [x, planted, fits, t],
@@ -96,11 +101,11 @@ export function ContaminatedCloud() {
       width="fill"
       height="auto"
       title="Outliers rotate the classical ellipse, not the robust one"
-      caption={`${N} points: a Gaussian cloud with correlation 0.85, of which a fraction ε is replaced by a tight cluster (red). Each curve is a 97.5% ellipse, the points within squared Mahalanobis distance 7.38 of the estimated centre. Dashed: the clean data's true ellipse. Orange: the classical mean and covariance, which stretch toward the cluster. Blue: the minimum covariance determinant (FastMCD with reweighting), which fits the clean core. Green: Tyler's M-estimator about the coordinate-wise median, which downweights far points but has a lower breakdown point. Drag the cluster's centre; raise ε and watch each estimator break.`}
+      caption={`${N} points: a Gaussian cloud with correlation 0.85 (grey), of which a fraction $\\varepsilon$ is replaced by a tight cluster (red). Each curve is a 97.5% ellipse, the points within squared Mahalanobis distance 7.38 of the estimated centre. Dashed ink: the clean data's true ellipse. Orange: the classical mean and covariance, which stretch toward the cluster. Blue: the minimum covariance determinant (FastMCD with reweighting), which fits the clean core. Green: Tyler's M-estimator about the coordinate-wise median, which downweights far points but has a lower breakdown point. Drag the cluster's centre; raise $\\varepsilon$ and watch each estimator break.`}
       controls={
         <>
           <NumberField
-            label="contamination ε"
+            label="contamination $\varepsilon$"
             value={fraction}
             onChange={(v) => set({ fraction: v })}
             min={0}

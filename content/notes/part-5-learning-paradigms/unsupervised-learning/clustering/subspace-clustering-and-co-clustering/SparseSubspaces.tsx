@@ -51,8 +51,8 @@ export function SparseSubspaces() {
         figure: fig,
         aspect: 'equal',
         legend: false,
-        x: { label: 'x₁', limits: [-1.7, 1.7] },
-        y: { label: 'x₂', limits: [-1.7, 1.7] },
+        x: { label: '$x_1$', limits: [-1.7, 1.7] },
+        y: { label: '$x_2$', limits: [-1.7, 1.7] },
       })
     },
     [data, ssc, labels, slots, t, values.showKMeans],
@@ -72,14 +72,14 @@ export function SparseSubspaces() {
             ramp: palette.sequential,
             range: [0, top],
             smooth: 'cells',
-            label: '|cᵢⱼ| + |cⱼᵢ|',
+            label: '$|c_{ij}| + |c_{ji}|$',
           }),
         ],
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'point j (sorted by line)', limits: [0, n] },
-          y: { label: 'point i', limits: [0, n] },
+          x: { label: 'point $j$ (sorted by line)', limits: [0, n] },
+          y: { label: 'point $i$', limits: [0, n] },
         },
       )
     },
@@ -91,11 +91,11 @@ export function SparseSubspaces() {
       width="fill"
       height="auto"
       title="Sparse subspace clustering of three lines"
-      caption={`${3 * PER_LINE} points lie near three lines through the origin of 3-D space, plotted in the plane of the first two coordinates. Each point is written as a sparse combination of the others by the lasso with weight λ; grey segments join a point to the points its code uses. Left: points coloured by the clusters spectral clustering finds in the affinity |C| + |C|ᵀ (or by k-means on the raw coordinates, with the toggle). Right: the affinity with the points sorted by line, nearly block diagonal when the codes stay within each line. A large λ empties some codes and the graph falls apart; noise lets codes reach across lines.`}
+      caption={`${3 * PER_LINE} points lie near three lines through the origin of 3-D space, plotted in the plane of the first two coordinates. Each point is written as a sparse combination of the others by the lasso with weight $\\lambda$; grey segments join a point to the points its code uses. Left: points coloured by the clusters (blue, orange, green) spectral clustering finds in the affinity $|\\mathbf{C}| + |\\mathbf{C}|^\\top$ (or by k-means on the raw coordinates, with the toggle). Right: the affinity with the points sorted by line, nearly block diagonal when the codes stay within each line. A large $\\lambda$ empties some codes and the graph falls apart; noise lets codes reach across lines.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
-            label="lasso weight λ"
+            label="lasso weight $\lambda$"
             value={values.lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.001}

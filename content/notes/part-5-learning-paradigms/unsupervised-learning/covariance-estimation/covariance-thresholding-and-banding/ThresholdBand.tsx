@@ -109,8 +109,8 @@ export function ThresholdBand() {
       }),
     [ramp],
   )
-  const buildTruth = useMemo(() => matrixPanel(sigma, 'true Σ'), [matrixPanel, sigma])
-  const buildSample = useMemo(() => matrixPanel(sample.s, 'sample S'), [matrixPanel, sample])
+  const buildTruth = useMemo(() => matrixPanel(sigma, 'true $\\Sigma$'), [matrixPanel, sigma])
+  const buildSample = useMemo(() => matrixPanel(sample.s, 'sample $S$'), [matrixPanel, sample])
   const buildEstimate = useMemo(() => matrixPanel(estimate, 'estimate'), [matrixPanel, estimate])
 
   const yMax = niceRange([0, Math.max(sample.error, ...curve) * 1.1])[1]
@@ -121,7 +121,7 @@ export function ThresholdBand() {
           lines([
             { name: 'estimate', x: grid, y: curve, colour: t.tab0, width: 2 },
             {
-              name: 'sample S',
+              name: 'sample $S$',
               x: [grid[0], grid[grid.length - 1]],
               y: [sample.error, sample.error],
               colour: t.muted,
@@ -141,7 +141,7 @@ export function ThresholdBand() {
         ],
         {
           figure: fig,
-          x: { label: byBand ? 'bandwidth k' : 'threshold t', limits: [grid[0], grid[grid.length - 1]] },
+          x: { label: byBand ? 'bandwidth $k$' : 'threshold $t$', limits: [grid[0], grid[grid.length - 1]] },
           y: { label: '‖Σ̂ − Σ‖₂', limits: [0, yMax] },
         },
       ),
@@ -153,14 +153,14 @@ export function ThresholdBand() {
       width="fill"
       height="auto"
       title="Thresholding and banding a sample covariance"
-      caption={`${P} variables with a sparse true covariance: unit variances, 0.5 between neighbours, 0.25 two apart, zero further away. Top: the truth, the sample covariance of n observations and the estimate, on one scale from −1 (dark blue) through 0 (neutral) to 1 (dark red). Bottom: the spectral-norm error of the estimate for every threshold or bandwidth, against the sample covariance (dashed) and Ledoit–Wolf shrinkage (dotted). Drag the line on the error curve. Banding needs the variables in an order where the large entries sit near the diagonal; shuffle them and only thresholding still works. Hard thresholding can leave a matrix with negative eigenvalues.`}
+      caption={`${P} variables with a sparse true covariance: unit variances, 0.5 between neighbours, 0.25 two apart, zero further away. Top: the truth, the sample covariance of $n$ observations and the estimate, on one scale from −1 (dark blue) through 0 (neutral) to 1 (dark red). Bottom: the spectral-norm error of the estimate for every threshold or bandwidth (blue), against the sample covariance (dashed grey) and Ledoit–Wolf shrinkage (dotted orange). Drag the line on the error curve; the ink diamond marks the current estimate. Banding needs the variables in an order where the large entries sit near the diagonal; shuffle them and only thresholding still works. Hard thresholding can leave a matrix with negative eigenvalues.`}
       controls={
         <>
           <Select label="truth" value={truth} options={TRUTHS} onChange={(v) => set({ truth: v })} />
           <Select label="rule" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
           {byBand ? (
             <NumberField
-              label="bandwidth k"
+              label="bandwidth $k$"
               value={bandwidth}
               onChange={(v) => set({ bandwidth: v })}
               min={0}
@@ -170,7 +170,7 @@ export function ThresholdBand() {
             />
           ) : (
             <NumberField
-              label="threshold t"
+              label="threshold $t$"
               value={threshold}
               onChange={(v) => set({ threshold: v })}
               min={0}
@@ -179,7 +179,7 @@ export function ThresholdBand() {
             />
           )}
           <NumberField
-            label="observations n"
+            label="observations $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={10}
@@ -226,7 +226,7 @@ export function ThresholdBand() {
             min={grid[0]}
             max={grid[grid.length - 1]}
             step={byBand ? 1 : 0.01}
-            label={byBand ? 'k' : 't'}
+            label={byBand ? '$k$' : '$t$'}
             onChange={(v) => set(byBand ? { bandwidth: Math.round(v) } : { threshold: v })}
           />
         }
