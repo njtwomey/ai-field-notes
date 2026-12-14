@@ -88,9 +88,13 @@ export function SindyLorenz() {
             label: 'library term',
             limits: [-0.6, 9.6],
             ticks: { interval: 1 },
-            format: (v: number) => (Number.isInteger(v) ? (TERM_NAMES[v] ?? '') : ''),
+            format: (v: number) => (Number.isInteger(v) && TERM_NAMES[v] !== undefined ? `$${TERM_NAMES[v]}$` : ''),
           },
-          y: { label: '|ξ| (log scale)', limits: [FLOOR, 2], format: (v: number) => formatNumber(10 ** v) },
+          y: {
+            label: '|ξ| (log scale)',
+            limits: [FLOOR, 2],
+            format: (v: number) => (Number.isInteger(v) ? `$10^{${v}}$` : ''),
+          },
         },
       )
     },

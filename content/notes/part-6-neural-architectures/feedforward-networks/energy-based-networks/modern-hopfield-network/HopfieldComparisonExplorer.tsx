@@ -140,7 +140,8 @@ export function HopfieldComparisonExplorer() {
   const buildPictures = useCallback(
     (fig: Figure) =>
       cartesian([surface], {
-        figure: fig,
+        // No axes are drawn, so the figure keeps no padding for them: the pictures fill the chart.
+        figure: { ...fig, padding: { top: 0, right: 0, bottom: 0, left: 0 } },
         aspect: 'equal',
         legend: false,
         x: {

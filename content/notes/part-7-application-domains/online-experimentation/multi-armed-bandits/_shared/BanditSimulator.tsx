@@ -154,14 +154,14 @@ export function BanditSimulator({
                     x: arms,
                     height: focusResult.pulls.map((p) => p / T),
                     width: 0.6,
-                    name: `share of pulls, ${focused.label}`,
+                    name: 'share of pulls',
                     colour: slotColour(t, focused.slot),
                     opacity: 0.75,
                   },
                 ]),
               ]
             : []),
-          points([{ name: 'true mean (drag)', x: arms, y: armMeans, colour: t.fg, symbol: 'diamond', size: 12 }]),
+          points([{ name: 'true mean', x: arms, y: armMeans, colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],
         {
           figure: fig,
@@ -271,9 +271,11 @@ export function BanditSimulator({
         value: formatNumber(results.get(a.id)?.regret.at(-1) ?? NaN),
       }))}
     >
+      {/* min-w-0: a chart's fixed-width canvas would otherwise set its column's minimum and push the grid past the frame. */}
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-        <ResponsiveChart aspect={480 / 280} build={buildRegret} />
+        <ResponsiveChart className="min-w-0" aspect={480 / 280} build={buildRegret} />
         <ResponsiveChart
+          className="min-w-0"
           aspect={240 / 280}
           build={buildArms}
           overlay={

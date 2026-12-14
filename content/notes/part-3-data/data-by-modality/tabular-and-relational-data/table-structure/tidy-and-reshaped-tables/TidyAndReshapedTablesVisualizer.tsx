@@ -162,7 +162,7 @@ export function TidyAndReshapedTablesVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="unique entities / patients N_entities"
+            label="unique entities (patients) $N_{\text{entities}}$"
             value={entityCount}
             onChange={(v) => set({ entityCount: v })}
             min={10}

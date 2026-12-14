@@ -141,6 +141,20 @@ export function CbaBuilder() {
               : []),
             { name: 'fewest possible errors', x: [0, xMax], y: [FLOOR, FLOOR], colour: tokens.muted, dash: 'dashed' },
           ]),
+          // The same values as dots under the same name (one legend entry), so a list of one rule shows its point.
+          ...(view.curve.length > 0
+            ? [
+                points([
+                  {
+                    name: 'errors of the list so far',
+                    x: view.curve.map((_, k) => k + 1),
+                    y: view.curve.map((s) => s.totalErrors),
+                    colour: tokens.tab2,
+                    size: 6,
+                  },
+                ]),
+              ]
+            : []),
           ...(done
             ? [points([{ name: 'cut', x: [cutLength], y: [cba.errors], labels: ['cut'], colour: tokens.fg, size: 12 }])]
             : []),
@@ -185,7 +199,7 @@ export function CbaBuilder() {
           integer
         />
       </div>
-      {cars.length > 0 && <Player controller={playback} stamp={(k) => `rule ${k + 1} of ${steps.length}`} />}
+      {cars.length > 0 && <Player controller={playback} stamp={(k) => `rank ${k + 1} of ${cars.length}`} />}
     </div>
   )
 
@@ -242,7 +256,7 @@ export function CbaBuilder() {
       width="fill"
       height="auto"
       title="CBA: rules mined, ranked and selected by coverage"
-      caption={`The ${n} people aboard the Titanic, described by class, sex and age. Left: every class association rule that passes the minimum support (rows that meet the conditions and have the predicted outcome, as a share of all rows) and the minimum confidence (the share of covered rows with that outcome), placed by its support and confidence and coloured by the outcome it predicts. CBA ranks the rules by confidence, then support, then fewer conditions, and walks down the ranking: a rule that classifies at least one remaining row correctly joins the list and removes every remaining row it covers; a rule that covers no remaining row correctly is skipped (small grey marks). Right: after each rule joins, the training errors of the list with the majority of the remaining rows as its default class; the list is cut after the first rule with the fewest errors, and rules after the cut are dropped (large grey marks). The dotted line is ${FLOOR}, the fewest errors any classifier of these three attributes can make. Step through the ranking with the player.`}
+      caption={`The ${n} people aboard the Titanic, described by class, sex and age. Left: every class association rule that passes the minimum support (rows that meet the conditions and have the predicted outcome, as a share of all rows) and the minimum confidence (the share of covered rows with that outcome), placed by its support and confidence and coloured by the outcome it predicts. CBA ranks the rules by confidence, then support, then fewer conditions, and walks down the ranking: a rule that classifies at least one remaining row correctly joins the list and removes every remaining row it covers; a rule that covers no remaining row correctly is skipped (triangles). The walk stops once every row is covered, so the lowest-ranked rules may never be examined. Right: after each rule joins, the training errors of the list with the majority of the remaining rows as its default class; the list is cut after the first rule with the fewest errors, and rules after the cut are dropped (crosses). The dotted line is ${FLOOR}, the fewest errors any classifier of these three attributes can make. Step through the ranking with the player.`}
       playback={playback}
       controls={controls}
     >

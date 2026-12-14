@@ -143,6 +143,8 @@ export function BootstrapIntervals() {
     [r, xRange, tokens],
   )
 
+  /** A number with round-off (|v| < 1e-9) shown as 0. */
+  const snap = (v: number) => formatNumber(Math.abs(v) < 1e-9 ? 0 : v)
   const fmt = ([a, b]: [number, number]) => `[${formatNumber(a)}, ${formatNumber(b)}]`
   return (
     <FigureFrame
@@ -177,11 +179,11 @@ export function BootstrapIntervals() {
       readouts={[
         { label: 'θ̂', value: formatNumber(r.theta) },
         { label: 'bootstrap SE', value: formatNumber(r.se) },
-        { label: 'bias estimate', value: formatNumber(r.bias) },
+        { label: 'bias estimate', value: snap(r.bias) },
         { label: 'percentile', value: fmt(r.pct) },
         { label: 'basic', value: fmt(r.basic) },
         { label: 'BCa', value: fmt(r.bca) },
-        { label: 'z₀, a', value: `${formatNumber(r.z0)}, ${formatNumber(r.acc)}` },
+        { label: 'z₀, a', value: `${snap(r.z0)}, ${snap(r.acc)}` },
       ]}
     >
       <ResponsiveChart aspect={720 / 320} narrowAspect={1.3} build={build} />

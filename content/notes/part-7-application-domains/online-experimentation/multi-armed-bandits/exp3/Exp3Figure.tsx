@@ -138,7 +138,7 @@ export function Exp3Figure() {
   }, [scenario, eta, seed])
 
   const bound = useMemo(() => result.ts.map((v) => Math.sqrt(2 * v * K * Math.log(K))), [result.ts])
-  const regretY = useHeldRange(fitRange([...[...result.sums.values()].flat(), ...bound], [0, 1], 0.04))
+  const regretY = useHeldRange(fitRange([...[...result.sums.values()].flat(), ...bound], [0, 1], 0.04, { nice: false }))
   const buildRegret = useCallback(
     (fig: Figure) => {
       const curves: Curve[] = POLICIES.map((p) => ({
@@ -210,9 +210,10 @@ export function Exp3Figure() {
         { label: 'bound √(2TK ln K)', value: formatNumber(Math.sqrt(2 * HORIZON * K * Math.log(K))) },
       ]}
     >
+      {/* min-w-0: a chart's fixed-width canvas would otherwise set its column's minimum and push the grid past the frame. */}
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <ResponsiveChart aspect={430 / 280} build={buildRegret} />
-        <ResponsiveChart aspect={290 / 280} build={buildProbs} />
+        <ResponsiveChart className="min-w-0" aspect={430 / 280} build={buildRegret} />
+        <ResponsiveChart className="min-w-0" aspect={290 / 280} build={buildProbs} />
       </div>
     </FigureFrame>
   )

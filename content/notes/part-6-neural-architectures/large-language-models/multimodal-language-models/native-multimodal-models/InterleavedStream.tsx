@@ -58,9 +58,10 @@ export function InterleavedStream() {
           return p ? code(p, loss[i] ?? false) : Number.NaN
         }),
       )
+      // Row r of the sequence (0 at the top) sits at y = rows − r; heatmap rows run bottom-up, so z is flipped.
       return cartesian(
         [
-          heatmap(z, {
+          heatmap([...z].reverse(), {
             x: Array.from({ length: WIDTH }, (_, c) => c + 1),
             y: Array.from({ length: rows }, (_, r) => r + 1),
             smooth: 'cells',
@@ -68,12 +69,14 @@ export function InterleavedStream() {
             range: [0, 5],
             colourBar: false,
             cellText: (v, r, c) =>
-              Number.isNaN(v) ? '' : `position ${r * WIDTH + c + 1}: ${v >= 3 ? 'not a target' : 'target in the loss'}`,
+              Number.isNaN(v)
+                ? ''
+                : `position ${(rows - 1 - r) * WIDTH + c + 1}: ${v >= 3 ? 'not a target' : 'target in the loss'}`,
           }),
           points([
             {
               x: seq.map((_, i) => (i % WIDTH) + 1),
-              y: seq.map((_, i) => Math.floor(i / WIDTH) + 1),
+              y: seq.map((_, i) => rows - Math.floor(i / WIDTH)),
               labels: seq.map((p) => LETTER[p.modality]),
               labelPosition: 'inside',
               labelColour: t.fg,
@@ -85,7 +88,12 @@ export function InterleavedStream() {
         {
           figure: fig,
           x: { label: 'position within the row', limits: [0.5, WIDTH + 0.5] },
-          y: { label: 'row of the sequence', limits: [0.5, rows + 0.5], inverse: true },
+          y: {
+            label: 'row of the sequence',
+            limits: [0.5, rows + 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? String(rows + 1 - v) : ''),
+          },
           legend: false,
         },
       )
@@ -98,26 +106,33 @@ export function InterleavedStream() {
       const n = seq.length
       const pos = Array.from({ length: n }, (_, i) => i + 1)
       const z = mask.map((row, i) => row.map((ok, j) => (!ok ? Number.NaN : j <= i ? 0 : 1)))
+      // Query q (1 at the top) sits at y = n + 1 − q; heatmap rows run bottom-up, so z is flipped.
       return cartesian(
         [
-          heatmap(z, {
+          heatmap([...z].reverse(), {
             x: pos,
             y: pos,
             smooth: 'cells',
             ramp: [t.tab0, t.tab1],
             range: [0, 1],
             colourBar: false,
-            cellText: (v, r, c) =>
-              Number.isNaN(v)
+            cellText: (v, row, c) => {
+              const r = n - 1 - row
+              return Number.isNaN(v)
                 ? 'blocked'
-                : `${LETTER[seq[r]?.modality ?? 'text']}${r + 1} attends to ${LETTER[seq[c]?.modality ?? 'text']}${c + 1}`,
+                : `${LETTER[seq[r]?.modality ?? 'text']}${r + 1} attends to ${LETTER[seq[c]?.modality ?? 'text']}${c + 1}`
+            },
           }),
         ],
         {
           figure: fig,
           aspect: 'equal',
           x: { label: 'key position', limits: [0.5, n + 0.5] },
-          y: { label: 'query position', limits: [0.5, n + 0.5], inverse: true },
+          y: {
+            label: 'query position',
+            limits: [0.5, n + 0.5],
+            format: (v) => (Number.isInteger(v) ? String(n + 1 - v) : ''),
+          },
         },
       )
     },

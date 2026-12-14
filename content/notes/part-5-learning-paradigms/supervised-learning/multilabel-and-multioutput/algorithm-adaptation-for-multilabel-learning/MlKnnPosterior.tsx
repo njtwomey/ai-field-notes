@@ -45,8 +45,9 @@ export function MlKnnPosterior() {
       const curves: Curve[] = [
         {
           name: 'k-NN vote share c / k',
+          // Both empty before the first result: lines throws when x and y differ in length.
           x: run ? counts : [],
-          y: counts.map((c) => (kk > 0 ? c / kk : 0)),
+          y: run ? counts.map((c) => (kk > 0 ? c / kk : 0)) : [],
           colour: t.tab0,
           dash: 'dashed',
         },

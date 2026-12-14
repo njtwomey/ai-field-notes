@@ -247,7 +247,7 @@ export function RbmTrainer() {
           </div>
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-xs text-muted-foreground">
-              data (rows 1, 3) and reconstructions p(v | h) (rows 2, 4)
+              data (rows 1, 3) and reconstructions {'p(v\u00a0|\u00a0h)'} (rows 2, 4)
             </span>
             <PixelImage
               {...reconstructions}

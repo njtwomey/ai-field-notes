@@ -71,7 +71,7 @@ export function MaternSmoothness() {
       width="fill"
       height="auto"
       title="Matérn smoothness: sample paths and spectra"
-      caption="Left: one draw from each zero-mean GP prior, all made from the same standard normals, so the four paths follow the same broad course and differ only in roughness. Matérn 1/2 is continuous but jagged at every scale; Matérn 3/2 and 5/2 have one and two derivatives; the squared exponential is infinitely smooth. Right: the spectral densities on log–log axes. A Matérn spectrum falls off as a power s^−(2ν+1), slopes −2, −4 and −6, so it keeps power at high frequency; the squared exponential's Gaussian spectrum has almost none, which is why its paths are so smooth. The readouts give each kernel's correlation one length-scale apart."
+      caption="Left: one draw from each zero-mean GP prior, all made from the same standard normals, so the four paths follow the same broad course and differ only in roughness. Matérn 1/2 is continuous but jagged at every scale; Matérn 3/2 and 5/2 have one and two derivatives; the squared exponential is infinitely smooth. Right: the spectral densities on log–log axes. A Matérn spectrum falls off as a power $s^{-(2\nu+1)}$, slopes −2, −4 and −6, so it keeps power at high frequency; the squared exponential's Gaussian spectrum has almost none, which is why its paths are so smooth. The readouts give each kernel's correlation one length-scale apart."
       controls={
         <>
           <NumberField

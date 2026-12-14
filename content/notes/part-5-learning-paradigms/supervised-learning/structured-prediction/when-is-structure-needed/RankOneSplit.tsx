@@ -113,8 +113,8 @@ export function RankOneSplit() {
         </>
       }
       readouts={[
-        { label: 'largest spread, positions 1–5', value: formatNumber(r.before) },
-        { label: 'largest spread, positions 6–10', value: formatNumber(r.after) },
+        { label: 'largest spread, positions 1–5', value: formatNumber(Math.abs(r.before) < 1e-9 ? 0 : r.before) },
+        { label: 'largest spread, positions 6–10', value: formatNumber(Math.abs(r.after) < 1e-9 ? 0 : r.after) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />

@@ -22,15 +22,19 @@ type Alignment = { distance: number; path: (readonly [number, number])[]; tables
  * Euclidean local cost in one dimension; the squared cost (a − b)² reports the distance √D.
  */
 function alignment(x: number[], y: number[], w: number, cost: Cost): Alignment {
-  const states = Array.from(
-    iterate(
-      dtwAlgorithm(x, y, { stepPattern: 'symmetric1', window: w, cost: cost === 'squared' ? 'squared' : 'euclidean' }),
-      { maxSteps: x.length + 1 },
-    ),
+  const steps = iterate(
+    dtwAlgorithm(x, y, { stepPattern: 'symmetric1', window: w, cost: cost === 'squared' ? 'squared' : 'euclidean' }),
+    { maxSteps: x.length + 1 },
   )
-  // The state fills its table in place: copy it at every row.
-  const tables = states.map((s) => Float64Array.from(s.state.g))
-  const r = dtwAlignment(states[states.length - 1].state)
+  // The state fills its table in place: copy it at each row as the iteration reaches it, not after it has finished.
+  const tables: Float64Array[] = []
+  let last: Parameters<typeof dtwAlignment>[0] | undefined
+  for (const s of steps) {
+    tables.push(Float64Array.from(s.state.g))
+    last = s.state
+  }
+  if (last === undefined) throw new Error('dtw: the iteration yielded no state')
+  const r = dtwAlignment(last)
   return { distance: r.distance, path: r.index1.map((i, k) => [i, r.index2[k]] as const), tables }
 }
 
@@ -141,6 +145,7 @@ export function DtwAlignmentExplorer() {
         {
           figure: fig,
           aspect: 'equal',
+          adjustable: 'box',
           x: { label: '$j$ (index into $y$)', limits: [-0.5, n - 0.5] },
           y: { label: '$i$ (index into $x$)', limits: [-0.5, n - 0.5] },
         },

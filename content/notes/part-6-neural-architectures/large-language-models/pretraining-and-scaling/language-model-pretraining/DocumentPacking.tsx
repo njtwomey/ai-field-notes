@@ -32,23 +32,23 @@ export function DocumentPacking() {
   const buildRows = useCallback(
     (fig: Figure) => {
       const n = rows.length
-      // Row k of the heatmap sits at y = k + 1; the inverted axis puts sequence 1 at the top.
+      // Sequence k (0 at the top) sits at y = n − k; heatmap rows run bottom-up, so z is flipped.
       const z = rows.map((r) => r.map((c) => (c.doc < 0 ? Number.NaN : c.doc)))
       return cartesian(
         [
-          heatmap(z, {
+          heatmap([...z].reverse(), {
             x: POSITIONS,
             y: Array.from({ length: n }, (_, k) => k + 1),
             smooth: 'cells',
             ramp,
             range: [-2, 2],
             colourBar: false,
-            cellText: (v, r, col) => (Number.isNaN(v) ? 'padding' : `sequence ${r + 1}, position ${col + 1}`),
+            cellText: (v, r, col) => (Number.isNaN(v) ? 'padding' : `sequence ${n - r}, position ${col + 1}`),
           }),
           points([
             {
               x: rows.flatMap((r) => r.map((_, i) => i + 1)),
-              y: rows.flatMap((r, k) => r.map(() => k + 1)),
+              y: rows.flatMap((r, k) => r.map(() => n - k)),
               labels: rows.flatMap((r) => r.map((c) => label(c.doc, c.pos))),
               labelPosition: 'inside',
               labelColour: t.fg,
@@ -60,7 +60,12 @@ export function DocumentPacking() {
         {
           figure: fig,
           x: { label: 'position in the sequence', limits: [0.5, LENGTH + 0.5] },
-          y: { label: 'sequence', limits: [0.5, n + 0.5], inverse: true },
+          y: {
+            label: 'sequence',
+            limits: [0.5, n + 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? String(n + 1 - v) : ''),
+          },
           legend: false,
         },
       )
@@ -73,24 +78,32 @@ export function DocumentPacking() {
       const r = rows[row - 1]
       return cartesian(
         [
-          heatmap(mask, {
+          // Query q (1 at the top) sits at y = 9 − q; heatmap rows run bottom-up, so the mask is flipped.
+          heatmap([...mask].reverse(), {
             x: POSITIONS,
             y: POSITIONS,
             smooth: 'cells',
             ramp,
             range: [-2, 2],
             colourBar: false,
-            cellText: (v, rr, col) =>
-              Number.isNaN(v)
+            cellText: (v, row, col) => {
+              const rr = LENGTH - 1 - row
+              return Number.isNaN(v)
                 ? 'blocked'
-                : `${label(r[rr].doc, r[rr].pos)} attends to ${label(r[col].doc, r[col].pos)}`,
+                : `${label(r[rr].doc, r[rr].pos)} attends to ${label(r[col].doc, r[col].pos)}`
+            },
           }),
         ],
         {
           figure: fig,
           aspect: 'equal',
           x: { label: 'key position', limits: [0.5, LENGTH + 0.5] },
-          y: { label: 'query position', limits: [0.5, LENGTH + 0.5], inverse: true },
+          y: {
+            label: 'query position',
+            limits: [0.5, LENGTH + 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? String(LENGTH + 1 - v) : ''),
+          },
         },
       )
     },

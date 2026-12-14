@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import { cartesian, columns, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange } from 'omai-render/figure'
 import {
   DraggablePoints,
@@ -17,7 +17,6 @@ import { quadraticRoots, simulateArma, theoreticalAcf } from '../_shared/arma'
 
 const H = 20
 const LAGS = Array.from({ length: H }, (_, i) => i + 1)
-const LAG_BINS = LAGS.flatMap((k) => [k - 0.4, k + 0.4])
 const N = 150
 const TIMES = Array.from({ length: N }, (_, t) => t + 1)
 const X_RANGE: [number, number] = [-2.2, 2.2]
@@ -88,16 +87,11 @@ export function Ar2Triangle() {
   )
   const buildAcf = useCallback(
     (fig: Figure) =>
-      cartesian(
-        r.acf
-          ? [histogram(LAGS, { bins: LAG_BINS, weights: r.acf, name: '$\\rho(h)$', colour: t.tab0, opacity: 1 })]
-          : [],
-        {
-          figure: fig,
-          x: { label: 'lag $h$', limits: [0.5, H + 0.5] },
-          y: { label: '$\\rho(h)$', limits: [-1, 1] },
-        },
-      ),
+      cartesian(r.acf ? [columns([{ x: LAGS, height: r.acf, width: 0.8, name: '$\\rho(h)$', colour: t.tab0 }])] : [], {
+        figure: fig,
+        x: { label: 'lag $h$', limits: [0.5, H + 0.5] },
+        y: { label: '$\\rho(h)$', limits: [-1, 1] },
+      }),
     [r, t],
   )
   const buildPath = useCallback(
@@ -163,8 +157,8 @@ export function Ar2Triangle() {
           }
         />
         <div className="min-w-0 space-y-4">
-          <ResponsiveChart aspect={350 / 140} build={buildAcf} />
-          <ResponsiveChart aspect={350 / 140} build={buildPath} />
+          <ResponsiveChart aspect={350 / 180} build={buildAcf} />
+          <ResponsiveChart aspect={350 / 180} build={buildPath} />
         </div>
       </div>
     </FigureFrame>

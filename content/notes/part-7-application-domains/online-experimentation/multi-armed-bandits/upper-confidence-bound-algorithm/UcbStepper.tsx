@@ -194,8 +194,10 @@ export function UcbStepper() {
         { label: `pulled in round ${next}`, value: `arm ${chosen + 1}` },
       ]}
     >
+      {/* min-w-0: a chart's fixed-width canvas would otherwise set its column's minimum and push the grid past the frame. */}
       <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
         <ResponsiveChart
+          className="min-w-0"
           aspect={240 / 280}
           build={buildArms}
           overlay={
@@ -216,6 +218,7 @@ export function UcbStepper() {
           }
         />
         <ResponsiveChart
+          className="min-w-0"
           aspect={480 / 280}
           build={buildCounts}
           overlay={

@@ -3,7 +3,7 @@ import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Select } from 'omai-render/react'
-import { formatNumber } from 'omai-render/theme'
+import { colourScale, formatNumber, relativeLuminance } from 'omai-render/theme'
 import { type Fit, monotonicFit, type TeamGame, teamPayoffs, vdnFit, weightsFor } from '../_shared/value-decomposition'
 
 const GAMES: { value: TeamGame; label: string }[] = [
@@ -30,6 +30,7 @@ function tableChart(
 ) {
   const flip = (i: number) => 2 - i
   const cells = IDX.flatMap((i) => IDX.map((j) => [i, j] as const))
+  const cellColour = colourScale(ramp, [range[0], 0, range[1]])
   const box = (i: number, j: number) => {
     const y = flip(i)
     return {
@@ -54,15 +55,25 @@ function tableChart(
       ),
       lines([{ name: 'best joint action', ...box(best[0], best[1]), colour: ink, width: 2 }]),
       points([
-        {
-          name: 'values',
-          x: cells.map(([, j]) => j),
-          y: cells.map(([i]) => flip(i)),
-          colour: ink,
-          symbol: 'none',
-          labels: cells.map(([i, j]) => fmt(q[i]?.[j] ?? 0)),
-          labelPosition: 'inside',
-        },
+        // Each value in dark or light text, whichever contrasts with its cell (as omai's matrix does).
+        ...(['#0a0a0a', '#ffffff'] as const).flatMap((text) => {
+          const own = cells.filter(
+            ([i, j]) => relativeLuminance(cellColour(q[i]?.[j] ?? 0)) > 0.4 === (text === '#0a0a0a'),
+          )
+          return own.length === 0
+            ? []
+            : [
+                {
+                  name: 'values',
+                  x: own.map(([, j]) => j),
+                  y: own.map(([i]) => flip(i)),
+                  colour: text,
+                  symbol: 'none' as const,
+                  labels: own.map(([i, j]) => fmt(q[i]?.[j] ?? 0)),
+                  labelPosition: 'inside' as const,
+                },
+              ]
+        }),
         {
           name: 'greedy joint action',
           x: [greedy[1] - 0.3],

@@ -4,11 +4,21 @@ import type { Figure } from 'omai-render/figure'
 import { Backdrop, ResponsiveChart, useOverlay, useTokens } from 'omai-render/react'
 import palette from '@design/palette.json'
 
+const NO_PADDING = { top: 0, right: 0, bottom: 0, left: 0 }
+
 /** A path in pixel coordinates (column, row with row 0 at the top), drawn over the image. */
 export type PixelPath = { x: readonly number[]; y: readonly number[]; colour: string }
 
 /** Presses on the image, reported as the pixel (column, row) under the pointer. */
-function CellPicker({ width, height, onCell }: { width: number; height: number; onCell: (c: number, r: number) => void }) {
+function CellPicker({
+  width,
+  height,
+  onCell,
+}: {
+  width: number
+  height: number
+  onCell: (c: number, r: number) => void
+}) {
   const { dataOf } = useOverlay()
   return (
     <Backdrop
@@ -92,7 +102,8 @@ export function PixelImage({
             : []),
         ],
         {
-          figure: fig,
+          // No axes are drawn, so the figure keeps no padding for them: the image fills the chart.
+          figure: { ...fig, padding: NO_PADDING },
           aspect: 'equal',
           legend: false,
           tooltip: false,

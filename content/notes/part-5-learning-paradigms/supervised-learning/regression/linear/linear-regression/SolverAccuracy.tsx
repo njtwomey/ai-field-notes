@@ -41,7 +41,7 @@ export function SolverAccuracy() {
             { name: 'QR', x: k, y: rows.map((r) => r.error.qr), colour: t.tab1 },
             { name: 'SVD', x: k, y: rows.map((r) => r.error.svd), colour: t.tab2, dash: 'dashed' },
             {
-              name: 'ε·cond(X)',
+              name: '$\\varepsilon \\, \\mathrm{cond}(X)$',
               x: k,
               y: logCond.map((c) => c + Math.log10(EPS)),
               colour: t.muted,
@@ -49,7 +49,7 @@ export function SolverAccuracy() {
               dash: 'dotted',
             },
             {
-              name: 'ε·cond(X)²',
+              name: '$\\varepsilon \\, \\mathrm{cond}(X)^2$',
               x: k,
               y: logCond.map((c) => 2 * c + Math.log10(EPS)),
               colour: t.muted,
@@ -69,8 +69,8 @@ export function SolverAccuracy() {
         ],
         {
           figure: fig,
-          x: { label: 'polynomial degree k', limits: [1, MAX_DEGREE] },
-          y: { label: 'log₁₀ coefficient error', limits: [-17, 2] },
+          x: { label: 'polynomial degree $k$', limits: [1, MAX_DEGREE] },
+          y: { label: '$\\log_{10}$ coefficient error', limits: [-17, 2] },
         },
       )
     },
@@ -110,9 +110,9 @@ export function SolverAccuracy() {
       readouts={[
         { label: 'cond(X)', value: formatNumber(row.condition) },
         { label: 'cond(XᵀX) = cond(X)²', value: formatNumber(row.condition ** 2) },
-        { label: 'error, normal equations', value: `10^${formatNumber(row.error.normal)}` },
-        { label: 'error, QR', value: `10^${formatNumber(row.error.qr)}` },
-        { label: 'error, SVD', value: `10^${formatNumber(row.error.svd)}` },
+        { label: 'error, normal equations', value: formatNumber(10 ** row.error.normal) },
+        { label: 'error, QR', value: formatNumber(10 ** row.error.qr) },
+        { label: 'error, SVD', value: formatNumber(10 ** row.error.svd) },
       ]}
     >
       <ResponsiveChart
@@ -126,7 +126,7 @@ export function SolverAccuracy() {
             onChange={(x) => set({ degree: Math.min(MAX_DEGREE, Math.max(1, Math.round(x))) })}
             min={1}
             max={MAX_DEGREE}
-            label="degree k"
+            label="$k$"
           />
         }
       />

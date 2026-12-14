@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, histogram, lines } from 'omai-render/charts'
+import { cartesian, columns, lines } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range } from 'omai-render/figure'
 import {
   FigureFrame,
@@ -31,7 +31,6 @@ const SHAPE = Array.from(
 type Form = 'additive' | 'multiplicative'
 
 const X_LIMITS: Range = [0, T + 1]
-const INNER_BINS = INNER.flatMap((t) => [t - 0.4, t + 0.4])
 const FORMS: { value: Form; label: string }[] = [
   { value: 'additive', label: 'additive' },
   { value: 'multiplicative', label: 'multiplicative' },
@@ -97,14 +96,11 @@ export function DecompositionExplorer() {
   )
   const buildRemainder = useCallback(
     (fig: Figure) =>
-      cartesian(
-        [histogram(INNER, { bins: INNER_BINS, weights: r.rem, name: 'remainder', colour: tk.tab2, opacity: 1 })],
-        {
-          figure: fig,
-          x: { label: 'month $t$', limits: X_LIMITS },
-          y: { label: 'remainder', limits: remRange },
-        },
-      ),
+      cartesian([columns([{ x: INNER, height: r.rem, width: 0.8, name: 'remainder', colour: tk.tab2 }])], {
+        figure: fig,
+        x: { label: 'month $t$', limits: X_LIMITS },
+        y: { label: 'remainder', limits: remRange },
+      }),
     [r, tk, remRange],
   )
   return (

@@ -40,7 +40,7 @@ export function TabularAugmentationVisualizer() {
           swapRate > 0.3
             ? 'High swap rate breaks joint tabular correlations (e.g. age vs career seniority mismatches)'
             : 'Moderate swap rate preserves marginal validity while regularizing deep tabular models',
-        axisXLabel: 'Column Swapping Probability p_swap (%)',
+        axisXLabel: 'Column Swapping Probability $p_{\\text{swap}}$ (%)',
         axisYLabel: 'Metric Percentage (%)',
         xRange: [0, 52] as [number, number],
         yRange: [0, 105] as [number, number],
@@ -61,7 +61,7 @@ export function TabularAugmentationVisualizer() {
         stat2: 'Input-space Mixup: 0% valid categories',
         stat3: 'Interpolates dense semantic tokens',
         warning: 'Never mixup raw categorical IDs in input space; interpolate in post-embedding token space',
-        axisXLabel: 'Interpolation Weight lambda (% Row A Weight)',
+        axisXLabel: 'Interpolation Weight $\\lambda$ (% Row A Weight)',
         axisYLabel: 'Categorical Representation Semantic Validity (%)',
         xRange: [0, 100] as [number, number],
         yRange: [-5, 108] as [number, number],
@@ -78,11 +78,11 @@ export function TabularAugmentationVisualizer() {
         x: cols,
         y: iqrScaledSNR,
         baseline: unscaledSNR,
-        stat1: `Noise magnitude sigma = ${noiseMagnitude.toFixed(2)}`,
+        stat1: `Noise magnitude σ = ${noiseMagnitude.toFixed(2)}`,
         stat2: 'IQR-scaled: balanced across columns',
         stat3: 'Unscaled: 15% to 99.8% distortion skew',
         warning: 'Unscaled additive noise wrecks low-range columns while having zero effect on high-magnitude fields',
-        axisXLabel: 'Feature Column (1: Age [0-100], 2: Income [$10k-$200k], 3: Credit [300-850])',
+        axisXLabel: 'Feature Column (1: Age [0-100], 2: Income [10k–200k], 3: Credit [300-850])',
         axisYLabel: 'Signal-to-Noise Ratio Preservation (%)',
         xRange: [0.5, 3.5] as [number, number],
         yRange: [0, 108] as [number, number],
@@ -150,7 +150,7 @@ export function TabularAugmentationVisualizer() {
             onChange={(v) => set({ visualizerMode: v })}
           />
           <NumberField
-            label="feature swap probability p_swap"
+            label="feature swap probability $p_{\text{swap}}$"
             value={swapRate}
             onChange={(v) => set({ swapRate: v })}
             min={0.05}
@@ -158,7 +158,7 @@ export function TabularAugmentationVisualizer() {
             step={0.05}
           />
           <NumberField
-            label="Gaussian noise magnitude sigma"
+            label="Gaussian noise magnitude $\sigma$"
             value={noiseMagnitude}
             onChange={(v) => set({ noiseMagnitude: v })}
             min={0.05}

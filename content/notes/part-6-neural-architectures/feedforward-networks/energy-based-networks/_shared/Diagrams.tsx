@@ -134,7 +134,12 @@ const general = (() => {
   const v = layer('gv', 3, 0.7, 3, 'v', true)
   const h = layer('gh', 2, 1.4, 0.6, 'h', false)
   const ids = [...v, ...h].map((n) => n.id)
-  const edges = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => link(a, b, false)))
+  // v1–v3 would run straight through v2: that edge bows upwards, between v2 and the hidden layer.
+  const edges = ids.flatMap((a, i) =>
+    ids
+      .slice(i + 1)
+      .map((b) => (a === 'gv0' && b === 'gv2' ? link(a, b, false, { route: 'curve', bend: -1.4 }) : link(a, b, false))),
+  )
   return { nodes: [...v, ...h], edges }
 })()
 

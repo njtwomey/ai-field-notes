@@ -33,7 +33,8 @@ function Glyph({ image, label }: { image: number[][]; label: string }) {
           }),
         ],
         {
-          figure: fig,
+          // No axes are drawn, so the figure keeps no padding for them: the glyph fills the chart.
+          figure: { ...fig, padding: { top: 0, right: 0, bottom: 0, left: 0 } },
           aspect: 'equal',
           x: { limits: [-0.5, SIDE - 0.5], show: false },
           y: { limits: [-0.5, SIDE - 0.5], show: false },

@@ -99,8 +99,8 @@ export function CapacityCurves() {
         <>
           N = 100 neurons store K random ±1 patterns. Each point is the fraction of {TESTS} patterns recalled exactly
           from a cue with 10% of its entries flipped. The x-axis is log₁₀ K. The classical network fails near K = 0.138N
-          ≈ 14. The cubic dense memory holds past K = 200, and one softmax update holds for every K shown, beyond the
-          number of neurons.
+          ≈ 14. The cubic dense memory recalls every tested pattern up to K = 200 and 80% to 90% of them at K = 300 and
+          400; one softmax update recalls them all for every K shown, beyond the number of neurons.
         </>
       }
       readouts={[{ label: 'neurons N', value: String(N) }]}

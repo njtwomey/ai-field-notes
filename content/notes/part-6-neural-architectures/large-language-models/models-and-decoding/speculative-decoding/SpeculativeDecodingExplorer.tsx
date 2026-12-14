@@ -105,7 +105,11 @@ export function SpeculativeDecodingExplorer() {
             { name: 'speculative decoding', x: calls, y: generated, colour: t.tab0, width: 2 },
           ]),
           points([{ x: calls, y: generated, colour: t.tab0, size: 4 }]),
-          referenceLines({ x: [{ value: at.targetCalls, label: 'current step' }] }, { colour: t.fg, dash: 'dashed' }),
+          // The label on the right of the line, inside the plot, so at call 0 it stays clear of the y axis ticks.
+          referenceLines(
+            { x: [{ value: at.targetCalls, label: 'current step' }] },
+            { colour: t.fg, dash: 'dashed', labelPosition: 'insideEndBottom' },
+          ),
         ],
         {
           figure: fig,
@@ -183,7 +187,7 @@ export function SpeculativeDecodingExplorer() {
               },
             ]
           : [{ label: 'Round', value: 'prompt' }]),
-        { label: 'Acceptance rate α̂', value: formatNumber(alpha) },
+        { label: 'Acceptance rate α̂', value: Number.isFinite(alpha) ? formatNumber(alpha) : '—' },
         { label: 'Tokens per target call', value: formatNumber(at.generated.length / Math.max(1, at.targetCalls)) },
         {
           label: 'Predicted tokens per call',

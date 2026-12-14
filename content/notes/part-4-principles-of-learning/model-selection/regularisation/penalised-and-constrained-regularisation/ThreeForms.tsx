@@ -123,32 +123,43 @@ export function ThreeForms() {
       cartesian(
         [
           lines([
-            { name: 'solution path', x: v.w1, y: v.w2, colour: tk.tab0, width: 2, opacity },
-            { name: 'ball Ω(w) ≤ t(λ)', x: ball.x, y: ball.y, colour: tk.tab1, width: 2, dash: 'dashed', opacity },
+            { name: 'path', x: v.w1, y: v.w2, colour: tk.tab0, width: 2, opacity },
+            {
+              name: 'ball $\\Omega(w) \\le t$',
+              x: ball.x,
+              y: ball.y,
+              colour: tk.tab1,
+              width: 2,
+              dash: 'dashed',
+              opacity,
+            },
           ]),
           points([
             { name: 'least squares', x: [v.ols[0]], y: [v.ols[1]], colour: tk.tab0, opacity },
-            { name: 'true w', x: [TRUE_W[0]], y: [TRUE_W[1]], colour: tk.muted },
-            { name: 'ŵ_λ', x: [w[0]], y: [w[1]], colour: tk.fg, size: 9, opacity },
+            { name: 'true $w$', x: [TRUE_W[0]], y: [TRUE_W[1]], colour: tk.muted },
+            { name: '$\\hat{w}_\\lambda$', x: [w[0]], y: [w[1]], colour: tk.fg, symbol: 'diamond', size: 9, opacity },
           ]),
         ],
         {
           figure: fig,
           title: 'coefficients',
           aspect: 'equal',
-          x: { label: 'w₁', limits: [-1.5, 4] },
-          y: { label: 'w₂', limits: [-2, 3] },
+          x: { label: '$w_1$', limits: [-1.5, 4] },
+          y: { label: '$w_2$', limits: [-2, 3] },
         },
       ),
     [v, ball, w, opacity, tk],
   )
   const buildBudget = useCallback(
     (fig: Figure) =>
-      cartesian([lines([{ name: 't(λ)', x: LOG_LAMBDAS, y: v.budget, colour: tk.tab1, width: 2, opacity }])], {
+      cartesian([lines([{ name: '$t(\\lambda)$', x: LOG_LAMBDAS, y: v.budget, colour: tk.tab1, width: 2, opacity }])], {
         figure: fig,
-        title: 'budget t(λ)',
-        x: { label: 'log₁₀ penalty λ', limits: [-1, 4] },
-        y: { label: penalty === 'ridge' ? 'budget t = ‖ŵ‖₂²' : 'budget t = ‖ŵ‖₁', limits: budgetRange },
+        title: 'budget $t(\\lambda)$',
+        x: { label: '$\\log_{10}$ penalty $\\lambda$', limits: [-1, 4] },
+        y: {
+          label: penalty === 'ridge' ? 'budget $t = \\|\\hat{w}\\|_2^2$' : 'budget $t = \\|\\hat{w}\\|_1$',
+          limits: budgetRange,
+        },
       }),
     [v, opacity, penalty, budgetRange, tk],
   )
@@ -156,14 +167,14 @@ export function ThreeForms() {
     (fig: Figure) =>
       cartesian(
         [
-          lines([{ name: 'δ(λ)', x: LOG_LAMBDAS, y: v.loss, colour: tk.tab2, width: 2, opacity }]),
-          referenceLines({ y: [{ value: level, label: 'nσ²' }] }, { colour: tk.fg, dash: 'dashed' }),
+          lines([{ name: '$\\delta(\\lambda)$', x: LOG_LAMBDAS, y: v.loss, colour: tk.tab2, width: 2, opacity }]),
+          referenceLines({ y: [{ value: level, label: '$n\\sigma^2$' }] }, { colour: tk.fg, dash: 'dashed' }),
         ],
         {
           figure: fig,
-          title: 'training loss δ(λ)',
-          x: { label: 'log₁₀ penalty λ', limits: [-1, 4] },
-          y: { label: 'training loss δ = RSS', limits: lossRange },
+          title: 'training loss $\\delta(\\lambda)$',
+          x: { label: '$\\log_{10}$ penalty $\\lambda$', limits: [-1, 4] },
+          y: { label: 'training loss $\\delta$ = RSS', limits: lossRange },
         },
       ),
     [v, opacity, level, lossRange, tk],
@@ -218,7 +229,7 @@ export function ThreeForms() {
       }
       readouts={[
         { label: 'λ', value: fmt(LAMBDAS[j]) },
-        { label: 'solution ŵ_λ', value: `(${fmt(w[0])}, ${fmt(w[1])})` },
+        { label: 'solution $\\hat{w}_\\lambda$', value: `(${fmt(w[0])}, ${fmt(w[1])})` },
         { label: 'budget t(λ) / loss δ(λ)', value: `${fmt(t)} / ${fmt(v.loss[j])}` },
         { label: 'price −Δδ/Δt along the path', value: fmt(price) },
         {
@@ -228,7 +239,7 @@ export function ThreeForms() {
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <ResponsiveChart className="min-w-0" square build={buildCoefficients} />
+        <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildCoefficients} />
         <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildBudget} overlay={handle} />
         <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildLoss} overlay={handle} />
       </div>

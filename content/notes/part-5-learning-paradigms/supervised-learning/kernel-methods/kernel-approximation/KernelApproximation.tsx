@@ -30,6 +30,12 @@ const M_RANGE: [number, number] = [2, 200]
 /** The log axes cannot show zero: errors below this are drawn at it. */
 const FLOOR = 1e-6
 const SHOWN = METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
+/** Short names for the legends of the two lower panels, which sit side by side. */
+const SHORT_LABELS: Record<Method, string> = {
+  uniform: 'uniform Nyström',
+  leverage: 'leverage Nyström',
+  fourier: 'Fourier features',
+}
 const colourOf = (t: Tokens, m: Method) => ({ uniform: t.tab0, leverage: t.tab1, fourier: t.tab2 })[m]
 
 /** The last finished result of a job, kept while a new one runs. */
@@ -138,7 +144,7 @@ export function KernelApproximation() {
         ? [
             lines([
               ...METHODS.map((k) => ({
-                name: METHOD_LABELS[k],
+                name: SHORT_LABELS[k],
                 x: SIZES,
                 y: sweep[key][k].map((v) => Math.max(v, FLOOR)),
                 colour: colourOf(t, k),
@@ -148,7 +154,7 @@ export function KernelApproximation() {
               ...(key === 'rmse'
                 ? [
                     {
-                      name: 'exact kernel ridge',
+                      name: 'exact',
                       x: [SIZES[0], SIZES[SIZES.length - 1]],
                       y: [sweep.exactRmse, sweep.exactRmse],
                       colour: t.fg,
@@ -161,7 +167,7 @@ export function KernelApproximation() {
         : []
       return cartesian(layers, {
         figure: fig,
-        legend: false,
+        legend: true,
         x: { label: 'features $m$', scale: 'log', limits: [SIZES[0], SIZES[SIZES.length - 1]] },
         y:
           key === 'gramError'

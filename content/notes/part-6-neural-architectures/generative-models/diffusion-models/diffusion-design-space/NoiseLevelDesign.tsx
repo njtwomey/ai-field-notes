@@ -21,6 +21,7 @@ const VIEWS: { value: View; label: string }[] = [
 const TIMES = Array.from({ length: 401 }, (_, i) => i / 400)
 const LAMBDAS = Array.from({ length: 241 }, (_, i) => -12 + (24 * i) / 240)
 const NAMES: ScheduleName[] = ['linear', 'cosine', 'sigmoid']
+const EDM_NAME = 'EDM, $\\rho = 7$ spacing'
 const f2 = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toFixed(2))) : '—')
 
 /**
@@ -70,7 +71,7 @@ export function NoiseLevelDesign() {
           lines([
             ...schedules.curves.map((c, k) => ({ name: c.name, x: TIMES, y: c.y, colour: colours[k] ?? t.fg })),
             {
-              name: 'EDM, ρ = 7 spacing',
+              name: EDM_NAME,
               x: schedules.edmCurve.t,
               y: schedules.edmCurve.logSnr,
               colour: colours[3] ?? t.fg,
@@ -79,15 +80,16 @@ export function NoiseLevelDesign() {
             { name: 'signal = noise', x: [0, 1], y: [0, 0], colour: t.muted, width: 1, dash: 'dotted' as const },
           ]),
           points([
+            // Each schedule's step dots share its curve's name, so one legend entry covers both.
             ...schedules.marks.map((m, k) => ({
-              name: `${NAMES[k] ?? ''} steps`,
+              name: NAMES[k] ?? '',
               x: m.t,
               y: m.logSnr,
               colour: colours[k] ?? t.fg,
               size: 5,
             })),
             {
-              name: 'EDM steps',
+              name: EDM_NAME,
               x: schedules.edmMarks.t,
               y: schedules.edmMarks.logSnr,
               colour: colours[3] ?? t.fg,
@@ -98,7 +100,6 @@ export function NoiseLevelDesign() {
         ],
         {
           figure: fig,
-          legend: false,
           x: { label: 'diffusion time t (EDM: share of steps left)', limits: [0, 1] },
           y: { label: 'log-SNR λ', limits: [-14, 14] },
         },
