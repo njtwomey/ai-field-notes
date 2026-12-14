@@ -37,7 +37,7 @@ const known = new Set<string>()
 for (const [key, e] of Object.entries(glossary)) {
   for (const s of [key.toUpperCase(), e.short, e.long, ...(e.aliases ?? [])]) {
     if (!s) continue
-    for (const w of String(s).split(/[^A-Za-z0-9]+/)) if (w) known.add(w.toUpperCase().replace(/S$/, ''))
+    for (const w of String(s).split(/[^A-Za-z0-9]+/)) if (w) known.add(w.toUpperCase())
   }
 }
 
@@ -75,6 +75,8 @@ for (const file of notes) {
     if (!/[A-Z].*[A-Z]/.test(a) || seen.has(a)) continue
     seen.add(a)
     if (known.has(a) || ignored.has(a)) continue
+    // A plural in the glossary (CNNs) or an acronym ending in S (IRLS) is matched either way.
+    if (a.endsWith('S') && (known.has(a.slice(0, -1)) || ignored.has(a.slice(0, -1)))) continue
     uses.set(a, [...(uses.get(a) ?? []), slug])
   }
 }

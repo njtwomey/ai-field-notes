@@ -1,0 +1,73 @@
+# Acronyms that note prose may use without a glossary entry: generic abbreviations, units, file formats, Roman
+# numerals and words set in capitals. `make acronyms` skips them. One line each: ACRONYM: reason.
+II: Roman numeral
+III: Roman numeral
+IV: Roman numeral
+VI: Roman numeral
+VII: Roman numeral
+VIII: Roman numeral
+IX: Roman numeral
+XI: Roman numeral
+XII: Roman numeral
+AAC: audio codec name
+AC: letter pairs (factor labels, k-mers) and the AC coefficient; not one acronym
+ACC: local metric symbols (average accuracy, anomaly correlation coefficient)
+API: computing term
+ASCII: text encoding
+AST: two local senses (abstract syntax tree, Audio Spectrogram Transformer)
+AWS: company name
+BC: letter labels in tables and the TD3+BC method name
+CAD: computer-aided design, everyday term
+CC: Creative Commons licence prefix and Common Crawl
+CSV: file format
+CT: computed tomography, everyday term
+DARE: three unrelated local senses (Riccati equation, difficulty–ability model, drop-and-rescale merging)
+DICOM: medical image file format
+DNA: everyday science term
+EB: local name parts (MBIE-EB, EB Garamond)
+GB: unit
+GFLOP: unit
+GPL: software licence
+GPS: everyday term
+HDF5: file format
+HTML: web term
+HTTP: web term
+IEEE: standards body
+INLS: course code in a credit line
+IO: several local senses (IO tagging, innovational outlier, input/output)
+ISO: standards body
+JPEG: file format
+KB: unit
+LGBTQ: everyday term
+MB: unit
+MIDI: music file format
+MIT: institution name (MIT rule, MIT licence); MIT-BIH has its own entry
+ML: the field itself
+MRI: everyday medical term
+MS: Microsoft name prefix (MS MARCO, MS COCO, MS-Celeb)
+NVIDIA: company name
+ONNX: model file format
+OOM: computing term (out of memory)
+OR: logic word in capitals
+PA: several local senses (posteroanterior, point adjustment, passive-aggressive)
+PNG: file format
+RAM: computing term
+RGB: colour model
+RNA: everyday science term
+SHA: hash function family
+SIMD: computing term
+SLA: service-level agreement, business term
+SP: suffix in method names (L2-SP, SP-TAN)
+SQL: computing term
+TB: unit
+UC: University of California
+UI: computing term
+URL: web term
+US: country
+USB: computing term
+USD: currency
+UTC: time standard
+UTF: text encoding
+XL: size suffix in names (PTB-XL)
+XML: file format
+ZIP: archive format and postcode
