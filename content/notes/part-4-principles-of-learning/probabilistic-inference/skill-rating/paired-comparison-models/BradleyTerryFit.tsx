@@ -65,7 +65,7 @@ export function BradleyTerryFit() {
       width="fill"
       height="auto"
       title="Fitting Bradley–Terry by Zermelo's iteration"
-      caption="Each cell counts the wins of the row player over the column player; change them with the buttons. The chart shows the log-strengths θ after each MM iteration, centred to mean zero. Drag the vertical line or use the slider to pick an iteration. The log-likelihood rises at every step. Make a player lose every game, or win every game, and the strengths drift apart without converging: the maximum-likelihood estimate no longer exists."
+      caption="Each cell counts the wins of the row player over the column player; change them with the buttons. The chart shows the log-strengths $\theta$ after each MM iteration, centred to mean zero. Drag the vertical line or use the slider to pick an iteration. The log-likelihood rises at every step. Make a player lose every game, or win every game, and the strengths drift apart without converging: the maximum-likelihood estimate no longer exists."
       controls={
         <>
           <NumberField

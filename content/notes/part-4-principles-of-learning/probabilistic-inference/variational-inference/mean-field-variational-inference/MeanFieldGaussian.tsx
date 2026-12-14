@@ -117,7 +117,7 @@ export function MeanFieldGaussian() {
       width="fill"
       height="auto"
       title="Mean-field fit to a correlated Gaussian"
-      caption="Blue: the target's one- and two-standard-deviation contours. Orange: the factorised q, one standard deviation, after the chosen number of coordinate-ascent sweeps from the draggable start point; the grey path alternates between updating q₁ and q₂. Each factor has variance 1 − ρ², the target's conditional variance, so q is too narrow along the correlated direction. The dashed green circle is the factorised fit that minimises the forward KL instead: it matches the marginal variances of 1 and is too wide across it."
+      caption="Blue: the target's one- and two-standard-deviation contours. Orange: the factorised $q$, one standard deviation, after the chosen number of coordinate-ascent sweeps from the start point, which can be dragged; the grey path alternates between updating $q_1$ and $q_2$. Each factor has variance $1 - \rho^2$, the target's conditional variance, so $q$ is too narrow along the correlated direction. The dashed green circle is the factorised fit that minimises the forward KL instead: it matches the marginal variances of 1 and is too wide across it."
       controls={
         <>
           <NumberField

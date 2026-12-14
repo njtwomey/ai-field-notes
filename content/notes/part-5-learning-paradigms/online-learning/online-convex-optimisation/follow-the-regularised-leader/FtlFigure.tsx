@@ -110,7 +110,7 @@ export function FtlFigure() {
       width="fill"
       height="auto"
       title="Following the leader, with and without a regulariser"
-      caption="Linear losses $f_t(w) = z_t w$ on the interval [−1, 1]. With alternating gradients ($z_1 = \frac{1}{2}$, then −1, +1, …) the leader flips every round to the end that the next loss punishes, and FTL's regret grows by 1 per round. FTRL with $\psi(w) = w^2/2$ plays $-\eta S_t$, a damped version of the same decision, and its regret stays under the bound $1/(2\eta) + \eta t$. A large $\eta$ makes FTRL behave like FTL; a tiny $\eta$ makes it sit at 0. On random signs the leader rarely switches and FTL does well."
+      caption="Linear losses $f_t(w) = z_t w$ on the interval $[-1, 1]$. With alternating gradients ($z_1 = \frac{1}{2}$, then $-1, +1, \ldots$) the leader flips every round to the end that the next loss punishes, and the regret of FTL (orange) grows by 1 per round. FTRL with $\psi(w) = w^2/2$ plays $-\eta S_t$, a damped version of the same decision, and its regret (blue) stays under the ink dashed bound $1/(2\eta) + \eta t$. A large $\eta$ makes FTRL behave like FTL; a tiny $\eta$ makes it sit at 0. On random signs the leader rarely switches and FTL does well."
       controls={
         <>
           <Choice

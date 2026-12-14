@@ -22,10 +22,10 @@ const FAMILIES: { value: NormName; label: string }[] = [
   { value: 'goedel', label: 'Gödel' },
 ]
 const CONNECTIVES: { value: Connective; label: string }[] = [
-  { value: 'and', label: 'a ∧ b' },
-  { value: 'or', label: 'a ∨ b' },
-  { value: 'residuum', label: 'a → b (R)' },
-  { value: 'implies', label: 'a → b (S)' },
+  { value: 'and', label: '$a \\wedge b$' },
+  { value: 'or', label: '$a \\vee b$' },
+  { value: 'residuum', label: '$a \\to b$ ($R$)' },
+  { value: 'implies', label: '$a \\to b$ ($S$)' },
 ]
 /** Fine grid for the heatmap, coarse cell centres for the arrows. */
 const FINE = Array.from({ length: 61 }, (_, i) => i / 60)
@@ -170,7 +170,7 @@ export function FuzzyConnectives() {
       width="fill"
       height="auto"
       title="Truth values and gradients of fuzzy connectives"
-      caption={`The ${familyLabel} connective ${label} over the unit square of truth values (a across, b up), as a heatmap with contours at 0.2, 0.4, 0.6 and 0.8. Arrows point along the gradient, the direction in which the truth value rises fastest; dots mark cells where both partial derivatives are zero, so training through this connective there changes nothing. R is the residuated implication of the t-norm and S the material implication ¬a ∨ b. Drag the circle to move the start point. The ink path is gradient ascent from that point, run on the logits of a and b (each truth value the sigmoid of its logit, as for a network's output) with the chosen rate and step count, and the diamond is where it ends. Below, the truth value along the same ascent for all three families. Gödel moves only one input at a time; Łukasiewicz conjunction has no gradient wherever a + b < 1; the product moves both inputs in proportion to the other's value.`}
+      caption={`The ${familyLabel} connective ${label} over the unit square of truth values ($a$ across, $b$ up), as a heatmap with contours at 0.2, 0.4, 0.6 and 0.8. Arrows point along the gradient, the direction in which the truth value rises fastest; dots mark cells where both partial derivatives are zero, so training through this connective there changes nothing. $R$ is the residuated implication of the t-norm and $S$ the material implication $\\neg a \\vee b$. Drag the circle to move the start point. The ink path is gradient ascent from that point, run on the logits of $a$ and $b$ (each truth value the sigmoid of its logit, as for a network's output) with the chosen rate and step count, and the ink diamond is where it ends. Below, the truth value along the same ascent for all three families. Gödel moves only one input at a time; Łukasiewicz conjunction has no gradient wherever $a + b < 1$; the product moves both inputs in proportion to the other's value.`}
       controls={
         <>
           <Choice label="t-norm family" value={family} options={FAMILIES} onChange={(v) => set({ family: v })} />

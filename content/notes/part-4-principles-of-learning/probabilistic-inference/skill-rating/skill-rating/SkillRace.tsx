@@ -145,7 +145,7 @@ export function SkillRace() {
       width="fill"
       height="auto"
       title="Elo against TrueSkill on the same match stream"
-      caption="Four players with fixed true skills (the dashed levels in the top chart, which you can drag up and down, and the markers on the right of the bottom chart) play random pairings. Each game is decided by the Thurstone model with performance noise 25/6. Elo (top) keeps one number per player and moves it by K times the surprise. TrueSkill (bottom) keeps a mean and a standard deviation; the dashed lines are μ ± σ. Early on, TrueSkill's large σ makes big steps, and the steps shrink as σ narrows. A large K makes Elo fast but noisy; a small K makes it smooth but slow. τ stops σ from shrinking to zero."
+      caption="Four players with fixed true skills (the dashed levels in the top chart, which you can drag up and down, and the markers on the right of the bottom chart) play random pairings. Each game is decided by the Thurstone model with performance noise $25/6$. Elo (top) keeps one number per player and moves it by $K$ times the surprise. TrueSkill (bottom) keeps a mean and a standard deviation; the dashed lines are $\mu \pm \sigma$. Early on, TrueSkill's large $\sigma$ makes big steps, and the steps shrink as $\sigma$ narrows. A large $K$ makes Elo fast but noisy; a small $K$ makes it smooth but slow. The dynamics $\tau$ stops $\sigma$ from shrinking to zero."
       controls={
         <>
           <NumberField

@@ -126,7 +126,7 @@ export function TournamentEpExplorer() {
         })),
         { label: 'Convergence', value: done ? `Converged after ${run.sweeps} sweeps` : 'Iterating…' },
       ]}
-      caption="Six matches among four players processed cyclically: Ann beats Bo, Bo beats Cy, Cy beats Di, Di beats Ann, Ann beats Cy, Bo draws with Di. The first six steps correspond to single-pass online TrueSkill (sensitive to order). Subsequent sweeps subtract each match's cavity and re-estimate marginals until messages converge."
+      caption="Six matches among four players: Ann beats Bo, Bo beats Cy, Cy beats Di, Di beats Ann, Ann beats Cy, Bo draws with Di. Step 0 is the prior. Steps 1 to 6 are the first forward pass, which is single-pass online TrueSkill and depends on the match order. Later steps run backward and forward passes over the matches; each update removes the match's old message (the cavity) and re-estimates the marginals, until the messages converge. Play the trace, or drag the vertical line to a step."
     >
       <ResponsiveChart
         aspect={720 / 280}

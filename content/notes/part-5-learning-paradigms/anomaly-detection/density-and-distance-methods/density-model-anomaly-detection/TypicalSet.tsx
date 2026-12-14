@@ -80,7 +80,7 @@ export function TypicalSet() {
       width="fill"
       height="auto"
       title="The most likely point is not typical"
-      caption={`${DRAWS} draws from a standard Gaussian in d dimensions, scored by their negative log density under the true model (bars), with the exact density of that score (ink curve). The orange line is the score of the mode, the origin, which has the highest density of any point. The dashed line is the mean score, d/2 log 2πe. The gap between them is d/2, which is √(d/2) standard deviations of the score: 7.1 at d = 100. No draw comes near the mode once d is more than a few.`}
+      caption={`${DRAWS} draws from a standard Gaussian in $d$ dimensions, scored by their negative log density under the true model (blue bars), with the exact density of that score (ink curve). The orange line is the score of the mode, the origin, which has the highest density of any point. The ink dashed line is the mean score, $\\frac{d}{2} \\log 2\\pi e$. The gap between them is $d/2$, which is $\\sqrt{d/2}$ standard deviations of the score: 7.1 at $d = 100$. No draw comes near the mode once $d$ is more than a few.`}
       controls={
         <NumberField
           label="dimension d"

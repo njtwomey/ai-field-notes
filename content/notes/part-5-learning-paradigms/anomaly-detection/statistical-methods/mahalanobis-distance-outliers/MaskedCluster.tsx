@@ -116,7 +116,7 @@ export function MaskedCluster() {
       width="fill"
       height="auto"
       title="A cluster across the short axis hides from the classical fit"
-      caption={`${N_CLEAN} points from a Gaussian with unit variances and correlation 0.8 (grey) and ${planted} planted points in a tight cluster (red). Each curve is a 97.5% ellipse, the points with squared Mahalanobis distance below ${formatNumber(R2)} under a fit. Dashed: the true ellipse of the clean data. Orange: the classical mean and covariance of all points, which the cluster pulls toward itself and rounds off. Blue: the minimum covariance determinant, which fits the clean core. Ink diamonds mark the points the chosen fit flags. Drag the cluster's centre: inside the dashed ellipse, along the long axis, neither fit flags it.`}
+      caption={`${N_CLEAN} points from a Gaussian with unit variances and correlation 0.8 (grey) and ${planted} planted points in a tight cluster (amber). Each curve is a 97.5% ellipse, the points with squared Mahalanobis distance below ${formatNumber(R2)} under a fit. Ink dashed: the true ellipse of the clean data. Orange: the classical mean and covariance of all points, which the cluster pulls toward itself and rounds off. Blue: the minimum covariance determinant, which fits the clean core. Ink diamonds mark the points the chosen fit flags. Drag the cluster's centre: inside the dashed ellipse, along the long axis, neither fit flags it.`}
       controls={
         <>
           <Select label="flag with" value={flagWith} options={FITS} onChange={(v) => set({ flagWith: v })} />

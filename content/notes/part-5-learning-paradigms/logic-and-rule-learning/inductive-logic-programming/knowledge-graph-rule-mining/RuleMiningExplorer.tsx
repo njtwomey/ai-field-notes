@@ -118,7 +118,7 @@ export function RuleMiningExplorer() {
             ]
           : []
       }
-      caption="The graph has 14 entities and 26 facts; people are rounded, places are shaded boxes. Fay has no home or citizenship, Gus no citizenship, and only Eli's side of their marriage is recorded. Set the least support and the least PCA confidence; every closed rule of up to two body atoms that passes is listed, best first. Click a rule: its supporting facts (body true and head a fact) are drawn in the third colour with their relation, and the facts it predicts (body true, head missing) as dashed curves in the second colour. Standard confidence counts every prediction as wrong; PCA confidence ignores predictions about a subject with no fact of the head relation at all, which are unknown. The predictions table scores each missing fact by its best rule."
+      caption="The graph has 14 entities and 26 facts; people are rounded, places are shaded boxes. Fay has no home or citizenship, Gus no citizenship, and only Eli's side of their marriage is recorded. Set the least support and the least PCA confidence; every closed rule of up to two body atoms that passes is listed, best first. Click a rule: its supporting facts (body true and head a fact) are drawn in green with their relation, and the facts it predicts (body true, head missing) as dashed orange curves. Standard confidence counts every prediction as wrong; PCA confidence ignores predictions about a subject with no fact of the head relation at all, which are unknown. The predictions table scores each missing fact by its best rule."
     >
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="min-h-80">

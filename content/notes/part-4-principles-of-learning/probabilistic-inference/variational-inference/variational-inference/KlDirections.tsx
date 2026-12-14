@@ -94,8 +94,15 @@ export function KlDirections() {
         [
           lines([
             { name: 'target p', x: ZS, y: fit.pz, colour: t.tab0, area: true },
-            { name: 'q minimising KL(p ‖ q)', x: ZS, y: fit.fwdCurve, colour: t.tab1, width: 2 },
-            { name: 'q minimising KL(q ‖ p)', x: ZS, y: fit.revCurve, colour: t.tab2, width: 2, dash: 'dashed' },
+            { name: '$q$ minimising $\\mathrm{KL}(p \\,\\|\\, q)$', x: ZS, y: fit.fwdCurve, colour: t.tab1, width: 2 },
+            {
+              name: '$q$ minimising $\\mathrm{KL}(q \\,\\|\\, p)$',
+              x: ZS,
+              y: fit.revCurve,
+              colour: t.tab2,
+              width: 2,
+              dash: 'dashed',
+            },
           ]),
         ],
         { figure: fig, x: { label: 'z', limits: [-8, 8] }, y: { label: 'density', limits: yRange } },
@@ -108,7 +115,7 @@ export function KlDirections() {
       width="fill"
       height="auto"
       title="Fitting a Gaussian to two modes, in each direction of the KL divergence"
-      caption="The target is a mixture of two unit-variance Gaussians at ±d, with weight w on the right one. Minimising KL(p ‖ q) matches the mean and variance of p: q covers both modes and puts mass in the gap between them. Minimising KL(q ‖ p), the direction variational inference uses, locks onto one mode and ignores the other. Bring the modes together (small d) and the two fits agree; separate them and the reverse fit jumps to a single mode, the heavier one."
+      caption="The target (blue, shaded) is a mixture of two unit-variance Gaussians at $\pm d$, with weight $w$ on the right one. Minimising $\KL(p \,\|\, q)$ (orange) matches the mean and variance of $p$: $q$ covers both modes and puts mass in the gap between them. Minimising $\KL(q \,\|\, p)$ (green dashed), the direction variational inference uses, locks onto one mode and ignores the other. Bring the modes together (small $d$) and the two fits agree; separate them and the reverse fit jumps to a single mode, the heavier one."
       controls={
         <>
           <NumberField

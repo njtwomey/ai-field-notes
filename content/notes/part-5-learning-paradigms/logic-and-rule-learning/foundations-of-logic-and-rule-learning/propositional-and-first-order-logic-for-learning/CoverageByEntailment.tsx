@@ -117,15 +117,7 @@ export function CoverageByEntailment() {
                   : 'neither',
         },
       ]}
-      caption={
-        <>
-          Background knowledge B: {BACKGROUND.replace(/\n/g, ' ')} Pick a hypothesis H for daughter(X, Y). An example is
-          covered when B ∪ H ⊨ example, decided here by running the example as a Prolog query against B ∪ H. The column
-          on the right shows the body of H under the substitution that maps its head onto the example, with each goal
-          marked true or false in B. H is complete when it covers every positive and consistent when it covers no
-          negative.
-        </>
-      }
+      caption={`Background knowledge $B$: ${BACKGROUND.replace(/\n/g, ' ')} Pick a hypothesis $H$ for daughter(X, Y). An example is covered when $B \\cup H \\models$ example, decided here by running the example as a Prolog query against $B \\cup H$. The column on the right shows the body of $H$ under the substitution that maps its head onto the example, with each goal marked true or false in $B$. $H$ is complete when it covers every positive and consistent when it covers no negative.`}
     >
       <div className="overflow-auto">
         <Table className="text-sm">

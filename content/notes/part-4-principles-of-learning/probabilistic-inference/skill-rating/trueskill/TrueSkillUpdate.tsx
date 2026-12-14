@@ -193,7 +193,7 @@ export function TrueSkillUpdate() {
       width="fill"
       height="auto"
       title="One TrueSkill update, message by message"
-      caption="Set the two skill beliefs and the outcome, then step through the messages. The lower chart shows the performance difference $d = p_A - p_B$: its Gaussian prior (dashed), the part the outcome allows (shaded, between the grey lines at $\pm\varepsilon$ for a draw), and the Gaussian with the same mean and variance (dark). An unexpected result gives a large $v$, so large shifts in both means; the player with the larger $\sigma$ moves further."
+      caption="Set the two skill beliefs and the outcome, then step through the messages. From message step 2, the lower chart shows the performance difference $d = p_A - p_B$: its Gaussian prior (grey dashed), the part the outcome allows (shaded green, between the grey lines at $\pm\varepsilon$ for a draw), and the Gaussian with the same mean and variance (ink). An unexpected result gives a large $v$, so large shifts in both means; the player with the larger $\sigma$ moves further."
       controls={
         <>
           <NumberField

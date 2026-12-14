@@ -163,7 +163,7 @@ export function CaviNormalGamma() {
       width="fill"
       height="auto"
       title="Coordinate ascent for a Gaussian's mean and precision"
-      caption="Left: contours of the exact Normal-Gamma posterior (blue) and of the factorised approximation q(μ)q(τ) (orange) over the mean μ and precision τ; solid and dashed are one and two 'standard deviations' from each mode. Right: the ELBO after each half-update, rising to just below log p(x). Each step of the player is one sweep, updating q(τ) and then q(μ). The initial guess for E[τ] starts far off so the first sweeps are visible. At convergence q cannot tilt with the posterior, so it is narrower in μ."
+      caption="Left: contours of the exact Normal-Gamma posterior (blue) and of the factorised approximation $q(\mu)q(\tau)$ (orange) over the mean $\mu$ and precision $\tau$; solid and dashed are one and two 'standard deviations' from each mode, and the ink diamond is the true $(\mu, \tau)$. Right: the ELBO after each half-update (orange), rising to just below $\log p(x)$ (blue dashed). Each step of the player is one sweep, updating $q(\tau)$ and then $q(\mu)$. The initial guess for $\expect[\tau]$ starts far off so the first sweeps are visible. At convergence $q$ cannot tilt with the posterior, so it is narrower in $\mu$."
       playback={pb}
       controls={
         <>

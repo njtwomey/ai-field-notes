@@ -116,7 +116,7 @@ export function FoilStepper() {
         { label: 'positives left', value: `${s.uncovered.length} of ${run.problem.positives.length}` },
         { label: 'closed-world negatives', value: run.problem.negatives.length },
       ]}
-      caption="Background knowledge: the family's parent facts (arrows) and female facts (shaded). Negatives are every pair of people that is not a positive (closed world). Step through the search. At each step FOIL scores every literal that uses at least one variable of the clause; the table lists the best eight with the positive tuples p and negative tuples n after the literal, the positive tuples t it extends, and the gain, and the chosen literal is bold. In the tree, curves in the third colour are positive examples (solid when covered by the clause being grown, faded once an earlier clause covers them), and curves in the second colour are negatives the clause still covers (at most 12 drawn)."
+      caption="Background knowledge: the family's parent facts (arrows) and female facts (shaded). Negatives are every pair of people that is not a positive (closed world). Step through the search. At each step FOIL scores every literal that uses at least one variable of the clause; the table lists the best eight with the positive tuples $p$ and negative tuples $n$ after the literal, the positive tuples $t$ it extends, and the gain, and the chosen literal is bold. In the tree, green curves are positive examples (solid when covered by the clause being grown, dashed when not, faded once an earlier clause covers them), and faded orange curves are negatives the clause still covers (at most 12 drawn)."
     >
       <div className="mb-3 grid gap-2 text-left text-sm">
         <div className="font-mono">{s.currentText}</div>

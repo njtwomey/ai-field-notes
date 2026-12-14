@@ -105,7 +105,7 @@ export function EntailmentTable() {
           value: nModels === 0 ? 'KB unsatisfiable: it entails every φ' : nCounter === 0 ? 'KB ⊨ φ' : 'KB ⊭ φ',
         },
       ]}
-      caption="Switch premises in or out of the knowledge base KB and pick a query φ. Each row is one interpretation of the three atoms. Shaded rows are the models of KB, the interpretations that make every premise true. KB entails φ when φ is true in every shaded row; a shaded row with φ false is a counter-model and is marked. Removing a premise can only add models, so it can only remove entailments."
+      caption="Switch premises in or out of the knowledge base KB and pick a query $\varphi$. Each row is one interpretation of the three atoms. Shaded rows are the models of KB, the interpretations that make every premise true. KB entails $\varphi$ when $\varphi$ is true in every shaded row; a shaded row with $\varphi$ false is a counter-model and is marked. Removing a premise can only add models, so it can only remove entailments."
     >
       <div className="overflow-auto">
         <Table className="font-mono text-sm">

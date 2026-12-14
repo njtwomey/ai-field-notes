@@ -121,7 +121,7 @@ export function OnlineVsSmoothed() {
       width="fill"
       height="auto"
       title="Filtering against smoothing on five games"
-      caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass ranks A first and F last and leaves B and D tied, and C and E tied, because each update sees only the past. Step through the EP sweeps: repeated sweeps let the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Bars are μ ± σ."
+      caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass ranks A first and F last and leaves B and D tied, and C and E tied, because each update sees only the past. Raise the number of EP sweeps and the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Blue points are the online pass, orange points the EP fit, and the grey bars span $\mu \pm \sigma$."
       controls={
         <>
           <NumberField

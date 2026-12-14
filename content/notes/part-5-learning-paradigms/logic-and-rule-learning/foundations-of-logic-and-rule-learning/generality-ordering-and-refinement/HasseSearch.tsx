@@ -212,7 +212,7 @@ export function HasseSearch() {
           value: hoveredCov ? `covers ${hoveredCov.positives.length}+ ${hoveredCov.negatives.length}−` : '—',
         },
       ]}
-      caption="Each node is a conjunction of literals over three binary attributes (a means a = 1, ā means a = 0); ⊤ at the top covers every instance and ⊥ at the bottom covers none. An edge joins a hypothesis to a one-step specialisation below it. Label each of the eight instances positive, negative or unused, then step. The top-down search (first colour) starts at ⊤ and adds the literal with the best score, positives minus negatives covered, until no negative is covered. The bottom-up search (second colour) starts at ⊥ and generalises just enough to cover each positive in turn. Shaded nodes are consistent with the examples; nodes both searches visit take the third colour."
+      caption="Each node is a conjunction of literals over three binary attributes ($a$ means $a = 1$, $\bar a$ means $a = 0$); $\top$ at the top covers every instance and $\bot$ at the bottom covers none. An edge joins a hypothesis to a one-step specialisation below it. Label each of the eight instances positive, negative or unused, then step. The top-down search (blue) starts at $\top$ and adds the literal with the best score, positives minus negatives covered, until no negative is covered. The bottom-up search (orange) starts at $\bot$ and generalises just enough to cover each positive in turn. Shaded nodes are consistent with the examples; nodes both searches visit are green."
     >
       <div className="mb-3">
         <div className="grid gap-2 text-left text-sm md:grid-cols-2">

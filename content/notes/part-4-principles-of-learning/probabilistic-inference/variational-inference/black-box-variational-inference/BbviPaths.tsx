@@ -152,7 +152,7 @@ export function BbviPaths() {
       width="fill"
       height="auto"
       title="Stochastic gradient ascent on the ELBO with two gradient estimators"
-      caption="The shading is the ELBO of q = N(m, s²) for the model z ~ N(0, 1), x | z ~ N(z, 1) with x = 1.5, over the mean m and ω = log s. The optimum (diamond) is the exact posterior N(0.75, 0.5). Both paths use the same random draws and the same step size. The reparameterisation gradient follows the slope closely even with one sample; the score-function gradient wanders, and needs more samples, a baseline or a smaller step to settle. Drag the start point."
+      caption="The shading is the ELBO of $q = \Gauss(m, s^2)$ for the model $z \sim \Gauss(0, 1)$, $x \mid z \sim \Gauss(z, 1)$ with $x = 1.5$, over the mean $m$ and $\omega = \log s$. The optimum (ink diamond) is the exact posterior $\Gauss(0.75, 0.5)$. Both paths use the same random draws and the same step size. The reparameterisation gradient (green) follows the slope closely even with one sample; the score-function gradient (orange) wanders, and needs more samples, a baseline or a smaller step to settle. Drag the start point."
       controls={
         <>
           <NumberField

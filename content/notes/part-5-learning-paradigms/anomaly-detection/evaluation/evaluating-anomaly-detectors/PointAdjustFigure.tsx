@@ -81,7 +81,7 @@ export function PointAdjustFigure() {
       width="fill"
       height="auto"
       title="A random detector under point adjustment"
-      caption={`A series of ${N.toLocaleString()} points holds ${SEGMENTS} anomalous segments of L points each. The "detector" ignores the data and flags each point independently with probability p. The curves are its F1, computed from expected counts, as p varies. Point-wise, a random detector scores little. Point adjustment credits a whole segment once any point in it is flagged, so long segments hand the random detector a high F1. PA%K credits the segment only when at least K% of it is flagged. Drag the vertical line to set p.`}
+      caption={`A series of ${N.toLocaleString()} points holds ${SEGMENTS} anomalous segments of $L$ points each. The "detector" ignores the data and flags each point independently with probability $p$. The curves are its F1, computed from expected counts, as $p$ varies: point-wise (blue), point-adjusted (orange) and PA%K (green). Point-wise, a random detector scores little. Point adjustment credits a whole segment once any point in it is flagged, so long segments hand the random detector a high F1. PA%K credits the segment only when at least $K$% of it is flagged. Drag the vertical line to set $p$.`}
       controls={
         <>
           <NumberField

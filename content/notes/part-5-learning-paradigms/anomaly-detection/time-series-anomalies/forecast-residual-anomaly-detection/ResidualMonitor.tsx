@@ -186,7 +186,7 @@ export function ResidualMonitor() {
       width="fill"
       height="auto"
       title="Forecast-residual detection on a seasonal series"
-      caption={`Hourly readings with a daily cycle. A Holt–Winters model ETS(A, N, A) is fitted by maximum likelihood to the first ${TRAIN / 24} days (left of the dashed line) and then forecasts each hour from the hours before it. Drag the spike and the contextual anomaly (a value normal at another hour) in the top panel, and the threshold τ in the bottom one. Without protection, the spike enters the level, so the forecasts after it are too high and the next residuals are negative: the echo. With protection, a flagged value is replaced by its forecast; the echo vanishes, but after a level shift the model adapts only through values that happen to pass the test, so the alarms run on.`}
+      caption={`Hourly readings with a daily cycle. A Holt–Winters model ETS(A, N, A) is fitted by maximum likelihood to the first ${TRAIN / 24} days (left of the grey dashed line) and then forecasts each hour from the hours before it. Drag the spike and the contextual anomaly (a value normal at another hour) in the top panel, and the threshold $\\tau$ in the bottom one. Without protection, the spike enters the level, so the forecasts after it are too high and the next residuals are negative: the echo. With protection, a flagged value is replaced by its forecast; the echo vanishes, but after a level shift the model adapts only through values that happen to pass the test, so the alarms run on.`}
       controls={
         <>
           <Toggle label="spike" value={spike} onChange={(v) => set({ spike: v })} />

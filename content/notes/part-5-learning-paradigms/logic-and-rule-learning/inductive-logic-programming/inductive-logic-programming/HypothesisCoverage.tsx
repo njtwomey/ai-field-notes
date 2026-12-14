@@ -160,7 +160,7 @@ export function HypothesisCoverage() {
         { label: 'negatives covered', value: `${n} of ${task.negatives.length}` },
         { label: 'selected H is', value: verdict },
       ]}
-      caption="Background knowledge B: the parent facts drawn as arrows from parent to child, and female facts (shaded people). Pick a target relation, then click a row of the table to choose a hypothesis H. A cell is ✓ when B ∪ H entails the example, decided by running it as a Prolog query. In the tree, a solid curve in the third colour is a positive example H covers and a dashed one a positive it misses; a curve in the second colour is a negative example H wrongly covers. A complete and consistent row covers every positive and no negative."
+      caption="Background knowledge $B$: the parent facts drawn as arrows from parent to child, and female facts (shaded people). Pick a target relation, then click a row of the table to choose a hypothesis $H$. A cell is ✓ when $B \cup H$ entails the example, decided by running it as a Prolog query. In the tree, a solid green curve is a positive example $H$ covers and a dashed one a positive it misses; an orange curve is a negative example $H$ wrongly covers. A complete and consistent row covers every positive and no negative."
     >
       <div className="grid gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="min-h-56">

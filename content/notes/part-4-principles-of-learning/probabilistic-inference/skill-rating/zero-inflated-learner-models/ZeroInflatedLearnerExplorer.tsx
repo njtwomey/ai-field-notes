@@ -105,7 +105,9 @@ export function ZeroInflatedLearnerExplorer() {
         const fitAbility = Array.from(r.fit.ability)
         const lo = Math.min(...truthAbility, ...fitAbility)
         const hi = Math.max(...truthAbility, ...fitAbility)
-        layers.push(lines([{ name: 'θ̂ = θ', x: [lo, hi], y: [lo, hi], colour: tk.fg, dash: 'dashed' }]))
+        layers.push(
+          lines([{ name: '$\\hat\\theta = \\theta$', x: [lo, hi], y: [lo, hi], colour: tk.fg, dash: 'dashed' }]),
+        )
         const sets = COUNTS.flatMap((name, g) => {
           const js = counts.flatMap((c, p) => (c === g ? [p] : []))
           return js.length
@@ -249,7 +251,7 @@ export function ZeroInflatedLearnerExplorer() {
           ? [{ label: job.stageName ?? 'fitting', value: `${Math.round(100 * job.progress)}%` }]
           : []),
       ]}
-      caption="Simulated students with abilities θ ~ N(0, 1) and neurodivergent conditions attempt items with varying formats. Standard IRT underestimates students facing unsuitable formats (points shifted below diagonal). IRT-ZILM separates structural zeros caused by delivery from ability-related errors, restoring calibration and closing the equity gap."
+      caption="Simulated students with abilities $\theta \sim \Gauss(0, 1)$, some with one or more neurodivergent conditions, answer items in several formats; an unsuitable format produces a zero at rate $r$. Top: estimated against true ability for the chosen baseline model (left) and for IRT-ZILM (right), coloured by the number of conditions; the ink dashed line is $\hat\theta = \theta$. The baseline places students who meet unsuitable formats below the diagonal. Bottom left: mean bias $\hat\theta - \theta$ per condition group for IRT, linear KTM and IRT-ZILM. Bottom right: IRT-ZILM's posterior probability that each zero is structural, coloured by whether it was. IRT-ZILM separates structural zeros caused by the format from errors caused by low ability, which reduces the bias."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildBaseline} />

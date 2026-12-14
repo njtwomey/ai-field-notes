@@ -184,7 +184,7 @@ export function InventionCompare() {
           value: invented.length ? invented.map(([a, b]) => `${a}→${b}`).join(', ') : 'none invented',
         },
       ]}
-      caption="Metagol with the metarules ident P(A, B) ← Q(A, B) and chain P(A, B) ← Q(A, C), R(C, B), on the family extended by Hal (son of Gus) and Ivy (daughter of Hal). Left: the program found when no predicate may be invented; right: the program found when one may. Iterative deepening returns a program with the fewest clauses either way. Pick a target and the clause bound. In the tree, the pairs of which the invented predicate inv1 holds are drawn in the third colour: the parent arrows themselves when inv1 is parent, curves when it is grandparent."
+      caption="Metagol with the metarules ident P(A, B) ← Q(A, B) and chain P(A, B) ← Q(A, C), R(C, B), on the family extended by Hal (son of Gus) and Ivy (daughter of Hal). Left: the program found when no predicate may be invented; right: the program found when one may. Iterative deepening returns a program with the fewest clauses either way. Pick a target and the clause bound. In the tree, the pairs of which the invented predicate inv1 holds are drawn in green: the parent arrows themselves when inv1 is parent, curves when it is grandparent."
     >
       <div className="grid gap-3 md:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
         <div className="min-h-64">

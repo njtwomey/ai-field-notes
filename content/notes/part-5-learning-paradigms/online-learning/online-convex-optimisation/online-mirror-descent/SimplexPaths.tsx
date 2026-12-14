@@ -153,7 +153,7 @@ export function SimplexPaths() {
           ? [
               lines([
                 {
-                  name: 'gradient descent, η = √2/√(NT)',
+                  name: 'gradient descent, $\\eta = \\sqrt{2/(NT)}$',
                   x: sweep.experts,
                   y: sweep.ogd,
                   colour: learnerColour(t, 'ogd'),
@@ -161,7 +161,7 @@ export function SimplexPaths() {
                   opacity: op,
                 },
                 {
-                  name: 'exponentiated gradient, η = √(8 ln N/T)',
+                  name: 'exponentiated gradient, $\\eta = \\sqrt{8 \\ln N / T}$',
                   x: sweep.experts,
                   y: sweep.eg,
                   colour: learnerColour(t, 'eg'),
@@ -188,11 +188,11 @@ export function SimplexPaths() {
       width="fill"
       height="auto"
       title="Two geometries on the simplex"
-      caption="Expert losses in {0, 1}: the best expert has mean loss 0.5 − gap, the others 0.5. Top left: the plays of online gradient descent with Euclidean projection (blue) and of exponentiated gradient, mirror descent with the negative entropy (pink), from the centre of the simplex, both with step η. Euclidean steps move by the same amount in every direction and are cut by the projection at the edges; multiplicative steps shrink a weight in proportion to its size, so the entropic path bends into the winning vertex. Top right: regret against the best expert so far. Bottom: regret after T rounds as the number of experts N grows, each learner with the step its worst-case bound picks. The Euclidean bound has G = √N and its step shrinks as 1/√N; the entropic bound pays ln N."
+      caption="Expert losses in $\{0, 1\}$: the best expert has mean loss $0.5 - \text{gap}$, the others 0.5. Top left: the plays of online gradient descent with Euclidean projection (blue) and of exponentiated gradient, mirror descent with the negative entropy (pink), from the centre of the simplex, both with step $\eta$. Euclidean steps move by the same amount in every direction and are cut by the projection at the edges; multiplicative steps shrink a weight in proportion to its size, so the entropic path bends into the winning vertex. Top right: regret against the best expert so far. Bottom: regret after $T$ rounds as the number of experts $N$ grows, each learner with the step its worst-case bound picks. The Euclidean bound has $G = \sqrt{N}$ and its step shrinks as $1/\sqrt{N}$; the entropic bound pays $\ln N$."
       controls={
         <>
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.003}
@@ -201,7 +201,7 @@ export function SimplexPaths() {
             ladder={[0.03, 0.1, 0.3, 1]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={50}

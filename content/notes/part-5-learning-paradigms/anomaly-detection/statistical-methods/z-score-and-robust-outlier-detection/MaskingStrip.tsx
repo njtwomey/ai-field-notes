@@ -93,7 +93,7 @@ export function MaskingStrip() {
                 x: [X_RANGE[0] + 0.2, X_RANGE[0] + 0.2, X_RANGE[0] + 0.2],
                 y: [LANE.classical + 0.35, LANE.data + 0.35, LANE.robust + 0.35],
                 symbol: 'none',
-                labels: ['classical: mean ± t·s', 'data (drag the red points)', 'robust: median ± t·1.4826·MAD'],
+                labels: ['classical: mean ± t·s', 'data (drag the amber points)', 'robust: median ± t·1.4826·MAD'],
                 labelPosition: 'right' as const,
               },
             ].filter((p) => p.x.length > 0),
@@ -121,7 +121,7 @@ export function MaskingStrip() {
       width="fill"
       height="auto"
       title="Outliers stretch the mean and SD, not the median and MAD"
-      caption={`Ten clean measurements near 10 (grey) and ${second ? 'two outliers' : 'one outlier'} (red). Upper lane: the classical interval mean ± t·s; lower lane: the robust interval median ± t·1.4826·MAD. Ink diamonds mark the values each rule flags. Drag the outliers to the right: the mean follows them, s grows with them, and their z-scores stall below the ceiling (n − 1)/√n = ${formatNumber(zCeiling(n))}, while the robust interval does not move.`}
+      caption={`Ten clean measurements near 10 (grey) and ${second ? 'two outliers' : 'one outlier'} (amber). Upper lane: the classical interval (orange), the mean $\\pm\\, t s$; lower lane: the robust interval (blue), the median $\\pm\\, 1.4826\\, t \\cdot \\mathrm{MAD}$. Ink diamonds mark the values each rule flags. Drag the outliers to the right: the mean follows them, $s$ grows with them, and their z-scores stall below the ceiling $(n - 1)/\\sqrt{n}$ = ${formatNumber(zCeiling(n))}, while the robust interval does not move.`}
       controls={
         <>
           <NumberField

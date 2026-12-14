@@ -98,7 +98,7 @@ export function IsolationForestFigure() {
       width="fill"
       height="auto"
       title="Isolation forest scores"
-      caption="Left: the anomaly score s(x) = 2^(−E[h(x)]/c(ψ)) of a new point at each place; darker is more anomalous. Right: the cuts of the first tree, grown on its own random subsample of ψ of the 292 points and stopped at depth ⌈log₂ ψ⌉. Points in sparse regions sit in large cells that few cuts reach. Drag the probe to read its mean path length. One tree gives a blocky, noisy score; averaging a hundred smooths it. Lowering ψ to 32 changes the map little."
+      caption="Left: the anomaly score $s(x) = 2^{-\expect[h(x)]/c(\psi)}$ of a new point at each place; darker is more anomalous. Right: the cuts of the first tree, grown on its own random subsample of $\psi$ of the 292 points and stopped at depth $\lceil \log_2 \psi \rceil$. Points in sparse regions sit in large cells that few cuts reach. Drag the probe to read its mean path length. One tree gives a blocky, noisy score; averaging a hundred smooths it. Lowering $\psi$ to 32 changes the map little."
       controls={
         <>
           <NumberField

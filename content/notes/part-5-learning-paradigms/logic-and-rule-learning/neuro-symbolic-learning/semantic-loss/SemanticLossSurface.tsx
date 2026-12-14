@@ -96,10 +96,10 @@ export function SemanticLossSurface() {
       return cartesian(
         [
           lines([
-            { name: 'p₁', x, y: path.p.map((q) => q[0] ?? 0), colour: t.tab0, width: 2 },
-            { name: 'p₂', x, y: path.p.map((q) => q[1] ?? 0), colour: t.tab1, width: 2 },
-            { name: 'p₃', x, y: path.p.map((q) => q[2] ?? 0), colour: t.tab2, width: 2 },
-            { name: 'P(exactly one)', x, y: path.count, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: '$p_1$', x, y: path.p.map((q) => q[0] ?? 0), colour: t.tab0, width: 2 },
+            { name: '$p_2$', x, y: path.p.map((q) => q[1] ?? 0), colour: t.tab1, width: 2 },
+            { name: '$p_3$', x, y: path.p.map((q) => q[2] ?? 0), colour: t.tab2, width: 2 },
+            { name: '$P$(exactly one)', x, y: path.count, colour: t.fg, width: 2, dash: 'dashed' },
           ]),
         ],
         {
@@ -119,7 +119,7 @@ export function SemanticLossSurface() {
       width="fill"
       height="auto"
       title="Semantic loss against fuzzy relaxations and entropy"
-      caption={`Three sigmoid outputs p₁, p₂, p₃ under the constraint that exactly one is true. The semantic loss is −log of the probability that independent draws from the outputs satisfy the constraint. The fuzzy losses are −log of the constraint's product-t-norm truth value, written in conjunctive normal form (at least one, and no two) or in disjunctive normal form (one of three exclusive cases); the two formulas are equivalent and the losses are not. Entropy is the sum of the three binary entropies, the loss of entropy minimisation. Top: the chosen loss over p₁ and p₂ with p₃ held at its start value, with contours. Drag the circle to move the start (p₁, p₂); p₃'s start is a field. The ink path is gradient descent on the three logits, projected onto (p₁, p₂), and the diamond is where it ends. Bottom: the three probabilities along the descent, and the probability of satisfying the constraint (dashed). The three logical losses end at a one-hot output; entropy makes every output confident, so from most starts it ends at all false or at two true, violating the constraint.`}
+      caption={`Three sigmoid outputs $p_1, p_2, p_3$ under the constraint that exactly one is true. The semantic loss is $-\\log$ of the probability that independent draws from the outputs satisfy the constraint. The fuzzy losses are $-\\log$ of the constraint's product-t-norm truth value, written in conjunctive normal form (at least one, and no two) or in disjunctive normal form (one of three exclusive cases); the two formulas are equivalent and the losses are not. Entropy is the sum of the three binary entropies, the loss of entropy minimisation. Top: the chosen loss over $p_1$ and $p_2$ with $p_3$ held at its start value, with contours. Drag the circle to move the start $(p_1, p_2)$; the start of $p_3$ is a field. The ink path is gradient descent on the three logits, projected onto $(p_1, p_2)$, and the ink diamond is where it ends. Bottom: the three probabilities along the descent ($p_1$ blue, $p_2$ orange, $p_3$ green), and the probability of satisfying the constraint (ink dashed). The three logical losses end at a one-hot output; entropy makes every output confident, so from most starts it ends at all false or at two true, violating the constraint.`}
       controls={
         <>
           <Choice label="loss" value={loss} options={LOSSES} onChange={(v) => set({ loss: v })} width="auto" />

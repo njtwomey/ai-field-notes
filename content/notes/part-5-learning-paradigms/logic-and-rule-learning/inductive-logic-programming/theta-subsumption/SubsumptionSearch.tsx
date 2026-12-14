@@ -147,7 +147,7 @@ export function SubsumptionSearch() {
           value: `${verdict} (${last} steps; engine agrees: ${run.engine === (run.steps[last].event === 'subsumes') ? 'yes' : 'no'})`,
         },
       ]}
-      caption="C is on the left and D on the right, heads first. Pick a pair and step through the search. Each step tries to map the current literal of C (outlined) onto the next literal of D with the same predicate, binding C's variables by one-way matching; D's variables are renamed apart and act as constants. A solid arrow is a literal already mapped; a dashed arrow is the attempt of this step. When a literal of C has no target left, the search undoes the previous choice and tries that literal's next target."
+      caption="Clause $C$ is on the left and clause $D$ on the right, heads first. Pick a pair and step through the search. Each step tries to map the current literal of $C$ (outlined) onto the next literal of $D$ with the same predicate, binding the variables of $C$ by one-way matching; the variables of $D$ are renamed apart and act as constants. A solid blue arrow is a literal already mapped; a dashed orange arrow is the attempt of this step. When a literal of $C$ has no target left, the search undoes the previous choice and tries that literal's next target."
     >
       <div className="mb-3 text-left font-prose text-[15px] leading-snug">{s.note}</div>
       <Diagram spec={spec} ariaLabel="Literals of C mapped onto literals of D by the substitution found so far" />

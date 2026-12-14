@@ -151,9 +151,13 @@ export function TailFit() {
       title="A generalised Pareto tail fitted above a threshold"
       caption={
         <>
-          {`${n.toLocaleString('en-GB')} draws from a ${TAIL_SOURCES[source].label}. Left: the largest 10% of the sample as exceedance probabilities on a log scale (grey), the true tail (dashed), a Gaussian fitted to the whole sample (orange) and the generalised Pareto distribution fitted by maximum likelihood to the excesses over the threshold t (blue). `}
+          {`${n.toLocaleString('en-GB')} draws from a ${TAIL_SOURCES[source].label}. Left: the largest 10% of the sample as exceedance probabilities on a log scale (grey), the true tail (ink dashed), a Gaussian fitted to the whole sample (orange) and the generalised Pareto distribution fitted by maximum likelihood to the excesses over the threshold `}
+          <Tex>{'t'}</Tex>
+          {` (blue). `}
           The ink diamond is <Tex>{'z_q'}</Tex>
-          {`, the score the fit says is exceeded with probability q. Right: the mean excess above each threshold with a 95% band; it is close to linear where the generalised Pareto approximation holds. Drag the threshold in either panel.`}
+          {`, the score the fit says is exceeded with probability `}
+          <Tex>{'q'}</Tex>
+          {`. Right: the mean excess above each threshold with a 95% band; it is close to linear where the generalised Pareto approximation holds. Drag the threshold in either panel.`}
         </>
       }
       controls={

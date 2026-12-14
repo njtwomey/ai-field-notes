@@ -37,20 +37,20 @@ export function SubspaceSplit() {
         [
           lines([
             { name: 'first principal axis', ...split.axis, colour: t.muted, width: 1 },
-            { name: 'T² and Q both pass', ...split.box, colour: t.fg, width: 2 },
-            { name: 'd² passes', ...split.ellipse, colour: t.fg, width: 1.5, dash: 'dashed' },
+            { name: '$T^2$ and $Q$ both pass', ...split.box, colour: t.fg, width: 2 },
+            { name: '$d^2$ passes', ...split.ellipse, colour: t.fg, width: 1.5, dash: 'dashed' },
             {
-              name: 'score along v₁ (T²)',
+              name: 'score along $v_1$ ($T^2$)',
               x: [split.mean[0], at.hat[0]],
               y: [split.mean[1], at.hat[1]],
               colour: t.tab0,
               width: 3,
             },
-            { name: 'residual (Q)', x: [at.hat[0], px], y: [at.hat[1], py], colour: t.tab1, width: 3 },
+            { name: 'residual ($Q$)', x: [at.hat[0], px], y: [at.hat[1], py], colour: t.tab1, width: 3 },
           ]),
           points([
             { name: 'normal data', x: x.map((r) => r[0]), y: x.map((r) => r[1]), colour: t.muted, size: 5 },
-            { name: 'reconstruction x̂', x: [at.hat[0]], y: [at.hat[1]], colour: t.tab0, size: 9 },
+            { name: 'reconstruction $\\hat{x}$', x: [at.hat[0]], y: [at.hat[1]], colour: t.tab0, size: 9 },
           ]),
         ],
         { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: LIMITS }, y: { label: 'x₂', limits: LIMITS } },
@@ -63,7 +63,7 @@ export function SubspaceSplit() {
       width="fill"
       height="auto"
       title="One point, two statistics"
-      caption={`${N} normal points (grey) from a Gaussian with variance 4 along the diagonal and 0.25 across it. PCA keeps the first component (grey axis). Drag the test point: its score along the axis (blue) gives T², and its residual to the reconstruction x̂ (orange) gives Q. The solid rectangle is where both pass at false-alarm rate α, with the F limit on T² and Box's limit on Q; the dashed ellipse is where the squared Mahalanobis distance d² passes the χ²₂ limit at the same α. A point just across the diagonal, such as (1, −1), leaves the rectangle through its long side while staying inside the ellipse.`}
+      caption={`${N} normal points (grey) from a Gaussian with variance 4 along the diagonal and 0.25 across it. PCA keeps the first component (grey axis). Drag the test point: its score along the axis (blue) gives $T^2$, and its residual to the reconstruction $\\hat{x}$ (orange) gives $Q$. The solid ink rectangle is where both pass at false-alarm rate $\\alpha$, with the F limit on $T^2$ and Box's limit on $Q$; the ink dashed ellipse is where the squared Mahalanobis distance $d^2$ passes the $\\chi^2_2$ limit at the same $\\alpha$. A point just across the diagonal, such as (1, −1), leaves the rectangle through its long side while staying inside the ellipse.`}
       controls={
         <>
           <NumberField
