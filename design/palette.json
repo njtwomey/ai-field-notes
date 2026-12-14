@@ -21,7 +21,7 @@
   ],
   "diverging": {
     "negative": ["#0d366b", "#1c5cab", "#3987e5", "#86b6ef", "#cde2fb"],
-    "midpoint": { "light": "#f0efec", "dark": "#383835" },
+    "midpoint": { "light": "#f0efec", "dark": "#f0efec" },
     "positive": ["#fbd5d2", "#f09b98", "#e34948", "#b3302f", "#7a1f1e"]
   },
   "chrome": {
