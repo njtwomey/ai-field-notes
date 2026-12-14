@@ -36,7 +36,7 @@ export function CausalCounting() {
         [
           lines([
             ...r.normSquared.map((y) => ({
-              name: 'random embeddings: squared length of the average, over d',
+              name: 'random embeddings: squared length of the average, over $d$',
               x: r.positions,
               y,
               colour: t.tab0,
@@ -44,7 +44,7 @@ export function CausalCounting() {
               opacity: 0.35,
             })),
             {
-              name: 'expected value 1/t',
+              name: 'expected value $1/t$',
               x: r.positions,
               y: r.positions.map((p) => 1 / p),
               colour: t.muted,
@@ -56,7 +56,7 @@ export function CausalCounting() {
         {
           figure: fig,
           title: 'what the head writes at position t',
-          x: { label: 'position t', scale: 'log', limits: xLimits },
+          x: { label: 'position $t$', scale: 'log', limits: xLimits },
           y: { label: 'head output', scale: 'log', limits: [0.3 / n, 3] },
         },
       ),
@@ -89,7 +89,7 @@ export function CausalCounting() {
         {
           figure: fig,
           title: 'position read back',
-          x: { label: 'position t', scale: 'log', limits: xLimits },
+          x: { label: 'position $t$', scale: 'log', limits: xLimits },
           y: { label: 'estimated position', scale: 'log', limits: [0.3, 3 * n] },
         },
       ),
@@ -104,12 +104,12 @@ export function CausalCounting() {
       height="auto"
       title="Counting with a causal mask"
       purpose="See how a causal attention head with no positional encoding produces a signal that depends on position, and how well position can be read back from it."
-      caption={`One attention head with a zero query projection gives every visible key the same score. With the causal mask, query t averages the values of the first t tokens; without it, every query averages all ${n}. Thick line: the value is a feature that is 1 on a start token and 0 elsewhere, so the head writes exactly 1/t, and 1 over the output recovers t. Thin lines: ${values.draws} sequences of random embeddings drawn from N(0, I) in ${values.width} dimensions, with no start token. The squared length of the average, divided by d, scatters around 1/t, so the position read from it is right on average with a relative error of about √(2/d) at every t. Turn the mask off and both signals are flat: every position looks the same.`}
+      caption={`One attention head with a zero query projection gives every visible key the same score. With the causal mask, query $t$ averages the values of the first $t$ tokens; without it, every query averages all ${n}. Thick line: the value is a feature that is 1 on a start token and 0 elsewhere, so the head writes exactly $1/t$, and 1 over the output recovers $t$. Thin lines: ${values.draws} sequences of random embeddings drawn from $\\mathcal{N}(0, I)$ in ${values.width} dimensions, with no start token. The squared length of the average, divided by $d$, scatters around $1/t$, so the position read from it is right on average with a relative error of about $\\sqrt{2/d}$ at every $t$. Turn the mask off and both signals are flat: every position looks the same.`}
       controls={
         <>
           <Toggle label="causal mask" value={values.causal} onChange={(v) => set({ causal: v })} />
           <NumberField
-            label="sequence length n"
+            label="sequence length $n$"
             value={values.length}
             onChange={(v) => set({ length: v })}
             min={4}
@@ -119,7 +119,7 @@ export function CausalCounting() {
             ladder={[16, 64, 256]}
           />
           <NumberField
-            label="embedding width d"
+            label="embedding width $d$"
             value={values.width}
             onChange={(v) => set({ width: v })}
             min={2}
@@ -157,7 +157,7 @@ export function CausalCounting() {
           label: `relative spread of the norm estimate at t = ${n}`,
           value: r.estimate.length > 1 ? pct(spread(last)) : '—',
         },
-        { label: 'theory √(2/d)', value: pct(Math.sqrt(2 / values.width)) },
+        { label: 'theory $\\sqrt{2/d}$', value: pct(Math.sqrt(2 / values.width)) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

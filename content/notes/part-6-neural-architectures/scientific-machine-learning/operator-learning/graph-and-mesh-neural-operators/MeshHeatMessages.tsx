@@ -93,7 +93,7 @@ export function MeshHeatMessages() {
         </div>
       }
       readouts={[
-        { label: 'time t', value: t.toFixed(2) },
+        { label: 'time $t$', value: t.toFixed(2) },
         {
           label: 'largest error at the nodes, geometric weights',
           value: worst(runs.geometric.states[frame]).toFixed(3),

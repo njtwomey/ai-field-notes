@@ -53,7 +53,7 @@ export function NormScale() {
         {
           figure: fig,
           x: { label: 'block', limits: xRange },
-          y: { label: 'share of sublayer input along 1', limits: [0, 1] },
+          y: { label: 'share of sublayer input along $\\mathbf{1}$', limits: [0, 1] },
         },
       ),
     [layers, profiles, xRange, tk],
@@ -66,11 +66,11 @@ export function NormScale() {
       height="auto"
       title="Activation scale through depth, LayerNorm against RMSNorm"
       purpose="Change the depth and the common offset of the input embeddings to compare how the residual stream grows and what each normalisation passes to the next sublayer."
-      caption={`A pre-norm stack of L residual blocks at initialisation, each a ReLU feed-forward branch of width ${D} → ${H} → ${D}, run on ${T} tokens whose embeddings are standard normal plus a common offset μ in every coordinate; averaged over ${SEEDS} random draws. Left: the residual stream grows with depth at the same rate in both models, and both normalisations hand the sublayer an input of RMS 1. Right: the share of the sublayer input's squared norm that lies along the all-ones direction, d·mean²/‖u‖². LayerNorm removes it. RMSNorm passes it on: at block 1 it is about μ²/(1 + μ²), and it shrinks with depth because the branches add new directions while the offset stays fixed.`}
+      caption={`A pre-norm stack of $L$ residual blocks at initialisation, each a ReLU feed-forward branch of width ${D} → ${H} → ${D}, run on ${T} tokens whose embeddings are standard normal plus a common offset $\\mu$ in every coordinate; averaged over ${SEEDS} random draws. Left: the residual stream grows with depth at the same rate in both models, and both normalisations hand the sublayer an input of RMS 1. Right: the share of the sublayer input's squared norm that lies along the all-ones direction, $d \\cdot \\mathrm{mean}(\\mathbf{u})^2 / \\lVert \\mathbf{u} \\rVert^2$ for an input $\\mathbf{u}$ of width $d$. LayerNorm removes it. RMSNorm passes it on: at block 1 it is about $\\mu^2/(1 + \\mu^2)$, and it shrinks with depth because the branches add new directions while the offset stays fixed.`}
       controls={
         <>
           <NumberField
-            label="depth L"
+            label="depth $L$"
             value={values.depth}
             onChange={(v) => set({ depth: v })}
             min={2}
@@ -80,7 +80,7 @@ export function NormScale() {
             ladder={[6, 12, 24, 48]}
           />
           <NumberField
-            label="embedding offset μ"
+            label="embedding offset $\mu$"
             value={values.offset}
             onChange={(v) => set({ offset: v })}
             min={0}
@@ -90,10 +90,10 @@ export function NormScale() {
         </>
       }
       readouts={[
-        { label: 'stream RMS at block L, LayerNorm', value: formatNumber(profiles.layer.stream[L - 1] ?? 0) },
-        { label: 'stream RMS at block L, RMSNorm', value: formatNumber(profiles.rms.stream[L - 1] ?? 0) },
-        { label: 'share along 1 at block 1, RMSNorm', value: formatNumber(profiles.rms.meanShare[0] ?? 0) },
-        { label: 'μ² / (1 + μ²)', value: formatNumber(mu2 / (1 + mu2)) },
+        { label: 'stream RMS at block $L$, LayerNorm', value: formatNumber(profiles.layer.stream[L - 1] ?? 0) },
+        { label: 'stream RMS at block $L$, RMSNorm', value: formatNumber(profiles.rms.stream[L - 1] ?? 0) },
+        { label: 'share along $\\mathbf{1}$ at block 1, RMSNorm', value: formatNumber(profiles.rms.meanShare[0] ?? 0) },
+        { label: '$\\mu^2 / (1 + \\mu^2)$', value: formatNumber(mu2 / (1 + mu2)) },
       ]}
     >
       <div className="grid gap-4 lg:grid-cols-2">

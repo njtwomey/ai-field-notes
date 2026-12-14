@@ -154,7 +154,7 @@ export function LensMap() {
       }
       readouts={[
         { label: 'held-out loss (nats)', value: fmt(result?.loss) },
-        { label: 'floor: ln 5 over 11 positions', value: fmt(result?.floor) },
+        { label: 'floor: $\\ln 5$ over 11 positions', value: fmt(result?.floor) },
         ...DEPTHS.slice(0, -1).map((l) => ({
           label: `KL at ${DEPTH_LABELS[l]}, logit / tuned`,
           value: result ? `${fmt(result.divergence.logit[l])} / ${fmt(result.divergence.tuned[l])}` : '…',

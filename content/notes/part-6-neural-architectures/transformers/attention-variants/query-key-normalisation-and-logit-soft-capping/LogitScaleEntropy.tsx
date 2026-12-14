@@ -11,7 +11,7 @@ const SIGMAS = LOG_S.map((l) => 10 ** l)
 const RANKS = Array.from({ length: KEYS }, (_, i) => i + 1)
 const MAX_ENTROPY = Math.log(KEYS)
 const X_AXIS = {
-  label: 'weight scale σ (log scale); logits grow as σ²',
+  label: 'weight scale $\\sigma$ (log scale); logits grow as $\\sigma^2$',
   limits: [-1, 1.3] as [number, number],
   ticks: { interval: 1 },
   format: (v: number) => formatNumber(10 ** v),
@@ -28,8 +28,8 @@ export function LogitScaleEntropy() {
   const variants: { key: LogitVariant; name: string; colour: string }[] = useMemo(
     () => [
       { key: 'plain', name: 'plain softmax', colour: t.tab3 },
-      { key: 'capped', name: `soft-capped at c = ${formatNumber(cap)}`, colour: t.tab0 },
-      { key: 'normed', name: `QK-normalised, gain g = ${formatNumber(gain)}`, colour: t.tab2 },
+      { key: 'capped', name: `soft-capped at $c$ = ${formatNumber(cap)}`, colour: t.tab0 },
+      { key: 'normed', name: `QK-normalised, gain $g$ = ${formatNumber(gain)}`, colour: t.tab2 },
     ],
     [cap, gain, t],
   )
@@ -52,7 +52,7 @@ export function LogitScaleEntropy() {
         [
           lines([
             {
-              name: `uniform over ${KEYS} keys: log ${KEYS}`,
+              name: `uniform over ${KEYS} keys: $\\log ${KEYS}$`,
               x: LOG_S,
               y: LOG_S.map(() => MAX_ENTROPY),
               colour: t.muted,
@@ -62,7 +62,7 @@ export function LogitScaleEntropy() {
           ]),
           points([
             {
-              name: 'at σ',
+              name: 'at $\\sigma$',
               x: variants.map(() => values.logSigma),
               y: at,
               colour: t.fg,
@@ -87,7 +87,7 @@ export function LogitScaleEntropy() {
         [lines(variants.map((v, i) => ({ name: v.name, x: RANKS, y: sorted[i] ?? [], colour: v.colour, width: 2 })))],
         {
           figure: fig,
-          title: `one query's weights at σ = ${formatNumber(sigma, { digits: 3 })}`,
+          title: `one query's weights at $\\sigma$ = ${formatNumber(sigma, { digits: 3 })}`,
           legend: false,
           x: { label: 'key, by rank of its weight', limits: [1, 24] },
           y: { label: 'attention weight', limits: [0, 1] },
@@ -102,11 +102,11 @@ export function LogitScaleEntropy() {
       height="auto"
       title="Logit scale against attention entropy"
       purpose="Drag the weight scale to see plain attention collapse onto one key as the logits grow, soft-capping stop the collapse, and QK normalisation remove the dependence on scale."
-      caption={`Sixty-four random queries and keys of width ${WIDTH}, all multiplied by σ, as when the query and key weights grow during training, so every logit grows as σ². Left: the mean entropy of the attention rows; log ${KEYS} = ${formatNumber(MAX_ENTROPY, { digits: 3 })} nats is uniform attention and 0 is one-hot. Plain softmax collapses towards one-hot as σ grows. Soft-capping with c·tanh(s/c) follows plain softmax while the logits are small against c, then turns back up: every large logit is squashed towards c, so the top keys tie and share the weight. QK normalisation divides each query and key by its root mean square, so σ cancels and the entropy is set by the gain g alone. Right: one query's weights in decreasing order at the chosen σ. Drag the vertical line to change σ.`}
+      caption={`Sixty-four random queries and keys of width ${WIDTH}, all multiplied by $\\sigma$, as when the query and key weights grow during training, so every logit grows as $\\sigma^2$. Left: the mean entropy of the attention rows; $\\log ${KEYS}$ = ${formatNumber(MAX_ENTROPY, { digits: 3 })} nats is uniform attention and 0 is one-hot. Plain softmax collapses towards one-hot as $\\sigma$ grows. Soft-capping replaces each logit $s$ by $c \\tanh(s/c)$; it follows plain softmax while the logits are small against $c$, then turns back up: every large logit is squashed towards $c$, so the top keys tie and share the weight. QK normalisation divides each query and key by its root mean square, so $\\sigma$ cancels and the entropy is set by the gain $g$ alone. Right: one query's weights in decreasing order at the chosen $\\sigma$. Drag the vertical line to change $\\sigma$.`}
       controls={
         <>
           <NumberField
-            label="weight scale σ"
+            label="weight scale $\sigma$"
             value={Number(sigma.toFixed(3))}
             onChange={(v) => set({ logSigma: Math.log10(Math.min(20, Math.max(0.1, v))) })}
             min={0.1}
@@ -115,7 +115,7 @@ export function LogitScaleEntropy() {
             ladder={[0.3, 1, 3, 10]}
           />
           <NumberField
-            label="soft cap c"
+            label="soft cap $c$"
             value={values.cap}
             onChange={(v) => set({ cap: v })}
             min={0.5}
@@ -124,7 +124,7 @@ export function LogitScaleEntropy() {
             ladder={[5, 20, 50]}
           />
           <NumberField
-            label="QK-norm gain g"
+            label="QK-norm gain $g$"
             value={values.gain}
             onChange={(v) => set({ gain: v })}
             min={0.1}

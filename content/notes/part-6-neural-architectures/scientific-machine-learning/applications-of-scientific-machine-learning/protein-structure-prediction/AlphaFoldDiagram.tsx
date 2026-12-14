@@ -143,7 +143,7 @@ export function EvoformerBlock() {
       height="auto"
       exportFormats={[]}
       title="One Evoformer block"
-      caption="The MSA track (top) attends along each aligned sequence, with attention logits biased by the pair representation, then along each column of the alignment, then applies a per-position network. The outer product mean turns pairs of MSA columns into an update of the pair representation, the route by which co-varying columns signal residues in contact. The pair track (bottom) updates the edge between residues i and j from the edges i–k and j–k of every third residue k, twice by multiplication and twice by attention, so that the pair features can become consistent with distances in three dimensions. Every operation adds its output to its input."
+      caption="The MSA track (top) attends along each aligned sequence, with attention logits biased by the pair representation, then along each column of the alignment, then applies a per-position network. The outer product mean turns pairs of MSA columns into an update of the pair representation, the route by which co-varying columns signal residues in contact. The pair track (bottom) updates the edge between residues $i$ and $j$ from the edges $i$–$k$ and $j$–$k$ of every third residue $k$, twice by multiplication and twice by attention, so that the pair features can become consistent with distances in three dimensions. Every operation adds its output to its input."
     >
       <Diagram
         spec={evoformer}

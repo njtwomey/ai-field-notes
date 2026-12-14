@@ -53,7 +53,7 @@ export function ActiveEmulator() {
         [
           band([
             {
-              name: 'mean ± 2 sd',
+              name: 'mean $\\pm$ 2 sd',
               x: GRID,
               lower: fit.mean.map((m, i) => m - 2 * (fit.sd[i] ?? 0)),
               upper: fit.mean.map((m, i) => m + 2 * (fit.sd[i] ?? 0)),
@@ -81,8 +81,8 @@ export function ActiveEmulator() {
         ],
         {
           figure: fig,
-          x: { label: 'driving frequency ω / ω₀', limits: OMEGA_RANGE },
-          y: { label: 'amplitude A(ω)', limits: [-0.6, top] },
+          x: { label: 'driving frequency $\\omega / \\omega_0$', limits: OMEGA_RANGE },
+          y: { label: 'amplitude $A(\\omega)$', limits: [-0.6, top] },
         },
       ),
     [fit, truth, runs, ys, nextX, p.showTruth, t],
@@ -93,11 +93,11 @@ export function ActiveEmulator() {
       width="fill"
       height="auto"
       title="Emulating a simulator, one run at a time"
-      caption="The simulator returns the steady-state amplitude A(ω) = 1/√((1 − ω²)² + (2ζω)²) of a damped oscillator driven at frequency ω (dashed). The emulator is a Gaussian process with a squared-exponential kernel whose length-scale and variance maximise the marginal likelihood; the band is its mean ± 2 posterior standard deviations. The initial runs come from the chosen design. The button runs the simulator at the diamond, where the posterior standard deviation is largest (uncertainty sampling). Drag the orange runs along the curve. With few runs the band can be narrow where the emulator is wrong: compare the largest posterior sd with the largest actual error, which only the hidden simulator reveals."
+      caption="The simulator returns the steady-state amplitude $A(\omega) = 1/\sqrt{(1 - \omega^2)^2 + (2\zeta\omega)^2}$ of a damped oscillator driven at frequency $\omega$ (dashed). The emulator is a Gaussian process with a squared-exponential kernel whose length-scale and variance maximise the marginal likelihood; the band is its mean $\pm 2$ posterior standard deviations. The initial runs come from the chosen design. The button runs the simulator at the diamond, where the posterior standard deviation is largest (uncertainty sampling). Drag the orange runs along the curve. With few runs the band can be narrow where the emulator is wrong: compare the largest posterior sd with the largest actual error, which only the hidden simulator reveals."
       controls={
         <>
           <NumberField
-            label="damping ratio ζ"
+            label="damping ratio $\zeta$"
             value={p.zeta}
             onChange={(zeta) => set({ zeta })}
             min={0.1}

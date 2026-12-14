@@ -152,7 +152,7 @@ export function PinoSpectrum() {
           figure: fig,
           title: 'one rough test function',
           x: { label: '$x$', limits: [0, 1] },
-          y: { label: 'u', limits: [-3, 3] },
+          y: { label: '$u$', limits: [-3, 3] },
         },
       ),
     [view, t],

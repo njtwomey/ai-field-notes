@@ -65,8 +65,12 @@ export function CopyGate() {
           bars(
             mix.words,
             [
-              { name: 'generated: pGen · Pvocab(w)', values: mix.generate, colour: t.tab0 },
-              { name: 'copied: (1 − pGen) · attention on w', values: mix.copy, colour: t.tab1 },
+              { name: 'generated: $p_{\\mathrm{gen}} P_{\\mathrm{vocab}}(w)$', values: mix.generate, colour: t.tab0 },
+              {
+                name: 'copied: $(1 - p_{\\mathrm{gen}})$ $\\times$ attention on $w$',
+                values: mix.copy,
+                colour: t.tab1,
+              },
             ],
             { stacked: true },
           ),
@@ -74,7 +78,7 @@ export function CopyGate() {
         {
           figure: fig,
           x: { label: 'extended vocabulary', ticks: { interval: 0, rotate: 30 } },
-          y: { label: 'P(w)', limits: [0, 1] },
+          y: { label: '$P(w)$', limits: [0, 1] },
         },
       ),
     [mix, t],
@@ -85,7 +89,7 @@ export function CopyGate() {
         figure: fig,
         legend: false,
         x: { label: 'source position', ticks: { interval: 0, rotate: 30 } },
-        y: { label: 'attention aᵢ', limits: [0, 1] },
+        y: { label: 'attention $a_i$', limits: [0, 1] },
       }),
     [step, t],
   )
@@ -95,7 +99,7 @@ export function CopyGate() {
       width="fill"
       height="auto"
       title="Generate or copy: the pointer-generator at one step"
-      caption="A pointer-generator writes the summary 'germany beat argentina 2-0' of the source 'germany beat argentina 2-0 on saturday'. Its fixed vocabulary has eight entries and lacks 'argentina' and '2-0', so a plain decoder could only write <unk> for them. At each step the final distribution adds two parts: the vocabulary distribution scaled by the generation probability pGen (blue) and the attention distribution over source positions scaled by 1 − pGen (orange), summed over every position that holds the word. The two source words outside the vocabulary join it for this sentence. The attention, vocabulary distributions and learned gates are set by hand to look like a trained model's. Untick 'learned gate' to set pGen yourself: at pGen = 1 the model can only generate, at pGen = 0 it can only copy."
+      caption="A pointer-generator writes the summary 'germany beat argentina 2-0' of the source 'germany beat argentina 2-0 on saturday'. Its fixed vocabulary has eight entries and lacks 'argentina' and '2-0', so a plain decoder could only write <unk> for them. At each step the final distribution adds two parts: the vocabulary distribution scaled by the generation probability $p_{\mathrm{gen}}$ (blue) and the attention distribution over source positions scaled by $1 - p_{\mathrm{gen}}$ (orange), summed over every position that holds the word. The two source words outside the vocabulary join it for this sentence. The attention, vocabulary distributions and learned gates are set by hand to look like a trained model's. Switch off 'learned gate' to set $p_{\mathrm{gen}}$ yourself: at $p_{\mathrm{gen}} = 1$ the model can only generate, at $p_{\mathrm{gen}} = 0$ it can only copy."
       controls={
         <>
           <NumberField
@@ -109,7 +113,7 @@ export function CopyGate() {
           />
           <Toggle label="learned gate" value={values.learned} onChange={(v) => set({ learned: v })} />
           <NumberField
-            label="generation probability pGen"
+            label="generation probability $p_{\mathrm{gen}}$"
             value={values.learned ? step.pGen : values.pGen}
             onChange={(v) => set({ pGen: v, learned: false })}
             min={0}
@@ -120,7 +124,7 @@ export function CopyGate() {
       }
       readouts={[
         { label: 'target word', value: step.target },
-        { label: 'pGen', value: formatNumber(pGen, { digits: 2 }) },
+        { label: '$p_{\\mathrm{gen}}$', value: formatNumber(pGen, { digits: 2 }) },
         { label: 'P(target)', value: formatNumber(total[target] ?? 0, { digits: 3 }) },
         {
           label: 'P(target), generator alone',

@@ -94,7 +94,7 @@ export function TestTimeScaling() {
             integer
           />
           <NumberField
-            label="verifier tpr (correct accepted)"
+            label="verifier $\mathrm{tpr}$ (correct accepted)"
             value={tpr}
             onChange={(v) => set({ tpr: Math.min(1, Math.max(0, v)) })}
             min={0}
@@ -102,7 +102,7 @@ export function TestTimeScaling() {
             step={0.01}
           />
           <NumberField
-            label="verifier fpr (wrong accepted)"
+            label="verifier $\mathrm{fpr}$ (wrong accepted)"
             value={fpr}
             onChange={(v) => set({ fpr: Math.min(1, Math.max(0, v)) })}
             min={0}

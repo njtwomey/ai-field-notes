@@ -213,7 +213,7 @@ export function SuperpositionToy() {
           label: 'dimensions per feature',
           value: perFeature === undefined ? '…' : formatNumber(perFeature, { digits: 2 }),
         },
-        { label: 'bias b', value: result ? result.bias.map((b) => formatNumber(b, { digits: 2 })).join(', ') : '…' },
+        { label: 'bias $b$', value: result ? result.bias.map((b) => formatNumber(b, { digits: 2 })).join(', ') : '…' },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

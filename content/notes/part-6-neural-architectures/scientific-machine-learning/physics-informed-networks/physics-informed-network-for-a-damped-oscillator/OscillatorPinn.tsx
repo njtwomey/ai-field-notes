@@ -302,7 +302,7 @@ export function OscillatorPinn() {
             { name: 'collocation points', x: view.tc, y: view.tc.map(() => -1.3), colour: t.muted, size: 3 },
           ]),
         ],
-        { figure: fig, x: { label: 't', limits: [0, 1] }, y: { label: 'x', limits: [-1.4, 1.4] } },
+        { figure: fig, x: { label: '$t$', limits: [0, 1] }, y: { label: '$x$', limits: [-1.4, 1.4] } },
       ),
     [view, cp, t],
   )
@@ -320,8 +320,8 @@ export function OscillatorPinn() {
         {
           figure: fig,
           title: 'residual',
-          x: { label: 't', limits: [0, 1] },
-          y: { label: 'residual / ω₀²', limits: [-1.5, 1.5] },
+          x: { label: '$t$', limits: [0, 1] },
+          y: { label: 'residual / $\\omega_0^2$', limits: [-1.5, 1.5] },
         },
       ),
     [cp, t],
@@ -353,12 +353,12 @@ export function OscillatorPinn() {
       height="auto"
       title="Two networks, one equation between them"
       playback={playback}
-      caption={`Two multilayer perceptrons with two hidden layers of 32 units start from the same weights and see the same ${OBSERVED} observations of a damped oscillator released at rest from x = 1 (orange dots). The data-only network fits the observations alone. The physics-informed network also pays λ times the mean squared residual of x″ + 2ζω₀x′ + ω₀²x = 0 (divided by ω₀², with ω₀ = ${OMEGA}) at the collocation points (grey ticks). Training is Adam, then full-batch L-BFGS; the run fills in as it trains, and the player scrubs its checkpoints. Top: the true motion (dashed) and the two networks. Bottom left: each network's residual on a fine grid. Bottom right: the relative L2 error of each network on [0, 1], on a log scale. Drag the vertical line to end the data earlier or later. With ReLU the network's second derivative is zero almost everywhere, so the residual sees only the first-order part of the equation.`}
+      caption={`Two multilayer perceptrons with two hidden layers of 32 units start from the same weights and see the same ${OBSERVED} observations of a damped oscillator released at rest from $x = 1$ (green dots). The data-only network fits the observations alone. The physics-informed network also pays $\\lambda$ times the mean squared residual of $x'' + 2\\zeta\\omega_0 x' + \\omega_0^2 x = 0$ (divided by $\\omega_0^2$, with $\\omega_0$ = ${OMEGA}) at the collocation points (grey ticks). Training is Adam, then full-batch L-BFGS; the run fills in as it trains, and the player scrubs its checkpoints. Top: the true motion (dashed) and the two networks. Bottom left: each network's residual on a fine grid. Bottom right: the relative $L_2$ error of each network on [0, 1], on a log scale. Drag the vertical line to end the data earlier or later. With ReLU the network's second derivative is zero almost everywhere, so the residual sees only the first-order part of the equation.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="damping ratio ζ"
+              label="damping ratio $\zeta$"
               value={zeta}
               onChange={(v) => set({ zeta: v })}
               min={0.02}
@@ -366,7 +366,7 @@ export function OscillatorPinn() {
               step={0.02}
             />
             <NumberField
-              label="data up to t"
+              label="data up to $t$"
               value={end}
               onChange={(v) => set({ until: v })}
               min={0.1}
@@ -384,7 +384,7 @@ export function OscillatorPinn() {
               ladder={[5, 10, 20, 40, 80]}
             />
             <NumberField
-              label="equation weight λ"
+              label="equation weight $\lambda$"
               value={weight}
               onChange={(v) => set({ weight: v })}
               min={0}

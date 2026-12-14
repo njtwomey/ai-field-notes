@@ -88,7 +88,7 @@ export function CopyTaskMemory() {
             smooth: 'cells',
             ramp: palette.sequential,
             range: [0, 1],
-            label: 'memory Mᵢⱼ',
+            label: 'memory $M_{ij}$',
             cellText: (v, row, col) => `slot ${col}, bit ${row + 1}: ${formatNumber(v)}`,
           }),
         ],
@@ -121,7 +121,7 @@ export function CopyTaskMemory() {
       height="auto"
       title="Copying through an addressable memory"
       playback={playback}
-      caption={`A neural Turing machine's heads on the copy task, with the controller's outputs set by hand rather than learned. The input is ${length} random ${WIDTH}-bit vectors. Each write step shifts the write weighting one slot to the right by circular convolution with a kernel that puts weight 1 − 2b on the intended shift and b on each neighbour, sharpens it by the power γ, then erases and writes the input where the weight sits. The first read step looks up the first input by content: cosine similarity with every slot, scaled by β and passed through a softmax. Later reads shift that weighting one slot at a time. The upper chart stacks the weighting of every step so far; the lower chart is the memory after the current step. Set γ to 1 to see the blur spread the weighting at every shift until reads mix neighbouring slots and bits come back wrong; lower β towards 1 to see the content lookup spread over several similar slots, which sharpening then narrows again over the next few reads.`}
+      caption={`A neural Turing machine's heads on the copy task, with the controller's outputs set by hand rather than learned. The input is ${length} random ${WIDTH}-bit vectors. Each write step shifts the write weighting one slot to the right by circular convolution with a kernel that puts weight $1 - 2b$ on the intended shift and $b$ on each neighbour, sharpens it by the power $\\gamma$, then erases and writes the input where the weight sits. The first read step looks up the first input by content: cosine similarity with every slot, scaled by $\\beta$ and passed through a softmax. Later reads shift that weighting one slot at a time. The upper chart stacks the weighting of every step so far; the lower chart is the memory after the current step. Set $\\gamma$ to 1 to see the blur spread the weighting at every shift until reads mix neighbouring slots and bits come back wrong; lower $\\beta$ towards 1 to see the content lookup spread over several similar slots, which sharpening then narrows again over the next few reads.`}
       controls={
         <>
           <NumberField
@@ -134,7 +134,7 @@ export function CopyTaskMemory() {
             integer
           />
           <NumberField
-            label="shift blur b"
+            label="shift blur $b$"
             value={blur}
             onChange={(v) => set({ blur: v })}
             min={0}
@@ -142,7 +142,7 @@ export function CopyTaskMemory() {
             step={0.01}
           />
           <NumberField
-            label="sharpening γ"
+            label="sharpening $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={1}
@@ -150,7 +150,7 @@ export function CopyTaskMemory() {
             step={0.1}
           />
           <NumberField
-            label="key strength β"
+            label="key strength $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0}

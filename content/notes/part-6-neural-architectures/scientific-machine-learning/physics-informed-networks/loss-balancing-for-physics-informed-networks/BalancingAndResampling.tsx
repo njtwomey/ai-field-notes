@@ -138,7 +138,12 @@ export function BalancingAndResampling() {
                 : []),
             ]
           : [],
-        { figure: fig, title: 'solution', x: { label: 'x', limits: [0, 1] }, y: { label: 'u', limits: [-1.3, 1.3] } },
+        {
+          figure: fig,
+          title: 'solution',
+          x: { label: '$x$', limits: [0, 1] },
+          y: { label: '$u$', limits: [-1.3, 1.3] },
+        },
       ),
     [view, label, t],
   )

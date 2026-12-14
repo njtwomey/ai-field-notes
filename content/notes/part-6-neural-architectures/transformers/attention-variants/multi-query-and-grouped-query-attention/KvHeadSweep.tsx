@@ -30,7 +30,7 @@ const HEAD_WIDTHS: { value: HeadWidth; label: string }[] = [
 
 /** The x axis: log2 of the number of key-value heads, up to log2 of the number of query heads. */
 const gAxis = (top: number) => ({
-  label: 'key-value heads g (log scale)',
+  label: 'key-value heads $g$ (log scale)',
   limits: [-0.2, Math.max(0.2, top + 0.2)] as [number, number],
   ticks: { interval: 1 },
   format: (v: number) => formatNumber(2 ** v),
@@ -91,8 +91,10 @@ export function KvHeadSweep() {
       cartesian(
         [
           lines([{ name: 'cache per batch', x: curves.xs, y: curves.size, colour: t.tab0, width: 2 }]),
-          points([{ name: 'divisors of h', x: curves.xs, y: curves.size, colour: t.tab0, size: 6 }]),
-          points([{ name: 'chosen g', x: [Math.log2(g)], y: [chosenSize], colour: t.fg, symbol: 'diamond', size: 11 }]),
+          points([{ name: 'divisors of $h$', x: curves.xs, y: curves.size, colour: t.tab0, size: 6 }]),
+          points([
+            { name: 'chosen $g$', x: [Math.log2(g)], y: [chosenSize], colour: t.fg, symbol: 'diamond', size: 11 },
+          ]),
         ],
         {
           figure: fig,
@@ -119,10 +121,10 @@ export function KvHeadSweep() {
             },
             { name: 'attention over the cache', x: curves.xs, y: curves.intensity, colour: t.tab1, width: 2 },
           ]),
-          points([{ name: 'divisors of h', x: curves.xs, y: curves.intensity, colour: t.tab1, size: 6 }]),
+          points([{ name: 'divisors of $h$', x: curves.xs, y: curves.intensity, colour: t.tab1, size: 6 }]),
           points([
             {
-              name: 'chosen g',
+              name: 'chosen $g$',
               x: [Math.log2(g)],
               y: [gqaIntensity(heads, g, b)],
               colour: t.fg,
@@ -189,11 +191,11 @@ export function KvHeadSweep() {
       height="auto"
       title="Fewer key-value heads: a smaller cache, read by more queries"
       purpose="Drag the number of key-value heads to see the KV cache shrink by h/g and the arithmetic done per byte of cache grow by the same factor."
-      caption={`Left: the KV cache of ${formatNumber(values.batch)} sequence${values.batch === 1 ? '' : 's'} of ${formatNumber(values.context)} tokens, 2 · L · g · dₕ · tokens · batch · bytes, against the number g of key-value heads, at every divisor of the h query heads (g = h is multi-head attention, g = 1 multi-query attention). Right: FLOPs of the attention over the cache per byte of cache read while decoding one token, 2h / (g · bytes per number). Every cached key is used by h/g query heads, so halving g halves the bytes and doubles the reuse. The dashed line is the H100's ratio of peak 16-bit arithmetic to memory bandwidth, about 295 FLOP per byte; below it, the step waits on memory. Bottom: the grouping, with each query head wired to the key-value head it reads (at most 64 heads drawn). Drag the vertical line in either chart to change g; it snaps to divisors of h.`}
+      caption={`Left: the KV cache of ${formatNumber(values.batch)} sequence${values.batch === 1 ? '' : 's'} of ${formatNumber(values.context)} tokens, $2 L g d_h \\times$ tokens $\\times$ batch $\\times$ bytes, against the number $g$ of key-value heads, at every divisor of the $h$ query heads ($g = h$ is multi-head attention, $g = 1$ multi-query attention). Right: FLOPs of the attention over the cache per byte of cache read while decoding one token, $2h/g$ divided by the bytes per number. Every cached key is used by $h/g$ query heads, so halving $g$ halves the bytes and doubles the reuse. The dashed line is the H100's ratio of peak 16-bit arithmetic to memory bandwidth, about 295 FLOP per byte; below it, the step waits on memory. Bottom: the grouping, with each query head wired to the key-value head it reads (at most 64 heads drawn). Drag the vertical line in either chart to change $g$; it snaps to divisors of $h$.`}
       controls={
         <>
           <NumberField
-            label="layers L"
+            label="layers $L$"
             value={values.layers}
             onChange={(v) => set({ layers: v })}
             min={1}
@@ -202,7 +204,7 @@ export function KvHeadSweep() {
             integer
           />
           <NumberField
-            label="query heads h"
+            label="query heads $h$"
             value={values.heads}
             onChange={(v) => set({ heads: v })}
             min={1}
@@ -211,7 +213,7 @@ export function KvHeadSweep() {
             integer
           />
           <NumberField
-            label="key-value heads g"
+            label="key-value heads $g$"
             value={g}
             onChange={(v) => set({ kvHeads: v })}
             min={1}
@@ -220,7 +222,7 @@ export function KvHeadSweep() {
             integer
           />
           <Choice
-            label="head width dₕ"
+            label="head width $d_h$"
             value={values.headWidth}
             options={HEAD_WIDTHS}
             onChange={(v) => set({ headWidth: v })}
@@ -264,9 +266,9 @@ export function KvHeadSweep() {
         </>
       }
       readouts={[
-        { label: 'cache, multi-head (g = h)', value: `${formatNumber(gib(heads))} GiB` },
-        { label: `cache, g = ${g}`, value: `${formatNumber(gib(g))} GiB` },
-        { label: 'cache, multi-query (g = 1)', value: `${formatNumber(gib(1))} GiB` },
+        { label: 'cache, multi-head ($g = h$)', value: `${formatNumber(gib(heads))} GiB` },
+        { label: `cache, $g$ = ${g}`, value: `${formatNumber(gib(g))} GiB` },
+        { label: 'cache, multi-query ($g = 1$)', value: `${formatNumber(gib(1))} GiB` },
         {
           label: 'per token, all layers',
           value: `${formatNumber(cacheBytes(gqaNumbers(g, dh), values.layers, 1, 1, b) / 1024)} KiB`,

@@ -69,8 +69,8 @@ export function LearnedPositionSimilarity() {
           figure: fig,
           aspect: 'equal',
           title: which === 'trained' ? 'after training' : 'at initialisation',
-          x: { label: 'position j', limits: [-0.5, LENGTH - 0.5] },
-          y: { label: 'position i', limits: [-0.5, LENGTH - 0.5], inverse: true },
+          x: { label: 'position $j$', limits: [-0.5, LENGTH - 0.5] },
+          y: { label: 'position $i$', limits: [-0.5, LENGTH - 0.5], inverse: true },
         },
       )
     },
@@ -99,8 +99,8 @@ export function LearnedPositionSimilarity() {
         {
           figure: fig,
           title: 'each row against the next',
-          x: { label: 'position i', limits: [0, LENGTH] },
-          y: { label: 'cosine of rows i and i + 1', limits: [-1, 1] },
+          x: { label: 'position $i$', limits: [0, LENGTH] },
+          y: { label: 'cosine of rows $i$ and $i + 1$', limits: [-1, 1] },
         },
       )
     },
@@ -117,7 +117,7 @@ export function LearnedPositionSimilarity() {
       height="auto"
       title="Learned position rows of a tiny GPT"
       purpose="Train a small causal language model with a learned position table and compare the cosine similarity of its rows before and after training."
-      caption={`A one-block causal transformer (width 16, two heads, no other position information) with a learned table of ${LENGTH} position rows, trained in the worker with Adam on next-character prediction over windows of the nursery-rhyme corpus that start at random offsets. Left and middle: the cosine similarity of rows i and j after training and at initialisation, on a scale from −1 to 1. Right: the similarity of each row with the next one. The rows start as independent random vectors, so neighbours are unrelated. Training makes neighbouring rows similar and distant rows dissimilar, because the windows start at random offsets and only relative position carries information. Windows are cut to their first "trained length" targets, except a share that keeps all ${LENGTH}: rows past the cut get gradient only from that share, and with a share of 0 they stay exactly at their initial values. Drag the vertical line in the right panel to move the cut.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A one-block causal transformer (width 16, two heads, no other position information) with a learned table of ${LENGTH} position rows, trained in the worker with Adam on next-character prediction over windows of the nursery-rhyme corpus that start at random offsets. Left and middle: the cosine similarity of rows $i$ and $j$ after training and at initialisation, on a scale from −1 to 1. Right: the similarity of each row with the next one. The rows start as independent random vectors, so neighbours are unrelated. Training makes neighbouring rows similar and distant rows dissimilar, because the windows start at random offsets and only relative position carries information. Windows are cut to their first "trained length" targets, except a share that keeps all ${LENGTH}: rows past the cut get gradient only from that share, and with a share of 0 they stay exactly at their initial values. Drag the vertical line in the right panel to move the cut.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField

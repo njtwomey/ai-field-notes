@@ -80,7 +80,7 @@ const CONTROLS: { [K in Key]: { label: string; options: Option<K>[] } } = {
   ffn: {
     label: 'feed-forward',
     options: [
-      { value: 'relu', label: 'ReLU, 4d (2017)' },
+      { value: 'relu', label: 'ReLU, $4d$ (2017)' },
       { value: 'swiglu', label: 'SwiGLU, 11008' },
     ],
   },
@@ -182,7 +182,7 @@ export function BlockBuilder() {
         ],
         {
           figure: fig,
-          x: { label: 'context length n', limits: xRange },
+          x: { label: 'context length $n$', limits: xRange },
           y: { label: metric === 'kv' ? 'KV cache per sequence (GiB)' : 'GFLOPs per new token', limits: yRange },
         },
       ),
@@ -193,7 +193,7 @@ export function BlockBuilder() {
       width="fill"
       height="auto"
       title="Decoder block builder"
-      caption="A decoder block with width d = 4096, 32 query heads of size 128 and 32 layers, the dimensions of Llama 2 7B (which keeps 32 key-value heads; Llama 3 8B uses 8). Each control switches one component between the 2017 choice and the modern one. Parameters are per block. FLOPs count two per weight in the matrix products plus 4nd for the scores and the weighted sum of values when the new token attends to n earlier tokens; normalisations, activations and rotations are elementwise and not counted. The KV cache stores one key and one value vector per key-value head per layer at 2 bytes per number. Placement and position change no count: their effects are on training stability and on how position enters."
+      caption="A decoder block with width $d = 4096$, 32 query heads of size 128 and 32 layers, the dimensions of Llama 2 7B (which keeps 32 key-value heads; Llama 3 8B uses 8). Each control switches one component between the 2017 choice and the modern one. Parameters are per block. FLOPs count two per weight in the matrix products plus $4nd$ for the scores and the weighted sum of values when the new token attends to $n$ earlier tokens; normalisations, activations and rotations are elementwise and not counted. The KV cache stores one key and one value vector per key-value head per layer at 2 bytes per number. Placement and position change no count: their effects are on training stability and on how position enters."
       controls={
         <>
           <ComponentChoice part="placement" value={placement} onChange={(v) => set({ placement: v })} />
@@ -203,7 +203,7 @@ export function BlockBuilder() {
           <ComponentChoice part="position" value={position} onChange={(v) => set({ position: v })} />
           <ComponentChoice part="bias" value={bias} onChange={(v) => set({ bias: v })} />
           <NumberField
-            label="context n (tokens)"
+            label="context $n$ (tokens)"
             value={n}
             onChange={(v) => set({ n: v })}
             min={512}
@@ -219,7 +219,7 @@ export function BlockBuilder() {
         { label: 'parameters per block', value: millions(p.total) },
         { label: 'GFLOPs per token (32 blocks)', value: ((LAYERS * flops(config, n)) / 1e9).toFixed(2) },
         { label: 'KV cache per token', value: `${(kvBytes(config) / 1024).toFixed(0)} KiB` },
-        { label: 'KV cache at n', value: `${((kvBytes(config) * n) / 2 ** 30).toFixed(2)} GiB` },
+        { label: 'KV cache at $n$', value: `${((kvBytes(config) * n) / 2 ** 30).toFixed(2)} GiB` },
         { label: 'warmup', value: config.placement === 'post' ? 'required' : 'optional' },
       ]}
     >

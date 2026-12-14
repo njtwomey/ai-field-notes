@@ -149,7 +149,7 @@ function spec(ffn: Ffn, selected: string): DiagramSpec {
     nodes: nodes.map((n) => (n.id === selected ? { ...n, selected: true } : n)),
     edges,
     // A short group label: it starts at the group's left edge and must end before the centre line at x = 3.
-    groups: [{ id: 'block', label: 'block × L', tone: 0, around, pad: 0.4 }],
+    groups: [{ id: 'block', label: 'block $\\times L$', tone: 0, around, pad: 0.4 }],
   }
 }
 
@@ -165,7 +165,7 @@ export function BlockMap() {
       exportFormats={[]}
       title="The decoder block as a map of the chapter"
       purpose="Click a part of the block to see what it computes and which note covers it; switch the feed-forward layer between a dense layer and a mixture of experts."
-      caption="One pre-norm decoder block between the embedding and the output head. The residual stream runs down the left; each sublayer reads an RMSNorm copy of it and adds its output back. With a mixture of experts the dense feed-forward layer becomes a router, N routed experts of which each token uses k, and optionally a shared expert that every token uses. Attention, normalisation and the residual additions do not change. Click any box to select it."
+      caption="One pre-norm decoder block between the embedding and the output head. The residual stream runs down the left; each sublayer reads an RMSNorm copy of it and adds its output back. With a mixture of experts the dense feed-forward layer becomes a router, $N$ routed experts of which each token uses $k$, and optionally a shared expert that every token uses. Attention, normalisation and the residual additions do not change. Click any box to select it."
       controls={
         <Choice label="feed-forward layer" value={values.ffn} options={FFNS} onChange={(v) => set({ ffn: v })} />
       }

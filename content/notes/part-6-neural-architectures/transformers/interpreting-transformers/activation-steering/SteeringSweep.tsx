@@ -86,7 +86,7 @@ export function SteeringSweep() {
         [
           lines([
             {
-              name: `P(${TOKEN_NAMES[target]}) at the last position`,
+              name: `$P$(${TOKEN_NAMES[target]}) at the last position`,
               x: xs,
               y: result?.targetProbability ?? [],
               colour: t.tab0,
@@ -94,7 +94,7 @@ export function SteeringSweep() {
               opacity: stale ? 0.4 : 1,
             },
             {
-              name: `P(${answerName}), the unsteered answer`,
+              name: `$P$(${answerName}), the unsteered answer`,
               x: xs,
               y: result?.answerProbability ?? [],
               colour: t.tab1,
@@ -114,8 +114,8 @@ export function SteeringSweep() {
         ],
         {
           figure: fig,
-          title: 'effect against the scale α',
-          x: { label: 'steering scale α', limits: [0, maxScale] },
+          title: 'effect against the scale $\\alpha$',
+          x: { label: 'steering scale $\\alpha$', limits: [0, maxScale] },
           y: { label: 'probability or accuracy', limits: [0, 1.02] },
         },
       )
@@ -137,7 +137,7 @@ export function SteeringSweep() {
         {
           figure: fig,
           legend: false,
-          title: `next token at the last position, α = ${formatNumber(result?.scales[index] ?? scale, { digits: 2 })}`,
+          title: `next token at the last position, $\\alpha$ = ${formatNumber(result?.scales[index] ?? scale, { digits: 2 })}`,
           x: { label: 'token' },
           y: { label: 'probability', limits: [0, 1] },
         },
@@ -151,7 +151,7 @@ export function SteeringSweep() {
       width="fill"
       height="auto"
       title="Steering a planted induction model"
-      caption={`The planted two-layer model of the induction-head note reads a prompt of six distinct tokens followed by the first five again, and predicts the sixth by copying. The steering vector for the target token is read from 120 other prompts: the mean of the stream at the last position over prompts whose answer is the target, minus the mean over the rest (or a random vector of the same length). It is added, times α, to the stream after the chosen block, at the last position or at every position. Drag the vertical line (or type α) to read the distribution at one scale. After layer 1 the difference of means lies along the target's direction in the output subspace, and once α times its length matches the copied signal the target overtakes the copied answer; added at every position it overrides the copying everywhere at the same scale. After layer 0 the answer is not yet in the stream, the difference of means is short and points nowhere useful, and a large α only degrades the copy. A random vector of the same length leaves the target improbable at every scale.${stale ? ` (Computing: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The sweep failed: ${String(job.error)}.)` : ''}`}
+      caption={`The planted two-layer model of the induction-head note reads a prompt of six distinct tokens followed by the first five again, and predicts the sixth by copying. The steering vector for the target token is read from 120 other prompts: the mean of the stream at the last position over prompts whose answer is the target, minus the mean over the rest (or a random vector of the same length). It is added, times $\\alpha$, to the stream after the chosen block, at the last position or at every position. Drag the vertical line (or type $\\alpha$) to read the distribution at one scale. After layer 1 the difference of means lies along the target's direction in the output subspace, and once $\\alpha$ times its length matches the copied signal the target overtakes the copied answer; added at every position it overrides the copying everywhere at the same scale. After layer 0 the answer is not yet in the stream, the difference of means is short and points nowhere useful, and a large $\\alpha$ only degrades the copy. A random vector of the same length leaves the target improbable at every scale.${stale ? ` (Computing: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The sweep failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Select label="steer towards" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
@@ -165,7 +165,7 @@ export function SteeringSweep() {
           />
           <Choice label="positions" value={where} options={WHERE} onChange={(v) => set({ where: v })} width="auto" />
           <NumberField
-            label="scale α"
+            label="scale $\alpha$"
             value={scale}
             onChange={(v) => set({ scale: Math.min(maxScale, Math.max(0, v)) })}
             min={0}
@@ -173,7 +173,7 @@ export function SteeringSweep() {
             step={maxScale / (GRID - 1)}
           />
           <NumberField
-            label="largest α"
+            label="largest $\alpha$"
             value={maxScale}
             onChange={(v) => set({ maxScale: Math.max(0.5, v) })}
             min={0.5}
@@ -220,7 +220,7 @@ export function SteeringSweep() {
               min={0}
               max={maxScale}
               step={maxScale / (GRID - 1)}
-              label="α"
+              label="$\alpha$"
             />
           }
         />

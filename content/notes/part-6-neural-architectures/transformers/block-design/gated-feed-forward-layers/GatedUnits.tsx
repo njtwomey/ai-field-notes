@@ -41,8 +41,8 @@ export function GatedUnits() {
         ],
         {
           figure: fig,
-          x: { label: 'gate pre-activation a', limits: [-A_MAX, A_MAX] },
-          y: { label: 'linear value b', limits: [-B_MAX, B_MAX] },
+          x: { label: 'gate pre-activation $a$', limits: [-A_MAX, A_MAX] },
+          y: { label: 'linear value $b$', limits: [-B_MAX, B_MAX] },
         },
       ),
     [grid, zMax, diverging],
@@ -61,14 +61,14 @@ export function GatedUnits() {
               colour: tk.muted,
               width: 1,
             })),
-            { name: 'selected gate φ(a)', x: AS, y: gateCurve(values.variant, AS), colour: tk.tab0, width: 2.5 },
+            { name: 'selected gate $\\phi(a)$', x: AS, y: gateCurve(values.variant, AS), colour: tk.tab0, width: 2.5 },
           ]),
-          points([{ name: 'a', x: [values.a], y: [gate], colour: tk.fg, symbol: 'diamond', size: 10 }]),
+          points([{ name: '$a$', x: [values.a], y: [gate], colour: tk.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          x: { label: 'gate pre-activation a', limits: [-A_MAX, A_MAX] },
-          y: { label: 'φ(a)', limits: [-2.5, 4] },
+          x: { label: 'gate pre-activation $a$', limits: [-A_MAX, A_MAX] },
+          y: { label: '$\\phi(a)$', limits: [-2.5, 4] },
         },
       )
     },
@@ -82,7 +82,7 @@ export function GatedUnits() {
       height="auto"
       title="One hidden unit of a gated feed-forward layer"
       purpose="Choose a gate and drag the point to see how a gated unit's output depends on both of its pre-activations."
-      caption="Left: the output of one hidden unit over its gate pre-activation a = x·w and its linear value b = x·v, red positive and blue negative. A ReLU unit has no linear value, so its output depends on a alone and is constant along b. A gated unit multiplies the gate φ(a) by b, so its sign and size follow b wherever the gate is open, and the bilinear unit is the product a·b everywhere. Drag the point to read one unit's output. Right: the gate functions, the selected one in colour; ReGLU's gate is the ReLU."
+      caption="Left: the output of one hidden unit over its gate pre-activation $a = \mathbf{x} \cdot \mathbf{w}$ and its linear value $b = \mathbf{x} \cdot \mathbf{v}$, red positive and blue negative. A ReLU unit has no linear value, so its output depends on $a$ alone and is constant along $b$. A gated unit multiplies the gate $\phi(a)$ by $b$, so its sign and size follow $b$ wherever the gate is open, and the bilinear unit is the product $ab$ everywhere. Drag the point to read one unit's output. Right: the gate functions, the selected one in colour; ReGLU's gate is the ReLU."
       controls={
         <Select
           label="feed-forward unit"
@@ -92,9 +92,9 @@ export function GatedUnits() {
         />
       }
       readouts={[
-        { label: 'a', value: formatNumber(values.a) },
-        { label: 'b', value: ungated ? 'not used' : formatNumber(values.b) },
-        { label: 'φ(a)', value: formatNumber(gate) },
+        { label: '$a$', value: formatNumber(values.a) },
+        { label: '$b$', value: ungated ? 'not used' : formatNumber(values.b) },
+        { label: '$\\phi(a)$', value: formatNumber(gate) },
         { label: 'unit output', value: formatNumber(output) },
       ]}
     >

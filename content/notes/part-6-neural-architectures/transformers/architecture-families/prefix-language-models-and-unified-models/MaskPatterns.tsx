@@ -28,8 +28,8 @@ function Panel({ title, z }: { title: string; z: number[][] }) {
         [heatmap(z, { x: POS, y: POS, smooth: 'cells', ramp: palette.sequential, range: RANGE, label: 'allowed' })],
         {
           figure: fig,
-          x: { label: 'key j', limits: [-0.5, N - 0.5] },
-          y: { label: 'query i', limits: [-0.5, N - 0.5] },
+          x: { label: 'key $j$', limits: [-0.5, N - 0.5] },
+          y: { label: 'query $i$', limits: [-0.5, N - 0.5] },
         },
       ),
     [z],
@@ -54,10 +54,10 @@ export function MaskPatterns() {
       width="fill"
       height="auto"
       title="Attention masks of the three families"
-      caption={`Each panel is a ${N}-token sequence; a filled cell means query position i may attend to key position j. An encoder attends everywhere. A causal decoder attends to itself and earlier positions. A prefix language model attends bidirectionally within the first P positions and causally after them. P = 0 gives the causal mask and P = ${N} the bidirectional one. An encoder–decoder over the concatenation [source; target] has the prefix pattern with P equal to the source length, computed by two separate stacks.`}
+      caption={`Each panel is a ${N}-token sequence; a filled cell means query position $i$ may attend to key position $j$. An encoder attends everywhere. A causal decoder attends to itself and earlier positions. A prefix language model attends bidirectionally within the first $P$ positions and causally after them. $P = 0$ gives the causal mask and $P$ = ${N} the bidirectional one. An encoder–decoder over the concatenation [source; target] has the prefix pattern with $P$ equal to the source length, computed by two separate stacks.`}
       controls={
         <NumberField
-          label="prefix length P"
+          label="prefix length $P$"
           value={prefix}
           onChange={(v) => set({ prefix: v })}
           min={0}

@@ -13,7 +13,7 @@ const DIM = 8
 type Mode = 'l1' | 'topk'
 const MODES: { value: Mode; label: string }[] = [
   { value: 'l1', label: 'L1 penalty' },
-  { value: 'topk', label: 'top-k' },
+  { value: 'topk', label: 'top-$k$' },
 ]
 
 /** Latents in display order: each planted feature's best match in turn, then the other live latents, then the dead. */
@@ -127,13 +127,13 @@ export function SaeRecovery() {
       width="fill"
       height="auto"
       title="Recovering planted features with a sparse autoencoder"
-      caption={`Sixteen unit directions in eight dimensions are planted; each vector is a sum of them with non-negative weights, each weight zero with probability ${formatNumber(sparsity)} and otherwise uniform on [0.5, 1.5], plus noise of standard deviation 0.02, so a vector holds ${formatNumber(trueL0, { digits: 2 })} active features on average. A sparse autoencoder with the given number of latents is trained on 512 such vectors with Adam (batches of 128), its code kept sparse by an L1 penalty of weight λ or by keeping the k largest pre-activations. Top: |cosine| between each planted direction (rows) and each learned decoder direction (columns); the columns are sorted so that each feature's best match comes first, then the other live latents, then the dead ones (grey labels). A dark cell (|cosine| near 1) in every row means every feature has a latent of its own. Bottom: the share of vectors on which each latent fires. A weak penalty reconstructs well with dense codes whose directions are mixtures of features; a stronger one recovers the features and shrinks the codes, so the reconstruction error grows. Top-k fixes the number of active latents and leaves some latents dead.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Sixteen unit directions in eight dimensions are planted; each vector is a sum of them with non-negative weights, each weight zero with probability ${formatNumber(sparsity)} and otherwise uniform on [0.5, 1.5], plus noise of standard deviation 0.02, so a vector holds ${formatNumber(trueL0, { digits: 2 })} active features on average. A sparse autoencoder with the given number of latents is trained on 512 such vectors with Adam (batches of 128), its code kept sparse by an L1 penalty of weight $\\lambda$ or by keeping the $k$ largest pre-activations. Top: |cosine| between each planted direction (rows) and each learned decoder direction (columns); the columns are sorted so that each feature's best match comes first, then the other live latents, then the dead ones (grey labels). A dark cell (|cosine| near 1) in every row means every feature has a latent of its own. Bottom: the share of vectors on which each latent fires. A weak penalty reconstructs well with dense codes whose directions are mixtures of features; a stronger one recovers the features and shrinks the codes, so the reconstruction error grows. Top-$k$ fixes the number of active latents and leaves some latents dead.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Choice label="sparsity by" value={mode} options={MODES} onChange={(v) => set({ mode: v })} width="auto" />
           {mode === 'l1' ? (
             <NumberField
-              label="L1 weight λ"
+              label="L1 weight $\lambda$"
               value={l1}
               onChange={(v) => set({ l1: Math.max(0, v) })}
               min={0}
@@ -143,7 +143,7 @@ export function SaeRecovery() {
             />
           ) : (
             <NumberField
-              label="k"
+              label="$k$"
               value={k}
               onChange={(v) => set({ k: Math.max(1, Math.round(v)) })}
               min={1}

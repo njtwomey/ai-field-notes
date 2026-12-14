@@ -73,7 +73,7 @@ export function EnsembleMeanBlur() {
             { name: 'ensemble mean', x: upTo.times, y: upTo.mean, colour: t.tab1, width: 2.5 },
           ]),
         ],
-        { figure: fig, x: { label: 'lead time', limits: [0, HORIZON] }, y: { label: 'x(t)', limits: [-22, 22] } },
+        { figure: fig, x: { label: 'lead time', limits: [0, HORIZON] }, y: { label: '$x(t)$', limits: [-22, 22] } },
       ),
     [upTo, t],
   )
@@ -90,7 +90,7 @@ export function EnsembleMeanBlur() {
         {
           figure: fig,
           x: { label: 'lead time', limits: [0, HORIZON] },
-          y: { label: 'RMSE over x, y, z', limits: [0, 18] },
+          y: { label: 'RMSE over $x$, $y$, $z$', limits: [0, 18] },
         },
       ),
     [upTo, t],
@@ -103,7 +103,7 @@ export function EnsembleMeanBlur() {
       width="fill"
       height="auto"
       title="Why a squared-error forecast blurs"
-      caption="Each member integrates the Lorenz equations (σ = 10, ρ = 28, β = 8/3) from the same analysis state plus Gaussian errors of the chosen size; one member plays the truth and the others are forecasts. Every member stays on the attractor and swings between x ≈ ±15. Their mean is the forecast with the smallest expected squared error, and a network trained with a squared-error loss learns to output it. Once the members have spread out (lead time about 3 with the default error), the mean has less error than any single member, by a factor near √2, but it collapses towards x = 0, a state the system never visits. The error curves average over every choice of truth. Play to watch the members spread and the mean flatten as the lead time grows, or drag the vertical line to a lead time."
+      caption="Each member integrates the Lorenz equations ($\sigma = 10$, $\rho = 28$, $\beta = 8/3$) from the same analysis state plus Gaussian errors of the chosen size; one member plays the truth and the others are forecasts. Every member stays on the attractor and swings between $x \approx \pm 15$. Their mean is the forecast with the smallest expected squared error, and a network trained with a squared-error loss learns to output it. Once the members have spread out (lead time about 3 with the default error), the mean has less error than any single member, by a factor near $\sqrt{2}$, but it collapses towards $x = 0$, a state the system never visits. The error curves average over every choice of truth. Play to watch the members spread and the mean flatten as the lead time grows, or drag the vertical line to a lead time."
       controls={
         <>
           <NumberField
@@ -141,8 +141,8 @@ export function EnsembleMeanBlur() {
       readouts={[
         { label: 'error of the ensemble mean', value: (run.meanError[i] ?? 0).toFixed(2) },
         { label: 'error of one member', value: (run.memberError[i] ?? 0).toFixed(2) },
-        { label: 'mean |x| of the members', value: memberAmplitude.toFixed(1) },
-        { label: '|x| of the ensemble mean', value: Math.abs(run.meanX[i] ?? 0).toFixed(1) },
+        { label: 'mean $|x|$ of the members', value: memberAmplitude.toFixed(1) },
+        { label: '$|x|$ of the ensemble mean', value: Math.abs(run.meanX[i] ?? 0).toFixed(1) },
       ]}
     >
       <ResponsiveChart

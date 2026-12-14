@@ -48,7 +48,7 @@ export function DeepOnetDiagram() {
       height="auto"
       exportFormats={[]}
       title="Branch and trunk"
-      caption="A DeepONet has two networks. The branch network reads the input function u through its values at m fixed sensors and returns p coefficients. The trunk network reads one query point y of the output's domain and returns p basis values. The predicted output G(u)(y) is the dot product of the two vectors plus a bias. The branch runs once per input function; the trunk runs once per query point, so a batch of N functions at Q points costs N branch passes, Q trunk passes and one N × p by p × Q matrix product."
+      caption="A DeepONet has two networks. The branch network reads the input function $u$ through its values at $m$ fixed sensors and returns $p$ coefficients. The trunk network reads one query point $y$ of the output's domain and returns $p$ basis values. The predicted output $G(u)(y)$ is the dot product of the two vectors plus a bias. The branch runs once per input function; the trunk runs once per query point, so a batch of $N$ functions at $Q$ points costs $N$ branch passes, $Q$ trunk passes and one $N \times p$ by $p \times Q$ matrix product."
     >
       <Diagram
         spec={spec}

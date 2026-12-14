@@ -60,7 +60,13 @@ export function InductionCircuit() {
       return cartesian(
         [
           lines([
-            { name: 'uniform guess, ln 8', x: [0.5, end - 0.5], y: [CHANCE, CHANCE], colour: t.muted, dash: 'dashed' },
+            {
+              name: 'uniform guess, $\\ln 8$',
+              x: [0.5, end - 0.5],
+              y: [CHANCE, CHANCE],
+              colour: t.muted,
+              dash: 'dashed',
+            },
             { name: 'start of the repeat', x: [half + 1, half + 1], y: [0, 2.6], colour: t.muted, dash: 'dotted' },
             ...(ablate
               ? [{ name: 'intact model', x: xs, y: intact, colour: t.tab0, width: 1.5, dash: 'dashed' as const }]
@@ -95,7 +101,7 @@ export function InductionCircuit() {
       width="fill"
       height="auto"
       title="An induction circuit on a repeated sequence"
-      caption={`A two-layer transformer whose weights are set by hand (see the worked example) reads a beginning-of-sequence token, ${half} distinct tokens in random order and the same tokens again; rows and columns are labelled by position and token. Left: the layer-0 head attends from each position to the one before it, using only the rotary positions, and writes that token's identity into the stream. Right: the layer-1 head reads the current token in its query and the written previous token in its keys, so in the second copy it attends to the position just after the earlier copy of the current token, one step ahead of the diagonal; with no earlier copy it rests on the beginning-of-sequence token, whose value is zero. Below: the loss of predicting each token. The first copy is unpredictable and costs ln 8 = 2.08 nats per token; the second costs almost nothing. Knocking out the previous-token head (replacing its output by zeros) leaves the induction head's query nothing to match, so it rests on the beginning-of-sequence token and the second copy costs as much as the first: the two heads form one circuit by K-composition.`}
+      caption={`A two-layer transformer whose weights are set by hand (see the worked example) reads a beginning-of-sequence token, ${half} distinct tokens in random order and the same tokens again; rows and columns are labelled by position and token. Left: the layer-0 head attends from each position to the one before it, using only the rotary positions, and writes that token's identity into the stream. Right: the layer-1 head reads the current token in its query and the written previous token in its keys, so in the second copy it attends to the position just after the earlier copy of the current token, one step ahead of the diagonal; with no earlier copy it rests on the beginning-of-sequence token, whose value is zero. Below: the loss of predicting each token. The first copy is unpredictable and costs $\\ln 8$ = 2.08 nats per token; the second costs almost nothing. Knocking out the previous-token head (replacing its output by zeros) leaves the induction head's query nothing to match, so it rests on the beginning-of-sequence token and the second copy costs as much as the first: the two heads form one circuit by K-composition.`}
       controls={
         <>
           <NumberField

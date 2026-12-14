@@ -45,8 +45,8 @@ export function TiedDepth() {
       cartesian(
         [
           lines([
-            { name: 'untied: T different blocks', x: DEPTHS, y: curves.untied, colour: t.tab0, width: 2.5 },
-            { name: 'looped: one block applied T times', x: DEPTHS, y: curves.tiedLine, colour: t.tab1, width: 2.5 },
+            { name: 'untied: $T$ different blocks', x: DEPTHS, y: curves.untied, colour: t.tab0, width: 2.5 },
+            { name: 'looped: one block applied $T$ times', x: DEPTHS, y: curves.tiedLine, colour: t.tab1, width: 2.5 },
           ]),
           points([
             {
@@ -61,7 +61,7 @@ export function TiedDepth() {
         ],
         {
           figure: fig,
-          x: { label: 'depth T (blocks applied per token)', limits: [1, MAX_DEPTH] },
+          x: { label: 'depth $T$ (blocks applied per token)', limits: [1, MAX_DEPTH] },
           y: { label: 'block parameters (millions)', limits: [0, 1.05 * Math.max(...curves.untied)] },
         },
       ),
@@ -74,11 +74,11 @@ export function TiedDepth() {
       height="auto"
       title="Depth without parameters"
       purpose="Change the width and drag the depth to compare an untied stack with one block looped to the same depth."
-      caption={`Parameters of the blocks (attention, feed-forward and normalisation; the embedding of ${formatNumber(VOCABULARY)} tokens is the same for both and left out) against the number of blocks a token passes through. Each block has width d, heads of width 64 and a plain feed-forward layer of width 4d, about 12d² parameters. An untied stack holds T different blocks, so its parameters grow linearly with depth. A looped model applies one block T times, so its parameters stay at one block's. The arithmetic per token is the same for both, ${formatNumber(flops / 1e6, { digits: 3 })} MFLOPs in the forward pass at depth ${depth} with ${formatNumber(values.context)} keys, because every step does the same matrix products. Looping buys depth with compute, not with memory for weights. Drag the vertical line to change the depth.`}
+      caption={`Parameters of the blocks (attention, feed-forward and normalisation; the embedding of ${formatNumber(VOCABULARY)} tokens is the same for both and left out) against the number of blocks a token passes through. Each block has width $d$, heads of width 64 and a plain feed-forward layer of width $4d$, about $12d^2$ parameters. An untied stack holds $T$ different blocks, so its parameters grow linearly with depth. A looped model applies one block $T$ times, so its parameters stay at one block's. The arithmetic per token is the same for both, ${formatNumber(flops / 1e6, { digits: 3 })} MFLOPs in the forward pass at depth ${depth} with ${formatNumber(values.context)} keys, because every step does the same matrix products. Looping buys depth with compute, not with memory for weights. Drag the vertical line to change the depth.`}
       controls={
         <>
           <NumberField
-            label="width d"
+            label="width $d$"
             value={values.width}
             onChange={(v) => set({ width: v })}
             min={64}
@@ -88,7 +88,7 @@ export function TiedDepth() {
             ladder={[256, 512, 1024, 4096]}
           />
           <NumberField
-            label="depth T"
+            label="depth $T$"
             value={depth}
             onChange={(v) => set({ depth: v })}
             min={1}
@@ -130,7 +130,7 @@ export function TiedDepth() {
             min={1}
             max={MAX_DEPTH}
             step={1}
-            label="depth T"
+            label="depth $T$"
             colour={t.fg}
           />
         }

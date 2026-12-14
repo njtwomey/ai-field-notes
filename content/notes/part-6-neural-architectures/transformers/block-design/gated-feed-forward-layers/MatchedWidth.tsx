@@ -36,14 +36,14 @@ export function MatchedWidth() {
           lines([
             { name: 'ReLU layer, two matrices', x: RATIOS, y: curves.relu, colour: tk.tab0 },
             { name: 'gated layer, three matrices', x: RATIOS, y: curves.gated, colour: tk.tab1 },
-            { name: 'ReLU layer at 4d', x: [1, 6], y: [8, 8], colour: tk.muted, dash: 'dashed' },
+            { name: 'ReLU layer at $4d$', x: [1, 6], y: [8, 8], colour: tk.muted, dash: 'dashed' },
           ]),
           points([{ name: 'equal parameters', x: [4, 8 / 3], y: [8, 8], colour: tk.fg, symbol: 'diamond', size: 10 }]),
         ],
         {
           figure: fig,
-          x: { label: 'hidden width / d', limits: [1, 6] },
-          y: { label: 'parameters / d²', limits: [0, 18] },
+          x: { label: 'hidden width / $d$', limits: [1, 6] },
+          y: { label: 'parameters / $d^2$', limits: [0, 18] },
         },
       ),
     [curves, tk],
@@ -55,11 +55,11 @@ export function MatchedWidth() {
       height="auto"
       title="The parameter-matched hidden width"
       purpose="Move the gated layer's hidden width to compare its parameters with the standard 4d ReLU layer; change d and the rounding to see the widths models use."
-      caption="Parameters of one feed-forward layer, in units of d², against its hidden width in units of d. The ReLU layer has two matrices and grows as 2·(width/d); the gated layer has three and grows as 3·(width/d). The diamonds mark equal parameters: a gated layer of width 8d/3 has the 8d² parameters of a ReLU layer of width 4d, and the same FLOPs per token. Drag the vertical line to choose a gated width; the readouts give the exact counts at the chosen d, and the matched width rounded up to the chosen multiple."
+      caption="Parameters of one feed-forward layer, in units of $d^2$, against its hidden width in units of $d$. The ReLU layer has two matrices and grows as $2 \times$ (width$/d$); the gated layer has three and grows as $3 \times$ (width$/d$). The diamonds mark equal parameters: a gated layer of width $8d/3$ has the $8d^2$ parameters of a ReLU layer of width $4d$, and the same FLOPs per token. Drag the vertical line to choose a gated width; the readouts give the exact counts at the chosen $d$, and the matched width rounded up to the chosen multiple."
       controls={
         <>
           <NumberField
-            label="model width d"
+            label="model width $d$"
             value={values.d}
             onChange={(v) => set({ d: v })}
             min={64}
@@ -77,11 +77,11 @@ export function MatchedWidth() {
         </>
       }
       readouts={[
-        { label: 'ReLU layer, width 4d', value: millions(relu4) },
-        { label: 'matched gated width', value: `${matchedH} (8d/3 = ${formatNumber((8 * d) / 3)})` },
+        { label: 'ReLU layer, width $4d$', value: millions(relu4) },
+        { label: 'matched gated width', value: `${matchedH} ($8d/3$ = ${formatNumber((8 * d) / 3)})` },
         { label: 'gated layer at matched width', value: millions(ffnParameters(d, matchedH, true)) },
         { label: 'chosen gated width', value: String(chosenH) },
-        { label: 'chosen gated layer / ReLU 4d', value: formatNumber(chosen / relu4) },
+        { label: 'chosen gated layer / ReLU $4d$', value: formatNumber(chosen / relu4) },
       ]}
     >
       <ResponsiveChart
@@ -96,7 +96,7 @@ export function MatchedWidth() {
             min={1}
             max={6}
             step={1 / 24}
-            label="gated width / d"
+            label="gated width / $d$"
             colour={tk.tab1}
           />
         }

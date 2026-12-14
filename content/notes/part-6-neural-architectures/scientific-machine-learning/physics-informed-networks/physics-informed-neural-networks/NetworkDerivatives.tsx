@@ -42,7 +42,7 @@ function Panel({ title, y, colour }: { title: string; y: number[]; colour: strin
         figure: fig,
         title,
         legend: false,
-        x: { label: 'x', limits: [-1, 1] },
+        x: { label: '$x$', limits: [-1, 1] },
         y: { limits: [-top, top] },
       })
     },
@@ -70,7 +70,7 @@ export function NetworkDerivatives() {
       width="fill"
       height="auto"
       title="What a network's derivatives look like"
-      caption="A multilayer perceptron with two hidden layers, at its random initial weights, on [−1, 1]: the function u (left) and its first and second derivatives (middle, right), taken by forward-mode automatic differentiation. Each panel has its own vertical scale. Smooth activations give smooth derivatives of every order. With ReLU the network is piecewise linear: u′ is a step function and u″ is zero everywhere except at the kinks, where it is undefined. A residual that contains u″ cannot see a ReLU network's curvature at all."
+      caption="A multilayer perceptron with two hidden layers, at its random initial weights, on $[-1, 1]$: the function $u$ (left) and its first and second derivatives (middle, right), taken by forward-mode automatic differentiation. Each panel has its own vertical scale. Smooth activations give smooth derivatives of every order. With ReLU the network is piecewise linear: $u'$ is a step function and $u''$ is zero everywhere except at the kinks, where it is undefined. A residual that contains $u''$ cannot see a ReLU network's curvature at all."
       controls={
         <>
           <Select
@@ -101,14 +101,14 @@ export function NetworkDerivatives() {
         </>
       }
       readouts={[
-        { label: 'share of points with u″ = 0', value: `${(100 * view.flat).toFixed(0)}%` },
-        { label: 'largest |u″|', value: formatNumber(Math.max(...view.uxx.map(Math.abs))) },
+        { label: "share of points with $u'' = 0$", value: `${(100 * view.flat).toFixed(0)}%` },
+        { label: "largest $|u''|$", value: formatNumber(Math.max(...view.uxx.map(Math.abs))) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Panel title="u" y={view.u} colour={t.tab0} />
-        <Panel title="u′" y={view.ux} colour={t.tab1} />
-        <Panel title="u″" y={view.uxx} colour={t.tab2} />
+        <Panel title="$u$" y={view.u} colour={t.tab0} />
+        <Panel title="$u'$" y={view.ux} colour={t.tab1} />
+        <Panel title="$u''$" y={view.uxx} colour={t.tab2} />
       </div>
     </FigureFrame>
   )

@@ -28,8 +28,8 @@ const WORD_OPTIONS: { value: Word; label: string }[] = [
   { value: 'see', label: '"see": a repeated label' },
 ]
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'forward', label: 'forward α, normalised per frame' },
-  { value: 'posterior', label: 'posterior αβ / p(y | x)' },
+  { value: 'forward', label: 'forward $\\alpha$, normalised per frame' },
+  { value: 'posterior', label: 'posterior $\\alpha\\beta / p(y \\mid x)$' },
 ]
 const HANDLE_Y = 1.1
 const snap = (v: number) => Math.round(v * 10) / 10
@@ -74,7 +74,7 @@ export function CtcLattice() {
         [
           lines(
             classes.map((name, c) => ({
-              name: c === 0 ? 'blank ∅' : name,
+              name: c === 0 ? 'blank $\\varnothing$' : name,
               x: frameAxis,
               y: logProbs.map((row) => Math.exp(row[c] ?? -Infinity)),
               colour: colours[c] ?? t.fg,
@@ -99,7 +99,7 @@ export function CtcLattice() {
         {
           figure: fig,
           x: { label: 'frame', limits: [0.5, values.frames + 0.5], ticks: { interval: 1 } },
-          y: { label: 'p(class | frame)', limits: [0, 1.25] },
+          y: { label: '$p$(class | frame)', limits: [0, 1.25] },
         },
       ),
     [classes, frameAxis, logProbs, centres, target, values.frames, colours, t],
@@ -140,12 +140,12 @@ export function CtcLattice() {
       width="fill"
       height="auto"
       title="The CTC lattice of a word over the frames"
-      caption="A toy CTC network: each label of the target has a bump of probability centred on a frame, and the blank ∅ takes the rest of each frame's probability. Drag the letters at the top to move the bumps. The lattice below has one row per state of the blank-extended target (∅, l₁, ∅, l₂, …, ∅) and one column per frame. An alignment is a path that starts in one of the first two rows, moves at each frame to the same row, the next row, or two rows down when that skips a blank between different labels, and ends in one of the last two rows. The forward view shows α normalised at each frame: where the probability of the paths that have read the frames so far sits. The posterior view also accounts for the frames still to come. Diamonds mark the most probable single alignment. With 'see', the two e's need a blank between them, so the bumps for the two e's must sit at least two frames apart."
+      caption="A toy CTC network: each label of the target has a bump of probability centred on a frame, and the blank $\varnothing$ takes the rest of each frame's probability. Drag the letters at the top to move the bumps. The lattice below has one row per state of the blank-extended target $(\varnothing, l_1, \varnothing, l_2, \dots, \varnothing)$ and one column per frame. An alignment is a path that starts in one of the first two rows, moves at each frame to the same row, the next row, or two rows down when that skips a blank between different labels, and ends in one of the last two rows. The forward view shows $\alpha$ normalised at each frame: where the probability of the paths that have read the frames so far sits. The posterior view also accounts for the frames still to come. Diamonds mark the most probable single alignment. With 'see', the two e's need a blank between them, so the bumps for the two e's must sit at least two frames apart."
       controls={
         <>
           <Select label="target" value={values.word} options={WORD_OPTIONS} onChange={(v) => set({ word: v })} />
           <NumberField
-            label="frames T"
+            label="frames $T$"
             value={values.frames}
             onChange={(v) => set({ frames: v })}
             min={3}
@@ -173,9 +173,9 @@ export function CtcLattice() {
         </>
       }
       readouts={[
-        { label: 'p(y | x)', value: formatNumber(view.likelihood, { digits: 3 }) },
-        { label: 'CTC loss, −ln p(y | x)', value: feasible ? formatNumber(-Math.log(view.likelihood)) : '∞' },
-        { label: 'alignments that collapse to y', value: String(view.alignments) },
+        { label: '$p(y \\mid x)$', value: formatNumber(view.likelihood, { digits: 3 }) },
+        { label: 'CTC loss, $-\\ln p(y \\mid x)$', value: feasible ? formatNumber(-Math.log(view.likelihood)) : '∞' },
+        { label: 'alignments that collapse to $y$', value: String(view.alignments) },
         {
           label: 'best alignment',
           value: feasible ? view.bestPath.map((c) => (c === 0 ? '∅' : (classes[c] ?? '?'))).join(' ') : 'none',

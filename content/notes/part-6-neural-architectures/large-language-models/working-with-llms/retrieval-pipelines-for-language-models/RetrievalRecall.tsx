@@ -93,7 +93,7 @@ export function RetrievalRecall() {
       width="fill"
       height="auto"
       title="Chunk size, retriever and recall"
-      caption={`${ARTICLES.length} help-centre articles of a fictional bike-share scheme are cut into chunks of a fixed number of words, with neighbouring chunks sharing the overlap (capped at half a chunk). ${QUESTIONS.length} questions are asked: four share words with their answer, four paraphrase it and four name an identifier such as an error code. A question counts as found when a chunk holding its whole answer is among the k best. BM25 ranks the chunks that share a stemmed word with the question; the dense encoder is a stand-in for a trained one: words map to meaning classes (bicycle and bike agree) and every code or number to one class, embedded by latent semantic analysis of the articles. Reciprocal rank fusion adds 1/(60 + rank) from both rankings. Chunks shorter than an answer cannot hold it, so recall starts near zero; overlap lets shorter chunks hold an answer that a boundary would cut. Drag the vertical line to choose the chunk size shown on the right.`}
+      caption={`${ARTICLES.length} help-centre articles of a fictional bike-share scheme are cut into chunks of a fixed number of words, with neighbouring chunks sharing the overlap (capped at half a chunk). ${QUESTIONS.length} questions are asked: four share words with their answer, four paraphrase it and four name an identifier such as an error code. A question counts as found when a chunk holding its whole answer is among the $k$ best. BM25 ranks the chunks that share a stemmed word with the question; the dense encoder is a stand-in for a trained one: words map to meaning classes (bicycle and bike agree) and every code or number to one class, embedded by latent semantic analysis of the articles. Reciprocal rank fusion adds 1/(60 + rank) from both rankings. Chunks shorter than an answer cannot hold it, so recall starts near zero; overlap lets shorter chunks hold an answer that a boundary would cut. Drag the vertical line to choose the chunk size shown on the right.`}
       controls={
         <>
           <NumberField
@@ -106,7 +106,7 @@ export function RetrievalRecall() {
             integer
           />
           <NumberField
-            label="chunks passed to the model, k"
+            label="chunks passed to the model, $k$"
             value={k}
             onChange={(v) => set({ k: Math.min(10, Math.max(1, Math.round(v))) })}
             min={1}

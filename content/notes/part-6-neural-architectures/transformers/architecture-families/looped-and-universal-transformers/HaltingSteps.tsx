@@ -71,7 +71,7 @@ export function HaltingSteps() {
           figure: fig,
           legend: false,
           x: { label: 'position', limits: [-0.5, TOKENS.length - 0.5], ticks: { interval: 1 }, format: word },
-          y: { label: 'h per step', limits: [0, 1] },
+          y: { label: '$h$ per step', limits: [0, 1] },
         },
       ),
     [values.halting, t],
@@ -85,9 +85,9 @@ export function HaltingSteps() {
       const doneBase = done.map((v, i) => v - (remainder[i] ?? 0))
       const labelled = X.filter((i) => halted[i])
       const bars = [
-        { weights: running, name: 'still pondering: sum of h so far', colour: t.tab0 },
-        { weights: done, name: 'halted: remainder R at the last step', colour: t.tab2 },
-        { weights: doneBase, name: 'halted: sum of h before the last step', colour: t.tab1 },
+        { weights: running, name: 'still pondering: sum of $h$ so far', colour: t.tab0 },
+        { weights: done, name: 'halted: remainder $R$ at the last step', colour: t.tab2 },
+        { weights: doneBase, name: 'halted: sum of $h$ before the last step', colour: t.tab1 },
       ].filter((b) => b.weights.some((w) => w > 0))
       return cartesian(
         [
@@ -128,7 +128,7 @@ export function HaltingSteps() {
       title="Each position decides how many steps it takes"
       playback={pb}
       purpose="Drag each position's halting probability and the threshold, then play the steps to see where each position stops and what remainder its last step gets."
-      caption={`Adaptive computation time on eight positions of a sentence. Top: the probability h that each position's halting unit gives at every step; in a trained universal transformer it is read from the position's state and changes from step to step, here it is fixed per position so the rule is easy to follow. Bottom: after each step, a position adds its h to a running sum. It halts at the first step N where the sum would reach the threshold 1 − ε, or at the limit of ${maxSteps} steps, and that last step gets the remainder R = 1 − (sum of the earlier h's), so its weights sum to 1. A halted position's state is copied unchanged through later steps, and its output is the weighted mean of its states with these weights. Positions with small h ponder longest. The ponder cost N + R, averaged over positions and scaled by a time penalty, is added to the loss. Drag the points to change h, and the horizontal line to change the threshold 1 − ε.`}
+      caption={`Adaptive computation time on eight positions of a sentence. Top: the probability $h$ that each position's halting unit gives at every step; in a trained universal transformer it is read from the position's state and changes from step to step, here it is fixed per position so the rule is easy to follow. Bottom: after each step, a position adds its $h$ to a running sum. It halts at the first step $N$ where the sum would reach the threshold $1 - \\varepsilon$, or at the limit of ${maxSteps} steps, and that last step gets the remainder $R$, 1 minus the sum of the earlier values of $h$, so its weights sum to 1. A halted position's state is copied unchanged through later steps, and its output is the weighted mean of its states with these weights. Positions with small $h$ ponder longest. The ponder cost $N + R$, averaged over positions and scaled by a time penalty, is added to the loss. Drag the points to change $h$, and the horizontal line to change the threshold $1 - \\varepsilon$. Play to run the steps one at a time.`}
       controls={
         <>
           <NumberField
@@ -148,10 +148,10 @@ export function HaltingSteps() {
       }
       readouts={[
         { label: 'step', value: String(step) },
-        { label: 'threshold 1 − ε', value: formatNumber(values.threshold, { digits: 3 }) },
+        { label: 'threshold $1 - \\varepsilon$', value: formatNumber(values.threshold, { digits: 3 }) },
         { label: 'steps per position', value: result.steps.join(', ') },
         { label: 'mean steps', value: formatNumber(meanSteps, { digits: 3 }) },
-        { label: 'mean ponder cost N + R', value: formatNumber(meanPonder, { digits: 3 }) },
+        { label: 'mean ponder cost $N + R$', value: formatNumber(meanPonder, { digits: 3 }) },
         { label: 'still pondering', value: String(halted.filter((h) => !h).length) },
       ]}
     >
@@ -182,7 +182,7 @@ export function HaltingSteps() {
             min={0.5}
             max={1}
             step={0.005}
-            label="threshold 1 − ε"
+            label="threshold $1 - \varepsilon$"
             colour={t.fg}
           />
         }

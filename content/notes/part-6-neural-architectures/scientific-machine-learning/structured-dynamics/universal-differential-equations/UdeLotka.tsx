@@ -90,9 +90,9 @@ export function UdeLotka() {
         ],
         {
           figure: fig,
-          title: 'prey x(t); training window shaded',
-          x: { label: 'time t', limits: [0, 10] },
-          y: { label: 'prey x', limits: [0, 12] },
+          title: 'prey $x(t)$; training window shaded',
+          x: { label: 'time $t$', limits: [0, 10] },
+          y: { label: 'prey $x$', limits: [0, 12] },
         },
       ),
     [models, curves, t],
@@ -120,8 +120,8 @@ export function UdeLotka() {
           figure: fig,
           title: 'phase plane',
           legend: false,
-          x: { label: 'prey x', limits: [0, 12] },
-          y: { label: 'predator y', limits: [0, 8] },
+          x: { label: 'prey $x$', limits: [0, 12] },
+          y: { label: 'predator $y$', limits: [0, 8] },
         },
       ),
     [paths, curves, k],
@@ -133,8 +133,20 @@ export function UdeLotka() {
         models
           ? [
               lines([
-                { name: 'true −βxy', x: TRAIN_TIMES, y: column(models.trueMissing, 0), colour: t.fg, dash: 'dashed' },
-                { name: 'true γxy', x: TRAIN_TIMES, y: column(models.trueMissing, 1), colour: t.fg, dash: 'dotted' },
+                {
+                  name: 'true $-\\beta xy$',
+                  x: TRAIN_TIMES,
+                  y: column(models.trueMissing, 0),
+                  colour: t.fg,
+                  dash: 'dashed',
+                },
+                {
+                  name: 'true $\\gamma xy$',
+                  x: TRAIN_TIMES,
+                  y: column(models.trueMissing, 1),
+                  colour: t.fg,
+                  dash: 'dotted',
+                },
                 { name: 'network, prey', x: TRAIN_TIMES, y: column(models.learnedMissing, 0), colour: t.tab2 },
                 {
                   name: 'network, predator',
@@ -149,7 +161,7 @@ export function UdeLotka() {
         {
           figure: fig,
           title: 'missing terms on the training window',
-          x: { label: 'time t', limits: [0, 3] },
+          x: { label: 'time $t$', limits: [0, 3] },
           y: { label: 'term value', limits: [-2.5, 2.5] },
         },
       ),
@@ -168,7 +180,7 @@ export function UdeLotka() {
       width="fill"
       height="auto"
       title="A universal differential equation for predator and prey"
-      caption={`Lotka–Volterra dynamics dx/dt = 1.3x − 0.9xy, dy/dt = 0.8xy − 1.8y are observed every 0.1 on [0, 3] (shaded), with Gaussian noise whose standard deviation is the given fraction of each state's mean size. The observations are smoothed with a cubic smoothing spline chosen by cross-validation, whose derivative gives the targets. The neural ODE fits a tanh network with two hidden layers of 16 units to the whole field. The UDE knows the growth 1.3x and the decay −1.8y and fits the same network to the rest. Sparse regression (STLSQ with threshold λ on the terms x, y, x², xy, y²) turns the UDE's network into a formula, readable below. All three are integrated with RK4 to t = 10; play to watch them unfold in time (dots in the phase plane mark the current states, over the full paths drawn faint). Bottom right: the network's output on the training window against the true interaction terms.`}
+      caption={`Lotka–Volterra dynamics $dx/dt = 1.3x - 0.9xy$, $dy/dt = 0.8xy - 1.8y$ are observed every 0.1 on $[0, 3]$ (shaded), with Gaussian noise whose standard deviation is the given fraction of each state's mean size. The observations are smoothed with a cubic smoothing spline chosen by cross-validation, whose derivative gives the targets. The neural ODE fits a tanh network with two hidden layers of 16 units to the whole field. The UDE knows the growth $1.3x$ and the decay $-1.8y$ and fits the same network to the rest. Sparse regression (STLSQ with threshold $\\lambda$ on the terms $x$, $y$, $x^2$, $xy$, $y^2$) turns the UDE's network into a formula, readable below. All three are integrated with RK4 to $t = 10$; play to watch them unfold in time (dots in the phase plane mark the current states, over the full paths drawn faint). Bottom right: the network's output on the training window against the true interaction terms.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
@@ -210,7 +222,7 @@ export function UdeLotka() {
           />
           <SeedInput value={seed} onChange={(v) => set({ seed: v })} />
           <NumberField
-            label="sparsity threshold λ"
+            label="sparsity threshold $\lambda$"
             value={threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.001}
@@ -223,8 +235,8 @@ export function UdeLotka() {
       playback={playback}
       readouts={[
         { label: 'status', value: status },
-        { label: 'recovered prey term (true −0.9 xy)', value: recovered ? term(recovered[0] ?? []) : '…' },
-        { label: 'recovered predator term (true 0.8 xy)', value: recovered ? term(recovered[1] ?? []) : '…' },
+        { label: 'recovered prey term (true $-0.9xy$)', value: recovered ? term(recovered[0] ?? []) : '…' },
+        { label: 'recovered predator term (true $0.8xy$)', value: recovered ? term(recovered[1] ?? []) : '…' },
         {
           label: 'training MSE (neural ODE / UDE)',
           value: models ? `${formatNumber(models.nodeLoss)} / ${formatNumber(models.udeLoss)}` : '…',

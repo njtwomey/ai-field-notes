@@ -177,7 +177,7 @@ export function TruncationWindow() {
         { label: `lag-${delay} signal, full`, value: formatNumber(atDelay.full) },
         { label: 'truncated', value: atDelay.cut > 0 ? formatNumber(atDelay.cut) : '0' },
         { label: `share of lag-${delay} terms kept`, value: `${Math.round(100 * atDelay.kept)}%` },
-        ...(dropped ? [{ label: 'warning', value: 'k₂ < k₁: some losses get no gradient' }] : []),
+        ...(dropped ? [{ label: 'warning', value: '$k_2 < k_1$: some losses get no gradient' }] : []),
       ]}
     >
       <div className="flex flex-col gap-4">

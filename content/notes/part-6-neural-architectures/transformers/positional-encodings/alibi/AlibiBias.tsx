@@ -101,7 +101,7 @@ export function AlibiBias() {
         { label: 'steepest head ($h = 1$)', value: formatNumber(slopes[0]) },
         { label: `gentlest head ($h$ = ${heads})`, value: formatNumber(slopes[heads - 1]) },
       ]}
-      caption="Left: The causal bias matrix for head $h$ over sequence length 24. Future tokens (upper triangle) are masked out; past tokens are penalised linearly in distance. Right: The linear bias curves for all heads. Head 1 (steepest, shortest half-life) focuses on immediate neighbors, while head $H$ attends across long distances."
+      caption="Left: the causal bias matrix for head $h$ over sequence length 24. Future tokens (upper triangle) are masked out; past tokens are penalised linearly in distance. Right: the linear bias curves for all heads, the active head in ink. Head 1 (steepest, shortest half-life) focuses on immediate neighbours, while head $H$ attends across long distances."
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <ResponsiveChart className="min-w-0" square build={matrix} />

@@ -163,7 +163,7 @@ const MODELS: readonly Model[] = [
 const QUANTITIES: { value: Quantity; label: string }[] = [
   { value: 'params', label: 'parameters' },
   { value: 'tokens', label: 'training tokens' },
-  { value: 'compute', label: 'training compute, 6ND' },
+  { value: 'compute', label: 'training compute, $6ND$' },
   { value: 'ratio', label: 'tokens per parameter' },
   { value: 'context', label: 'context length' },
 ]
@@ -265,7 +265,7 @@ export function DecoderLineage() {
       height="auto"
       title="Decoder-only models from GPT to DeepSeek-V3"
       purpose="Switch the quantity on the vertical axis to follow how size, data, compute and context grew, and pick a model to read its shape and its changes to the block."
-      caption={`Ten decoder-only language models by release date, on a log scale, with the numbers their papers give. Parameters grew about 4,600-fold from GPT to PaLM, then stopped growing while training tokens kept rising: Chinchilla showed that a 70B model trained on 1.4T tokens beats larger models trained on fewer, and tokens per parameter rose from under 2 for GPT-3 to 20 and beyond. Training compute is 6ND, with N the parameters each token uses: for DeepSeek-V3, a mixture of experts, 37B of its 671B. Context grew from 512 tokens to 128K. The architecture changed little: the readouts list what each model changed in the block.${missing.length > 0 ? ` Not shown, because the paper does not give the number: ${missing.join(', ')}.` : ''}`}
+      caption={`Ten decoder-only language models by release date, on a log scale, with the numbers their papers give. Parameters grew about 4,600-fold from GPT to PaLM, then stopped growing while training tokens kept rising: Chinchilla showed that a 70B model trained on 1.4T tokens beats larger models trained on fewer, and tokens per parameter rose from under 2 for GPT-3 to 20 and beyond. Training compute is $6ND$, with $D$ the training tokens and $N$ the parameters each token uses: for DeepSeek-V3, a mixture of experts, 37B of its 671B. Context grew from 512 tokens to 128K. The architecture changed little: the readouts list what each model changed in the block.${missing.length > 0 ? ` Not shown, because the paper does not give the number: ${missing.join(', ')}.` : ''}`}
       controls={
         <>
           <Select
@@ -300,7 +300,7 @@ export function DecoderLineage() {
               { label: 'context', value: chosen.context === null ? 'not given' : formatNumber(chosen.context) },
               { label: 'training tokens', value: chosen.tokens === null ? 'not given' : sci(chosen.tokens) },
               {
-                label: '6ND',
+                label: '$6ND$',
                 value: chosen.tokens === null ? 'not given' : `${sci(6 * chosen.active * chosen.tokens)} FLOPs`,
               },
               { label: 'what changed', value: chosen.changes },

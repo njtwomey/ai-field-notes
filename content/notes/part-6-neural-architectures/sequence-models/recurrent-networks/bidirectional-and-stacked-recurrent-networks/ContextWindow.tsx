@@ -89,7 +89,7 @@ export function ContextWindow() {
       })
       const outputs = graph.nodes.filter((n) => n.kind === 'output' && n.t !== s)
       const rowNames = [
-        { y: 0, label: 'x' },
+        { y: 0, label: '$x$' },
         ...Array.from({ length: layers }, (_, l) =>
           bidirectional
             ? [
@@ -98,7 +98,7 @@ export function ContextWindow() {
               ]
             : [{ y: l + 1, label: `layer ${l + 1} →` }],
         ).flat(),
-        { y: graph.top, label: 'y' },
+        { y: graph.top, label: '$y$' },
       ]
       return cartesian(
         [
@@ -123,7 +123,7 @@ export function ContextWindow() {
         {
           figure: fig,
           legend: false,
-          x: { label: 'step t', limits: [-0.9, steps + 0.5], ticks: { interval: 1 } },
+          x: { label: 'step $t$', limits: [-0.9, steps + 0.5], ticks: { interval: 1 } },
           y: { show: false, splitLine: false, limits: [-0.6, graph.top + 0.6] },
         },
       )
@@ -156,7 +156,7 @@ export function ContextWindow() {
       width="fill"
       height="auto"
       title="Which inputs an output has seen"
-      caption={`The unrolled graph of a recurrent network with ${layers} layer${layers > 1 ? 's' : ''}${bidirectional ? ', each with a forward (→) and a backward (←) direction' : ' reading left to right'}. Drag the white handle on the top row to choose an output $y_s$. Ink marks every state and input that $y_s$ depends on; grey marks the rest. A one-directional network's output at step $s$ has read only $x_1 \\dots x_s$. A bidirectional layer adds a backward pass whose state at step $s$ has read $x_s \\dots x_T$, so each output depends on the whole sequence, and no output exists until the last input has arrived. Stacking adds rows: each layer reads the states of the layer below at the same step. The bars below are the size of the derivative of $y_s$ with respect to each input, computed by automatic differentiation for a small randomly initialised network with ${HIDDEN} units per direction. They are exactly zero for the inputs the output has not seen, and they shrink with distance from $s$.`}
+      caption={`The unrolled graph of a recurrent network with ${layers} layer${layers > 1 ? 's' : ''}${bidirectional ? ', each with a forward (→) and a backward (←) direction' : ' reading left to right'}. Drag the ink handle on the top row to choose an output $y_s$. The inputs (green) and states (blue forward, orange backward) that $y_s$ depends on are drawn in colour and joined by ink edges; grey marks the rest. A one-directional network's output at step $s$ has read only $x_1 \\dots x_s$. A bidirectional layer adds a backward pass whose state at step $s$ has read $x_s \\dots x_T$, so each output depends on the whole sequence, and no output exists until the last input has arrived. Stacking adds rows: each layer reads the states of the layer below at the same step. The bars below are the size of the derivative of $y_s$ with respect to each input, computed by automatic differentiation for a small randomly initialised network with ${HIDDEN} units per direction. They are exactly zero for the inputs the output has not seen, and they shrink with distance from $s$.`}
       controls={
         <>
           <NumberField

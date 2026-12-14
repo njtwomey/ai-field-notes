@@ -203,7 +203,7 @@ export function SinkEmergence() {
       height="auto"
       title="A head with nothing to retrieve parks its weight on the first token"
       purpose="Train a small transformer on a task where some queries have nothing to retrieve, and compare where its heads put their weight with and without a beginning-of-sequence token."
-      caption={`A ${values.layers}-layer transformer (width 16, two heads per layer, rotary positions) trained in the worker with AdamW on 512 windows of 16 tokens: letters a to h, each replaced with probability 0.12 by a marker |. The target at each position is the letter that followed the most recent marker, or "none" before any marker has been followed by a letter. A head that retrieves that letter has nothing to retrieve at the "idle" positions before the first marker; every letter's value carries its identity, so attending to letters would add noise. Top left: the selected head's mean weight on position 0 at each query position, for idle and busy queries, against the 1/(i + 1) of uniform causal attention. Top right: every head's mean weight on position 0. Bottom: the selected head's weights on one window (row i is query i, from the top; the tokens are written above). With a beginning-of-sequence token (⊢) at position 0, the retrieval head sends most of an idle query's weight there and almost none once it has something to retrieve. Without it, position 0 is an ordinary letter and idle queries spread their weight near uniformly.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
+      caption={`A ${values.layers}-layer transformer (width 16, two heads per layer, rotary positions) trained in the worker with AdamW on 512 windows of 16 tokens: letters a to h, each replaced with probability 0.12 by a marker |. The target at each position is the letter that followed the most recent marker, or "none" before any marker has been followed by a letter. A head that retrieves that letter has nothing to retrieve at the "idle" positions before the first marker; every letter's value carries its identity, so attending to letters would add noise. Top left: the selected head's mean weight on position 0 at each query position, for idle and busy queries, against the $1/(i + 1)$ of uniform causal attention. Top right: every head's mean weight on position 0. Bottom: the selected head's weights on one window (row $i$ is query $i$, from the top; the tokens are written above). With a beginning-of-sequence token (⊢) at position 0, the retrieval head sends most of an idle query's weight there and almost none once it has something to retrieve. Without it, position 0 is an ordinary letter and idle queries spread their weight near uniformly.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Toggle
@@ -250,7 +250,7 @@ export function SinkEmergence() {
             ladder={[0.005, 0.01, 0.02, 0.05]}
           />
           <NumberField
-            label="weight decay λ"
+            label="weight decay $\lambda$"
             value={values.weightDecay}
             onChange={(v) => set({ weightDecay: v })}
             min={0}

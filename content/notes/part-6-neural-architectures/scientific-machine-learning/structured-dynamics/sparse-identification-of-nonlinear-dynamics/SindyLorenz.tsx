@@ -16,7 +16,7 @@ import {
 import { formatNumber } from 'omai-render/theme'
 import { LORENZ_START, lorenzData, rolloutSindy, sindyFit, TERM_NAMES } from '../_shared/sindy-lorenz'
 
-const EQUATIONS = ['dx/dt', 'dy/dt', 'dz/dt']
+const EQUATIONS = ['$dx/dt$', '$dy/dt$', '$dz/dt$']
 /** The lowest magnitude drawn, as log10: smaller coefficients sit on this floor. */
 const FLOOR = -4
 /** The rollout: 10 time units with RK4 at step 0.01. */
@@ -88,7 +88,7 @@ export function SindyLorenz() {
         ],
         {
           figure: fig,
-          title: 'coefficient magnitudes |ξ| per library term',
+          title: 'coefficient magnitudes $|\\xi|$ per library term',
           x: {
             label: 'library term',
             limits: [-0.6, 9.6],
@@ -96,7 +96,7 @@ export function SindyLorenz() {
             format: (v: number) => (Number.isInteger(v) && TERM_NAMES[v] !== undefined ? `$${TERM_NAMES[v]}$` : ''),
           },
           y: {
-            label: '|ξ| (log scale)',
+            label: '$|\\xi|$ (log scale)',
             limits: [FLOOR, 2],
             format: (v: number) => (Number.isInteger(v) ? `$10^{${v}}$` : ''),
           },
@@ -154,9 +154,9 @@ export function SindyLorenz() {
         ],
         {
           figure: fig,
-          title: 'attractor (x, z), first 10 time units',
-          x: { label: 'x', limits: [-25, 25] },
-          y: { label: 'z', limits: [0, 55] },
+          title: 'attractor $(x, z)$, first 10 time units',
+          x: { label: '$x$', limits: [-25, 25] },
+          y: { label: '$z$', limits: [0, 55] },
         },
       )
     },
@@ -174,9 +174,9 @@ export function SindyLorenz() {
         ],
         {
           figure: fig,
-          title: 'x(t) from the same start',
-          x: { label: 'time t', limits: [0, 10] },
-          y: { label: 'x', limits: [-25, 25] },
+          title: '$x(t)$ from the same start',
+          x: { label: 'time $t$', limits: [0, 10] },
+          y: { label: '$x$', limits: [-25, 25] },
         },
       ),
     [shown, t],
@@ -187,11 +187,11 @@ export function SindyLorenz() {
       width="fill"
       height="auto"
       title="SINDy recovers the Lorenz equations from noisy samples"
-      caption={`The Lorenz system dx/dt = 10(y − x), dy/dt = x(28 − z) − y, dz/dt = xy − (8/3)z, sampled every Δt from (−8, 8, 27), with Gaussian noise of standard deviation σ on each coordinate. Derivatives are central differences of the noisy samples, and the library holds the 10 monomials of degree at most 2. Top: open circles are the magnitudes of the ridge least-squares coefficients of each equation on a log scale, coloured by equation as in the legend, and filled dots the coefficients that sequentially thresholded least squares keeps; magnitudes below 10⁻⁴ sit on the floor. Drag the horizontal line to set the threshold. Bottom: the recovered model integrated with RK4 from the same start, against the data; play to watch both unfold from the start (dots mark the current states). The system is chaotic, so even a correct model separates from the data after a few time units while staying on the same attractor.`}
+      caption={`The Lorenz system $dx/dt = 10(y - x)$, $dy/dt = x(28 - z) - y$, $dz/dt = xy - (8/3)z$, sampled every $\\Delta t$ from $(-8, 8, 27)$, with Gaussian noise of standard deviation $\\sigma$ on each coordinate. Derivatives are central differences of the noisy samples, and the library holds the 10 monomials of degree at most 2. Top: open circles are the magnitudes of the ridge least-squares coefficients of each equation on a log scale, coloured by equation as in the legend, and filled dots the coefficients that sequentially thresholded least squares keeps; magnitudes below $10^{-4}$ sit on the floor. Drag the horizontal line to set the threshold. Bottom: the recovered model integrated with RK4 from the same start, against the data; play to watch both unfold from the start (dots mark the current states). The system is chaotic, so even a correct model separates from the data after a few time units while staying on the same attractor.`}
       controls={
         <div className="flex flex-wrap items-end gap-3">
           <NumberField
-            label="noise σ"
+            label="noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -200,7 +200,7 @@ export function SindyLorenz() {
             ladder={[0, 0.1, 0.5, 1]}
           />
           <NumberField
-            label="sampling interval Δt"
+            label="sampling interval $\Delta t$"
             value={dt}
             onChange={(v) => set({ dt: v })}
             min={0.0005}
@@ -218,7 +218,7 @@ export function SindyLorenz() {
             ladder={[1000, 2500, 5000]}
           />
           <NumberField
-            label="threshold λ"
+            label="threshold $\lambda$"
             value={threshold}
             onChange={(v) => set({ threshold: v })}
             min={0.0001}
@@ -231,9 +231,9 @@ export function SindyLorenz() {
       }
       playback={playback}
       readouts={[
-        { label: 'dx/dt', value: equation(fitted[0] ?? []) },
-        { label: 'dy/dt', value: equation(fitted[1] ?? []) },
-        { label: 'dz/dt', value: equation(fitted[2] ?? []) },
+        { label: '$dx/dt$', value: equation(fitted[0] ?? []) },
+        { label: '$dy/dt$', value: equation(fitted[1] ?? []) },
+        { label: '$dz/dt$', value: equation(fitted[2] ?? []) },
         { label: 'terms kept (true model: 7)', value: String(kept) },
       ]}
     >
@@ -248,7 +248,7 @@ export function SindyLorenz() {
               min={FLOOR}
               max={2}
               step={0.01}
-              label="threshold λ"
+              label="threshold $\lambda$"
               onChange={(v) => set({ threshold: Number((10 ** v).toPrecision(2)) })}
             />
           }

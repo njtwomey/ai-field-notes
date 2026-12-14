@@ -51,10 +51,10 @@ export function NormGradients() {
       width="fill"
       height="auto"
       title="Post-norm and pre-norm at initialisation"
-      caption={`A stack of L residual blocks, each a ReLU feed-forward branch of width ${D} → ${H} → ${D}, run on ${T} random tokens with fan-in initialisation and a random linear loss on the output. "Gradient" is the Frobenius norm of the loss gradient with respect to each block's second weight matrix. In the post-norm stack the last layer's gradient does not depend on L. In the pre-norm stack the residual stream grows with depth, the final normalisation divides by its size, and the last layer's gradient shrinks roughly as 1/√L. Averaged over ${SEEDS} random draws.`}
+      caption={`A stack of $L$ residual blocks, each a ReLU feed-forward branch of width ${D} → ${H} → ${D}, run on ${T} random tokens with fan-in initialisation and a random linear loss on the output. "Gradient" is the Frobenius norm of the loss gradient with respect to each block's second weight matrix. In the post-norm stack the last layer's gradient does not depend on $L$. In the pre-norm stack the residual stream grows with depth, the final normalisation divides by its size, and the last layer's gradient shrinks roughly as $1/\\sqrt{L}$. Averaged over ${SEEDS} random draws.`}
       controls={
         <>
-          <Choice label="depth L" value={values.depth} options={DEPTH_OPTIONS} onChange={(v) => set({ depth: v })} />
+          <Choice label="depth $L$" value={values.depth} options={DEPTH_OPTIONS} onChange={(v) => set({ depth: v })} />
           <Choice label="show" width="auto" value={values.view} options={VIEWS} onChange={(v) => set({ view: v })} />
         </>
       }
@@ -63,7 +63,7 @@ export function NormGradients() {
           label: 'last-layer gradient, post / pre',
           value: formatNumber(sims.post.grad[L - 1] / sims.pre.grad[L - 1]),
         },
-        { label: 'pre-norm residual RMS at layer L', value: formatNumber(sims.pre.rms[L - 1]) },
+        { label: 'pre-norm residual RMS at layer $L$', value: formatNumber(sims.pre.rms[L - 1]) },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
