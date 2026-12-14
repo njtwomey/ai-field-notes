@@ -3,6 +3,7 @@ import { cartesian, lines } from 'omai-render/charts'
 import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import { DraggableLine, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
+import { MathText } from '@/components/content/MathText'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { CoefficientPath } from './diabetes'
 import { cn } from '@/lib/utils'
@@ -10,7 +11,7 @@ import { featureCurveStyle } from './featureCurves'
 import { nearest } from './features'
 
 /**
- * Coefficient paths against log₁₀ of the penalty, with a draggable penalty line that snaps to the path's grid,
+ * Coefficient paths against the base-10 logarithm of the penalty, with a draggable penalty line that snaps to the path's grid,
  * and a table of the coefficients at that penalty.
  */
 export function CoefficientPathExplorer({
@@ -21,7 +22,7 @@ export function CoefficientPathExplorer({
   children,
 }: {
   path: CoefficientPath
-  /** The penalty's symbol in labels, e.g. λ or α. */
+  /** The penalty's symbol as TeX without dollars, e.g. `\lambda` or `\alpha`. */
   symbol: string
   /** OLS coefficients, shown in the table for comparison. */
   ols?: number[]
@@ -47,7 +48,7 @@ export function CoefficientPathExplorer({
     (fig: Figure) =>
       cartesian([lines(curves)], {
         figure: fig,
-        x: { label: `log₁₀ ${symbol}`, limits: [xRange[0], xRange[1]] },
+        x: { label: `$\\log_{10} ${symbol}$`, limits: [xRange[0], xRange[1]] },
         y: { label: 'coefficient', limits: [yRange[0], yRange[1]] },
       }),
     [curves, symbol, xRange, yRange],
@@ -58,7 +59,7 @@ export function CoefficientPathExplorer({
       <div className="flex flex-wrap items-end gap-6">
         <div className="w-64">
           <NumberField
-            label={`penalty ${symbol}`}
+            label={`penalty $${symbol}$`}
             integer
             value={i}
             onChange={setI}
@@ -89,7 +90,7 @@ export function CoefficientPathExplorer({
               onChange={(x) => setI(nearest(logs, x))}
               min={xRange[0]}
               max={xRange[1]}
-              label={symbol}
+              label={`$${symbol}$`}
             />
           }
         />
@@ -97,7 +98,9 @@ export function CoefficientPathExplorer({
           <TableHeader>
             <TableRow>
               <TableHead>feature</TableHead>
-              <TableHead className="text-right">at {symbol}</TableHead>
+              <TableHead className="text-right">
+                at <MathText text={`$${symbol}$`} />
+              </TableHead>
               {ols && <TableHead className="text-right">OLS</TableHead>}
             </TableRow>
           </TableHeader>

@@ -67,8 +67,8 @@ export function EffectiveParameters() {
               name: 'coefficients $d + 1$',
               x: [-3, 3],
               y: [settled.degree + 1, settled.degree + 1],
-              colour: tk.fg,
-              dash: 'dashed',
+              colour: tk.muted,
+              dash: 'dotted',
             },
           ]),
         ],
@@ -86,7 +86,7 @@ export function EffectiveParameters() {
       width="fill"
       height="auto"
       title="Effective parameters as the prior tightens"
-      caption="A Bayesian polynomial regression of fixed degree on $n$ points of $y = \sin(\pi x) + \sigma\varepsilon$, with a $\mathcal{N}(0, 1/\alpha)$ prior on each of its $d + 1$ coefficients. Against the prior precision $\alpha$: DIC's $p_D$ (blue; posterior mean deviance minus the deviance at the posterior mean) and $p_V$ (orange; half the posterior variance of the deviance), WAIC's $p_{\mathrm{WAIC}}$ (green), all from $S$ posterior draws, and the exact effective number $\gamma$ of the linear-Gaussian model (ink dashed curve), below the horizontal ink dashed line at $d + 1$. A vague prior (left) leaves every coefficient to the data and the counts approach $d + 1$; a tight prior (right) fixes the coefficients and the counts fall towards zero. $p_D$ tracks $\gamma$ closely here, because the posterior is Gaussian and the posterior mean is a good summary; $p_V$ does not, because the prior pulls the posterior mean away from the best fit. Drag the vertical line to read one value of $\alpha$."
+      caption="A Bayesian polynomial regression of fixed degree on $n$ points of $y = \sin(\pi x) + \sigma\varepsilon$, with a $\mathcal{N}(0, 1/\alpha)$ prior on each of its $d + 1$ coefficients. Against the prior precision $\alpha$: DIC's $p_D$ (blue; posterior mean deviance minus the deviance at the posterior mean) and $p_V$ (orange; half the posterior variance of the deviance), WAIC's $p_{\mathrm{WAIC}}$ (green), all from $S$ posterior draws, and the exact effective number $\gamma$ of the linear-Gaussian model (ink dashed curve), below the horizontal grey dotted line at $d + 1$. A vague prior (left) leaves every coefficient to the data and the counts approach $d + 1$; a tight prior (right) fixes the coefficients and the counts fall towards zero. $p_D$ tracks $\gamma$ closely here, because the posterior is Gaussian and the posterior mean is a good summary; $p_V$ does not, because the prior pulls the posterior mean away from the best fit. Drag the vertical line to read one value of $\alpha$."
       controls={
         <>
           <NumberField

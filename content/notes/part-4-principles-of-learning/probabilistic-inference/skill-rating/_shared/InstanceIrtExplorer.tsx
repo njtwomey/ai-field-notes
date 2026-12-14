@@ -175,19 +175,7 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
       width="fill"
       height="auto"
       title="Instances as test items, classifiers as respondents"
-      caption={
-        <>
-          Two Gaussian classes; a fraction of the 70 test labels is flipped. Seventeen classifiers (QDA, LDA, naive
-          Bayes, nearest centroid, k-NN and stumps on training sets of different sizes, QDA through input noise, and two
-          random guessers) are trained on clean data and score every test instance. The 2PL is fitted to
-          correct/incorrect; β³ to each classifier&apos;s probability of the given label (clipped to [0.01, 0.99]). Top:
-          the test instances, coloured blue, orange and green by the chosen grouping; the ink diamond is the selected
-          instance. Click an instance to see, below, its item characteristic curve (ink) and every classifier&apos;s
-          response at its fitted ability (blue). Flipped labels sit in the negative-discrimination band; so do the few
-          clean instances that lie on the other class&apos;s side of the Bayes boundary, which no classifier can tell
-          from a flip.
-        </>
-      }
+      caption={`Two Gaussian classes; a fraction of the ${n} test labels is flipped. ${resp.names.length} classifiers (QDA, LDA, naive Bayes, nearest centroid, $k$-NN and stumps on training sets of different sizes, QDA through input noise, and two random guessers) are trained on clean data and score every test instance. The 2PL is fitted to correct/incorrect; $\\beta^3$ to each classifier's probability of the given label (clipped to $[0.01, 0.99]$). Top: the test instances, coloured blue, orange and green by the chosen grouping; the ink diamond is the selected instance. Click an instance to see, below, its item characteristic curve (ink) and every classifier's response at its fitted ability (blue). Flipped labels sit in the negative-discrimination band; so do the few clean instances that lie on the other class's side of the Bayes boundary, which no classifier can tell from a flip.`}
       controls={
         <>
           <Choice label="IRT model" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />

@@ -76,8 +76,8 @@ export function LatentCost() {
               colour: t.tab0,
             },
             { name: 'Perceiver in all', x: LOG_N, y: curves.total, colour: t.tab1, width: 2.5 },
-            { name: 'its cross-attends: $C M n$', x: LOG_N, y: curves.cross, colour: t.tab1, dash: 'dashed' },
-            { name: 'its latent layers: $C S M^2$', x: LOG_N, y: curves.latent, colour: t.tab2, dash: 'dotted' },
+            { name: 'its cross-attends: $R M n$', x: LOG_N, y: curves.cross, colour: t.tab1, dash: 'dashed' },
+            { name: 'its latent layers: $R S M^2$', x: LOG_N, y: curves.latent, colour: t.tab2, dash: 'dotted' },
           ]),
           ...(Math.log10(even) >= LO && Math.log10(even) <= HI
             ? [
@@ -109,7 +109,7 @@ export function LatentCost() {
       height="auto"
       title="Attention scores of a Perceiver against full self-attention"
       purpose="Set the number of latents and the depth of a Perceiver and drag the input length to compare its attention cost with a transformer of the same depth over the raw input."
-      caption={`Number of query-key scores computed for one example by one head in every attention layer, on log scales. A transformer with $L = C(1 + S)$ = ${attentionLayers(shape)} self-attention layers over all $n$ inputs computes $L n^2$ scores. The Perceiver computes $C M n$ in its $C$ cross-attends from $M$ latents to the input (dashed) and $C S M^2$ in its latent self-attention layers (dotted), which do not depend on $n$. Its total grows linearly in $n$, so on long inputs it is cheaper by a factor that grows like $n/M$. The two totals meet at the diamond, $n = M$ = ${formatNumber(Math.round(even))}: on a shorter input full attention is cheaper, because there are more latents than inputs. The defaults are the ImageNet Perceiver: 512 latents, 8 cross-attends with 6 latent layers each, and a $224 \\times 224$ image read as 50,176 pixels. Drag the vertical line to change $n$.`}
+      caption={`Number of query-key scores computed for one example by one head in every attention layer, on log scales. A transformer with $L = R(1 + S)$ = ${attentionLayers(shape)} self-attention layers over all $n$ inputs computes $L n^2$ scores. The Perceiver computes $R M n$ in its $R$ cross-attends from $M$ latents to the input (dashed) and $R S M^2$ in its latent self-attention layers (dotted), which do not depend on $n$. Its total grows linearly in $n$, so on long inputs it is cheaper by a factor that grows like $n/M$. The two totals meet at the diamond, $n = M$ = ${formatNumber(Math.round(even))}: on a shorter input full attention is cheaper, because there are more latents than inputs. The defaults are the ImageNet Perceiver: 512 latents, 8 cross-attends with 6 latent layers each, and a $224 \\times 224$ image read as 50,176 pixels. Drag the vertical line to change $n$.`}
       controls={
         <>
           <NumberField
@@ -123,7 +123,7 @@ export function LatentCost() {
             ladder={[64, 128, 256, 512, 1024]}
           />
           <NumberField
-            label="cross-attends $C$"
+            label="cross-attends $R$"
             value={values.crossAttends}
             onChange={(v) => set({ crossAttends: v })}
             min={1}

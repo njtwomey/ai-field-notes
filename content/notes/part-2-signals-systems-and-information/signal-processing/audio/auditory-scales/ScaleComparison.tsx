@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, lines, points } from 'omai-render/charts'
 import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
+import {
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { audio } from 'omai-engine/signal'
 import { toFlat } from 'omai-engine/tensor'
@@ -44,6 +52,21 @@ export function ScaleComparison() {
   }, [values.fMax])
 
   const scales = values.view === 'scales'
+  const probe = Math.min(values.probe, values.fMax)
+  // The curves' values at the evaluated frequency, marked on the chart.
+  const marks = useMemo(() => {
+    const top = (g: (x: number[]) => number[]) => at(g, values.fMax)
+    return scales
+      ? [
+          { y: at(mel, probe) / top(mel), colour: tk.tab0 },
+          { y: at(bark, probe) / top(bark), colour: tk.tab1 },
+          { y: at(erbNumber, probe) / top(erbNumber), colour: tk.tab2 },
+        ]
+      : [
+          { y: at(erbWidth, probe), colour: tk.tab2 },
+          { y: 25 + 75 * (1 + 1.4 * (probe / 1000) ** 2) ** 0.69, colour: tk.tab1 },
+        ]
+  }, [scales, probe, values.fMax, tk])
   const yRange = useHeld(scales ? [...r.mel, ...r.bark, ...r.erb, 0, 1] : [...r.width, ...r.critical], values.view)
   const build = useCallback(
     (fig: Figure) =>
@@ -64,12 +87,14 @@ export function ScaleComparison() {
                   opacity: 0.7,
                 },
               ]),
+              ...marks.map((m) => points([{ x: [probe], y: [m.y], colour: m.colour, size: 6 }])),
             ]
           : [
               lines([
                 { name: 'ERB bandwidth (Hz)', x: r.f, y: r.width, colour: tk.tab2 },
                 { name: 'critical bandwidth, Zwicker (Hz)', x: r.f, y: r.critical, colour: tk.tab1 },
               ]),
+              ...marks.map((m) => points([{ x: [probe], y: [m.y], colour: m.colour, size: 6 }])),
             ],
         {
           figure: fig,
@@ -77,16 +102,16 @@ export function ScaleComparison() {
           y: { label: scales ? 'normalised scale value' : 'bandwidth (Hz)', limits: yRange },
         },
       ),
-    [r, scales, values.fMax, yRange, tk],
+    [r, scales, values.fMax, yRange, tk, marks, probe],
   )
 
-  const x = values.probe
+  const x = probe
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Auditory frequency scales"
-      caption="Scales: mel, Bark and ERB number against frequency, each divided by its value at the top of the range so their shapes can be compared. All three are roughly linear at low frequencies and logarithmic above about 1 kHz: equal steps on them are closer to equal perceptual steps than equal steps in Hz. Bandwidths: the equivalent rectangular bandwidth and Zwicker's critical bandwidth, the width of the ear's frequency channels, which grow with frequency."
+      caption="Scales: mel, Bark and ERB number against frequency, each divided by its value at the top of the range so their shapes can be compared. All three are roughly linear at low frequencies and logarithmic above about 1 kHz: equal steps on them are closer to equal perceptual steps than equal steps in Hz. Bandwidths: the equivalent rectangular bandwidth and Zwicker's critical bandwidth, the width of the ear's frequency channels, which grow with frequency. Drag the vertical line, or use its field, to choose the frequency the readouts evaluate; dots mark each curve there."
       controls={
         <>
           <Choice label="show" value={values.view} options={VIEWS} onChange={(v) => set({ view: v })} />
@@ -104,7 +129,7 @@ export function ScaleComparison() {
             value={values.probe}
             onChange={(v) => set({ probe: v })}
             min={20}
-            max={20000}
+            max={values.fMax}
             step={10}
             integer
           />
@@ -117,7 +142,23 @@ export function ScaleComparison() {
         { label: 'ERB (Hz)', value: formatNumber(at(erbWidth, x)) },
       ]}
     >
-      <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={build} />
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            colour={tk.tab3}
+            axis="x"
+            value={probe}
+            onChange={(v) => set({ probe: Math.min(values.fMax, Math.max(20, Math.round(v / 10) * 10)) })}
+            min={20}
+            max={values.fMax}
+            step={10}
+            label="frequency to evaluate"
+          />
+        }
+      />
     </FigureFrame>
   )
 }

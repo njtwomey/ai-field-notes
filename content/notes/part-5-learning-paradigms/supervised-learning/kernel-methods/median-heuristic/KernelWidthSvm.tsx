@@ -62,12 +62,12 @@ export function KernelWidthSvm() {
         ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
         range: [-top, top],
         centre: 0,
-        label: 'f(x)',
+        label: '$f(\\mathbf{x})$',
         opacity: stale ? 0.3 : 0.6,
       }),
-      contours(field, { x: r.gx, y: r.gy, levels: [0], colour: '#ffffff', width: 2, labels: false }),
+      contours(field, { x: r.gx, y: r.gy, levels: [0], colour: t.tab6, width: 2, labels: false }),
     ]
-  }, [r, shown, mode, stale])
+  }, [r, shown, mode, stale, t])
 
   const buildField = useCallback(
     (fig: Figure) => {
@@ -154,7 +154,7 @@ export function KernelWidthSvm() {
       width="fill"
       height="auto"
       title="Choosing an RBF width for an SVM"
-      caption="Left: the decision function of the chosen candidate width, fitted on all the points, with its boundary in white. Right: the five-fold cross-validated accuracy of an RBF support vector machine across kernel widths (grey), with the three candidates the quantiles give (coloured dots). Below: distances between 1000 random pairs of points, with the three quantiles that set the candidates. On the moons, circles and xor the median candidate is at or near the best width on the grid. On the spirals and the checkerboard the classes alternate on a scale far below the typical distance, the median is far too smooth, and only the 0.1-quantile candidate works: the reason to try all three."
+      caption="Left: the decision function of the chosen candidate width, fitted on all the points, with its boundary $f(\mathbf{x}) = 0$ in purple. Right: the five-fold cross-validated accuracy of an RBF support vector machine across kernel widths (grey), with the three candidates the quantiles give (coloured dots). Below: distances between 1000 random pairs of points, with the three quantiles that set the candidates. On the moons, circles and xor the median candidate is at or near the best width on the grid. On the spirals and the checkerboard the classes alternate on a scale far below the typical distance, the median is far too smooth, and only the 0.1-quantile candidate works: the reason to try all three."
       controls={
         <>
           <Select label="data set" value={values.data} options={DATA} onChange={(v) => set({ data: v })} />

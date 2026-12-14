@@ -21,12 +21,12 @@ const agree = (s: number) => [s, 1, 1, s]
 
 /** A tree of five binary variables: a – b, b – c, b – d, d – e, with evidence-like unary factors on a and e. */
 const FACTORS = [
-  { name: 'φ_a', table: factor(['a'], [2], [1, 3]) },
-  { name: 'ψ_{ab}', table: factor(['a', 'b'], [2, 2], agree(3)) },
-  { name: 'ψ_{bc}', table: factor(['b', 'c'], [2, 2], agree(2)) },
-  { name: 'ψ_{bd}', table: factor(['b', 'd'], [2, 2], [1, 2, 4, 1]) },
-  { name: 'ψ_{de}', table: factor(['d', 'e'], [2, 2], agree(4)) },
-  { name: 'φ_e', table: factor(['e'], [2], [4, 1]) },
+  { name: 'factor on a', table: factor(['a'], [2], [1, 3]) },
+  { name: 'factor on a, b', table: factor(['a', 'b'], [2, 2], agree(3)) },
+  { name: 'factor on b, c', table: factor(['b', 'c'], [2, 2], agree(2)) },
+  { name: 'factor on b, d', table: factor(['b', 'd'], [2, 2], [1, 2, 4, 1]) },
+  { name: 'factor on d, e', table: factor(['d', 'e'], [2, 2], agree(4)) },
+  { name: 'factor on e', table: factor(['e'], [2], [4, 1]) },
 ]
 const TREE = factorGraph(
   VARIABLES,
@@ -39,7 +39,7 @@ interface BpFrame {
   readonly sent: readonly { readonly kind: string; readonly from: string; readonly to: string }[]
 }
 
-/** A factor's display name from omai's `f<index>` id. */
+/** A factor's display name (plain words: readout values are not typeset) from omai's `f<index>` id. */
 const factorName = (id: string) => FACTORS[Number(id.slice(1))]?.name ?? id
 
 function describe(s: BpFrame): string {

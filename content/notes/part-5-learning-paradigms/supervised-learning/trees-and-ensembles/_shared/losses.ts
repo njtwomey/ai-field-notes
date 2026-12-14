@@ -35,8 +35,8 @@ export function lossFits(input: LossInput, progress: (f: number) => void = () =>
   const specs: { loss: RegressionLoss; label: string; alpha?: number }[] = [
     { loss: 'squared_error', label: 'squared' },
     { loss: 'absolute_error', label: 'absolute' },
-    { loss: 'huber', label: `Huber α = ${input.huberAlpha}`, alpha: input.huberAlpha },
-    { loss: 'quantile', label: `quantile τ = ${input.tau}`, alpha: input.tau },
+    { loss: 'huber', label: `Huber $\\alpha = ${input.huberAlpha}$`, alpha: input.huberAlpha },
+    { loss: 'quantile', label: `quantile $\\tau = ${input.tau}$`, alpha: input.tau },
   ]
   const fits = specs.map((s, k) => {
     const model = gradientBoostingRegressor({

@@ -13,7 +13,7 @@ export function LassoPaths() {
       title="The lasso path"
       caption="Lasso coefficients on the diabetes data as $\alpha$ falls from the value that zeroes every coefficient (right) to almost no penalty (left). Drag the $\alpha$ line or use the slider. Coefficients leave zero one at a time and the path is piecewise linear in $\alpha$. Of the correlated pair s1 and s2, s1 enters at $\alpha \approx 3.2$ while s2 stays at exactly zero until $\alpha$ falls below 0.25."
     >
-      <CoefficientPathExplorer path={data.path} symbol="α" ols={data.ols} start={1}>
+      <CoefficientPathExplorer path={data.path} symbol="\alpha" ols={data.ols} start={1}>
         {(i) => (
           <Readouts
             items={[

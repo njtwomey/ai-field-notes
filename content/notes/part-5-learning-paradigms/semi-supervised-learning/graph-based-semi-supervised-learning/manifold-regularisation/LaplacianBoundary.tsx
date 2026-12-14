@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import palette from '@design/palette.json'
+import { MathText } from '@/components/content/MathText'
 import { cartesian, contours, heatmap, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
@@ -252,7 +253,9 @@ export function LaplacianBoundary() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="min-w-0">
           <ResponsiveChart aspect={360 / 280} build={buildRls} />
-          <p className="mt-2 text-xs font-medium">γ_I = 0 (kernel ridge)</p>
+          <p className="mt-2 text-xs font-medium">
+            <MathText text="$\gamma_I = 0$ (kernel ridge)" />
+          </p>
           <Readouts
             items={[
               { label: 'accuracy, unlabelled', value: formatNumber(rls.unlabelled) },

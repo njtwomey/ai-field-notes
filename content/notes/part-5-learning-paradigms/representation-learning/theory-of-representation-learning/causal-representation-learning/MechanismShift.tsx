@@ -137,7 +137,10 @@ export function MechanismShift() {
 
   const buildBars = useCallback(
     (fig: Figure) => {
-      const categories = best.order === 0 ? ['p(ẑ₁)', 'p(ẑ₂ | ẑ₁)'] : ['p(ẑ₂)', 'p(ẑ₁ | ẑ₂)']
+      const categories =
+        best.order === 0
+          ? ['$p(\\hat z_1)$', '$p(\\hat z_2 \\mid \\hat z_1)$']
+          : ['$p(\\hat z_2)$', '$p(\\hat z_1 \\mid \\hat z_2)$']
       return cartesian(
         [
           bars(
@@ -201,7 +204,7 @@ export function MechanismShift() {
       width="fill"
       height="auto"
       title="Interventions pick out the causal variables"
-      caption={`Latents from the causal model $z_1 \\sim \\Gauss(0, 1)$, $z_2 = 0.8 z_1 + \\varepsilon$ with $\\varepsilon \\sim \\Gauss(0, 0.36)$, ${n} points per environment, seen through an invertible nonlinear mixing $x = g(z)$ (switch on "show observations $x$" to see the data as the learner does). Each candidate encoder undoes the mixing and then rotates the code by $\\theta$: $\\hat z_1 = \\cos\\theta \\, z_1 + \\sin\\theta \\, z_2$ and $\\hat z_2 = -\\sin\\theta \\, z_1 + \\cos\\theta \\, z_2$. Every $\\theta$ fits the observational data equally well, so the dashed curve, the observational log-likelihood lost relative to $\\theta = 0$, is zero at every angle. The interventions replace $z_2$, or $z_1$, by an independent $\\Gauss(1, 1)$ draw. The bar chart splits each intervention's shift, the KL divergence from the observational Gaussian fit, between the two mechanisms of the code under the better causal order; the total is the same at every $\\theta$. Near $\\theta$ = 0° and 90°, where the code axes are the causal variables (swapped at 90°), each intervention moves one mechanism and the bar beside it stays near zero. At $\\theta$ = 45° the observational code has uncorrelated coordinates, so an independence-seeking method could return it, yet both mechanisms move. The solid curve sums, over the interventions, the shift outside the most-changed mechanism; it is near zero only at the causal variables (ink diamonds), up to sampling error. Drag the point on the circle or the vertical line to set $\\theta$.`}
+      caption={`Latents from the causal model $z_1 \\sim \\mathcal{N}(0, 1)$, $z_2 = 0.8 z_1 + \\varepsilon$ with $\\varepsilon \\sim \\mathcal{N}(0, 0.36)$, ${n} points per environment, seen through an invertible nonlinear mixing $x = g(z)$ (switch on "show observations $x$" to see the data as the learner does). Each candidate encoder undoes the mixing and then rotates the code by $\\theta$: $\\hat z_1 = \\cos\\theta \\, z_1 + \\sin\\theta \\, z_2$ and $\\hat z_2 = -\\sin\\theta \\, z_1 + \\cos\\theta \\, z_2$. Every $\\theta$ fits the observational data equally well, so the dashed curve, the observational log-likelihood lost relative to $\\theta = 0$, is zero at every angle. The interventions replace $z_2$, or $z_1$, by an independent $\\mathcal{N}(1, 1)$ draw. The bar chart splits each intervention's shift, the KL divergence from the observational Gaussian fit, between the two mechanisms of the code under the better causal order; the total is the same at every $\\theta$. Near $\\theta$ = 0° and 90°, where the code axes are the causal variables (swapped at 90°), each intervention moves one mechanism and the bar beside it stays near zero. At $\\theta$ = 45° the observational code has uncorrelated coordinates, so an independence-seeking method could return it, yet both mechanisms move. The solid curve sums, over the interventions, the shift outside the most-changed mechanism; it is near zero only at the causal variables (ink diamonds), up to sampling error. Drag the point on the circle or the vertical line to set $\\theta$.`}
       controls={
         <>
           <Choice
@@ -229,7 +232,10 @@ export function MechanismShift() {
         { label: 'code angle $\\theta$', value: `${formatNumber(angle)}°` },
         { label: 'observational log-likelihood', value: `${formatNumber(logLikelihood)} nats per point` },
         { label: '$\\corr(\\hat z_1, \\hat z_2)$, observational', value: formatNumber(codeCorrelation) },
-        { label: 'better causal order', value: best.order === 0 ? 'ẑ₁ → ẑ₂' : 'ẑ₂ → ẑ₁' },
+        {
+          label: 'better causal order',
+          value: best.order === 0 ? 'coordinate 1 → coordinate 2' : 'coordinate 2 → coordinate 1',
+        },
         { label: 'mechanism-shift score', value: `${formatNumber(best.score)} nats` },
         ...targets.map((e) => ({ label: `total shift, ${NAMES[e]}`, value: `${formatNumber(study.totals[e])} nats` })),
       ]}

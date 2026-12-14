@@ -63,15 +63,15 @@ $\Zmat'$ has $M$ rows whatever $N$ is.
 
 ### Cost
 
-Write $C$ for the number of cross-attends and $S$ for the self-attention layers on the latents after each. One
+Write $R$ for the number of cross-attends and $S$ for the self-attention layers on the latents after each. One
 cross-attend computes $MN$ scores and one latent layer $M^2$. Per example and head the encoder computes
 
 $$
-\underbrace{C M N}_{\text{cross-attends}} + \underbrace{C S M^2}_{\text{latent layers}}
+\underbrace{R M N}_{\text{cross-attends}} + \underbrace{R S M^2}_{\text{latent layers}}
 $$
 
-scores. A transformer with the same number of attention layers, $L = C(1 + S)$, all over the $N$ inputs, computes
-$L N^2$. At $N = M$ the two counts are equal: $C(1 + S)M^2 = C M^2 + C S M^2$. For $N > M$ the Perceiver is cheaper, and
+scores. A transformer with the same number of attention layers, $L = R(1 + S)$, all over the $N$ inputs, computes
+$L N^2$. At $N = M$ the two counts are equal: $R(1 + S)M^2 = R M^2 + R S M^2$. For $N > M$ the Perceiver is cheaper, and
 the ratio grows linearly in $N/M$, because the Perceiver's cost is linear in $N$ and the transformer's quadratic.
 Jaegle et al. state the same scaling as $O(MN + LN^2)$ in their notation, which swaps the two letters: $M$ is the input
 and $N$ the latent count <Cite id="jaegle2021perceiver" />.
@@ -151,7 +151,7 @@ $$
 2. One cross-attend: $MN = 512 \times 50{,}176 = 2.57 \times 10^7$ scores, 98 times fewer, since $N/M = 98$. Its score
    matrix takes 51 MB.
 3. One latent layer: $M^2 = 262{,}144$ scores.
-4. The ImageNet Perceiver, $C = 8$ and $S = 6$:
+4. The ImageNet Perceiver, $R = 8$ and $S = 6$:
    $8 \times 2.57 \times 10^7 + 48 \times 262{,}144 = 2.18 \times 10^8$ scores. A transformer with the same 56 attention
    layers over the pixels would compute $56 \times 2.52 \times 10^9 = 1.41 \times 10^{11}$, 646 times as many.
 

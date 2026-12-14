@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { cartesian, lines } from 'omai-render/charts'
+import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -54,6 +54,16 @@ export function BetaIccExplorer() {
             { name: '10% quantile', x: THETA, y: curves.q10, colour: t.tab0, dash: 'dashed' },
             { name: '90% quantile', x: THETA, y: curves.q90, colour: t.tab0, dash: 'dashed' },
           ]),
+          // Visible names for the two draggable lines (their handle labels are aria only).
+          points([
+            {
+              x: [state.delta, state.theta0],
+              y: [0.95, 0.95],
+              symbol: 'none',
+              labels: ['$\\delta$', '$\\theta$'],
+              labelOffset: [6, 0],
+            },
+          ]),
         ],
         {
           figure: fig,
@@ -61,7 +71,7 @@ export function BetaIccExplorer() {
           y: { label: 'response $p$', limits: [0, 1] },
         },
       ),
-    [curves, t],
+    [curves, state.delta, state.theta0, t],
   )
 
   const build2 = useCallback(
@@ -88,7 +98,7 @@ export function BetaIccExplorer() {
       width="fill"
       height="auto"
       title="$\beta^3$ item characteristic curves and response distributions"
-      caption="The top chart shows the mean response of one item against ability (ink) and the 10% and 90% quantiles of the Beta response distribution (blue, dashed). Drag the vertical line at the difficulty $\delta$ (0.5 at the start) to move it and the one at $\theta$ (0.7 at the start) to pick an ability; the bottom chart shows the response density at that ability (orange). Discrimination above 1 gives a sigmoid, between 0 and 1 an anti-sigmoid that is steep near $\theta = 0$ and $\theta = 1$, and a negative value reverses the curve. At $\theta = \delta$ the response is uniform on $(0, 1)$ whatever the discrimination."
+      caption="The top chart shows the mean response of one item against ability (ink) and the 10% and 90% quantiles of the Beta response distribution (blue, dashed). Drag the green vertical line labelled $\delta$ to move the difficulty and the orange one labelled $\theta$ to pick an ability; the bottom chart shows the response density at that ability (orange). Discrimination above 1 gives a sigmoid, between 0 and 1 an anti-sigmoid that is steep near $\theta = 0$ and $\theta = 1$, and a negative value reverses the curve. At $\theta = \delta$ the response is uniform on $(0, 1)$ whatever the discrimination."
       controls={
         <>
           <NumberField
@@ -142,7 +152,7 @@ export function BetaIccExplorer() {
                 onChange={(x) => set({ delta: Math.round(clamp(x, 0.05, 0.95) * 100) / 100 })}
               />
               <DraggableLine
-                colour={t.tab2}
+                colour={t.tab1}
                 axis="x"
                 value={state.theta0}
                 label="θ"

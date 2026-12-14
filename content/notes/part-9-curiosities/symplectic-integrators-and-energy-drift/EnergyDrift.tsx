@@ -159,7 +159,7 @@ export function EnergyDrift() {
       readouts={[
         ...drawn
           .map((d) => ({
-            label: `${d.name}: $H - H_0$, $h - h_0$, $\\omega$`,
+            label: `${d.name}: $H - H_0$, $L - L_0$, $\\omega$`,
             value: `${fmt(d.dE)}, ${fmt(d.dL)}, ${fmt(d.omega)}°`,
           }))
           .map((r) => ({ ...r, group: `after ${k} periods` })),
@@ -211,7 +211,7 @@ export function EnergyDrift() {
           </div>
         </div>
       }
-      caption="The Kepler orbit with semi-major axis 1 and eccentricity $e$ (units with $GM = 1$, period $2\pi$), started at pericentre and integrated with the same step $h$ by RK4 and by a symplectic method. Left: the orbit during the current period, the exact ellipse (dashed) and the pericentre at the end of every period so far (dots), from the eccentricity vector; $\omega$ is its angle in degrees. Right: the energy error $H - H_0$ against time, thinned to its envelope. Play to advance one period per frame. The symplectic method's error stays in a fixed band; RK4's error grows in proportion to time, so its orbit shrinks. The symplectic orbit keeps its size and shape but precesses steadily. The symplectic method also keeps the angular momentum $h$ exactly, to rounding; RK4 loses it. Type a step size or a number of periods, or pick a suggestion; runs are cut at 200 000 steps."
+      caption="The Kepler orbit with semi-major axis 1 and eccentricity $e$ (units with $GM = 1$, period $2\pi$), started at pericentre and integrated with the same step $h$ by RK4 and by a symplectic method. Left: the orbit during the current period, the exact ellipse (dashed) and the pericentre at the end of every period so far (dots), from the eccentricity vector; $\omega$ is its angle in degrees. Right: the energy error $H - H_0$ against time, thinned to its envelope. Play to advance one period per frame. The symplectic method's error stays in a fixed band; RK4's error grows in proportion to time, so its orbit shrinks. The symplectic orbit keeps its size and shape but precesses steadily. The symplectic method also keeps the angular momentum $L$ exactly, to rounding; RK4 loses it. Type a step size or a number of periods, or pick a suggestion; runs are cut at 200 000 steps."
     >
       <div className="flex flex-col gap-3">
         <div className="grid items-start gap-3 md:grid-cols-[1fr_1.4fr]">

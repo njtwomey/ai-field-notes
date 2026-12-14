@@ -1,7 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { cartesian, lines, points, vectorField } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggablePoints, FigureFrame, inBox, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import {
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
 import { pca } from 'omai-engine/decomposition'
 import { multivariateNormal } from 'omai-engine/dists'
 import { keyFromPath } from 'omai-engine/random'
@@ -13,9 +21,9 @@ const LIMIT = 6
 const inPlot = inBox([-LIMIT, LIMIT], [-LIMIT, LIMIT])
 
 export function PcaProjectionExplorer() {
-  const [angle, setAngle] = useState(0.5)
-  const [ratio, setRatio] = useState(0.3)
-  const [query, setQuery] = useState<Vec2>([2, -1])
+  const { values, set } = useParams({ angle: 0.5, ratio: 0.3, qx: 2, qy: -1 })
+  const { angle, ratio } = values
+  const query = useMemo((): Vec2 => [values.qx, values.qy], [values.qx, values.qy])
   const tk = useTokens()
 
   const data = useMemo(() => {
@@ -79,7 +87,7 @@ export function PcaProjectionExplorer() {
             },
           ]),
           points([
-            { name: 'reconstruction', x: [back[0]], y: [back[1]], colour: tk.tab1, symbol: 'diamond', size: 14 },
+            { name: 'reconstruction', x: [back[0]], y: [back[1]], colour: tk.fg, symbol: 'diamond', size: 14 },
             {
               x: [query[0]],
               y: [query[1]],
@@ -111,7 +119,7 @@ export function PcaProjectionExplorer() {
           <NumberField
             label="orientation (rad)"
             value={angle}
-            onChange={(v) => setAngle(Math.max(-1.5, Math.min(1.5, v)))}
+            onChange={(v) => set({ angle: Math.max(-1.5, Math.min(1.5, v)) })}
             min={-1.5}
             max={1.5}
             step={0.1}
@@ -120,7 +128,7 @@ export function PcaProjectionExplorer() {
           <NumberField
             label="minor / major spread"
             value={ratio}
-            onChange={(v) => setRatio(Math.max(0.05, Math.min(1.0, v)))}
+            onChange={(v) => set({ ratio: Math.max(0.05, Math.min(1.0, v)) })}
             min={0.05}
             max={1.0}
             step={0.05}
@@ -133,10 +141,10 @@ export function PcaProjectionExplorer() {
           label: 'explained variance ratio (PC1, PC2)',
           value: full.params.explainedVarianceRatio.map((v) => v.toFixed(3)).join(', '),
         },
-        { label: 'PC1 score of query q', value: score.toFixed(3) },
+        { label: 'PC1 score of query $q$', value: score.toFixed(3) },
         { label: 'reconstruction error $\\lVert q - \\hat{q} \\rVert_2$', value: reconstructionError.toFixed(3) },
       ]}
-      caption="200 points (grey) from a Gaussian whose spread and orientation the controls set. The principal component arrows (green for PC1, amber for PC2) run two standard deviations along each eigenvector from the sample mean. Drag the blue query point $q$: its orthogonal projection onto PC1, the one-component reconstruction $\hat{q}$ (orange diamond), joins $q$ by the dashed orange residual. As the spread ratio approaches 1 (isotropic data), the explained variance ratio of PC1 approaches 0.5 and the axes lose any preferred direction."
+      caption="200 points (grey) from a Gaussian whose spread and orientation the controls set. The principal component arrows (green for PC1, amber for PC2) run two standard deviations along each eigenvector from the sample mean. Drag the blue query point $q$: its orthogonal projection onto PC1, the one-component reconstruction $\hat{q}$ (ink diamond), joins $q$ by the dashed orange residual. As the spread ratio approaches 1 (isotropic data), the explained variance ratio of PC1 approaches 0.5 and the axes lose any preferred direction."
     >
       <div className="mx-auto w-full max-w-lg">
         <ResponsiveChart
@@ -150,7 +158,7 @@ export function PcaProjectionExplorer() {
               labels={['query q']}
               onChange={(pts) => {
                 const p = pts[0]
-                if (p) setQuery([p[0], p[1]])
+                if (p) set({ qx: p[0], qy: p[1] })
               }}
             />
           }

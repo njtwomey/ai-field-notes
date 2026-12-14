@@ -462,7 +462,7 @@ export function ClassifierDashboard() {
               bins: h.edges,
               weights: h.counts,
               name: c === 0 ? 'Class 0 Scores' : 'Class 1 Scores',
-              colour: c === 0 ? tk.tab0 : tk.tab7,
+              colour: c === 0 ? tk.tab0 : tk.tab1,
               opacity: 0.6,
             }),
           ),

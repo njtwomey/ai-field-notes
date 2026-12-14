@@ -45,7 +45,7 @@ function spec(variant: Variant): DiagramSpec {
         [4.4, 4.5],
       ],
       dashed: true,
-      label: 'repeat $C$ times, reading the input again',
+      label: 'repeat $R$ times, reading the input again',
       labelSide: 'right',
     },
   ]
@@ -81,7 +81,7 @@ export function PerceiverDiagram() {
       exportFormats={[]}
       title="A small latent array reads a large input"
       purpose="Compare the Perceiver, which pools its latents into one label, with Perceiver IO, which decodes any number of outputs from them."
-      caption="The input array holds $N$ elements of $C$ channels each: pixels, audio samples or points, with position features appended. A learned latent array of $M \ll N$ vectors forms the queries of a cross-attention whose keys and values come from the input, so the score matrix is $M \times N$. A stack of $S$ self-attention layers then works on the latents alone, at $M \times M$ scores per layer. The Perceiver repeats this pair $C$ times, reading the input again each time, with weights shared between repeats after the first; it averages the latents and classifies. Perceiver IO adds a decoder: $O$ output queries, one per wanted output such as a pixel's flow vector or a token's class, cross-attend to the latents, so every stage is linear in the size of the input or of the output."
+      caption="The input array holds $N$ elements of $C$ channels each: pixels, audio samples or points, with position features appended. A learned latent array of $M \ll N$ vectors forms the queries of a cross-attention whose keys and values come from the input, so the score matrix is $M \times N$. A stack of $S$ self-attention layers then works on the latents alone, at $M \times M$ scores per layer. The Perceiver repeats this pair $R$ times, reading the input again each time, with weights shared between repeats after the first; it averages the latents and classifies. Perceiver IO adds a decoder: $O$ output queries, one per wanted output such as a pixel's flow vector or a token's class, cross-attend to the latents, so every stage is linear in the size of the input or of the output."
       controls={
         <Choice label="variant" value={values.variant} options={VARIANTS} onChange={(v) => set({ variant: v })} />
       }
@@ -89,7 +89,7 @@ export function PerceiverDiagram() {
       <div className="mx-auto w-full max-w-3xl">
         <Diagram
           spec={diagram}
-          ariaLabel="Perceiver: an input array and a latent array meet in a cross-attention, followed by latent self-attention layers repeated C times, then pooling and a classifier, or in Perceiver IO a decoder cross-attention from output queries"
+          ariaLabel="Perceiver: an input array and a latent array meet in a cross-attention, followed by latent self-attention layers repeated R times, then pooling and a classifier, or in Perceiver IO a decoder cross-attention from output queries"
         />
       </div>
     </FigureFrame>

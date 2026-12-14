@@ -96,7 +96,7 @@ export type KeplerRun = {
   /** Positions at every step. */
   x: number[]
   y: number[]
-  /** H − H₀ and h − h₀ (angular momentum) at every step. */
+  /** H − H₀ and L − L₀ (angular momentum) at every step. */
   dE: number[]
   dL: number[]
   /** The argument of pericentre (the angle of the eccentricity vector), unwrapped, in degrees, at every step. */
