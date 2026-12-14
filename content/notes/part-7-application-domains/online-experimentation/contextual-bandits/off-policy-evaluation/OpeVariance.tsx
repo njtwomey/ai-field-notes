@@ -30,11 +30,11 @@ const MODELS: { value: RewardModel; label: string }[] = [
   { value: 'constant', label: 'constant per arm (wrong)' },
   { value: 'linear', label: 'linear in x (right)' },
 ]
-const ESTIMATORS: { key: Key; label: string; slot: number }[] = [
-  { key: 'ips', label: 'IPS', slot: 0 },
-  { key: 'snips', label: 'SNIPS', slot: 1 },
-  { key: 'dm', label: 'direct method', slot: 2 },
-  { key: 'dr', label: 'doubly robust', slot: 3 },
+const ESTIMATORS: { key: Key; label: string; short: string; slot: number }[] = [
+  { key: 'ips', label: 'IPS', short: 'IPS', slot: 0 },
+  { key: 'snips', label: 'SNIPS', short: 'SNIPS', slot: 1 },
+  { key: 'dm', label: 'direct method', short: 'DM', slot: 2 },
+  { key: 'dr', label: 'doubly robust', short: 'DR', slot: 3 },
 ]
 
 /** REPS independent logs of size n at exploration rate ε, each reduced to the four estimates. */
@@ -130,7 +130,12 @@ export function OpeVariance() {
         ],
         {
           figure: fig,
-          x: { label: 'estimator', limits: [0.5, 4.5] },
+          x: {
+            label: 'estimator',
+            limits: [0.5, 4.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (ESTIMATORS[v - 1]?.short ?? '') : ''),
+          },
           y: { label: 'estimate of V(π)', limits: stripRange },
         },
       ),
@@ -143,7 +148,7 @@ export function OpeVariance() {
       width="fill"
       height="auto"
       title="Estimator error and overlap"
-      caption="A target policy (the best policy for three arms whose mean reward is linear in a context x) is evaluated from logs of a policy that plays a poor arm with probability 1 − ε and a uniformly random arm otherwise. With small ε the target's actions are rarely logged, so importance weights reach 3/ε. Left: root-mean-squared error of each estimator over 120 simulated logs, on a log scale; drag the guide to set ε. Right: the 120 estimates at that ε against the true value. IPS is unbiased but its spread explodes as overlap shrinks, and it can exceed 1. SNIPS trades a small bias for much less spread. The direct method with a constant-per-arm model is stable but biased whatever ε; with the correct linear model it is nearly exact. Doubly robust corrects the model's bias with weighted residuals, so it inherits IPS's variance only in proportion to the residuals."
+      caption="A target policy (the best policy for three arms whose mean reward is linear in a context x) is evaluated from logs of a policy that plays a poor arm with probability 1 − ε and a uniformly random arm otherwise. With small ε the target's actions are rarely logged, so importance weights reach 3/ε. Left: root-mean-squared error of each estimator over 120 simulated logs, on a log scale; drag the guide to set ε. Right: the 120 estimates at that ε against the true value. IPS is unbiased but its spread explodes as overlap shrinks, and it can exceed 1. SNIPS trades a small bias for much less spread. The direct method (DM) with a constant-per-arm model is stable but biased whatever ε; with the correct linear model it is nearly exact. Doubly robust (DR) corrects the model's bias with weighted residuals, so it inherits IPS's variance only in proportion to the residuals."
       controls={
         <>
           <NumberField

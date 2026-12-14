@@ -215,7 +215,7 @@ export function OneLogExplorer() {
         { label: 'Effective sample size', value: `${fmt(ess)} / ${n}` },
         { label: 'Maximum weight seen', value: fmt(Math.max(...weights)) },
       ]}
-      caption="Left: distribution of logged importance weights on a log₁₀ scale. When the logging policy is sharp, weights exceed 10 or 100. Right: 95% confidence intervals for IPS, clipped IPS (capped at M = 5), SNIPS, the Direct Method (DM), and Doubly Robust (DR). Notice that Doubly Robust centers closely on true V(π) even with biased reward models."
+      caption="Left: distribution of logged importance weights on a log₁₀ scale. When the logging policy is sharp, weights exceed 10 or 100. Right: 95% confidence intervals for IPS, clipped IPS (capped at M = 5), SNIPS, the Direct Method (DM), and Doubly Robust (DR). The direct method's interval is narrow but misses V(π) when the reward model is biased (0.82 against 0.761 at the defaults). Doubly Robust removes that bias in expectation, but on one log it still scatters about V(π) with an interval about as wide as SNIPS's (0.67 at the defaults); change the log draw seed to see it move while DM stays put. Clipping at M = 5 discards most of the value carried by large weights (0.18 at the defaults)."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildWeights} />
@@ -251,7 +251,8 @@ export function ClippingTradeoffExplorer() {
     })
     const logged = Array.from({ length: logs }, (_, r) => logBandit(keyFromPath(seed, 'ope', 'logs', r), p))
     const policies = policiesOf(p)
-    const caps = Array.from({ length: 20 }, (_, i) => 10 ** (-0.5 + (3.5 * i) / 19))
+    // Thresholds from 0.1 to 1000, so the log axis starts and ends on a decade.
+    const caps = Array.from({ length: 20 }, (_, i) => 10 ** (-1 + (4 * i) / 19))
     const bias2: number[] = []
     const variance: number[] = []
     const mse: number[] = []
@@ -329,7 +330,7 @@ export function ClippingTradeoffExplorer() {
         { label: 'MSE at optimal threshold', value: fmt(mse[best]) },
         { label: `MSE of ${plainName}`, value: fmt(plainMse) },
       ]}
-      caption="Squared bias, variance, and MSE across 30 repeated log draws as a function of the weight threshold (log-log scale). Low thresholds suffer high bias; high thresholds suffer extreme variance. The minimum MSE marks the optimal bias-variance compromise."
+      caption="Squared bias, variance, and MSE across 30 repeated log draws as a function of the weight threshold (log-log scale). Low thresholds suffer high bias; high thresholds suffer extreme variance. The minimum MSE marks the optimal bias-variance compromise. Once the threshold passes the largest weight, clipping changes nothing and the squared bias is that of the mean of 30 unbiased estimates, a sampling error that is tiny for these logs (about 10⁻⁸ with clipped IPS), not zero."
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
     </FigureFrame>

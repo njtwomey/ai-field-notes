@@ -167,8 +167,10 @@ export function BlockBuilder() {
     ['position', 0, 0, config.position === 'rope' ? 'rotates q and k in every layer' : 'added once to the input'],
   ]
 
-  const xRange = useHeldRange(fitRange(CONTEXTS, [0, 1], 0.02))
-  const yRange = useHeldRange(fitRange([...series.original, ...series.selected], [0, 1], 0.02), metric)
+  // Context lengths and costs start at zero: the range runs from 0 to the data's top, not a padded range rounded out
+  // to whole ticks on both sides (which reached −10000 and −5 GiB).
+  const xRange = useHeldRange(fitRange([0, ...CONTEXTS], [0, 1], 0, { nice: false }))
+  const yRange = useHeldRange([0, 1.05 * Math.max(1e-9, ...series.original, ...series.selected)], metric)
   const build = useCallback(
     (fig: Figure) =>
       cartesian(

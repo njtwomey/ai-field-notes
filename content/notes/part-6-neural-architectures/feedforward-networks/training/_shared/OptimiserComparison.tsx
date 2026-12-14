@@ -33,7 +33,10 @@ import {
 
 const GRID = 81
 const TOL = 1e-3
-/** Floor for the loss on a log axis once a run has converged to machine precision. */
+/**
+ * Losses below this are round-off at a minimum: they are left out (a gap in the curve) rather than drawn along the
+ * bottom of the log axis, where they read as a loss that stopped falling.
+ */
 const FLOOR = 1e-12
 
 type Props = {
@@ -102,7 +105,7 @@ export function OptimiserComparison({
       OPTIMISERS.flatMap((o, i) => {
         const run = runs[i]
         if (!run) return []
-        return [{ name: o.label, slot: (i + 1) % 8, run, y: run.losses.map((l) => Math.max(l, FLOOR)) }]
+        return [{ name: o.label, slot: (i + 1) % 8, run, y: run.losses.map((l) => (l >= FLOOR ? l : Number.NaN)) }]
       }),
     [runs],
   )
@@ -147,7 +150,8 @@ export function OptimiserComparison({
         {
           figure: fig,
           x: { label: 'step', limits: stepRange },
-          y: { label: 'loss L', scale: 'log', limits: lossRange },
+          // A label every two decades (a log axis's interval is in decades), so the 10⁻³ threshold can be read.
+          y: { label: 'loss L', scale: 'log', limits: lossRange, ticks: { interval: 2 } },
         },
       ),
     [curves, stepRange, lossRange, tokens],
@@ -158,7 +162,7 @@ export function OptimiserComparison({
       width="fill"
       height="auto"
       title="Optimisers on three surfaces"
-      caption={`Left: log₁₀(L + 0.01) over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. The valley is L = ½(x² + ${KAPPA}y²), with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size η, and momentum and Nesterov the coefficient β (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp (ρ = 0.9) and Adam (β₁ = 0.9, β₂ = 0.999)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size α. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
+      caption={`Left: log₁₀(L + 0.01) over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale; losses below 10⁻¹², round-off at the minimum, leave a gap. The valley is L = ½(x² + ${KAPPA}y²), with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size η, and momentum and Nesterov the coefficient β (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp (ρ = 0.9) and Adam (β₁ = 0.9, β₂ = 0.999)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size α. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap gap-3">

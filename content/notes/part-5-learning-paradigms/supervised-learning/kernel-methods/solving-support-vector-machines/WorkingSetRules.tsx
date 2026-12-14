@@ -72,7 +72,7 @@ export function WorkingSetRules() {
       width="fill"
       height="auto"
       title="Working-set selection: first order against second order"
-      caption="SMO on the dual of a Gaussian-kernel SVM for 200 points of two noisy moons, from α = 0, with two rules for choosing the pair. Top: the KKT violation, the gap between the largest error over the low set and the smallest over the up set; the solver stops when it falls below 10⁻³. Bottom: how far the dual objective is from its optimum. The violation jumps up and down while the dual objective rises at every step. At the defaults the maximal violating pair needs 406 updates and the second-order rule 154, for the same 33 support vectors."
+      caption="SMO on the dual of a Gaussian-kernel SVM for 200 points of two noisy moons, from α = 0, with two rules for choosing the pair. Top: the KKT violation, the gap between the largest error over the low set and the smallest over the up set; the solver stops when it falls below 10⁻³. Bottom: how far the dual objective is from its optimum. The violation jumps up and down while the dual objective rises at every step. At the defaults the maximal violating pair needs about 400 updates and the second-order rule about 150, for the same 33 support vectors."
       controls={
         <>
           <NumberField

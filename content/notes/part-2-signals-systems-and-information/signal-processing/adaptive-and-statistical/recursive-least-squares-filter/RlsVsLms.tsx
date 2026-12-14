@@ -68,7 +68,7 @@ export function RlsVsLms() {
 
   const memory = values.lambda < 1 ? 1 / (1 - values.lambda) : Infinity
   // The iteration axis only grows.
-  const xRange = useHeldRange(fitRange(T, [0, 1], 0.04))
+  const xRange = useHeldRange(fitRange(T, [0, 1], 0, { nice: false }))
 
   const build = useCallback(
     (fig: Figure) =>

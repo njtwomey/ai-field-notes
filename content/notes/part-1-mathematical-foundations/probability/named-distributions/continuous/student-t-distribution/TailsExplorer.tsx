@@ -47,7 +47,8 @@ export function TailsExplorer() {
           figure: fig,
           x: { label: 'x', limits: [-8, 8] },
           y: state.log
-            ? { label: 'density (log scale)', scale: 'log', limits: [1e-16, 1] }
+            ? // A label every two decades (a log axis's interval is in decades), so densities between 1 and 10⁻¹⁶ read.
+              { label: 'density (log scale)', scale: 'log', limits: [1e-16, 1], ticks: { interval: 2 } }
             : { label: 'density', limits: linearTop },
         },
       ),

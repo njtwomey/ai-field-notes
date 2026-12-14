@@ -108,10 +108,29 @@ export function MethodExplorer() {
   const [a, b] = data.view
   const view = useMemo(() => ({ x: data.x.map((p) => p[a]), y: data.x.map((p) => p[b]) }), [data, a, b])
 
-  const xRange = useHeldRange(fitRange(view.x))
-  const yRange = useHeldRange(fitRange(view.y))
-  const xRange2 = useHeldRange(fitRange(fit.y.map((p) => p[0])))
-  const yRange2 = useHeldRange(fitRange(fit.y.map((p) => p[1])))
+  // Ranges hold per data set (and per embedding shown), with a 5% pad not rounded out to the next tick: the
+  // embeddings of different methods and k have unrelated scales.
+  const shownKey = result === undefined ? '' : `${result.input.dataset}/${result.input.method}/${result.input.k}`
+  const xRange = useHeldRange(fitRange(view.x, undefined, 0.05, { nice: false }), state.dataset)
+  const yRange = useHeldRange(fitRange(view.y, undefined, 0.05, { nice: false }), state.dataset)
+  const xRange2 = useHeldRange(
+    fitRange(
+      fit.y.map((p) => p[0]),
+      undefined,
+      0.05,
+      { nice: false },
+    ),
+    shownKey,
+  )
+  const yRange2 = useHeldRange(
+    fitRange(
+      fit.y.map((p) => p[1]),
+      undefined,
+      0.05,
+      { nice: false },
+    ),
+    shownKey,
+  )
 
   const buildData = useCallback(
     (fig: Figure) =>
@@ -169,12 +188,13 @@ export function MethodExplorer() {
           generators, and a tilted noisy circle; every embedding is an omai-engine call, run in a background worker.
           Left: the data seen along two of its axes. Right: the two-dimensional embedding. Colour marks the intrinsic
           coordinate (position along the roll, the S or the circle, in thirds) or the cluster. On the Swiss roll, PCA
-          and classical MDS (identical here) flatten the layers onto each other; Isomap unrolls the sheet for k = 4 and
-          5 and folds it once edges jump between layers, from k = 6; its neighbour graph is disconnected on the blobs
-          for every k, and on the moons for k below 8, and then it returns no embedding; Laplacian eigenmaps and
-          diffusion maps order the points along the roll but bend the sheet into an arc. t-SNE and UMAP keep
-          neighbourhoods but not the shape. Diffusion maps here use the same k-nearest-neighbour graph; kernel PCA uses
-          a Gaussian kernel of width twice the mean distance to the k-th neighbour.
+          and classical MDS (identical here) flatten the layers onto each other; Isomap unrolls the sheet into a long
+          strip ordered by colour for k = 4 and 5 (a few points of the middle third stray from it) and folds it once
+          edges jump between layers, from k = 6; its neighbour graph is disconnected on the blobs for every k, and on
+          the moons for k below 8, and then it returns no embedding; Laplacian eigenmaps and diffusion maps order the
+          points along the roll but bend the sheet into an arc. t-SNE and UMAP keep neighbourhoods but not the shape.
+          Diffusion maps here use the same k-nearest-neighbour graph; kernel PCA uses a Gaussian kernel of width twice
+          the mean distance to the k-th neighbour.
         </>
       }
       readouts={[

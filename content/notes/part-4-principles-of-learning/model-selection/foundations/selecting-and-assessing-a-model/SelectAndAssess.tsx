@@ -44,7 +44,8 @@ const STEPS = [
   'nested cross-validation',
   'test set',
 ]
-const ESTIMATES = ['training error', 'best CV score', 'nested CV', 'test set']
+/** Short tick names: under a half-width chart longer ones were hidden as overlapping. */
+const ESTIMATES = ['training', 'best CV', 'nested CV', 'test set']
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 const mse = (y: Float64Array, predicted: Float64Array) => meanSquaredError(y, predicted).estimate.value
@@ -119,7 +120,10 @@ export function SelectAndAssess() {
   const r = useMemo(() => study(settled, fresh), [settled, fresh])
   const view = useMemo(() => {
     const bars = LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]] as const, to: [l, r.cv[i] + r.se[i]] as const }))
-    return { bars, lambdaCv: LAMBDAS[r.best], lambda1se: LAMBDAS[r.chosen], errFinal: r.truth[r.best] }
+    // The error axis holds every curve of every step (the CV error at large λ ran past a fixed 0.35).
+    const all = [...r.train, ...r.truth, ...r.cv.map((v, i) => v + r.se[i]), ...r.cv.map((v, i) => v - r.se[i])]
+    const errRange: [number, number] = [Math.min(...all.filter((v) => v > 0)) / 1.15, Math.max(...all) * 1.15]
+    return { bars, lambdaCv: LAMBDAS[r.best], lambda1se: LAMBDAS[r.chosen], errFinal: r.truth[r.best], errRange }
   }, [r])
   const opacity = stale ? 0.4 : 1
   const buildCurves = useCallback(
@@ -167,7 +171,7 @@ export function SelectAndAssess() {
           figure: fig,
           title: STEPS[step],
           x: { label: 'penalty λ (more regularised →)', scale: 'log' },
-          y: { label: 'mean squared error', scale: 'log', limits: [0.05, 0.35] },
+          y: { label: 'mean squared error', scale: 'log', limits: view.errRange },
         },
       ),
     [r, view, step, t, opacity],
@@ -288,7 +292,7 @@ export function SelectAndAssess() {
             ladder={[56, 1, 2, 3]}
           />
           <div className="w-full">
-            <Player controller={playback} stamp={(k) => `${k + 1}. ${STEPS[k]}`} />
+            <Player controller={playback} stamp={(k) => `step ${k + 1} of ${STEPS.length}`} />
           </div>
         </>
       }

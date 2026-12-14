@@ -48,7 +48,12 @@ function forwardPasses(order: [number, number][]): Rating[][] {
   const ends: Rating[][] = []
   let last: readonly SkillEstimate[] | undefined
   let sweep = 0
-  const toRatings = (skills: readonly SkillEstimate[]) => skills.map((k) => ({ mu: k.mean, sigma: k.sd }))
+  // The engine lists skills in order of first appearance; place each by its player.
+  const toRatings = (skills: readonly SkillEstimate[]) => {
+    const out: Rating[] = NAMES.map(() => ({ mu: NaN, sigma: NaN }))
+    for (const k of skills) out[k.player] = { mu: k.mean, sigma: k.sd }
+    return out
+  }
   for (const { state } of iterate(alg, { maxSteps: 50 * MAX_SWEEPS })) {
     // The forward pass of a sweep ends at its last match update, where the backward pass begins.
     if (state.direction === 'backward' && state.match >= 0 && state.sweep === sweep && last !== undefined) {
@@ -116,7 +121,7 @@ export function OnlineVsSmoothed() {
       width="fill"
       height="auto"
       title="Filtering against smoothing on five games"
-      caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass leaves A, C and E tied, and B and D tied, because each update sees only the past. Step through the EP sweeps: repeated sweeps let the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Bars are μ ± σ."
+      caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass ranks A first and F last and leaves B and D tied, and C and E tied, because each update sees only the past. Step through the EP sweeps: repeated sweeps let the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Bars are μ ± σ."
       controls={
         <>
           <NumberField

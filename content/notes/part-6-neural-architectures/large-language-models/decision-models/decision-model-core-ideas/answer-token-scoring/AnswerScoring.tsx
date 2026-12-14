@@ -124,8 +124,9 @@ export function AnswerScoring() {
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <ResponsiveChart aspect={432 / 260} narrowAspect={1.3} build={buildVocab} />
-        <ResponsiveChart aspect={288 / 260} narrowAspect={1.3} build={buildDecision} />
+        {/* min-w-0: without it a grid item keeps its content's width and the right chart ran past the frame. */}
+        <ResponsiveChart className="min-w-0" aspect={432 / 260} narrowAspect={1.3} build={buildVocab} />
+        <ResponsiveChart className="min-w-0" aspect={288 / 260} narrowAspect={1.3} build={buildDecision} />
       </div>
     </FigureFrame>
   )

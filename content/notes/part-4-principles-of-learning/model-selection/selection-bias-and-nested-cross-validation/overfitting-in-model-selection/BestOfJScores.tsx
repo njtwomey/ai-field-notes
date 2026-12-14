@@ -82,19 +82,27 @@ export function BestOfJScores() {
             { name: "winner's true accuracy, average", x: view.js, y: view.truth, colour: tk.fg, opacity },
             { name: 'chance', x: [1, J], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' },
             {
-              name: 'mean + σ̂√(2 ln J), the maximal-inequality bound',
+              name: 'mean + $\\hat{\\sigma}\\sqrt{2 \\ln J}$, the maximal-inequality bound',
               x: view.js,
               y: view.bound,
               colour: tk.tab0,
               dash: 'dashed',
             },
-            { name: 'mean + σ̂ · E max of J normals', x: view.js, y: view.gaussian, colour: tk.tab2, dash: 'dashed' },
+            {
+              name: 'mean + $\\hat{\\sigma}$ · E max of $J$ normals',
+              x: view.js,
+              y: view.gaussian,
+              colour: tk.tab2,
+              dash: 'dashed',
+            },
           ]
         : [{ name: 'chance', x: [1, J], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' }]
+      // J runs from 1; the accuracy axis reaches below 0.35 when one replicate's best score starts lower.
+      const lowest = view ? Math.min(...view.runs.map((r) => r.best[0])) : 0.35
       return cartesian([lines(curves)], {
         figure: fig,
-        x: { label: 'number of candidates J', scale: 'log' },
-        y: { label: 'accuracy', limits: [0.35, 1] },
+        x: { label: 'number of candidates $J$', scale: 'log', limits: [1, J] },
+        y: { label: 'accuracy', limits: [Math.min(0.35, Math.floor(lowest * 20) / 20), 1] },
       })
     },
     [view, candidates, stale, tk],
@@ -147,7 +155,7 @@ export function BestOfJScores() {
           <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
-      caption="J candidate classifiers, each a 5-nearest-neighbour rule on its own pair of features, scored by stratified 5-fold cross-validation on n rows. Only pair 0 can carry signal; at separation 0 the labels are pure noise and every candidate's true accuracy is 0.5. Thin lines: the best cross-validation accuracy among the first J candidates, one line per replicate data set. Thick orange: their average. The line in the text colour: the average true accuracy of the candidate that won, measured on 4,000 fresh rows. The gap between the two is the optimism of the reported score. It grows with J and shrinks as n grows. Dashed: the average single score plus σ̂√(2 ln J), the maximal-inequality bound, and plus σ̂ times the expected maximum of J independent standard normals, where σ̂ is the standard deviation of one candidate's score over candidates and data sets. At separation 0 the average best score follows the Gaussian curve closely and stays below the bound. Raise the separation to give pair 0 real signal: the winner is then usually pair 0, the overlays no longer apply, and the gap narrows but does not close."
+      caption="J candidate classifiers, each a 5-nearest-neighbour rule on its own pair of features, scored by stratified 5-fold cross-validation on n rows. Only pair 0 can carry signal; at separation 0 the labels are pure noise and every candidate's true accuracy is 0.5. Thin lines: the best cross-validation accuracy among the first J candidates, one line per replicate data set. Thick orange: their average. The line in the text colour: the average true accuracy of the candidate that won, measured on 4,000 fresh rows. The gap between the two is the optimism of the reported score. It grows with J and shrinks as n grows. Dashed: the average single score plus $\hat{\sigma}\sqrt{2 \ln J}$, the maximal-inequality bound, and plus $\hat{\sigma}$ times the expected maximum of J independent standard normals, where $\hat{\sigma}$ is the standard deviation of one candidate's score over candidates and data sets. At separation 0 the average best score follows the Gaussian curve closely and stays below the bound. Raise the separation to give pair 0 real signal: the winner is then usually pair 0, the overlays no longer apply, and the gap narrows but does not close."
       readouts={[
         {
           label: 'average single candidate, CV',
@@ -156,12 +164,15 @@ export function BestOfJScores() {
         { label: `best of ${shownJ}, CV`, value: value(view?.best[last]) },
         { label: "winner's true accuracy", value: value(view?.truth[last]) },
         { label: 'optimism', value: value(view ? view.best[last] - view.truth[last] : undefined) },
-        { label: 'σ̂, spread of one score', value: value(view?.sigma) },
+        { label: '$\\hat{\\sigma}$, spread of one score', value: value(view?.sigma) },
         {
-          label: `equal independent candidates, σ̂ · E max of ${shownJ} normals`,
+          label: `equal independent candidates, $\\hat{\\sigma}$ · E max of ${shownJ} normals`,
           value: value(view ? view.gaussian[last] - view.typical : undefined),
         },
-        { label: `bound σ̂√(2 ln ${shownJ})`, value: value(view ? view.bound[last] - view.typical : undefined) },
+        {
+          label: `bound $\\hat{\\sigma}\\sqrt{2 \\ln ${shownJ}}$`,
+          value: value(view ? view.bound[last] - view.typical : undefined),
+        },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} build={build} />

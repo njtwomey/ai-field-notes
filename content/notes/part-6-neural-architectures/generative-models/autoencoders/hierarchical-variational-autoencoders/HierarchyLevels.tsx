@@ -17,7 +17,8 @@ import { levelTerms, twoLevelSamples } from '../_shared/two-level'
 type Point = [number, number]
 const BOX: Point = [-2.6, 2.6]
 const HANDLE_RADIUS = 2.45
-const TERMS = ['E log p(x | z₁, z₂)', 'KL top', 'KL lower', 'ELBO']
+/** Short bar names, so a half-width chart shows all four (the caption spells out the reconstruction term). */
+const TERMS = ['reconstruction', '−KL top', '−KL lower', 'ELBO']
 
 /**
  * A two-level latent model on the plane: the top latent picks an angle around a ring, the lower latent the radial
@@ -72,7 +73,7 @@ export function HierarchyLevels() {
               width: 1,
             },
           ]),
-          points([{ name: 'observation x', x: [x[0]], y: [x[1]], colour: t.fg, symbol: 'diamond', size: 9 }]),
+          points([{ name: 'observation x', x: [x[0]], y: [x[1]], colour: t.fg, symbol: 'diamond', size: 12 }]),
         ],
         { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: BOX }, y: { label: 'x₂', limits: BOX } },
       ),
@@ -93,7 +94,7 @@ export function HierarchyLevels() {
         {
           figure: fig,
           title: 'ELBO terms at x (exact posterior)',
-          x: { label: 'term' },
+          x: { label: 'term', ticks: { interval: 0 } },
           y: { label: 'nats' },
         },
       ),
@@ -105,7 +106,7 @@ export function HierarchyLevels() {
       width="fill"
       height="auto"
       title="Two latent levels: where the information goes"
-      caption="A two-level generative model on the plane. The top latent z₂ ~ N(0, 1) sets an angle φ = 2πΦ(z₂) around a ring of radius 1.5; the lower latent z₁ | z₂ ~ N(sin 3φ, 0.35²) sets the radial offset 0.35 z₁, so the ring wobbles with three lobes; x adds noise of standard deviation 0.1. Blue: ancestral samples. Black curve: where the top level alone puts the data, with z₁ at its prior mean. Drag the handle on the outer circle to fix the angle; the orange points redraw only z₁ and the noise, so they spread radially along one ray. Drag the black diamond to move the observation x. The bars split the ELBO at x into its reconstruction term and the two KL terms, computed on a 1601 × 161 grid with the exact top-down posterior q(z₂ | x) q(z₁ | z₂, x), so the ELBO equals log p(x). The top level carries the angle and pays most of the KL; the lower level pays for the radial position, more when x sits off the black curve."
+      caption="A two-level generative model on the plane. The top latent z₂ ~ N(0, 1) sets an angle φ = 2πΦ(z₂) around a ring of radius 1.5; the lower latent z₁ | z₂ ~ N(sin 3φ, 0.35²) sets the radial offset 0.35 z₁, so the ring wobbles with three lobes; x adds noise of standard deviation 0.1. Blue: ancestral samples. Ink curve: where the top level alone puts the data, with z₁ at its prior mean. Drag the handle on the outer circle to fix the angle; the orange points redraw only z₁ and the noise, so they spread radially along one ray. Drag the ink diamond to move the observation x. The bars split the ELBO at x into its reconstruction term E log p(x | z₁, z₂) and the two KL terms (drawn negative), computed on a 1601 × 161 grid with the exact top-down posterior q(z₂ | x) q(z₁ | z₂, x), so the ELBO equals log p(x). The top level carries the angle and pays most of the KL; the lower level pays for the radial position, more when x sits off the ink curve."
       controls={
         <>
           <NumberField
@@ -155,7 +156,8 @@ export function HierarchyLevels() {
                   setAngle(a < 0 ? a + 2 * Math.PI : a)
                 }
               }}
-              colour={(i) => (i === 0 ? t.fg : t.tab1)}
+              // The observation's handle is transparent, so the ink diamond under it shows.
+              colour={(i) => (i === 0 ? 'transparent' : t.tab1)}
               labels={['observation x', 'top-level angle']}
             />
           }

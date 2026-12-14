@@ -95,8 +95,13 @@ export function LeakyPipeline() {
   const view = useMemo(() => {
     const avg = (k: 'outside' | 'inside' | 'truth') => rows.reduce((a, r) => a + r[k], 0) / rows.length
     const all = rows.flatMap((r) => [r.outside, r.inside, r.truth, 1])
+    const lo = Math.min(...all)
+    const hi = Math.max(...all)
+    const pad = Math.max(0.01, 0.08 * (hi - lo))
     return {
-      diag: [Math.min(...all), Math.max(...all)],
+      diag: [lo, hi],
+      // One range for both axes, so with an equal aspect the box shrinks to a square instead of widening x below zero.
+      range: [Math.max(0, lo - pad), hi + pad] as [number, number],
       truth: rows.map((r) => r.truth),
       outside: rows.map((r) => r.outside),
       inside: rows.map((r) => r.inside),
@@ -116,8 +121,9 @@ export function LeakyPipeline() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'true error of the fitted pipeline' },
-          y: { label: '10-fold CV estimate' },
+          adjustable: 'box',
+          x: { label: 'true error of the fitted pipeline', limits: view.range },
+          y: { label: '10-fold CV estimate', limits: view.range },
         },
       ),
     [view, t, opacity],

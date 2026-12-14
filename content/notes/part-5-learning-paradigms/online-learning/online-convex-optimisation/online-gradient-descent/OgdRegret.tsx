@@ -85,7 +85,8 @@ export function OgdRegret() {
   }, [run, eta])
 
   const yLimits = useHeldRange(
-    regretRange(run ? [run.constantRegret, run.anytimeRegret] : []),
+    // The dashed bounds are drawn too, so the range holds them (the constant-step bound starts at D²/(2η)).
+    regretRange(run ? [run.constantRegret, run.anytimeRegret, bounds.constant, bounds.anytime] : []),
     `${rounds}-${scenario}-${seed}`,
   )
 
@@ -127,6 +128,15 @@ export function OgdRegret() {
                     size: 3,
                     opacity: 0.35,
                   },
+                  // The cloud centres under transparent drag handles, below the diamond.
+                  {
+                    name: scenario === 'one' ? 'cloud centre' : 'cloud centres',
+                    x: scenario === 'one' ? [ax] : [ax, bx],
+                    y: scenario === 'one' ? [ay] : [ay, by],
+                    colour: t.fg,
+                    size: 16,
+                    opacity: 0.35,
+                  },
                   {
                     name: 'best fixed point',
                     x: [run.comparator[0] ?? 0],
@@ -146,7 +156,7 @@ export function OgdRegret() {
           y: { label: 'w₂', limits: [-1.6, 1.6] },
         },
       ),
-    [run, stale, t],
+    [run, stale, t, scenario, ax, ay, bx, by],
   )
 
   const buildRegret = useCallback(
@@ -185,7 +195,7 @@ export function OgdRegret() {
       width="fill"
       height="auto"
       title="Online gradient descent on the unit disc"
-      caption="Each round a target $z_t$ arrives from a cloud of standard deviation 0.3 and the loss is the distance $f_t(w) = \|w - z_t\|$, convex with gradients of norm $G = 1$ on the unit disc (diameter $D = 2$). Left: the plays of a constant step $\eta$ (blue) and of the anytime steps $\eta_t = D/(G\sqrt{t})$ (orange); the diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres. Right: regret against that point, with each rule's bound dashed. A tiny $\eta$ crawls towards the median and pays $D^2/(2\eta)$ on the way; a large $\eta$ keeps jumping after each target and pays $\eta G^2/2$ per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
+      caption="Each round a target $z_t$ arrives from a cloud of standard deviation 0.3 and the loss is the distance $f_t(w) = \|w - z_t\|$, convex with gradients of norm $G = 1$ on the unit disc (diameter $D = 2$). Left: the plays of a constant step $\eta$ (blue) and of the anytime steps $\eta_t = D/(G\sqrt{t})$ (orange); the diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres (the faint ink discs). Right: regret against that point, with each rule's bound dashed. A tiny $\eta$ crawls towards the median and pays $D^2/(2\eta)$ on the way; a large $\eta$ keeps jumping after each target and pays $\eta G^2/2$ per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
       controls={
         <>
           <NumberField
@@ -238,7 +248,8 @@ export function OgdRegret() {
                   ...(b ? { bx: snap(b[0]), by: snap(b[1]) } : {}),
                 })
               }}
-              colour={t.fg}
+              colour="transparent"
+              radius={9}
               labels={scenario === 'one' ? ['cloud centre'] : ['first cloud centre', 'second cloud centre']}
             />
           }

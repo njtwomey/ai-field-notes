@@ -61,16 +61,27 @@ export function TournamentEpExplorer() {
   const step = Math.min(pb.frame, n - 1)
   const t = useMemo(() => run.frames.map((_, k) => k), [run])
   const curves = useMemo(() => PLAYERS.map((_, p) => run.frames.map((s) => s.skills[p]?.mean ?? NaN)), [run])
+  // Headroom above the highest mean, so the step handle at the top of the plot sits clear of the opening spike.
+  const yRange = useMemo((): [number, number] => {
+    const all = curves.flat().filter(Number.isFinite)
+    const lo = Math.min(...all)
+    const hi = Math.max(...all)
+    return [Math.floor(lo - 0.05 * (hi - lo)), Math.ceil(hi + 0.2 * (hi - lo))]
+  }, [curves])
 
   const build = useCallback(
     (fig: Figure) => {
       const slots = [tk.tab0, tk.tab1, tk.tab2, tk.tab3]
       return cartesian(
         [lines(PLAYERS.map((name, p) => ({ name, x: t, y: curves[p], colour: slots[p], markers: true })))],
-        { figure: fig, x: { label: 'match update step', limits: [0, n - 1] }, y: { label: 'mean skill rating μ' } },
+        {
+          figure: fig,
+          x: { label: 'match update step', limits: [0, n - 1] },
+          y: { label: 'mean skill rating μ', limits: yRange },
+        },
       )
     },
-    [t, curves, n, tk],
+    [t, curves, n, tk, yRange],
   )
 
   const s = run.frames[step]

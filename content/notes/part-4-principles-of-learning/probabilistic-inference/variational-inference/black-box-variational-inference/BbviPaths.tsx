@@ -20,7 +20,8 @@ import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const X = 1.5
 const MS = toFlat(linspace(-2, 3, 71))
-const WS = toFlat(linspace(-2.5, 1, 57))
+// ω runs to its clamp OMEGA_MAX, so a wandering score-function path stays inside the plot.
+const WS = toFlat(linspace(-2.5, 2, 73))
 const LOG_2PI = Math.log(2 * Math.PI)
 const OMEGA_MIN = -4
 const OMEGA_MAX = 2
@@ -111,11 +112,18 @@ export function BbviPaths() {
         [
           surface,
           lines([
-            { name: 'score-function gradient', x: run.score.m, y: run.score.w, colour: tk.tab1, width: 2 },
-            { name: 'reparameterisation gradient', x: run.reparam.m, y: run.reparam.w, colour: tk.tab2, width: 2 },
+            // Thin random paths, so the optimum's diamond shows through where they tangle.
+            { name: 'score-function gradient', x: run.score.m, y: run.score.w, colour: tk.tab1, width: 1.25 },
+            {
+              name: 'reparameterisation gradient',
+              x: run.reparam.m,
+              y: run.reparam.w,
+              colour: tk.tab2,
+              width: 1.25,
+            },
           ]),
           points([
-            { name: 'optimum', x: [X / 2], y: [Math.log(Math.SQRT1_2)], colour: tk.fg, symbol: 'diamond', size: 14 },
+            { name: 'optimum', x: [X / 2], y: [Math.log(Math.SQRT1_2)], colour: tk.fg, symbol: 'diamond', size: 16 },
             {
               x: [state.m0],
               y: [state.w0],

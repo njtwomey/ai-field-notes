@@ -93,7 +93,11 @@ export function CvAgainstConditionalError() {
     const lo = Math.min(...all)
     const hi = Math.max(...all)
     const average = err.reduce((a, b) => a + b, 0) / err.length
-    return { diag: [lo, hi], average, r: pearson(err, cv).statistic }
+    const pad = Math.max(0.01, 0.08 * (hi - lo))
+    // One range for both axes, so with an equal aspect the box shrinks to a square instead of widening x below zero;
+    // extra room on top keeps the Err label clear of the highest point.
+    const range: [number, number] = [Math.max(0, lo - pad), hi + 2 * pad]
+    return { diag: [lo, hi], average, range, r: pearson(err, cv).statistic }
   }, [cv, err])
   const build = useCallback(
     (fig: Figure) =>
@@ -115,8 +119,9 @@ export function CvAgainstConditionalError() {
         {
           figure: fig,
           aspect: 'equal',
-          x: { label: 'conditional error $\\mathrm{Err}_D$ (fresh test set)' },
-          y: { label: '10-fold CV estimate' },
+          adjustable: 'box',
+          x: { label: 'conditional error $\\mathrm{Err}_D$ (fresh test set)', limits: view.range },
+          y: { label: '10-fold CV estimate', limits: view.range },
         },
       ),
     [view, cv, err, t, stale],

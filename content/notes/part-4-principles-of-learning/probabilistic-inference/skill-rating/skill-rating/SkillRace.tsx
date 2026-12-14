@@ -214,7 +214,8 @@ export function SkillRace() {
                   key={name}
                   axis="y"
                   value={skills[p]}
-                  span={[0, N_GAMES]}
+                  // The handle and its label sit past the last game, clear of the rating curves.
+                  span={[0, N_GAMES + 12]}
                   min={SKILL_MIN}
                   max={SKILL_MAX}
                   step={1}

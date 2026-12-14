@@ -87,7 +87,7 @@ export function WienerDenoising() {
     return { x: slice(r.x), s: slice(r.s), y: slice(r.y) }
   }, [r])
   // The time-series axes only grow.
-  const nRange = useHeldRange(fitRange(T, [0, 1], 0.04))
+  const nRange = useHeldRange(fitRange(T, [0, 1], 0, { nice: false }))
   const ampRange = useHeldRange(fitRange([...shown.x, ...shown.s, ...shown.y], [0, 1], 0.04))
 
   const buildTime = useCallback(

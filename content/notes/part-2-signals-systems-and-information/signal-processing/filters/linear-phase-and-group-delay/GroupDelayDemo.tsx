@@ -40,7 +40,7 @@ export function GroupDelayDemo() {
     const envelope = Array.from({ length: LENGTH }, (_, n) => Math.exp(-0.5 * ((n - CENTRE) / WIDTH) ** 2))
     const x = envelope.map((e, n) => e * Math.cos(w0 * n))
     const y = applyFilter(b, a, x)
-    // Output envelope: the local maximum of |y| over one carrier period, whose peak locates the delayed envelope.
+    // Output envelope for the chart: the local maximum of |y| over one carrier period.
     const period = Math.max(2, Math.round((2 * Math.PI) / w0))
     const env = y.map((_, n) => {
       let m = 0
@@ -48,12 +48,22 @@ export function GroupDelayDemo() {
         m = Math.max(m, Math.abs(y[k]))
       return m
     })
-    const peak = env.indexOf(Math.max(...env))
+    // Measured delay: shift of the energy centroid Σ n v[n]² / Σ v[n]² from input to output. The envelope's maximum
+    // is a plateau a few samples wide, so its first index does not locate the delay.
+    const centroid = (v: number[]) => {
+      let num = 0
+      let den = 0
+      v.forEach((u, n) => {
+        num += n * u * u
+        den += u * u
+      })
+      return num / den
+    }
     const tg = groupDelay(b, a, [w0])[0]
     // Phase delay needs the unwrapped phase at ω₀: evaluate the response on a grid from 0 to ω₀ and unwrap.
     const phases = toFlat(angle(responseAt(b, a, linspace(0, w0, 256)).h))
     const phase = toFlat(unwrap(phases))[phases.length - 1]
-    return { x, y, env, tg, tp: -phase / w0, measured: peak - CENTRE }
+    return { x, y, env, tg, tp: -phase / w0, measured: centroid(y) - centroid(x) }
   }, [b, a, values.carrier])
 
   const build = useCallback(
@@ -93,7 +103,7 @@ export function GroupDelayDemo() {
       readouts={[
         { label: 'group delay at ω₀', value: `${formatNumber(r.tg)} samples` },
         { label: 'phase delay at ω₀', value: `${formatNumber(r.tp)} samples` },
-        { label: 'measured envelope delay', value: `${r.measured} samples` },
+        { label: 'measured envelope delay', value: `${formatNumber(r.measured, { digits: 3 })} samples` },
       ]}
     >
       <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />

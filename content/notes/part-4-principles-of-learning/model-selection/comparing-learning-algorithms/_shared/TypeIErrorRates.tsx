@@ -238,9 +238,11 @@ export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
       ]}
     >
       {byRepeats ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildTests} />
-          <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildRepeats} />
+        // Stacked at full width: side by side, the six two-line test names did not fit under a half-width chart and
+        // the axis hid two of them.
+        <div className="flex flex-col gap-4">
+          <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={buildTests} />
+          <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={buildRepeats} />
         </div>
       ) : (
         <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={buildTests} />

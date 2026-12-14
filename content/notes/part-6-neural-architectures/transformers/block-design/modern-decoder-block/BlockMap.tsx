@@ -148,7 +148,8 @@ function spec(ffn: Ffn, selected: string): DiagramSpec {
     unit: 34,
     nodes: nodes.map((n) => (n.id === selected ? { ...n, selected: true } : n)),
     edges,
-    groups: [{ id: 'block', label: 'decoder block × L', tone: 0, around, pad: 0.4 }],
+    // A short group label: it starts at the group's left edge and must end before the centre line at x = 3.
+    groups: [{ id: 'block', label: 'block × L', tone: 0, around, pad: 0.4 }],
   }
 }
 

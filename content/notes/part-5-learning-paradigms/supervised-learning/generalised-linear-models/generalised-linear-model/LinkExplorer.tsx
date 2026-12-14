@@ -65,7 +65,10 @@ export function LinkExplorer() {
 
   const buildMean = useCallback(
     (fig: Figure) => {
+      // The band is clamped to the axes (a fill reaching the edge reads correctly); the mean line is not, so it leaves
+      // through the top instead of running flat along it (which read as a saturating mean). Lines clip at the plot.
       const clip = (v: number) => (Number.isNaN(v) ? v : Math.min(Math.max(v, yRange[0]), yRange[1]))
+      const finite = (v: number) => (Number.isFinite(v) ? v : Number.NaN)
       return cartesian(
         [
           band([
@@ -78,7 +81,7 @@ export function LinkExplorer() {
               opacity: 0.18,
             },
           ]),
-          lines([{ name: 'mean μ = g⁻¹(η)', x: ETA, y: curve.mu.map(clip), colour: t.tab0, width: 2.5 }]),
+          lines([{ name: 'mean μ = g⁻¹(η)', x: ETA, y: curve.mu.map(finite), colour: t.tab0, width: 2.5 }]),
           ...(at ? [points([{ x: [values.eta], y: [clip(at.mu)], colour: t.fg, symbol: 'diamond', size: 10 }])] : []),
         ],
         {

@@ -55,7 +55,14 @@ export function GrubbsCurve() {
         [
           points([
             { name: 'clean', x: CLEAN, y: CLEAN.map(() => 0), colour: t.muted, size: 7 },
-            { name: 'most extreme', x: [result.extreme], y: [0], colour: t.fg, size: 13, symbol: 'diamond' },
+            {
+              name: second ? 'suspects' : 'suspect',
+              x: second ? [suspect, other] : [suspect],
+              y: second ? [0, 0] : [0],
+              colour: t.tab3,
+              size: 14,
+            },
+            { name: 'most extreme', x: [result.extreme], y: [0], colour: t.fg, size: 10, symbol: 'diamond' },
           ]),
         ],
         {
@@ -64,7 +71,7 @@ export function GrubbsCurve() {
           y: { limits: [-1, 1], show: false, splitLine: false },
         },
       ),
-    [t, result],
+    [t, result, suspect, other, second],
   )
 
   const buildCurve = useCallback(
@@ -124,7 +131,7 @@ export function GrubbsCurve() {
       width="fill"
       height="auto"
       title="A second outlier holds G below its critical value"
-      caption={`Top: ten clean measurements and ${second ? 'two suspects' : 'one suspect'} (red, draggable); the ink diamond is the value farthest from the mean, the one Grubbs' test examines. Bottom: G as the first suspect moves along the axis with everything else fixed (blue), the critical value for n = ${result.n} at level α (orange) and the ceiling (n − 1)/√n (dotted). ${second ? `G is smallest where the suspect sits on the second outlier, because the two inflate s together and mask each other. Near the bulk the second outlier stands alone and is rejected; in the tail the suspect is rejected once it passes about ${formatNumber(result.crossing)}.` : `G grows with the suspect and levels off below the ceiling, because the suspect inflates s as it moves; it passes the critical value at about ${formatNumber(result.crossing)}.`}`}
+      caption={`Top: ten clean measurements and ${second ? 'two suspects' : 'one suspect'} (amber, draggable); the ink diamond on top of one is the value farthest from the mean, the one Grubbs' test examines. Bottom: G as the first suspect moves along the axis with everything else fixed (blue), the critical value for n = ${result.n} at level α (orange) and the ceiling (n − 1)/√n (dotted). ${second ? `G is smallest where the suspect sits on the second outlier, because the two inflate s together and mask each other. Near the bulk the second outlier stands alone and is rejected; in the tail the suspect is rejected once it passes about ${formatNumber(result.crossing)}.` : `G grows with the suspect and levels off below the ceiling, because the suspect inflates s as it moves; it passes the critical value at about ${formatNumber(result.crossing)}.`}`}
       controls={
         <>
           <NumberField
@@ -166,7 +173,9 @@ export function GrubbsCurve() {
               else set({ suspect: ps[0]?.[0] ?? suspect })
             }}
             constrain={chain(alongAxis('y', 0), inBox([10.5, 29.5], [-1, 1]))}
-            colour={t.tab3}
+            // Transparent handles over the drawn suspects, so the ink diamond on the most extreme one shows.
+            colour="transparent"
+            radius={9}
             labels={second ? ['suspect', 'second outlier'] : ['suspect']}
           />
         }

@@ -89,10 +89,15 @@ export function MonteCarloPi() {
             { name: 'running estimate', x: r.tx, y: r.ty, colour: tk.tab0 },
             { name: 'π', x: [0, state.logN], y: [Math.PI, Math.PI], colour: tk.fg, dash: 'dashed' },
             { name: 'π ± 1.96 σ/√n', x: running.band, y: running.upper, colour: tk.muted, width: 1 },
-            { name: 'π − 1.96 σ/√n', x: running.band, y: running.lower, colour: tk.muted, width: 1 },
+            { name: 'π ± 1.96 σ/√n', x: running.band, y: running.lower, colour: tk.muted, width: 1 },
           ]),
         ],
-        { figure: fig, x: { label: 'log₁₀ n', limits: logRange }, y: { label: 'estimate of π', limits: [2.4, 3.9] } },
+        {
+          figure: fig,
+          x: { label: 'log₁₀ n', limits: logRange },
+          // The estimate 4 × (fraction inside) lies in [0, 4]; the range holds the first, coarse estimates too.
+          y: { label: 'estimate of π', limits: [0, 4.2] },
+        },
       ),
     [r, running, state.logN, logRange, tk],
   )
@@ -102,7 +107,7 @@ export function MonteCarloPi() {
       width="fill"
       height="auto"
       title="Estimating π by Monte Carlo"
-      caption={`Points are uniform on the unit square; 4 × the fraction inside the quarter disc estimates π. The left panel shows at most ${MAX_SHOWN} of the points. The right panel follows the estimate as samples accumulate, against log₁₀ n. The grey band is π ± 1.96 σ/√n with σ = 1.642: each tenfold increase in n narrows it by √10 ≈ 3.2, whatever the seed.`}
+      caption={`Points are uniform on the unit square; 4 × the fraction inside the quarter disc estimates π. The left panel shows at most ${MAX_SHOWN} of the points. The right panel follows the estimate as samples accumulate, against log₁₀ n. The grey lines bound the band π ± 1.96 σ/√n with σ = 1.642: each tenfold increase in n narrows it by √10 ≈ 3.2, whatever the seed.`}
       controls={
         <>
           <NumberField

@@ -22,9 +22,13 @@ const WINDOWS: { value: Win; label: string }[] = [
   { value: 'kaiser', label: 'Kaiser' },
 ]
 
-/** An axis range that grows with the data and never shrinks (restarting when `key` changes). */
-function useHeld(values: readonly number[], key = ''): Range {
-  const fit = niceRange(padRange(extentOf(values) ?? [0, 1], 0.04))
+/**
+ * An axis range that grows with the data and never shrinks (restarting when `key` changes): padded and rounded out to
+ * nice ticks, or with `exact` the extent itself.
+ */
+function useHeld(values: readonly number[], key = '', exact = false): Range {
+  const extent = extentOf(values) ?? [0, 1]
+  const fit = exact ? extent : niceRange(padRange(extent, 0.04))
   const [held, setHeld] = useState({ key, range: fit })
   const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
   if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
@@ -64,7 +68,8 @@ export function FirDesignExplorer() {
   }, [values.cutoff, values.taps, values.beta, values.win])
 
   const taps = useMemo(() => r.h.map((_, n) => n), [r])
-  const nRange = useHeld([-0.5, values.taps - 0.5])
+  // The taps fill 0..M; half a tap either side, not a padded range rounded out to a whole tick.
+  const nRange = useHeld([-0.5, values.taps - 0.5], '', true)
   const hRange = useHeld([0, ...r.h])
   const snap = (v: number) => Number((Math.round(v / 0.005) * 0.005).toFixed(3))
 

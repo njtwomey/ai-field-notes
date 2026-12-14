@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
-import { type Figure, niceRange, padRange } from 'omai-render/figure'
+import type { Figure } from 'omai-render/figure'
 import {
   alongAxis,
   chain,
@@ -78,7 +78,8 @@ export function StepUp() {
 
   const fdp = result.k ? result.bhFalse / result.k : 0
 
-  const xRange = useHeldRange(niceRange(padRange([1, values.m], 0.04)))
+  // Ranks run 1..m: a range from 0 to m + 1 leaves one rank of margin without rounding out to a whole tick.
+  const xRange = useHeldRange([0, values.m + 1])
   const yFloor = useHeldFloor(result.lowest)
   const build = useCallback(
     (fig: Figure) =>

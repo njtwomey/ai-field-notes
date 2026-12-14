@@ -487,11 +487,11 @@ $[L, H]$.
 <WorkingSetRules />
 
 On 200 points of two noisy moons, with a <Gloss name="rbf-kernel">Gaussian kernel</Gloss> of length-scale $0.5$ and
-$C = 10$, the maximal violating pair reaches the tolerance $10^{-3}$ after 406 pair updates and the second-order rule
-after 154. Both end at the same 33 support vectors and agree on the dual objective to within $10^{-5}$. The KKT
-violation jumps up and down along the way: a step that fixes one pair can expose a larger violation elsewhere. The dual
-objective rises at every step, which is what guarantees convergence. With a larger $C$ and a shorter length-scale more
-multipliers move between bounds, and both rules need more steps; the second-order rule's advantage grows.
+$C = 10$, the maximal violating pair reaches the tolerance $10^{-3}$ after about 400 pair updates and the second-order
+rule after about 150. Both end at the same 33 support vectors and agree on the dual objective to within $10^{-5}$. The
+KKT violation jumps up and down along the way: a step that fixes one pair can expose a larger violation elsewhere. The
+dual objective rises at every step, which is what guarantees convergence. With a larger $C$ and a shorter length-scale
+more multipliers move between bounds, and both rules need more steps; the second-order rule's advantage grows.
 
 ### Caching and shrinking
 

@@ -178,7 +178,7 @@ export function RademacherEstimate() {
         { label: 'estimate ± standard error', value: `${fmt(r.estimate)} ± ${fmt(r.standardError)}` },
         { label: 'Massart √(2 ln N / n)', value: fmt(r.massart) },
       ]}
-      caption="Left: the sample. Drag the points; bunching them or lining them up removes labellings the class can realise. Right: the running Monte Carlo estimate of the empirical Rademacher complexity, the average over sign draws of the best correlation (1/n) Σ σᵢ h(xᵢ) over the realised labellings, which equals 1 − 2 × the smallest error on the random signs. The dashed line is Massart's bound for the N realised labellings, and the top of the chart is 1, the value for a class that fits every sign pattern. The engine enumerates the labellings exactly (shatteringTable), so the estimate is that of an exact ERM."
+      caption="Left: the sample. Drag the points; bunching them or lining them up removes labellings the class can realise. Right: the running Monte Carlo estimate of the empirical Rademacher complexity, the average over sign draws of the best correlation (1/n) Σ σᵢ h(xᵢ) over the realised labellings, which equals 1 − 2 × the smallest error on the random signs. The dashed line is Massart's bound for the N realised labellings. A class that fits every sign pattern has complexity 1, and the bound can lie above 1 (1.06 at the opening sample). The engine enumerates the labellings exactly (shatteringTable), so the estimate is that of an exact ERM."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <ResponsiveChart

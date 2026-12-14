@@ -29,6 +29,9 @@ const PROBLEM_OPTIONS: { value: Name; label: string }[] = [
   { value: 'mixture', label: 'symmetric mixture' },
 ]
 
+/** Iteration ticks: whole iterations only. */
+const wholeIteration = (v: number) => (Number.isInteger(v) ? String(v) : '')
+
 const fitOf = (ys: readonly number[]): Range =>
   niceRange(padRange(extentOf(ys.filter(Number.isFinite)) ?? [0, 1], 0.04))
 
@@ -101,10 +104,16 @@ export function EmBound() {
     const err = history.map((v) => Math.log10(Math.max(Math.abs(v - limit), floor)))
     const e0 = Math.abs(history[0] - limit)
     const ll: Curve[] = [
-      { name: `$\\ell(${problem.parameter}_t)$`, x: iters, y: history.map(problem.ll), colour: tk.tab0 },
+      {
+        name: `$\\ell(${problem.parameter}_t)$`,
+        x: iters,
+        y: history.map(problem.ll),
+        colour: tk.tab0,
+        markers: true,
+      },
     ]
     const error: Curve[] = [
-      { name: 'observed', x: iters, y: err, colour: tk.tab0 },
+      { name: 'observed', x: iters, y: err, colour: tk.tab0, markers: true },
       ...(e0 > floor && convergenceRate > 0
         ? [
             {
@@ -128,7 +137,8 @@ export function EmBound() {
         ? 'E-step: bound tight at the current value'
         : 'M-step: moved to the bound’s maximum'
 
-  const iterRange = useHeldRange([0, Math.max(1, t)], walk)
+  // At least four iterations wide, so the ticks fall on whole iterations from the start.
+  const iterRange = useHeldRange([0, Math.max(4, t)], walk)
   const llRange = useHeldRange(fitOf(trace.ll.flatMap((c) => Array.from(c.y as readonly number[]))), walk)
   const errRange = useHeldRange(fitOf(trace.error.flatMap((c) => Array.from(c.y as readonly number[]))), walk)
 
@@ -151,7 +161,7 @@ export function EmBound() {
     (fig: Figure) =>
       cartesian([lines(trace.ll)], {
         figure: fig,
-        x: { label: 'iteration', limits: iterRange },
+        x: { label: 'iteration', limits: iterRange, format: wholeIteration },
         y: { label: '$\\ell$', limits: llRange },
       }),
     [trace, iterRange, llRange],
@@ -160,7 +170,7 @@ export function EmBound() {
     (fig: Figure) =>
       cartesian([lines(trace.error)], {
         figure: fig,
-        x: { label: 'iteration', limits: iterRange },
+        x: { label: 'iteration', limits: iterRange, format: wholeIteration },
         y: { label: '$\\log_{10}$ error', limits: errRange },
       }),
     [trace, iterRange, errRange],
@@ -196,7 +206,7 @@ export function EmBound() {
             ]
           : []),
         { label: `limit $\\hat{${problem.parameter}}$`, value: formatNumber(limit) },
-        { label: "rate $|M'|$", value: formatNumber(convergenceRate) },
+        { label: 'convergence rate per step', value: formatNumber(convergenceRate) },
       ]}
     >
       <div className="flex flex-col gap-4">

@@ -28,6 +28,8 @@ const CLOUDS: Record<DataChoice, CloudSpec> = {
 }
 
 const PANEL = 280
+/** The decoder's observation noise σ: the reconstruction term is ‖x − x̂‖² / (2σ²), averaged over rows. */
+const OBSERVATION_SD = 0.1
 
 /** The first `limit` rows of a flat n × 2 array as columns. */
 const columns = (flat: readonly number[] | undefined, limit = Infinity) => {
@@ -57,6 +59,7 @@ export function VaeExplorer() {
         steps,
         stepSize: 0.003,
         batchSize: 64,
+        observationSd: OBSERVATION_SD,
         checkpoints: 20,
         shown: 150,
         samples: 150,
@@ -86,14 +89,14 @@ export function VaeExplorer() {
       cartesian(
         [
           points([
-            { ...dataPoints, colour: tokens.tab0, size: 4, opacity: 0.45 * opacity },
-            { ...reconPoints, colour: tokens.tab1, size: 4, opacity: 0.45 * opacity },
-            { ...priorSamples, colour: tokens.tab2, size: 5, opacity },
+            { name: 'data', ...dataPoints, colour: tokens.tab0, size: 4, opacity: 0.45 * opacity },
+            { name: 'reconstructions', ...reconPoints, colour: tokens.tab1, size: 4, opacity: 0.45 * opacity },
+            { name: 'prior samples', ...priorSamples, colour: tokens.tab2, size: 5, opacity },
           ]),
         ],
         {
           figure: fig,
-          title: 'Data space: real, reconstructions & prior samples',
+          title: 'data space',
           x: { label: 'x₁', limits: [-3, 3] },
           y: { label: 'x₂', limits: [-3, 3] },
         },
@@ -117,7 +120,7 @@ export function VaeExplorer() {
       height="auto"
       title="Variational Autoencoder (VAE) Latent Manifold and Reconstruction"
       purpose="Explore generative reconstructions, latent Gaussian space clustering, and β-VAE disentanglement tradeoffs."
-      caption={`Interactive Variational Autoencoder training (Kingma & Welling, 2014; Higgins et al., 2017). Left: data space showing training points (grey), decoder reconstructions (blue), and prior samples decoded from z ~ N(0, I) (coloured). Right: latent space (z₁, z₂) where the encoder maps points into a continuous Gaussian manifold. In a deterministic autoencoder, the latent space has arbitrary holes, causing prior samples to fail; in VAE, the KL term pulls the latent codes into a standard normal ball.${status ? ` (${status})` : ''}`}
+      caption={`Interactive Variational Autoencoder training (Kingma & Welling, 2014; Higgins et al., 2017). Left: data space showing training points (blue), decoder reconstructions (orange), and prior samples decoded from z ~ N(0, I) (green). At step 0 the untrained decoder maps every code near one point, so the reconstructions sit under the prior samples. Right: latent space (z₁, z₂) where the encoder maps points into a continuous Gaussian manifold. In a deterministic autoencoder, the latent space has arbitrary holes, causing prior samples to fail; in VAE, the KL term pulls the latent codes into a standard normal ball.${status ? ` (${status})` : ''}`}
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -143,8 +146,10 @@ export function VaeExplorer() {
       readouts={[
         { label: 'Step', value: currentCheckpoint ? String(currentCheckpoint.step) : '—' },
         {
-          label: 'Reconstruction error (MSE)',
-          value: curRecon !== undefined ? formatNumber(Number(curRecon.toFixed(3))) : '—',
+          // The loss term is ‖x − x̂‖² / (2σ²); the readout is the mean squared distance ‖x − x̂‖² itself.
+          label: 'Reconstruction error (mean squared distance)',
+          value:
+            curRecon !== undefined ? formatNumber(Number((curRecon * 2 * OBSERVATION_SD ** 2).toPrecision(3))) : '—',
         },
         { label: 'KL divergence (nats)', value: curKl !== undefined ? formatNumber(Number(curKl.toFixed(3))) : '—' },
         { label: 'Latent dimension', value: '2' },

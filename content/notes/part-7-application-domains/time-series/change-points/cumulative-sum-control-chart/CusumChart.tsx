@@ -53,7 +53,9 @@ export function CusumChart() {
   const arl0 = averageRunLength(0, r.k, h)
   const arl1 = averageRunLength(delta, r.k, h)
   // The threshold is a level on the statistic's axis, so it is dragged directly.
-  const top = Math.max(h * 1.4, ...r.s.slice(0, Math.min(T, (alarmAt ?? T) + 40)))
+  // The axis holds the whole statistic: never reset, it climbs at about δ/2 per step after the shift, and a range
+  // cut 40 steps after the alarm sent the last third of the series off the top.
+  const top = Math.max(h * 1.4, ...r.s) * 1.05
 
   const yRange = useHeldRange(niceRange(padRange(extentOf([...r.x, 0, delta]) ?? [-1, 1], 0.04)))
   const buildData = useCallback(

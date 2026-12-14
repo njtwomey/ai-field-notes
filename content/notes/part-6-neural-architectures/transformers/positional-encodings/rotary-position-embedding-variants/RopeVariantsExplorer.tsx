@@ -173,12 +173,11 @@ export function RopeVariantsExplorer() {
         [
           band([
             {
-              name: 'xPos decay envelope',
               x: xposCurves.xs,
               lower: xposCurves.envLower,
               upper: xposCurves.envUpper,
               colour: tk.tab0,
-              opacity: 0.1,
+              opacity: 0.2,
             },
           ]),
           lines([
@@ -191,18 +190,17 @@ export function RopeVariantsExplorer() {
               width: 2,
             },
             {
-              name: '$+\\zeta^d$ upper bound',
+              name: 'envelope $\\pm\\zeta^d$',
               x: xposCurves.xs,
               y: xposCurves.envUpper,
-              colour: tk.tab1,
+              colour: tk.tab0,
               dash: 'dashed',
               ...thin,
             },
             {
-              name: '$-\\zeta^d$ lower bound',
               x: xposCurves.xs,
               y: xposCurves.envLower,
-              colour: tk.tab2,
+              colour: tk.tab0,
               dash: 'dashed',
               ...thin,
             },
@@ -211,7 +209,7 @@ export function RopeVariantsExplorer() {
         {
           figure: fig,
           title: `pair #${safePairIdx}: rotation & decay envelope`,
-          x: { label: 'relative token distance $d = |m - n|$', limits: [0, maxDist] },
+          x: { label: 'relative token distance $d$', limits: [0, maxDist] },
           y: { label: 'pair contribution', limits: [-1.05, 1.05] },
         },
       ),
@@ -230,7 +228,7 @@ export function RopeVariantsExplorer() {
         {
           figure: fig,
           title: 'aggregate attention kernel $K(d)$ over all pairs',
-          x: { label: 'relative token distance $d = |m - n|$', limits: [0, maxDist] },
+          x: { label: 'relative token distance $d$', limits: [0, maxDist] },
           y: { label: 'mean dot-product kernel $K(d)$', limits: [-0.3, 1.05] },
         },
       ),
@@ -338,9 +336,9 @@ export function RopeVariantsExplorer() {
                 value={headDim}
                 onChange={setHeadDim}
                 options={[
-                  { value: 32, label: '$d_{\\mathrm{head}} = 32$ (16 pairs)' },
-                  { value: 64, label: '$d_{\\mathrm{head}} = 64$ (32 pairs)' },
-                  { value: 128, label: '$d_{\\mathrm{head}} = 128$ (64 pairs)' },
+                  { value: 32, label: '32 (16 pairs)' },
+                  { value: 64, label: '64 (32 pairs)' },
+                  { value: 128, label: '128 (64 pairs)' },
                 ]}
               />
             ) : (
@@ -412,7 +410,7 @@ export function RopeVariantsExplorer() {
       readouts={readouts}
       caption={
         view === 'xpos'
-          ? `xPos dampens high-frequency positional oscillations. Left: Pair #${safePairIdx} contribution. Standard RoPE (blue curve) oscillates endlessly with unit amplitude; xPos (red curve) is bound by the exponential envelope $\\pm\\zeta_i^d$ (shaded region), where high-frequency pairs decay in tens of tokens while slow pairs persist over hundreds. Right: Expected dot-product kernel averaged over all ${numPairs} pairs. RoPE retains volatile pseudo-random fluctuations at large token separations, causing out-of-distribution attention collapse; xPos smoothly decays to 0, providing length extrapolation.`
+          ? `xPos dampens high-frequency positional oscillations. Left: Pair #${safePairIdx} contribution. Standard RoPE (thin grey curve) oscillates endlessly with unit amplitude; xPos (heavy ink curve) is bound by the exponential envelope $\\pm\\zeta_i^d$ (blue band between dashed bounds), with $d = |m - n|$ the distance between query and key positions, where high-frequency pairs decay in tens of tokens while slow pairs persist over hundreds. Right: Expected dot-product kernel averaged over all ${numPairs} pairs. RoPE retains volatile pseudo-random fluctuations at large token separations, causing out-of-distribution attention collapse; xPos smoothly decays to 0, providing length extrapolation.`
           : `2D RoPE comparison for vision and multimodal tokens. Left: 2D spatial attention response $K(\\Delta x, \\Delta y)$. Axial RoPE creates pronounced horizontal and vertical cross-artifacts because $x$ and $y$ coordinates rotate independent coordinate halves, penalizing diagonal neighbours. Mixed RoPE rotates channels along diverse radial vectors, yielding an isotropic receptive field. Right: Cross-section response comparing on-axis displacement ($\\Delta x = r$, $\\Delta y = 0$) against diagonal displacement ($\\Delta x = \\Delta y = r/\\sqrt{2}$).`
       }
     >

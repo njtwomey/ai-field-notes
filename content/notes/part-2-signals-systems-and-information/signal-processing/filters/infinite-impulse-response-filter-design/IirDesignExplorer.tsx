@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, type Layer, lines, points } from 'omai-render/charts'
-import type { Figure } from 'omai-render/figure'
+import { type Figure, niceRange } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
@@ -9,6 +9,7 @@ import {
   useParams,
   useTokens,
   Select,
+  useHeldRange,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { db, groupDelay, iirLowpass, response as freqz } from '../_shared/design'
@@ -59,14 +60,18 @@ export function IirDesignExplorer() {
       }),
     [r, tk],
   )
+  // The delay axis fits the design (peaks run from 2 to over 600 samples across the controls); it only grows while
+  // the cutoff is dragged and refits for another family or order.
+  const peakDelay = Math.max(1, ...r.gd.filter(Number.isFinite))
+  const delayRange = useHeldRange(niceRange([0, 1.1 * peakDelay]), `${values.family}/${values.order}`)
   const delay = useCallback(
     (fig: Figure) =>
       cartesian([lines([{ name: 'group delay', x: r.x, y: r.gd, colour: tk.tab0 }])], {
         figure: fig,
         x: { label: '$\\omega / \\pi$', limits: [0, 1] },
-        y: { label: 'group delay (samples)', limits: [0, 40] },
+        y: { label: 'group delay (samples)', limits: delayRange },
       }),
-    [r, tk],
+    [r, delayRange, tk],
   )
   const poleZero = useCallback(
     (fig: Figure) => {

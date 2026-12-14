@@ -141,7 +141,6 @@ export function SkillTrackingExplorer() {
         r.sd
           ? [
               {
-                name: `${r.name} ± 2 SD`,
                 x: xs,
                 lower: Array.from(r.mean, (v, g) => v - 2 * r.sd![g]),
                 upper: Array.from(r.mean, (v, g) => v + 2 * r.sd![g]),
@@ -325,12 +324,13 @@ export function SkillTrackingExplorer() {
           </ControlPanel>
         </div>
       }
-      caption="Tracking non-stationary skill under noisy Bradley–Terry outcomes. Left: true latent skill path (heavy black curve) alongside Elo, Glicko-1, Glicko-2, TrueSkill, and TrueSkill Through Time (with shaded ±2 SD credible intervals where tracked). Right: tracking errors (estimate − true skill). When skill jumps abruptly, online filters lag because they must accumulate evidence game by game; a large learning rate (K, c, or τ) catches up rapidly but amplifies steady-state variance. If an inactivity break precedes the jump, Bayesian models (Glicko and TrueSkill) widen their uncertainty during the lull, enabling a swift initial update upon resumption, whereas Elo maintains a rigid constant K. TrueSkill Through Time uses full retrospective expectation propagation to smooth past the jump symmetrically without lag."
+      caption="Tracking non-stationary skill under noisy Bradley–Terry outcomes. Top: true latent skill path (heavy ink curve) alongside Elo, Glicko-1, Glicko-2, TrueSkill, and TrueSkill Through Time (with shaded ±2 SD credible intervals where tracked). Bottom: tracking errors (estimate − true skill). When skill jumps abruptly, online filters lag because they must accumulate evidence game by game; a large learning rate (K, c, or τ) catches up rapidly but amplifies steady-state variance. If an inactivity break precedes the jump, Bayesian models (Glicko and TrueSkill) widen their uncertainty during the lull, enabling a swift initial update upon resumption, whereas Elo maintains a rigid constant K. TrueSkill Through Time uses full retrospective expectation propagation to smooth past the jump symmetrically without lag."
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         <ResponsiveChart
           className="min-w-0"
-          aspect={360 / 280}
+          aspect={720 / 300}
+          narrowAspect={360 / 300}
           build={buildRatings}
           overlay={
             path === 'step' ? (
@@ -348,7 +348,7 @@ export function SkillTrackingExplorer() {
             ) : undefined
           }
         />
-        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildErrors} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={360 / 300} build={buildErrors} />
       </div>
       <div className="mt-3"></div>
     </FigureFrame>

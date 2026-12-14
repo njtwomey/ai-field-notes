@@ -69,7 +69,8 @@ export function ChainOrder() {
     [metric],
   )
   const label = metric === 'subset' ? 'subset accuracy (held out)' : 'Hamming loss (held out)'
-  const limits: [number, number] = metric === 'subset' ? [0.45, 0.75] : [0.1, 0.25]
+  // Subset accuracy runs to 0.8 so the dependence handle's label at the top sits above the curves (they reach ~0.7).
+  const limits: [number, number] = metric === 'subset' ? [0.45, 0.8] : [0.1, 0.25]
 
   const buildCurves = useCallback(
     (fig: Figure) => {
@@ -121,6 +122,8 @@ export function ChainOrder() {
       return cartesian(names.length > 0 ? [bars(names, groups, { stacked: true })] : [], {
         figure: fig,
         legend: false,
+        // Every bar named: the chains share colours in pairs, so a skipped label leaves its bar unnamed.
+        x: { ticks: { interval: 0, fontSize: 10 } },
         y: { label, limits },
       })
     },

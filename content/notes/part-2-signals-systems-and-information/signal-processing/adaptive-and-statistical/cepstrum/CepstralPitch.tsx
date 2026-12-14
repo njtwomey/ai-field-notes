@@ -77,7 +77,8 @@ export function CepstralPitch() {
   const cepY = useMemo(() => r.cep.slice(1), [r])
   // Every axis but the frequency axis only grows.
   const dbRange = useHeldRange(fitRange([...r.logDb, ...r.smoothDb], [0, 1], 0.04))
-  const qRange = useHeldRange(fitRange(cepX, [0, 1], 0.04))
+  // Quefrency runs from 0 to the last sample shown, with no padding rounded out to a whole tick.
+  const qRange = useHeldRange([0, cepX[cepX.length - 1] ?? 1])
   const cRange = useHeldRange(fitRange(cepY, [0, 1], 0.04))
 
   const buildSpectrum = useCallback(

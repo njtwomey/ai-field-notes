@@ -9,9 +9,9 @@ const XS = grid(-6, 8, 351)
 const TS = grid(-4, 4, 161)
 const X_RANGE: [number, number] = [-6, 8]
 const T_RANGE: [number, number] = [-4, 4]
-const Y_DENSITY = { kind: 'auto', includeZero: true } as const
 const Y_FACTOR: [number, number] = [0, 1.6]
-const Y_VW: [number, number] = [0, 2]
+/** v(t) grows like −t for negative t, to about 4.2 at t = −4. */
+const Y_VW: [number, number] = [0, 4.5]
 /** A dragged threshold snapped to the field's 0.05 step. */
 const snap = (v: number) => Number((Math.round(v / 0.05) * 0.05).toFixed(2))
 const V_CURVE = TS.map(vFn)
@@ -45,7 +45,9 @@ export function TruncatedMoments() {
     const nat = toNat(t)
     const siteTau = nat.tau - 1 / variance
     const siteNu = nat.nu - state.mu / variance
-    return { t, z, factor, cavity, tilted, q, site, siteTau, siteNu, Z }
+    // Headroom above the highest density, so the threshold handle at the top sits clear of the tilted peak.
+    const densityRange: [number, number] = [0, 1.3 * Math.max(...cavity, ...tilted, ...q)]
+    return { t, z, factor, cavity, tilted, q, site, siteTau, siteNu, Z, densityRange }
   }, [state.mu, state.sd, state.noise, state.eps])
 
   const buildDensities = useCallback(
@@ -58,7 +60,7 @@ export function TruncatedMoments() {
             { name: 'projection q', x: XS, y: r.q, colour: tk.tab0 },
           ]),
         ],
-        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'density', limits: Y_DENSITY } },
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'density', limits: r.densityRange } },
       ),
     [r, tk],
   )
@@ -142,7 +144,7 @@ export function TruncatedMoments() {
           />
         </>
       }
-      caption="The cavity N(μ, σ²) is multiplied by the factor 𝟙(x > ε), or by Φ((x − ε)/s) when the noise s is above zero. Left: the exact tilted density and the Gaussian q with its mean and variance. Right: the factor and the Gaussian site Z·q/cavity that EP stores in its place. Drag the threshold ε on either chart. Move μ below ε and the site narrows: it copies the factor only where the cavity has mass."
+      caption="The cavity N(μ, σ²) is multiplied by the factor $\mathbb{I}(x > \epsilon)$, or by Φ((x − ε)/s) when the noise s is above zero. Left: the exact tilted density and the Gaussian q with its mean and variance. Right: the factor and the Gaussian site Z·q/cavity that EP stores in its place. Drag the threshold ε on either chart. Move μ below ε and the site narrows: it copies the factor only where the cavity has mass."
       readouts={[
         { label: 't', value: formatNumber(r.z) },
         { label: 'Z = Φ(t)', value: formatNumber(r.Z) },
