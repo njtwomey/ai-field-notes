@@ -1,6 +1,6 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
-import { cartesian, heatmap, histogram, lines } from 'omai-render/charts'
+import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   chain,
@@ -9,8 +9,10 @@ import {
   inBox,
   NumberField,
   onGrid,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -34,6 +36,9 @@ const BINS = 28
 const SHOWN = 120
 const BIN_EDGES = toFlat(linspace(-R, R, BINS + 1))
 const MARGINAL_X = toFlat(linspace(-R, R, 141))
+/** Player frames. Steps taken grow with the square of the frame, so the first moves from the starts play slowly. */
+const FRAMES = 241
+const stepsAt = (f: number, n: number) => Math.round(n * (f / (FRAMES - 1)) ** 2)
 
 // Marginal of x₁ and its variance, for the histogram and the readout.
 const marginal = (x: number) =>
@@ -154,7 +159,19 @@ export function LangevinSampler() {
     return simulate(values.method, values.h, values.s, values.steps, pts, values.seed)
   }, [values.method, values.starts, values.chains, values.sx, values.sy, values.h, values.s, values.steps, values.seed])
 
-  const { pooled, sampleVar, rhat } = useMemo(() => {
+  // New chains restart the player at step 0; dragging the shared start keeps the frame, so the drag shows its effect.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [values.method, values.starts, values.chains, values.h, values.s, values.steps, values.seed, pause, seek])
+  const n = stepsAt(playback.frame, values.steps)
+
+  // The histogram while playing: every chain's steps so far, after a 10% burn-in of them.
+  const pooledNow = useMemo(() => run.paths.flatMap((p) => p.x.slice(Math.floor(n / 10) + 1, n + 1)), [run, n])
+
+  const { sampleVar, rhat } = useMemo(() => {
     // Pool every chain after discarding its first 10 % as burn-in.
     const kept = run.paths.map((p) => ({
       x: p.x.slice(Math.floor(p.x.length / 10)),
@@ -167,7 +184,7 @@ export function LangevinSampler() {
     // Split R̂ needs chains of equal length; a diverged chain stops early and has no R̂.
     const full = kept.every((p) => p.x.length === kept[0].x.length) && kept[0].x.length >= 4
     const rhat = full ? Math.max(splitRhat(kept.map((p) => p.x)), splitRhat(kept.map((p) => p.y))) : null
-    return { pooled, sampleVar, rhat }
+    return { sampleVar, rhat }
   }, [run])
 
   const buildPaths = useCallback(
@@ -179,22 +196,33 @@ export function LangevinSampler() {
           lines([
             {
               // Every chain's first steps as one curve, broken between chains, so the legend lists it once.
-              name: many ? `chains, first ${SHOWN} steps` : `chain, first ${SHOWN} steps`,
-              x: run.paths.flatMap((p) => [...p.x.slice(0, SHOWN + 1), NaN]),
-              y: run.paths.flatMap((p) => [...p.y.slice(0, SHOWN + 1), NaN]),
+              name: many ? `chains, latest ${SHOWN} steps` : `chain, latest ${SHOWN} steps`,
+              x: run.paths.flatMap((p) => [...p.x.slice(Math.max(0, n - SHOWN), n + 1), NaN]),
+              y: run.paths.flatMap((p) => [...p.y.slice(Math.max(0, n - SHOWN), n + 1), NaN]),
               colour: t.tab1,
               ...(many ? { width: 1, opacity: 0.45 } : { width: 2 }),
+            },
+          ]),
+          points([
+            {
+              name: 'current state',
+              x: run.paths.map((p) => p.x[Math.min(n, p.x.length - 1)]),
+              y: run.paths.map((p) => p.y[Math.min(n, p.y.length - 1)]),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 8,
             },
           ]),
         ],
         { figure: fig, x: { label: '$x_1$', limits: [-R, R] }, y: { label: '$x_2$', limits: [-R, R] } },
       )
     },
-    [run, t],
+    [run, n, t],
   )
 
   const buildHistogram = useCallback(
     (fig: Figure) => {
+      const pooled = pooledNow
       const n = pooled.length || 1
       const width = BIN_EDGES[1] - BIN_EDGES[0]
       return cartesian(
@@ -217,7 +245,7 @@ export function LangevinSampler() {
         { figure: fig, x: { label: '$x_1$', limits: [-R, R] }, y: { label: 'density', limits: [0, 0.5] } },
       )
     },
-    [pooled, t],
+    [pooledNow, t],
   )
 
   return (
@@ -225,7 +253,8 @@ export function LangevinSampler() {
       width="fill"
       height="auto"
       title="Langevin chains on a three-mode density"
-      caption="Several chains, each with its own random stream, follow the proposal $x' = x + h\nabla \log p(x) + s\sqrt{2h}\,\xi$ on a mixture of three Gaussians (shaded). The thin orange lines show each chain's first 120 steps; the chains field sets how many run. The starts are spread around the plot (four chains start at its corners), or share one start (orange) that can be dragged. The histogram (blue) pools every step of every chain after a 10% burn-in, and split $\hat R$ compares the chains on the same steps: near 1 they agree, well above 1 some are stuck in one mode. With noise scale $s = 1$ and a small step $h$, ULA's histogram of $x_1$ matches the true marginal (ink). As $h$ grows ULA overdisperses: its sample variance exceeds the target's. MALA with the same $h$ accepts fewer moves but keeps the correct variance. At $s = 0$ ULA is gradient ascent on $\log p$ and each chain stops at a mode; intermediate $s$ is the reduced-noise heuristic of energy-based training, which samples a sharpened density. MALA with reduced noise still targets $p$, so it rejects almost every move instead."
+      playback={playback}
+      caption="Several chains, each with its own random stream, follow the proposal $x' = x + h\nabla \log p(x) + s\sqrt{2h}\,\xi$ on a mixture of three Gaussians (shaded). Play to watch the chains move: the thin orange lines show each chain's latest 120 steps up to its current state (ink diamond); the chains field sets how many run. The starts are spread around the plot (four chains start at its corners), or share one start (orange) that can be dragged. The histogram (blue) pools every step of every chain so far after a 10% burn-in; split $\hat R$ and the sample variance use the whole run, and $\hat R$ compares the chains: near 1 they agree, well above 1 some are stuck in one mode. With noise scale $s = 1$ and a small step $h$, ULA's histogram of $x_1$ matches the true marginal (ink). As $h$ grows ULA overdisperses: its sample variance exceeds the target's. MALA with the same $h$ accepts fewer moves but keeps the correct variance. At $s = 0$ ULA is gradient ascent on $\log p$ and each chain stops at a mode; intermediate $s$ is the reduced-noise heuristic of energy-based training, which samples a sharpened density. MALA with reduced noise still targets $p$, so it rejects almost every move instead."
       controls={
         <>
           <Choice label="sampler" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
@@ -274,6 +303,9 @@ export function LangevinSampler() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${stepsAt(f, values.steps)}`} />
+          </div>
         </>
       }
       readouts={[

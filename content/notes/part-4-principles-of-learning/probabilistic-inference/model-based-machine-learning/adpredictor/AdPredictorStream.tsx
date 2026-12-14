@@ -4,9 +4,9 @@ import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
-  NumberField,
+  Player,
   ResponsiveChart,
-  useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
 } from 'omai-render/react'
@@ -52,13 +52,18 @@ const topCtr = (b: Belief, ad: number) => predict(b, [0, ad, 4], BETA)
 const TRUE_CTR = [1, 2, 3].map((ad) => Phi((TRUE_W[0] + TRUE_W[ad] + TRUE_W[4]) / BETA))
 const CTR_PATHS = [1, 2, 3].map((ad) => BELIEFS.map((b) => topCtr(b, ad)))
 
+/** Player frames. Impressions seen grow with the square of the frame, so the fast early learning plays slowly. */
+const FRAMES = 241
+const stepAt = (f: number) => Math.round(N * (f / (FRAMES - 1)) ** 2)
+const frameAt = (step: number) => Math.round(Math.sqrt(Math.max(0, step) / N) * (FRAMES - 1))
+
 const slot = (t: Tokens, k: number) => [t.tab0, t.tab1, t.tab2][k] ?? t.fg
 
 /** Gaussian weight beliefs narrowing, and predicted click-through rates settling, as impressions arrive. */
 export function AdPredictorStream() {
   const t = useTokens()
-  const { values, set } = useParams({ step: 40 })
-  const step = values.step
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const step = stepAt(playback.frame)
   const b = BELIEFS[step]
 
   const densities = useMemo(() => [1, 2, 3].map((ad) => W.map((w) => gaussPdf(w, b.mean[ad], b.variance[ad]))), [b])
@@ -79,7 +84,13 @@ export function AdPredictorStream() {
       cartesian(
         [
           lines([
-            ...CTR_PATHS.map((y, k): Curve => ({ name: ADS[k], x: STEPS, y, colour: slot(t, k), width: 2 })),
+            ...CTR_PATHS.map((y, k): Curve => ({
+              name: ADS[k],
+              x: STEPS.slice(0, step + 1),
+              y: y.slice(0, step + 1),
+              colour: slot(t, k),
+              width: 2,
+            })),
             ...TRUE_CTR.map((c, k): Curve => ({
               name: `${ADS[k]} true`,
               x: [0, N],
@@ -96,7 +107,7 @@ export function AdPredictorStream() {
           y: { label: 'predicted CTR, top position', limits: [0, 1] },
         },
       ),
-    [t],
+    [t, step],
   )
 
   const seen = [1, 2, 3].map((ad) => STREAM.slice(0, step).filter((s) => s.active[1] === ad).length)
@@ -107,17 +118,12 @@ export function AdPredictorStream() {
       width="fill"
       height="auto"
       title="Online probit regression on a stream of ad impressions"
-      caption="Each impression activates a bias weight, one of three ads and one of two positions; its click is drawn from the true model. After every impression the active weights move by the update in this note. Left: the Gaussian beliefs about the three ad weights. Right: the predicted click-through rate of each ad in the top position, with the true rates dashed. Ad C is shown one time in ten, so its belief narrows slowest. The weights themselves need not approach the generating values, because adding a constant to every ad weight and subtracting it from the bias changes no prediction; the prior settles that choice. Change the impressions seen or drag the line on the right."
+      caption="Each impression activates a bias weight, one of three ads and one of two positions; its click is drawn from the true model. After every impression the active weights move by the update in this note. Left: the Gaussian beliefs about the three ad weights. Right: the predicted click-through rate of each ad in the top position, with the true rates dashed. Ad C is shown one time in ten, so its belief narrows slowest. The weights themselves need not approach the generating values, because adding a constant to every ad weight and subtracting it from the bias changes no prediction; the prior settles that choice. Play to watch the impressions arrive, or drag the line on the right."
+      playback={playback}
       controls={
-        <NumberField
-          label="impressions seen"
-          value={step}
-          onChange={(v) => set({ step: v })}
-          min={0}
-          max={N}
-          step={1}
-          integer
-        />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `${stepAt(f)} impressions`} />
+        </div>
       }
       readouts={[
         ...ADS.map((name, k) => ({
@@ -138,7 +144,10 @@ export function AdPredictorStream() {
             <DraggableLine
               axis="x"
               value={step}
-              onChange={(v) => set({ step: v })}
+              onChange={(v) => {
+                playback.pause()
+                playback.seek(frameAt(v))
+              }}
               min={0}
               max={N}
               step={1}

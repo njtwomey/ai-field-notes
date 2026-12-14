@@ -1,7 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import {
   ep1d,
@@ -21,13 +30,20 @@ const X_RANGE: [number, number] = [-5, 6]
 const snap = (v: number) => Number((Math.round(v / 0.05) * 0.05).toFixed(2))
 const PRIOR = { mean: 0, variance: 4 }
 const SWEEPS = 5
+/** Player frames per site update; mean and variance are interpolated in between. */
+const PER = 20
+const FRAMES = 2 * SWEEPS * PER + 1
 
 /**
  * Two censored readings of θ absorbed in both orders. The first two updates of EP are assumed density filtering; later
  * updates revisit each site and remove the dependence on order.
  */
 export function AdfOrder() {
-  const { values: state, set } = useParams({ step: 2, above: 2, below: 0 })
+  const { values: state, set } = useParams({ above: 2, below: 0 })
+  // The updates are the same for every pair of readings, so dragging a threshold keeps the frame.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const u = playback.frame / PER
+  const step = Math.round(u)
   const t = useTokens()
 
   const runs = useMemo(() => {
@@ -56,7 +72,13 @@ export function AdfOrder() {
     const qs = [...runs.ab, ...runs.ba].map((st) => toMoments(st.q).variance)
     return 1.35 * Math.max(peak(PRIOR.variance), ...runs.exact.density, ...qs.map(peak))
   }, [runs])
-  const at = (steps: typeof runs.ab) => (state.step === 0 ? PRIOR : toMoments(steps[state.step - 1].q))
+  const after = (steps: typeof runs.ab, k: number) => (k === 0 ? PRIOR : toMoments(steps[k - 1].q))
+  const at = (steps: typeof runs.ab) => {
+    const k = Math.floor(u)
+    const a = after(steps, k)
+    const b = after(steps, Math.min(2 * SWEEPS, k + 1))
+    return { mean: a.mean + (u - k) * (b.mean - a.mean), variance: a.variance + (u - k) * (b.variance - a.variance) }
+  }
   const qa = at(runs.ab)
   const qb = at(runs.ba)
   const build = useCallback(
@@ -81,24 +103,20 @@ export function AdfOrder() {
     [runs.exact.density, qa, qb, top, t],
   )
   const phase =
-    state.step === 0 ? 'prior' : state.step <= 2 ? 'ADF (first pass)' : `EP sweep ${Math.ceil(state.step / 2)}`
+    step === 0
+      ? 'prior'
+      : step <= 2
+        ? `ADF (first pass), update ${step}`
+        : `EP sweep ${Math.ceil(step / 2)}, update ${step}`
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Assumed density filtering depends on order; EP does not"
+      playback={playback}
       controls={
         <>
-          <NumberField
-            label="site updates"
-            value={state.step}
-            onChange={(v) => set({ step: v })}
-            min={0}
-            max={2 * SWEEPS}
-            step={1}
-            integer
-          />
           <NumberField
             label="reading above"
             value={state.above}
@@ -115,9 +133,12 @@ export function AdfOrder() {
             max={4}
             step={0.05}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `update ${Math.round(f / PER)} of ${2 * SWEEPS}`} />
+          </div>
         </>
       }
-      caption="Prior $\theta \sim \Gauss(0, 4)$ (grey). Two readings of $\theta$ plus $\Gauss(0, 1)$ noise: one above a threshold, one below another. The ink curve is the exact posterior. The other two curves are the Gaussian approximation after the given number of site updates, absorbing the “above” reading first (blue) or the “below” reading first (orange, dashed). Update 2 ends the single ADF pass, where the orders disagree. Later updates are EP revisiting each site; both orders reach the same Gaussian. Drag either threshold."
+      caption="Prior $\theta \sim \Gauss(0, 4)$ (grey). Two readings of $\theta$ plus $\Gauss(0, 1)$ noise: one above a threshold, one below another. The ink curve is the exact posterior. The other two curves are the Gaussian approximation as the site updates play, absorbing the “above” reading first (blue) or the “below” reading first (orange, dashed). Update 2 ends the single ADF pass, where the orders disagree. Later updates are EP revisiting each site; both orders reach the same Gaussian. Drag either threshold."
       readouts={[
         { label: 'phase', value: phase },
         { label: 'above first: mean, var', value: `${formatNumber(qa.mean)}, ${formatNumber(qa.variance)}` },

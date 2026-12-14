@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { cartesian, type Curve, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
 import { formatNumber, type Tokens } from 'omai-render/theme'
 import { comparisonEp } from '../_shared/comparisons'
 import { grid, logNormalCdf, normalLogPdf, normalPdf, toMoments } from '../_shared/ep'
@@ -12,6 +12,10 @@ const GAMES = [
 ]
 const NAMES = ['A', 'B', 'C']
 const SWEEPS = 4
+const UPDATES = GAMES.length * SWEEPS
+/** Player frames per factor update; the marginals' means and variances are interpolated in between. */
+const PER = 25
+const PRIOR = NAMES.map(() => ({ mean: 0, variance: 1 }))
 const XS = grid(-4, 4, 161)
 const X_RANGE: [number, number] = [-4, 4]
 const Y_LIMITS = { kind: 'auto', includeZero: true } as const
@@ -52,7 +56,11 @@ function exactMarginals(noiseVar: number) {
  * from the two games are revised in turn until they agree.
  */
 export function ComparisonEp() {
-  const { values: state, set } = useParams({ step: 1, noise: 1 })
+  const { values: state, set } = useParams({ noise: 1 })
+  // The updates are the same for every noise level, so changing it keeps the frame.
+  const playback = usePlayback(UPDATES * PER + 1, { fps: 60 })
+  const u = playback.frame / PER
+  const step = Math.round(u)
   const t = useTokens()
 
   const r = useMemo(
@@ -63,8 +71,14 @@ export function ComparisonEp() {
     [state.noise],
   )
 
-  const cur = state.step === 0 ? null : r.steps[state.step - 1]
-  const marginals = cur ? cur.marginals : NAMES.map(() => ({ mean: 0, variance: 1 }))
+  const cur = step === 0 ? null : r.steps[step - 1]
+  const after = (k: number) => (k === 0 ? PRIOR : r.steps[k - 1].marginals)
+  const k = Math.floor(u)
+  const [ma, mb] = [after(k), after(Math.min(UPDATES, k + 1))]
+  const marginals = ma.map((a, j) => ({
+    mean: a.mean + (u - k) * (mb[j].mean - a.mean),
+    variance: a.variance + (u - k) * (mb[j].variance - a.variance),
+  }))
   const build = useCallback(
     (fig: Figure) => {
       const series: Curve[] = [
@@ -100,17 +114,9 @@ export function ComparisonEp() {
       width="fill"
       height="auto"
       title="Messages on the comparison graph"
+      playback={playback}
       controls={
         <>
-          <NumberField
-            label="factor updates"
-            value={state.step}
-            onChange={(v) => set({ step: v })}
-            min={0}
-            max={GAMES.length * SWEEPS}
-            step={1}
-            integer
-          />
           <NumberField
             label="performance noise $\sigma_n^2$"
             value={state.noise}
@@ -119,9 +125,12 @@ export function ComparisonEp() {
             max={3}
             step={0.05}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `update ${Math.round(f / PER)} of ${UPDATES}`} />
+          </div>
         </>
       }
-      caption="Skill marginals after the chosen number of factor updates (solid) against the exact marginals from a grid over all three skills (dashed). Update 1 processes A's win over B with B's prior as its cavity. Update 2 processes B's win over C, with B already lowered by the first game. Update 3 revisits game 1 with the new cavity for B; after two sweeps nothing changes. Raise the performance noise $\sigma_n^2$ and the games say less."
+      caption="Skill marginals as the factor updates play (solid) against the exact marginals from a grid over all three skills (dashed). Update 1 processes A's win over B with B's prior as its cavity. Update 2 processes B's win over C, with B already lowered by the first game. Update 3 revisits game 1 with the new cavity for B; after two sweeps nothing changes. Raise the performance noise $\sigma_n^2$ and the games say less."
       readouts={[
         { label: 'position', value: where },
         ...(cur && msg && g

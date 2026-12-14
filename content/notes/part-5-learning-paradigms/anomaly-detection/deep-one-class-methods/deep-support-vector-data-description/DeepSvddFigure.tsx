@@ -1,8 +1,18 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice, Select } from 'omai-render/react'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+  Choice,
+  Select,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { Generator, keyFromPath } from 'omai-engine/random'
 import { mean } from 'omai-engine/stats'
@@ -31,6 +41,9 @@ const AXIS = toFlat(linspace(-LIM, LIM, 41))
 const EPOCHS = 400
 const EVERY = 20
 const SIZES = [2, 16, 16, 2]
+/** Player frames between snapshots; maps, embeddings and centre are interpolated in between. */
+const PER = 10
+const FRAMES = (EPOCHS / EVERY) * PER + 1
 // Colour range of log₁₀ s(x). Fixed, so that a collapsing network visibly fades to a flat map.
 const LOG_RANGE: [number, number] = [-5, 1]
 
@@ -61,7 +74,6 @@ export function DeepSvddFigure() {
     shape: 'ring' as Shape,
     variant: 'fixed' as Variant,
     kind: 'one-class' as Kind,
-    epoch: EPOCHS,
     nu: 0.1,
   })
 
@@ -90,25 +102,53 @@ export function DeepSvddFigure() {
     return { snaps, span }
   }, [data, state.variant, state.kind, state.nu])
 
-  const snap = run.snaps[Math.round(state.epoch / EVERY)]
-  const view = useMemo(() => {
-    const { net, c, R } = snap
-    const z = scoreGrid(net, c, AXIS).map((row) => row.map(log10))
-    const sn = scores(net, c, data.testNormal)
-    const sa = scores(net, c, data.testAnomalies)
-    const trainScores = scores(net, c, data.x)
-    const eN = embed(net, data.x)
-    const eA = embed(net, data.testAnomalies)
-    return {
-      z,
-      eN,
-      eA,
-      auc: auc(sn, sa),
-      meanN: mean(sn),
-      meanA: mean(sa),
-      outside: trainScores.filter((s) => s > R * R).length / trainScores.length,
-    }
-  }, [snap, data])
+  // Every snapshot's maps and embeddings once per run; the player only blends neighbouring snapshots.
+  const views = useMemo(
+    () =>
+      run.snaps.map((snap) => {
+        const { net, c, R } = snap
+        const z = scoreGrid(net, c, AXIS).map((row) => row.map(log10))
+        const sn = scores(net, c, data.testNormal)
+        const sa = scores(net, c, data.testAnomalies)
+        const trainScores = scores(net, c, data.x)
+        const eN = embed(net, data.x)
+        const eA = embed(net, data.testAnomalies)
+        return {
+          z,
+          eN,
+          eA,
+          auc: auc(sn, sa),
+          meanN: mean(sn),
+          meanA: mean(sa),
+          outside: trainScores.filter((s) => s > R * R).length / trainScores.length,
+        }
+      }),
+    [run, data],
+  )
+
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const u = Math.min(playback.frame / PER, run.snaps.length - 1)
+  const k = Math.floor(u)
+  const w = u - k
+  const k1 = Math.min(k + 1, run.snaps.length - 1)
+  const nearest = Math.round(u)
+  const snap = run.snaps[nearest]
+  const mix = (a: number, b: number) => a + w * (b - a)
+  const mixPoints = (a: number[][], b: number[][]) => a.map((p, i) => [mix(p[0], b[i][0]), mix(p[1], b[i][1])])
+  const [va, vb] = [views[k], views[k1]]
+  const view = {
+    ...views[nearest],
+    z: va.z.map((row, i) => row.map((v, j) => mix(v, vb.z[i][j]))),
+    eN: mixPoints(va.eN, vb.eN),
+    eA: mixPoints(va.eA, vb.eA),
+  }
+  const centre = [mix(run.snaps[k].c[0], run.snaps[k1].c[0]), mix(run.snaps[k].c[1], run.snaps[k1].c[1])]
+  const radius = mix(run.snaps[k].R, run.snaps[k1].R)
 
   const c0 = run.snaps[0].c
   // Round the window to half units so the axis ends read cleanly.
@@ -149,7 +189,7 @@ export function DeepSvddFigure() {
 
   const buildEmbedding = useCallback(
     (fig: Figure) => {
-      const { c, R } = snap
+      const [c, R] = [centre, radius]
       return cartesian(
         [
           points([
@@ -184,7 +224,7 @@ export function DeepSvddFigure() {
         },
       )
     },
-    [snap, view, state.kind, xRange, yRange, tk],
+    [centre, radius, view, state.kind, xRange, yRange, tk],
   )
 
   return (
@@ -192,21 +232,13 @@ export function DeepSvddFigure() {
       width="fill"
       height="auto"
       title="Deep SVDD in two dimensions, and hypersphere collapse"
-      caption="A ReLU network 2 → 16 → 16 → 2 (omai mlp, He initialisation) is trained full-batch by Adam, with weight decay 0.03, to pull the embeddings of 150 normal points towards a centre $c$ fixed at the mean of their initial embeddings. Left: the anomaly score $\log_{10} \norm{\phi(x) - c}^2$ over input space on a fixed colour scale, with the training data (orange) and 100 held-out uniform anomalies (green). Right: the embeddings, with $c$ as an ink diamond. Step through the epochs. With bias terms, or with $c$ learned alongside the weights, the network drifts towards a constant map: every embedding moves onto the centre, the scores fall one to three orders of magnitude below those of the bias-free network with a fixed centre, and the map fades to one colour. On the ring with bias terms the test AUC falls as well, from 1.000 to about 0.88. The soft-boundary objective adds a radius $R$ (amber dashed circle), the $(1 - \nu)$ quantile of the training distances."
+      playback={playback}
+      caption={`A ReLU network 2 → 16 → 16 → 2 (omai mlp, He initialisation) is trained full-batch by Adam, with weight decay 0.03, to pull the embeddings of 150 normal points towards a centre $c$ fixed at the mean of their initial embeddings. Left: the anomaly score $\\log_{10} \\lVert \\phi(x) - c \\rVert^2$ over input space on a fixed colour scale, with the training data (orange) and 100 held-out uniform anomalies (green). Right: the embeddings, with $c$ as an ink diamond. Play to watch training, snapshot by snapshot every ${EVERY} epochs. With bias terms, or with $c$ learned alongside the weights, the network drifts towards a constant map: every embedding moves onto the centre, the scores fall one to three orders of magnitude below those of the bias-free network with a fixed centre, and the map fades to one colour. On the ring with bias terms the test AUC falls as well, from 1.000 to about 0.88. The soft-boundary objective adds a radius $R$ (amber dashed circle), the $(1 - \\nu)$ quantile of the training distances.`}
       controls={
         <>
           <Choice label="data" value={state.shape} options={SHAPES} onChange={(v) => set({ shape: v })} />
           <Select label="network" value={state.variant} options={VARIANTS} onChange={(v) => set({ variant: v })} />
           <Choice label="objective" value={state.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
-          <NumberField
-            label="epoch"
-            value={state.epoch}
-            onChange={(v) => set({ epoch: v })}
-            min={0}
-            max={EPOCHS}
-            step={EVERY}
-            integer
-          />
           {state.kind === 'soft-boundary' && (
             <NumberField
               label="ν"
@@ -218,6 +250,12 @@ export function DeepSvddFigure() {
               format={(v) => v.toFixed(2)}
             />
           )}
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(f) => `epoch ${Math.round(Math.min(f / PER, EPOCHS / EVERY)) * EVERY}`}
+            />
+          </div>
         </>
       }
       readouts={[

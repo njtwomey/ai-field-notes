@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -9,8 +9,10 @@ import {
   inBox,
   NumberField,
   onGrid,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
   Choice,
@@ -30,6 +32,9 @@ const SHOWN = 1500
 const PATH = 150
 /** Trace points drawn per chain; longer chains are thinned for drawing only. */
 const TRACE_POINTS = 1000
+/** Player frames. Steps taken grow with the square of the frame, so the first moves from the start play slowly. */
+const FRAMES = 241
+const stepsAt = (f: number, n: number) => Math.round(n * (f / (FRAMES - 1)) ** 2)
 
 /** Unnormalised log densities. Banana: x ~ N(0, 4), y | x ~ N(x²/4 − 1, 0.25). Bimodal: two round Gaussians. */
 const logDensity: Record<Target, (x: number, y: number) => number> = {
@@ -129,6 +134,15 @@ export function MetropolisExplorer() {
     }
   }, [runs, values.iterations])
 
+  // New chains restart the player at step 0; dragging the start keeps the frame, so the drag shows its effect.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [values.target, values.starts, values.chains, values.scale, values.iterations, values.seed, pause, seek])
+  const n = stepsAt(playback.frame, values.iterations)
+
   const many = runs.length > 1
   const buildDensity = useCallback(
     (fig: Figure) => {
@@ -137,29 +151,47 @@ export function MetropolisExplorer() {
       const px: number[] = []
       const py: number[] = []
       for (const r of runs)
-        for (let i = 0; i < r.xs.length; i += stride) {
+        for (let i = 0; i < n; i += stride) {
           px.push(r.xs[i])
           py.push(r.ys[i])
         }
       return cartesian(
         [
           surface,
-          points([{ name: 'samples', x: px, y: py, colour: t.tab1, size: 4 }]),
+          ...(px.length ? [points([{ name: 'samples', x: px, y: py, colour: t.tab1, size: 4 }])] : []),
           lines([
             {
-              // Every chain's first steps as one curve, broken between chains, so the legend lists it once.
-              name: many ? `first ${PATH} steps of each chain` : `first ${PATH} steps`,
-              x: runs.flatMap((r) => [r.start[0], ...r.xs.slice(0, PATH), NaN]),
-              y: runs.flatMap((r) => [r.start[1], ...r.ys.slice(0, PATH), NaN]),
+              // Every chain's latest steps as one curve, broken between chains, so the legend lists it once.
+              name: many ? `latest ${PATH} steps of each chain` : `latest ${PATH} steps`,
+              x: runs.flatMap((r) => [
+                ...(n <= PATH ? [r.start[0]] : []),
+                ...r.xs.slice(Math.max(0, n - PATH), n),
+                NaN,
+              ]),
+              y: runs.flatMap((r) => [
+                ...(n <= PATH ? [r.start[1]] : []),
+                ...r.ys.slice(Math.max(0, n - PATH), n),
+                NaN,
+              ]),
               colour: t.tab3,
               ...(many ? { width: 1, opacity: 0.45 } : { width: 2 }),
+            },
+          ]),
+          points([
+            {
+              name: 'current state',
+              x: runs.map((r) => (n > 0 ? r.xs[n - 1] : r.start[0])),
+              y: runs.map((r) => (n > 0 ? r.ys[n - 1] : r.start[1])),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 8,
             },
           ]),
         ],
         { figure: fig, x: { label: '$x_1$', limits: [-5, 5] }, y: { label: '$x_2$', limits: [-3, 6] } },
       )
     },
-    [surface, runs, values.iterations, many, t],
+    [surface, runs, values.iterations, many, n, t],
   )
 
   const xRange = useHeldRange([1, values.iterations])
@@ -169,7 +201,7 @@ export function MetropolisExplorer() {
       const xs: number[] = []
       const ys: number[] = []
       for (const r of runs) {
-        for (let i = 0; i < r.xs.length; i += stride) {
+        for (let i = 0; i < n; i += stride) {
           xs.push(i + 1)
           ys.push(r.xs[i])
         }
@@ -191,7 +223,7 @@ export function MetropolisExplorer() {
         { figure: fig, x: { label: 'iteration', limits: xRange }, y: { label: '$x_1$', limits: [-5, 5] } },
       )
     },
-    [runs, values.iterations, many, xRange, t],
+    [runs, values.iterations, many, xRange, n, t],
   )
 
   const [tx, ty] = TRUE_MEAN[values.target]
@@ -201,7 +233,8 @@ export function MetropolisExplorer() {
       width="fill"
       height="auto"
       title="Random-walk Metropolis on a two-dimensional target"
-      caption={`Each step proposes a Gaussian move of standard deviation $\\sigma$ in both coordinates and accepts it with probability $\\min(1, \\pi(\\text{proposal})/\\pi(\\text{current}))$. Several chains run at once, each with its own random stream, drawn as thin lines: their first ${PATH} steps on the density (amber), with the samples as orange dots, and their traces of $x_1$ below (blue). Drag the common start point (amber), or spread the starts across the plot. With a small $\\sigma$ almost every move is accepted but the chains crawl; with a large $\\sigma$ most proposals are rejected and the traces are flat for long stretches. Both give a small effective sample size (summed over chains, on the second half of each run). Split $\\hat R$ compares the chains: near 1 they agree, above about 1.01 they have not mixed. On the bimodal target with a small $\\sigma$, chains from one start all stay in one mode and $\\hat R$ looks fine; spread starts reveal the second mode and $\\hat R$ climbs. True means: (${tx}, ${ty}).`}
+      playback={playback}
+      caption={`Each step proposes a Gaussian move of standard deviation $\\sigma$ in both coordinates and accepts it with probability $\\min(1, \\pi(\\text{proposal})/\\pi(\\text{current}))$. Several chains run at once, each with its own random stream, drawn as thin lines: their latest ${PATH} steps on the density (amber) ending at the current state (ink diamonds), with the samples so far as orange dots, and their traces of $x_1$ below (blue). Play to watch the chains move. Drag the common start point (amber), or spread the starts across the plot. With a small $\\sigma$ almost every move is accepted but the chains crawl; with a large $\\sigma$ most proposals are rejected and the traces are flat for long stretches. Both give a small effective sample size (summed over chains, on the second half of each run). Split $\\hat R$ compares the chains: near 1 they agree, above about 1.01 they have not mixed. On the bimodal target with a small $\\sigma$, chains from one start all stay in one mode and $\\hat R$ looks fine; spread starts reveal the second mode and $\\hat R$ climbs. True means: (${tx}, ${ty}).`}
       controls={
         <>
           <Choice label="target" value={values.target} options={TARGETS} onChange={(v) => set({ target: v })} />
@@ -241,6 +274,9 @@ export function MetropolisExplorer() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${stepsAt(f, values.iterations)}`} />
+          </div>
         </>
       }
       readouts={[

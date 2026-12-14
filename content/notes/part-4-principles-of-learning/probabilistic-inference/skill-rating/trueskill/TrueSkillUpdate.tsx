@@ -8,8 +8,10 @@ import type { Figure } from 'omai-render/figure'
 import {
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   useParams,
+  usePlayback,
   useTokens,
   useHeldRange,
   Choice,
@@ -37,6 +39,10 @@ const STEPS = [
   'Down to the difference and back. $d = p_A - p_B$ is $\\Gauss(t, c^2)$; the outcome truncates it, and EP replaces the truncated density by the Gaussian with the same mean and variance.',
   'Up to the skills. The moment-matched message returns through the linear factors and updates both skills.',
 ]
+
+/** Player frames each message step is held for; the last frame shows the updated skills. */
+const HOLD = 60
+const stepOf = (f: number) => Math.min(STEPS.length - 1, Math.floor(f / HOLD))
 
 /** Which nodes of the 1v1 factor graph each step is about. */
 const ACTIVE: string[][] = [
@@ -83,7 +89,6 @@ function graph(step: number): DiagramSpec {
 export function TrueSkillUpdate() {
   const tk = useTokens()
   const { values: state, set } = useParams({
-    step: 3,
     outcome: 'loss' as Outcome,
     pDraw: 0.1,
     muA: 30,
@@ -104,7 +109,9 @@ export function TrueSkillUpdate() {
   }, [state.muA, state.sA, state.muB, state.sB, state.beta, state.pDraw, state.outcome])
 
   const { u, eps } = r
-  const k = state.step
+  // The stages are the same for every setting, so changing a belief keeps the current step.
+  const playback = usePlayback((STEPS.length - 1) * HOLD + 1, { fps: 60 })
+  const k = stepOf(playback.frame)
   const sdA = Math.sqrt(u.var1)
   const sdB = Math.sqrt(u.var2)
 
@@ -193,18 +200,10 @@ export function TrueSkillUpdate() {
       width="fill"
       height="auto"
       title="One TrueSkill update, message by message"
-      caption="Set the two skill beliefs and the outcome, then step through the messages. From message step 2, the lower chart shows the performance difference $d = p_A - p_B$: its Gaussian prior (grey dashed), the part the outcome allows (shaded green, between the grey lines at $\pm\varepsilon$ for a draw), and the Gaussian with the same mean and variance (ink). An unexpected result gives a large $v$, so large shifts in both means; the player with the larger $\sigma$ moves further."
+      playback={playback}
+      caption="Set the two skill beliefs and the outcome, then play or step through the messages. From message step 2, the lower chart shows the performance difference $d = p_A - p_B$: its Gaussian prior (grey dashed), the part the outcome allows (shaded green, between the grey lines at $\pm\varepsilon$ for a draw), and the Gaussian with the same mean and variance (ink). An unexpected result gives a large $v$, so large shifts in both means; the player with the larger $\sigma$ moves further."
       controls={
         <>
-          <NumberField
-            label="message step"
-            value={state.step}
-            onChange={(v) => set({ step: v })}
-            min={0}
-            max={3}
-            step={1}
-            integer
-          />
           <Choice label="outcome" value={state.outcome} options={OUTCOMES} onChange={(v) => set({ outcome: v })} />
           <NumberField
             label="draw probability (sets $\varepsilon$)"
@@ -254,6 +253,9 @@ export function TrueSkillUpdate() {
             max={12}
             step={0.05}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `message step ${stepOf(f)} of ${STEPS.length - 1}`} />
+          </div>
         </>
       }
       readouts={[

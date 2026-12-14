@@ -1,7 +1,16 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cartesian, lines, MARKERS, points, type Curve } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { trueskillUpdate } from 'omai-engine/pgm'
 import { TS_DEFAULTS, eloExpectedGaussian, simulateGames, type Rating } from '../_shared/skill'
@@ -41,7 +50,6 @@ export function SkillRace() {
   const tk = useTokens()
   const [skills, setSkills] = useState([33, 28, 24, 19])
   const { values: state, set } = useParams({
-    shown: N_GAMES,
     K: 1.5,
     beta: TS_DEFAULTS.beta,
     tau: TS_DEFAULTS.tau,
@@ -74,7 +82,14 @@ export function SkillRace() {
     return { elo, mu, sd, eloSettled: settledAt(elo, skills), tsSettled: settledAt(mu, skills) }
   }, [skills, state.K, state.beta, state.tau, state.seed])
 
-  const g = state.shown
+  // One frame per game. A new stream or new settings restart at game 0; dragging a true skill keeps the frame.
+  const playback = usePlayback(N_GAMES + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [state.seed, state.K, state.beta, state.tau, pause, seek])
+  const g = playback.frame
   const xs = useMemo(() => Array.from({ length: g + 1 }, (_, k) => k), [g])
   const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2, tk.tab3], [tk])
 
@@ -131,8 +146,10 @@ export function SkillRace() {
     [run, xs, g, skills, slots],
   )
 
-  const setSkill = (p: number, y: number) =>
+  const setSkill = (p: number, y: number) => {
+    pause()
     setSkills((prev) => prev.map((v, q) => (q === p ? Math.round(Math.min(SKILL_MAX, Math.max(SKILL_MIN, y))) : v)))
+  }
 
   const eloNow = run.elo.map((e) => e[g])
   const muNow = run.mu.map((e) => e[g])
@@ -145,18 +162,10 @@ export function SkillRace() {
       width="fill"
       height="auto"
       title="Elo against TrueSkill on the same match stream"
-      caption="Four players with fixed true skills (the dashed levels in the top chart, which you can drag up and down, and the markers on the right of the bottom chart) play random pairings. Each game is decided by the Thurstone model with performance noise $25/6$. Elo (top) keeps one number per player and moves it by $K$ times the surprise. TrueSkill (bottom) keeps a mean and a standard deviation; the dashed lines are $\mu \pm \sigma$. Early on, TrueSkill's large $\sigma$ makes big steps, and the steps shrink as $\sigma$ narrows. A large $K$ makes Elo fast but noisy; a small $K$ makes it smooth but slow. The dynamics $\tau$ stops $\sigma$ from shrinking to zero."
+      playback={playback}
+      caption="Four players with fixed true skills (the dashed levels in the top chart, which you can drag up and down, and the markers on the right of the bottom chart) play random pairings. Each game is decided by the Thurstone model with performance noise $25/6$. Elo (top) keeps one number per player and moves it by $K$ times the surprise. TrueSkill (bottom) keeps a mean and a standard deviation; the dashed lines are $\mu \pm \sigma$. Early on, TrueSkill's large $\sigma$ makes big steps, and the steps shrink as $\sigma$ narrows. A large $K$ makes Elo fast but noisy; a small $K$ makes it smooth but slow. The dynamics $\tau$ stops $\sigma$ from shrinking to zero. Play to watch the games arrive one at a time."
       controls={
         <>
-          <NumberField
-            label="games played"
-            value={state.shown}
-            onChange={(v) => set({ shown: v })}
-            min={0}
-            max={N_GAMES}
-            step={1}
-            integer
-          />
           <NumberField
             label="Elo K (skill units per game)"
             value={state.K}
@@ -190,6 +199,9 @@ export function SkillRace() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `game ${f} of ${N_GAMES}`} />
+          </div>
         </>
       }
       readouts={[

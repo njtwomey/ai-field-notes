@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -9,9 +9,11 @@ import {
   inBox,
   NumberField,
   onGrid,
+  Player,
   ResponsiveChart,
   Toggle,
   useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -106,6 +108,28 @@ export function BbviPaths() {
     [state.m0, state.w0, state.samples, state.lr, state.steps, state.seed, state.baseline],
   )
 
+  // Four frames a step, between 90 and 240 frames, interpolated. New settings restart at step 0; dragging the start
+  // keeps the frame, so the drag shows its effect.
+  const frames = Math.min(240, Math.max(90, state.steps * 4))
+  const playback = usePlayback(frames, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [state.samples, state.lr, state.steps, state.seed, state.baseline, pause, seek])
+  const stepAt = (f: number) => Math.min((f / (frames - 1)) * state.steps, state.steps)
+  const u = stepAt(playback.frame)
+  const k = Math.floor(u)
+  /** The path up to step u, its last point interpolated, and that point. */
+  const upTo = (p: Path) => {
+    const j = Math.min(k + 1, p.m.length - 1)
+    const m = p.m[k] + (u - k) * (p.m[j] - p.m[k])
+    const w = p.w[k] + (u - k) * (p.w[j] - p.w[k])
+    return { m: [...p.m.slice(0, k + 1), m], w: [...p.w.slice(0, k + 1), w], at: [m, w] as [number, number] }
+  }
+  const score = upTo(run.score)
+  const reparam = upTo(run.reparam)
+
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -113,16 +137,18 @@ export function BbviPaths() {
           surface,
           lines([
             // Thin random paths, so the optimum's diamond shows through where they tangle.
-            { name: 'score-function gradient', x: run.score.m, y: run.score.w, colour: tk.tab1, width: 1.25 },
+            { name: 'score-function gradient', x: score.m, y: score.w, colour: tk.tab1, width: 1.25 },
             {
               name: 'reparameterisation gradient',
-              x: run.reparam.m,
-              y: run.reparam.w,
+              x: reparam.m,
+              y: reparam.w,
               colour: tk.tab2,
               width: 1.25,
             },
           ]),
           points([
+            { name: 'score function now', x: [score.at[0]], y: [score.at[1]], colour: tk.tab1, size: 9 },
+            { name: 'reparameterisation now', x: [reparam.at[0]], y: [reparam.at[1]], colour: tk.tab2, size: 9 },
             { name: 'optimum', x: [X / 2], y: [Math.log(Math.SQRT1_2)], colour: tk.fg, symbol: 'diamond', size: 16 },
             {
               x: [state.m0],
@@ -140,19 +166,19 @@ export function BbviPaths() {
           y: { label: 'ω = log s', limits: [WS[0], WS[WS.length - 1]] },
         },
       ),
-    [surface, run, state.m0, state.w0, tk],
+    [surface, score, reparam, state.m0, state.w0, tk],
   )
 
-  const last = (p: Path) => [p.m[p.m.length - 1], Math.exp(p.w[p.w.length - 1])]
-  const [smEnd, ssEnd] = last(run.score)
-  const [rmEnd, rsEnd] = last(run.reparam)
+  const [smEnd, ssEnd] = [score.at[0], Math.exp(score.at[1])]
+  const [rmEnd, rsEnd] = [reparam.at[0], Math.exp(reparam.at[1])]
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Stochastic gradient ascent on the ELBO with two gradient estimators"
-      caption="The shading is the ELBO of $q = \Gauss(m, s^2)$ for the model $z \sim \Gauss(0, 1)$, $x \mid z \sim \Gauss(z, 1)$ with $x = 1.5$, over the mean $m$ and $\omega = \log s$. The optimum (ink diamond) is the exact posterior $\Gauss(0.75, 0.5)$. Both paths use the same random draws and the same step size. The reparameterisation gradient (green) follows the slope closely even with one sample; the score-function gradient (orange) wanders, and needs more samples, a baseline or a smaller step to settle. Drag the start point."
+      playback={playback}
+      caption="The shading is the ELBO of $q = \Gauss(m, s^2)$ for the model $z \sim \Gauss(0, 1)$, $x \mid z \sim \Gauss(z, 1)$ with $x = 1.5$, over the mean $m$ and $\omega = \log s$. The optimum (ink diamond) is the exact posterior $\Gauss(0.75, 0.5)$. Both paths use the same random draws and the same step size. The reparameterisation gradient (green) follows the slope closely even with one sample; the score-function gradient (orange) wanders, and needs more samples, a baseline or a smaller step to settle. Drag the start point, and play to watch both paths step by step."
       controls={
         <>
           <NumberField
@@ -195,6 +221,9 @@ export function BbviPaths() {
             value={state.baseline}
             onChange={(v) => set({ baseline: v })}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${Math.floor(stepAt(f))} of ${state.steps}`} />
+          </div>
         </>
       }
       readouts={[

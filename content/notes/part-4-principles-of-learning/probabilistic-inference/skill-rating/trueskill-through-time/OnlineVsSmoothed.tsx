@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
-import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens, Choice } from 'omai-render/react'
+import { FigureFrame, Player, ResponsiveChart, useParams, usePlayback, useTokens, Choice } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
 import { trueskillThroughTimeAlgorithm, type SkillEstimate } from 'omai-engine/message-passing'
 import { iterate } from 'omai-engine/trace'
@@ -17,6 +17,9 @@ const PLAYED: [number, number][] = [
   [3, 4],
 ]
 const MAX_SWEEPS = 8
+/** Player frames per sweep; means and standard deviations are interpolated in between. */
+const PER = 25
+const sweepsAt = (f: number) => Math.min(MAX_SWEEPS, 1 + Math.round(f / PER))
 
 type Order = 'played' | 'reversed'
 const ORDERS: { value: Order; label: string }[] = [
@@ -75,13 +78,27 @@ const ranking = (r: Rating[]) =>
 
 export function OnlineVsSmoothed() {
   const tk = useTokens()
-  const { values: state, set } = useParams({ sweeps: 1, order: 'played' as Order })
+  const { values: state, set } = useParams({ order: 'played' as Order })
 
   const passes = useMemo(() => forwardPasses(state.order === 'played' ? PLAYED : [...PLAYED].reverse()), [state.order])
-  const res = useMemo(
-    () => ({ online: passes[0], ep: passes[Math.min(state.sweeps, passes.length) - 1] }),
-    [passes, state.sweeps],
-  )
+  // The player runs from one sweep (the online pass) to MAX_SWEEPS; a new order restarts it.
+  const playback = usePlayback((MAX_SWEEPS - 1) * PER + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [passes, pause, seek])
+  const u = Math.min(passes.length - 1, playback.frame / PER)
+  const k = Math.floor(u)
+  const sweeps = sweepsAt(playback.frame)
+  const res = useMemo(() => {
+    const [a, b] = [passes[k], passes[Math.min(passes.length - 1, k + 1)]]
+    const ep = a.map((x, i) => ({
+      mu: x.mu + (u - k) * (b[i].mu - x.mu),
+      sigma: x.sigma + (u - k) * (b[i].sigma - x.sigma),
+    }))
+    return { online: passes[0], ep }
+  }, [passes, u, k])
 
   const build = useCallback(
     (fig: Figure) => {
@@ -103,7 +120,7 @@ export function OnlineVsSmoothed() {
           lines([{ x: [...on.x, ...ep.x], y: [...on.y, ...ep.y], colour: tk.muted, width: 1 }]),
           points([
             mk('online, one pass', res.online, -0.12, tk.tab0),
-            mk(`EP, ${state.sweeps} sweep${state.sweeps > 1 ? 's' : ''}`, res.ep, 0.12, tk.tab1),
+            mk(`EP, ${sweeps} sweep${sweeps > 1 ? 's' : ''}`, res.ep, 0.12, tk.tab1),
           ]),
         ],
         {
@@ -113,7 +130,7 @@ export function OnlineVsSmoothed() {
         },
       )
     },
-    [res, state.sweeps, tk],
+    [res, sweeps, tk],
   )
 
   return (
@@ -121,19 +138,14 @@ export function OnlineVsSmoothed() {
       width="fill"
       height="auto"
       title="Filtering against smoothing on five games"
-      caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass ranks A first and F last and leaves B and D tied, and C and E tied, because each update sees only the past. Raise the number of EP sweeps and the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Blue points are the online pass, orange points the EP fit, and the grey bars span $\mu \pm \sigma$."
+      playback={playback}
+      caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass ranks A first and F last and leaves B and D tied, and C and E tied, because each update sees only the past. Play to add EP sweeps: the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Blue points are the online pass, orange points the EP fit, and the grey bars span $\mu \pm \sigma$."
       controls={
         <>
-          <NumberField
-            label="EP sweeps"
-            value={state.sweeps}
-            onChange={(v) => set({ sweeps: v })}
-            min={1}
-            max={MAX_SWEEPS}
-            step={1}
-            integer
-          />
           <Choice label="game order" value={state.order} options={ORDERS} onChange={(v) => set({ order: v })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `EP sweep ${sweepsAt(f)} of ${MAX_SWEEPS}`} />
+          </div>
         </>
       }
       readouts={[

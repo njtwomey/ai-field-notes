@@ -7,9 +7,9 @@ import {
   DraggablePoints,
   FigureFrame,
   inBox,
-  NumberField,
+  Player,
   ResponsiveChart,
-  useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -29,6 +29,9 @@ const Y_LIMITS = { kind: 'auto', includeZero: true } as const
 /** Fixed so that a Beta with a < 1 or b < 1, which is infinite at an end, does not flatten the rest. */
 const W_Y_RANGE: [number, number] = [0, 4.5]
 const SWEEPS = 5
+const UPDATES = INITIAL.length * SWEEPS
+/** Player frames per site update; the Beta parameters are interpolated in between. */
+const PER = 8
 const P1 = XS.map((x) => normalPdf(x, 0, 1))
 const P2 = XS.map((x) => normalPdf(x, 2, 1))
 const LABELS = INITIAL.map((_, i) => `x${i + 1}`)
@@ -62,7 +65,10 @@ function laplaceLogit(p1: number[], p2: number[]) {
  */
 export function MixtureWeightEp() {
   const [points, setPoints] = useState(INITIAL)
-  const { values: state, set } = useParams({ step: INITIAL.length })
+  // The updates are the same for every data set, so dragging a point keeps the frame.
+  const playback = usePlayback(UPDATES * PER + 1, { fps: 60 })
+  const u = playback.frame / PER
+  const step = Math.round(u)
   const t = useTokens()
 
   const r = useMemo(() => {
@@ -83,8 +89,14 @@ export function MixtureWeightEp() {
   }, [points])
 
   const prior: BetaParams = { a: 1, b: 1 }
-  const qKl = state.step === 0 ? prior : r.kl[state.step - 1].q
-  const qMom = state.step === 0 ? prior : r.moments[state.step - 1].q
+  const at = (steps: typeof r.kl): BetaParams => {
+    const k = Math.floor(u)
+    const a = k === 0 ? prior : steps[k - 1].q
+    const b = k >= UPDATES ? a : steps[k].q
+    return { a: a.a + (u - k) * (b.a - a.a), b: a.b + (u - k) * (b.b - a.b) }
+  }
+  const qKl = at(r.kl)
+  const qMom = at(r.moments)
   const buildData = useCallback(
     (fig: Figure) =>
       cartesian(
@@ -113,7 +125,7 @@ export function MixtureWeightEp() {
       ),
     [r, qKl, qMom, t],
   )
-  const s = state.step === 0 ? null : r.kl[state.step - 1]
+  const s = step === 0 ? null : r.kl[step - 1]
   const where = s ? `sweep ${s.sweep + 1}, site ${s.site + 1}` : 'prior'
 
   return (
@@ -121,21 +133,16 @@ export function MixtureWeightEp() {
       width="fill"
       height="auto"
       title="EP for a mixture weight, with a Beta approximation"
-      caption="Top: the two known components, $p_1$ (amber) and $p_2$ (pink), and the data (ink); drag the points. A point near 0 favours $p_1$ and raises $w$; a point near 2 lowers it; a point at 1 is equally likely under both and carries no information. Bottom: the posterior of the weight $w$ of $p_1$ after the chosen number of site updates, projected onto the Beta family either by the KL projection (blue; matching $\expect \log w$ and $\expect \log(1 - w)$) or by matching the mean and variance (orange, dashed), against the exact posterior (ink) and a Laplace approximation on the logit scale (green, dashed)."
+      playback={playback}
+      caption="Top: the two known components, $p_1$ (amber) and $p_2$ (pink), and the data (ink); drag the points. A point near 0 favours $p_1$ and raises $w$; a point near 2 lowers it; a point at 1 is equally likely under both and carries no information. Bottom: the posterior of the weight $w$ of $p_1$ as the site updates play, projected onto the Beta family either by the KL projection (blue; matching $\expect \log w$ and $\expect \log(1 - w)$) or by matching the mean and variance (orange, dashed), against the exact posterior (ink) and a Laplace approximation on the logit scale (green, dashed)."
       controls={
         <>
-          <NumberField
-            label="site updates"
-            value={state.step}
-            onChange={(v) => set({ step: v })}
-            min={0}
-            max={INITIAL.length * SWEEPS}
-            step={1}
-            integer
-          />
           <Button variant="outline" size="sm" onClick={() => setPoints(INITIAL)}>
             Reset points
           </Button>
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `update ${Math.round(f / PER)} of ${UPDATES}`} />
+          </div>
         </>
       }
       readouts={[

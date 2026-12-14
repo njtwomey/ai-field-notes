@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { FigureFrame, Player, usePlayback } from 'omai-render/react'
 import { MathText } from '@/components/content/MathText'
 import { Diagram } from '@/components/diagram/Diagram'
 import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
@@ -45,6 +45,8 @@ const MESSAGES: [number, string, string][] = [
 ]
 const INWARD_STEPS = 3
 const LAST = 6
+/** Frames each step is held for by the player at 60 frames a second. */
+const HOLD = 40
 
 const texName = (id: string) => (id.startsWith('x') ? `x_${id.slice(1)}` : `f_${id.slice(1)}`)
 
@@ -91,32 +93,29 @@ function spec(step: number): DiagramSpec {
 
 /** Step through the two sweeps of the sum-product algorithm on a small tree. */
 export function MessageSchedule() {
-  const { values: state, set } = useParams({ step: 3 })
-  const diagram = useMemo(() => spec(state.step), [state.step])
-  const now = MESSAGES.filter(([s]) => s === state.step)
+  // The player holds each step for HOLD frames; the last frame shows the finished schedule.
+  const playback = usePlayback(LAST * HOLD + 1, { fps: 60 })
+  const step = Math.min(LAST, Math.floor(playback.frame / HOLD))
+  const diagram = useMemo(() => spec(step), [step])
+  const now = MESSAGES.filter(([s]) => s === step)
     .map(([, from, to]) => `$\\mu_{${texName(from)} \\to ${texName(to)}}$`)
     .join(', ')
-  const marginals = Object.keys(VARS).filter((v) => hasMarginal(v, state.step))
+  const marginals = Object.keys(VARS).filter((v) => hasMarginal(v, step))
   return (
     <FigureFrame
       width="fill"
       height="auto"
       exportFormats={[]}
       title="The two sweeps of the sum-product algorithm"
+      playback={playback}
       controls={
-        <NumberField
-          label="step"
-          value={state.step}
-          onChange={(v) => set({ step: v })}
-          min={0}
-          max={LAST}
-          step={1}
-          integer
-        />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `step ${Math.min(LAST, Math.floor(f / HOLD))} of ${LAST}`} />
+        </div>
       }
-      caption="The root is $x_2$ (outlined). Each step sends every message whose sender has heard from all its other neighbours; the step's messages are solid, earlier ones dashed. The inward sweep (blue) ends when $x_2$ has heard from every factor, so its marginal is ready. The outward sweep (orange) sends messages back to the leaves. A variable is shaded once its marginal is available; after six steps every edge has carried one message each way."
+      caption="Play to watch the messages go out step by step. The root is $x_2$ (outlined). Each step sends every message whose sender has heard from all its other neighbours; the step's messages are solid, earlier ones dashed. The inward sweep (blue) ends when $x_2$ has heard from every factor, so its marginal is ready. The outward sweep (orange) sends messages back to the leaves. A variable is shaded once its marginal is available; after six steps every edge has carried one message each way."
       readouts={[
-        { label: 'messages this step', value: state.step === 0 ? 'none' : <MathText text={now} /> },
+        { label: 'messages this step', value: step === 0 ? 'none' : <MathText text={now} /> },
         {
           label: 'marginals ready',
           value: marginals.length ? <MathText text={marginals.map((v) => `$${texName(v)}$`).join(', ')} /> : 'none',

@@ -1,13 +1,15 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cartesian, lines } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
 import {
   DraggableLine,
   FigureFrame,
   NumberField,
+  Player,
   ResponsiveChart,
   Toggle,
   useParams,
+  usePlayback,
   useTokens,
 } from 'omai-render/react'
 import { formatNumber } from 'omai-render/theme'
@@ -18,6 +20,8 @@ import { exactPosterior, loopyHistory, type SkillsModel } from '../_shared/skill
 
 const SWEEPS = 8
 const X = Array.from({ length: SWEEPS + 1 }, (_, i) => i)
+/** Player frames per sweep; the beliefs are interpolated in between. */
+const PER = 20
 /** Questions 1 and 2 test one skill each; questions 3 and 4 need both. */
 const QUESTIONS = [[0], [1], [0, 1], [0, 1]]
 
@@ -31,7 +35,6 @@ export function SkillsPosterior() {
     q3: false as boolean,
     q4: false as boolean,
     guess: 0.2,
-    sweep: 1,
   })
 
   const nq = values.fourth ? 4 : 3
@@ -52,13 +55,38 @@ export function SkillsPosterior() {
     return { exact: exactPosterior(model, a), history: loopyHistory(model, a, SWEEPS) }
   }, [key, nq, values.guess])
 
+  // A new set of answers restarts the walk-through at sweep 0.
+  const playback = usePlayback(SWEEPS * PER + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [history, pause, seek])
+  const u = playback.frame / PER
+  const k = Math.floor(u)
+  const after = history[Math.min(SWEEPS, k + 1)]
+  const now = history[k].map((v, i) => v + (u - k) * (after[i] - v))
+  const xs = [...X.slice(0, k + 1), u]
+
   const build = useCallback(
     (fig: Figure) =>
       cartesian(
         [
           lines([
-            { name: 'C# (loopy BP)', x: X, y: history.map((h) => h[0]), colour: t.tab0, width: 2 },
-            { name: 'SQL (loopy BP)', x: X, y: history.map((h) => h[1]), colour: t.tab1, width: 2 },
+            {
+              name: 'C# (loopy BP)',
+              x: xs,
+              y: [...history.slice(0, k + 1).map((h) => h[0]), now[0]],
+              colour: t.tab0,
+              width: 2,
+            },
+            {
+              name: 'SQL (loopy BP)',
+              x: xs,
+              y: [...history.slice(0, k + 1).map((h) => h[1]), now[1]],
+              colour: t.tab1,
+              width: 2,
+            },
             { name: 'C# (exact)', x: X, y: X.map(() => exact[0]), colour: t.tab0, width: 2, dash: 'dashed' },
             { name: 'SQL (exact)', x: X, y: X.map(() => exact[1]), colour: t.tab1, width: 2, dash: 'dashed' },
           ]),
@@ -69,10 +97,9 @@ export function SkillsPosterior() {
           y: { label: 'P(has skill)', limits: [0, 1] },
         },
       ),
-    [history, exact, t],
+    [history, exact, xs, k, now, t],
   )
 
-  const now = history[values.sweep]
   const spec = useMemo(() => graph(now, answers, nq), [now, answers, nq])
 
   return (
@@ -80,7 +107,8 @@ export function SkillsPosterior() {
       width="fill"
       height="auto"
       title="Skill posteriors from four test answers"
-      caption="Switch on the questions the candidate answered correctly. Questions 1 and 2 need one skill each; questions 3 and 4 need both. With three questions the factor graph is a tree and one sweep of belief propagation gives the exact posterior. Adding question 4 closes a loop: loopy belief propagation then converges to slightly wrong values (solid lines; C# blue, SQL orange) next to the exact ones (dashed). Change the BP sweep or drag the sweep line. Skill nodes are shaded by their current probability."
+      playback={playback}
+      caption="Switch on the questions the candidate answered correctly. Questions 1 and 2 need one skill each; questions 3 and 4 need both. With three questions the factor graph is a tree and one sweep of belief propagation gives the exact posterior. Adding question 4 closes a loop: loopy belief propagation then converges to slightly wrong values (solid lines; C# blue, SQL orange) next to the exact ones (dashed). Play to watch the sweeps, or drag the sweep line. Skill nodes are shaded by their current probability."
       controls={
         <>
           <Toggle label="ask Q4 (both)" value={values.fourth} onChange={(v) => set({ fourth: v })} />
@@ -97,15 +125,9 @@ export function SkillsPosterior() {
             step={0.05}
             format={(v) => v.toFixed(2)}
           />
-          <NumberField
-            label="BP sweep"
-            value={values.sweep}
-            onChange={(v) => set({ sweep: v })}
-            min={0}
-            max={SWEEPS}
-            step={1}
-            integer
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `sweep ${Math.floor(f / PER)}`} />
+          </div>
         </>
       }
       readouts={[
@@ -126,8 +148,11 @@ export function SkillsPosterior() {
           overlay={
             <DraggableLine
               axis="x"
-              value={values.sweep}
-              onChange={(v) => set({ sweep: v })}
+              value={u}
+              onChange={(v) => {
+                pause()
+                seek(Math.max(0, Math.min(SWEEPS, Math.round(v))) * PER)
+              }}
               min={0}
               max={SWEEPS}
               step={1}

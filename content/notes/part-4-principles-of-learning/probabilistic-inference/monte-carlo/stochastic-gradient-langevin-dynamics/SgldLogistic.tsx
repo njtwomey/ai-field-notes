@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import palette from '@design/palette.json'
 import { cartesian, heatmap, lines, points } from 'omai-render/charts'
 import type { Figure } from 'omai-render/figure'
@@ -9,9 +9,11 @@ import {
   inBox,
   NumberField,
   onGrid,
+  Player,
   ResponsiveChart,
   Toggle,
   useParams,
+  usePlayback,
   useTokens,
   Choice,
 } from 'omai-render/react'
@@ -27,6 +29,9 @@ const TRUE_W: [number, number] = [1.5, -1]
 /** Points drawn per burn-in path, and kept samples drawn in all; the readouts use every sample. */
 const BURN_POINTS = 400
 const SHOWN = 3000
+/** Player frames. Steps taken grow with the square of the frame, so the burn-in from the start plays slowly. */
+const FRAMES = 241
+const stepsAt = (f: number, n: number) => Math.round(n * (f / (FRAMES - 1)) ** 2)
 
 const DATA = (() => {
   const g = new Generator(3)
@@ -162,7 +167,7 @@ export function SgldLogistic() {
   )
   const run = runs[0]
 
-  const { burn, samples, mean, sd0, rhat } = useMemo(() => {
+  const { kept, stride, mean, sd0, rhat } = useMemo(() => {
     // Discard the first quarter of each chain as burn-in; pool and average the rest.
     const kept = runs.map((r) => {
       const from = Math.floor(r.path.x.length / 4)
@@ -176,23 +181,51 @@ export function SgldLogistic() {
     // Split R̂ needs chains of equal length; a diverged chain stops early and has no R̂.
     const equal = kept.every((c) => c.x.length === kept[0].x.length) && kept[0].x.length >= 4
     const rhat = equal ? Math.max(splitRhat(kept.map((c) => c.x)), splitRhat(kept.map((c) => c.y))) : null
-    // Drawing only: each burn-in path is thinned to about BURN_POINTS points, the kept samples to about SHOWN in all;
-    // the burn-in paths are one curve broken between chains, so the legend lists it once.
+    const stride = Math.max(1, Math.ceil(xs.length / SHOWN))
+    return { kept, stride, mean, sd0, rhat }
+  }, [runs])
+
+  // New chains restart the player at step 0; dragging the start keeps the frame, so the drag shows its effect.
+  const playback = usePlayback(FRAMES, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [values.batch, values.chains, values.noise, values.a, values.gamma, values.steps, values.seed, pause, seek])
+  const now = stepsAt(playback.frame, values.steps)
+
+  // Drawing only, up to the current step: each burn-in path is thinned to about BURN_POINTS points, the kept samples
+  // to about SHOWN in all; the burn-in paths are one curve broken between chains, so the legend lists it once.
+  const { burn, samples, current } = useMemo(() => {
     const bx: number[] = []
     const by: number[] = []
+    const sx: number[] = []
+    const sy: number[] = []
     runs.forEach((r, j) => {
-      const stride = Math.max(1, Math.ceil(kept[j].from / BURN_POINTS))
-      for (let i = 0; i <= kept[j].from; i += stride) {
+      const { from } = kept[j]
+      const last = Math.min(now, r.path.x.length - 1)
+      const burnStride = Math.max(1, Math.ceil(from / BURN_POINTS))
+      for (let i = 0; i <= Math.min(from, last); i += burnStride) {
         bx.push(r.path.x[i])
         by.push(r.path.y[i])
       }
+      if (last < from) {
+        bx.push(r.path.x[last])
+        by.push(r.path.y[last])
+      }
       bx.push(NaN)
       by.push(NaN)
+      for (let i = from; i <= last; i += stride) {
+        sx.push(r.path.x[i])
+        sy.push(r.path.y[i])
+      }
     })
-    const stride = Math.max(1, Math.ceil(xs.length / SHOWN))
-    const samples = { x: xs.filter((_, i) => i % stride === 0), y: ys.filter((_, i) => i % stride === 0) }
-    return { burn: { x: bx, y: by }, samples, mean, sd0, rhat }
-  }, [runs])
+    const current = {
+      x: runs.map((r) => r.path.x[Math.min(now, r.path.x.length - 1)]),
+      y: runs.map((r) => r.path.y[Math.min(now, r.path.y.length - 1)]),
+    }
+    return { burn: { x: bx, y: by }, samples: { x: sx, y: sy }, current }
+  }, [runs, kept, stride, now])
 
   const ratio = noiseRatio(run.eps, n, run.end)
 
@@ -214,11 +247,12 @@ export function SgldLogistic() {
           ...(samples.x.length > 0
             ? [points([{ name: 'kept samples', x: samples.x, y: samples.y, colour: t.tab1, size: 4 }])]
             : []),
+          points([{ name: 'current state', x: current.x, y: current.y, colour: t.fg, symbol: 'diamond', size: 8 }]),
         ],
         { figure: fig, x: { label: '$w_1$', limits: [-0.5, 5.5] }, y: { label: '$w_2$', limits: [-3.5, 1.5] } },
       )
     },
-    [runs, burn, samples, t],
+    [runs, burn, samples, current, t],
   )
 
   return (
@@ -226,7 +260,8 @@ export function SgldLogistic() {
       width="fill"
       height="auto"
       title="SGLD on a Bayesian logistic regression"
-      caption="The shaded grid is the exact posterior of the two weights of a logistic regression on 50 points with prior $\mathcal{N}(0, 4I)$. SGLD takes minibatch gradient steps of size $\varepsilon_t = a(1 + t/100)^{-\gamma}$ and adds $\mathcal{N}(0, \varepsilon_t I)$ noise. Several chains run from the same start, each with its own random stream; their burn-in paths (the first quarter of each run) are the thin green lines, and the chains field sets how many run. Drag the start point (green). The kept samples (orange), pooled over the chains, cover the posterior, and their mean and spread match the exact values. Split $\hat{R}$ compares the kept samples of the chains: near 1 they agree. Switching the noise off turns SGLD into minibatch SGD: the chain settles near the posterior mode and its spread shrinks to the small jitter left by minibatch noise, far below the posterior spread. With $\gamma = 0$ and a large $a$ the step stays large, the minibatch noise stays comparable to the injected noise, and the samples spread too wide. The last readout compares the two noise sources at the final step of the first chain."
+      playback={playback}
+      caption="The shaded grid is the exact posterior of the two weights of a logistic regression on 50 points with prior $\mathcal{N}(0, 4I)$. SGLD takes minibatch gradient steps of size $\varepsilon_t = a(1 + t/100)^{-\gamma}$ and adds $\mathcal{N}(0, \varepsilon_t I)$ noise. Several chains run from the same start, each with its own random stream; their burn-in paths (the first quarter of each run) are the thin green lines, and the chains field sets how many run. Drag the start point (green), and play to watch the chains move to their current states (ink diamonds). The kept samples (orange), pooled over the chains, cover the posterior, and their mean and spread match the exact values. Split $\hat{R}$ compares the kept samples of the chains: near 1 they agree. Switching the noise off turns SGLD into minibatch SGD: the chain settles near the posterior mode and its spread shrinks to the small jitter left by minibatch noise, far below the posterior spread. With $\gamma = 0$ and a large $a$ the step stays large, the minibatch noise stays comparable to the injected noise, and the samples spread too wide. The last readout compares the two noise sources at the final step of the first chain."
       controls={
         <>
           <Choice
@@ -280,6 +315,9 @@ export function SgldLogistic() {
             step={1}
             integer
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${stepsAt(f, values.steps)}`} />
+          </div>
         </>
       }
       readouts={[
