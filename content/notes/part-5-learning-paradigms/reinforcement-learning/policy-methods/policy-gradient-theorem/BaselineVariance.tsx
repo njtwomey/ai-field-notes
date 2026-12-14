@@ -58,9 +58,9 @@ export function BaselineVariance() {
         [
           lines([{ name: 'variance of the estimate', x: B, y: curve, colour: tokens.tab0 }]),
           points([
-            { name: 'b = V(π)', x: [value], y: [totalVariance(means, value)], colour: tokens.tab1 },
+            { name: '$b = V(\\pi)$', x: [value], y: [totalVariance(means, value)], colour: tokens.tab1 },
             {
-              name: 'variance-minimising b',
+              name: 'variance-minimising $b$',
               x: [best],
               y: [totalVariance(means, best)],
               colour: tokens.fg,
@@ -71,8 +71,8 @@ export function BaselineVariance() {
         ],
         {
           figure: fig,
-          x: { label: 'baseline b', limits: [-4, 10] },
-          y: { label: 'variance (sum over θ)', limits: [0, yRange[1]] },
+          x: { label: 'baseline $b$', limits: [-4, 10] },
+          y: { label: 'variance (sum over $\\theta$)', limits: [0, yRange[1]] },
         },
       ),
     [curve, means, value, best, yRange, tokens],
@@ -83,11 +83,11 @@ export function BaselineVariance() {
       width="fill"
       height="auto"
       title="A baseline changes the variance, not the mean"
-      caption="A softmax policy over three actions with probabilities 0.19, 0.31 and 0.51 (logits 0, 0.5, 1). Action a pays its mean reward plus Gaussian noise of standard deviation 0.5. The curve is the exact variance of the one-sample REINFORCE estimate (R − b) ∇θ log π(a), summed over the three parameters, as a function of the baseline b; its mean is the same for every b. Drag the vertical line to move the baseline. Adding a constant to every reward leaves the true gradient unchanged but, with b = 0, inflates the variance; a baseline near V(π) removes the offset. The diamond marks the variance-minimising constant, a weighted average of the rewards close to V(π)."
+      caption="A softmax policy over three actions with probabilities 0.19, 0.31 and 0.51 (logits 0, 0.5, 1). Action $a$ pays its mean reward plus Gaussian noise of standard deviation 0.5. The curve is the exact variance of the one-sample REINFORCE estimate $(R - b) \nabla_\theta \log \pi(a)$, summed over the three parameters, as a function of the baseline $b$; its mean is the same for every $b$. Drag the vertical line to move the baseline. Adding a constant to every reward leaves the true gradient unchanged but, with $b = 0$, inflates the variance; a baseline near $V(\pi)$ removes the offset. The diamond marks the variance-minimising constant, a weighted average of the rewards close to $V(\pi)$."
       controls={
         <>
           <NumberField
-            label="baseline b"
+            label="baseline $b$"
             value={values.baseline}
             onChange={(v) => set({ baseline: v })}
             min={-4}
@@ -105,10 +105,10 @@ export function BaselineVariance() {
         </>
       }
       readouts={[
-        { label: 'variance at b', value: formatNumber(totalVariance(means, values.baseline)) },
-        { label: 'variance at b = 0', value: formatNumber(totalVariance(means, 0)) },
-        { label: 'V(π)', value: formatNumber(value) },
-        { label: 'best constant b', value: formatNumber(best) },
+        { label: 'variance at $b$', value: formatNumber(totalVariance(means, values.baseline)) },
+        { label: 'variance at $b = 0$', value: formatNumber(totalVariance(means, 0)) },
+        { label: '$V(\\pi)$', value: formatNumber(value) },
+        { label: 'best constant $b$', value: formatNumber(best) },
       ]}
     >
       <ResponsiveChart

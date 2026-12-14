@@ -245,11 +245,11 @@ export function WalkEmbedding() {
       height="auto"
       playback={playback}
       title="Walks become sentences, nodes become words"
-      caption={`A graph of 28 nodes: two communities, each a hub (centre) joined to a ring of eight members with four leaves hanging off the ring, and a two-node bridge between them. Top: one node2vec walk from the start node, the diamond. Drag the diamond onto any node to start there, and play to step through the walk; the numbers are the probabilities of each possible next step, set by p (going back) and q (moving away from the previous node). Bottom: the skip-gram embedding (8 dimensions) fitted in the worker to ${walksPerNode} walks of ${length} steps from every node with a window of ${contextWindow}, shown by its first two principal components. The communities separate at every p and q: nearest-neighbour agreement with the community stays near 0.96. Agreement with the role stays at or below its chance level, ${formatNumber(ROLE_CHANCE, { digits: 2 })}: two hubs in different communities share no walks, so their vectors are unrelated.${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The fit failed: ${String(job.error)}.)` : ''}`}
+      caption={`A graph of 28 nodes: two communities, each a hub (centre) joined to a ring of eight members with four leaves hanging off the ring, and a two-node bridge between them. Top: one node2vec walk from the start node, the diamond. Drag the diamond onto any node to start there, and play to step through the walk; the numbers are the probabilities of each possible next step, set by $p$ (going back) and $q$ (moving away from the previous node). Bottom: the skip-gram embedding (8 dimensions) fitted in the worker to ${walksPerNode} walks of ${length} steps from every node with a window of ${contextWindow}, shown by its first two principal components. The communities separate at every $p$ and $q$: nearest-neighbour agreement with the community stays near 0.96. Agreement with the role stays at or below its chance level, ${formatNumber(ROLE_CHANCE, { digits: 2 })}: two hubs in different communities share no walks, so their vectors are unrelated.${stale ? ` (Fitting: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (The fit failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
-            label="return parameter p"
+            label="return parameter $p$"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0.125}
@@ -258,7 +258,7 @@ export function WalkEmbedding() {
             ladder={[0.25, 0.5, 1, 2, 4]}
           />
           <NumberField
-            label="in-out parameter q"
+            label="in-out parameter $q$"
             value={q}
             onChange={(v) => set({ q: v })}
             min={0.125}
@@ -285,7 +285,7 @@ export function WalkEmbedding() {
             ladder={[10, 20, 40, 80]}
           />
           <NumberField
-            label="context window T"
+            label="context window $T$"
             value={contextWindow}
             onChange={(v) => set({ window: v })}
             min={1}

@@ -51,7 +51,7 @@ export function NStepSweep() {
           : [
               lines(
                 NS.map((n, i) => ({
-                  name: `n = ${n}`,
+                  name: `$n = ${n}$`,
                   x: ALPHAS,
                   // Curves leave the chart above TOP; the gap shows where the error blows up.
                   y: result.errors[i].map((e) => (e <= TOP ? e : Number.NaN)),
@@ -62,7 +62,7 @@ export function NStepSweep() {
             ],
         {
           figure: fig,
-          x: { label: 'step size α', limits: [0, 1.02] },
+          x: { label: 'step size $\\alpha$', limits: [0, 1.02] },
           y: { label: `RMS error over the first ${episodes} episodes`, limits: [0.2, TOP] },
         },
       ),
@@ -79,8 +79,8 @@ export function NStepSweep() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="n-step TD on the 19-state random walk"
-      caption={`Each curve is one n, from n = 1 (TD(0), faintest) to n = 512 (darkest; longer than almost every episode, so it is constant-α Monte Carlo). Each point is the root-mean-squared error of the 19 value estimates, averaged over the first ${episodes} episodes and ${runs} runs that share their episodes across all settings; all values start at 0, and the true values run from −0.9 to 0.9. Curves stop where the error leaves the chart. An intermediate n with a moderate α gives the lowest error, and the best α falls as n grows, because longer returns carry more noise. Computed in your browser.${status}`}
+      title="$n$-step TD on the 19-state random walk"
+      caption={`Each curve is one $n$, from $n = 1$ (TD(0), faintest) to $n = 512$ (boldest; longer than almost every episode, so it is constant-$\\alpha$ Monte Carlo). Each point is the root-mean-squared error of the 19 value estimates, averaged over the first ${episodes} episodes and ${runs} runs that share their episodes across all settings; all values start at 0, and the true values run from −0.9 to 0.9. Curves stop where the error leaves the chart. An intermediate $n$ with a moderate $\\alpha$ gives the lowest error, and the best $\\alpha$ falls as $n$ grows, because longer returns carry more noise. Computed in your browser.${status}`}
       controls={
         <>
           <NumberField
@@ -115,15 +115,15 @@ export function NStepSweep() {
         </>
       }
       readouts={[
-        { label: 'best n', value: best === undefined ? '…' : String(best.n) },
-        { label: 'best α', value: best === undefined ? '…' : String(best.alpha) },
+        { label: 'best $n$', value: best === undefined ? '…' : String(best.n) },
+        { label: 'best $\\alpha$', value: best === undefined ? '…' : String(best.alpha) },
         { label: 'lowest error', value: best === undefined ? '…' : formatNumber(best.error) },
         {
-          label: 'TD(0), best α',
+          label: 'TD(0), best $\\alpha$',
           value: result === undefined ? '…' : formatNumber(Math.min(...result.errors[0])),
         },
         {
-          label: 'n = 512, best α',
+          label: '$n = 512$, best $\\alpha$',
           value: result === undefined ? '…' : formatNumber(Math.min(...result.errors[NS.length - 1])),
         },
       ]}

@@ -52,7 +52,7 @@ export function SoftPolicyTemperature() {
         [
           lines([
             { name: 'entropy $H(\\pi_\\alpha)$', x: ALPHAS, y: curves.entropy, colour: t.fg, width: 2 },
-            { name: 'log 3 (uniform)', x: [0.01, 100], y: [LOG3, LOG3], colour: t.muted, dash: 'dashed' },
+            { name: '$\\log 3$ (uniform)', x: [0.01, 100], y: [LOG3, LOG3], colour: t.muted, dash: 'dashed' },
           ]),
           points([
             {

@@ -114,7 +114,13 @@ export function PosteriorChain() {
         [
           lines([
             { name: 'true probability', x: states, y: truth, colour: t.muted, width: 1, dash: 'dashed' },
-            { name: 'posterior mean ± sd', x: whiskers.x, y: whiskers.y, colour: learnerColour(t, 'psrl'), width: 3 },
+            {
+              name: 'posterior mean $\\pm$ sd',
+              x: whiskers.x,
+              y: whiskers.y,
+              colour: learnerColour(t, 'psrl'),
+              width: 3,
+            },
           ]),
           points([
             { name: 'posterior mean', x: states, y: ep.mean, colour: learnerColour(t, 'psrl'), size: 7 },
@@ -152,12 +158,12 @@ export function PosteriorChain() {
       width="fill"
       height="auto"
       title="Posterior sampling on RiverSwim"
-      caption={`Left: cumulative regret over ${episodes} episodes of H = ${horizon} steps, averaged over ${repeats} runs, on RiverSwim with ${n} states. PSRL draws each transition distribution from a Dirichlet posterior with prior weight α₀ on every next state and each mean reward from a Gaussian posterior, then follows the drawn MDP's optimal policy for the whole episode. UCB-VI uses the bonus scale c = 0.05, the count-bonus learner is one-step Q-learning with 1/√N(s, a) added to each reward and every value started at 1/(1 − γ) = 20, and ε-greedy uses ε = 0.1. Right: one PSRL run, episode by episode with the player. Dots and bars are the posterior mean and standard deviation of the probability that swimming right advances (at the right bank: that it stays there); diamonds are the values drawn for the episode; the dashed line is the truth; the arrows are the sampled policy's first action in each state. Early draws scatter widely, so some episodes swim right all the way and others rest on the left bank; as the counts grow the draws close in on the truth and every episode swims right. A large α₀ spreads prior mass over every state as a possible next state and slows learning.`}
+      caption={`Left: cumulative regret over ${episodes} episodes of $H = ${horizon}$ steps, averaged over ${repeats} runs, on RiverSwim with ${n} states. PSRL draws each transition distribution from a Dirichlet posterior with prior weight $\\alpha_0$ on every next state and each mean reward from a Gaussian posterior, then follows the drawn MDP's optimal policy for the whole episode. UCB-VI uses the bonus scale $c = 0.05$, the count-bonus learner is one-step Q-learning with $1/\\sqrt{N(s, a)}$ added to each reward and every value started at $1/(1 - \\gamma) = 20$, and $\\varepsilon$-greedy uses $\\varepsilon = 0.1$. Right: one PSRL run, episode by episode with the player. Dots and bars are the posterior mean and standard deviation of the probability that swimming right advances (at the right bank: that it stays there); diamonds are the values drawn for the episode; the dashed line is the truth; the arrows are the sampled policy's first action in each state. Early draws scatter widely, so some episodes swim right all the way and others rest on the left bank; as the counts grow the draws close in on the truth and every episode swims right. A large $\\alpha_0$ spreads prior mass over every state as a possible next state and slows learning.`}
       controls={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <NumberField
-              label="Dirichlet prior α₀"
+              label="Dirichlet prior $\alpha_0$"
               value={prior}
               onChange={(v) => set({ prior: v })}
               min={0.01}
@@ -165,9 +171,17 @@ export function PosteriorChain() {
               step={0.01}
               ladder={[0.05, 0.2, 1]}
             />
-            <NumberField label="states n" value={n} onChange={(v) => set({ n: v })} min={3} max={12} step={1} integer />
             <NumberField
-              label="episode length H"
+              label="states $n$"
+              value={n}
+              onChange={(v) => set({ n: v })}
+              min={3}
+              max={12}
+              step={1}
+              integer
+            />
+            <NumberField
+              label="episode length $H$"
               value={horizon}
               onChange={(v) => set({ horizon: v })}
               min={5}

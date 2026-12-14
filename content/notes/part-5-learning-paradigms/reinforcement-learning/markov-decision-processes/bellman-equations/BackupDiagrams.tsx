@@ -78,7 +78,7 @@ function tree(kind: Kind, optimal: boolean, values: Values | null, dx: number, i
       route: 'straight',
       ...(optimal
         ? { highlight: values !== null && best(s) === a }
-        : { label: values ? `π = ${a === RUN ? 1 : 0}` : symbol, labelSide }),
+        : { label: values ? `$\\pi = ${a === RUN ? 1 : 0}$` : symbol, labelSide }),
     })
   const move = (from: string, to: string, p: string, labelSide: 'left' | 'right') =>
     edges.push({ from, to, route: 'straight', label: p, labelSide })

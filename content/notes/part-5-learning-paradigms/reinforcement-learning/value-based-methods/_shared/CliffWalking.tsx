@@ -130,11 +130,11 @@ export function CliffWalking() {
       width="fill"
       height="auto"
       title="Cliff walking: Q-learning against SARSA"
-      caption="Both agents act ε-greedily and learn with step size α; every step pays −1 and a step into the cliff pays −100 and returns the agent to the start. Top: the greedy route each has learnt after 500 episodes, as move arrows from the start (bottom left) to the goal (bottom right), from the first of 10 runs whose greedy route reaches the goal; the cliff is the row between them. Q-learning learns the values of the greedy policy, so its route runs along the cliff edge, the shortest route. SARSA learns the values of the ε-greedy policy it actually follows, for which the edge is dangerous, so its route keeps a margin. Bottom: reward per episode during learning, averaged over 10 runs and smoothed over 10 episodes. While exploration continues, SARSA collects more reward than Q-learning, whose occasional random step off the edge costs 100. At ε = 0 both follow their greedy routes and the difference disappears. Press Train to run both methods."
+      caption="Both agents act $\\varepsilon$-greedily and learn with step size $\\alpha$; every step pays −1 and a step into the cliff pays −100 and returns the agent to the start. Top: the greedy route each has learnt after 500 episodes, as move arrows from the start (bottom left) to the goal (bottom right), from the first of 10 runs whose greedy route reaches the goal; the cliff is the row between them. Q-learning learns the values of the greedy policy, so its route runs along the cliff edge, the shortest route. SARSA learns the values of the $\\varepsilon$-greedy policy it actually follows, for which the edge is dangerous, so its route keeps a margin. Bottom: reward per episode during learning, averaged over 10 runs and smoothed over 10 episodes. While exploration continues, SARSA collects more reward than Q-learning, whose occasional random step off the edge costs 100. At $\\varepsilon = 0$ both follow their greedy routes and the difference disappears. Press Train to run both methods."
       controls={
         <>
           <NumberField
-            label="exploration ε"
+            label="exploration $\varepsilon$"
             value={state.eps}
             onChange={(v) => set({ eps: v })}
             min={0}
@@ -142,7 +142,7 @@ export function CliffWalking() {
             step={0.01}
           />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={state.alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.1}

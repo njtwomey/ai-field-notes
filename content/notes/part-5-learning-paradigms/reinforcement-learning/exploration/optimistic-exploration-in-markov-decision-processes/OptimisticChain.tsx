@@ -115,11 +115,11 @@ export function OptimisticChain() {
       width="fill"
       height="auto"
       title="Optimism on RiverSwim"
-      caption={`RiverSwim with ${n} states: swimming left always succeeds and pays 0.005 at the left bank; swimming right advances with probability 0.35 and pays 1 at the right bank. Every episode starts at the left bank and lasts H steps. Regret is the optimal expected H-step return minus the return collected, summed over episodes and averaged over ${repeats} runs. ε-greedy Q-learning (ε = 0.1) settles for the left bank. Q-learning with every value initialised at 1/(1 − γ) = 20 explores, but slowly. R-max treats a state-action pair as unknown until it has been tried m times, and plans in a model where unknown pairs pay 1 on every step. UCB-VI adds the bonus c H/√N(s, a) to each estimated reward. With m = 1 a single unlucky try marks swimming right as useless and R-max stops exploring; with large m it explores longer than it needs to. A UCB-VI bonus scale c above about 0.3 keeps it exploring for the whole run. Right: the share of all time steps each learner spent in each state.`}
+      caption={`RiverSwim with ${n} states: swimming left always succeeds and pays 0.005 at the left bank; swimming right advances with probability 0.35 and pays 1 at the right bank. Every episode starts at the left bank and lasts $H$ steps. Regret is the optimal expected $H$-step return minus the return collected, summed over episodes and averaged over ${repeats} runs. $\\varepsilon$-greedy Q-learning ($\\varepsilon = 0.1$) settles for the left bank. Q-learning with every value initialised at $1/(1 - \\gamma) = 20$ explores, but slowly. R-max treats a state-action pair as unknown until it has been tried $m$ times, and plans in a model where unknown pairs pay 1 on every step. UCB-VI adds the bonus $cH/\\sqrt{N(s, a)}$ to each estimated reward. With $m = 1$ a single unlucky try marks swimming right as useless and R-max stops exploring; with large $m$ it explores longer than it needs to. A UCB-VI bonus scale $c$ above about 0.3 keeps it exploring for the whole run. Left: cumulative regret. Right: the share of all time steps each learner spent in each state.`}
       controls={
         <>
           <NumberField
-            label="visit threshold m (R-max)"
+            label="visit threshold $m$ (R-max)"
             value={m}
             onChange={(v) => set({ m: v })}
             min={1}
@@ -129,7 +129,7 @@ export function OptimisticChain() {
             ladder={[1, 3, 10, 30]}
           />
           <NumberField
-            label="bonus scale c (UCB-VI)"
+            label="bonus scale $c$ (UCB-VI)"
             value={scale}
             onChange={(v) => set({ scale: v })}
             min={0}
@@ -137,9 +137,9 @@ export function OptimisticChain() {
             step={0.01}
             ladder={[0.01, 0.05, 0.3, 1]}
           />
-          <NumberField label="states n" value={n} onChange={(v) => set({ n: v })} min={3} max={12} step={1} integer />
+          <NumberField label="states $n$" value={n} onChange={(v) => set({ n: v })} min={3} max={12} step={1} integer />
           <NumberField
-            label="episode length H"
+            label="episode length $H$"
             value={horizon}
             onChange={(v) => set({ horizon: v })}
             min={5}
@@ -175,7 +175,7 @@ export function OptimisticChain() {
         </>
       }
       readouts={[
-        { label: 'optimal H-step return', value: study ? formatNumber(study.optimal) : '–' },
+        { label: 'optimal $H$-step return', value: study ? formatNumber(study.optimal) : '–' },
         ...LEARNERS.map((learner) => ({ label: `final regret, ${LEARNER_LABELS[learner]}`, value: final(learner) })),
       ]}
     >

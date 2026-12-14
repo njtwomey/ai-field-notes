@@ -65,7 +65,7 @@ export function ChangingMaze() {
                 },
                 { name: 'Dyna-Q', x: result.t, y: result.dynaQ, colour: t.tab0, width: 2 },
                 {
-                  name: `Dyna-Q+ (κ = ${result.input.kappa})`,
+                  name: `Dyna-Q+ ($\\kappa = ${result.input.kappa}$)`,
                   x: result.t,
                   y: result.dynaQPlus,
                   colour: t.tab1,
@@ -96,12 +96,12 @@ export function ChangingMaze() {
       width="fill"
       height="auto"
       title="Dyna-Q and Dyna-Q+ when the maze changes"
-      caption="Sutton and Barto's changing mazes (Examples 8.2 and 8.3): reward 1 at the goal G and 0 otherwise, the clock running across episodes. In the blocking maze the gap in the wall moves from the right end to the left end at step 1000, so the learned path is cut. In the shortcut maze a second gap opens at the right end at step 3000 while the long way stays open. Both agents plan n steps per real step with step size 1, discount 0.95 and ε = 0.1. Dyna-Q+ adds the bonus κ√τ to the modelled reward of a pair untried for τ steps, and plans untried actions of visited states as staying put with reward 0. Top: the layout before and after the change. Bottom: goals reached so far. A steeper curve is a shorter path."
+      caption="Sutton and Barto's changing mazes (Examples 8.2 and 8.3): reward 1 at the goal G and 0 otherwise, the clock running across episodes. In the blocking maze the gap in the wall moves from the right end to the left end at step 1000, so the learned path is cut. In the shortcut maze a second gap opens at the right end at step 3000 while the long way stays open. Both agents plan $n$ steps per real step with step size 1, discount 0.95 and $\varepsilon = 0.1$. Dyna-Q+ adds the bonus $\kappa \sqrt{\tau}$ to the modelled reward of a pair untried for $\tau$ steps, and plans untried actions of visited states as staying put with reward 0. Top: the layout before and after the change. Bottom: goals reached so far. A steeper curve is a shorter path."
       controls={
         <>
           <Select label="maze" value={kind} options={KINDS} onChange={(v) => set({ kind: v })} />
           <NumberField
-            label="planning steps n"
+            label="planning steps $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={0}
@@ -111,7 +111,7 @@ export function ChangingMaze() {
             ladder={[5, 10, 50]}
           />
           <NumberField
-            label="bonus κ"
+            label="bonus $\kappa$"
             value={kappa}
             onChange={(v) => set({ kappa: v })}
             min={0}

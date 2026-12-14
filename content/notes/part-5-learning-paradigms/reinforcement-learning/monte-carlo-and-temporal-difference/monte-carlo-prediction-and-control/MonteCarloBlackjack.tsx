@@ -88,7 +88,7 @@ export function MonteCarloBlackjack() {
                   ramp,
                   centre: 0,
                   range: [-1, 1],
-                  label: mode === 'evaluate' ? 'v(s)' : 'max over a of q(s, a)',
+                  label: mode === 'evaluate' ? '$v(s)$' : '$\\max_a q(s, a)$',
                   cellText: (v, row, col) =>
                     `player ${SUMS[row]}, dealer ${CARD_NAMES[col]}${ace ? ', usable ace' : ''}: ${formatNumber(v)}`,
                 }),
@@ -170,11 +170,11 @@ export function MonteCarloBlackjack() {
       readouts={[
         { label: 'episodes so far', value: (frame?.episodes ?? 0).toLocaleString('en') },
         {
-          label: 'v(20, dealer 10), no usable ace',
+          label: '$v$(20, dealer 10), no usable ace',
           value: frame === undefined ? '…' : formatNumber(frame.values[0][8][9]),
         },
         {
-          label: 'v(13, dealer 2), no usable ace',
+          label: '$v$(13, dealer 2), no usable ace',
           value: frame === undefined ? '…' : formatNumber(frame.values[0][1][1]),
         },
       ]}

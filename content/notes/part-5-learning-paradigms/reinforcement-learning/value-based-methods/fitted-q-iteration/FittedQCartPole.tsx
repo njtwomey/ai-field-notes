@@ -200,7 +200,7 @@ export function FittedQCartPole() {
           value: result ? `${result.transitions}, ${formatNumber(result.behaviourReturn)}` : '…',
         },
         ...(result?.curves ?? []).map((c) => ({
-          label: `${LABELS[c.regressor]} at k = ${at}: greedy return, start value`,
+          label: `${LABELS[c.regressor]} at $k = ${at}$: greedy return, start value`,
           value: `${formatNumber(c.greedyReturn[at - 1] ?? 0)}, ${formatNumber(c.startValue[at - 1] ?? 0)}`,
         })),
       ]}

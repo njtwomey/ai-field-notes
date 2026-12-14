@@ -59,7 +59,7 @@ export function DqnDiagram() {
       height="auto"
       exportFormats={[]}
       title="DQN: replay buffer and target network"
-      caption="Acting and learning are decoupled. The online network acts in the environment and every transition goes into the replay buffer. Each gradient step regresses the online network on a random minibatch towards targets computed by the target network, a frozen copy that is refreshed every C steps."
+      caption="Acting and learning are decoupled. The online network acts in the environment and every transition goes into the replay buffer. Each gradient step regresses the online network on a random minibatch towards targets computed by the target network, a frozen copy that is refreshed every $C$ steps."
     >
       <Diagram
         spec={spec}

@@ -106,11 +106,11 @@ export function PpoCartPole() {
       width="fill"
       height="auto"
       title="PPO on cart-pole, with and without clipping"
-      caption="omai's PPO trains a policy and value network of 32 hidden units on CartPole-v1 in the site worker: rollouts of 256 steps, minibatches of 64, GAE with λ = 0.95, Adam, and the number of epochs and the clip range set below. An episode ends when the pole falls or after 500 steps, so 500 is the most an episode can return. Left: the return of every episode. Right: the approximate KL divergence between the policy before and after each update, on a log scale. Switch on the comparison to train the same agent with clipping turned off. With 10 epochs and a learning rate of 0.003, the unclipped run makes updates with KL divergences above 0.1 and its returns collapse, while the clipped run keeps each update near 0.01 and reaches 500. With one epoch, clipping hardly matters."
+      caption="omai's PPO trains a policy and value network of 32 hidden units on CartPole-v1 in the site worker: rollouts of 256 steps, minibatches of 64, GAE with $\lambda = 0.95$, Adam, and the number of epochs and the clip range set below. An episode ends when the pole falls or after 500 steps, so 500 is the most an episode can return. Left: the return of every episode. Right: the approximate KL divergence between the policy before and after each update, on a log scale. Switch on the comparison to train the same agent with clipping turned off. With 10 epochs and a learning rate of 0.003, the unclipped run makes updates with KL divergences above 0.1 and its returns collapse, while the clipped run keeps each update near 0.01 and reaches 500. With one epoch, clipping hardly matters."
       controls={
         <>
           <NumberField
-            label="clip range ε"
+            label="clip range $\varepsilon$"
             value={values.clipRange}
             onChange={(v) => set({ clipRange: v })}
             min={0.02}

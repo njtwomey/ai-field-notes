@@ -101,7 +101,7 @@ export function ShapingRace() {
           height: HEIGHT,
           values: d.map((v, s) => (WALL.includes(s) ? Number.NaN : v)),
           ramp: palette.sequential,
-          label: 'd(s)',
+          label: '$d(s)$',
           blocked: WALL,
           marks: MARKS,
           ...(run ? { arrows: run.greedy, paths: [run.path], pathColour: t.tab1 } : {}),
@@ -117,11 +117,11 @@ export function ShapingRace() {
       width="fill"
       height="auto"
       title="Potential-based shaping against a progress bonus"
-      caption={`Q-learning (step size 0.5, ε-greedy with ε = 0.1, γ = ${GAMMA}) must walk from S round the wall to G, which pays 1 and ends the episode; no other step pays anything. Potential-based shaping adds γΦ(s′) − Φ(s) with Φ(s) = w γ^(d(s) − 1), the optimal value when d is the true distance and w = 1. The progress bonus adds w whenever a move lowers d; a step back costs nothing, so a two-step loop beside the goal pays w every other step, and for w above ${formatNumber(LOOP_THRESHOLD)} the loop is worth more than the goal. Left: the mean number of steps per training episode over ${repeats} runs (episodes stop at ${MAX_STEPS}). Right: the heuristic d, and the greedy moves and route from S after the first run's training under the chosen shaping. The Manhattan distance ignores the wall, so its shaping first pulls the agent into the wall's bottom-left side; potential-based shaping still ends on the shortest route.`}
+      caption={`Q-learning (step size 0.5, $\\varepsilon$-greedy with $\\varepsilon = 0.1$, $\\gamma = ${GAMMA}$) must walk from S round the wall to G, which pays 1 and ends the episode; no other step pays anything. Potential-based shaping adds $\\gamma \\Phi(s') - \\Phi(s)$ with $\\Phi(s) = w \\gamma^{d(s) - 1}$, the optimal value when $d$ is the true distance and $w = 1$. The progress bonus adds $w$ whenever a move lowers $d$; a step back costs nothing, so a two-step loop beside the goal pays $w$ every other step, and for $w$ above ${formatNumber(LOOP_THRESHOLD)} the loop is worth more than the goal. Left: the mean number of steps per training episode over ${repeats} runs (episodes stop at ${MAX_STEPS}). Right: the heuristic $d$, and the greedy moves and route from S after the first run's training under the chosen shaping. The Manhattan distance ignores the wall, so its shaping first pulls the agent into the wall's bottom-left side; potential-based shaping still ends on the shortest route.`}
       controls={
         <>
           <NumberField
-            label="shaping weight w"
+            label="shaping weight $w$"
             value={weight}
             onChange={(v) => set({ weight: v })}
             min={0}
@@ -129,7 +129,7 @@ export function ShapingRace() {
             step={0.05}
             ladder={[0.1, 0.25, 0.5, 1]}
           />
-          <Choice label="distance d" value={heuristic} options={HEURISTICS} onChange={(v) => set({ heuristic: v })} />
+          <Choice label="distance $d$" value={heuristic} options={HEURISTICS} onChange={(v) => set({ heuristic: v })} />
           <NumberField
             label="episodes"
             value={episodes}
@@ -164,7 +164,7 @@ export function ShapingRace() {
             ? [study.none, study.potential, study.bonus].map((r) => `${Math.round(r.reached * 100)}%`).join(' / ')
             : '–',
         },
-        { label: 'the loop beside G beats entering G when w >', value: formatNumber(LOOP_THRESHOLD) },
+        { label: 'the loop beside G beats entering G when $w >$', value: formatNumber(LOOP_THRESHOLD) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]" style={{ opacity: running ? 0.6 : 1 }}>

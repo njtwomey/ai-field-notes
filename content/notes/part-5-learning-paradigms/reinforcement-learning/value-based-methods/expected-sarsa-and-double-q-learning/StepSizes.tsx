@@ -59,7 +59,7 @@ export function StepSizes() {
           : [],
         {
           figure: fig,
-          x: { label: 'step size α', limits: [0.05, 1.05] },
+          x: { label: 'step size $\\alpha$', limits: [0.05, 1.05] },
           y: { label: 'mean reward per episode' },
         },
       ),
@@ -78,7 +78,7 @@ export function StepSizes() {
       width="fill"
       height="auto"
       title="Cliff walking: reward while learning against the step size"
-      caption={`Cliff walking (every step pays −1, a step into the cliff pays −100 and returns the agent to the start), learned with ε-greedy behaviour and γ = 1 for the given number of episodes at each step size α. Each point is the mean reward per episode over those episodes, averaged over the runs, which measures how well the agent does while it learns. SARSA's target depends on the next action it samples, so a large α lets single exploratory steps move its values a long way, and its curve flattens or falls. Expected SARSA's target averages over the next action and has no such sampling noise; on this deterministic task it keeps improving up to α = 1. Q-learning learns the risky edge path and keeps paying for exploratory falls. Runs are computed in the background; the last result stays on screen.`}
+      caption={`Cliff walking (every step pays −1, a step into the cliff pays −100 and returns the agent to the start), learned with $\\varepsilon$-greedy behaviour and $\\gamma = 1$ for the given number of episodes at each step size $\\alpha$. Each point is the mean reward per episode over those episodes, averaged over the runs, which measures how well the agent does while it learns. SARSA's target depends on the next action it samples, so a large $\\alpha$ lets single exploratory steps move its values a long way, and its curve flattens or falls. Expected SARSA's target averages over the next action and has no such sampling noise; on this deterministic task it keeps improving up to $\\alpha = 1$. Q-learning learns the risky edge path and keeps paying for exploratory falls. Runs are computed in the background; the last result stays on screen.`}
       controls={
         <>
           <NumberField
@@ -102,7 +102,7 @@ export function StepSizes() {
             ladder={[2, 4, 10]}
           />
           <NumberField
-            label="exploration ε"
+            label="exploration $\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0.01}

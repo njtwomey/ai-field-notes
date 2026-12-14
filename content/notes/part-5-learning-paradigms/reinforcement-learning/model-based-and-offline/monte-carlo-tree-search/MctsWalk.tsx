@@ -147,7 +147,7 @@ export function MctsWalk() {
       width="fill"
       height="auto"
       title="Monte Carlo tree search on tic-tac-toe"
-      caption={`UCT with random rollouts (omai mctsAlgorithm) from a fixed position, one simulation per frame. Each simulation descends the tree by the upper confidence bound Q + c√(ln N / n), adds one node, plays random moves to the end of the game and adds the result (+1 win, 0 draw, −1 loss, for the player who moved) to every node on its path. Left: the board, each empty cell coloured by its share of the root's visits and labelled with its visit count; the diamond marks the move the current simulation tried. Right: the visits of each move as the simulations accumulate; the legend gives each move's exact value under best play (omai alphaBeta). In "block the column" only the bottom-centre move avoids defeat. In "opposite corners" O loses after a corner reply and draws after an edge reply. A small c commits early and can stay on a move whose first rollouts were lucky; a large c spreads the visits. Play or scrub the search with the player.`}
+      caption={`UCT with random rollouts (omai mctsAlgorithm) from a fixed position, one simulation per frame. Each simulation descends the tree by the upper confidence bound $Q + c\\sqrt{\\ln N / n}$, adds one node, plays random moves to the end of the game and adds the result (+1 win, 0 draw, −1 loss, for the player who moved) to every node on its path. Left: the board, each empty cell coloured by its share of the root's visits and labelled with its visit count; the diamond marks the move the current simulation tried. Right: the visits of each move as the simulations accumulate; the legend gives each move's exact value under best play (omai alphaBeta). In "block the column" only the bottom-centre move avoids defeat. In "opposite corners" O loses after a corner reply and draws after an edge reply. A small $c$ commits early and can stay on a move whose first rollouts were lucky; a large $c$ spreads the visits. Play or scrub the search with the player.`}
       controls={
         <>
           <Select
@@ -157,7 +157,7 @@ export function MctsWalk() {
             onChange={(v) => set({ position: v })}
           />
           <NumberField
-            label="exploration constant c"
+            label="exploration constant $c$"
             value={c}
             onChange={(v) => set({ c: v })}
             min={0}

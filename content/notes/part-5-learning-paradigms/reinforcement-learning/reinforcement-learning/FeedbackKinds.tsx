@@ -83,7 +83,7 @@ export function FeedbackKinds() {
       width="fill"
       height="auto"
       title="Three kinds of feedback on the same experience"
-      caption="A 5 by 5 grid world: start S bottom left, goal G top right, a wall across the second row and one block below it, reward 1 on reaching the goal and 0 for every other step. A random walk generates one stream of transitions, restarting from S at the goal or after 200 steps. Three learners read the same stream. The supervised learner is told the optimal action in each state it visits and keeps the most frequent label. The bandit learner is Q-learning with discount 0: it learns only from the reward of each step. The reinforcement learner is Q-learning with discount γ: it also bootstraps from the value of the next state. Top: the share of the 20 open cells (goal excluded) whose unique greedy action is optimal. Bottom: each learner's greedy arrows at the chosen point; a cell without an arrow has no label yet or tied action values. Drag the vertical line to choose the point. Set γ to 0 to turn the reinforcement learner into the bandit learner."
+      caption="A 5 by 5 grid world: start S bottom left, goal G top right, a wall across the second row and one block below it, reward 1 on reaching the goal and 0 for every other step. A random walk generates one stream of transitions, restarting from S at the goal or after 200 steps. Three learners read the same stream. The supervised learner is told the optimal action in each state it visits and keeps the most frequent label. The bandit learner is Q-learning with discount 0: it learns only from the reward of each step. The reinforcement learner is Q-learning with discount $\gamma$: it also bootstraps from the value of the next state. Top: the share of the 20 open cells (goal excluded) whose unique greedy action is optimal. Bottom: each learner's greedy arrows at the chosen point; a cell without an arrow has no label yet or tied action values. Drag the vertical line to choose the point. Set $\gamma$ to 0 to turn the reinforcement learner into the bandit learner."
       controls={
         <>
           <NumberField
@@ -97,7 +97,7 @@ export function FeedbackKinds() {
             ladder={[1000, 3000, 10000]}
           />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -106,7 +106,7 @@ export function FeedbackKinds() {
             ladder={[0.1, 0.5, 1]}
           />
           <NumberField
-            label="discount γ (reinforcement learner)"
+            label="discount $\gamma$ (reinforcement learner)"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0}

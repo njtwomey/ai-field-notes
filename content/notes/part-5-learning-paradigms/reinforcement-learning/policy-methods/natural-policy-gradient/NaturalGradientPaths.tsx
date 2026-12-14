@@ -69,8 +69,8 @@ export function NaturalGradientPaths() {
           figure: fig,
           aspect: 'equal',
           legend: false,
-          x: { label: 'θ₁ (logit of arm 1)', limits: [-LIM, LIM] },
-          y: { label: 'θ₂ (logit of arm 2)', limits: [-LIM, LIM] },
+          x: { label: '$\\theta_1$ (logit of arm 1)', limits: [-LIM, LIM] },
+          y: { label: '$\\theta_2$ (logit of arm 2)', limits: [-LIM, LIM] },
         },
       ),
     [reward, paths, start, t],
@@ -87,7 +87,7 @@ export function NaturalGradientPaths() {
         {
           figure: fig,
           x: { label: 'step', limits: [0, steps] },
-          y: { label: 'expected reward J', limits: [0, 1] },
+          y: { label: 'expected reward $J$', limits: [0, 1] },
         },
       ),
     [iterations, paths, steps, t],
@@ -100,11 +100,11 @@ export function NaturalGradientPaths() {
       width="fill"
       height="auto"
       title="Vanilla and natural gradient on a softmax bandit"
-      caption="Three arms pay 1, 0 and 0.5, and the policy is a softmax of the logits (θ₁, θ₂, 0). Left: contours of the expected reward over the logits, and the paths of plain gradient ascent (orange) and natural gradient ascent (blue) with the same step size. Drag the start. The natural gradient of this policy is the constant vector (r₁ − r₃, r₂ − r₃) = (0.5, −0.5), so its path is a straight line travelled at constant speed. The plain gradient is the natural one multiplied by the Fisher matrix, which shrinks to zero as the policy nears a deterministic one: started near arm 2, the plain gradient crawls along the plateau. Right: the expected reward after each step."
+      caption="Three arms pay 1, 0 and 0.5, and the policy is a softmax of the logits $(\theta_1, \theta_2, 0)$. Left: contours of the expected reward over the logits, and the paths of plain gradient ascent (orange) and natural gradient ascent (blue) with the same step size. Drag the start. The natural gradient of this policy is the constant vector $(r_1 - r_3, r_2 - r_3) = (0.5, -0.5)$, so its path is a straight line travelled at constant speed. The plain gradient is the natural one multiplied by the Fisher matrix, which shrinks to zero as the policy nears a deterministic one: started near arm 2, the plain gradient crawls along the plateau. Right: the expected reward after each step."
       controls={
         <>
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.05}
@@ -124,9 +124,9 @@ export function NaturalGradientPaths() {
         </>
       }
       readouts={[
-        { label: 'π at the start', value: p0.map((v) => formatNumber(v)).join(', ') },
-        { label: 'J after the last step, vanilla', value: formatNumber(last(paths.vanilla.reward)) },
-        { label: 'J after the last step, natural', value: formatNumber(last(paths.natural.reward)) },
+        { label: '$\\pi$ at the start', value: p0.map((v) => formatNumber(v)).join(', ') },
+        { label: '$J$ after the last step, vanilla', value: formatNumber(last(paths.vanilla.reward)) },
+        { label: '$J$ after the last step, natural', value: formatNumber(last(paths.natural.reward)) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

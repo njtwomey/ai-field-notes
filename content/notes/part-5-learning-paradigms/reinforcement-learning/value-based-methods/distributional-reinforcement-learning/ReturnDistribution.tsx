@@ -104,7 +104,7 @@ export function ReturnDistribution() {
             ? [
                 points([
                   {
-                    name: 'ledge quantiles at levels (2i − 1) / 2N',
+                    name: 'ledge quantiles at levels $(2i - 1)/2N$',
                     x: [...learnt.ledge.values].sort((a, b) => a - b),
                     y: levels.slice(0, learnt.ledge.values.length),
                     colour: t.tab0,
@@ -142,7 +142,7 @@ export function ReturnDistribution() {
       width="fill"
       height="auto"
       title="Learning return distributions on the ledge walk"
-      caption={`From the start, the ledge reaches the goal in 3 steps and the detour in 7. Every step pays −1 and reaching the goal pays 10, so the detour always returns 3 and a safe ledge walk returns 7. Each ledge step slips with probability p, which ends the walk with reward −10, so the ledge returns −10, −11 or −12 when it slips. Episodes pick the ledge or the detour at random and the learner updates the return distribution of every state-action pair from each transition, bootstrapping from the next pair's distribution. The plot shows cumulative distribution functions of the return from the start, learnt (solid) against exact (dashed), for the ledge (blue) and the detour (orange); the ink diamonds are the exact means. Quantile TD moves N quantiles, the dots at heights (2i − 1)/2N, towards the matching quantiles of the targets. Categorical TD keeps probabilities on N evenly spaced atoms from ${V_MIN} to ${V_MAX} and projects each target onto them, which smears point masses that fall between atoms. At p = 0.07 the ledge has the higher mean although one walk in five along it ends in a fall; at p above about 0.08 the detour has the higher mean. Use the player to watch the distributions form.`}
+      caption={`From the start, the ledge reaches the goal in 3 steps and the detour in 7. Every step pays −1 and reaching the goal pays 10, so the detour always returns 3 and a safe ledge walk returns 7. Each ledge step slips with probability $p$, which ends the walk with reward −10, so the ledge returns −10, −11 or −12 when it slips. Episodes pick the ledge or the detour at random and the learner updates the return distribution of every state-action pair from each transition, bootstrapping from the next pair's distribution. The plot shows cumulative distribution functions of the return from the start, learnt (solid) against exact (dashed), for the ledge (blue) and the detour (orange); the ink diamonds are the exact means. Quantile TD moves $N$ quantiles, drawn for the ledge as dots at heights $(2i - 1)/2N$, towards the matching quantiles of the targets. Categorical TD keeps probabilities on $N$ evenly spaced atoms from ${V_MIN} to ${V_MAX} and projects each target onto them, which smears point masses that fall between atoms. At $p = 0.07$ the ledge has the higher mean although one walk in five along it ends in a fall; at $p$ above about 0.08 the detour has the higher mean. Use the player to watch the distributions form.`}
       controls={
         <>
           <Choice
@@ -153,7 +153,7 @@ export function ReturnDistribution() {
             width="auto"
           />
           <NumberField
-            label={representation === 'quantile' ? 'quantiles N' : 'atoms N'}
+            label={representation === 'quantile' ? 'quantiles $N$' : 'atoms $N$'}
             value={size}
             onChange={(v) => set({ size: v })}
             min={2}
@@ -163,7 +163,7 @@ export function ReturnDistribution() {
             ladder={representation === 'quantile' ? [10, 20, 50] : [11, 26, 51]}
           />
           <NumberField
-            label="slip probability p"
+            label="slip probability $p$"
             value={slip}
             onChange={(v) => set({ slip: v })}
             min={0}
@@ -172,7 +172,7 @@ export function ReturnDistribution() {
             ladder={[0.03, 0.07, 0.15]}
           />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.005}

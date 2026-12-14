@@ -136,11 +136,11 @@ export function MonotonicFit() {
   const payoffOf = (a: readonly [number, number]) => r[a[0]]?.[a[1]] ?? 0
 
   const buildPayoff = useCallback(
-    (fig: Figure) => tableChart(fig, 'payoff R', r, range, ramp, best, best, t.fg),
+    (fig: Figure) => tableChart(fig, 'payoff $R$', r, range, ramp, best, best, t.fg),
     [r, range, ramp, best, t],
   )
   const buildVdn = useCallback(
-    (fig: Figure) => tableChart(fig, 'VDN: u₁ + u₂', fits.vdn.q, range, ramp, fits.vdn.greedy, best, t.fg),
+    (fig: Figure) => tableChart(fig, 'VDN: $u_1 + u_2$', fits.vdn.q, range, ramp, fits.vdn.greedy, best, t.fg),
     [fits, range, ramp, best, t],
   )
   const buildMono = useCallback(
@@ -153,7 +153,7 @@ export function MonotonicFit() {
       width="fill"
       height="auto"
       title="What a factored joint value can represent"
-      caption={`Two agents each choose A, B or C and share the payoff R. Value decomposition learns a joint value from which each agent can pick its action alone. VDN's joint value is a sum u₁(a₁) + u₂(a₂); the middle table is the sum that best fits R in weighted least squares (omai lstsq). QMIX's joint value is a monotonic function of the per-agent utilities; on one state that is any table whose entries increase along some ranking of each agent's actions, and the right table is the best such fit over every pair of rankings (omai isotonicRegression2d). The outlined cell is the best joint action; the diamond marks each table's greedy joint action, the one the agents would play. In the climbing game miscoordination next to the optimum (A, A) costs k, and for strongly negative k both fits steer away from it: at k = −30 both play (C, C), which pays 5 against the optimum's 11. The weight multiplies the squared error on every joint action except the best one. Small weights make the fit match the optimum first, as weighted QMIX does, and recover (A, A): at k = −30 below about 0.5 for the monotonic fit and about 0.1 for VDN. The monotone game's payoffs already increase along both agents' rankings, so the monotonic fit is exact.`}
+      caption={`Two agents each choose A, B or C and share the payoff $R$. Value decomposition learns a joint value from which each agent can pick its action alone. VDN's joint value is a sum $u_1(a_1) + u_2(a_2)$; the middle table is the sum that best fits $R$ in weighted least squares (omai lstsq). QMIX's joint value is a monotonic function of the per-agent utilities; on one state that is any table whose entries increase along some ranking of each agent's actions, and the right table is the best such fit over every pair of rankings (omai isotonicRegression2d). The outlined cell is the best joint action; the diamond marks each table's greedy joint action, the one the agents would play. In the climbing game miscoordination next to the optimum (A, A) costs $k$, and for strongly negative $k$ both fits steer away from it: at $k = -30$ both play (C, C), which pays 5 against the optimum's 11. The weight multiplies the squared error on every joint action except the best one. Small weights make the fit match the optimum first, as weighted QMIX does, and recover (A, A): at $k = -30$ below about 0.5 for the monotonic fit and about 0.1 for VDN. The monotone game's payoffs already increase along both agents' rankings, so the monotonic fit is exact.`}
       controls={
         <>
           <Select
@@ -163,7 +163,7 @@ export function MonotonicFit() {
             onChange={(v) => set({ game: v, penalty: DEFAULT_PENALTY[v] })}
           />
           <NumberField
-            label="miscoordination penalty k"
+            label="miscoordination penalty $k$"
             value={penalty}
             onChange={(v) => set({ penalty: v })}
             min={-200}

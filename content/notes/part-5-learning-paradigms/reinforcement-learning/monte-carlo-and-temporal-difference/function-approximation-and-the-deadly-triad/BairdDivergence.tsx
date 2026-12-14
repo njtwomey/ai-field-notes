@@ -39,7 +39,7 @@ export function BairdDivergence() {
         [
           lines(
             shown.weights.map((w, j) => ({
-              name: j < 6 ? `w${j + 1} (upper states)` : j === 6 ? 'w7 (lower state)' : 'w8 (shared)',
+              name: j < 6 ? `$w_${j + 1}$ (upper states)` : j === 6 ? '$w_7$ (lower state)' : '$w_8$ (shared)',
               x: shown.steps,
               y: w,
               colour: j < 6 ? t.tab0 : j === 6 ? t.tab1 : t.tab2,
@@ -69,7 +69,7 @@ export function BairdDivergence() {
         {
           figure: fig,
           x: { label: 'step', limits: [0, steps] },
-          y: { label: '√VE (all true values are 0)', scale: 'log' },
+          y: { label: '$\\sqrt{\\mathrm{VE}}$ (all true values are 0)', scale: 'log' },
         },
       ),
     [runs, steps, method, slot],
@@ -81,7 +81,7 @@ export function BairdDivergence() {
       width="fill"
       height="auto"
       title="Baird's counterexample"
-      caption={`Seven states, every reward 0, discount 0.99, so every true value is 0. Each upper state has value 2wᵢ + w8 and the lower state w7 + 2w8, starting from w = (1, 1, 1, 1, 1, 1, 10, 1). The behaviour policy takes the dashed action (to a random upper state) with probability 6/7 and the solid action (to the lower state) with probability 1/7, so it visits the seven states equally often. The target policy always takes the solid action. Top: the weights of the chosen method. Bottom: the root-mean-squared value error of all three methods on the same transitions, on a log scale. Off-policy semi-gradient TD diverges for every positive step size. The same learner on its own behaviour data (on-policy) converges towards 0. The gradient-TD method TDC (second step size 0.05) stays bounded off-policy: within a few hundred steps it reaches values that are almost equal across states, about 1.9, and then barely moves, because a constant value function c has a Bellman error of only (1 − γ)c = 0.01c, so the gradient towards 0 is tiny.`}
+      caption={`Seven states, every reward 0, discount 0.99, so every true value is 0. Each upper state $i$ has value $2w_i + w_8$ and the lower state $w_7 + 2w_8$, starting from $w = (1, 1, 1, 1, 1, 1, 10, 1)$. The behaviour policy moves to a random upper state with probability 6/7 and to the lower state with probability 1/7, so it visits the seven states equally often. The target policy always moves to the lower state. Top: the weights of the chosen method. Bottom: the root-mean-squared value error of all three methods on the same transitions, on a log scale. Off-policy semi-gradient TD diverges for every positive step size. The same learner on its own behaviour data (on-policy) converges towards 0. The gradient-TD method TDC (second step size 0.05) stays bounded off-policy: within a few hundred steps it reaches values that are almost equal across states, about 1.9, and then barely moves, because a constant value function $c$ has a Bellman error of only $(1 - \\gamma)c = 0.01c$, so the gradient towards 0 is tiny.`}
       controls={
         <>
           <Choice
@@ -92,7 +92,7 @@ export function BairdDivergence() {
             width="auto"
           />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.001}
@@ -122,10 +122,10 @@ export function BairdDivergence() {
         </>
       }
       readouts={[
-        { label: '√VE at the start', value: formatNumber(runs['off-policy'].error[0]) },
-        { label: '√VE, off-policy TD', value: formatNumber(last('off-policy')) },
-        { label: '√VE, on-policy TD', value: formatNumber(last('on-policy')) },
-        { label: '√VE, TDC', value: formatNumber(last('tdc')) },
+        { label: '$\\sqrt{\\mathrm{VE}}$ at the start', value: formatNumber(runs['off-policy'].error[0]) },
+        { label: '$\\sqrt{\\mathrm{VE}}$, off-policy TD', value: formatNumber(last('off-policy')) },
+        { label: '$\\sqrt{\\mathrm{VE}}$, on-policy TD', value: formatNumber(last('on-policy')) },
+        { label: '$\\sqrt{\\mathrm{VE}}$, TDC', value: formatNumber(last('tdc')) },
       ]}
     >
       <ResponsiveChart aspect={720 / 260} narrowAspect={1.3} build={buildWeights} />

@@ -121,11 +121,11 @@ export function TwoLevelMaze() {
       width="fill"
       height="auto"
       title="A subgoal hierarchy on a nine-room maze"
-      caption={`Every episode starts at S; reaching G pays 1 and ends it, every other move pays 0, and an episode is cut off after ${MAX_STEPS} steps (γ = ${GAMMA}, ε-greedy with ε = ${EPSILON} at both levels). The high level chooses a subgoal (grey dots: the doorways, the room centres and G) and learns its values by SMDP Q-learning; it chooses again after k steps or when the subgoal is reached. Pretrained skills drive to any subgoal along a shortest route; learnt skills are a goal-conditioned Q-table trained at the same time on the reward −1 per step until the subgoal, with every move updating every subgoal's row. Left: steps per training episode, averaged over ${runs} runs and over blocks of ${BLOCK} episodes. Right: the greedy rollout from S after the first run's training, with the subgoals it chose (diamonds). Flat Q-learning almost never reaches G within the cut-off, so it has no reward to learn from. With k = 1 the high level chooses every step; with pretrained skills it is then a flat learner over twenty actions and fails like one, while learnt skills still explore, because their values start optimistic.`}
+      caption={`Every episode starts at S; reaching G pays 1 and ends it, every other move pays 0, and an episode is cut off after ${MAX_STEPS} steps ($\\gamma = ${GAMMA}$, $\\varepsilon$-greedy with $\\varepsilon = ${EPSILON}$ at both levels). The high level chooses a subgoal (grey dots: the doorways, the room centres and G) and learns its values by SMDP Q-learning; it chooses again after $k$ steps or when the subgoal is reached. Pretrained skills drive to any subgoal along a shortest route; learnt skills are a goal-conditioned Q-table trained at the same time on the reward −1 per step until the subgoal, with every move updating every subgoal's row. Left: steps per training episode, averaged over ${runs} runs and over blocks of ${BLOCK} episodes. Right: the greedy rollout from S after the first run's training, with the subgoals it chose (diamonds). Flat Q-learning almost never reaches G within the cut-off, so it has no reward to learn from. With $k = 1$ the high level chooses every step; with pretrained skills it is then a flat learner over twenty actions and fails like one, while learnt skills still explore, because their values start optimistic.`}
       controls={
         <>
           <NumberField
-            label="subgoal horizon k"
+            label="subgoal horizon $k$"
             value={horizon}
             onChange={(v) => set({ horizon: v })}
             min={1}

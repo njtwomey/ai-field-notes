@@ -79,16 +79,16 @@ export function MistakeCount() {
               dash: 'dashed',
               width: 1.5,
             },
-            { name: 'best expert m', x: xs, y: vote.bestLoss, colour: tokens.fg, width: 2 },
+            { name: 'best expert $m$', x: xs, y: vote.bestLoss, colour: tokens.fg, width: 2 },
             {
-              name: 'weighted majority M',
+              name: 'weighted majority $M$',
               x: xs,
               y: vote.learnerLoss,
               colour: ruleColour(tokens, 'majority'),
               width: 2,
             },
             {
-              name: 'randomised, expected E[M]',
+              name: 'randomised, expected $\\mathbb{E}[M]$',
               x: xs,
               y: random.learnerLoss,
               colour: ruleColour(tokens, 'hedge'),
@@ -98,7 +98,7 @@ export function MistakeCount() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [1, rounds] },
+          x: { label: 'round $t$', limits: [1, rounds] },
           y: { label: 'mistakes so far', limits: range },
         },
       ),
@@ -111,12 +111,12 @@ export function MistakeCount() {
       width="fill"
       height="auto"
       title="Weighted majority against the best expert"
-      caption="Cumulative mistakes of weighted majority (the weighted vote), of randomised weighted majority (its expected mistakes, the sum of the weight on wrong experts), and of the best expert so far, with each algorithm's bound (dashed) evaluated at the best expert's count. Independent experts: fair-coin outcomes, and N experts wrong independently, the first at the chosen rate and the others at rates rising evenly to 0.5. Their errors rarely coincide, so the vote stays close to the best expert, can beat it with many experts (N = 64 at rate 0.2 and seed 1: 165 mistakes against 174), and both bounds are loose. Adversary: two experts always disagree and each outcome is set against the vote, so the vote errs every round while the better expert errs half the time; the randomised learner's expected mistakes approach the best expert's as β → 1."
+      caption="Cumulative mistakes of weighted majority (the weighted vote), of randomised weighted majority (its expected mistakes, the sum of the weight on wrong experts), and of the best expert so far, with each algorithm's bound (dashed) evaluated at the best expert's count. Independent experts: fair-coin outcomes, and N experts wrong independently, the first at the chosen rate and the others at rates rising evenly to 0.5. Their errors rarely coincide, so the vote stays close to the best expert, can beat it with many experts ($N = 64$ at rate 0.2 and seed 1: 165 mistakes against 174), and both bounds are loose. Adversary: two experts always disagree and each outcome is set against the vote, so the vote errs every round while the better expert errs half the time; the randomised learner's expected mistakes approach the best expert's as $\beta \to 1$."
       controls={
         <>
           <Choice label="sequence" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
           <NumberField
-            label="penalty β"
+            label="penalty $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0.01}
@@ -127,7 +127,7 @@ export function MistakeCount() {
           {scenario === 'independent' && (
             <>
               <NumberField
-                label="experts N"
+                label="experts $N$"
                 value={values.experts}
                 onChange={(v) => set({ experts: v })}
                 min={2}
@@ -156,7 +156,7 @@ export function MistakeCount() {
             </>
           )}
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={20}
@@ -168,11 +168,11 @@ export function MistakeCount() {
         </>
       }
       readouts={[
-        { label: 'M', value: formatNumber(vote.learnerLoss[last] ?? 0) },
-        { label: 'E[M]', value: formatNumber(random.learnerLoss[last] ?? 0) },
-        { label: 'm', value: formatNumber(vote.bestLoss[last] ?? 0) },
-        { label: 'bound on M', value: formatNumber(voteBound[last] ?? 0) },
-        { label: 'bound on E[M]', value: formatNumber(randomBound[last] ?? 0) },
+        { label: '$M$', value: formatNumber(vote.learnerLoss[last] ?? 0) },
+        { label: '$\\mathbb{E}[M]$', value: formatNumber(random.learnerLoss[last] ?? 0) },
+        { label: '$m$', value: formatNumber(vote.bestLoss[last] ?? 0) },
+        { label: 'bound on $M$', value: formatNumber(voteBound[last] ?? 0) },
+        { label: 'bound on $\\mathbb{E}[M]$', value: formatNumber(randomBound[last] ?? 0) },
       ]}
     >
       <ResponsiveChart aspect={720 / 280} narrowAspect={350 / 280} narrowBelow={560} build={build} />

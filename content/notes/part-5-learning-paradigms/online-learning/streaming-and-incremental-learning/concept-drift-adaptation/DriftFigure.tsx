@@ -131,17 +131,22 @@ export function DriftFigure() {
             { name: 'true slope', x: ROUNDS, y: stream.truth, colour: tokens.fg, dash: 'dashed' },
             { name: 'no forgetting', x: ROUNDS, y: none.w, colour: slotColour(tokens, SLOTS.none) },
             {
-              name: `forgetting λ = ${values.lambda}`,
+              name: `forgetting $\\lambda = ${values.lambda}$`,
               x: ROUNDS,
               y: forget.w,
               colour: slotColour(tokens, SLOTS.forget),
             },
-            { name: `window W = ${values.width}`, x: ROUNDS, y: windowed.w, colour: slotColour(tokens, SLOTS.window) },
+            {
+              name: `window $W = ${values.width}$`,
+              x: ROUNDS,
+              y: windowed.w,
+              colour: slotColour(tokens, SLOTS.window),
+            },
           ]),
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [0, T] },
+          x: { label: 'round $t$', limits: [0, T] },
           y: { label: 'slope estimate', limits: [-1.6, 1.6] },
         },
       ),
@@ -156,7 +161,7 @@ export function DriftFigure() {
             { name: 'forgetting', x: ROUNDS, y: errors.forget, colour: slotColour(tokens, SLOTS.forget) },
             { name: 'window', x: ROUNDS, y: errors.windowed, colour: slotColour(tokens, SLOTS.window) },
             {
-              name: 'noise floor σ²',
+              name: 'noise floor $\\sigma^2$',
               x: [1, T],
               y: [NOISE ** 2, NOISE ** 2],
               colour: tokens.muted,
@@ -166,7 +171,7 @@ export function DriftFigure() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [0, T] },
+          x: { label: 'round $t$', limits: [0, T] },
           y: { label: 'squared error (moving average)', limits: errorRange },
         },
       ),
@@ -178,12 +183,12 @@ export function DriftFigure() {
       width="fill"
       height="auto"
       title="Learning a slope that drifts"
-      caption="Each example is y = w*·x + noise, with x standard normal and noise standard deviation 0.5; the learner predicts before it sees y. The true slope w* flips from 1 to −1 abruptly, gradually (examples from the new concept become more frequent), incrementally (w* slides), or recurrently (every 250 rounds). Left: each learner's slope estimate. Right: squared prediction error, averaged over the last 50 rounds. Without forgetting the learner averages both concepts and settles near 0. A forgetting factor λ keeps about 1/(1−λ) examples, a window W keeps exactly W; short memories recover fast but are noisier on stationary stretches."
+      caption="Each example is $y = w^* x$ + noise, with $x$ standard normal and noise standard deviation 0.5; the learner predicts before it sees $y$. The true slope $w^*$ flips from 1 to −1 abruptly, gradually (examples from the new concept become more frequent), incrementally ($w^*$ slides), or recurrently (every 250 rounds). Left: each learner's slope estimate. Right: squared prediction error, averaged over the last 50 rounds. Without forgetting the learner averages both concepts and settles near 0. A forgetting factor $\lambda$ keeps about $1/(1-\lambda)$ examples, a window $W$ keeps exactly $W$; short memories recover fast but are noisier on stationary stretches."
       controls={
         <>
           <Select label="drift" value={values.drift} options={DRIFTS} onChange={(v) => set({ drift: v })} />
           <NumberField
-            label="forgetting factor λ"
+            label="forgetting factor $\lambda$"
             value={values.lambda}
             onChange={(v) => set({ lambda: v })}
             min={0.8}
@@ -192,7 +197,7 @@ export function DriftFigure() {
             format={(v) => v.toFixed(3)}
           />
           <NumberField
-            label="window W"
+            label="window $W$"
             value={values.width}
             onChange={(v) => set({ width: v })}
             min={5}
@@ -215,7 +220,7 @@ export function DriftFigure() {
         { label: 'mean squared error: no forgetting', value: formatNumber(mean(none.err)) },
         { label: 'forgetting', value: formatNumber(mean(forget.err)) },
         { label: 'window', value: formatNumber(mean(windowed.err)) },
-        { label: 'effective memory 1/(1−λ)', value: formatNumber(1 / (1 - values.lambda)) },
+        { label: 'effective memory $1/(1-\\lambda)$', value: formatNumber(1 / (1 - values.lambda)) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2">

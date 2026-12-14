@@ -34,7 +34,7 @@ export function DynaDiagram() {
       height="auto"
       exportFormats={[]}
       title="Dyna"
-      caption="Each real transition is used twice: once for a Q-learning update, and once to update the model. The model then generates n simulated transitions, each given the same Q-learning update. Acting, learning and planning all improve the same value function."
+      caption="Each real transition is used twice: once for a Q-learning update, and once to update the model. The model then generates $n$ simulated transitions, each given the same Q-learning update. Acting, learning and planning all improve the same value function."
     >
       <Diagram
         spec={spec}

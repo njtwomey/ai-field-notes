@@ -63,7 +63,7 @@ export function ImaginedRollouts() {
                   width: 1,
                 })),
                 {
-                  name: 'horizon H',
+                  name: 'horizon $H$',
                   x: [horizon * DT, horizon * DT],
                   y: range,
                   colour: t.muted,
@@ -77,7 +77,7 @@ export function ImaginedRollouts() {
           figure: fig,
           title: 'one held-out rollout under random torques',
           x: { label: 'time (s)', limits: [0, MAX_HORIZON * DT] },
-          y: { label: 'angle θ (rad)', limits: range },
+          y: { label: 'angle $\\theta$ (rad)', limits: range },
         },
       ),
     [result, time, horizon, range, colours, t],
@@ -102,8 +102,8 @@ export function ImaginedRollouts() {
         {
           figure: fig,
           title: 'mean angle error over held-out rollouts',
-          x: { label: 'imagined steps k', limits: [1, MAX_HORIZON] },
-          y: { label: '|θ̂ − θ| (rad)', scale: 'log', limits: [1e-4, 4] },
+          x: { label: 'imagined steps $k$', limits: [1, MAX_HORIZON] },
+          y: { label: '$|\\hat{\\theta} - \\theta|$ (rad)', scale: 'log', limits: [1e-4, 4] },
         },
       ),
     [result, colours],
@@ -123,7 +123,7 @@ export function ImaginedRollouts() {
       width="fill"
       height="auto"
       title="Imagined rollouts of a learned pendulum model"
-      caption="A one-step dynamics model of the pendulum (gymnasium's Pendulum: angle θ, angular velocity ω, torque in [−2, 2], 0.05 s per step) is a tanh network with two hidden layers of 32 units. It maps (cos θ, sin θ, ω, torque) to the change in (θ, ω) and is fitted with Adam to transitions collected under random torques from random starts. Each ensemble member has its own initialisation and minibatch order. Each model is then rolled out on its own predictions from 12 held-out starts under held-out random torques, as an agent imagines. Left: one such rollout, the true angle and each model's imagined angle. Right: the mean absolute angle error against the number of imagined steps, on a log scale. The one-step error is small; it compounds with every step, and the members disagree more the further they imagine. Drag the vertical line on the right to set the imagination horizon H; Dreamer imagines 15 steps ahead."
+      caption="A one-step dynamics model of the pendulum (gymnasium's Pendulum: angle $\theta$, angular velocity $\omega$, torque in [−2, 2], 0.05 s per step) is a tanh network with two hidden layers of 32 units. It maps $(\cos\theta, \sin\theta, \omega)$ and the torque to the change in $(\theta, \omega)$ and is fitted with Adam to transitions collected under random torques from random starts. Each ensemble member has its own initialisation and minibatch order. Each model is then rolled out on its own predictions from 12 held-out starts under held-out random torques, as an agent imagines. Left: one such rollout, the true angle and each model's imagined angle. Right: the mean absolute angle error against the number of imagined steps, on a log scale. The one-step error is small; it compounds with every step, and the members disagree more the further they imagine. Drag the vertical line on the right to set the imagination horizon $H$; Dreamer imagines 15 steps ahead."
       controls={
         <>
           <NumberField
@@ -161,7 +161,7 @@ export function ImaginedRollouts() {
       readouts={[
         { label: 'status', value: status },
         { label: 'mean angle error after 1 step', value: errAt(1) },
-        { label: `mean angle error after H = ${horizon} steps`, value: errAt(horizon) },
+        { label: `mean angle error after $H = ${horizon}$ steps`, value: errAt(horizon) },
         { label: `mean angle error after ${MAX_HORIZON} steps`, value: errAt(MAX_HORIZON) },
         {
           label: 'final one-step training loss',
@@ -182,7 +182,7 @@ export function ImaginedRollouts() {
               min={1}
               max={MAX_HORIZON}
               step={1}
-              label="imagination horizon H"
+              label="imagination horizon $H$"
             />
           }
         />

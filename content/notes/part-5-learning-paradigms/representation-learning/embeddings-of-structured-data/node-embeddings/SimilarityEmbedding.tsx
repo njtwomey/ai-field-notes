@@ -32,7 +32,7 @@ const LABELLED = [0, 1].flatMap((f) => ORDER.filter((i) => G.community[i] === f)
 const FACTIONS = ["Mr. Hi's faction", "officer's faction"]
 
 const SIMILARITIES: { value: Similarity; label: string }[] = [
-  { value: 'first', label: 'first order: adjacency A' },
+  { value: 'first', label: 'first order: adjacency $A$' },
   { value: 'second', label: 'second order: shared neighbours' },
   { value: 'walk', label: 'random-walk co-occurrence' },
 ]
@@ -98,8 +98,8 @@ export function SimilarityEmbedding() {
           figure: fig,
           title: 'embedding, coordinates 1 and 2',
           aspect: 'equal',
-          x: { label: 'z₁' },
-          y: { label: 'z₂' },
+          x: { label: '$z_1$' },
+          y: { label: '$z_2$' },
         },
       )
     },
@@ -121,25 +121,28 @@ export function SimilarityEmbedding() {
       ),
     [ramp, top],
   )
-  const buildTarget = useMemo(() => matrixPanel(s, 'similarity S', false), [matrixPanel, s])
-  const buildFit = useMemo(() => matrixPanel(r, `decoder Z Zᵀ, d = ${dimension}`, true), [matrixPanel, r, dimension])
+  const buildTarget = useMemo(() => matrixPanel(s, 'similarity $S$', false), [matrixPanel, s])
+  const buildFit = useMemo(
+    () => matrixPanel(r, `decoder $ZZ^\\top$, $d = ${dimension}$`, true),
+    [matrixPanel, r, dimension],
+  )
 
   return (
     <FigureFrame
       width="fill"
       height="auto"
       title="Choose a similarity, then factorise it"
-      caption={`Zachary's karate club (34 members, 78 friendships), embedded so that dot products of the vectors reproduce a chosen similarity. Left: the first two coordinates of every member's vector, coloured by the faction the member joined after the club split; grey lines are friendships and ink diamonds are the six members whose faction a linear probe is told. Middle: the similarity S, members sorted by faction. Right: the matrix of dot products Z Zᵀ of the d-dimensional embedding, the closest a dot product of d-dimensional vectors can get to S. Red is positive and blue negative. About two fifths of the adjacency matrix's squared spectrum lies in negative eigenvalues, which no dot product can represent, so its error stays above 0.6 at every d. The shared-neighbour similarity has no negative eigenvalues, and walk co-occurrence with a window of 3 or more has few; with either, two dimensions already separate the factions.`}
+      caption={`Zachary's karate club (34 members, 78 friendships), embedded so that dot products of the vectors reproduce a chosen similarity. Left: the first two coordinates of every member's vector, coloured by the faction the member joined after the club split; grey lines are friendships and ink diamonds are the six members whose faction a linear probe is told. Middle: the similarity $S$, members sorted by faction. Right: the matrix of dot products $ZZ^\\top$ of the $d$-dimensional embedding, the closest a dot product of $d$-dimensional vectors can get to $S$. Red is positive and blue negative. About two fifths of the adjacency matrix's squared spectrum lies in negative eigenvalues, which no dot product can represent, so its error stays above 0.6 at every $d$. The shared-neighbour similarity has no negative eigenvalues, and walk co-occurrence with a window of 3 or more has few; with either, two dimensions already separate the factions.`}
       controls={
         <>
           <Select
-            label="similarity S"
+            label="similarity $S$"
             value={similarity}
             options={SIMILARITIES}
             onChange={(v) => set({ similarity: v as Similarity })}
           />
           <NumberField
-            label="dimension d"
+            label="dimension $d$"
             value={dimension}
             onChange={(v) => set({ dimension: v })}
             min={2}
@@ -150,7 +153,7 @@ export function SimilarityEmbedding() {
           />
           {similarity === 'walk' && (
             <NumberField
-              label="walk window T"
+              label="walk window $T$"
               value={walkWindow}
               onChange={(v) => set({ window: v })}
               min={1}
@@ -162,7 +165,7 @@ export function SimilarityEmbedding() {
         </>
       }
       readouts={[
-        { label: 'relative error ‖S − Z Zᵀ‖ / ‖S‖', value: formatNumber(error) },
+        { label: 'relative error $\\|S - ZZ^\\top\\| / \\|S\\|$', value: formatNumber(error) },
         { label: "share of S's squared spectrum in negative eigenvalues", value: formatNumber(negativeShare) },
         { label: 'probe accuracy on the other 28 members', value: formatNumber(probe) },
       ]}

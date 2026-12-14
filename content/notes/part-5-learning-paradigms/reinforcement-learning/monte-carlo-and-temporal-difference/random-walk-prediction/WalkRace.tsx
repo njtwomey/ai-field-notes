@@ -27,7 +27,10 @@ export function WalkRace() {
   const { values, set } = useParams({ alpha: 0.1, n: 4, lambda: 0.8, mcAlpha: 0.02, runs: 20, episodes: 100, seed: 1 })
   const { alpha, n, lambda, mcAlpha, runs, episodes, seed } = values
 
-  const names = useMemo(() => ['TD(0)', `${n}-step TD`, `true online TD(λ = ${lambda})`, 'Monte Carlo'], [n, lambda])
+  const names = useMemo(
+    () => ['TD(0)', `$${n}$-step TD`, `true online TD($\\lambda = ${lambda}$)`, 'Monte Carlo'],
+    [n, lambda],
+  )
   const colours = useMemo(() => [t.tab0, t.tab1, t.tab2, t.tab3], [t])
   const stages = useMemo(() => {
     const input: RaceInput = {
@@ -123,11 +126,11 @@ export function WalkRace() {
       width="fill"
       height="auto"
       title="Four prediction methods on one random walk"
-      caption={`The 19-state random walk starts in the middle, moves left or right with probability ½ and ends with reward −1 off the left end or +1 off the right end; the true values rise in steps of 0.1 from −0.9 to 0.9 (dashed). All four methods start from 0 and learn from the same episodes. Top: the root-mean-squared error over the 19 states after each episode, averaged over the runs. Bottom: the estimates of the first run after the episode marked by the playhead; drag it or use the player. The TD methods share the step size α; Monte Carlo has its own, since its targets are noisier. Computed in your browser.${status}`}
+      caption={`The 19-state random walk starts in the middle, moves left or right with probability ½ and ends with reward −1 off the left end or +1 off the right end; the true values rise in steps of 0.1 from −0.9 to 0.9 (dashed). All four methods start from 0 and learn from the same episodes. Top: the root-mean-squared error over the 19 states after each episode, averaged over the runs. Bottom: the estimates of the first run after the episode marked by the playhead; drag it or use the player. The TD methods share the step size $\\alpha$; Monte Carlo has its own, since its targets are noisier. Computed in your browser.${status}`}
       controls={
         <>
           <NumberField
-            label="step size α (TD methods)"
+            label="step size $\alpha$ (TD methods)"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -136,7 +139,7 @@ export function WalkRace() {
             ladder={[0.05, 0.1, 0.2, 0.4]}
           />
           <NumberField
-            label="n"
+            label="$n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -145,9 +148,16 @@ export function WalkRace() {
             integer
             ladder={[2, 4, 8, 16]}
           />
-          <NumberField label="λ" value={lambda} onChange={(v) => set({ lambda: v })} min={0} max={1} step={0.05} />
           <NumberField
-            label="step size α (Monte Carlo)"
+            label="$\lambda$"
+            value={lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+          <NumberField
+            label="step size $\alpha$ (Monte Carlo)"
             value={mcAlpha}
             onChange={(v) => set({ mcAlpha: v })}
             min={0.005}

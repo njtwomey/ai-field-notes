@@ -110,7 +110,7 @@ export function CorridorSurrogate() {
           label: 'bound maximum $p$ ($C$)',
           value: `${formatNumber(study.boundStep)} (C = ${formatNumber(study.penalty)})`,
         },
-        { label: 'best p, true change', value: `${formatNumber(study.best)}, ${formatNumber(study.bestChange)}` },
+        { label: 'best $p$, true change', value: `${formatNumber(study.best)}, ${formatNumber(study.bestChange)}` },
       ]}
     >
       <ResponsiveChart

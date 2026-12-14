@@ -108,7 +108,7 @@ export function TensorSlices() {
       width="fill"
       height="auto"
       title="Slices of the triple tensor, reconstructed"
-      caption={`Ten people and three relations: 9 parentOf triples, and 6 marriedTo and 6 siblingOf triples stored in both directions. Each relation is a 10 × 10 slice of the triple tensor, rows the head and columns the tail. Left: the known triples. Middle and right: the probability σ(f(h, r, t)) that DistMult and ComplEx assign to every pair after training on all 21 triples, in the worker, with the same dimension, steps and negatives. DistMult's score is unchanged when head and tail swap, so every slice it predicts is a symmetric matrix: for parentOf it must give a child the same probability of being the parent as the parent of being the child. ComplEx conjugates the tail, so it fits the one-way parentOf slice and the two-way marriedTo and siblingOf slices alike.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Ten people and three relations: 9 parentOf triples, and 6 marriedTo and 6 siblingOf triples stored in both directions. Each relation is a 10 × 10 slice of the triple tensor, rows the head and columns the tail. Left: the known triples. Middle and right: the probability $\\sigma(f(h, r, t))$ that DistMult and ComplEx assign to every pair after training on all 21 triples, in the worker, with the same dimension, steps and negatives. DistMult's score is unchanged when head and tail swap, so every slice it predicts is a symmetric matrix: for parentOf it must give a child the same probability of being the parent as the parent of being the child. ComplEx conjugates the tail, so it fits the one-way parentOf slice and the two-way marriedTo and siblingOf slices alike.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <Select label="relation" value={relation} options={SHOWN} onChange={(v) => set({ relation: v })} />
@@ -154,8 +154,8 @@ export function TensorSlices() {
       readouts={[
         { label: 'slice error, DistMult', value: fmt(dm && sliceError(dm, TRUTH[relation])) },
         { label: 'slice error, ComplEx', value: fmt(cx && sliceError(cx, TRUTH[relation])) },
-        { label: 'largest |P(h, r, t) − P(t, r, h)|, DistMult', value: fmt(dm && asymmetry(dm)) },
-        { label: 'largest |P(h, r, t) − P(t, r, h)|, ComplEx', value: fmt(cx && asymmetry(cx)) },
+        { label: 'largest $|P(h, r, t) - P(t, r, h)|$, DistMult', value: fmt(dm && asymmetry(dm)) },
+        { label: 'largest $|P(h, r, t) - P(t, r, h)|$, ComplEx', value: fmt(cx && asymmetry(cx)) },
         { label: 'filtered MRR, DistMult', value: fmt(result?.distmult.mrr) },
         { label: 'filtered MRR, ComplEx', value: fmt(result?.complex.mrr) },
       ]}

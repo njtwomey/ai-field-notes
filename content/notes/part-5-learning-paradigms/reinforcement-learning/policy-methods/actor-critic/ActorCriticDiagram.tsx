@@ -56,7 +56,7 @@ export function ActorCriticDiagram() {
       height="auto"
       exportFormats={[]}
       title="One-step actor-critic"
-      caption="The actor chooses the action. The critic values states, and after each transition forms the TD error δ = R + γV(S′) − V(S). The same δ updates the critic (dashed) and serves as the actor's advantage estimate: actions followed by a positive δ become more likely."
+      caption="The actor chooses the action. The critic values states, and after each transition forms the TD error $\delta = R + \gamma V(S') - V(S)$. The same $\delta$ updates the critic (dashed) and serves as the actor's advantage estimate: actions followed by a positive $\delta$ become more likely."
     >
       <Diagram
         spec={spec}

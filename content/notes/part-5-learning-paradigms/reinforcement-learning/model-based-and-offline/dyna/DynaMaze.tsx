@@ -73,8 +73,8 @@ export function DynaMaze() {
                   dash: 'dashed',
                   width: 1.5,
                 },
-                { name: 'Q-learning (n = 0)', x: axis, y: result.qLearning, colour: t.tab0, width: 2 },
-                { name: `Dyna-Q (n = ${result.input.n})`, x: axis, y: result.dyna, colour: t.tab1, width: 2 },
+                { name: 'Q-learning ($n = 0$)', x: axis, y: result.qLearning, colour: t.tab0, width: 2 },
+                { name: `Dyna-Q ($n = ${result.input.n}$)`, x: axis, y: result.dyna, colour: t.tab1, width: 2 },
               ]),
             ]
           : [],
@@ -100,11 +100,11 @@ export function DynaMaze() {
       width="fill"
       height="auto"
       title="Dyna-Q on the Dyna maze"
-      caption="The maze of Sutton and Barto (Figure 8.2): 6 by 9 cells, start S on the left, goal G top right, reward 1 on reaching the goal and 0 for every other step, discount 0.95. Both agents act ε-greedily with ε = 0.1 and step size α = 0.1. Q-learning is Dyna-Q with n = 0. Dyna-Q makes n extra Q-learning updates after every real step, on state-action pairs drawn at random from its model of the transitions seen so far. Top: steps per episode on a log scale. Bottom: the greedy action of the first run in every cell whose value is above 0, after the chosen episode. A cell without an arrow has a value that the goal's reward has not reached yet. Drag the vertical line to choose the episode; episode 0 is before any learning."
+      caption="The maze of Sutton and Barto (Figure 8.2): 6 by 9 cells, start S on the left, goal G top right, reward 1 on reaching the goal and 0 for every other step, discount 0.95. Both agents act $\varepsilon$-greedily with $\varepsilon = 0.1$ and step size $\alpha = 0.1$. Q-learning is Dyna-Q with $n = 0$. Dyna-Q makes $n$ extra Q-learning updates after every real step, on state-action pairs drawn at random from its model of the transitions seen so far. Top: steps per episode on a log scale. Bottom: the greedy action of the first run in every cell whose value is above 0, after the chosen episode. A cell without an arrow has a value that the goal's reward has not reached yet. Drag the vertical line to choose the episode; episode 0 is before any learning."
       controls={
         <>
           <NumberField
-            label="planning steps n"
+            label="planning steps $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={0}

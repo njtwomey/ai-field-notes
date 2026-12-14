@@ -211,9 +211,12 @@ export function RelationPatterns() {
       readouts={[
         { label: 'held-out MRR, TransE', value: fmt(result?.transe.mrr ?? Number.NaN) },
         { label: 'held-out MRR, RotatE', value: fmt(result?.rotate.mrr ?? Number.NaN) },
-        { label: `TransE ‖r‖, ${SHORT[relation]}`, value: fmt(translation(relation)) },
-        { label: `TransE ‖r‖, ${SHORT[compare]}`, value: fmt(translation(compare)) },
-        { label: `RotatE largest |sin θ|, ${SHORT[relation]} (0 if symmetric)`, value: fmt(offAxis(relation)) },
+        { label: `TransE $\\|r\\|$, ${SHORT[relation]}`, value: fmt(translation(relation)) },
+        { label: `TransE $\\|r\\|$, ${SHORT[compare]}`, value: fmt(translation(compare)) },
+        {
+          label: `RotatE largest $|\\sin \\theta|$, ${SHORT[relation]} (0 if symmetric)`,
+          value: fmt(offAxis(relation)),
+        },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-5">

@@ -160,9 +160,9 @@ export function OpeHorizon() {
       readouts={[
         { label: 'status', value: status },
         { label: 'second moment of one ratio', value: formatNumber(second) },
-        { label: `true value at T = ${at + 1}`, value: result ? formatNumber(result.truth[at] ?? 0) : '…' },
+        { label: `true value at $T = ${at + 1}$`, value: result ? formatNumber(result.truth[at] ?? 0) : '…' },
         ...shown.map((e) => ({
-          label: `${NAMES[e]}: error, bias at T = ${at + 1}`,
+          label: `${NAMES[e]}: error, bias at $T = ${at + 1}$`,
           value: result ? `${formatNumber(result.rmse[e][at] ?? 0)}, ${formatNumber(result.bias[e][at] ?? 0)}` : '…',
         })),
       ]}

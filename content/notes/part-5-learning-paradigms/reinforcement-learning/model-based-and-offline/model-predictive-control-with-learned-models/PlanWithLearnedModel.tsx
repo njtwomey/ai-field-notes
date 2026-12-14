@@ -91,7 +91,7 @@ export function PlanWithLearnedModel() {
           figure: fig,
           title: 'swing-up from hanging',
           x: { label: 'time (s)', limits: [0, STEPS * DT] },
-          y: { label: 'distance from upright |θ| (rad)', limits: [0, Math.PI] },
+          y: { label: 'distance from upright $|\\theta|$ (rad)', limits: [0, Math.PI] },
         },
       ),
     [result, time, k, t],
@@ -122,7 +122,7 @@ export function PlanWithLearnedModel() {
           figure: fig,
           title: `plan made at t = ${formatNumber(k * DT)} s`,
           x: { label: 'time (s)', limits: [k * DT, (k + (result?.input.horizon ?? 15)) * DT] },
-          y: { label: 'distance from upright |θ| (rad)', limits: [0, Math.PI] },
+          y: { label: 'distance from upright $|\\theta|$ (rad)', limits: [0, Math.PI] },
         },
       )
     },
@@ -146,7 +146,7 @@ export function PlanWithLearnedModel() {
       width="fill"
       height="auto"
       title="Model-predictive control with a learned pendulum model"
-      caption="Gymnasium's pendulum (angle θ with 0 upright, angular velocity ω, torque in [−2, 2], 0.05 s per step) starts hanging at rest and must swing up within 5 s; the torque is too weak to lift it directly. At every step, the cross-entropy method (omai mpcAgent: 32 candidate torque sequences per iteration, 3 iterations, the best 3 refit as the new Gaussian) plans over the horizon, the first torque is applied and the rest of the plan warm-starts the next step. The cost is the pendulum's own, θ² + 0.1ω² + 0.001u² per step. The learned model is an ensemble of tanh networks, each mapping (cos θ, sin θ, ω, torque) to the change of (θ, ω), fitted with Adam to transitions under random torques; the planner uses the mean of the members' predictions. Its data start either anywhere on the circle or within 0.4 rad of hanging, where random torques never reach the top. Left: the swing-up with the exact model and with the learned one. Right: at the decision the player has reached, the learned controller's plan as its model predicts it (dashed) and as the same torques would actually move the pendulum. Even when the prediction drifts by most of a radian, replanning at every step corrects it; with too few transitions it does not, and the pendulum never settles upright."
+      caption="Gymnasium's pendulum (angle $\theta$ with 0 upright, angular velocity $\omega$, torque in [−2, 2], 0.05 s per step) starts hanging at rest and must swing up within 5 s; the torque is too weak to lift it directly. At every step, the cross-entropy method (omai mpcAgent: 32 candidate torque sequences per iteration, 3 iterations, the best 3 refit as the new Gaussian) plans over the horizon, the first torque is applied and the rest of the plan warm-starts the next step. The cost is the pendulum's own, $\theta^2 + 0.1\omega^2 + 0.001u^2$ per step, with $u$ the torque. The learned model is an ensemble of tanh networks, each mapping $(\cos\theta, \sin\theta, \omega)$ and the torque to the change of $(\theta, \omega)$, fitted with Adam to transitions under random torques; the planner uses the mean of the members' predictions. Its data start either anywhere on the circle or within 0.4 rad of hanging, where random torques never reach the top. Left: the swing-up with the exact model and with the learned one. Right: at the decision the player has reached, the learned controller's plan as its model predicts it (dashed) and as the same torques would actually move the pendulum. Even when the prediction drifts by most of a radian, replanning at every step corrects it; with too few transitions it does not, and the pendulum never settles upright."
       controls={
         <>
           <NumberField

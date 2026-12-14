@@ -72,7 +72,7 @@ export function TraceWalk() {
                   smooth: 'cells',
                   ramp: palette.sequential,
                   range: [0, peak],
-                  label: 'trace e(s)',
+                  label: 'trace $e(s)$',
                   cellText: (v, row, col) => `step ${col + 1}, state ${row + 1}: trace ${formatNumber(v)}`,
                 }),
               ]),
@@ -106,7 +106,7 @@ export function TraceWalk() {
           lines([
             { name: 'true value', x: STATES, y: TRUE, colour: t.muted, dash: 'dashed' },
             { name: 'before the episode', x: STATES, y: walkThrough.start, colour: t.muted, width: 1 },
-            { name: 'V after this step', x: STATES, y: V, colour: t.tab0, markers: true },
+            { name: '$V$ after this step', x: STATES, y: V, colour: t.tab0, markers: true },
           ]),
           ...(now === undefined
             ? []
@@ -136,13 +136,20 @@ export function TraceWalk() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="TD(λ) traces on the 19-state random walk"
-      caption={`One episode of the random walk on 19 states (reward −1 off the left end, +1 off the right end, 0 otherwise), learned by TD(λ) after the earlier episodes of the same run. Top: the trace of each state (rows) after each step (columns), with the walk in ink. A state's trace jumps when the walk leaves it and decays by γλ = ${formatNumber(gamma * lambda)} per step. Accumulating traces add 1 on each visit and exceed 1 for a state left repeatedly; replacing traces reset to 1; dutch traces add slightly less than 1. Every TD error updates all states in proportion to their traces, but on this walk only the last step has a non-zero error until values have been learned, so the first episode changes only states near its end. Bottom: the values after the current step against the true values (dashed). Drag the playhead or use the player.`}
+      title="TD($\lambda$) traces on the 19-state random walk"
+      caption={`One episode of the random walk on 19 states (reward −1 off the left end, +1 off the right end, 0 otherwise), learned by TD($\\lambda$) after the earlier episodes of the same run. Top: the trace of each state (rows) after each step (columns), with the walk in ink. A state's trace jumps when the walk leaves it and decays by $\\gamma\\lambda = ${formatNumber(gamma * lambda)}$ per step. Accumulating traces add 1 on each visit and exceed 1 for a state left repeatedly; replacing traces reset to 1; dutch traces add slightly less than 1. Every TD error updates all states in proportion to their traces, but on this walk only the last step has a non-zero error until values have been learned, so the first episode changes only states near its end. Bottom: the values after the current step against the true values (dashed). Drag the playhead or use the player.`}
       controls={
         <>
-          <NumberField label="λ" value={lambda} onChange={(v) => set({ lambda: v })} min={0} max={1} step={0.05} />
           <NumberField
-            label="step size α"
+            label="$\lambda$"
+            value={lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+          <NumberField
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -151,7 +158,7 @@ export function TraceWalk() {
             ladder={[0.05, 0.1, 0.2, 0.4]}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -187,8 +194,8 @@ export function TraceWalk() {
         { label: 'step', value: `${k} of ${T}` },
         { label: 'state left', value: now === undefined ? '–' : String(now.state + 1) },
         { label: 'reward', value: now === undefined ? '–' : formatNumber(now.reward) },
-        { label: 'TD error δ', value: now === undefined ? '–' : formatNumber(now.delta) },
-        { label: 'RMS error of V', value: formatNumber(rmsError(V, TRUE)) },
+        { label: 'TD error $\\delta$', value: now === undefined ? '–' : formatNumber(now.delta) },
+        { label: 'RMS error of $V$', value: formatNumber(rmsError(V, TRUE)) },
       ]}
     >
       <ResponsiveChart

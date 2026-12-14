@@ -59,7 +59,7 @@ export function OnlineKernelStream() {
     () => [
       { name: 'NORMA, every centre', run: runs.full, colour: t.tab0 },
       { name: `NORMA, last ${budget} centres`, run: runs.truncated, colour: t.tab1 },
-      { name: `KRLS, ≤ ${budget} centres`, run: runs.krls, colour: t.tab2 },
+      { name: `KRLS, $\\le ${budget}$ centres`, run: runs.krls, colour: t.tab2 },
       { name: `${features} random Fourier features`, run: runs.fourier, colour: t.tab3 },
     ],
     [runs, budget, features, t],
@@ -73,7 +73,7 @@ export function OnlineKernelStream() {
       return cartesian(
         [
           lines([
-            { name: 'sin 2x', x: GRID, y: GRID.map(target), colour: t.fg, dash: 'dashed', width: 1 },
+            { name: '$\\sin 2x$', x: GRID, y: GRID.map(target), colour: t.fg, dash: 'dashed', width: 1 },
             ...learners.map((l) => ({ name: l.name, x: GRID, y: l.run.fitAt(step, GRID), colour: l.colour })),
           ]),
           points(
@@ -83,7 +83,7 @@ export function OnlineKernelStream() {
             ].filter((s) => s.x.length > 0),
           ),
         ],
-        { figure: f, x: { label: 'x', limits: [X_RANGE[0], X_RANGE[1]] }, y: { label: 'y', limits: [-2, 2] } },
+        { figure: f, x: { label: '$x$', limits: [X_RANGE[0], X_RANGE[1]] }, y: { label: '$y$', limits: [-2, 2] } },
       )
     },
     [data, step, runs, learners, t],
@@ -112,7 +112,7 @@ export function OnlineKernelStream() {
         ],
         {
           figure: f,
-          x: { label: 'examples t', limits: [0, length] },
+          x: { label: 'examples $t$', limits: [0, length] },
           y: { label: 'cumulative squared loss', limits: [0, top] },
         },
       ),
@@ -125,7 +125,7 @@ export function OnlineKernelStream() {
       width="fill"
       height="auto"
       title="Online kernel regression on a sine stream"
-      caption={`Inputs arrive uniformly on [−3, 3] with targets sin 2x plus Gaussian noise; every learner predicts each example before it learns from it, with the RBF kernel of length scale ${LENGTH_SCALE}. Left: the four fits after the examples so far (grey); the diamonds are the centres kernel recursive least squares (KRLS) keeps, admitted only when an input is far from the span of the ones it has. Right: cumulative squared loss; the dashed ink line is kernel ridge regression fitted to the whole stream in hindsight, so the gap to it is the regret. NORMA's step size is η/√t and its weight decay λ. Truncating NORMA to its newest centres throws away the large early coefficients and costs far more than a well-chosen sparse dictionary. Scrub the stream with the player.`}
+      caption={`Inputs arrive uniformly on [−3, 3] with targets $\\sin 2x$ plus Gaussian noise; every learner predicts each example before it learns from it, with the RBF kernel of length scale ${LENGTH_SCALE}. Left: the four fits after the examples so far (grey); the diamonds are the centres kernel recursive least squares (KRLS) keeps, admitted only when an input is far from the span of the ones it has. Right: cumulative squared loss; the dashed ink line is kernel ridge regression fitted to the whole stream in hindsight, so the gap to it is the regret. NORMA's step size is $\\eta/\\sqrt{t}$ and its weight decay $\\lambda$. Truncating NORMA to its newest centres throws away the large early coefficients and costs far more than a well-chosen sparse dictionary. Scrub the stream with the player.`}
       controls={
         <>
           <NumberField
@@ -139,7 +139,7 @@ export function OnlineKernelStream() {
             ladder={[5, 10, 20, 50]}
           />
           <NumberField
-            label="Fourier features D"
+            label="Fourier features $D$"
             value={features}
             onChange={(v) => set({ features: v })}
             min={2}
@@ -149,7 +149,7 @@ export function OnlineKernelStream() {
             ladder={[10, 50, 200]}
           />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.05}
@@ -158,7 +158,7 @@ export function OnlineKernelStream() {
             ladder={[0.5, 1, 2]}
           />
           <NumberField
-            label="weight decay λ"
+            label="weight decay $\lambda$"
             value={lambda}
             onChange={(v) => set({ lambda: v })}
             min={0}
@@ -166,7 +166,14 @@ export function OnlineKernelStream() {
             step={0.005}
             ladder={[0.001, 0.01, 0.1]}
           />
-          <NumberField label="noise σ" value={noise} onChange={(v) => set({ noise: v })} min={0} max={1} step={0.05} />
+          <NumberField
+            label="noise $\sigma$"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
           <NumberField
             label="stream length"
             value={length}

@@ -140,7 +140,7 @@ export function NoRegretDynamics() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', scale: 'log', limits: [1, rounds] },
+          x: { label: 'round $t$', scale: 'log', limits: [1, rounds] },
           y: { label: 'NashConv (duality gap)', scale: 'log', limits: [FLOOR, 4] },
         },
       ),
@@ -157,7 +157,7 @@ export function NoRegretDynamics() {
         <>
           <Choice label="learner" value={dynamics} options={DYNAMICS} onChange={(v) => set({ dynamics: v })} />
           <NumberField
-            label="step size η"
+            label="step size $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.005}
@@ -166,7 +166,7 @@ export function NoRegretDynamics() {
             ladder={[0.03, 0.1, 0.3]}
           />
           <NumberField
-            label="rounds T"
+            label="rounds $T$"
             value={rounds}
             onChange={(v) => set({ rounds: v })}
             min={10}

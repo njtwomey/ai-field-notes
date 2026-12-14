@@ -166,7 +166,12 @@ export function MazeExplorer() {
             height: shown.height,
             kinds: shown.kinds,
             ...(overlay
-              ? { values: overlay.value, range: [lo, 10] as [number, number], label: 'max Q', policy: overlay.policy }
+              ? {
+                  values: overlay.value,
+                  range: [lo, 10] as [number, number],
+                  label: '$\\max_a Q$',
+                  policy: overlay.policy,
+                }
               : {}),
             ...(path ? { route: path.slice(0, at + 1) } : {}),
           }),
@@ -257,15 +262,7 @@ export function MazeExplorer() {
       height="auto"
       title="Solving a maze"
       purpose="Q-learning and SARSA learn a maze from sampled steps; the values and the greedy policy spread back from the goal one visited cell at a time."
-      caption={
-        <>
-          Each move pays −1, entering the goal pays +10 and ends the episode, and entering a trap pays −20 and returns
-          the agent to the start. With slip, a move goes sideways with that probability. Colour is max<sub>a</sub> Q(s,
-          a) after the chosen episode and arrows are the greedy policy; cells without an arrow have not been updated
-          yet. The path is the chosen episode, one arrow per move, counted when a move repeats. Click a cell to add or
-          remove a wall; a changed maze or setting is trained from Q = 0 when Train is pressed again.
-        </>
-      }
+      caption="Each move pays −1, entering the goal pays +10 and ends the episode, and entering a trap pays −20 and returns the agent to the start. With slip, a move goes sideways with that probability. Colour is $\max_a Q(s, a)$ after the chosen episode and arrows are the greedy policy; cells without an arrow have not been updated yet. The orange path is the chosen episode up to the player's step, one arrow per move, counted when a move repeats, and the orange dot is the agent. Below: the return and the number of steps of each episode; drag the vertical line to choose the episode (the last by default). Click a cell to add or remove a wall; a changed maze or setting is trained from $Q = 0$ when Train is pressed again."
       playback={playback}
       controls={
         <div className="flex w-full flex-col gap-3">
@@ -273,7 +270,7 @@ export function MazeExplorer() {
             <Select label="maze" value={name} options={MAZE_OPTIONS} onChange={(v) => set({ maze: v })} />
             <Select label="method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
             <NumberField
-              label="discount γ"
+              label="discount $\gamma$"
               value={gamma}
               onChange={(v) => set({ gamma: v })}
               min={0.8}
@@ -289,7 +286,7 @@ export function MazeExplorer() {
               step={0.01}
             />
             <NumberField
-              label="step size α"
+              label="step size $\alpha$"
               value={alpha}
               onChange={(v) => set({ alpha: v })}
               min={0.01}
@@ -298,14 +295,18 @@ export function MazeExplorer() {
               ladder={[0.1, 0.25, 0.5, 1]}
             />
             <NumberField
-              label="exploration ε"
+              label="exploration $\varepsilon$"
               value={epsilon}
               onChange={(v) => set({ epsilon: v })}
               min={0}
               max={0.5}
               step={0.01}
             />
-            <Toggle label="decay ε as ε / (1 + e/10)" value={decay} onChange={(v) => set({ decay: v })} />
+            <Toggle
+              label="decay $\varepsilon$ as $\varepsilon / (1 + e/10)$"
+              value={decay}
+              onChange={(v) => set({ decay: v })}
+            />
           </ControlPanel>
           <ControlPanel title="2 · training run" columns={4} collapsible={false}>
             <NumberField
@@ -338,7 +339,7 @@ export function MazeExplorer() {
         </div>
       }
       readouts={[
-        { label: 'v*(start) by value iteration', value: formatNumber(best.V[task.start]) },
+        { label: '$v_*$(start) by value iteration', value: formatNumber(best.V[task.start]) },
         {
           label: 'shortest route (moves, return)',
           value: shortest === null ? '–' : `${shortest}, ${formatNumber(10 - (shortest - 1))}`,
@@ -346,7 +347,7 @@ export function MazeExplorer() {
         ...(run && episode >= 0
           ? [
               {
-                label: `episode ${episode + 1}: return, steps, ε`,
+                label: `episode ${episode + 1}: return, steps, $\\varepsilon$`,
                 value: `${formatNumber(run.returns[episode])}, ${run.lengths[episode]}, ${formatNumber(run.epsilons[episode])}`,
               },
             ]

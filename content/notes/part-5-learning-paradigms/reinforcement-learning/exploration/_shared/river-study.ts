@@ -31,7 +31,7 @@ import {
 export type Learner = 'epsilon-greedy' | 'optimistic-q' | 'count-bonus' | 'r-max' | 'ucb-vi' | 'psrl'
 
 export const LEARNER_LABELS: Record<Learner, string> = {
-  'epsilon-greedy': 'ε-greedy Q-learning',
+  'epsilon-greedy': '$\\varepsilon$-greedy Q-learning',
   'optimistic-q': 'optimistic initial values',
   'count-bonus': 'Q-learning + count bonus',
   'r-max': 'R-max',

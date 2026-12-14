@@ -120,7 +120,7 @@ export function ExpectileValue() {
       }
       readouts={[
         { label: 'mean ($\\tau = 0.5$)', value: formatNumber(mean) },
-        { label: `V at τ = ${tau}`, value: formatNumber(v) },
+        { label: `$V$ at $\\tau = ${tau}$`, value: formatNumber(v) },
         { label: 'largest in-data $Q$', value: formatNumber(max) },
         { label: 'untried action $Q$', value: formatNumber(unseen) },
       ]}

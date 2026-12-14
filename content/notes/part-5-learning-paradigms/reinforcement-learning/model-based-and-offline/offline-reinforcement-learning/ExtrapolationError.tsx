@@ -76,7 +76,7 @@ export function ExtrapolationError() {
         {
           figure: fig,
           title: 'value of each action: fitted against true',
-          x: { label: 'action a', limits: [-1, 1] },
+          x: { label: 'action $a$', limits: [-1, 1] },
           y: { label: 'reward', limits: [-1.5, top] },
         },
       ),
@@ -104,7 +104,7 @@ export function ExtrapolationError() {
         {
           figure: fig,
           title: 'estimated behaviour density',
-          x: { label: 'action a', limits: [-1, 1] },
+          x: { label: 'action $a$', limits: [-1, 1] },
           y: { label: 'density', limits: [0, Math.max(0.5, peak * 1.15)] },
         },
       ),
@@ -119,11 +119,11 @@ export function ExtrapolationError() {
       width="fill"
       height="auto"
       title="Extrapolation error and two ways to stay near the data"
-      caption="One state and a continuous action a in [−1, 1]. The true expected reward (dashed) is 1 − 2(a − 0.4)², best at a = 0.4. A behaviour policy logs n actions from a Gaussian with the given mean and standard deviation, each with a reward that has Gaussian noise of standard deviation 0.1 (grey dots). A polynomial fitted by least squares stands in for the learned Q-function. The unconstrained maximum of the fitted Q, which is what the max in a Q-learning target computes, often lands where there are no data and the fit extrapolates upward. Each method's diamond marks the value the fitted Q believes; its vertical segment ends at the true reward. The batch-constrained choice, in the manner of BCQ, samples actions from a Gaussian fitted to the logged actions (ticks in the lower panel), nudges each by at most Φ towards a higher fitted value and keeps the best. The support-constrained choice, in the manner of BEAR, maximises the fitted Q over all actions whose estimated behaviour density is at least ε. Drag the horizontal line in the lower panel to set ε."
+      caption="One state and a continuous action $a$ in $[-1, 1]$. The true expected reward (dashed) is $1 - 2(a - 0.4)^2$, best at $a = 0.4$. A behaviour policy logs $n$ actions from a Gaussian with the given mean and standard deviation, each with a reward that has Gaussian noise of standard deviation 0.1 (grey dots). A polynomial fitted by least squares stands in for the learned Q-function. The unconstrained maximum of the fitted Q, which is what the max in a Q-learning target computes, often lands where there are no data and the fit extrapolates upward. Each method's diamond marks the value the fitted Q believes; its vertical segment ends at the true reward. The batch-constrained choice, in the manner of BCQ, samples actions from a Gaussian fitted to the logged actions (the orange dots along the bottom of the lower panel), nudges each by at most $\Phi$ towards a higher fitted value and keeps the best. The support-constrained choice, in the manner of BEAR, maximises the fitted Q over all actions whose estimated behaviour density is at least $\varepsilon$. Drag the horizontal line in the lower panel to set $\varepsilon$."
       controls={
         <>
           <NumberField
-            label="logged actions n"
+            label="logged actions $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={5}
@@ -168,7 +168,7 @@ export function ExtrapolationError() {
             ladder={[1, 10, 50]}
           />
           <NumberField
-            label="BCQ: largest nudge Φ"
+            label="BCQ: largest nudge $\Phi$"
             value={phi}
             onChange={(v) => set({ phi: v })}
             min={0}
@@ -182,7 +182,7 @@ export function ExtrapolationError() {
       readouts={[
         ...methods.map((m) => ({ label: m.name, value: show(m.choice) })),
         { label: 'best action', value: 'a = 0.4: true 1' },
-        { label: 'support threshold ε', value: formatNumber(epsilon) },
+        { label: 'support threshold $\\varepsilon$', value: formatNumber(epsilon) },
       ]}
     >
       <div className="flex flex-col gap-3">
@@ -198,7 +198,7 @@ export function ExtrapolationError() {
               min={0}
               max={Math.max(0.5, peak * 1.15)}
               step={0.01}
-              label="support threshold ε"
+              label="support threshold $\varepsilon$"
             />
           }
         />

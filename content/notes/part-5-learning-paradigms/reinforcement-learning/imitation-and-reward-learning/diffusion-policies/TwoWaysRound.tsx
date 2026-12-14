@@ -127,8 +127,8 @@ export function TwoWaysRound() {
       return cartesian(layers, {
         figure: fig,
         aspect: 'equal',
-        x: { label: 'x', limits: [-2, 2] },
-        y: { label: 'y', limits: [-0.5, 3.5] },
+        x: { label: '$x$', limits: [-2, 2] },
+        y: { label: '$y$', limits: [-0.5, 3.5] },
       })
     },
     [data, result, t],
@@ -168,7 +168,7 @@ export function TwoWaysRound() {
       width="fill"
       height="auto"
       title="Averaging the two ways round an obstacle, and sampling one"
-      caption="Demonstrations (grey) go round the obstacle on the left and on the right equally often. Both policies are cloned from the same (state, action) pairs, where the action is the robot's heading and the robot moves a tenth of it per step. The demonstrated action distribution at a state is a mixture of the actions demonstrated nearby. The regression policy acts with its mean, the action a network trained on squared error converges to: left and right cancel, and it drives into the obstacle (orange). The diffusion policy draws its action by DDPM denoising with the mixture's exact noise prediction; its rollouts (green) commit to one side. Right: at the state under the handle, the demonstrated actions nearby (grey), the regression action (diamond) and 200 action samples after k of the denoising steps; step 0 is pure Gaussian noise. Drag the handle in the left panel to move the state; step through the denoising with the player."
+      caption="Demonstrations (grey) go round the obstacle on the left and on the right equally often. Both policies are cloned from the same (state, action) pairs, where the action is the robot's heading and the robot moves a tenth of it per step. The demonstrated action distribution at a state is a mixture of the actions demonstrated nearby. The regression policy acts with its mean, the action a network trained on squared error converges to: left and right cancel, and it drives into the obstacle (orange). The diffusion policy draws its action by DDPM denoising with the mixture's exact noise prediction; its rollouts (green) commit to one side. Right: at the state under the handle, the demonstrated actions nearby (grey), the regression action (diamond) and 200 action samples after $k$ of the denoising steps; step 0 is pure Gaussian noise. Drag the handle in the left panel to move the state; step through the denoising with the player."
       controls={
         <>
           <NumberField
@@ -222,7 +222,7 @@ export function TwoWaysRound() {
       readouts={[
         { label: 'regression rollout', value: result ? result.regression.outcome : '–' },
         { label: 'diffusion rollouts at the goal', value: result ? `${reached} of ${result.diffusion.length}` : '–' },
-        { label: 'samples heading left at step k', value: `${Math.round(left * 100)}%` },
+        { label: 'samples heading left at step $k$', value: `${Math.round(left * 100)}%` },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-2" style={{ opacity: running ? 0.85 : 1 }}>

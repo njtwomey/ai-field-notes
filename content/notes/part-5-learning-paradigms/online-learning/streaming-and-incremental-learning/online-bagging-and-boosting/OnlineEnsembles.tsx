@@ -102,7 +102,7 @@ export function OnlineEnsembles() {
         ],
         {
           figure: f,
-          x: { label: 'examples t', limits: [0, LENGTH] },
+          x: { label: 'examples $t$', limits: [0, LENGTH] },
           y: { label: `accuracy over the last ${width} examples`, limits: [0, 1] },
         },
       )

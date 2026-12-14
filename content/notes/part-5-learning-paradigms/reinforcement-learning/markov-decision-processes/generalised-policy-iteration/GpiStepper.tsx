@@ -68,7 +68,7 @@ export function GpiStepper() {
             kinds: task.kinds.map((kind) => (kind === 'start' ? ('open' as const) : kind)),
             values: V,
             range: RANGE,
-            label: 'V',
+            label: '$V$',
             policy: f.policy,
           }),
           points([
@@ -101,7 +101,7 @@ export function GpiStepper() {
             ...(m > 1
               ? [
                   {
-                    name: 'value iteration (m = 1)',
+                    name: 'value iteration ($m = 1$)',
                     x: reference.map((fr) => fr.sweeps),
                     y: reference.map((fr) => err(fr.error)),
                     colour: t.muted,
@@ -111,7 +111,7 @@ export function GpiStepper() {
                 ]
               : []),
             {
-              name: `m = ${m}`,
+              name: `$m = ${m}$`,
               x: frames.map((fr) => fr.sweeps),
               y: frames.map((fr) => err(fr.error)),
               colour: t.tab0,
@@ -135,7 +135,7 @@ export function GpiStepper() {
             label: 'evaluation sweeps',
             limits: [0, Math.max(2, last.sweeps, m > 1 ? reference[reference.length - 1].sweeps : 0)],
           },
-          y: { label: '‖V − v*‖∞', scale: 'log', limits: [FLOOR, top] },
+          y: { label: '$\\|V - v_*\\|_\\infty$', scale: 'log', limits: [FLOOR, top] },
         },
       )
     },
@@ -155,12 +155,12 @@ export function GpiStepper() {
       height="auto"
       title="Generalised policy iteration on a gridworld"
       caption={
-        'Left: colour is the value table V and arrows are the policy π. Each improvement makes π greedy with respect to V, keeping an action that is already among the best; each evaluation sweep applies π’s Bellman expectation backup once to every state, starting from the current V. Terminal cells pay +1 (goal) or −1 (trap) and end the episode; every other move pays the step reward, and with noise a move goes sideways. Right: the largest error ‖V − v*‖∞ against the evaluation sweeps made; dots mark the improvements. m = 1 is value iteration (the dashed line); a large m approaches policy iteration, which spends many sweeps evaluating early, poor policies exactly. Step through the walk with the player.'
+        'Left: colour is the value table $V$ and arrows are the policy $\\pi$. Each improvement makes $\\pi$ greedy with respect to $V$, keeping an action that is already among the best; each evaluation sweep applies the Bellman expectation backup of $\\pi$ once to every state, starting from the current $V$. Terminal cells pay +1 (goal) or −1 (trap) and end the episode; every other move pays the step reward, and with noise a move goes sideways. Right: the largest error $\\|V - v_*\\|_\\infty$ against the evaluation sweeps made; dots mark the improvements. $m = 1$ is value iteration (the dashed line); a large $m$ approaches policy iteration, which spends many sweeps evaluating early, poor policies exactly. Step through the walk with the player.'
       }
       controls={
         <>
           <NumberField
-            label="sweeps per improvement m"
+            label="sweeps per improvement $m$"
             value={m}
             onChange={(v) => set({ m: v })}
             min={1}
@@ -170,7 +170,7 @@ export function GpiStepper() {
             ladder={[1, 2, 3, 5, 10, 20, 50]}
           />
           <NumberField
-            label="discount γ"
+            label="discount $\gamma$"
             value={gamma}
             onChange={(v) => set({ gamma: v })}
             min={0.5}
@@ -202,10 +202,10 @@ export function GpiStepper() {
         { label: 'phase', value: phase },
         { label: 'sweeps so far', value: String(f.sweeps) },
         { label: 'improvements so far', value: String(f.round) },
-        { label: '‖V − v*‖∞', value: formatNumber(f.error) },
+        { label: '$\\|V - v_*\\|_\\infty$', value: formatNumber(f.error) },
         { label: 'states with a non-optimal action', value: String(f.wrong) },
         { label: 'sweeps until done', value: String(last.sweeps) },
-        { label: 'V at bottom-left', value: formatNumber(V[START]) },
+        { label: '$V$ at bottom-left', value: formatNumber(V[START]) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">

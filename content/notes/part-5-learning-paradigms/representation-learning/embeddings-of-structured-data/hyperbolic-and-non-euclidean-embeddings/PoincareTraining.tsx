@@ -191,7 +191,7 @@ export function PoincareTraining() {
       height="auto"
       playback={playback}
       title="Learning a hierarchy in the disc and in the plane"
-      caption={`Poincaré embeddings of a balanced tree${result ? ` (${result.n} nodes, ${result.pairs} is-a pairs of its transitive closure)` : ''}, trained in the worker. Each pair (u, v), u below v, is pulled together against ${negatives} sampled nodes unrelated to u through the softmax loss of Nickel and Kiela. Left: Riemannian SGD in the Poincaré disc, which scales each Euclidean gradient by (1 − ‖θ‖²)²/4. Right: plain SGD on the same loss with the Euclidean distance. Both start within 0.001 of the origin and run the first ${BURN_IN} epochs at a tenth of the rate. Colours mark the root's subtrees and the ink diamond is the root. Play or scrub the epochs. In the disc the root stays near the centre, the subtrees separate in angle and the leaves move out towards the boundary, so a node's norm records its depth. With the default tree the plane has no such room: the deeper levels overlap, and the mean average precision of ranking each node's ancestors and descendants above the rest by distance ends near 0.69, against about 0.95 in the disc. A small tree, such as branching 2 and depth 3, fits in the plane equally well.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
+      caption={`Poincaré embeddings of a balanced tree${result ? ` (${result.n} nodes, ${result.pairs} is-a pairs of its transitive closure)` : ''}, trained in the worker. Each pair $(u, v)$, $u$ below $v$, is pulled together against ${negatives} sampled nodes unrelated to $u$ through the softmax loss of Nickel and Kiela. Left: Riemannian SGD in the Poincaré disc, which scales each Euclidean gradient by $(1 - \\|\\theta\\|^2)^2/4$. Right: plain SGD on the same loss with the Euclidean distance. Both start within 0.001 of the origin and run the first ${BURN_IN} epochs at a tenth of the rate. Colours mark the root's subtrees and the ink diamond is the root. Play or scrub the epochs. In the disc the root stays near the centre, the subtrees separate in angle and the leaves move out towards the boundary, so a node's norm records its depth. With the default tree the plane has no such room: the deeper levels overlap, and the mean average precision of ranking each node's ancestors and descendants above the rest by distance ends near 0.69, against about 0.95 in the disc. A small tree, such as branching 2 and depth 3, fits in the plane equally well.${stale ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
@@ -223,7 +223,7 @@ export function PoincareTraining() {
             ladder={[100, 300, 1000]}
           />
           <NumberField
-            label="learning rate η"
+            label="learning rate $\eta$"
             value={rate}
             onChange={(v) => set({ rate: v })}
             min={0.001}
@@ -261,7 +261,7 @@ export function PoincareTraining() {
         { label: 'MAP, plane', value: fmt(result ? result.euclidean.map[k] : Number.NaN) },
         { label: 'mean rank, disc', value: fmt(result ? result.poincare.meanRank[k] : Number.NaN) },
         { label: 'mean rank, plane', value: fmt(result ? result.euclidean.meanRank[k] : Number.NaN) },
-        { label: 'mean ‖z‖ of the deepest nodes, disc', value: fmt(leafNorm) },
+        { label: 'mean $\\|z\\|$ of the deepest nodes, disc', value: fmt(leafNorm) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

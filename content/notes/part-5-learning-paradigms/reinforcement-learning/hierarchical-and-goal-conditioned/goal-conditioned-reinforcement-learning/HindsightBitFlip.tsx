@@ -84,11 +84,11 @@ export function HindsightBitFlip() {
       width="fill"
       height="auto"
       title="Hindsight relabelling on bit flipping"
-      caption={`Each episode draws n start bits and n goal bits; an action flips one bit; every step pays −1 until the bits equal the goal (reward 0, end of episode), and the episode is cut off after n steps. The agent learns one linear Q-function for all goals: its features pair each action's bit with the same bit of the goal, and it acts ε-greedily (ε = ${EPSILON}, γ = ${GAMMA}). After each episode it replays the episode's transitions with goals it actually reached: none, the final state, or four states reached later in the episode. The curves are the fraction of training episodes that reach their goal, averaged over ${runs} runs and over blocks of ${BLOCK} episodes. Without relabelling, a random walk of n flips almost never matches all n bits once n reaches about 8, so every reward is −1 and the values cannot tell a useful flip from a useless one.`}
+      caption={`Each episode draws $n$ start bits and $n$ goal bits; an action flips one bit; every step pays −1 until the bits equal the goal (reward 0, end of episode), and the episode is cut off after $n$ steps. The agent learns one linear Q-function for all goals: its features pair each action's bit with the same bit of the goal, and it acts $\\varepsilon$-greedily ($\\varepsilon = ${EPSILON}$, $\\gamma = ${GAMMA}$). After each episode it replays the episode's transitions with goals it actually reached: none, the final state, or four states reached later in the episode. The curves are the fraction of training episodes that reach their goal, averaged over ${runs} runs and over blocks of ${BLOCK} episodes. Without relabelling, a random walk of $n$ flips almost never matches all $n$ bits once $n$ reaches about 8, so every reward is −1 and the values cannot tell a useful flip from a useless one.`}
       controls={
         <>
           <NumberField
-            label="bits n"
+            label="bits $n$"
             value={n}
             onChange={(v) => set({ n: v })}
             min={2}
@@ -108,7 +108,7 @@ export function HindsightBitFlip() {
             ladder={[500, 1000, 2000]}
           />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.001}

@@ -57,7 +57,7 @@ export function LambdaSweep() {
           : [
               lines(
                 LAMBDAS.map((lambda, i) => ({
-                  name: `λ = ${lambda}`,
+                  name: `$\\lambda = ${lambda}$`,
                   x: ALPHAS,
                   // Curves leave the chart above TOP; the gap shows where the error blows up.
                   y: result.errors[i].map((e) => (e <= TOP ? e : Number.NaN)),
@@ -68,7 +68,7 @@ export function LambdaSweep() {
             ],
         {
           figure: fig,
-          x: { label: 'step size α', limits: [0, 1.02] },
+          x: { label: 'step size $\\alpha$', limits: [0, 1.02] },
           y: { label: `RMS error over the first ${episodes} episodes`, limits: [0.2, TOP] },
         },
       ),
@@ -85,8 +85,8 @@ export function LambdaSweep() {
     <FigureFrame
       width="fill"
       height="auto"
-      title="TD(λ) on the 19-state random walk"
-      caption={`Each curve is one λ, from λ = 0 (TD(0), faintest) to λ = 1 (darkest). Each point is the root-mean-squared error of the 19 value estimates, averaged over the first ${episodes} episodes and ${runs} runs that share their episodes across all settings; all values start at 0, and the true values run from −0.9 to 0.9. Curves stop where the error leaves the chart. Intermediate λ with a moderate α gives the lowest error. With accumulating traces, λ near 1 diverges at large α, because a state left many times in an episode collects a trace above 1 and its update overshoots. Replacing and dutch traces cap that growth, and their errors rise smoothly with α instead of blowing up. True online TD(λ) with λ = 1 makes the same updates as constant-α Monte Carlo. Computed in your browser.${status}`}
+      title="TD($\lambda$) on the 19-state random walk"
+      caption={`Each curve is one $\\lambda$, from $\\lambda = 0$ (TD(0), faintest) to $\\lambda = 1$ (boldest). Each point is the root-mean-squared error of the 19 value estimates, averaged over the first ${episodes} episodes and ${runs} runs that share their episodes across all settings; all values start at 0, and the true values run from −0.9 to 0.9. Curves stop where the error leaves the chart. Intermediate $\\lambda$ with a moderate $\\alpha$ gives the lowest error. With accumulating traces, $\\lambda$ near 1 diverges at large $\\alpha$, because a state left many times in an episode collects a trace above 1 and its update overshoots. Replacing and dutch traces cap that growth, and their errors rise smoothly with $\\alpha$ instead of blowing up. True online TD($\\lambda$) with $\\lambda = 1$ makes the same updates as constant-$\\alpha$ Monte Carlo. Computed in your browser.${status}`}
       controls={
         <>
           <Choice label="trace" value={trace} options={TRACES} onChange={(v) => set({ trace: v })} width="auto" />
@@ -122,15 +122,15 @@ export function LambdaSweep() {
         </>
       }
       readouts={[
-        { label: 'best λ', value: best === undefined ? '…' : String(best.lambda) },
-        { label: 'best α', value: best === undefined ? '…' : String(best.alpha) },
+        { label: 'best $\\lambda$', value: best === undefined ? '…' : String(best.lambda) },
+        { label: 'best $\\alpha$', value: best === undefined ? '…' : String(best.alpha) },
         { label: 'lowest error', value: best === undefined ? '…' : formatNumber(best.error) },
         {
-          label: 'TD(0), best α',
+          label: 'TD(0), best $\\alpha$',
           value: result === undefined ? '…' : formatNumber(Math.min(...result.errors[0])),
         },
         {
-          label: 'λ = 1, best α',
+          label: '$\\lambda = 1$, best $\\alpha$',
           value: result === undefined ? '…' : formatNumber(Math.min(...result.errors[LAMBDAS.length - 1])),
         },
       ]}

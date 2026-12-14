@@ -35,7 +35,7 @@ export function DuelingDiagram() {
       height="auto"
       exportFormats={[]}
       title="The dueling head"
-      caption="A dueling network keeps DQN's encoder and replaces its last layer by two streams. The value stream outputs one number, V(s); the advantage stream outputs one number per action. The head adds them and subtracts the mean advantage, so the advantages average to zero and V(s) is the mean of Q(s, ·). The loss and targets are DQN's; only the architecture changes."
+      caption="A dueling network keeps DQN's encoder and replaces its last layer by two streams. The value stream outputs one number, $V(s)$; the advantage stream outputs one number per action. The head adds them and subtracts the mean advantage, so the advantages average to zero and $V(s)$ is the mean of $Q(s, \cdot)$. The loss and targets are DQN's; only the architecture changes."
     >
       <Diagram
         spec={spec}

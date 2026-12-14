@@ -133,7 +133,7 @@ export function TripleRanking() {
         </>
       }
       readouts={[
-        { label: 'score −‖h + r − t‖', value: formatNumber(ranking.scores[tail], { digits: 3 }) },
+        { label: 'score $-\\|h + r - t\\|$', value: formatNumber(ranking.scores[tail], { digits: 3 }) },
         { label: 'raw rank of the tail', value: `${ranking.raw} of ${PEOPLE.length}` },
         { label: 'filtered rank', value: `${ranking.filtered}` },
         { label: 'filtered MRR, all 14 tail queries', value: formatNumber(metrics.mrr, { digits: 3 }) },

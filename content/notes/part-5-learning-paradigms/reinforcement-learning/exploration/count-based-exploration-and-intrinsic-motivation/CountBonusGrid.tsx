@@ -19,7 +19,7 @@ import {
 } from '../_shared/grid-study'
 
 const TITLES: Record<GridLearner, string> = {
-  'epsilon-greedy': 'ε-greedy Q-learning',
+  'epsilon-greedy': '$\\varepsilon$-greedy Q-learning',
   'count-bonus': 'Q-learning + count bonus',
 }
 /** Episodes averaged in the moving share of runs that reach the goal. */
@@ -112,7 +112,7 @@ export function CountBonusGrid() {
             smooth: 'cells',
             ramp: palette.sequential,
             range: [0, peak],
-            label: 'log10(1 + visits)',
+            label: '$\\log_{10}(1 + \\text{visits})$',
           }),
           marks,
         ],
@@ -158,11 +158,11 @@ export function CountBonusGrid() {
       width="fill"
       height="auto"
       title="A count bonus on a grid with a distant goal"
-      caption={`A ${GRID_W} × ${GRID_H} grid; the agent starts at S, moves deterministically, and earns 1 for entering G, which ends the episode. Every other step earns 0, and an episode stops after ${MAX_STEPS} steps. Both learners are Q-learning with step size 0.5, γ = ${GAMMA} and ε-greedy actions. The bonus learner also earns β/√N(s′) for entering a cell it has entered N(s′) times. Top: visits per cell over the whole run (log scale, mean of ${repeats} runs). Bottom: the share of runs that reach G, averaged over ${WINDOW} episodes. ε-greedy wanders near S and finds G late, if at all; the bonus learner sweeps the grid in its first few episodes. Before G is found the bonus is the only reward, so β only rescales the values and the paths do not depend on it. After G is found, a small β lets the agent settle on the shortest route; with β = 0.1 the bonus outweighs the goal and the agent keeps touring the grid. Turn off the optimistic start to see the bonus fail: untried actions keep the value 0 while tried ones carry positive bonuses, so the agent repeats itself.`}
+      caption={`A ${GRID_W} × ${GRID_H} grid; the agent starts at S, moves deterministically, and earns 1 for entering G, which ends the episode. Every other step earns 0, and an episode stops after ${MAX_STEPS} steps. Both learners are Q-learning with step size 0.5, $\\gamma = ${GAMMA}$ and $\\varepsilon$-greedy actions. The bonus learner also earns $\\beta/\\sqrt{N(s')}$ for entering a cell it has entered $N(s')$ times. Top: visits per cell over the whole run (log scale, mean of ${repeats} runs). Bottom: the share of runs that reach G, averaged over ${WINDOW} episodes. $\\varepsilon$-greedy wanders near S and finds G late, if at all; the bonus learner sweeps the grid in its first few episodes. Before G is found the bonus is the only reward, so $\\beta$ only rescales the values and the paths do not depend on it. After G is found, a small $\\beta$ lets the agent settle on the shortest route; with $\\beta = 0.1$ the bonus outweighs the goal and the agent keeps touring the grid. Turn off the optimistic start to see the bonus fail: untried actions keep the value 0 while tried ones carry positive bonuses, so the agent repeats itself.`}
       controls={
         <>
           <NumberField
-            label="bonus β"
+            label="bonus $\beta$"
             value={beta}
             onChange={(v) => set({ beta: v })}
             min={0}
@@ -171,7 +171,7 @@ export function CountBonusGrid() {
             ladder={[0.01, 0.02, 0.1, 0.3]}
           />
           <NumberField
-            label="ε"
+            label="$\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0}
@@ -180,7 +180,7 @@ export function CountBonusGrid() {
             ladder={[0, 0.1, 0.3]}
           />
           <Toggle
-            label="optimistic start β/(1 − γ)"
+            label="optimistic start $\beta/(1 - \gamma)$"
             value={optimisticStart}
             onChange={(v) => set({ optimisticStart: v })}
           />
@@ -212,13 +212,13 @@ export function CountBonusGrid() {
       }
       readouts={[
         {
-          label: 'episodes before G is first reached: ε-greedy / bonus',
+          label: 'episodes before G is first reached: $\\varepsilon$-greedy / bonus',
           value: study
             ? `${formatNumber(study['epsilon-greedy'].firstGoal)} / ${formatNumber(study['count-bonus'].firstGoal)}`
             : '–',
         },
         {
-          label: 'share of cells entered: ε-greedy / bonus',
+          label: 'share of cells entered: $\\varepsilon$-greedy / bonus',
           value: study
             ? `${Math.round(study['epsilon-greedy'].coverage * 100)}% / ${Math.round(study['count-bonus'].coverage * 100)}%`
             : '–',

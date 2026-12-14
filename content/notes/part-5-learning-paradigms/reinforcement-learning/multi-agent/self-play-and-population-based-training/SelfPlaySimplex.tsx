@@ -178,7 +178,7 @@ export function SelfPlaySimplex() {
       width="fill"
       height="auto"
       title="Self-play in rock-paper-scissors"
-      caption={`A learner plays a symmetric zero-sum game against copies of itself. Beat the latest self: each iteration the learner is replaced by a best response to its previous version, so rock gives way to paper, paper to scissors and scissors to rock, for ever. Fictitious self-play best-responds to the average of all its past strategies (omai fictitiousPlay); the average spirals in to the equilibrium. Hedge in self-play moves the strategy by multiplicative weights with step size η (omai multiplicativeWeights); the strategy itself circles the equilibrium while its average converges. PSRO keeps a population of pure strategies, solves the game restricted to the population for a mixture over it (omai solveZeroSum), and adds a best response to that mixture; it stops after two additions, when the population holds all three actions. Left: the chosen rule's strategy (thin), its time average (thick) and the Nash equilibrium (diamond) on the triangle of mixed strategies. Right: the exploitability, the payoff a best response earns against the strategy, of each rule's average (thick for the chosen rule) and of the chosen rule's current strategy (dashed); values below ${FLOOR} are drawn at ${FLOOR}. With rock beating scissors by 2 the equilibrium is (1/4, 1/2, 1/4), and the latest-self cycle averages to (1/3, 1/3, 1/3), which a best response exploits for 1/3. Play or scrub the iterations with the player.`}
+      caption={`A learner plays a symmetric zero-sum game against copies of itself. Beat the latest self: each iteration the learner is replaced by a best response to its previous version, so rock gives way to paper, paper to scissors and scissors to rock, for ever. Fictitious self-play best-responds to the average of all its past strategies (omai fictitiousPlay); the average spirals in to the equilibrium. Hedge in self-play moves the strategy by multiplicative weights with step size $\\eta$ (omai multiplicativeWeights); the strategy itself circles the equilibrium while its average converges. PSRO keeps a population of pure strategies, solves the game restricted to the population for a mixture over it (omai solveZeroSum), and adds a best response to that mixture; it stops after two additions, when the population holds all three actions. Left: the chosen rule's strategy (thin), its time average (thick) and the Nash equilibrium (diamond) on the triangle of mixed strategies. Right: the exploitability, the payoff a best response earns against the strategy, of each rule's average (thick for the chosen rule) and of the chosen rule's current strategy (dashed); values below ${FLOOR} are drawn at ${FLOOR}. With rock beating scissors by 2 the equilibrium is (1/4, 1/2, 1/4), and the latest-self cycle averages to (1/3, 1/3, 1/3), which a best response exploits for 1/3. Play or scrub the iterations with the player.`}
       controls={
         <>
           <Select label="game" value={game} options={GAMES} onChange={(v) => set({ game: v })} />
@@ -194,7 +194,7 @@ export function SelfPlaySimplex() {
             ladder={[100, 300, 1000]}
           />
           <NumberField
-            label="Hedge step size η"
+            label="Hedge step size $\eta$"
             value={rate}
             onChange={(v) => set({ rate: v })}
             min={0.005}

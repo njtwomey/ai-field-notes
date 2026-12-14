@@ -127,14 +127,20 @@ export function TreeDistortion() {
       return cartesian(
         [
           lines([
-            { name: 'boundary ‖z‖ = 1', x: CIRCLE.map(Math.cos), y: CIRCLE.map(Math.sin), colour: t.muted, width: 1 },
+            {
+              name: 'boundary $\\|z\\| = 1$',
+              x: CIRCLE.map(Math.cos),
+              y: CIRCLE.map(Math.sin),
+              colour: t.muted,
+              width: 1,
+            },
             { name: 'edge (geodesic)', x: arcs.x, y: arcs.y, colour: t.muted, width: 0.8, opacity: 0.7 },
           ]),
           nodeLayers(disc, isLeaf, 1),
         ],
         {
           figure: fig,
-          title: `Poincaré disc, every edge of length τ = ${formatNumber(tau)}`,
+          title: `Poincaré disc, every edge of length $\\tau = ${formatNumber(tau)}$`,
           aspect: 'equal',
           legend: false,
           x: { show: false, splitLine: false, limits: DISC_LIMITS },
@@ -213,7 +219,7 @@ export function TreeDistortion() {
         {
           figure: fig,
           title: 'average distortion against dimension',
-          x: { label: 'dimension d', limits: [0.5, DIMENSIONS.length + 0.5], ticks: { interval: 1 } },
+          x: { label: 'dimension $d$', limits: [0.5, DIMENSIONS.length + 0.5], ticks: { interval: 1 } },
           y: { label: 'average distortion', limits: [0, top] },
         },
       )
@@ -228,7 +234,7 @@ export function TreeDistortion() {
       width="fill"
       height="auto"
       title="A tree in the hyperbolic disc and in the plane"
-      caption={`A balanced tree with ${tree.n} nodes (branching ${branching}, depth ${depth}; root as an ink diamond, internal nodes blue, leaves orange). Left: Sarkar's construction in the Poincaré disc. The root sits at the centre, every edge is a geodesic arc of hyperbolic length τ, and the children of each node are spread evenly in angle around it. Drag the root's first child along its ray, or type τ, to lengthen every edge. Right: the best two-dimensional Euclidean layout by metric MDS (stress on the hop distances), computed in the worker. Siblings deep in the tree crowd together because the plane runs out of room. Below: the average distortion, the mean relative error of all pairwise distances after the best uniform rescaling, of MDS in 1 to 8 dimensions against the disc's in 2. A longer τ lowers the disc's distortion and pushes the leaves towards the boundary: their gap 1 − ‖z‖ shrinks roughly like exp(−τ·depth). Near τ·depth = 40 the gap falls below the spacing of 64-bit floats near 1, about 10⁻¹⁶, and the distortion jumps.${stale ? ` (Running MDS: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (MDS failed: ${String(job.error)}.)` : ''}`}
+      caption={`A balanced tree with ${tree.n} nodes (branching ${branching}, depth ${depth}; root as an ink diamond, internal nodes blue, leaves orange). Left: Sarkar's construction in the Poincaré disc. The root sits at the centre, every edge is a geodesic arc of hyperbolic length $\\tau$, and the children of each node are spread evenly in angle around it. Drag the root's first child along its ray, or type $\\tau$, to lengthen every edge. Right: the best two-dimensional Euclidean layout by metric MDS (stress on the hop distances), computed in the worker. Siblings deep in the tree crowd together because the plane runs out of room. Below: the average distortion, the mean relative error of all pairwise distances after the best uniform rescaling, of MDS in 1 to 8 dimensions against the disc's in 2. A longer $\\tau$ lowers the disc's distortion and pushes the leaves towards the boundary: their gap $1 - \\|z\\|$ shrinks roughly like $\\exp(-\\tau \\cdot \\mathrm{depth})$. Near $\\tau \\cdot \\mathrm{depth} = 40$ the gap falls below the spacing of 64-bit floats near 1, about $10^{-16}$, and the distortion jumps.${stale ? ` (Running MDS: ${Math.round(100 * job.progress)}%.)` : ''}${job.phase === 'error' ? ` (MDS failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
           <NumberField
@@ -250,7 +256,7 @@ export function TreeDistortion() {
             integer
           />
           <NumberField
-            label="edge length τ"
+            label="edge length $\tau$"
             value={tau}
             onChange={(v) => set({ tau: v })}
             min={TAU_RANGE[0]}
@@ -261,9 +267,9 @@ export function TreeDistortion() {
         </>
       }
       readouts={[
-        { label: 'average distortion, disc (d = 2)', value: fmt(hyperbolic.average) },
+        { label: 'average distortion, disc ($d = 2$)', value: fmt(hyperbolic.average) },
         {
-          label: 'average distortion, plane (d = 2)',
+          label: 'average distortion, plane ($d = 2$)',
           value: fmt(sweep && planeIndex >= 0 ? sweep.average[planeIndex] : Number.NaN),
         },
         { label: 'worst-case distortion, disc', value: fmt(hyperbolic.worst) },
@@ -272,10 +278,10 @@ export function TreeDistortion() {
           value: fmt(sweep && planeIndex >= 0 ? sweep.worst[planeIndex] : Number.NaN),
         },
         {
-          label: 'Euclidean d that matches the disc',
+          label: 'Euclidean $d$ that matches the disc',
           value: sweep ? (matched === undefined ? 'more than 8' : String(matched)) : '—',
         },
-        { label: 'leaf gap 1 − ‖z‖', value: fmt(gap) },
+        { label: 'leaf gap $1 - \\|z\\|$', value: fmt(gap) },
       ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

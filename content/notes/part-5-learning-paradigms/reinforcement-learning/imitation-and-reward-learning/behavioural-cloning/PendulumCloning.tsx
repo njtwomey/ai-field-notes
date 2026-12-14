@@ -93,8 +93,8 @@ export function PendulumCloning() {
         ],
         {
           figure: fig,
-          x: { label: 'angle θ (rad, 0 upright)', limits: [-Math.PI, Math.PI] },
-          y: { label: 'angular velocity ω (rad/s)', limits: [-8, 8] },
+          x: { label: 'angle $\\theta$ (rad, 0 upright)', limits: [-Math.PI, Math.PI] },
+          y: { label: 'angular velocity $\\omega$ (rad/s)', limits: [-8, 8] },
         },
       )
     },

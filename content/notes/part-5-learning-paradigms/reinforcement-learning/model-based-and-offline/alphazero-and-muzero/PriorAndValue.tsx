@@ -83,7 +83,7 @@ export function PriorAndValue() {
       width="fill"
       height="auto"
       title="What a policy prior and a value estimate buy a search"
-      caption={`The tic-tac-toe positions of the Monte Carlo tree search note. UCT selects by Q + √2·√(ln N / n) and scores each new leaf by one random game to the end. PUCT selects by Q + c·P·√N / (1 + n), the AlphaZero rule, with a stand-in for a trained network: the prior P puts weight λ on one chosen move at the root and spreads the rest evenly, and the leaf value is the exact game value plus Gaussian noise of standard deviation σ, cut to [−1, 1]. The curves show the share of the root's visits that went to the move or moves with the best exact value, averaged over searches with different seeds. A prior on the right move gives PUCT a head start. A prior on a losing move costs some early visits, until the value estimates of that move's replies show the loss. Large noise in the value slows both recoveries.`}
+      caption={`The tic-tac-toe positions of the Monte Carlo tree search note. UCT selects by $Q + \\sqrt{2} \\sqrt{\\ln N / n}$ and scores each new leaf by one random game to the end. PUCT selects by $Q + c P \\sqrt{N} / (1 + n)$, the AlphaZero rule, with a stand-in for a trained network: the prior $P$ puts weight $\\lambda$ on one chosen move at the root and spreads the rest evenly, and the leaf value is the exact game value plus Gaussian noise of standard deviation $\\sigma$, cut to [−1, 1]. The curves show the share of the root's visits that went to the move or moves with the best exact value, averaged over searches with different seeds. A prior on the right move gives PUCT a head start. A prior on a losing move costs some early visits, until the value estimates of that move's replies show the loss. Large noise in the value slows both recoveries.`}
       controls={
         <>
           <Select
@@ -102,7 +102,7 @@ export function PriorAndValue() {
             onChange={(v) => set({ guess: v })}
           />
           <NumberField
-            label="prior weight λ"
+            label="prior weight $\lambda$"
             value={strength}
             onChange={(v) => set({ strength: v })}
             min={0}
@@ -110,7 +110,7 @@ export function PriorAndValue() {
             step={0.05}
           />
           <NumberField
-            label="value noise σ"
+            label="value noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -119,7 +119,7 @@ export function PriorAndValue() {
             ladder={[0, 0.3, 1]}
           />
           <NumberField
-            label="PUCT constant c"
+            label="PUCT constant $c$"
             value={c}
             onChange={(v) => set({ c: v })}
             min={0.1}
@@ -145,7 +145,7 @@ export function PriorAndValue() {
           value: bestIdx.map((i) => NAMES[exact.actions[i] ?? 0]).join(', '),
         },
         {
-          label: 'prior P at the root',
+          label: 'prior $P$ at the root',
           value: exact.actions.map((a, i) => `${NAMES[a]} ${formatNumber(prior[i] ?? 0)}`).join(', '),
         },
         {

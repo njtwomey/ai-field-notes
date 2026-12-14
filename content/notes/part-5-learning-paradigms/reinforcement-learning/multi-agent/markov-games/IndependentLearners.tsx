@@ -98,14 +98,14 @@ export function IndependentLearners() {
         [
           lines([
             {
-              name: `row player: Q(${names[0]}) − Q(${names[1]})`,
+              name: `row player: $Q$(${names[0]}) $-$ $Q$(${names[1]})`,
               x: trace.t,
               y: trace.t.map((_, i) => (trace.q[0]?.[0]?.[i] ?? 0) - (trace.q[0]?.[1]?.[i] ?? 0)),
               colour: t.tab4,
               width: 1.6,
             },
             {
-              name: `column player: Q(${names[0]}) − Q(${names[1]})`,
+              name: `column player: $Q$(${names[0]}) $-$ $Q$(${names[1]})`,
               x: trace.t,
               y: trace.t.map((_, i) => (trace.q[1]?.[0]?.[i] ?? 0) - (trace.q[1]?.[1]?.[i] ?? 0)),
               colour: t.tab6,
@@ -140,12 +140,12 @@ export function IndependentLearners() {
       width="fill"
       height="auto"
       title="Independent Q-learners in a repeated matrix game"
-      caption={`Two players repeat a 2 × 2 game. Each keeps a Q-value for each of its own actions, updates it towards the payoff it just received with step size α (discount 0), and plays the greedy action except with probability ε, when it plays at random (omai independentLearners with qLearning). Neither sees the other's action, so each faces a bandit whose payoffs change as the other learns. Left: the share of each joint action over the last 100 rounds. Right: each player's Q(first action) − Q(second action); the sign is its greedy action. In the prisoner's dilemma both learn to defect, the only Nash equilibrium. In the stag hunt they usually settle on (hare, hare), the risk-dominant equilibrium, though (stag, stag) pays both more. In matching pennies the greedy actions chase each other and the shares hover near the mixed equilibrium's 1/4 each without settling. Edit the payoffs (row player's, column player's) to try other games.`}
+      caption={`Two players repeat a 2 × 2 game. Each keeps a Q-value for each of its own actions, updates it towards the payoff it just received with step size $\\alpha$ (discount 0), and plays the greedy action except with probability $\\varepsilon$, when it plays at random (omai independentLearners with qLearning). Neither sees the other's action, so each faces a bandit whose payoffs change as the other learns. Left: the share of each joint action over the last 100 rounds. Right: each player's $Q$(first action) $-$ $Q$(second action); the sign is its greedy action. In the prisoner's dilemma both learn to defect, the only Nash equilibrium. In the stag hunt they usually settle on (hare, hare), the risk-dominant equilibrium, though (stag, stag) pays both more. In matching pennies the greedy actions chase each other and the shares hover near the mixed equilibrium's 1/4 each without settling. Edit the payoffs (row player's, column player's) to try other games.`}
       controls={
         <>
           <Select label="game" value={game} options={GAMES} onChange={choose} />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -154,7 +154,7 @@ export function IndependentLearners() {
             ladder={[0.05, 0.1, 0.3]}
           />
           <NumberField
-            label="exploration ε"
+            label="exploration $\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0}
@@ -187,7 +187,7 @@ export function IndependentLearners() {
       }
       readouts={[
         {
-          label: `Nash equilibria: P(row plays ${names[0]}), P(column plays ${names[0]}) → payoffs`,
+          label: `Nash equilibria: P(row plays ${names[0]}), P(column plays ${names[0]}) $\\to$ payoffs`,
           value:
             eq.length === 0
               ? 'none found'

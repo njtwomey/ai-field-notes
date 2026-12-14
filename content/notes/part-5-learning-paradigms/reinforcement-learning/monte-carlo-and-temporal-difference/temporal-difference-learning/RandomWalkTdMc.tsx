@@ -65,7 +65,7 @@ export function RandomWalkTdMc() {
         [
           lines([
             { name: 'TD(0)', x: EPISODE_AXIS, y: td, colour: tokens.tab0 },
-            { name: 'constant-α Monte Carlo', x: EPISODE_AXIS, y: mc, colour: tokens.tab1 },
+            { name: 'constant-$\\alpha$ Monte Carlo', x: EPISODE_AXIS, y: mc, colour: tokens.tab1 },
           ]),
         ],
         {
@@ -82,11 +82,11 @@ export function RandomWalkTdMc() {
       width="fill"
       height="auto"
       title="TD(0) against Monte Carlo on a random walk"
-      caption="Five states in a row; each episode starts in the middle and steps left or right with probability 1/2 until it leaves either end. Leaving on the right pays 1, on the left 0, so the true values are 1/6, 2/6, …, 5/6. Both methods start from V = 0.5 and see the same episodes. The curves are the root-mean-squared error over the five states, averaged over 100 runs. A larger step size learns faster but settles at a higher error floor, because each update moves the estimate by a noisy amount. With equal step sizes above 0.01, TD(0) has the lower error after 100 episodes, and the best TD step size (near 0.05, error about 0.035) beats the best Monte Carlo one (near 0.02, about 0.075). The TD target depends on one random step; the Monte Carlo target depends on the whole random walk."
+      caption="Five states in a row; each episode starts in the middle and steps left or right with probability 1/2 until it leaves either end. Leaving on the right pays 1, on the left 0, so the true values are 1/6, 2/6, …, 5/6. Both methods start from $V = 0.5$ and see the same episodes. The curves are the root-mean-squared error over the five states, averaged over 100 runs. A larger step size learns faster but settles at a higher error floor, because each update moves the estimate by a noisy amount. With equal step sizes above 0.01, TD(0) has the lower error after 100 episodes, and the best TD step size (near 0.05, error about 0.035) beats the best Monte Carlo one (near 0.02, about 0.075). The TD target depends on one random step; the Monte Carlo target depends on the whole random walk."
       controls={
         <>
           <NumberField
-            label="TD step size α"
+            label="TD step size $\alpha$"
             value={values.alphaTd}
             onChange={(v) => set({ alphaTd: v })}
             min={0.01}
@@ -94,7 +94,7 @@ export function RandomWalkTdMc() {
             step={0.01}
           />
           <NumberField
-            label="Monte Carlo step size α"
+            label="Monte Carlo step size $\alpha$"
             value={values.alphaMc}
             onChange={(v) => set({ alphaMc: v })}
             min={0.01}

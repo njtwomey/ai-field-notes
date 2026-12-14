@@ -70,7 +70,7 @@ export function CreditAssignment() {
           figure: fig,
           legend: false,
           title: `${DRAWS} batch estimates of agent 1's gradient`,
-          x: { label: 'estimate of dJ/dθ₁', limits: [lo, hi] },
+          x: { label: 'estimate of $\\partial J / \\partial \\theta_1$', limits: [lo, hi] },
           y: {
             limits: [-0.6, 2.6],
             ticks: { interval: 1 },
@@ -104,7 +104,7 @@ export function CreditAssignment() {
         {
           figure: fig,
           title: 'standard deviation of the estimate',
-          x: { label: 'number of agents n', limits: [1, MAX_AGENTS] },
+          x: { label: 'number of agents $n$', limits: [1, MAX_AGENTS] },
           y: { label: 'standard deviation', limits: [0, 1.05 * Math.max(g, ...sd('reward'))] },
         },
       )
@@ -117,11 +117,11 @@ export function CreditAssignment() {
       width="fill"
       height="auto"
       title="Credit assignment with a shared reward"
-      caption={`n agents each choose action 1 with probability p and share one reward: the number of agents that chose 1, plus Gaussian noise of standard deviation σ. Agent 1's true policy gradient (dashed) is p(1 − p). Each estimate averages a batch of B joint actions, weighting agent 1's score a₁ − p by one of three signals: the team reward, the team reward minus its mean (a baseline an independent learner can learn), or the counterfactual advantage of a centralised critic, which compares the joint action with agent 1's alternatives while the others' actions stay fixed. Left: ${DRAWS} seeded batch estimates per signal. Right: the exact standard deviation of the estimate against the number of agents; the other agents' actions add variance to the first two signals and none to the counterfactual one. At p = 1/2 the counterfactual estimate equals the true gradient in every batch. Drag the vertical line on the right to change n.`}
+      caption={`$n$ agents each choose action 1 with probability $p$ and share one reward: the number of agents that chose 1, plus Gaussian noise of standard deviation $\\sigma$. Agent 1's true policy gradient (dashed) is $p(1 - p)$. Each estimate averages a batch of $B$ joint actions, weighting agent 1's score $a_1 - p$ by one of three signals: the team reward, the team reward minus its mean (a baseline an independent learner can learn), or the counterfactual advantage of a centralised critic, which compares the joint action with agent 1's alternatives while the others' actions stay fixed. Left: ${DRAWS} seeded batch estimates per signal. Right: the exact standard deviation of the estimate against the number of agents; the other agents' actions add variance to the first two signals and none to the counterfactual one. At $p = 1/2$ the counterfactual estimate equals the true gradient in every batch. Drag the vertical line on the right to change $n$.`}
       controls={
         <>
           <NumberField
-            label="agents n"
+            label="agents $n$"
             value={agents}
             onChange={(v) => set({ agents: v })}
             min={1}
@@ -131,7 +131,7 @@ export function CreditAssignment() {
             ladder={[2, 8, 32]}
           />
           <NumberField
-            label="probability p of action 1"
+            label="probability $p$ of action 1"
             value={p}
             onChange={(v) => set({ p: v })}
             min={0.05}
@@ -139,7 +139,7 @@ export function CreditAssignment() {
             step={0.05}
           />
           <NumberField
-            label="reward noise σ"
+            label="reward noise $\sigma$"
             value={noise}
             onChange={(v) => set({ noise: v })}
             min={0}
@@ -147,7 +147,7 @@ export function CreditAssignment() {
             step={0.1}
           />
           <NumberField
-            label="batch size B"
+            label="batch size $B$"
             value={batch}
             onChange={(v) => set({ batch: v })}
             min={1}

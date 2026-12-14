@@ -65,7 +65,7 @@ export function OfflineBridge() {
         {
           figure: fig,
           title: `return of the learned policy, mean over ${datasets} datasets`,
-          x: { label: 'expectile τ', limits: [0.5, 1] },
+          x: { label: 'expectile $\\tau$', limits: [0.5, 1] },
           y: { label: 'return from the start', limits: [-60, 0] },
         },
       )
@@ -78,11 +78,11 @@ export function OfflineBridge() {
       width="fill"
       height="auto"
       title="Offline learning on a bridge between traps"
-      caption="Every step costs 1 and a trap (X) costs 50 and ends the episode, with at most 40 steps. From the start S, the bridge reaches the goal G in 8 steps; the detour round the top takes 14. The dataset is N episodes of a behaviour policy that takes the optimal action with probability q and a uniformly random action otherwise, so most of its episodes fall off the bridge. Three learners read the same data. Behavioural cloning copies the most frequent action in each cell. Naive offline value iteration solves the empirical model, in which an action the data never tried in a cell ends the episode with reward 0, an optimistic guess the planner then prefers. Tabular implicit Q-learning evaluates only actions in the data, fits V(s) as the τ-expectile of their Q-values, and acts by advantage-weighted regression with β = 10. Each learned policy is run once from the start. Left: its return against τ, averaged over datasets. Right: the IQL policy and its path from the first dataset at the chosen τ, with arrows only in cells the data visits. Drag the vertical line to choose τ."
+      caption="Every step costs 1 and a trap (X) costs 50 and ends the episode, with at most 40 steps. From the start S, the bridge reaches the goal G in 8 steps; the detour round the top takes 14. The dataset is $N$ episodes of a behaviour policy that takes the optimal action with probability $q$ and a uniformly random action otherwise, so most of its episodes fall off the bridge. Three learners read the same data. Behavioural cloning copies the most frequent action in each cell. Naive offline value iteration solves the empirical model, in which an action the data never tried in a cell ends the episode with reward 0, an optimistic guess the planner then prefers. Tabular implicit Q-learning evaluates only actions in the data, fits $V(s)$ as the $\tau$-expectile of their Q-values, and acts by advantage-weighted regression with $\beta = 10$. Each learned policy is run once from the start. Left: its return against $\tau$, averaged over datasets. Right: the IQL policy and its path from the first dataset at the chosen $\tau$, with arrows only in cells the data visits. Drag the vertical line to choose $\tau$."
       controls={
         <>
           <NumberField
-            label="behaviour quality q"
+            label="behaviour quality $q$"
             value={q}
             onChange={(v) => set({ q: v })}
             min={0}
@@ -91,7 +91,7 @@ export function OfflineBridge() {
             ladder={[0.2, 0.3, 0.5]}
           />
           <NumberField
-            label="episodes per dataset N"
+            label="episodes per dataset $N$"
             value={episodes}
             onChange={(v) => set({ episodes: v })}
             min={10}
@@ -114,8 +114,8 @@ export function OfflineBridge() {
         </>
       }
       readouts={[
-        { label: 'τ', value: String(tau) },
-        { label: 'IQL return at τ', value: formatNumber(study.iql[tauIndex] ?? 0) },
+        { label: '$\\tau$', value: String(tau) },
+        { label: 'IQL return at $\\tau$', value: formatNumber(study.iql[tauIndex] ?? 0) },
         { label: 'behavioural cloning', value: formatNumber(study.bc) },
         { label: 'naive offline value iteration', value: formatNumber(study.naive) },
         { label: 'behaviour policy in the data', value: formatNumber(study.behaviour) },
@@ -132,7 +132,7 @@ export function OfflineBridge() {
               onChange={(x) => set({ tauIndex: nearest(x) })}
               min={0.5}
               max={0.99}
-              label="expectile τ"
+              label="expectile $\tau$"
             />
           }
         />

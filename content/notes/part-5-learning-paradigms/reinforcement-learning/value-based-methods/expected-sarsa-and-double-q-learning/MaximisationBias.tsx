@@ -49,7 +49,7 @@ export function MaximisationBias() {
         [
           lines([
             {
-              name: `optimal under ε-greedy (${formatNumber(optimal)}%)`,
+              name: `optimal under $\\varepsilon$-greedy (${formatNumber(optimal)}%)`,
               x: [1, shown],
               y: [optimal, optimal],
               colour: t.muted,
@@ -81,7 +81,7 @@ export function MaximisationBias() {
       width="fill"
       height="auto"
       title="Maximisation bias: Q-learning against double Q-learning"
-      caption={`The MDP of Sutton and Barto (Example 6.7). Every episode starts in state A. Right ends the episode with reward 0. Left moves to state B with reward 0, and each of B's actions ends the episode with a reward drawn from a normal distribution with mean −0.1 and standard deviation 1, so left is worth −0.1 and right is the better action. All three agents act ε-greedily with step size α and γ = 1. The curves show the percentage of runs that go left in each episode. A greedy agent that knew the values would go left only when exploration picks left, ε/2 of the time (dashed). Q-learning backs up the maximum of B's noisy estimates, which is above −0.1, so for many episodes it prefers left. Expected SARSA backs up a value dominated by the same maximum and behaves similarly. Double Q-learning chooses B's best action with one table and evaluates it with the other, and quickly settles near the dashed line. More actions at B make the maximum of the noise larger and the bias stronger. Runs are computed in the background; the last result stays on screen.`}
+      caption={`The MDP of Sutton and Barto (Example 6.7). Every episode starts in state A. Right ends the episode with reward 0. Left moves to state B with reward 0, and each of B's actions ends the episode with a reward drawn from a normal distribution with mean −0.1 and standard deviation 1, so left is worth −0.1 and right is the better action. All three agents act $\\varepsilon$-greedily with step size $\\alpha$ and $\\gamma = 1$. The curves show the percentage of runs that go left in each episode. A greedy agent that knew the values would go left only when exploration picks left, $\\varepsilon/2$ of the time (dashed). Q-learning backs up the maximum of B's noisy estimates, which is above −0.1, so for many episodes it prefers left. Expected SARSA backs up a value dominated by the same maximum and behaves similarly. Double Q-learning chooses B's best action with one table and evaluates it with the other, and quickly settles near the dashed line. More actions at B make the maximum of the noise larger and the bias stronger. Runs are computed in the background; the last result stays on screen.`}
       controls={
         <>
           <NumberField
@@ -115,7 +115,7 @@ export function MaximisationBias() {
             ladder={[50, 200, 500]}
           />
           <NumberField
-            label="step size α"
+            label="step size $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={0.01}
@@ -124,7 +124,7 @@ export function MaximisationBias() {
             ladder={[0.05, 0.1, 0.3]}
           />
           <NumberField
-            label="exploration ε"
+            label="exploration $\varepsilon$"
             value={epsilon}
             onChange={(v) => set({ epsilon: v })}
             min={0}

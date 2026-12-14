@@ -89,7 +89,7 @@ export function TrackingFigure() {
         ],
         {
           figure: fig,
-          x: { label: 'round t', limits: [0, T] },
+          x: { label: 'round $t$', limits: [0, T] },
           y: { label: 'regret vs switching sequence', limits: regretRange },
         },
       ),
@@ -108,7 +108,7 @@ export function TrackingFigure() {
             })),
           ),
         ],
-        { figure: fig, x: { label: 'round t', limits: [0, T] }, y: { label: 'weight', limits: [0, 1] } },
+        { figure: fig, x: { label: 'round $t$', limits: [0, T] }, y: { label: 'weight', limits: [0, 1] } },
       ),
     [xs, run, t, tokens],
   )
@@ -118,11 +118,11 @@ export function TrackingFigure() {
       width="fill"
       height="auto"
       title="Tracking a best expert that switches"
-      caption="Four experts with 0/1 losses. In each quarter of the 1000 rounds one expert errs with probability 0.2 and the others with 0.6; the good expert goes 1, 2, 3, then back to 1. Left: cumulative loss minus the loss of that switching sequence. Hedge's weight on a once-poor expert decays exponentially, so after each switch it needs longer to move; fixed share keeps every weight above α/N and moves after a few dozen rounds. Follow the leader waits until the new expert's total overtakes the old one's. Step through the rounds to watch the weights move; a larger α tracks faster but pays more on every stationary stretch."
+      caption="Four experts with 0/1 losses. In each quarter of the 1000 rounds one expert errs with probability 0.2 and the others with 0.6; the good expert goes 1, 2, 3, then back to 1. Left: cumulative loss minus the loss of that switching sequence. Right: the weights of fixed share or Hedge, as chosen. Hedge's weight on a once-poor expert decays exponentially, so after each switch it needs longer to move; fixed share keeps every weight above $\alpha/N$ and moves after a few dozen rounds. Follow the leader waits until the new expert's total overtakes the old one's. Move the round $t$ to watch the weights move; a larger $\alpha$ tracks faster but pays more on every stationary stretch."
       controls={
         <>
           <NumberField
-            label="round t"
+            label="round $t$"
             value={t}
             onChange={(v) => set({ round: v })}
             min={10}
@@ -131,7 +131,7 @@ export function TrackingFigure() {
             integer
           />
           <NumberField
-            label="learning rate η"
+            label="learning rate $\eta$"
             value={eta}
             onChange={(v) => set({ eta: v })}
             min={0.01}
@@ -140,7 +140,7 @@ export function TrackingFigure() {
             ladder={[0.1, 0.3, 1]}
           />
           <NumberField
-            label="share rate α"
+            label="share rate $\alpha$"
             value={alpha}
             onChange={(v) => set({ alpha: v })}
             min={1e-4}
@@ -154,7 +154,7 @@ export function TrackingFigure() {
         { label: 'FTL', value: formatNumber(FTL_REGRET[t - 1] ?? 0) },
         { label: 'Hedge', value: formatNumber(hedge.regret[t - 1] ?? 0) },
         { label: 'fixed share', value: formatNumber(share.regret[t - 1] ?? 0) },
-        { label: 'fixed-share bound at T (tuned η)', value: formatNumber(fixedShareBound(alpha)) },
+        { label: 'fixed-share bound at $T$ (tuned $\\eta$)', value: formatNumber(fixedShareBound(alpha)) },
       ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">

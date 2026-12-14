@@ -145,8 +145,8 @@ export function ContinuousControl() {
         {
           figure: fig,
           title: 'phase portrait from the start',
-          x: { label: 'angle θ from upright (rad)', limits: [-Math.PI, Math.PI] },
-          y: { label: 'angular velocity θ̇ (rad/s)', limits: [-8, 8] },
+          x: { label: 'angle $\\theta$ from upright (rad)', limits: [-Math.PI, Math.PI] },
+          y: { label: 'angular velocity $\\dot{\\theta}$ (rad/s)', limits: [-8, 8] },
         },
       )
     },
@@ -219,7 +219,7 @@ export function ContinuousControl() {
       width="fill"
       height="auto"
       title="Swinging up a pendulum: three actor-critics and two controllers"
-      caption={`Pendulum-v1: a pole driven by a torque in [−2, 2] must swing up from hanging and balance upright; each of the 200 steps of an episode costs θ² + 0.1 θ̇² + 0.001 u², so the return is at most 0. Left: the path in the (θ, θ̇) plane of each policy from the start, which can be dragged; θ = ±π is hanging down. The dashed path is the hand-designed controller that pumps energy into the swing and hands over to LQR near upright; the dotted path is LQR alone, which saturates and fails from far below. Press Train to train DDPG, TD3 and SAC (actors and critics of two hidden layers of 32 units) in the site worker, one method after another; 6,000 steps of all three take about 40 s on a laptop (${running ? `training: ${Math.round(job.progress * 100)}%` : shown.settings ? 'done' : 'not started'}). Right: the mean episode return over seeds during training, with a 95% bootstrap band, against the swing-up controller's mean return over ten seeded starts (dashed). The readouts give each final greedy policy's mean return over those starts.`}
+      caption={`Pendulum-v1: a pole driven by a torque $u$ in $[-2, 2]$ must swing up from hanging and balance upright; each of the 200 steps of an episode costs $\\theta^2 + 0.1 \\dot{\\theta}^2 + 0.001 u^2$, so the return is at most 0. Left: the path in the $(\\theta, \\dot{\\theta})$ plane of each policy from the start, which can be dragged; $\\theta = \\pm\\pi$ is hanging down. The dashed path is the hand-designed controller that pumps energy into the swing and hands over to LQR near upright; the dotted path is LQR alone, which saturates and fails from far below. Press Train to train DDPG, TD3 and SAC (actors and critics of two hidden layers of 32 units) in the site worker, one method after another; 6,000 steps of all three take about 40 s on a laptop (${running ? `training: ${Math.round(job.progress * 100)}%` : shown.settings ? 'done' : 'not started'}). Right: the mean episode return over seeds during training, with a 95% bootstrap band, against the swing-up controller's mean return over ten seeded starts (dashed). The readouts give each final greedy policy's mean return over those starts.`}
       controls={
         <>
           <NumberField
